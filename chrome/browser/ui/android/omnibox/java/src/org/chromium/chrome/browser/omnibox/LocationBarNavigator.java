@@ -185,6 +185,11 @@ class LocationBarNavigator {
             ChromeNavigationUiData.getOrCreate(loadUrlParams).setForceNoHttpsUpgrade(true);
         }
 
+        if (omniboxLoadUrlParams.navigationInitiator != null) {
+            ChromeNavigationUiData.getOrCreate(loadUrlParams)
+                    .setNavigationInitiator(omniboxLoadUrlParams.navigationInitiator);
+        }
+
         return loadUrlParams;
     }
 

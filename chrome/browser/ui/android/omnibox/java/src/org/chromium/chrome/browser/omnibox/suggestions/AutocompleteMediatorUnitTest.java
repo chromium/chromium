@@ -100,6 +100,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxContextualS
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxLensOverlayAction;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxPedal;
 import org.chromium.chrome.browser.omnibox.suggestions.action.SiteSearchAction;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -140,6 +141,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.omnibox.mojom.NavigationPredictor;
+import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.insets.InsetObserver;
@@ -435,9 +437,13 @@ public class AutocompleteMediatorUnitTest {
     }
 
     private void loadUrlForOmniboxMatch(GURL url) {
+        loadUrlForOmniboxMatch(mAutocompleteMatch, url);
+    }
+
+    private void loadUrlForOmniboxMatch(AutocompleteMatch match, GURL url) {
         mMediator.loadUrlForOmniboxMatch(
                 /* matchIndex= */ 0,
-                mAutocompleteMatch,
+                match,
                 url,
                 /* inputStart= */ 0,
                 /* openInNewTab= */ false,
@@ -4730,6 +4736,125 @@ public class AutocompleteMediatorUnitTest {
 
         verify(mAutocompleteController).addOnSuggestionsReceivedListener(mediator);
         mediator.destroy();
+    }
+
+    @Test
+    public void loadUrlForOmniboxMatch_detachedSearchMatch_attachesSearchInitiator() {
+        mMediator.beginInput(createSession(AutocompleteRequestType.SEARCH));
+        AutocompleteMatch match =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_SUGGEST)
+                        .setTransition(PageTransition.GENERATED | PageTransition.FROM_ADDRESS_BAR)
+                        .setUrl(JUnitTestGURLs.SEARCH_URL)
+                        .build();
+        assertEquals(0L, match.getNativeObjectRef());
+
+        loadUrlForOmniboxMatch(match, JUnitTestGURLs.SEARCH_URL);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlForOmniboxMatch_typedUrl_attachesDirectUrlInitiator() {
+        mMediator.beginInput(createSession(AutocompleteRequestType.SEARCH));
+        AutocompleteMatch match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setTransition(PageTransition.TYPED)
+                        .setUrl(JUnitTestGURLs.URL_1)
+                        .build();
+
+        loadUrlForOmniboxMatch(match, JUnitTestGURLs.URL_1);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlForOmniboxMatch_pastedUrl_preservesDirectUrlInitiator() {
+        mMediator.beginInput(createSession(AutocompleteRequestType.SEARCH));
+        doReturn(true).when(mTextStateProvider).wasLastEditPaste();
+        AutocompleteMatch match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setTransition(PageTransition.TYPED)
+                        .setUrl(JUnitTestGURLs.URL_1)
+                        .build();
+
+        loadUrlForOmniboxMatch(match, JUnitTestGURLs.URL_1);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(PageTransition.LINK, mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlForOmniboxMatch_nonTypedNonGenerated_leavesInitiatorNull() {
+        mMediator.beginInput(createSession(AutocompleteRequestType.SEARCH));
+        AutocompleteMatch match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.BOOKMARK_TITLE)
+                        .setTransition(PageTransition.AUTO_BOOKMARK)
+                        .setUrl(JUnitTestGURLs.URL_1)
+                        .build();
+
+        loadUrlForOmniboxMatch(match, JUnitTestGURLs.URL_1);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertNull(mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlForOmniboxMatch_aimAsyncTextQuery_attachesAimInitiator() {
+        FuseboxSessionState session = createSession(AutocompleteRequestType.AI_MODE);
+        mMediator.beginInput(session);
+        AutocompleteMatch match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setTransition(PageTransition.TYPED)
+                        .setUrl(JUnitTestGURLs.RED_1)
+                        .build();
+        assertEquals(0L, match.getNativeObjectRef());
+
+        loadUrlForOmniboxMatch(match, JUnitTestGURLs.RED_1);
+        verify(mComposeboxQueryControllerBridge)
+                .getAimUrlFromInputState(any(), mUrlCallbackCaptor.capture());
+
+        // Verify the initiator was resolved upfront even if the request type changes before the
+        // async callback completes.
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+        mUrlCallbackCaptor.getValue().onResult(JUnitTestGURLs.BLUE_1);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(JUnitTestGURLs.BLUE_1.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlForOmniboxMatch_aimWithoutBridge_fallsBackToMatchTransition() {
+        FuseboxSessionState session = createSession(AutocompleteRequestType.AI_MODE);
+        doReturn(null).when(session).getComposeboxQueryControllerBridge();
+        mMediator.beginInput(session);
+        AutocompleteMatch match =
+                new AutocompleteMatchBuilder(OmniboxSuggestionType.URL_WHAT_YOU_TYPED)
+                        .setTransition(
+                                PageTransition.TYPED
+                                        | PageTransition.FROM_ADDRESS_BAR
+                                        | PageTransition.SERVER_REDIRECT)
+                        .setUrl(JUnitTestGURLs.URL_1)
+                        .build();
+
+        loadUrlForOmniboxMatch(match, JUnitTestGURLs.URL_1);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(JUnitTestGURLs.URL_1.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
     }
 
     private static void registerDialerActivity() {

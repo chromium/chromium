@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.omnibox.suggestions;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteDelegate.AutocompleteLoadCallback;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.ui.base.PageTransition;
 
 import java.util.Map;
@@ -25,6 +26,7 @@ public class OmniboxLoadUrlParams {
     public final @Nullable AutocompleteLoadCallback callback;
     public final boolean isRecentlyClosedTab;
     public final boolean urlTypedWithHttpScheme;
+    public final @Nullable @ChromeNavigationInitiator Integer navigationInitiator;
 
     private OmniboxLoadUrlParams(
             String url,
@@ -37,7 +39,8 @@ public class OmniboxLoadUrlParams {
             Map<String, String> extraHeaders,
             @Nullable AutocompleteLoadCallback callback,
             boolean isRecentlyClosedTab,
-            boolean urlTypedWithHttpScheme) {
+            boolean urlTypedWithHttpScheme,
+            @Nullable @ChromeNavigationInitiator Integer navigationInitiator) {
         this.url = url;
         this.transitionType = transitionType;
         this.inputStartTimestamp = inputStartTimestamp;
@@ -49,6 +52,7 @@ public class OmniboxLoadUrlParams {
         this.callback = callback;
         this.isRecentlyClosedTab = isRecentlyClosedTab;
         this.urlTypedWithHttpScheme = urlTypedWithHttpScheme;
+        this.navigationInitiator = navigationInitiator;
     }
 
     /** The builder class for {@link OmniboxLoadUrlParams}. */
@@ -64,6 +68,7 @@ public class OmniboxLoadUrlParams {
         public @Nullable AutocompleteLoadCallback callback;
         public boolean isRecentlyClosedTab;
         public boolean urlTypedWithHttpScheme;
+        public @Nullable @ChromeNavigationInitiator Integer navigationInitiator;
 
         /**
          * @param url the URL will be loaded.
@@ -171,6 +176,18 @@ public class OmniboxLoadUrlParams {
             return this;
         }
 
+        /**
+         * Sets the explicit {@link ChromeNavigationInitiator} for this navigation, if any.
+         *
+         * @param navigationInitiator The navigation initiator, or {@code null} if none.
+         * @return This builder instance.
+         */
+        public Builder setNavigationInitiator(
+                @Nullable @ChromeNavigationInitiator Integer navigationInitiator) {
+            this.navigationInitiator = navigationInitiator;
+            return this;
+        }
+
         /** Builds the OmniboxLoadUrlParams. */
         public OmniboxLoadUrlParams build() {
             return new OmniboxLoadUrlParams(
@@ -184,7 +201,8 @@ public class OmniboxLoadUrlParams {
                     extraHeaders,
                     callback,
                     isRecentlyClosedTab,
-                    urlTypedWithHttpScheme);
+                    urlTypedWithHttpScheme,
+                    navigationInitiator);
         }
     }
 }

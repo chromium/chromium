@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionFacto
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxContextualSearchFulfillmentAction;
 import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -1979,6 +1980,10 @@ class AutocompleteMediator
 
             final int finalTransition = transition;
             FuseboxSessionState sessionState = mSessionState;
+            ComposeboxQueryControllerBridge aimBridge = getAimBridgeForAdjustment();
+            @ChromeNavigationInitiator
+            Integer navigationInitiator =
+                    getNavigationInitiatorForMatch(suggestion, aimBridge != null);
             Callback<GURL> onUrlReady =
                     (finalUrl) -> {
                         if (mSessionState != sessionState || GURL.isEmptyOrInvalid(finalUrl)) {
@@ -1993,10 +1998,11 @@ class AutocompleteMediator
                                 openInNewWindow,
                                 openInBackground,
                                 finalTransition,
-                                urlTypedWithHttpScheme);
+                                urlTypedWithHttpScheme,
+                                navigationInitiator);
                     };
 
-            adjustGurlForRequestType(url, onUrlReady);
+            adjustGurlWithBridge(aimBridge, url, onUrlReady);
         }
     }
 
@@ -2023,6 +2029,27 @@ class AutocompleteMediator
         adjustGurlForRequestType(GURL.emptyGURL(), onUrlReady);
     }
 
+    private @Nullable ComposeboxQueryControllerBridge getAimBridgeForAdjustment() {
+        if (!isInInputSession()
+                || ToolModeUtils.isConventionalRequest(mAutocompleteInput.getRequestType())) {
+            return null;
+        }
+        return mSessionState.getComposeboxQueryControllerBridge();
+    }
+
+    private static @Nullable @ChromeNavigationInitiator Integer getNavigationInitiatorForMatch(
+            AutocompleteMatch suggestion, boolean isAimUrlAdjustment) {
+        if (isAimUrlAdjustment) {
+            return ChromeNavigationInitiator.OMNIBOX_AI_MODE;
+        }
+        return switch (suggestion.getTransition() & PageTransition.CORE_MASK) {
+            case PageTransition.TYPED -> ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT;
+            case PageTransition.GENERATED ->
+                    ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE;
+            default -> null;
+        };
+    }
+
     /**
      * Potentially adjust the given URL based on the input state, and invoke the callback with that
      * URL.
@@ -2032,21 +2059,16 @@ class AutocompleteMediator
      */
     @VisibleForTesting
     /* package */ void adjustGurlForRequestType(GURL url, Callback<GURL> callback) {
+        adjustGurlWithBridge(getAimBridgeForAdjustment(), url, callback);
+    }
+
+    private void adjustGurlWithBridge(
+            @Nullable ComposeboxQueryControllerBridge bridge, GURL url, Callback<GURL> callback) {
         int generation = ++mAdjustGurlGeneration;
-        if (!isInInputSession()) {
+        if (bridge == null) {
             callback.onResult(url);
             return;
         }
-
-        @Nullable ComposeboxQueryControllerBridge bridge =
-                mSessionState.getComposeboxQueryControllerBridge();
-        @AutocompleteRequestType int requestType = mAutocompleteInput.getRequestType();
-
-        if (bridge == null || ToolModeUtils.isConventionalRequest(requestType)) {
-            callback.onResult(url);
-            return;
-        }
-
         bridge.getAimUrlFromInputState(
                 url,
                 finalUrl -> {
@@ -2063,7 +2085,8 @@ class AutocompleteMediator
             boolean openInNewWindow,
             boolean openInBackground,
             int transition,
-            boolean urlTypedWithHttpScheme) {
+            boolean urlTypedWithHttpScheme,
+            @Nullable @ChromeNavigationInitiator Integer navigationInitiator) {
         try (TraceEvent e =
                 TraceEvent.scoped("AutocompleteMediator.finishLoadUrlForOmniboxMatch")) {
             if (suggestion.isExtensionMatch()) {
@@ -2120,6 +2143,7 @@ class AutocompleteMediator
                                     suggestion.getType()
                                             == OmniboxSuggestionType.RECENTLY_CLOSED_TAB)
                             .setUrlTypedWithHttpScheme(urlTypedWithHttpScheme)
+                            .setNavigationInitiator(navigationInitiator)
                             .build());
 
             mHandler.post(this::finishInteraction);

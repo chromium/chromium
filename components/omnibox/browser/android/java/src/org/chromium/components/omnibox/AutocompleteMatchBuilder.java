@@ -167,6 +167,15 @@ public class AutocompleteMatchBuilder {
     }
 
     /**
+     * @param transition PageTransition value to be used with the built suggestion.
+     * @return Omnibox suggestion builder.
+     */
+    public AutocompleteMatchBuilder setTransition(int transition) {
+        mTransition = transition;
+        return this;
+    }
+
+    /**
      * @param text Display text to be used with the built suggestion.
      * @return Omnibox suggestion builder.
      */

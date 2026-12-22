@@ -14,7 +14,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/android/omnibox/composebox_query_controller_bridge.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
-#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory_test_util.h"
@@ -35,14 +34,12 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/browser_context.h"
-#include "content/public/test/mock_navigation_handle.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
-#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
 namespace {
@@ -235,40 +232,6 @@ TEST_F(AutocompleteControllerAndroidTest, Start_InKeywordMode) {
 
   controller()->Start(nullptr, u"query", -1, "", url, OEP::OTHER,
                       omnibox::TOOL_MODE_UNSPECIFIED, false, true, false, true);
-}
-
-TEST_F(AutocompleteControllerAndroidTest,
-       CreateNavigationObserver_OmniboxDirectUrlInput_AttachesUserData) {
-  content::MockNavigationHandle navigation_handle(web_contents());
-  AutocompleteMatch match;
-  match.transition = ui::PAGE_TRANSITION_TYPED;
-
-  controller()->CreateNavigationObserver(&navigation_handle,
-                                         reinterpret_cast<uintptr_t>(&match));
-
-  auto* holder =
-      page_load_metrics::NavigationInitiatorHolder::GetForNavigationHandle(
-          navigation_handle);
-  ASSERT_TRUE(holder);
-  EXPECT_EQ(holder->initiator(),
-            chrome_navigation_initiator::kOmniboxDirectUrlInput);
-}
-
-TEST_F(AutocompleteControllerAndroidTest,
-       CreateNavigationObserver_OmniboxDefaultSearchEngine_AttachesUserData) {
-  content::MockNavigationHandle navigation_handle(web_contents());
-  AutocompleteMatch match;
-  match.transition = ui::PAGE_TRANSITION_GENERATED;
-
-  controller()->CreateNavigationObserver(&navigation_handle,
-                                         reinterpret_cast<uintptr_t>(&match));
-
-  auto* holder =
-      page_load_metrics::NavigationInitiatorHolder::GetForNavigationHandle(
-          navigation_handle);
-  ASSERT_TRUE(holder);
-  EXPECT_EQ(holder->initiator(),
-            chrome_navigation_initiator::kOmniboxDefaultSearchEngine);
 }
 
 TEST_F(AutocompleteControllerAndroidTest,

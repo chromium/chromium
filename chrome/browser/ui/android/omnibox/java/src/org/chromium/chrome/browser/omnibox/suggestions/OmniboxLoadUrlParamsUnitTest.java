@@ -15,6 +15,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteDelegate.AutocompleteLoadCallback;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.PageTransition;
@@ -39,6 +40,7 @@ public class OmniboxLoadUrlParamsUnitTest {
         assertTrue(params.extraHeaders.isEmpty());
         assertNull(params.postData);
         assertNull(params.callback);
+        assertNull(params.navigationInitiator);
     }
 
     @Test
@@ -57,6 +59,8 @@ public class OmniboxLoadUrlParamsUnitTest {
                         .setPostData(data)
                         .setExtraHeaders(Map.of("Content-Type", text))
                         .setAutocompleteLoadCallback(callback)
+                        .setNavigationInitiator(
+                                ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE)
                         .build();
 
         assertEquals(TEST_URL, params.url);
@@ -67,6 +71,9 @@ public class OmniboxLoadUrlParamsUnitTest {
         assertEquals(text, params.extraHeaders.get("Content-Type"));
         assertEquals(params.postData, data);
         assertEquals(params.callback, callback);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE),
+                params.navigationInitiator);
     }
 
     @Test
