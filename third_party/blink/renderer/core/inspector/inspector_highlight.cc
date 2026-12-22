@@ -2656,6 +2656,10 @@ bool InspectorHighlight::BuildSVGQuads(Node* node, Vector<gfx::QuadF>& quads) {
 bool InspectorHighlight::GetContentQuads(
     Node* node,
     std::unique_ptr<protocol::Array<protocol::Array<double>>>* result) {
+  // Without this, the quads are stale until the next lifecycle update, which
+  // a page without rendering frames, such as a background tab, does not get.
+  node->GetDocument().UpdateStyleAndLayoutForNode(
+      node, DocumentUpdateReason::kInspector);
   LocalFrameView* view = node->GetDocument().View();
   if (!view)
     return false;

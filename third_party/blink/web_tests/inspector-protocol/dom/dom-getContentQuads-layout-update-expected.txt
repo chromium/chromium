@@ -1,0 +1,4 @@
+Tests that DOM.getContentQuads updates layout before collecting quads.
+margin-left 60px, quad left: 60
+margin-left 110px, quad left: 110
+
