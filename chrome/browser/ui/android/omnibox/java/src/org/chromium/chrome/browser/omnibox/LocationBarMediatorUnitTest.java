@@ -124,6 +124,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdow
 import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.TraversalMode;
 import org.chromium.chrome.browser.omnibox.suggestions.SiteSearchActivationSource;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridgeJni;
@@ -6877,6 +6878,9 @@ public class LocationBarMediatorUnitTest {
         assertEquals(
                 PageTransition.FROM_ADDRESS_BAR,
                 mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
     }
 
     @Test
@@ -6913,6 +6917,9 @@ public class LocationBarMediatorUnitTest {
         assertEquals(
                 PageTransition.FROM_ADDRESS_BAR,
                 mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
         verify(mAutocompleteCoordinator, never()).loadTypedOmniboxText(anyLong(), anyInt());
         watcher.assertExpected();
     }
@@ -6939,6 +6946,9 @@ public class LocationBarMediatorUnitTest {
         assertEquals(AutocompleteRequestType.AI_MODE, input.getRequestType());
         verify(mNavigator).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
         assertEquals("https://3p.com/ai", mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
         verify(mTemplateUrlService, never()).expandUrlTemplate(any(), any());
     }
 

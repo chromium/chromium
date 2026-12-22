@@ -101,6 +101,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdow
 import org.chromium.chrome.browser.omnibox.suggestions.SelectionController.TraversalMode;
 import org.chromium.chrome.browser.omnibox.suggestions.SiteSearchActivationSource;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.PrefServiceUtil;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
@@ -4141,6 +4142,7 @@ public class LocationBarMediator
         loadUrl(
                 new OmniboxLoadUrlParams.Builder(
                                 destination.getSpec(), PageTransition.FROM_ADDRESS_BAR)
+                        .setNavigationInitiator(ChromeNavigationInitiator.OMNIBOX_AI_MODE)
                         .build());
         return true;
     }
@@ -4208,6 +4210,7 @@ public class LocationBarMediator
                     new OmniboxLoadUrlParams.Builder(
                                     templateUrlService.getComposeplateUrl().getSpec(),
                                     PageTransition.FROM_ADDRESS_BAR)
+                            .setNavigationInitiator(ChromeNavigationInitiator.OMNIBOX_AI_MODE)
                             .build();
             loadUrl(params);
             return;
