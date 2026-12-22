@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/trace_event/trace_config.h"
@@ -26,6 +27,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/shell/browser/shell.h"
 #include "content/shell/browser/shell_download_manager_delegate.h"
 #include "content/test/content_browser_test_utils_internal.h"
@@ -254,6 +256,40 @@ IN_PROC_BROWSER_TEST_F(ViewTransitionBrowserTest,
   ASSERT_TRUE(static_cast<RenderWidgetHostViewBase*>(
                   shell()->web_contents()->GetRenderWidgetHostView())
                   ->HasViewTransitionResourcesForTesting());
+}
+
+// Navigating back from a crashed page that opted into cross-document view
+// transitions should not try to run a view transition. The crashed page has no
+// renderer to snapshot it, but it stays current until the navigation commits
+// (see features::kSkipEarlyCommitPendingForCrashedFrame) and keeps its view
+// transition opt-in. See https://crbug.com/598307018.
+IN_PROC_BROWSER_TEST_F(ViewTransitionBrowserTest,
+                       HistoryNavigationFromCrashedPage) {
+  WebContents* web_contents = shell()->web_contents();
+  DisableBackForwardCacheForTesting(
+      web_contents,
+      BackForwardCache::DisableForTestingReason::TEST_REQUIRES_NO_CACHING);
+
+  GURL url_a(
+      embedded_test_server()->GetURL("/view_transitions/basic-vt-opt-in.html"));
+  GURL url_b(embedded_test_server()->GetURL(
+      "/view_transitions/basic-vt-opt-in.html?next"));
+  ASSERT_TRUE(NavigateToURL(web_contents, url_a));
+  ASSERT_TRUE(NavigateToURL(web_contents, url_b));
+  RenderFrameHost* crashed_rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return HasVTOptIn(crashed_rfh); }));
+
+  CrashTab(web_contents);
+  ASSERT_FALSE(crashed_rfh->IsRenderFrameLive());
+  ASSERT_TRUE(HasVTOptIn(crashed_rfh));
+
+  // Going back is a same-origin history navigation, which would normally run a
+  // view transition.
+  TestNavigationObserver back_observer(web_contents);
+  web_contents->GetController().GoBack();
+  back_observer.Wait();
+  EXPECT_TRUE(back_observer.last_navigation_succeeded());
+  EXPECT_EQ(url_a, web_contents->GetLastCommittedURL());
 }
 
 // Ensure a browser-initiated navigation (i.e. typing URL into omnibox) does
