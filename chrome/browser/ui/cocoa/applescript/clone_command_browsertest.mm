@@ -18,7 +18,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
@@ -43,7 +42,6 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
-#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
 namespace AppleScript {
@@ -100,18 +98,14 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateInPlace) {
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(tab_a, url1));
 
-  content::WebContents* tab_b =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
+  content::WebContents* tab_b = AddTabAndWait(browser(), url1);
   ASSERT_TRUE(content::NavigateToURL(tab_b, url2));
   ASSERT_TRUE(tab_b->GetController().CanGoBack());
   ASSERT_TRUE(
       content::ExecJs(tab_b, "sessionStorage.setItem('dupKey', 'preserved');"));
   SetTabAudioMuted(tab_b, true, TabMutedReason::kAppleScript, std::string());
 
-  content::WebContents* tab_c =
-      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_c));
+  content::WebContents* tab_c = AddTabAndWait(browser(), url3);
   ASSERT_EQ(tab_c, browser()->GetTabStripModel()->GetActiveWebContents());
 
   WindowAppleScript* window1 =
@@ -193,12 +187,8 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithinWindow) {
   content::WebContents* tab_a =
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(tab_a, url1));
-  content::WebContents* tab_b =
-      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
-  content::WebContents* tab_c =
-      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_c));
+  AddTabAndWait(browser(), url2);
+  content::WebContents* tab_c = AddTabAndWait(browser(), url3);
   ASSERT_EQ(tab_c, browser()->GetTabStripModel()->GetActiveWebContents());
 
   WindowAppleScript* window1 =
@@ -295,9 +285,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateAcrossWindows) {
   content::WebContents* win1_tab1 =
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(win1_tab1, url1));
-  content::WebContents* win1_tab2 =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(win1_tab2));
+  content::WebContents* win1_tab2 = AddTabAndWait(browser(), url1);
   ASSERT_TRUE(content::NavigateToURL(win1_tab2, url2));
   ASSERT_TRUE(
       content::ExecJs(win1_tab2, "sessionStorage.setItem('crossWin', 'ok');"));
@@ -450,14 +438,10 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
   ASSERT_TRUE(content::NavigateToURL(p0, url1));
   SetTabAudioMuted(p0, true, TabMutedReason::kAppleScript, std::string());
 
-  content::WebContents* g0 =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(g0));
+  content::WebContents* g0 = AddTabAndWait(browser(), url1);
   ASSERT_TRUE(content::NavigateToURL(g0, url2));
 
-  content::WebContents* g1 =
-      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(g1));
+  content::WebContents* g1 = AddTabAndWait(browser(), url3);
 
   browser()->GetTabStripModel()->SetTabPinned(0, true);
   tab_groups::TabGroupId group_id =
@@ -778,12 +762,8 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
   content::WebContents* tab_a =
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(tab_a, url1));
-  content::WebContents* tab_b =
-      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
-  content::WebContents* tab_c =
-      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_c));
+  content::WebContents* tab_b = AddTabAndWait(browser(), url2);
+  content::WebContents* tab_c = AddTabAndWait(browser(), url3);
 
   BrowserWindowInterface* second_browser =
       CreateBrowser(browser()->GetProfile());
@@ -1051,18 +1031,10 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
   content::WebContents* p0 =
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(p0, url1));
-  content::WebContents* p1 =
-      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(p1));
-  content::WebContents* g0 =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(g0));
-  content::WebContents* g1 =
-      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(g1));
-  content::WebContents* u0 =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(u0));
+  content::WebContents* p1 = AddTabAndWait(browser(), url2);
+  content::WebContents* g0 = AddTabAndWait(browser(), url1);
+  content::WebContents* g1 = AddTabAndWait(browser(), url2);
+  content::WebContents* u0 = AddTabAndWait(browser(), url1);
   browser()->GetTabStripModel()->SetTabPinned(0, true);
   browser()->GetTabStripModel()->SetTabPinned(1, true);
   tab_groups::TabGroupId group1 =
@@ -1146,15 +1118,9 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
   ASSERT_TRUE(second_browser);
   content::WebContents* p2 =
       second_browser->GetTabStripModel()->GetActiveWebContents();
-  content::WebContents* g2_0 = chrome::AddSelectedTabWithURL(
-      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(g2_0));
-  content::WebContents* g2_1 = chrome::AddSelectedTabWithURL(
-      second_browser, url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(g2_1));
-  content::WebContents* u2 = chrome::AddSelectedTabWithURL(
-      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(u2));
+  content::WebContents* g2_0 = AddTabAndWait(second_browser, url1);
+  content::WebContents* g2_1 = AddTabAndWait(second_browser, url2);
+  content::WebContents* u2 = AddTabAndWait(second_browser, url1);
   second_browser->GetTabStripModel()->SetTabPinned(0, true);
   tab_groups::TabGroupId group2 =
       second_browser->GetTabStripModel()->AddToNewGroup({1, 2});
@@ -1232,9 +1198,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
 
   content::WebContents* win1_tab1 =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  content::WebContents* win1_tab2 = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(win1_tab2));
+  content::WebContents* win1_tab2 = AddTabAndWait(browser());
 
   BrowserWindowInterface* second_browser =
       CreateBrowser(browser()->GetProfile());
@@ -1535,9 +1499,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
 
   content::WebContents* tab_a =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  content::WebContents* tab_b = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
+  content::WebContents* tab_b = AddTabAndWait(browser());
 
   NSScriptCommandDescription* clone_desc =
       GetCoreSuiteCommandDescription(kAEClone);

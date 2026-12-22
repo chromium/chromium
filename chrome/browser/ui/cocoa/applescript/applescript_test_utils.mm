@@ -26,13 +26,17 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 // SPI to load a script suite from a raw .sdef file.
 @interface NSScriptSuiteRegistry (SPI)
@@ -372,6 +376,18 @@ std::vector<content::WebContents*> GetTabWebContentsOrder(
     contents.push_back(tab_strip->GetWebContentsAt(i));
   }
   return contents;
+}
+
+content::WebContents* AddTabAndWait(BrowserWindowInterface* browser,
+                                    const GURL& url) {
+  content::WebContents* contents =
+      chrome::AddSelectedTabWithURL(browser, url, ui::PAGE_TRANSITION_TYPED);
+  EXPECT_TRUE(content::WaitForLoadStop(contents));
+  return contents;
+}
+
+content::WebContents* AddTabAndWait(BrowserWindowInterface* browser) {
+  return AddTabAndWait(browser, GURL("about:blank"));
 }
 
 Profile& CreateTestProfile(ProfileManager* profile_manager,

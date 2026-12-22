@@ -18,6 +18,7 @@
 #include "base/functional/function_ref.h"
 
 class BrowserWindowInterface;
+class GURL;
 class Profile;
 class ProfileManager;
 @class TabAppleScript;
@@ -132,6 +133,12 @@ NSWhoseSpecifier* MakeTabsWhosePropertyEqualsSpecifier(
 // `browser` must be non-null.
 std::vector<content::WebContents*> GetTabWebContentsOrder(
     BrowserWindowInterface* browser);
+
+// Adds a new selected tab navigated to `url` (or `about:blank` when omitted)
+// in `browser` and waits for its load to finish. `browser` must be non-null.
+content::WebContents* AddTabAndWait(BrowserWindowInterface* browser,
+                                    const GURL& url);
+content::WebContents* AddTabAndWait(BrowserWindowInterface* browser);
 
 // Creates a new profile under a non-null `profile_manager` at the next
 // generated directory path. If `name` is non-empty, sets its local profile name

@@ -23,7 +23,6 @@
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
@@ -469,10 +468,8 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
   EXPECT_FALSE(unattached_tab.playingAudio);
 
   // Add a second tab that will play audio, leaving the first tab silent.
-  content::WebContents* audio_contents = chrome::AddSelectedTabWithURL(
-      browser(), embedded_test_server()->GetURL("/webaudio_oscillator.html"),
-      ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(audio_contents));
+  content::WebContents* audio_contents = AddTabAndWait(
+      browser(), embedded_test_server()->GetURL("/webaudio_oscillator.html"));
 
   NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
   ASSERT_EQ(1u, windows.count);
@@ -552,9 +549,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   // tabs.
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   const GURL url2 = embedded_test_server()->GetURL("/title2.html");
-  content::WebContents* second_contents =
-      chrome::AddSelectedTabWithURL(browser(), url, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+  content::WebContents* second_contents = AddTabAndWait(browser(), url);
 
   NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
   ASSERT_EQ(1u, windows.count);
@@ -702,12 +697,8 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   const GURL url1 = embedded_test_server()->GetURL("/title1.html");
   const GURL url2 = embedded_test_server()->GetURL("/title2.html");
   const GURL url3 = embedded_test_server()->GetURL("/title3.html");
-  content::WebContents* second_contents =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
-  content::WebContents* third_contents =
-      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(third_contents));
+  content::WebContents* second_contents = AddTabAndWait(browser(), url1);
+  content::WebContents* third_contents = AddTabAndWait(browser(), url2);
 
   TabStripModel* tab_strip = browser()->GetTabStripModel();
   ASSERT_EQ(3, tab_strip->count());
@@ -854,9 +845,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedMakeNewTab) {
   const GURL url3 = embedded_test_server()->GetURL("/title3.html");
 
   // Start with one pinned tab and one unpinned tab: [P0, U0].
-  content::WebContents* unpinned_contents =
-      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(unpinned_contents));
+  AddTabAndWait(browser(), url1);
   TabStripModel* tab_strip = browser()->GetTabStripModel();
   tab_strip->SetTabPinned(0, true);
   ASSERT_EQ(2, tab_strip->count());
@@ -1026,9 +1015,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingAudioAndVideo) {
   EXPECT_FALSE(unattached_tab.sharingVideo);
 
   // Add a second tab so `whose` queries distinguish sharing vs. idle tabs.
-  content::WebContents* second_contents = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+  content::WebContents* second_contents = AddTabAndWait(browser());
 
   NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
   ASSERT_EQ(1u, windows.count);
@@ -1131,9 +1118,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingScreen) {
 
   content::WebContents* first_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
-  content::WebContents* second_contents = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+  content::WebContents* second_contents = AddTabAndWait(browser());
 
   NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
   ASSERT_EQ(1u, windows.count);
@@ -1268,12 +1253,8 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Index) {
   // Add two more tabs so there are three tabs in the window.
   content::WebContents* first_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  content::WebContents* second_contents = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
-  content::WebContents* third_contents = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(third_contents));
+  AddTabAndWait(browser());
+  AddTabAndWait(browser());
 
   // A tab constructed directly from WebContents (without `setContainer:`)
   // still resolves its 1-based index.
@@ -1374,16 +1355,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Window) {
   content::WebContents* win1_first_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(win1_first_contents, url1));
-  content::WebContents* win1_second_contents = chrome::AddSelectedTabWithURL(
-      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(win1_second_contents));
+  content::WebContents* win1_second_contents = AddTabAndWait(browser());
 
   BrowserWindowInterface* second_browser =
       CreateBrowser(browser()->GetProfile());
   ASSERT_TRUE(second_browser);
-  content::WebContents* win2_second_contents = chrome::AddSelectedTabWithURL(
-      second_browser, url2, ui::PAGE_TRANSITION_TYPED);
-  ASSERT_TRUE(content::WaitForLoadStop(win2_second_contents));
+  AddTabAndWait(second_browser, url2);
 
   WindowAppleScript* window1 =
       [[WindowAppleScript alloc] initWithBrowser:browser()];
