@@ -2362,10 +2362,11 @@ suite('NewTabPageAppTest', () => {
 
               const fileCarousel = $$(composebox, '#carousel');
               assertTrue(!!fileCarousel);
-              const toolChipsContainer = $$(composebox, '#toolChipsContainer');
-              assertTrue(!!toolChipsContainer);
+              const contextMenuContainer =
+                  $$(composebox, '#contextMenuContainer');
+              assertTrue(!!contextMenuContainer);
               const toolChip =
-                  toolChipsContainer.querySelector('cr-composebox-tool-chip');
+                  contextMenuContainer.querySelector('cr-composebox-tool-chip');
               assertTrue(!!toolChip);
               const toolChipButton = $$(toolChip, '#toolEnabledButton');
               assertTrue(!!toolChipButton);
@@ -2417,10 +2418,11 @@ suite('NewTabPageAppTest', () => {
               composebox.requestUpdate();
               await composebox.updateComplete;
 
-              const toolChipsContainer = $$(composebox, '#toolChipsContainer');
-              assertTrue(!!toolChipsContainer);
+              const contextMenuContainer =
+                  $$(composebox, '#contextMenuContainer');
+              assertTrue(!!contextMenuContainer);
               const toolChip =
-                  toolChipsContainer.querySelector('cr-composebox-tool-chip');
+                  contextMenuContainer.querySelector('cr-composebox-tool-chip');
               assertTrue(!!toolChip);
               const toolChipButton = $$(toolChip, '#toolEnabledButton');
               assertTrue(!!toolChipButton);
@@ -2632,10 +2634,11 @@ suite('NewTabPageAppTest', () => {
               composebox.requestUpdate();
               await composebox.updateComplete;
 
-              const toolChipsContainer = $$(composebox, '#toolChipsContainer');
-              assertTrue(!!toolChipsContainer);
+              const contextMenuContainer =
+                  $$(composebox, '#contextMenuContainer');
+              assertTrue(!!contextMenuContainer);
               const toolChip =
-                  toolChipsContainer.querySelector('cr-composebox-tool-chip');
+                  contextMenuContainer.querySelector('cr-composebox-tool-chip');
               assertTrue(!!toolChip);
               const toolChipButton = $$(toolChip, '#toolEnabledButton');
               assertTrue(!!toolChipButton);
@@ -2674,6 +2677,79 @@ suite('NewTabPageAppTest', () => {
                   LAYOUT_TOLERANCE_PX,
                   'Tool chip button and submit button should be bottom ' +
                       'aligned');
+            });
+
+        test(
+            'tool chip is inline with + pill with 8px gap when tab context ' +
+                'is attached',
+            async () => {
+              loadTimeData.overrideValues({
+                composeboxShowContextMenu: true,
+                tabFaviconChipsToCoinsEnabled: true,
+              });
+              await recreateApp();
+              await microtasksFinished();
+
+              const searchbox = $$(app, '#searchbox');
+              assertTrue(!!searchbox);
+
+              searchbox.dispatchEvent(new CustomEvent('open-composebox', {
+                detail: {
+                  text: 'test query',
+                  files: [],
+                },
+              }));
+              await microtasksFinished();
+
+              const composebox = $$(app, '#composebox') as NtpComposeboxElement;
+              assertTrue(!!composebox);
+              const tabFile = ComposeboxFile.createFromTab(
+                  'test-tab-uuid', 1, 'Example Tab', 'https://example.com');
+              composebox.attachedContext = new Map([[tabFile.uuid, tabFile]]);
+              composebox.inputState = new MockInputState({
+                allowedInputTypes: [InputType.kBrowserTab],
+                activeTool: ToolMode.kCanvas,
+              });
+              await microtasksFinished();
+
+              const contextMenuContainer =
+                  $$(composebox, '#contextMenuContainer');
+              assertTrue(!!contextMenuContainer);
+              const entrypoint = queryShadowPath(
+                  composebox, '#contextEntrypoint', '#entrypointButton',
+                  '#entrypoint');
+              assertTrue(!!entrypoint);
+              const toolChip =
+                  contextMenuContainer.querySelector('cr-composebox-tool-chip');
+              assertTrue(!!toolChip);
+              const toolChipButton = $$(toolChip, '#toolEnabledButton');
+              assertTrue(!!toolChipButton);
+              const toolChipPill =
+                  $$(toolChip, '.chip-content') ?? toolChipButton;
+
+              const submitElement = $$(composebox, 'cr-composebox-submit');
+              assertTrue(!!submitElement);
+              const submitIcon = $$(submitElement, '#submitContainer');
+              assertTrue(!!submitIcon);
+
+              const entrypointRect = entrypoint.getBoundingClientRect();
+              const toolChipRect = toolChipPill.getBoundingClientRect();
+              assertNear(
+                  entrypointRect.top, toolChipRect.top, LAYOUT_TOLERANCE_PX,
+                  'Tool chip and + pill should be top aligned');
+              assertNear(
+                  entrypointRect.bottom, toolChipRect.bottom,
+                  LAYOUT_TOLERANCE_PX,
+                  'Tool chip and + pill should be bottom aligned');
+              assertNear(
+                  8, toolChipRect.left - entrypointRect.right,
+                  LAYOUT_TOLERANCE_PX,
+                  'Horizontal gap between + pill and tool chip should be 8px');
+              assertNear(
+                  toolChipButton.getBoundingClientRect().bottom,
+                  submitIcon.getBoundingClientRect().bottom,
+                  LAYOUT_TOLERANCE_PX,
+                  'Tool chip and submit button should be bottom aligned');
             });
       });
     });

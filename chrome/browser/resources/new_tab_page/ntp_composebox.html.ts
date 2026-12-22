@@ -116,19 +116,9 @@ ${this.errorMessage ? html`
                   @delete-file="${this.onDeleteFile}">
               </cr-composebox-file-carousel>
             ` : ''}
-            ${this.contextMenuEnabled ? html`
-              ${getContextMenuHtml.bind(this)()}
-            ` : ''}
-            ${this.inToolMode ? html`
-              <div class="context-menu-container" id="toolChipsContainer"
-                  part="tool-chips-container">
-                <cr-composebox-tool-chip exportparts="tool-chip-label"
-                    .inputState="${this.inputState}"
-                    .isCanvasQuerySubmitted="${this.isCanvasQuerySubmitted}"
-                    @tool-click="${this.onToolClick}" part="tool-chip">
-                </cr-composebox-tool-chip>
-              </div>
-            ` : ''}
+            ${this.contextMenuEnabled || this.inToolMode ?
+                getContextMenuHtml.bind(this)() :
+                ''}
           </div>
           ${!this.persistentAimButtonEnabled_ && this.shouldShowSubmitButton() ?
               html`
