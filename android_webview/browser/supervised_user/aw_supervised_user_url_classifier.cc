@@ -27,7 +27,7 @@ AwSupervisedUserUrlClassifier::AwSupervisedUserUrlClassifier() {
   local_state_ = AwBrowserProcess::GetInstance()->local_state();
   JNIEnv* env = AttachCurrentThread();
   platform_supports_url_checks_ =
-      Java_AwSupervisedUserUrlClassifier_shouldCreateThrottle(env);
+      AwSupervisedUserUrlClassifierJni::shouldCreateThrottle(env);
 }
 
 // static
@@ -57,7 +57,7 @@ void AwSupervisedUserUrlClassifier::ShouldBlockUrl(
     const GURL& request_url,
     UrlClassifierCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwSupervisedUserUrlClassifier_shouldBlockUrl(
+  AwSupervisedUserUrlClassifierJni::shouldBlockUrl(
       env, url::GURLAndroid::FromNativeGURL(env, request_url),
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
@@ -76,7 +76,6 @@ void AwSupervisedUserUrlClassifier::SetUserRequiresUrlChecks(
 }
 
 static void JNI_AwSupervisedUserUrlClassifier_SetUserRequiresUrlChecks(
-    JNIEnv* env,
     bool user_requires_url_checks) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   AwSupervisedUserUrlClassifier::GetInstance()->SetUserRequiresUrlChecks(

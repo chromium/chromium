@@ -4,6 +4,8 @@
 
 #include "android_webview/browser/metrics/android_metrics_log_uploader.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/logging.h"
 #include "base/task/thread_pool.h"
@@ -30,9 +32,9 @@ AndroidMetricsLogUploader::~AndroidMetricsLogUploader() = default;
 int32_t UploadLogWithUploader(std::string log_data) {
   AndroidMetricsLogUploader::MaybeFilterLog(log_data);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> java_data = ToJavaByteArray(env, log_data);
+  ScopedJavaLocalRef<JArray<int8_t>> java_data = ToJavaByteArray(env, log_data);
 
-  return Java_AndroidMetricsLogUploader_uploadLog(env, java_data);
+  return AndroidMetricsLogUploaderJni::uploadLog(env, java_data);
 }
 
 void AndroidMetricsLogUploader::MaybeFilterLog(std::string& log_data) {

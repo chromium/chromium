@@ -55,7 +55,7 @@ PrimaryCpuAbiBitness ComputePrimaryCpuAbiBitness() {
 MultipleUserProfilesState GetMultipleUserProfilesState() {
   static MultipleUserProfilesState multiple_user_profiles_state =
       static_cast<MultipleUserProfilesState>(
-          Java_SystemStateUtil_getMultipleUserProfilesState(
+          SystemStateUtilJni::getMultipleUserProfilesState(
               jni_zero::AttachCurrentThread()));
   return multiple_user_profiles_state;
 }
@@ -72,7 +72,7 @@ std::optional<AgsaProcessName> GetAgsaProcessNameEnum() {
     return std::nullopt;
   }
   std::string process_name =
-      Java_SystemStateUtil_getProcessName(jni_zero::AttachCurrentThread());
+      SystemStateUtilJni::getProcessName(jni_zero::AttachCurrentThread());
   return internal::GetAgsaProcessNameEnumImpl(process_name);
 }
 

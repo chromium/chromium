@@ -28,7 +28,7 @@ AwAdvancedProtectionStatusManagerBridge::
 // static
 bool AwAdvancedProtectionStatusManagerBridge::IsUnderAdvancedProtection() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AwAdvancedProtectionStatusManagerBridge_isUnderAdvancedProtection(
+  return AwAdvancedProtectionStatusManagerBridgeJni::isUnderAdvancedProtection(
       env);
 }
 
@@ -40,8 +40,7 @@ void AwAdvancedProtectionStatusManagerBridge::
 }
 
 static void
-JNI_AwAdvancedProtectionStatusManagerBridge_OnAdvancedProtectionOsSettingChanged(
-    JNIEnv* env) {
+JNI_AwAdvancedProtectionStatusManagerBridge_OnAdvancedProtectionOsSettingChanged() {
   AwAdvancedProtectionStatusManagerBridge::GetInstance()
       ->OnAdvancedProtectionOsSettingChanged();
 }
@@ -49,7 +48,7 @@ JNI_AwAdvancedProtectionStatusManagerBridge_OnAdvancedProtectionOsSettingChanged
 void AwAdvancedProtectionStatusManagerBridge::AddObserver(Observer* observer) {
   if (observers_.empty()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AwAdvancedProtectionStatusManagerBridge_startObserving(env);
+    AwAdvancedProtectionStatusManagerBridgeJni::startObserving(env);
   }
   observers_.AddObserver(observer);
   // Notify observer of current state.
@@ -61,7 +60,7 @@ void AwAdvancedProtectionStatusManagerBridge::RemoveObserver(
   observers_.RemoveObserver(observer);
   if (observers_.empty()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AwAdvancedProtectionStatusManagerBridge_stopObserving(env);
+    AwAdvancedProtectionStatusManagerBridgeJni::stopObserving(env);
   }
 }
 

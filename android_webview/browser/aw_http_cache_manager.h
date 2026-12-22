@@ -5,8 +5,6 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_HTTP_CACHE_MANAGER_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_HTTP_CACHE_MANAGER_H_
 
-#include <jni.h>
-
 #include <optional>
 
 #include "android_webview/browser_jni_headers/AwHttpCacheManager_shared_jni.h"
@@ -49,22 +47,17 @@ class AwHttpCacheManager {
 
   // Get the HTTP cache quota that would be allocated in the absence of a
   // customized cache quota.
-  // |env| is ignored and may be nullptr.
-  int64_t GetDefaultQuotaBytes(JNIEnv* env) const;
+  int64_t GetDefaultQuotaBytes() const;
   // Reset the HTTP cache quota to an automatic default value.
-  // |env| is ignored and may be nullptr.
-  void UseDefaultQuota(JNIEnv* env);
+  void UseDefaultQuota();
   // Get whether the HTTP cache quota is using an automatic default value.
-  // |env| is ignored and may be nullptr.
-  bool IsUsingDefaultQuota(JNIEnv* env) const;
+  bool IsUsingDefaultQuota() const;
   // Get the concrete HTTP cache quota that is currently in effect.
-  // |env| is ignored and may be nullptr.
-  int64_t GetQuotaBytes(JNIEnv* env) const;
+  int64_t GetQuotaBytes() const;
   // Set the HTTP cache quota to a specific (non-default) value. This may
   // trigger expensive disk operations, including cache initialization and
-  // evictions. |env| is ignored and may be nullptr. |quota_in_bytes| must be >=
-  // 0.
-  void SetQuotaBytes(JNIEnv* env, int64_t quota_in_bytes);
+  // evictions. |quota_in_bytes| must be >= 0.
+  void SetQuotaBytes(int64_t quota_in_bytes);
 
  private:
   // Updates a quota to a specific or default value.

@@ -78,7 +78,7 @@ void AwSupervisedUserBlockingPage::CommandReceived(const std::string& command) {
   switch (cmd) {
     case security_interstitials::CMD_OPEN_HELP_CENTER: {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_AwSupervisedUserHelper_openHelpCenterInDefaultBrowser(env);
+      AwSupervisedUserHelperJni::openHelpCenterInDefaultBrowser(env);
       break;
     }
     case security_interstitials::CMD_DONT_PROCEED:

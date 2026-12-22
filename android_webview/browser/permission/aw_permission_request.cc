@@ -32,7 +32,7 @@ jni_zero::ScopedJavaLocalRef<JAwPermissionRequest> AwPermissionRequest::Create(
   int64_t resources = permission_request->GetResources();
   AwPermissionRequest* raw_request = permission_request.get();
   ScopedJavaLocalRef<JAwPermissionRequest> java_peer =
-      Java_AwPermissionRequest_create(
+      AwPermissionRequestJni::create(
           env, jni_zero::MakeUnique(std::move(permission_request)), origin,
           resources);
   raw_request->java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_peer);
@@ -64,7 +64,7 @@ void AwPermissionRequest::DeleteThis() {
   ScopedJavaLocalRef<JAwPermissionRequest> j_request = GetJavaObject();
   if (!j_request)
     return;
-  Java_AwPermissionRequest_destroyNative(AttachCurrentThread(), j_request);
+  j_request->destroyNative(AttachCurrentThread());
 }
 
 ScopedJavaLocalRef<JAwPermissionRequest> AwPermissionRequest::GetJavaObject() {

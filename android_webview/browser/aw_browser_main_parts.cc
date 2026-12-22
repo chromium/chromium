@@ -274,7 +274,7 @@ int AwBrowserMainParts::PreMainMessageLoopRun() {
   }
   metrics_logger_ = std::make_unique<metrics::MemoryMetricsLogger>();
 
-  Java_AwInterfaceRegistrar_registerMojoInterfaces(
+  AwInterfaceRegistrarJni::registerMojoInterfaces(
       jni_zero::AttachCurrentThread());
 
   // The global NetworkService instance (network::NetworkService) is profile

@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <string>
@@ -85,7 +86,7 @@ static bool JNI_VariationsSeedLoader_ParseAndSaveSeedProto(
 
 static bool JNI_VariationsSeedLoader_ParseAndSaveSeedProtoFromByteArray(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> seed_as_bytes) {
+    jni_zero::JavaRef<JArray<int8_t>> seed_as_bytes) {
   // Parse the proto.
   std::unique_ptr<AwVariationsSeed> seed =
       std::make_unique<AwVariationsSeed>(AwVariationsSeed::default_instance());
@@ -118,7 +119,7 @@ std::unique_ptr<AwVariationsSeed> TakeSeed() {
 
 void CacheSeedFreshness(long freshness) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_VariationsSeedLoader_cacheSeedFreshness(env, freshness);
+  VariationsSeedLoaderJni::cacheSeedFreshness(env, freshness);
 }
 
 }  // namespace android_webview

@@ -47,11 +47,11 @@ class AwWebMessageHost : public js_injection::WebMessageHost {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     // We do manual conversion here to explicitly pass ownership which is
     // not done automatically by the default JniZero converter.
-    jni_zero::ScopedJavaLocalRef<jobjectArray> jports =
+    jni_zero::ScopedJavaLocalRef<JArray<JMessagePort>> jports =
         content::android::CreateJavaMessagePort(std::move(message->ports));
-    Java_WebMessageListenerHolder_onPostMessage(
-        env, listener_, message->message, top_level_origin_string_,
-        origin_string_, is_main_frame_, jports, reply_proxy_.GetJavaPeer());
+    listener_->onPostMessage(env, message->message, top_level_origin_string_,
+                             origin_string_, is_main_frame_, jports,
+                             reply_proxy_.GetJavaPeer());
   }
 
  private:
@@ -82,7 +82,7 @@ AwWebMessageHostFactory::GetWebMessageListenerInfo(
     const auto& factory = factories[i];
     const std::vector<std::string> rules =
         factory.allowed_origin_rules.Serialize();
-    ret.push_back(Java_WebMessageListenerInfo_create(
+    ret.push_back(WebMessageListenerInfoJni::create(
         env, factory.js_name, rules, factory.world_id,
         static_cast<AwWebMessageHostFactory*>(factory.factory)->listener_));
   }

@@ -33,8 +33,7 @@ bool AwContentRestrictionManagerClient::Delegate::
     IsContentRestrictionEnabled() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AwContentRestrictionManagerBridge_isContentRestrictionEnabled(
-      env, java_bridge_);
+  return java_bridge_->isContentRestrictionEnabled(env);
 }
 
 void AwContentRestrictionManagerClient::Delegate::RequestContentClassification(
@@ -44,8 +43,8 @@ void AwContentRestrictionManagerClient::Delegate::RequestContentClassification(
     ContentClassificationCallback callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AwContentRestrictionManagerBridge_requestContentClassification(
-      env, java_bridge_, navigation_id, url, mime_type,
+  java_bridge_->requestContentClassification(
+      env, navigation_id, url, mime_type,
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
 
@@ -53,16 +52,14 @@ bool AwContentRestrictionManagerClient::Delegate::
     SendShowRestrictedContentIntent(const GURL& url) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AwContentRestrictionManagerBridge_sendShowRestrictedContentIntent(
-      env, java_bridge_, url.spec());
+  return java_bridge_->sendShowRestrictedContentIntent(env, url.spec());
 }
 
 int AwContentRestrictionManagerClient::Delegate::
     CreateRequestBodyPipeAndGetWriteFd(int64_t navigation_id) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AwContentRestrictionManagerBridge_createRequestBodyPipeAndGetWriteFd(
-      env, java_bridge_, navigation_id);
+  return java_bridge_->createRequestBodyPipeAndGetWriteFd(env, navigation_id);
 }
 
 AwContentRestrictionManagerClient::ClassificationRequestTracker::
@@ -148,7 +145,7 @@ AwContentRestrictionManagerClient::Create() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaGlobalRef<JAwContentRestrictionManagerBridge> java_bridge(
-      Java_AwContentRestrictionManagerBridge_Constructor(env));
+      AwContentRestrictionManagerBridgeJni::New(env));
   auto delegate = std::make_unique<Delegate>(java_bridge);
   PrefService* pref_service = nullptr;
   auto* const browser_process = AwBrowserProcess::GetInstance();
@@ -201,7 +198,7 @@ AwContentRestrictionManagerClient::~AwContentRestrictionManagerClient() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!java_bridge_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AwContentRestrictionManagerBridge_destroy(env, java_bridge_);
+    java_bridge_->destroy(env);
   }
 }
 

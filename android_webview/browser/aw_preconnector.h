@@ -5,8 +5,6 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_PRECONNECTOR_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_PRECONNECTOR_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "android_webview/browser_jni_headers/AwPreconnector_shared_jni.h"
@@ -79,7 +77,7 @@ class AwPreconnector : public content::PreconnectManager::Delegate,
   AwPreconnector& operator=(const AwPreconnector&) = delete;
 
   // Preconnects to the given URL. Returns false if the URL is invalid.
-  bool Preconnect(JNIEnv* env, const GURL& url);
+  bool Preconnect(const GURL& url);
 
   jni_zero::ScopedJavaLocalRef<JAwPreconnector> GetJavaAwPreconnector();
 

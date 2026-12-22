@@ -35,15 +35,15 @@ void JavaScriptResultCallback(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JsReplyProxy_onEvaluateJavaScriptResult(env, j_json, result.has_value(),
-                                               error, callback);
+  JsReplyProxyJni::onEvaluateJavaScriptResult(env, j_json, result.has_value(),
+                                              error, callback);
 }
 }  // namespace
 
 JsReplyProxy::JsReplyProxy(js_injection::WebMessageReplyProxy* reply_proxy)
     : reply_proxy_(reply_proxy) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_.Reset(Java_JsReplyProxy_create(env, jni_zero::MakeRaw(this)));
+  java_ref_.Reset(JsReplyProxyJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 JsReplyProxy::~JsReplyProxy() {
@@ -51,21 +51,19 @@ JsReplyProxy::~JsReplyProxy() {
     return;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JsReplyProxy_onDestroy(env, java_ref_);
+  java_ref_->onDestroy(env);
 }
 
 jni_zero::ScopedJavaLocalRef<JJsReplyProxy> JsReplyProxy::GetJavaPeer() {
   return jni_zero::ScopedJavaLocalRef<JJsReplyProxy>(java_ref_);
 }
 
-void JsReplyProxy::PostMessage(JNIEnv* env,
-                               jni_zero::JavaRef<JMessagePayload> payload) {
+void JsReplyProxy::PostMessage(jni_zero::JavaRef<JMessagePayload> payload) {
   reply_proxy_->PostWebMessage(
       content::android::ConvertToWebMessagePayloadFromJava(payload));
 }
 
 void JsReplyProxy::ExecuteJavaScript(
-    JNIEnv* env,
     const std::u16string& java_script,
     jni_zero::JavaRef<JJavaScriptExecutionCallback> callback) {
   if (!callback) {
@@ -81,7 +79,7 @@ void JsReplyProxy::ExecuteJavaScript(
               callback)));
 }
 
-std::optional<bool> JsReplyProxy::IsCrossOriginIsolated(JNIEnv* env) {
+std::optional<bool> JsReplyProxy::IsCrossOriginIsolated() {
   if (!reply_proxy_) {
     return std::nullopt;
   }

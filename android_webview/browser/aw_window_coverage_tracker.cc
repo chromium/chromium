@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stdint.h>
+
 #include "android_webview/browser/aw_browser_process.h"
 #include "android_webview/browser/metrics/visibility_metrics_logger.h"
 #include "base/android/jni_array.h"
@@ -19,7 +21,7 @@ static void JNI_AwWindowCoverageTracker_UpdateScreenCoverage(
     JNIEnv* env,
     int32_t global_percentage,
     jni_zero::JavaRef<JArray<jstring>> jschemes,
-    jni_zero::JavaRef<jintArray> jscheme_percentages) {
+    jni_zero::JavaRef<JArray<int32_t>> jscheme_percentages) {
   std::vector<std::string> schemes;
   AppendJavaStringArrayToStringVector(env, jschemes, &schemes);
 

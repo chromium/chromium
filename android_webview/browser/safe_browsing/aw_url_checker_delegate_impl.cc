@@ -120,14 +120,13 @@ bool AwUrlCheckerDelegateImpl::ShouldSkipRequestCheck(
     base::optional_ref<const base::UnguessableToken> render_frame_token,
     bool originated_from_service_worker) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_AwSafeBrowsingSafeModeAction_isSafeBrowsingDisabled(env)) {
+  if (AwSafeBrowsingSafeModeActionJni::isSafeBrowsingDisabled(env)) {
     return true;
   }
 
   std::unique_ptr<AwContentsIoThreadClient> client;
   if (originated_from_service_worker) {
-    if (!Java_AwSafeBrowsingConfigHelper_getSafeBrowsingEnabledByManifest(
-            env)) {
+    if (!AwSafeBrowsingConfigHelperJni::getSafeBrowsingEnabledByManifest(env)) {
       // Skip the check if safe browsing is disabled in the app's manifest.
       return true;
     }
@@ -162,7 +161,7 @@ bool AwUrlCheckerDelegateImpl::ShouldSkipRequestCheck(
   }
 
   // Skip the check if we can't call GMS APIs.
-  bool can_use_gms = Java_AwSafeBrowsingConfigHelper_canUseGms(env);
+  bool can_use_gms = AwSafeBrowsingConfigHelperJni::canUseGms(env);
   if (!can_use_gms) {
     return true;
   }
@@ -336,7 +335,6 @@ void AwUrlCheckerDelegateImpl::StartDisplayingDefaultBlockingPage(
 }
 
 static void JNI_AwSafeBrowsingConfigHelper_SetSafeBrowsingUserOptIn(
-    JNIEnv* env,
     bool user_requires_safe_browsing_checks) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   PrefService* local_state = AwBrowserProcess::GetInstance()->local_state();
@@ -349,8 +347,7 @@ static void JNI_AwSafeBrowsingConfigHelper_SetSafeBrowsingUserOptIn(
 }
 
 static bool
-JNI_AwSafeBrowsingConfigHelper_GetSafeBrowsingUserOptInForTesting(  // IN-TEST
-    JNIEnv* env) {
+JNI_AwSafeBrowsingConfigHelper_GetSafeBrowsingUserOptInForTesting() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   PrefService* local_state = AwBrowserProcess::GetInstance()->local_state();
   return local_state->GetBoolean(prefs::kSafeBrowsingUserOptIn);

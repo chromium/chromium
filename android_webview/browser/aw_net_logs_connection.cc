@@ -58,12 +58,11 @@ AwNetLogsConnection* GetInstance() {
   return instance;
 }
 
-static void JNI_AwNetLogsConnection_StartNetLogs(JNIEnv* env,
-                                                 const int32_t j_fd) {
+static void JNI_AwNetLogsConnection_StartNetLogs(const int32_t j_fd) {
   GetInstance()->startNetLogBounded(j_fd);
 }
 
-static void JNI_AwNetLogsConnection_StopNetLogs(JNIEnv* env) {
+static void JNI_AwNetLogsConnection_StopNetLogs() {
   GetInstance()->stopNetLogs();
 }
 

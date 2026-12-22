@@ -37,13 +37,11 @@ bool AwSupervisedUserSafeModeAction::IsSupervisionEnabled() {
 }
 
 static void JNI_AwSupervisedUserSafeModeAction_SetSupervisionEnabled(
-    JNIEnv* env,
     bool value) {
   AwSupervisedUserSafeModeAction::GetInstance()->SetSupervisionEnabled(value);
 }
 
-static bool JNI_AwSupervisedUserSafeModeAction_IsSupervisionEnabled(
-    JNIEnv* env) {
+static bool JNI_AwSupervisedUserSafeModeAction_IsSupervisionEnabled() {
   return AwSupervisedUserSafeModeAction::GetInstance()->IsSupervisionEnabled();
 }
 

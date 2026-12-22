@@ -77,7 +77,7 @@ namespace jni_zero {
 ScopedJavaLocalRef<JAwWebResourceRequest>
 ToJniTrait<JAwWebResourceRequest, android_webview::AwWebResourceRequest>::
     Convert(JNIEnv* env, const android_webview::AwWebResourceRequest& request) {
-  return android_webview::Java_AwWebResourceRequest_create(
+  return AwWebResourceRequestJni::create(
       env, request.url, request.is_outermost_main_frame,
       request.has_user_gesture, request.method, request.header_names,
       request.header_values);

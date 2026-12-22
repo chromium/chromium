@@ -6,7 +6,6 @@
 #define ANDROID_WEBVIEW_BROWSER_GFX_AW_DRAW_FN_IMPL_H_
 
 #include "android_webview/browser/gfx/aw_vulkan_context_provider.h"
-#include "android_webview/browser/gfx/compositor_frame_consumer.h"
 #include "android_webview/browser/gfx/render_thread_manager.h"
 #include "android_webview/public/browser/draw_fn.h"
 #include "base/containers/circular_deque.h"
@@ -44,8 +43,8 @@ class AwDrawFnImpl {
   ~AwDrawFnImpl();
 
   void ReleaseHandle();
-  int32_t GetFunctorHandle(JNIEnv* env);
-  int64_t GetCompositorFrameConsumer(JNIEnv* env);
+  int32_t GetFunctorHandle();
+  int64_t GetCompositorFrameConsumer();
 
   int functor_handle() { return functor_handle_; }
   void OnSync(AwDrawFn_OnSyncParams* params);
@@ -57,10 +56,6 @@ class AwDrawFnImpl {
   void RemoveOverlays(AwDrawFn_RemoveOverlaysParams* params);
 
  private:
-  CompositorFrameConsumer* GetCompositorFrameConsumer() {
-    return &render_thread_manager_;
-  }
-
   int functor_handle_;
 
   RenderThreadManager render_thread_manager_;

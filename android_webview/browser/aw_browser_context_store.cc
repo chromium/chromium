@@ -257,15 +257,13 @@ AwBrowserContext* AwBrowserContextStore::GetDefault() {
 }
 
 static bool JNI_AwBrowserContextStore_CheckNamedContextExists(
-    JNIEnv* const env,
     const std::string& jname) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   return AwBrowserContextStore::GetInstance()->Exists(jname);
 }
 
 static jni_zero::ScopedJavaLocalRef<JAwBrowserContext>
-JNI_AwBrowserContextStore_GetNamedContextJava(JNIEnv* const env,
-                                              const std::string& jname,
+JNI_AwBrowserContextStore_GetNamedContextJava(const std::string& jname,
                                               bool create_if_needed) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   AwBrowserContext* context =
@@ -294,7 +292,6 @@ static bool JNI_AwBrowserContextStore_DeleteNamedContext(
 }
 
 static std::string JNI_AwBrowserContextStore_GetNamedContextPathForTesting(
-    JNIEnv* const env,
     const std::string& name) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   AwBrowserContextStore* store = AwBrowserContextStore::GetInstance();
@@ -305,7 +302,7 @@ static std::string JNI_AwBrowserContextStore_GetNamedContextPathForTesting(
   return path.value();
 }
 
-static jni_zero::ScopedJavaLocalRef<jobjectArray>
+static jni_zero::ScopedJavaLocalRef<JArray<jstring>>
 JNI_AwBrowserContextStore_ListAllContexts(JNIEnv* env) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   const std::vector<std::string> names =

@@ -128,11 +128,10 @@ RootBeginFrameSourceWebView::RootBeginFrameSourceWebView()
     : begin_frame_source_(kNotRestartableId,
                           60.0f,
                           /*requires_align_with_java=*/true),
-      j_object_(Java_RootBeginFrameSourceWebView_Constructor(
+      j_object_(RootBeginFrameSourceWebViewJni::New(
           jni_zero::AttachCurrentThread())) {
   begin_frame_source_.UpdateRefreshRate(
-      Java_RootBeginFrameSourceWebView_getRefreshRate(
-          jni_zero::AttachCurrentThread(), j_object_));
+      j_object_->getRefreshRate(jni_zero::AttachCurrentThread()));
   ObserveBeginFrameSource(&begin_frame_source_);
 }
 
@@ -143,7 +142,6 @@ void RootBeginFrameSourceWebView::OnUpdateRefreshRate(float refresh_rate) {
 }
 
 static void JNI_RootBeginFrameSourceWebView_OnUpdateRefreshRate(
-    JNIEnv* env,
     float refresh_rate) {
   RootBeginFrameSourceWebView::GetInstance()->OnUpdateRefreshRate(refresh_rate);
 }

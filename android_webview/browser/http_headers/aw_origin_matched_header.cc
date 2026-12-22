@@ -101,8 +101,8 @@ bool AwOriginMatchedHeader::MatchesNameValue(
 
 jni_zero::ScopedJavaLocalRef<JAwOriginMatchedHeader>
 AwOriginMatchedHeader::ToJavaObject(JNIEnv* env) {
-  return Java_AwOriginMatchedHeader_create(env, name_, value_,
-                                           matcher_.Serialize());
+  return AwOriginMatchedHeaderJni::create(env, name_, value_,
+                                          matcher_.Serialize());
 }
 
 }  // namespace android_webview

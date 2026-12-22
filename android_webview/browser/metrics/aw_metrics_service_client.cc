@@ -483,7 +483,7 @@ void AwMetricsServiceClient::RegisterSyntheticFieldTrial(
 void AwMetricsServiceClient::FlushPendingSyntheticTrialsFromJava() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AwMetricsServiceClient_flushPendingSyntheticTrials(env);
+  AwMetricsServiceClientJni::flushPendingSyntheticTrials(env);
 }
 
 void AwMetricsServiceClient::RegisterPreStartupExternalExperiments(
@@ -721,7 +721,7 @@ InstallerPackageType AwMetricsServiceClient::GetInstallerPackageType() {
   // Check with Java side, to see if it's OK to log the package name for this
   // type of app (see Java side for the specific requirements).
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  int type = Java_AwMetricsServiceClient_getInstallerPackageType(env);
+  int type = AwMetricsServiceClientJni::getInstallerPackageType(env);
   return static_cast<InstallerPackageType>(type);
 }
 
@@ -741,7 +741,7 @@ std::string AwMetricsServiceClient::GetAppPackageNameIfLoggable() {
 }
 
 std::string AwMetricsServiceClient::GetAppPackageName() {
-  return Java_AwMetricsServiceClient_getAppPackageName(
+  return AwMetricsServiceClientJni::getAppPackageName(
       jni_zero::AttachCurrentThread());
 }
 
@@ -854,12 +854,11 @@ void AwMetricsServiceClient::RegisterMetricsPrefs(
 base::FilePath AwMetricsServiceClient::GetNoBackupFilesDir() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::FilePath(
-      Java_AwMetricsServiceClient_getNoBackupFilesDirForMetrics(env));
+      AwMetricsServiceClientJni::getNoBackupFilesDirForMetrics(env));
 }
 
 // static
-static void JNI_AwMetricsServiceClient_SetHaveMetricsConsent(JNIEnv* env,
-                                                             bool user_consent,
+static void JNI_AwMetricsServiceClient_SetHaveMetricsConsent(bool user_consent,
                                                              bool app_consent) {
   AwMetricsServiceClient::GetInstance()->SetHaveMetricsConsent(user_consent,
                                                                app_consent);
@@ -867,7 +866,6 @@ static void JNI_AwMetricsServiceClient_SetHaveMetricsConsent(JNIEnv* env,
 
 // static
 static void JNI_AwMetricsServiceClient_SetFastStartupForTesting(
-    JNIEnv* env,
     bool fast_startup_for_testing) {
   AwMetricsServiceClient::GetInstance()->SetFastStartupForTesting(
       fast_startup_for_testing);
@@ -875,7 +873,6 @@ static void JNI_AwMetricsServiceClient_SetFastStartupForTesting(
 
 // static
 static void JNI_AwMetricsServiceClient_SetUploadIntervalForTesting(
-    JNIEnv* env,
     int64_t upload_interval_ms) {
   AwMetricsServiceClient::GetInstance()->SetUploadIntervalForTesting(
       base::Milliseconds(upload_interval_ms));
@@ -891,7 +888,6 @@ JNI_AwMetricsServiceClient_SetOnFinalMetricsCollectedListenerForTesting(
 
 // static
 static void JNI_AwMetricsServiceClient_RegisterSyntheticFieldTrial(
-    JNIEnv* env,
     const std::string& trial_name,
     const std::string& group_name,
     int32_t annotation_mode) {

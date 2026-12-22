@@ -143,7 +143,7 @@ void OnRenderProcessGone(
 
   // By this point we have moved the minidump to the crash directory, so it can
   // now be copied and uploaded.
-  Java_AwMinidumpUploader_triggerMinidumpUploading(
+  AwMinidumpUploaderJni::triggerMinidumpUploading(
       jni_zero::AttachCurrentThread());
 }
 

@@ -73,7 +73,7 @@ AwHttpCacheManager::GetJavaHttpCacheManager() {
   if (!java_obj_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     java_obj_ =
-        Java_AwHttpCacheManager_create(env, reinterpret_cast<intptr_t>(this));
+        AwHttpCacheManagerJni::create(env, reinterpret_cast<intptr_t>(this));
   }
   return jni_zero::ScopedJavaLocalRef<JAwHttpCacheManager>(java_obj_);
 }
@@ -113,7 +113,7 @@ void AwHttpCacheManager::RecordInitialQuotaHistogram() {
               kUseDefaultHttpCacheQuota);
 }
 
-int64_t AwHttpCacheManager::GetDefaultQuotaBytes(JNIEnv* env) const {
+int64_t AwHttpCacheManager::GetDefaultQuotaBytes() const {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!IsQuotaApiEnabled()) {
     return GetDefaultHttpCacheSize();
@@ -123,11 +123,11 @@ int64_t AwHttpCacheManager::GetDefaultQuotaBytes(JNIEnv* env) const {
                     features::kWebViewHttpCacheQuotaApiMaximum.Get());
 }
 
-void AwHttpCacheManager::UseDefaultQuota(JNIEnv* env) {
+void AwHttpCacheManager::UseDefaultQuota() {
   SetQuotaBytesInternal(kUseDefaultHttpCacheQuota);
 }
 
-bool AwHttpCacheManager::IsUsingDefaultQuota(JNIEnv* env) const {
+bool AwHttpCacheManager::IsUsingDefaultQuota() const {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!IsQuotaApiEnabled()) {
     return true;
@@ -136,7 +136,7 @@ bool AwHttpCacheManager::IsUsingDefaultQuota(JNIEnv* env) const {
          kUseDefaultHttpCacheQuota;
 }
 
-int64_t AwHttpCacheManager::GetQuotaBytes(JNIEnv* env) const {
+int64_t AwHttpCacheManager::GetQuotaBytes() const {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!IsQuotaApiEnabled()) {
     return GetDefaultHttpCacheSize();
@@ -156,7 +156,7 @@ int64_t AwHttpCacheManager::GetQuotaBytes(JNIEnv* env) const {
                     int64_t{features::kWebViewHttpCacheQuotaApiMaximum.Get()});
 }
 
-void AwHttpCacheManager::SetQuotaBytes(JNIEnv* env, int64_t quota_in_bytes) {
+void AwHttpCacheManager::SetQuotaBytes(int64_t quota_in_bytes) {
   CHECK_NE(quota_in_bytes, kUseDefaultHttpCacheQuota);
   CHECK_GE(quota_in_bytes, 0);
   SetQuotaBytesInternal(quota_in_bytes);
@@ -180,8 +180,7 @@ void AwHttpCacheManager::SetQuotaBytesInternal(int64_t quota_in_bytes) {
       // Use GetQuotaBytes instead of quota_in_bytes, because it applies checks
       // and adjustments.
       partition->GetNetworkContext()->SetHttpCacheMaxSize(
-          base::ByteSize(
-              base::checked_cast<uint64_t>(GetQuotaBytes(/*env=*/nullptr))),
+          base::ByteSize(base::checked_cast<uint64_t>(GetQuotaBytes())),
           features::kWebViewHttpCacheQuotaApiForceBackendInit.Get());
     }
   }
@@ -223,7 +222,7 @@ void AwHttpCacheManager::RecordQuotaSetterHistograms(int64_t quota_in_bytes) {
       base::saturated_cast<int>(quota_in_bytes / 1024));
 
   // Relative value in %.
-  int64_t default_quota_in_bytes = GetDefaultQuotaBytes(/*env=*/nullptr);
+  int64_t default_quota_in_bytes = GetDefaultQuotaBytes();
   CHECK_GT(default_quota_in_bytes, 0);
   base::UmaHistogramCounts10000(
       is_default_profile

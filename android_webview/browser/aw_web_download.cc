@@ -207,8 +207,8 @@ void AwWebDownload::ReportResult(Result result, int64_t total_bytes) {
   // onFinished() destroys this object, so callers must not touch it afterwards.
   jni_zero::ScopedJavaGlobalRef<JAwWebDownload> java_download =
       std::move(java_download_);
-  Java_AwWebDownload_onFinished(jni_zero::AttachCurrentThread(), java_download,
-                                result, total_bytes);
+  java_download->onFinished(jni_zero::AttachCurrentThread(), result,
+                            total_bytes);
 }
 
 }  // namespace android_webview

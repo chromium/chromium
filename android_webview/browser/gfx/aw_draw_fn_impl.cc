@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "android_webview/browser/gfx/aw_vulkan_context_provider.h"
+#include "android_webview/browser/gfx/compositor_frame_consumer.h"
 #include "base/android/android_info.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -205,8 +206,7 @@ class ScopedContextLossCheck {
 
 }  // namespace
 
-static void JNI_AwDrawFnImpl_SetDrawFnFunctionTable(JNIEnv* env,
-                                                    int64_t function_table) {
+static void JNI_AwDrawFnImpl_SetDrawFnFunctionTable(int64_t function_table) {
   g_draw_fn_function_table =
       reinterpret_cast<AwDrawFnFunctionTable*>(function_table);
 }
@@ -259,18 +259,18 @@ void AwDrawFnImpl::ReleaseHandle() {
   g_draw_fn_function_table->release_functor(functor_handle_);
 }
 
-int32_t AwDrawFnImpl::GetFunctorHandle(JNIEnv* env) {
+int32_t AwDrawFnImpl::GetFunctorHandle() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return functor_handle_;
 }
 
-int64_t AwDrawFnImpl::GetCompositorFrameConsumer(JNIEnv* env) {
+int64_t AwDrawFnImpl::GetCompositorFrameConsumer() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  return reinterpret_cast<intptr_t>(GetCompositorFrameConsumer());
+  return reinterpret_cast<intptr_t>(
+      static_cast<CompositorFrameConsumer*>(&render_thread_manager_));
 }
 
-static jni_zero::JniUniquePtr<AwDrawFnImpl> JNI_AwDrawFnImpl_Create(
-    JNIEnv* env) {
+static jni_zero::JniUniquePtr<AwDrawFnImpl> JNI_AwDrawFnImpl_Create() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return jni_zero::MakeUnique<AwDrawFnImpl>();
 }
@@ -381,7 +381,7 @@ void AwDrawFnImpl::RemoveOverlays(AwDrawFn_RemoveOverlaysParams* params) {
   render_thread_manager_.RemoveOverlaysOnRT(params->merge_transaction);
 }
 
-static int32_t JNI_AwDrawFnImpl_GetReferenceInstanceCount(JNIEnv* env) {
+static int32_t JNI_AwDrawFnImpl_GetReferenceInstanceCount() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return g_instance_count;
 }

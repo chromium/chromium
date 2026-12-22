@@ -112,7 +112,7 @@ AuxiliaryCanvasHolder::AuxiliaryCanvasHolder(
     : jcanvas_(env, java_canvas), scroll_(scroll_correction) {
   DCHECK(size.width() > 0);
   DCHECK(size.height() > 0);
-  jbitmap_ = Java_JavaBrowserViewRendererHelper_createBitmap(
+  jbitmap_ = JavaBrowserViewRendererHelperJni::createBitmap(
       env, size.width(), size.height(), jcanvas_);
   if (!jbitmap_.obj())
     return;
@@ -145,7 +145,7 @@ AuxiliaryCanvasHolder::~AuxiliaryCanvasHolder() {
     return;
   }
 
-  Java_JavaBrowserViewRendererHelper_drawBitmapIntoCanvas(
+  JavaBrowserViewRendererHelperJni::drawBitmapIntoCanvas(
       env, jbitmap_, jcanvas_, scroll_.x(), scroll_.y());
 }
 

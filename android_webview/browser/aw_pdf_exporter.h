@@ -5,6 +5,8 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_PDF_EXPORTER_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_PDF_EXPORTER_H_
 
+#include <stdint.h>
+
 #include "android_webview/browser_jni_headers/AwPdfExporter_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "printing/buildflags/buildflags.h"
@@ -47,7 +49,7 @@ class AwPdfExporter {
   void ExportToPdf(JNIEnv* env,
                    jni_zero::JavaRef<JAwPdfExporter> obj,
                    int fd,
-                   jni_zero::JavaRef<jintArray> pages,
+                   jni_zero::JavaRef<JArray<int32_t>> pages,
                    jni_zero::JavaRef<JCancellationSignal> cancel_signal);
 
  private:

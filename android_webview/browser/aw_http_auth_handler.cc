@@ -36,7 +36,7 @@ AwHttpAuthHandler::AwHttpAuthHandler(
     web_contents_ = web_contents->GetWeakPtr();
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  http_auth_handler_.Reset(Java_AwHttpAuthHandler_create(
+  http_auth_handler_.Reset(AwHttpAuthHandlerJni::create(
       env, jni_zero::MakeRaw(this), first_auth_attempt));
 
   content::GetUIThreadTaskRunner({})->PostTask(
@@ -46,8 +46,7 @@ AwHttpAuthHandler::AwHttpAuthHandler(
 
 AwHttpAuthHandler::~AwHttpAuthHandler() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  Java_AwHttpAuthHandler_handlerDestroyed(jni_zero::AttachCurrentThread(),
-                                          http_auth_handler_);
+  http_auth_handler_->handlerDestroyed(jni_zero::AttachCurrentThread());
 }
 
 void AwHttpAuthHandler::Proceed(const std::u16string& user,

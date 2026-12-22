@@ -21,7 +21,6 @@ using jni_zero::JavaRef;
 namespace android_webview {
 
 static void JNI_AwWebSurface_SetForWebContents(
-    JNIEnv* env,
     content::WebContents* web_contents,
     JavaRef<JAwWebSurface> jsurface) {
   web_contents->RemoveUserData(AwWebSurface::UserDataKey());
@@ -60,9 +59,9 @@ void AwWebSurface::DidOverscroll(
     return;
   }
   JNIEnv* env = AttachCurrentThread();
-  Java_AwWebSurface_onOverScroll(env, java_surface_, dx, dy,
-                                 dx != 0.f ? physical_fling_velocity.x() : 0.f,
-                                 dy != 0.f ? physical_fling_velocity.y() : 0.f);
+  java_surface_->onOverScroll(env, dx, dy,
+                              dx != 0.f ? physical_fling_velocity.x() : 0.f,
+                              dy != 0.f ? physical_fling_velocity.y() : 0.f);
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(AwWebSurface);

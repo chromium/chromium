@@ -16,7 +16,7 @@ PopupTouchHandleDrawable::PopupTouchHandleDrawable(
     jni_zero::JavaRef<JPopupTouchHandleDrawable> obj)
     : java_ref_(env, obj),
       drawable_horizontal_padding_ratio_(
-          Java_PopupTouchHandleDrawable_getHorizontalPaddingRatio(env)) {
+          PopupTouchHandleDrawableJni::getHorizontalPaddingRatio(env)) {
   DCHECK(obj);
 }
 
@@ -24,7 +24,7 @@ PopupTouchHandleDrawable::~PopupTouchHandleDrawable() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JPopupTouchHandleDrawable> obj = java_ref_.get(env);
   if (obj)
-    Java_PopupTouchHandleDrawable_destroy(env, obj);
+    obj->destroy(env);
 }
 
 void PopupTouchHandleDrawable::SetEnabled(bool enabled) {
@@ -33,9 +33,9 @@ void PopupTouchHandleDrawable::SetEnabled(bool enabled) {
   if (!obj)
     return;
   if (enabled)
-    Java_PopupTouchHandleDrawable_show(env, obj);
+    obj->show(env);
   else
-    Java_PopupTouchHandleDrawable_hide(env, obj);
+    obj->hide(env);
 }
 
 void PopupTouchHandleDrawable::SetOrientation(
@@ -45,9 +45,8 @@ void PopupTouchHandleDrawable::SetOrientation(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JPopupTouchHandleDrawable> obj = java_ref_.get(env);
   if (obj) {
-    Java_PopupTouchHandleDrawable_setOrientation(
-        env, obj, static_cast<int>(orientation), mirror_vertical,
-        mirror_horizontal);
+    obj->setOrientation(env, static_cast<int>(orientation), mirror_vertical,
+                        mirror_horizontal);
   }
 }
 
@@ -55,7 +54,7 @@ void PopupTouchHandleDrawable::SetOrigin(const gfx::PointF& origin) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JPopupTouchHandleDrawable> obj = java_ref_.get(env);
   if (obj) {
-    Java_PopupTouchHandleDrawable_setOrigin(env, obj, origin.x(), origin.y());
+    obj->setOrigin(env, origin.x(), origin.y());
   }
 }
 
@@ -64,7 +63,7 @@ void PopupTouchHandleDrawable::SetAlpha(float alpha) {
   ScopedJavaLocalRef<JPopupTouchHandleDrawable> obj = java_ref_.get(env);
   bool visible = alpha > 0;
   if (obj)
-    Java_PopupTouchHandleDrawable_setVisible(env, obj, visible);
+    obj->setVisible(env, visible);
 }
 
 gfx::RectF PopupTouchHandleDrawable::GetVisibleBounds() const {
@@ -72,11 +71,9 @@ gfx::RectF PopupTouchHandleDrawable::GetVisibleBounds() const {
   ScopedJavaLocalRef<JPopupTouchHandleDrawable> obj = java_ref_.get(env);
   if (!obj)
     return gfx::RectF();
-  return gfx::RectF(
-      Java_PopupTouchHandleDrawable_getOriginXDip(env, obj),
-      Java_PopupTouchHandleDrawable_getOriginYDip(env, obj),
-      Java_PopupTouchHandleDrawable_getVisibleWidthDip(env, obj),
-      Java_PopupTouchHandleDrawable_getVisibleHeightDip(env, obj));
+  return gfx::RectF(obj->getOriginXDip(env), obj->getOriginYDip(env),
+                    obj->getVisibleWidthDip(env),
+                    obj->getVisibleHeightDip(env));
 }
 
 float PopupTouchHandleDrawable::GetDrawableHorizontalPaddingRatio() const {

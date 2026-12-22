@@ -255,7 +255,7 @@ TEST_F(AwPreconnectorFeatureDisabledTest,
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://disabled.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
 
   // Verify PreloadSharedDictionaryInfoForDocument is NOT called
   EXPECT_TRUE(test_network_context_->preloaded_urls().empty());
@@ -267,7 +267,7 @@ TEST_F(AwPreconnectorUnitTest, PrewarmDictionaryOnPreconnect) {
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://prewarm.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
 
   // 1. Verify PreloadSharedDictionaryInfoForDocument is called with target
   // URL via Mojo IPC
@@ -291,8 +291,8 @@ TEST_F(AwPreconnectorUnitTest, PrewarmMultipleDictionariesConcurrently) {
   GURL url2("https://multi-b.example.com/");
 
   // Preconnect to two URLs sequentially
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url1));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url2));
+  EXPECT_TRUE(preconnector.Preconnect(url1));
+  EXPECT_TRUE(preconnector.Preconnect(url2));
 
   // Verify BOTH handles remain bound concurrently.
   EXPECT_TRUE(base::test::RunUntil(
@@ -319,17 +319,17 @@ TEST_F(AwPreconnectorUnitTest, EvictOldestDictionaryWhenCapacityExceeded) {
   GURL url5("https://evict-e.example.com/");
 
   // Preconnect to 4 URLs (reaching default max entries = 4)
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url1));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url2));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url3));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url4));
+  EXPECT_TRUE(preconnector.Preconnect(url1));
+  EXPECT_TRUE(preconnector.Preconnect(url2));
+  EXPECT_TRUE(preconnector.Preconnect(url3));
+  EXPECT_TRUE(preconnector.Preconnect(url4));
 
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return test_network_context_->active_receivers_count() == 4; }));
   EXPECT_TRUE(test_network_context_->is_handle_bound(url1));
 
   // Preconnect to 5th URL (should evict url1)
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url5));
+  EXPECT_TRUE(preconnector.Preconnect(url5));
 
   // Wait for Mojo disconnect of url1
   EXPECT_TRUE(base::test::RunUntil(
@@ -355,19 +355,19 @@ TEST_F(AwPreconnectorUnitTest,
   GURL url5("https://mru-e.example.com/");
 
   // 1. Preconnect 4 URLs (fill LRU cache to max entries = 4)
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url1));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url2));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url3));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url4));
+  EXPECT_TRUE(preconnector.Preconnect(url1));
+  EXPECT_TRUE(preconnector.Preconnect(url2));
+  EXPECT_TRUE(preconnector.Preconnect(url3));
+  EXPECT_TRUE(preconnector.Preconnect(url4));
 
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return test_network_context_->active_receivers_count() == 4; }));
 
   // 2. Preconnect url1 AGAIN (moves url1 to MRU, making url2 the LRU item)
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url1));
+  EXPECT_TRUE(preconnector.Preconnect(url1));
 
   // 3. Preconnect 5th URL (exceeds max entries = 4)
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url5));
+  EXPECT_TRUE(preconnector.Preconnect(url5));
 
   // 4. Verify url2 was evicted (disconnected), NOT url1
   EXPECT_TRUE(base::test::RunUntil(
@@ -395,7 +395,7 @@ TEST_F(AwPreconnectorUnitTest, RePreconnectRefreshesExpiryTimer) {
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://refresh.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return test_network_context_->is_handle_bound(url); }));
 
@@ -404,7 +404,7 @@ TEST_F(AwPreconnectorUnitTest, RePreconnectRefreshesExpiryTimer) {
   EXPECT_FALSE(test_network_context_->is_handle_disconnected(url));
 
   // 2. Preconnect to same URL again (resets timer back to full 30 seconds)
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
 
   // 3. Fast forward another 20 seconds (total elapsed: 40s from original
   // start). Without refresh, it would have expired at 30s. With refresh, 10s
@@ -424,7 +424,7 @@ TEST_F(AwPreconnectorUnitTest, EarlyCleanupOnSessionClosed) {
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://session-closed.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return test_network_context_->is_handle_bound(url) &&
            test_network_context_->has_observer(url);
@@ -446,7 +446,7 @@ TEST_F(AwPreconnectorUnitTest, EarlyCleanupOnConnectionFailed) {
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://conn-failed.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return test_network_context_->is_handle_bound(url) &&
            test_network_context_->has_observer(url);
@@ -470,8 +470,8 @@ TEST_F(AwPreconnectorUnitTest,
   GURL url("https://multi-session.example.com/");
 
   // Issue two preconnects for the same URL.
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return test_network_context_->is_handle_bound(url) &&
            test_network_context_->observers_count(url) == 2;
@@ -508,7 +508,7 @@ TEST_F(AwPreconnectorUnitTest,
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://disconnect.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return test_network_context_->is_handle_bound(url); }));
   EXPECT_EQ(1u, test_network_context_->preloaded_urls().size());
@@ -528,7 +528,7 @@ TEST_F(AwPreconnectorUnitTest,
 
   // Re-preconnecting to the same URL should now trigger a fresh preload
   // instead of a refresh, confirming the previous entry was removed.
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return test_network_context_->preloaded_urls().size() == 2; }));
 }
@@ -551,7 +551,7 @@ TEST_F(AwPreconnectorCleanupModeTest, EventsOnlyClosesOnSessionClosed) {
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://events-closed.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return test_network_context_->is_handle_bound(url) &&
            test_network_context_->has_observer(url);
@@ -581,7 +581,7 @@ TEST_F(AwPreconnectorCleanupModeTest, EventsOnlyClosesOnConnectionFailed) {
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://events-failed.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return test_network_context_->is_handle_bound(url) &&
            test_network_context_->has_observer(url);
@@ -608,7 +608,7 @@ TEST_F(AwPreconnectorCleanupModeTest,
   AwPreconnector preconnector(browser_context_.get());
   GURL url("https://timer-only.example.com/");
 
-  EXPECT_TRUE(preconnector.Preconnect(nullptr, url));
+  EXPECT_TRUE(preconnector.Preconnect(url));
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return test_network_context_->is_handle_bound(url) &&
            test_network_context_->has_observer(url);
@@ -649,7 +649,7 @@ class AwPreconnectorInitialRttTest : public AwPreconnectorTestBase {
   void PreconnectAndWait(const GURL& url) {
     SetUpNetworkContext();
     AwPreconnector preconnector(browser_context_.get());
-    ASSERT_TRUE(preconnector.Preconnect(nullptr, url));
+    ASSERT_TRUE(preconnector.Preconnect(url));
     ASSERT_TRUE(base::test::RunUntil(
         [&]() { return test_network_context_->has_preconnect_for_url(url); }));
   }

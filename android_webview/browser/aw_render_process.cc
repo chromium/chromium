@@ -49,7 +49,7 @@ AwRenderProcess::AwRenderProcess(RenderProcessHost* render_process_host)
     : render_process_host_(render_process_host) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  java_obj_.Reset(Java_AwRenderProcess_create(AttachCurrentThread()));
+  java_obj_.Reset(AwRenderProcessJni::create(AttachCurrentThread()));
   CHECK(java_obj_);
   if (render_process_host_->IsReady()) {
     Ready();
@@ -61,7 +61,7 @@ AwRenderProcess::AwRenderProcess(RenderProcessHost* render_process_host)
 AwRenderProcess::~AwRenderProcess() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  Java_AwRenderProcess_setNative(AttachCurrentThread(), java_obj_, 0);
+  java_obj_->setNative(AttachCurrentThread(), 0);
   java_obj_.Reset();
 }
 
@@ -91,8 +91,7 @@ bool AwRenderProcess::IsUnused(content::RenderProcessHost* host) {
 void AwRenderProcess::Ready() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  Java_AwRenderProcess_setNative(AttachCurrentThread(), java_obj_,
-                                 reinterpret_cast<int64_t>(this));
+  java_obj_->setNative(AttachCurrentThread(), reinterpret_cast<int64_t>(this));
 }
 
 void AwRenderProcess::Cleanup() {
@@ -110,7 +109,7 @@ void AwRenderProcess::Cleanup() {
   // |this| is now deleted.
 }
 
-bool AwRenderProcess::TerminateChildProcess(JNIEnv* env) {
+bool AwRenderProcess::TerminateChildProcess() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   bool result = render_process_host_->Shutdown(0);
@@ -138,14 +137,14 @@ bool AwRenderProcess::TerminateChildProcess(JNIEnv* env) {
   return result;
 }
 
-bool AwRenderProcess::IsProcessLockedToSiteForTesting(JNIEnv* env) {
+bool AwRenderProcess::IsProcessLockedToSiteForTesting() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   return render_process_host_->IsProcessLockedToSiteForTesting();  // IN-TEST
 }
 
-base::android::ChildBindingState AwRenderProcess::GetEffectiveChildBindingState(
-    JNIEnv* env) {
+base::android::ChildBindingState
+AwRenderProcess::GetEffectiveChildBindingState() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return render_process_host_->GetEffectiveChildBindingState();
 }

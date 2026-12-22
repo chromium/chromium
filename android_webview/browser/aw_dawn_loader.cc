@@ -20,7 +20,6 @@ constexpr int64_t kWebGpuErrorWebViewTooOld = 0;
 // Checks the requested Dawn ABI version and returns the GetStableProcAddress
 // function pointer if compatible.
 static int64_t JNI_AwDawnLoader_GetWGPUProcGetProcAddress(
-    JNIEnv* env,
     int32_t major_version,
     int64_t minor_version) {
   if (major_version < 0 || minor_version < 0 ||

@@ -31,8 +31,8 @@ void AwNavigationClient::OnFirstContentfulPaint(
     return;
   }
 
-  Java_AwNavigationClient_onFirstContentfulPaint(env, obj, page.GetJavaPage(),
-                                                 duration.InMilliseconds());
+  obj->onFirstContentfulPaint(env, page.GetJavaPage(),
+                              duration.InMilliseconds());
 }
 
 void AwNavigationClient::OnLargestContentfulPaint(
@@ -44,8 +44,8 @@ void AwNavigationClient::OnLargestContentfulPaint(
     return;
   }
 
-  Java_AwNavigationClient_onLargestContentfulPaint(env, obj, page.GetJavaPage(),
-                                                   duration.InMilliseconds());
+  obj->onLargestContentfulPaint(env, page.GetJavaPage(),
+                                duration.InMilliseconds());
 }
 
 void AwNavigationClient::OnPerformanceMark(content::Page& page,
@@ -57,7 +57,7 @@ void AwNavigationClient::OnPerformanceMark(content::Page& page,
     return;
   }
 
-  Java_AwNavigationClient_onPerformanceMark(
-      env, obj, page.GetJavaPage(), mark_name, mark_time.InMilliseconds());
+  obj->onPerformanceMark(env, page.GetJavaPage(), mark_name,
+                         mark_time.InMilliseconds());
 }
 }  // namespace android_webview

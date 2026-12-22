@@ -146,8 +146,8 @@ void AwWebContentsDelegate::RunFileChooser(
   DCHECK(!file_select_listener_)
       << "Multiple concurrent FileChooser requests are not supported.";
   file_select_listener_ = std::move(listener);
-  Java_AwWebContentsDelegate_runFileChooser(
-      env, java_delegate, render_frame_host->GetProcess()->GetDeprecatedID(),
+  java_delegate->runFileChooser(
+      env, render_frame_host->GetProcess()->GetDeprecatedID(),
       render_frame_host->GetRoutingID(), params.mode, params.open_writable,
       base::JoinString(params.accept_types, u","),
       params.title.empty() ? nullptr
@@ -182,8 +182,7 @@ WebContents* AwWebContentsDelegate::AddNewContents(
       source ? source->GetWeakPtr() : nullptr;
 
   if (java_delegate.obj()) {
-    create_popup = Java_AwWebContentsDelegate_addNewContents(
-        env, java_delegate, is_dialog, user_gesture);
+    create_popup = java_delegate->addNewContents(env, is_dialog, user_gesture);
   }
 
   AwContents* source_aw_contents =
@@ -237,8 +236,7 @@ void AwWebContentsDelegate::NavigationStateChanged(
   ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
       GetJavaDelegate(env);
   if (java_delegate.obj()) {
-    Java_AwWebContentsDelegate_navigationStateChanged(env, java_delegate,
-                                                      changed_flags);
+    java_delegate->navigationStateChanged(env, changed_flags);
   }
 }
 
@@ -262,7 +260,7 @@ void AwWebContentsDelegate::CloseContents(WebContents* source) {
   ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
       GetJavaDelegate(env);
   if (java_delegate.obj()) {
-    Java_AwWebContentsDelegate_closeContents(env, java_delegate);
+    java_delegate->closeContents(env);
   }
 }
 
@@ -272,7 +270,7 @@ void AwWebContentsDelegate::ActivateContents(WebContents* contents) {
   ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
       GetJavaDelegate(env);
   if (java_delegate.obj()) {
-    Java_AwWebContentsDelegate_activateContents(env, java_delegate);
+    java_delegate->activateContents(env);
   }
 }
 
@@ -285,7 +283,7 @@ void AwWebContentsDelegate::LoadingStateChanged(WebContents* source,
   ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
       GetJavaDelegate(env);
   if (java_delegate.obj()) {
-    Java_AwWebContentsDelegate_loadingStateChanged(env, java_delegate);
+    java_delegate->loadingStateChanged(env);
   }
 }
 
@@ -459,7 +457,7 @@ bool AwWebContentsDelegate::isModalContextMenu() const {
     return false;
   }
 
-  return !Java_AwWebContentsDelegate_isPopupSupported(env, java_delegate);
+  return !java_delegate->isPopupSupported(env);
 }
 
 scoped_refptr<content::FileSelectListener>

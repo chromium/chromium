@@ -28,11 +28,11 @@ class AwRenderProcess : public content::RenderProcessHostObserver,
 
   jni_zero::ScopedJavaLocalRef<JAwRenderProcess> GetJavaObject();
 
-  bool TerminateChildProcess(JNIEnv* env);
+  bool TerminateChildProcess();
 
-  bool IsProcessLockedToSiteForTesting(JNIEnv* env);
+  bool IsProcessLockedToSiteForTesting();
 
-  base::android::ChildBindingState GetEffectiveChildBindingState(JNIEnv* env);
+  base::android::ChildBindingState GetEffectiveChildBindingState();
 
   explicit AwRenderProcess(content::RenderProcessHost* render_process_host);
 

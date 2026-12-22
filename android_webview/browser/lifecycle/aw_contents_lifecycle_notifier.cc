@@ -56,7 +56,7 @@ AwContentsLifecycleNotifier::AwContentsLifecycleNotifier(
   DCHECK(!g_instance);
   g_instance = this;
   JNIEnv* env = AttachCurrentThread();
-  java_ref_.Reset(Java_AwContentsLifecycleNotifier_getInstance(env));
+  java_ref_.Reset(AwContentsLifecycleNotifierJni::getInstance(env));
 }
 
 AwContentsLifecycleNotifier::~AwContentsLifecycleNotifier() {
@@ -77,8 +77,7 @@ void AwContentsLifecycleNotifier::OnWebViewCreated(
   UpdateAppState();
 
   if (first_created) {
-    Java_AwContentsLifecycleNotifier_onFirstWebViewCreated(
-        AttachCurrentThread(), java_ref_);
+    java_ref_->onFirstWebViewCreated(AttachCurrentThread());
   }
 }
 
@@ -94,8 +93,7 @@ void AwContentsLifecycleNotifier::OnWebViewDestroyed(
   UpdateAppState();
 
   if (!HasAwContentsInstance()) {
-    Java_AwContentsLifecycleNotifier_onLastWebViewDestroyed(
-        AttachCurrentThread(), java_ref_);
+    java_ref_->onLastWebViewDestroyed(AttachCurrentThread());
   }
 }
 
@@ -196,8 +194,8 @@ void AwContentsLifecycleNotifier::UpdateAppState() {
       on_lose_foreground_callback_.Run();
     }
 
-    Java_AwContentsLifecycleNotifier_onAppStateChanged(
-        AttachCurrentThread(), java_ref_, static_cast<int32_t>(app_state_));
+    java_ref_->onAppStateChanged(AttachCurrentThread(),
+                                 static_cast<int32_t>(app_state_));
   }
 }
 
@@ -217,8 +215,7 @@ AwContentsLifecycleNotifier::GetAwContentsData(const AwContents* aw_contents) {
 }
 
 void AwContentsLifecycleNotifier::InitForTesting() {  // IN-TEST
-  Java_AwContentsLifecycleNotifier_initialize(        // IN-TEST
-      AttachCurrentThread());
+  AwContentsLifecycleNotifierJni::initialize(AttachCurrentThread());
 }
 
 }  // namespace android_webview

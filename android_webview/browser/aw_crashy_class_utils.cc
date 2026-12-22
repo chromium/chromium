@@ -20,7 +20,7 @@ NOINLINE NOOPT void ThisFunctionWillCrash() {
   LOG(FATAL) << "WebView Forced Native Crash for WebView Browser Process";
 }
 
-static void JNI_AwCrashyClassUtils_CrashInNative(JNIEnv* env) {
+static void JNI_AwCrashyClassUtils_CrashInNative() {
   ThisFunctionWillCrash();
 }
 

@@ -542,8 +542,7 @@ AwContentBrowserClient::GetGeneratedCodeCacheSettings(
   int http_cache_quota = GetDefaultHttpCacheSize();
   if (base::FeatureList::IsEnabled(features::kWebViewHttpCacheQuotaApi) &&
       features::kWebViewHttpCacheQuotaApiAffectsCodeCache.Get()) {
-    http_cache_quota =
-        browser_context->GetHttpCacheManager()->GetQuotaBytes(/*env=*/nullptr);
+    http_cache_quota = browser_context->GetHttpCacheManager()->GetQuotaBytes();
   }
   int code_cache_limit = 0.5 * http_cache_quota;
   if (base::FeatureList::IsEnabled(

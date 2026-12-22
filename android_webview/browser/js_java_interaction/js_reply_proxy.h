@@ -29,16 +29,15 @@ class JsReplyProxy {
 
   jni_zero::ScopedJavaLocalRef<JJsReplyProxy> GetJavaPeer();
 
-  void PostMessage(JNIEnv* env, jni_zero::JavaRef<JMessagePayload> payload);
+  void PostMessage(jni_zero::JavaRef<JMessagePayload> payload);
 
   void ExecuteJavaScript(
-      JNIEnv* env,
       const std::u16string& java_script,
       jni_zero::JavaRef<JJavaScriptExecutionCallback> callback);
 
   // Returns whether the frame this proxy belongs to is cross-origin isolated,
   // or nullopt if there is no frame to post messages to.
-  std::optional<bool> IsCrossOriginIsolated(JNIEnv* env);
+  std::optional<bool> IsCrossOriginIsolated();
 
  private:
   raw_ptr<js_injection::WebMessageReplyProxy> reply_proxy_;

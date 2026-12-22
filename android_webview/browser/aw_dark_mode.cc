@@ -41,11 +41,11 @@ static jni_zero::JniRawPtr<AwDarkMode> JNI_AwDarkMode_Init(
   return jni_zero::MakeRaw(new AwDarkMode(env, obj, web_contents));
 }
 
-static void JNI_AwDarkMode_EnableLegacyDarkMode(JNIEnv* env) {
+static void JNI_AwDarkMode_EnableLegacyDarkMode() {
   sEnableLegacyDarkMode = true;
 }
 
-static void JNI_AwDarkMode_ResetForTesting(JNIEnv* env) {
+static void JNI_AwDarkMode_ResetForTesting() {
   sEnableLegacyDarkMode = false;
 }
 
@@ -65,7 +65,7 @@ AwDarkMode::~AwDarkMode() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JAwDarkMode> scoped_obj = jobj_.get(env);
   if (scoped_obj)
-    Java_AwDarkMode_onNativeObjectDestroyed(env, scoped_obj);
+    scoped_obj->onNativeObjectDestroyed(env);
 }
 
 void AwDarkMode::PopulateWebPreferences(
@@ -159,10 +159,10 @@ bool AwDarkMode::IsAppUsingDarkTheme() {
   ScopedJavaLocalRef<JAwDarkMode> scoped_obj = jobj_.get(env);
   if (!scoped_obj)
     return false;
-  return Java_AwDarkMode_isAppUsingDarkTheme(env, scoped_obj);
+  return scoped_obj->isAppUsingDarkTheme(env);
 }
 
-void AwDarkMode::DetachFromJavaObject(JNIEnv* env) {
+void AwDarkMode::DetachFromJavaObject() {
   jobj_.reset();
 }
 

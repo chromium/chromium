@@ -95,7 +95,6 @@ void AwLoadUrlMetricsObserver::OnFirstContentfulPaintInPage(
 }  // namespace android_webview
 
 static void JNI_AwLoadUrlMetricsObserver_SetPendingLoadUrlTimestamp(
-    JNIEnv* env,
     int64_t uptime_millis,
     jni_zero::JavaRef<JWebContents> j_web_contents) {
   content::WebContents* web_contents =

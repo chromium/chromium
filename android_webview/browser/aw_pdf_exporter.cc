@@ -35,7 +35,7 @@ namespace {
 
 static void JNI_AwPdfExporter_GetPageRanges(
     JNIEnv* env,
-    JavaRef<jintArray> int_arr,
+    JavaRef<JArray<int32_t>> int_arr,
     printing::PageRanges* range_vector) {
   std::vector<int> pages;
   base::android::JavaIntArrayToIntVector(env, int_arr, &pages);
@@ -55,7 +55,7 @@ AwPdfExporter::AwPdfExporter(JNIEnv* env,
                              content::WebContents* web_contents)
     : java_ref_(env, obj), web_contents_(web_contents) {
   DCHECK(obj);
-  Java_AwPdfExporter_setNativeAwPdfExporter(env, obj, jni_zero::MakeRaw(this));
+  obj->setNativeAwPdfExporter(env, jni_zero::MakeRaw(this));
 }
 
 AwPdfExporter::~AwPdfExporter() {
@@ -64,13 +64,13 @@ AwPdfExporter::~AwPdfExporter() {
   if (!obj)
     return;
   // Clear the Java peer's weak pointer to |this| object.
-  Java_AwPdfExporter_setNativeAwPdfExporter(env, obj, nullptr);
+  obj->setNativeAwPdfExporter(env, nullptr);
 }
 
 void AwPdfExporter::ExportToPdf(JNIEnv* env,
                                 JavaRef<JAwPdfExporter> obj,
                                 int fd,
-                                JavaRef<jintArray> pages,
+                                JavaRef<JArray<int32_t>> pages,
                                 JavaRef<JCancellationSignal> cancel_signal) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -129,20 +129,16 @@ std::unique_ptr<printing::PrintSettings> AwPdfExporter::CreatePdfSettings(
     JavaRef<JAwPdfExporter> obj,
     const printing::PageRanges& page_ranges) {
   auto settings = std::make_unique<printing::PrintSettings>();
-  int dpi = Java_AwPdfExporter_getDpi(env, obj);
+  int dpi = obj->getDpi(env);
   printing::PageMargins margins;
-  margins.left =
-      MilsToDeviceMicrons(Java_AwPdfExporter_getLeftMargin(env, obj), dpi);
-  margins.right =
-      MilsToDeviceMicrons(Java_AwPdfExporter_getRightMargin(env, obj), dpi);
-  margins.top =
-      MilsToDeviceMicrons(Java_AwPdfExporter_getTopMargin(env, obj), dpi);
-  margins.bottom =
-      MilsToDeviceMicrons(Java_AwPdfExporter_getBottomMargin(env, obj), dpi);
+  margins.left = MilsToDeviceMicrons(obj->getLeftMargin(env), dpi);
+  margins.right = MilsToDeviceMicrons(obj->getRightMargin(env), dpi);
+  margins.top = MilsToDeviceMicrons(obj->getTopMargin(env), dpi);
+  margins.bottom = MilsToDeviceMicrons(obj->getBottomMargin(env), dpi);
   settings->SetCustomMargins(margins);
 
-  int width = Java_AwPdfExporter_getPageWidth(env, obj);
-  int height = Java_AwPdfExporter_getPageHeight(env, obj);
+  int width = obj->getPageWidth(env);
+  int height = obj->getPageHeight(env);
   gfx::Size physical_size_device_units;
   int width_in_dots = MilsToDots(width, dpi);
   int height_in_dots = MilsToDots(height, dpi);
@@ -171,7 +167,7 @@ void AwPdfExporter::DidExportPdf(int page_count) {
   ScopedJavaLocalRef<JAwPdfExporter> obj = java_ref_.get(env);
   if (!obj)
     return;
-  Java_AwPdfExporter_didExportPdf(env, obj, page_count);
+  obj->didExportPdf(env, page_count);
 }
 
 }  // namespace android_webview

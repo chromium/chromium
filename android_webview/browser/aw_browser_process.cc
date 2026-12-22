@@ -363,23 +363,20 @@ void AwBrowserProcess::FetchHostAppCacheQuota() {
                      cache_quota));
 }
 
-static void JNI_AwBrowserProcess_OnStartupComplete(JNIEnv* env) {
+static void JNI_AwBrowserProcess_OnStartupComplete() {
   AwBrowserProcess::GetInstance()->GetBrowserClient()->OnStartupComplete();
 }
 
-static void JNI_AwBrowserProcess_SetNativeWebViewZygoteEnabled(JNIEnv* env,
-                                                               bool enabled) {
+static void JNI_AwBrowserProcess_SetNativeWebViewZygoteEnabled(bool enabled) {
   AwBrowserProcess::SetNativeWebViewZygoteEnabled(enabled);
 }
 
-static void JNI_AwBrowserProcess_ReadTracingCommandLineOnMainThread(
-    JNIEnv* env) {
+static void JNI_AwBrowserProcess_ReadTracingCommandLineOnMainThread() {
   tracing::TraceStartupConfig::InitializeFromCommandLine(
       *base::CommandLine::ForCurrentProcess());
 }
 
-static void JNI_AwBrowserProcess_InitTracing(JNIEnv* env,
-                                             bool enable_system_backend,
+static void JNI_AwBrowserProcess_InitTracing(bool enable_system_backend,
                                              bool called_on_background_thread) {
   tracing::InitTracing(/*enable_consumer=*/true,
                        /*will_trace_thread_restart=*/false,
@@ -392,13 +389,11 @@ static void JNI_AwBrowserProcess_InitTracing(JNIEnv* env,
   }
 }
 
-static void JNI_AwBrowserProcess_MarkTracingInitializedOnBackground(
-    JNIEnv* env) {
+static void JNI_AwBrowserProcess_MarkTracingInitializedOnBackground() {
   g_initializing_tracing_on_background_thread = true;
 }
 
-static void JNI_AwBrowserProcess_DisableTracingInitDuringBrowserMain(
-    JNIEnv* env) {
+static void JNI_AwBrowserProcess_DisableTracingInitDuringBrowserMain() {
   g_init_tracing_during_browser_main = false;
 }
 

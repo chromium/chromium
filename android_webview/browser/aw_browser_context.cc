@@ -601,8 +601,7 @@ void AwBrowserContext::ConfigureNetworkContextParams(
 
   // HTTP cache
   context_params->http_cache_enabled = true;
-  context_params->http_cache_max_size =
-      http_cache_manager_->GetQuotaBytes(/*env=*/nullptr);
+  context_params->http_cache_max_size = http_cache_manager_->GetQuotaBytes();
 
   // WebView should persist and restore cookies between app sessions (including
   // session cookies).
