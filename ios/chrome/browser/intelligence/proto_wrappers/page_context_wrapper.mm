@@ -10,7 +10,9 @@
 #import <cstdint>
 #import <memory>
 #import <optional>
+#import <set>
 #import <string>
+#import <string_view>
 #import <utility>
 #import <vector>
 
@@ -19,6 +21,8 @@
 #import "base/base64.h"
 #import "base/check.h"
 #import "base/check_op.h"
+#import "base/containers/flat_map.h"
+#import "base/containers/span.h"
 #import "base/functional/bind.h"
 #import "base/logging.h"
 #import "base/memory/weak_ptr.h"
@@ -38,6 +42,9 @@
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/optimization_guide/core/page_content_proto_serializer.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/account_info.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/frame_grafter.h"
@@ -45,6 +52,8 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_utils.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_config.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_metrics.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 #import "ios/web/public/js_messaging/web_frame.h"
@@ -193,6 +202,39 @@ void ScaleIframeBoundingBoxFailClosed(
   box->set_height(base::saturated_cast<int32_t>(max_y - min_y));
 }
 
+// Returns the primary signed-in account email for `web_state`'s profile, or
+// an empty string when signed out or unavailable.
+std::string GetActiveAccountEmail(const web::WebState* web_state) {
+  if (!web_state) {
+    return std::string();
+  }
+  ProfileIOS* profile =
+      ProfileIOS::FromBrowserState(web_state->GetBrowserState());
+  if (!profile) {
+    return std::string();
+  }
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager) {
+    return std::string();
+  }
+  return identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
+      .email;
+}
+
+// Returns true if `url` has not yet been inspected in `checked_urls` and fails
+// URL-level `IsPageContextEligible()` with `std::nullopt` meta tags for
+// `active_account_email`.
+bool IsUncheckedUrlIneligible(const GURL& url,
+                              std::string_view active_account_email,
+                              std::set<GURL>& checked_urls) {
+  if (!checked_urls.insert(url).second) {
+    return false;
+  }
+  return !ios::provider::IsPageContextEligible(url, /*meta_tags=*/std::nullopt,
+                                               active_account_email);
+}
+
 }  // namespace
 
 @implementation PageContextWrapper {
@@ -276,6 +318,18 @@ void ScaleIframeBoundingBoxFailClosed(
 
   // Enforces that execution only happens once.
   BOOL _executionStarted;
+
+  // Primary signed-in account email for `_webState`'s profile, latched when
+  // async extraction begins.
+  std::string _activeAccountEmail;
+
+  // Maps each frame ID whose DOM metadata passed `IsPageContextEligible()` to
+  // the eligibility URL inspected for that frame.
+  base::flat_map<std::string, GURL> _inspectedFrameURLs;
+
+  // Eligibility URL of the main frame once its DOM metadata has been inspected
+  // and passed `IsPageContextEligible()`.
+  std::optional<GURL> _inspectedMainFrameURL;
 }
 
 - (instancetype)initWithWebState:(web::WebState*)webState
@@ -461,6 +515,54 @@ void ScaleIframeBoundingBoxFailClosed(
   return NO;
 }
 
+// Returns YES if any uninspected WebState URL (different origin from
+// `_inspectedMainFrameURL`) or uninspected WebFrame eligibility URL fails
+// URL-level `IsPageContextEligible()` with `std::nullopt` meta tags for
+// `_activeAccountEmail`.
+- (BOOL)hasUninspectedIneligibleURL {
+  if (!_webState) {
+    return NO;
+  }
+  std::set<GURL> checkedURLs;
+  const GURL& committedURL = _webState->GetLastCommittedURL();
+  const bool committedURLUninspected =
+      !_inspectedMainFrameURL.has_value() ||
+      !url::IsSameOriginWith(committedURL, *_inspectedMainFrameURL);
+  if (committedURLUninspected &&
+      IsUncheckedUrlIneligible(committedURL, _activeAccountEmail,
+                               checkedURLs)) {
+    return YES;
+  }
+  const GURL& visibleURL = _webState->GetVisibleURL();
+  const bool visibleURLUninspected =
+      !_inspectedMainFrameURL.has_value() ||
+      !url::IsSameOriginWith(visibleURL, *_inspectedMainFrameURL);
+  if (visibleURLUninspected &&
+      IsUncheckedUrlIneligible(visibleURL, _activeAccountEmail, checkedURLs)) {
+    return YES;
+  }
+  web::WebFramesManager* manager = [self webFramesManager];
+  if (!manager) {
+    return NO;
+  }
+  for (web::WebFrame* webFrame : manager->GetAllWebFrames()) {
+    if (!webFrame) {
+      continue;
+    }
+    const GURL frameURL =
+        PageContextExtractorJavaScriptFeature::GetEligibilityUrlForFrame(
+            webFrame);
+    const auto it = _inspectedFrameURLs.find(webFrame->GetFrameId());
+    const bool frameURLUninspected =
+        it == _inspectedFrameURLs.end() || it->second != frameURL;
+    if (frameURLUninspected &&
+        IsUncheckedUrlIneligible(frameURL, _activeAccountEmail, checkedURLs)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 // Marks the page context as force-detached and records `kProtected` metrics
 // for started APC/InnerText tasks once.
 - (void)markForceDetachPageContext {
@@ -494,6 +596,8 @@ void ScaleIframeBoundingBoxFailClosed(
     [self asyncWorkCompletedForPageContext];
     return;
   }
+
+  _activeAccountEmail = GetActiveAccountEmail(_webState.get());
 
   if (_asyncTasksToComplete > 0 &&
       !CanExtractPageContextForWebState(_webState.get(),
@@ -629,11 +733,14 @@ void ScaleIframeBoundingBoxFailClosed(
   // Callback to aggregate values from the JS execution via JSON string parsing.
   auto callback = [](PageContextWrapper* weakWrapper,
                      base::RepeatingClosure barrier, BOOL isMainFrame,
+                     const GURL& frameURL, const std::string& frameIDString,
                      const url::Origin& securityOrigin,
                      std::optional<autofill::LocalFrameToken> frameId,
                      std::optional<base::Value> value) {
     [weakWrapper aggregateJavaScriptValue:value ? &value.value() : nullptr
                               isMainFrame:isMainFrame
+                                 frameURL:frameURL
+                            frameIDString:frameIDString
                            securityOrigin:securityOrigin
                           localFrameToken:frameId];
     barrier.Run();
@@ -657,32 +764,75 @@ void ScaleIframeBoundingBoxFailClosed(
       _config->include_sensitive_payments_for_redaction(),
       _config->extract_autofill_otp_redactions(),
       _config->extract_password_screenshot_redactions(), nonce, jsTimeout,
-      base::BindOnce(callback, weakSelf, annotatedPageContentBarrier,
-                     isMainFrame, frame->GetSecurityOrigin(),
-                     DeserializeFrameIdAsLocalFrameToken(frame->GetFrameId())));
+      base::BindOnce(
+          callback, weakSelf, annotatedPageContentBarrier, isMainFrame,
+          PageContextExtractorJavaScriptFeature::GetEligibilityUrlForFrame(
+              frame),
+          frame->GetFrameId(), frame->GetSecurityOrigin(),
+          DeserializeFrameIdAsLocalFrameToken(frame->GetFrameId())));
+}
+
+// Processes the JS detach check result and forces PageContext detachment if
+// requested or if native eligibility fails (passing `std::nullopt` meta tags
+// when JS execution returns no result).
+- (void)handleDetachCheckResult:
+            (std::optional<
+                PageContextExtractorJavaScriptFeature::DetachCheckResult>)result
+                    isMainFrame:(BOOL)isMainFrame
+                       frameURL:(const GURL&)frameURL
+                        frameID:(const std::string&)frameID {
+  if (!_webState || _forceDetachPageContext) {
+    return;
+  }
+  if (result.has_value() && result->should_detach) {
+    [self markForceDetachPageContext];
+    return;
+  }
+  std::optional<base::span<const ios::provider::PageContextMetaTag>> metaTags;
+  if (result.has_value()) {
+    metaTags = base::span(result->meta_tags);
+  }
+  if (!ios::provider::IsPageContextEligible(frameURL, metaTags,
+                                            _activeAccountEmail)) {
+    [self markForceDetachPageContext];
+    return;
+  }
+  if (result.has_value()) {
+    _inspectedFrameURLs[frameID] = frameURL;
+    if (isMainFrame) {
+      _inspectedMainFrameURL = frameURL;
+    }
+  }
 }
 
 // Runs the JS detach check on `frame` and marks force-detach if it returns
-// true. Always invokes `barrier`.
+// true or native eligibility fails. Always invokes `barrier`.
 - (void)checkShouldDetachForFrame:(web::WebFrame*)frame
                           barrier:(base::RepeatingClosure)barrier {
   PageContextExtractorJavaScriptFeature* extractorFeature =
       PageContextExtractorJavaScriptFeature::GetInstance();
   __weak PageContextWrapper* weakSelf = self;
   base::TimeDelta jsTimeout = _timeoutTimer.GetCurrentDelay() * 2;
+  const GURL frameURL =
+      PageContextExtractorJavaScriptFeature::GetEligibilityUrlForFrame(frame);
+  std::string frameID = frame ? frame->GetFrameId() : std::string();
+  BOOL isMainFrame = frame ? frame->IsMainFrame() : NO;
+
+  auto callback =
+      [](PageContextWrapper* weakWrapper, BOOL isMainFrame,
+         const GURL& frameURL, const std::string& frameID,
+         std::optional<PageContextExtractorJavaScriptFeature::DetachCheckResult>
+             result) {
+        [weakWrapper handleDetachCheckResult:std::move(result)
+                                 isMainFrame:isMainFrame
+                                    frameURL:frameURL
+                                     frameID:frameID];
+      };
 
   extractorFeature->CheckShouldDetach(
       frame, jsTimeout,
-      base::BindOnce(
-          [](PageContextWrapper* weakWrapper,
-             std::optional<
-                 PageContextExtractorJavaScriptFeature::DetachCheckResult>
-                 result) {
-            if (result.has_value() && result->should_detach) {
-              [weakWrapper markForceDetachPageContext];
-            }
-          },
-          weakSelf)
+      base::BindOnce(callback, weakSelf, isMainFrame, frameURL,
+                     std::move(frameID))
           .Then(std::move(barrier)));
 }
 
@@ -690,12 +840,8 @@ void ScaleIframeBoundingBoxFailClosed(
 // is not enabled. Always invokes `barrier`.
 - (void)processDetachCheckWithBarrier:(base::RepeatingClosure)barrier {
   web::WebFramesManager* manager = [self webFramesManager];
-  if (!manager) {
-    barrier.Run();
-    return;
-  }
-
-  std::set<web::WebFrame*> webFrames = manager->GetAllWebFrames();
+  std::set<web::WebFrame*> webFrames =
+      manager ? manager->GetAllWebFrames() : std::set<web::WebFrame*>();
   if (webFrames.empty()) {
     barrier.Run();
     return;
@@ -848,12 +994,13 @@ void ScaleIframeBoundingBoxFailClosed(
     _unsafePageBlocked = YES;
   }
 
-  // Re-check protected URLs in case a frame navigated to a protected URL while
-  // extraction was in flight, unless the request is already failing for another
-  // reason.
+  // Re-check protected URLs and the signed-in primary account email in case a
+  // frame navigated or account state changed while extraction was in flight,
+  // unless the request is already failing for another reason.
   if (_webState && !_forceDetachPageContext && !_notExtractable &&
       !_unsafePageBlocked && ![self hasNavigatedSinceConstruction] &&
-      [self hasProtectedURL]) {
+      ([self hasProtectedURL] || [self hasUninspectedIneligibleURL] ||
+       GetActiveAccountEmail(_webState.get()) != _activeAccountEmail)) {
     [self markForceDetachPageContext];
   }
 
@@ -1494,14 +1641,20 @@ void ScaleIframeBoundingBoxFailClosed(
 // construct its ContentNode subtree and insert it into the APC tree.
 - (void)aggregateJavaScriptValue:(const base::Value*)value
                      isMainFrame:(BOOL)isMainFrame
+                        frameURL:(const GURL&)frameURL
+                   frameIDString:(const std::string&)frameIDString
                   securityOrigin:(const url::Origin&)securityOrigin
                  localFrameToken:
                      (std::optional<autofill::LocalFrameToken>)localFrameToken {
-  if (!value || !value->is_dict() || !_webState) {
+  if (!_webState || _forceDetachPageContext) {
     return;
   }
 
-  if (_forceDetachPageContext) {
+  if (!value || !value->is_dict()) {
+    if (!ios::provider::IsPageContextEligible(
+            frameURL, /*meta_tags=*/std::nullopt, _activeAccountEmail)) {
+      [self markForceDetachPageContext];
+    }
     return;
   }
 
@@ -1515,12 +1668,24 @@ void ScaleIframeBoundingBoxFailClosed(
     return;
   }
 
+  std::vector<ios::provider::PageContextMetaTag> metaTags =
+      PageContextExtractorJavaScriptFeature::ParseEligibilityMetaTags(
+          valueAsDict);
+  if (!ios::provider::IsPageContextEligible(frameURL, base::span(metaTags),
+                                            _activeAccountEmail)) {
+    [self markForceDetachPageContext];
+    return;
+  }
+  _inspectedFrameURLs[frameIDString] = frameURL;
+  if (isMainFrame) {
+    _inspectedMainFrameURL = frameURL;
+  }
+
   // Frames returning only eligibility meta tags carry no page content to
   // aggregate into the PageContext proto.
   if (valueAsDict.FindBool(kEligibilityMetaTagsOnlyKey).value_or(false)) {
     return;
   }
-
   if (_config->graft_cross_origin_frame_content() &&
       valueAsDict.FindString(kRemoteFrameTokenKey)) {
     // Do not aggregate the results if they contain a remote frame token as the

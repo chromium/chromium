@@ -11,6 +11,7 @@
 #import <array>
 #import <cmath>
 #import <limits>
+#import <optional>
 #import <string>
 #import <string_view>
 #import <vector>
@@ -65,6 +66,8 @@
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/prefs/testing_pref_service.h"
 #import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/annotated_page_content_extraction_utils.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/frame_grafter.h"
@@ -74,10 +77,13 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_test_java_script_feature.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_test_utils.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
+#import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
 #import "ios/chrome/browser/snapshots/model/model_swift.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/test/providers/intelligence/proto_wrappers/test_page_context_wrapper_api.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 #import "ios/testing/embedded_test_server_handlers.h"
 #import "ios/web/common/features.h"
 #import "ios/web/public/browser_state.h"
@@ -546,6 +552,7 @@ class PageContextWrapperTest : public PlatformTest {
 
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     TestProfileIOS::Builder builder;
+    ConfigureProfileBuilder(builder);
     profile_ = std::move(builder).Build(temp_dir_.GetPath());
 
     web::WebState::CreateParams params(profile_.get());
@@ -988,8 +995,12 @@ class PageContextWrapperTest : public PlatformTest {
   }
   FakeWebStateForFailureTest* fake_web_state() { return fake_web_state_.get(); }
 
+  virtual void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) {
+    // No-op.
+  }
+
   void TearDown() override {
-    ios::provider::test::SetProtectedUrlForTesting(false);
+    ios::provider::test::ResetPageContextWrapperApiForTesting();
     autofill_manager_injector_.reset();
     PlatformTest::TearDown();
   }
@@ -2018,9 +2029,7 @@ TEST_F(PageContextWrapperTest, PopulatePageContext_UnsafePageBlocked) {
           dangerous_url,
           safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
 
-  PageContextWrapperConfig config =
-      PageContextWrapperConfigBuilder()
-          .Build();
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder().Build();
 
   base::test::TestFuture<PageContextWrapperCallbackResponse> future;
   PageContextWrapper* wrapper =
@@ -2047,9 +2056,7 @@ TEST_F(PageContextWrapperTest, PopulatePageContext_PageBecomesUnsafe) {
                       web_state());
   SafeBrowsingUrlAllowList::CreateForWebState(web_state());
 
-  PageContextWrapperConfig config =
-      PageContextWrapperConfigBuilder()
-          .Build();
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder().Build();
 
   base::test::TestFuture<PageContextWrapperCallbackResponse> future;
   PageContextWrapper* wrapper =
@@ -9709,9 +9716,7 @@ TEST_F(PageContextWrapperTest,
                       test_server_.GetURL(kMainPagePath), web_state());
 
   PageContextWrapperConfig config =
-      PageContextWrapperConfigBuilder()
-          .SetUseRichExtraction(true)
-          .Build();
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
 
   PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
       web_state(), config, ^(PageContextWrapper* wrapper) {
@@ -9767,9 +9772,7 @@ TEST_F(PageContextWrapperTest,
                       test_server_.GetURL(kMainPagePath), web_state());
 
   PageContextWrapperConfig config =
-      PageContextWrapperConfigBuilder()
-          .SetUseRichExtraction(true)
-          .Build();
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
 
   PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
       web_state(), config, ^(PageContextWrapper* wrapper) {
@@ -13520,4 +13523,650 @@ TEST_F(PageContextWrapperTest,
   fake_web_state()->SetWebViewProxy(nil);
   ASSERT_TRUE(unredacted_response.has_value());
   EXPECT_TRUE(unredacted_response.value()->has_tab_screenshot());
+}
+
+// Fixture configuring `IdentityManager` on `TestProfileIOS` to test native
+// meta-tag eligibility and signed-in account-email forwarding in
+// `PageContextWrapper`.
+class PageContextWrapperEligibilityTest : public PageContextWrapperTest {
+ protected:
+  void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) override {
+    builder.AddTestingFactory(
+        IdentityManagerFactory::GetInstance(),
+        base::BindOnce(&IdentityTestEnvironmentBrowserStateAdaptor::
+                           BuildIdentityManagerForTests));
+  }
+
+  void SignInPrimaryAccount(const std::string& email) {
+    signin::MakePrimaryAccountAvailable(
+        IdentityManagerFactory::GetForProfile(profile_.get()), email,
+        signin::ConsentLevel::kSignin);
+  }
+
+  // Configures the test provider to request `test-acct` and reject any frame
+  // whose metadata is unavailable (`std::nullopt`) or carrying a `test-acct`
+  // value differing case-insensitively from `account_email`, while recording
+  // `observed_urls` and `observed_emails`.
+  void ConfigureAccountMatchEligibility(
+      std::vector<GURL>* observed_urls = nullptr,
+      std::vector<std::string>* observed_emails = nullptr) {
+    ios::provider::test::SetPageContextEligibilityMetaTagNamesForTesting(
+        {"test-acct"});
+    ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+        base::BindRepeating(
+            [](std::vector<GURL>* urls, std::vector<std::string>* emails,
+               const GURL& url,
+               std::optional<
+                   base::span<const ios::provider::PageContextMetaTag>> tags,
+               std::string_view account_email) {
+              if (urls) {
+                urls->push_back(url);
+              }
+              if (emails) {
+                emails->push_back(std::string(account_email));
+              }
+              if (!tags.has_value()) {
+                return false;
+              }
+              for (const auto& tag : *tags) {
+                if (tag.name == "test-acct" &&
+                    !base::EqualsCaseInsensitiveASCII(tag.content,
+                                                      account_email)) {
+                  return false;
+                }
+              }
+              return true;
+            },
+            observed_urls, observed_emails));
+  }
+};
+
+// Tests that an ineligible meta tag detaches with `kForceDetachError` across
+// InnerText, Light APC, Rich APC, Snapshot-only, PDF-only, and 0-field modes
+// while passing the signed-in primary account email to the eligibility hook.
+TEST_F(PageContextWrapperEligibilityTest,
+       DetachesOnIneligibleMetaTagAcrossAllModes) {
+  page_helper_->StartAllServers();
+  SignInPrimaryAccount("alice@gmail.com");
+  std::vector<GURL> observed_urls;
+  std::vector<std::string> observed_emails;
+  ConfigureAccountMatchEligibility(&observed_urls, &observed_emails);
+
+  const GURL page_url = test_server_.GetURL(kMainPagePath);
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head><title>Doc</title>"
+      @"<meta name=\"test-acct\" content=\"alice@enterprise.example\">"
+      @"</head><body><p>Secret workspace text</p></body></html>",
+      page_url, web_state());
+
+  // InnerText only.
+  PageContextWrapperCallbackResponse inner_text_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetInnerText = YES;
+      });
+  ASSERT_FALSE(inner_text_response.has_value());
+  EXPECT_EQ(inner_text_response.error(),
+            PageContextWrapperError::kForceDetachError);
+
+  // Light APC.
+  PageContextWrapperCallbackResponse light_apc_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_FALSE(light_apc_response.has_value());
+  EXPECT_EQ(light_apc_response.error(),
+            PageContextWrapperError::kForceDetachError);
+
+  // Rich APC.
+  PageContextWrapperCallbackResponse rich_apc_response =
+      RunPageContextWrapperWithConfig(
+          web_state(),
+          PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build(),
+          ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_FALSE(rich_apc_response.has_value());
+  EXPECT_EQ(rich_apc_response.error(),
+            PageContextWrapperError::kForceDetachError);
+
+  // Snapshot-only.
+  PageContextWrapperCallbackResponse snapshot_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+  ASSERT_FALSE(snapshot_response.has_value());
+  EXPECT_EQ(snapshot_response.error(),
+            PageContextWrapperError::kForceDetachError);
+
+  // PDF-only.
+  PageContextWrapperCallbackResponse pdf_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetFullPagePDF = YES;
+      });
+  ASSERT_FALSE(pdf_response.has_value());
+  EXPECT_EQ(pdf_response.error(), PageContextWrapperError::kForceDetachError);
+
+  // 0-field metadata-only.
+  PageContextWrapperCallbackResponse no_field_response =
+      RunPageContextWrapper(web_state(), nil);
+  ASSERT_FALSE(no_field_response.has_value());
+  EXPECT_EQ(no_field_response.error(),
+            PageContextWrapperError::kForceDetachError);
+
+  ASSERT_EQ(observed_urls.size(), 6u);
+  ASSERT_EQ(observed_emails.size(), 6u);
+  for (size_t i = 0; i < 6; ++i) {
+    EXPECT_EQ(observed_urls[i], page_url);
+    EXPECT_EQ(observed_emails[i], "alice@gmail.com");
+  }
+}
+
+// Tests that matching account email (case-insensitively) allows extraction.
+TEST_F(PageContextWrapperEligibilityTest,
+       ExtractsWhenMetaTagMatchesPrimaryAccountCaseInsensitively) {
+  page_helper_->StartAllServers();
+  SignInPrimaryAccount("alice@enterprise.example");
+  ConfigureAccountMatchEligibility();
+
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head><title>Doc</title>"
+      @"<meta name=\"test-acct\" content=\"Alice@Enterprise.Example\">"
+      @"</head><body><p>Allowed text</p></body></html>",
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(),
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build(),
+      ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_TRUE(response.has_value());
+  EXPECT_TRUE(response.value()->has_annotated_page_content());
+}
+
+// Tests that a cross-site iframe excluded by `include_same_site_only` still
+// detaches via `CheckShouldDetach` when its meta tags fail eligibility.
+TEST_F(PageContextWrapperEligibilityTest,
+       IncludeSameSiteOnlyDetachesOnCrossSiteIframeIneligibleMetaTag) {
+  SignInPrimaryAccount("alice@gmail.com");
+  ConfigureAccountMatchEligibility();
+
+  auto page_structure =
+      HtmlPage("Main", Paragraph("Main"),
+               Iframe(TestOrigin::kCrossB,
+                      HtmlPage("CrossSite",
+                               RawHtml("<meta name=\"test-acct\" "
+                                       "content=\"alice@enterprise.example\">"),
+                               Paragraph("CrossSite")),
+                      "cross_site"));
+  std::string main_html = page_helper_->Build(page_structure);
+  GURL cross_site_url = page_helper_->GetUrlForId("cross_site");
+  GURL resolved_cross_site_url =
+      xorigin_test_server_b_.GetURL("localhost", cross_site_url.path());
+  base::ReplaceSubstringsAfterOffset(&main_html, 0, cross_site_url.spec(),
+                                     resolved_cross_site_url.spec());
+
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  auto* frames_manager = extractor_feature()->GetWebFramesManager(web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
+        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+          if (frame && !frame->IsMainFrame() &&
+              frame->GetSecurityOrigin().host() == "localhost") {
+            return true;
+          }
+        }
+        return false;
+      }));
+
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder()
+                                        .SetGraftCrossOriginFrameContent(true)
+                                        .SetIncludeSameSiteOnly(true)
+                                        .SetUseRichExtraction(true)
+                                        .Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that an `about:blank` iframe inside open Shadow DOM carrying an
+// ineligible meta tag triggers detachment.
+TEST_F(PageContextWrapperEligibilityTest,
+       DetachesOnOpenShadowDomAboutBlankIframeIneligibleMetaTag) {
+  page_helper_->StartAllServers();
+  SignInPrimaryAccount("alice@gmail.com");
+  ConfigureAccountMatchEligibility();
+
+  web::test::LoadHtml(@"<!DOCTYPE html><html><head><title>Main</title></head>"
+                      @"<body><p>Hello</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  CallJavascript(R"(
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const shadow = host.attachShadow({mode: 'open'});
+      const iframe = document.createElement('iframe');
+      iframe.src = 'about:blank';
+      shadow.appendChild(iframe);
+      const meta = iframe.contentDocument.createElement('meta');
+      meta.setAttribute('name', 'test-acct');
+      meta.setAttribute('content', 'alice@enterprise.example');
+      iframe.contentDocument.head.appendChild(meta);
+      true;
+  )");
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(),
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build(),
+      ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that a non-top-most same-origin iframe (`eligibilityMetaTagsOnly`)
+// inside a closed shadow root (unreachable from the main-frame walk) detaches
+// when ineligible and does not corrupt Light or Rich APC when eligible.
+TEST_F(PageContextWrapperEligibilityTest,
+       HandlesNonTopMostSameOriginIframeMetaTags) {
+  SignInPrimaryAccount("alice@gmail.com");
+  ConfigureAccountMatchEligibility();
+
+  // Register `same_child` with the test server without exposing it in the
+  // light DOM so the main-frame DOM walk cannot mask the child-frame path.
+  // Keep `child_structure` alive for the test body because `page_helper_`
+  // binds `base::Unretained` child component pointers into `test_server_`.
+  auto child_structure = HtmlPage(
+      "Unused", Iframe(TestOrigin::kMain,
+                       HtmlPage("SameOriginChild", Paragraph("Child text")),
+                       "same_child"));
+  page_helper_->Build(child_structure);
+  const GURL child_url = page_helper_->GetUrlForId("same_child");
+
+  const std::string main_html = base::StringPrintf(
+      "<!DOCTYPE html><html><head><title>Main</title></head>"
+      "<body><p>Main text</p><div id=\"closed-host\"></div>"
+      "<script>"
+      "const closed = "
+      "document.getElementById('closed-host').attachShadow({mode: 'closed'});"
+      "const iframe = document.createElement('iframe');"
+      "iframe.src = '%s';"
+      "closed.appendChild(iframe);"
+      "</script></body></html>",
+      child_url.spec().c_str());
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  auto* frames_manager = extractor_feature()->GetWebFramesManager(web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
+        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+          if (frame && !frame->IsMainFrame() && frame->GetUrl() == child_url) {
+            return true;
+          }
+        }
+        return false;
+      }));
+
+  web::WebFrame* child_frame = nullptr;
+  for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+    if (frame && !frame->IsMainFrame()) {
+      child_frame = frame;
+      break;
+    }
+  }
+  ASSERT_TRUE(child_frame);
+
+  // When the non-top-most same-origin iframe has no matching meta tags, it must
+  // still report an empty span rather than `std::nullopt` so fail-closed
+  // providers do not falsely detach.
+  PageContextWrapperCallbackResponse empty_child_response =
+      RunPageContextWrapperWithConfig(
+          web_state(),
+          PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build(),
+          ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(empty_child_response.has_value());
+  EXPECT_TRUE(empty_child_response.value()->has_annotated_page_content());
+
+  // Eligible tag in non-top-most same-origin iframe must not corrupt APC or
+  // append a child node in Light mode.
+  base::test::TestFuture<const base::Value*> matching_future;
+  ASSERT_TRUE(child_frame->ExecuteJavaScript(
+      u"(() => {"
+      u"  const m = document.createElement('meta');"
+      u"  m.id = 'acct';"
+      u"  m.name = 'test-acct';"
+      u"  m.content = 'alice@gmail.com';"
+      u"  document.head.appendChild(m);"
+      u"  return true;"
+      u"})();",
+      matching_future.GetCallback()));
+  ASSERT_TRUE(matching_future.Wait());
+
+  for (bool use_rich_extraction : {false, true}) {
+    SCOPED_TRACE(use_rich_extraction);
+    PageContextWrapperCallbackResponse ok_response =
+        RunPageContextWrapperWithConfig(
+            web_state(),
+            PageContextWrapperConfigBuilder()
+                .SetUseRichExtraction(use_rich_extraction)
+                .Build(),
+            ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+            });
+    ASSERT_TRUE(ok_response.has_value());
+    EXPECT_TRUE(ok_response.value()->has_annotated_page_content());
+    if (!use_rich_extraction) {
+      const auto& children = ok_response.value()
+                                 ->annotated_page_content()
+                                 .root_node()
+                                 .children_nodes();
+      ASSERT_EQ(children.size(), 1);
+      EXPECT_EQ(children.Get(0).content_attributes().attribute_type(),
+                optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT);
+    }
+  }
+
+  // Ineligible tag in non-top-most same-origin iframe must detach.
+  base::test::TestFuture<const base::Value*> mismatch_future;
+  ASSERT_TRUE(child_frame->ExecuteJavaScript(
+      u"document.getElementById('acct').content = 'alice@enterprise.example';"
+      u"true;",
+      mismatch_future.GetCallback()));
+  ASSERT_TRUE(mismatch_future.Wait());
+
+  PageContextWrapperCallbackResponse detached_response =
+      RunPageContextWrapperWithConfig(
+          web_state(),
+          PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build(),
+          ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_FALSE(detached_response.has_value());
+  EXPECT_EQ(detached_response.error(),
+            PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that a body-less HTML document carrying an ineligible meta tag in
+// `<head>` still enforces eligibility in Light and Rich APC modes.
+TEST_F(PageContextWrapperEligibilityTest,
+       DetachesOnBodylessDocumentInLightAndRichModes) {
+  page_helper_->StartAllServers();
+  SignInPrimaryAccount("alice@gmail.com");
+  ConfigureAccountMatchEligibility();
+
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head>"
+      @"<meta name=\"test-acct\" content=\"alice@enterprise.example\">"
+      @"</head></html>",
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  CallJavascript("document.body?.remove(); true;");
+
+  for (bool use_rich_extraction : {false, true}) {
+    SCOPED_TRACE(use_rich_extraction);
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(),
+            PageContextWrapperConfigBuilder()
+                .SetUseRichExtraction(use_rich_extraction)
+                .Build(),
+            ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+            });
+    ASSERT_FALSE(response.has_value());
+    EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  }
+}
+
+// Tests that an eligible body-less HTML document (`eligibilityMetaTagsOnly`)
+// does not crash or spuriously detach with `kForceDetachError`.
+TEST_F(PageContextWrapperEligibilityTest,
+       EligibleBodylessDocumentDoesNotForceDetach) {
+  page_helper_->StartAllServers();
+  SignInPrimaryAccount("alice@enterprise.example");
+  ConfigureAccountMatchEligibility();
+
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head>"
+      @"<meta name=\"test-acct\" content=\"alice@enterprise.example\">"
+      @"</head></html>",
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  CallJavascript("document.body?.remove(); true;");
+
+  for (bool use_rich_extraction : {false, true}) {
+    SCOPED_TRACE(use_rich_extraction);
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(),
+            PageContextWrapperConfigBuilder()
+                .SetUseRichExtraction(use_rich_extraction)
+                .Build(),
+            ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+            });
+    ASSERT_TRUE(response.has_value());
+    EXPECT_TRUE(response.value()->has_annotated_page_content());
+  }
+}
+
+// Tests that a signed-out profile passes an empty `account_email` to
+// `IsPageContextEligible` and detaches when an account tag is present.
+TEST_F(PageContextWrapperEligibilityTest,
+       SignedOutProfilePassesEmptyEmailAndDetaches) {
+  page_helper_->StartAllServers();
+  std::vector<std::string> observed_emails;
+  ConfigureAccountMatchEligibility(/*observed_urls=*/nullptr, &observed_emails);
+
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head><title>Doc</title>"
+      @"<meta name=\"test-acct\" content=\"alice@enterprise.example\">"
+      @"</head><body><p>Hello</p></body></html>",
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  ASSERT_EQ(observed_emails.size(), 1u);
+  EXPECT_EQ(observed_emails[0], "");
+}
+
+// Tests that when `CheckShouldDetach` returns `std::nullopt` (e.g., JS
+// execution failed or cannot run), `PageContextWrapper` passes `std::nullopt`
+// for `meta_tags` so URL-level and fail-closed providers detach with
+// `kForceDetachError`.
+TEST_F(PageContextWrapperEligibilityTest,
+       DetachesWhenDetachCheckReturnsNulloptOnIneligibleUrl) {
+  web::test::OverrideJavaScriptFeatures(profile_.get(), {extractor_feature()});
+  const GURL blocked_url("https://blocked.example/secret");
+  fake_web_state()->SetBrowserState(profile_.get());
+  fake_web_state()->SetCurrentURL(blocked_url);
+  fake_web_state()->SetVisibleURL(blocked_url);
+  SetCachedSnapshot(UIImageWithSizeAndSolidColor({1, 1}, UIColor.blackColor));
+
+  auto main_frame = web::FakeWebFrame::CreateMainWebFrame(blocked_url);
+  main_frame->set_browser_state(profile_.get());
+  main_frame->set_url(blocked_url);
+  // No JS result registered for `pageContextExtractor.checkShouldDetach`, so
+  // `CheckShouldDetach` invokes its callback with `std::nullopt`.
+  static_cast<web::FakeWebFramesManager*>(
+      fake_web_state()->GetWebFramesManager(
+          extractor_feature()->GetSupportedContentWorld()))
+      ->AddWebFrame(std::move(main_frame));
+
+  std::vector<GURL> observed_urls;
+  std::vector<bool> observed_has_tags;
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(
+          [](std::vector<GURL>* urls, std::vector<bool>* has_tags,
+             const GURL& url,
+             std::optional<base::span<const ios::provider::PageContextMetaTag>>
+                 tags,
+             std::string_view account_email) {
+            urls->push_back(url);
+            has_tags->push_back(tags.has_value());
+            return tags.has_value();
+          },
+          &observed_urls, &observed_has_tags));
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(fake_web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  EXPECT_EQ(observed_urls, std::vector<GURL>{blocked_url});
+  EXPECT_EQ(observed_has_tags, std::vector<bool>{false});
+}
+
+// Tests that a frameless page (e.g., PDF/image in Snapshot mode with no
+// WebFrames) passes `std::nullopt` for `meta_tags` so URL-level and
+// fail-closed providers enforce eligibility.
+TEST_F(PageContextWrapperEligibilityTest,
+       DetachesWhenFramelessPageHasIneligibleUrl) {
+  web::test::OverrideJavaScriptFeatures(profile_.get(), {extractor_feature()});
+  const GURL blocked_url("https://blocked.example/document.pdf");
+  fake_web_state()->SetBrowserState(profile_.get());
+  fake_web_state()->SetCurrentURL(blocked_url);
+  fake_web_state()->SetVisibleURL(blocked_url);
+  SetCachedSnapshot(UIImageWithSizeAndSolidColor({1, 1}, UIColor.blackColor));
+
+  std::vector<GURL> observed_urls;
+  std::vector<bool> observed_has_tags;
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(
+          [](std::vector<GURL>* urls, std::vector<bool>* has_tags,
+             const GURL& url,
+             std::optional<base::span<const ios::provider::PageContextMetaTag>>
+                 tags,
+             std::string_view account_email) {
+            urls->push_back(url);
+            has_tags->push_back(tags.has_value());
+            return url.GetHost() != "blocked.example";
+          },
+          &observed_urls, &observed_has_tags));
+
+  PageContextWrapperCallbackResponse response =
+      RunPageContextWrapper(fake_web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  EXPECT_EQ(observed_urls, std::vector<GURL>{blocked_url});
+  EXPECT_EQ(observed_has_tags, std::vector<bool>{false});
+
+  // A provider that fails closed whenever `meta_tags` is `std::nullopt` also
+  // detaches a frameless page on any host it gates on metadata.
+  observed_urls.clear();
+  observed_has_tags.clear();
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(
+          [](std::vector<GURL>* urls, std::vector<bool>* has_tags,
+             const GURL& url,
+             std::optional<base::span<const ios::provider::PageContextMetaTag>>
+                 tags,
+             std::string_view account_email) {
+            urls->push_back(url);
+            has_tags->push_back(tags.has_value());
+            return tags.has_value();
+          },
+          &observed_urls, &observed_has_tags));
+
+  PageContextWrapperCallbackResponse fail_closed_response =
+      RunPageContextWrapper(fake_web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetSnapshot = YES;
+      });
+  ASSERT_FALSE(fail_closed_response.has_value());
+  EXPECT_EQ(fail_closed_response.error(),
+            PageContextWrapperError::kForceDetachError);
+  EXPECT_EQ(observed_urls, std::vector<GURL>{blocked_url});
+  EXPECT_EQ(observed_has_tags, std::vector<bool>{false});
+}
+
+// Tests that if a new uninspected frame requiring metadata appears while
+// extraction is in flight, completion re-check passes `std::nullopt` for that
+// frame and detaches fail-closed providers with `kForceDetachError`.
+TEST_F(PageContextWrapperEligibilityTest,
+       DetachesWhenNewUninspectedFrameAppearsBeforeCompletion) {
+  web::test::OverrideJavaScriptFeatures(profile_.get(), {extractor_feature()});
+  const GURL main_url("https://example.com/");
+  const GURL uninspected_child_url("https://metadata-required.example/child");
+  fake_web_state()->SetBrowserState(profile_.get());
+  fake_web_state()->SetCurrentURL(main_url);
+  fake_web_state()->SetVisibleURL(main_url);
+  fake_web_state()->WasShown();
+
+  auto main_frame = web::FakeWebFrame::CreateMainWebFrame(main_url);
+  main_frame->set_browser_state(profile_.get());
+  main_frame->set_url(main_url);
+  base::Value detach_result(
+      base::DictValue().Set("shouldDetachPageContext", false));
+  main_frame->AddJsResultForFunctionCall(
+      &detach_result, "pageContextExtractor.checkShouldDetach");
+  auto* frames_manager = static_cast<web::FakeWebFramesManager*>(
+      fake_web_state()->GetWebFramesManager(
+          extractor_feature()->GetSupportedContentWorld()));
+  frames_manager->AddWebFrame(std::move(main_frame));
+
+  bool main_inspected = false;
+  base::RunLoop main_detach_run_loop;
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(
+          [](bool* inspected, base::RepeatingClosure quit_closure,
+             const GURL& target_main_url, const GURL& target_child_url,
+             const GURL& url,
+             std::optional<base::span<const ios::provider::PageContextMetaTag>>
+                 tags,
+             std::string_view account_email) {
+            if (url == target_main_url) {
+              *inspected = true;
+              quit_closure.Run();
+            }
+            if (url == target_child_url && !tags.has_value()) {
+              return false;
+            }
+            return true;
+          },
+          &main_inspected, main_detach_run_loop.QuitClosure(), main_url,
+          uninspected_child_url));
+
+  base::test::TestFuture<PageContextWrapperCallbackResponse> future;
+  SnapshotHoldingPageContextWrapper* wrapper =
+      [[SnapshotHoldingPageContextWrapper alloc]
+            initWithWebState:fake_web_state()
+          completionCallback:future.GetCallback()];
+  wrapper.shouldGetSnapshot = YES;
+
+  [wrapper populatePageContextFieldsAsyncWithTimeout:kNeverTimeOut];
+  ASSERT_TRUE(wrapper.snapshotHeld);
+  // Wait for the main frame's `checkShouldDetach` callback before adding the
+  // uninspected child frame.
+  main_detach_run_loop.Run();
+  ASSERT_TRUE(main_inspected);
+
+  auto child_frame = web::FakeWebFrame::Create(
+      web::kChildFakeFrameId, /*is_main_frame=*/false, uninspected_child_url);
+  child_frame->set_browser_state(profile_.get());
+  child_frame->set_url(uninspected_child_url);
+  frames_manager->AddWebFrame(std::move(child_frame));
+
+  [wrapper releaseHeldSnapshot];
+
+  PageContextWrapperCallbackResponse response = future.Take();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
 }
