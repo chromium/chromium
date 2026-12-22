@@ -185,14 +185,8 @@ class DataProtectionSceneAgentTestBase : public PlatformTest {
   // Returns the single WatermarkView attached to the scene's window, or nil.
   // Asserts that at most one watermark view exists.
   WatermarkView* GetWatermarkView() {
-    WatermarkView* watermark_view = nil;
-    for (UIView* subview in scene_state_.window.subviews) {
-      if ([subview isKindOfClass:[WatermarkView class]]) {
-        EXPECT_EQ(watermark_view, nil);
-        watermark_view = static_cast<WatermarkView*>(subview);
-      }
-    }
-    return watermark_view;
+    return chrome_test_util::FindViewByClass<WatermarkView>(
+        scene_state_.window);
   }
 
   // Sets a watermark entry in preferences for the given tab ID.
@@ -1033,7 +1027,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest, WatermarkViewAddedAndRemoved) {
   EXPECT_NSEQ(watermark_view.text, @"Test Watermark");
 
   scene_state_.tabGridState.tabGridVisible = NO;
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that the watermark is not displayed on the Incognito Tab Grid even if a
@@ -1069,7 +1063,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest, WatermarkNotAppliedInIncognito) {
   // Switch to a non-empty Incognito Tab Grid. Watermark must be removed.
   scene_state_.tabGridState.currentPage = TabGridPageIncognitoTabs;
   scene_state_.incognitoState.incognitoContentVisible = YES;
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 
   // Simulate closing last tab in incognito tab grid and verifies the the
   // watermark reamins nil.
@@ -1096,14 +1090,14 @@ TEST_F(DataProtectionSceneAgentTransitionTest, WatermarkRemovedWhenTabClosed) {
   SetWatermarkPref(web_state->GetUniqueIdentifier(), "Test Watermark");
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  ASSERT_NE(GetWatermarkView(), nil);
+  chrome_test_util::ExpectUniqueSubview<WatermarkView>(scene_state_.window);
 
   // Close the tab from the browser while in the tab grid.
   Browser* browser = BrowserForMode(scene_state_, false);
   browser->GetWebStateList()->CloseWebStateAt(
       0, WebStateList::ClosingReason::kUserAction);
 
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that a watermarked tab belonging to another window does not trigger
@@ -1125,7 +1119,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   SetWatermarkPref(foreign_tab_id, "Foreign Watermark");
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that inserting a watermarked tab while in the Tab Grid immediately
@@ -1137,7 +1131,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   SetRealTimeUrlCheckModePolicy(1);
   scene_state_.incognitoState.incognitoContentVisible = NO;
   scene_state_.tabGridState.tabGridVisible = YES;
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 
   auto web_state = std::make_unique<web::FakeWebState>();
   SetWatermarkPref(web_state->GetUniqueIdentifier(), "Inserted Watermark");
@@ -1165,13 +1159,13 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   SetWatermarkPref(web_state->GetUniqueIdentifier(), "Test Watermark");
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  ASSERT_NE(GetWatermarkView(), nil);
+  chrome_test_util::ExpectUniqueSubview<WatermarkView>(scene_state_.window);
 
   Browser* browser = BrowserForMode(scene_state_, false);
   CloseAllWebStates(*browser->GetWebStateList(),
                     WebStateList::ClosingReason::kUserAction);
 
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that the watermark remains on screen when transitioning to background
@@ -1188,10 +1182,10 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   SetWatermarkPref(web_state->GetUniqueIdentifier(), "Test Watermark");
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  ASSERT_NE(GetWatermarkView(), nil);
+  chrome_test_util::ExpectUniqueSubview<WatermarkView>(scene_state_.window);
 
   scene_state_.activationLevel = SceneActivationLevelBackground;
-  EXPECT_NE(GetWatermarkView(), nil);
+  chrome_test_util::ExpectUniqueSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that the watermark is not applied to the Tab Grid if
@@ -1217,14 +1211,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   }
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  bool found_watermark = false;
-  for (UIView* subview in scene_state_.window.subviews) {
-    if ([subview isKindOfClass:[WatermarkView class]]) {
-      found_watermark = true;
-      break;
-    }
-  }
-  EXPECT_FALSE(found_watermark);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that the watermark is not applied to the Tab Grid if enterprise
@@ -1243,7 +1230,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   SetWatermarkPref(web_state->GetUniqueIdentifier(), "Test Watermark");
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that when the number of tabs exceeds `kMaxTabsToCheckForWatermark`, the
@@ -1301,7 +1288,7 @@ TEST_F(DataProtectionSceneAgentTransitionTest,
   }
 
   scene_state_.tabGridState.tabGridVisible = YES;
-  EXPECT_EQ(GetWatermarkView(), nil);
+  chrome_test_util::ExpectNoSubview<WatermarkView>(scene_state_.window);
 }
 
 // Tests that when the number of tabs is exactly `kMaxTabsToCheckForWatermark`
