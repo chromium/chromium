@@ -20,3 +20,9 @@ message CachedDeviceAuthorizationKeys {
   optional sync_pb.GetDeviceAuthorizationKeyResponse.DeviceAuthorizationKeys
       keys = 2;
 }
+
+// Per-profile on-disk container mapping Gaia IDs to their cached device
+// authorization keys.
+message DeviceAuthorizationLocalStorage {
+  map<string, CachedDeviceAuthorizationKeys> keys_by_gaia_id = 1;
+}
