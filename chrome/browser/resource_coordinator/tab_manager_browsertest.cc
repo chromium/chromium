@@ -4,6 +4,9 @@
 
 #include "chrome/browser/resource_coordinator/tab_manager.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/base_switches.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -11,7 +14,10 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_multi_source_observation.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -35,6 +41,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/find_bar/find_bar_controller.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
@@ -48,6 +56,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_creation_observer.h"
+#include "content/public/browser/render_process_host_observer.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
@@ -176,6 +185,45 @@ class WindowedRenderProcessHostExitObserver
 
   base::RunLoop run_loop_;
   bool seen_ = false;
+};
+
+// Runs a callback synchronously when any observed RenderProcessHost exits.
+class RenderProcessExitedCallbackObserver
+    : public content::RenderProcessHostObserver {
+ public:
+  explicit RenderProcessExitedCallbackObserver(base::OnceClosure on_exit)
+      : on_exit_(std::move(on_exit)) {}
+
+  RenderProcessExitedCallbackObserver(
+      const RenderProcessExitedCallbackObserver&) = delete;
+  RenderProcessExitedCallbackObserver& operator=(
+      const RenderProcessExitedCallbackObserver&) = delete;
+
+  void Observe(content::RenderProcessHost* host) {
+    if (!host_observations_.IsObservingSource(host)) {
+      host_observations_.AddObservation(host);
+    }
+  }
+
+  // content::RenderProcessHostObserver:
+  void RenderProcessExited(
+      content::RenderProcessHost* host,
+      const content::ChildProcessTerminationInfo& info) override {
+    host_observations_.RemoveAllObservations();
+    if (on_exit_) {
+      std::move(on_exit_).Run();
+    }
+  }
+
+  void RenderProcessHostDestroyed(content::RenderProcessHost* host) override {
+    host_observations_.RemoveObservation(host);
+  }
+
+ private:
+  base::OnceClosure on_exit_;
+  base::ScopedMultiSourceObservation<content::RenderProcessHost,
+                                     content::RenderProcessHostObserver>
+      host_observations_{this};
 };
 
 // Ensures that |browser| has |num_tabs| open tabs.
@@ -1009,7 +1057,136 @@ IN_PROC_BROWSER_TEST_P(TabManagerTest,
   EXPECT_EQ(false, content::EvalJs(main_frame, kDiscardedStateJS));
 }
 
+IN_PROC_BROWSER_TEST_P(
+    TabManagerTest,
+    OOPIFFastShutdownClosesTabWithoutKillingSharedMainProcess) {
+  if (!IsRetainedWebContents() || !content::AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
 
+  content::SetupCrossSiteRedirector(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL main_url(
+      embedded_test_server()->GetURL("a.com", "/iframe_cross_site.html"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
+
+  content::WebContents* tab0 = tsm()->GetActiveWebContents();
+  content::RenderFrameHost* main_frame = tab0->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_frame1 = ChildFrameAt(main_frame, 0);
+  content::RenderFrameHost* child_frame2 = ChildFrameAt(main_frame, 1);
+  ASSERT_TRUE(child_frame1);
+  ASSERT_TRUE(child_frame2);
+
+  content::RenderProcessHost* main_process = main_frame->GetProcess();
+  content::RenderProcessHost* child_process1 = child_frame1->GetProcess();
+  content::RenderProcessHost* child_process2 = child_frame2->GetProcess();
+  ASSERT_NE(main_process, child_process1);
+  ASSERT_NE(main_process, child_process2);
+  ASSERT_NE(child_process1, child_process2);
+
+  // Open a second same-site tab via window.open so it shares `main_process`
+  // with `tab0` and becomes the active tab.
+  content::WebContentsAddedObserver new_tab_observer;
+  ASSERT_TRUE(content::ExecJs(tab0, "window.open('/title1.html');"));
+  content::WebContents* tab1 = new_tab_observer.GetWebContents();
+  ASSERT_TRUE(content::WaitForLoadStop(tab1));
+
+  ASSERT_EQ(2, tsm()->count());
+  ASSERT_EQ(tab1, tsm()->GetActiveWebContents());
+  ASSERT_EQ(main_process, tab1->GetPrimaryMainFrame()->GetProcess());
+
+  base::WeakPtr<content::WebContents> weak_tab0 = tab0->GetWeakPtr();
+  bool closed_during_oopif_exit = false;
+  RenderProcessExitedCallbackObserver exit_observer(
+      base::BindLambdaForTesting([&]() {
+        closed_during_oopif_exit = true;
+        if (weak_tab0) {
+          tsm()->CloseWebContents(weak_tab0.get(), TabCloseTypes::CLOSE_NONE);
+        }
+      }));
+  exit_observer.Observe(child_process1);
+  exit_observer.Observe(child_process2);
+
+  // AttemptFastKillForDiscard() fast-kills an OOPIF process first, which
+  // synchronously closes `tab0`. It must abort immediately instead of
+  // continuing to fast-kill `main_process` (which now hosts only `tab1`).
+  base::HistogramTester histogram_tester;
+  AttemptFastKillForDiscard(tab0, LifecycleUnitDiscardReason::URGENT);
+  histogram_tester.ExpectUniqueSample(
+      "Discarding.AttemptFastKillForDiscardResult",
+      AttemptFastKillForDiscardResult::kSkipped, 1);
+  EXPECT_TRUE(closed_during_oopif_exit);
+  EXPECT_FALSE(weak_tab0);
+  EXPECT_EQ(1, tsm()->count());
+  EXPECT_EQ(tab1, tsm()->GetActiveWebContents());
+  EXPECT_FALSE(main_process->FastShutdownStarted());
+  EXPECT_TRUE(main_process->IsInitializedAndNotDead());
+  EXPECT_EQ(true, content::EvalJs(tab1, "true;"));
+}
+
+IN_PROC_BROWSER_TEST_P(TabManagerTest,
+                       OOPIFFastShutdownDetachesTabWithoutKillingMainProcess) {
+  if (!IsRetainedWebContents() || !content::AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
+
+  content::SetupCrossSiteRedirector(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // The background tab has cross-site iframes and does not share its
+  // main-frame process with the foreground tab, so every one of its renderer
+  // processes is eligible for fast shutdown.
+  OpenTwoTabs(
+      embedded_test_server()->GetURL("d.com", "/title1.html"),
+      embedded_test_server()->GetURL("a.com", "/iframe_cross_site.html"));
+
+  content::WebContents* tab1 = GetWebContentsAt(1);
+  content::RenderFrameHost* main_frame = tab1->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_frame1 = ChildFrameAt(main_frame, 0);
+  content::RenderFrameHost* child_frame2 = ChildFrameAt(main_frame, 1);
+  ASSERT_TRUE(child_frame1);
+  ASSERT_TRUE(child_frame2);
+
+  content::RenderProcessHost* main_process = main_frame->GetProcess();
+  content::RenderProcessHost* child_process1 = child_frame1->GetProcess();
+  content::RenderProcessHost* child_process2 = child_frame2->GetProcess();
+  ASSERT_NE(main_process, child_process1);
+  ASSERT_NE(main_process, child_process2);
+  ASSERT_NE(child_process1, child_process2);
+  ASSERT_NE(main_process,
+            GetWebContentsAt(0)->GetPrimaryMainFrame()->GetProcess());
+
+  std::unique_ptr<tabs::TabModel> detached_tab;
+  RenderProcessExitedCallbackObserver exit_observer(
+      base::BindLambdaForTesting([&]() {
+        detached_tab =
+            tsm()->DetachTabAtForInsertion(tsm()->GetIndexOfWebContents(tab1));
+      }));
+  exit_observer.Observe(child_process1);
+  exit_observer.Observe(child_process2);
+
+  // AttemptFastKillForDiscard() fast-kills an OOPIF process first, which
+  // synchronously detaches `tab1` from its tab strip without destroying it.
+  // Once `should_continue` returns false, AttemptFastKillForDiscard() must
+  // stop before fast-killing the remaining OOPIF or `main_process`.
+  base::HistogramTester histogram_tester;
+  AttemptFastKillForDiscard(tab1, LifecycleUnitDiscardReason::URGENT,
+                            [&]() { return !detached_tab; });
+  histogram_tester.ExpectUniqueSample(
+      "Discarding.AttemptFastKillForDiscardResult",
+      AttemptFastKillForDiscardResult::kSkipped, 1);
+  ASSERT_TRUE(detached_tab);
+  EXPECT_EQ(1, tsm()->count());
+  EXPECT_FALSE(tab1->WasDiscarded());
+  EXPECT_NE(child_process1->FastShutdownStarted(),
+            child_process2->FastShutdownStarted());
+  EXPECT_FALSE(main_process->FastShutdownStarted());
+  EXPECT_TRUE(main_process->IsInitializedAndNotDead());
+  EXPECT_EQ(true, content::EvalJs(tab1, "true;"));
+
+  tsm()->AppendTab(std::move(detached_tab), /*foreground=*/false);
+}
 
 // Tests that `window.document.wasDiscarded` is updated for a fenced frame.
 
