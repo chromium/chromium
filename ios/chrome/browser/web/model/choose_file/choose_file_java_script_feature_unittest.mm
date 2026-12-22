@@ -5,7 +5,9 @@
 #import "ios/chrome/browser/web/model/choose_file/choose_file_java_script_feature.h"
 
 #import <limits>
+#import <utility>
 
+#import "base/functional/callback.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -72,6 +74,26 @@ const char kSetFileScript[] = "f = new File([], \"bar\");"
 const char kPageHtmlWithButton[] = "<html><body>"
                                    "<input type=\"button\" id=\"button\"/>"
                                    "</body></html>";
+
+// A `FakeWebClient` that intercepts file open panels and cancels them
+// immediately so WebKit does not spawn `WKFileUploadPanel` and out-of-process
+// `DocumentManager` XPC during unit tests.
+class ChooseFileFakeWebClient : public web::FakeWebClient {
+ public:
+  bool CanRunOpenPanel(web::WebState* web_state) const override
+      API_AVAILABLE(ios(18.4)) {
+    return true;
+  }
+
+  void RunOpenPanel(web::WebState* web_state,
+                    WKOpenPanelParameters* parameters,
+                    const url::Origin& frame_origin,
+                    bool is_main_frame,
+                    base::OnceCallback<void(NSArray<NSURL*>*)> completion)
+      const override API_AVAILABLE(ios(18.4)) {
+    std::move(completion).Run(nil);
+  }
+};
 }  // namespace
 
 struct FeatureParam {
@@ -84,8 +106,7 @@ class ChooseFileJavaScriptFeatureTest
       public PlatformTest {
  protected:
   ChooseFileJavaScriptFeatureTest()
-      : web_client_(std::make_unique<web::FakeWebClient>()) {
-  }
+      : web_client_(std::make_unique<ChooseFileFakeWebClient>()) {}
 
   void SetUp() override {
     PlatformTest::SetUp();
