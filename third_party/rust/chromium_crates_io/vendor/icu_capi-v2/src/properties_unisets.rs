@@ -30,7 +30,7 @@ pub mod ffi {
             hidden
         )]
         #[diplomat::attr(supports = method_overloading, rename = "contains")]
-        pub fn contains_str(&self, s: &DiplomatStr) -> bool {
+        pub fn contains_str(&self, s: &DiplomatUnvalidatedUtf8) -> bool {
             self.0.as_borrowed().contains_utf8(s)
         }
         /// Checks whether the code point is in the set.
@@ -78,7 +78,7 @@ pub mod ffi {
         /// Get the `Basic_Emoji` value for a given character, using compiled data
         #[diplomat::rust_link(icu::properties::props::EmojiSet::for_str, FnInTrait)]
         #[cfg(feature = "compiled_data")]
-        pub fn basic_emoji_for_str(s: &DiplomatStr) -> bool {
+        pub fn basic_emoji_for_str(s: &DiplomatUnvalidatedUtf8) -> bool {
             icu_properties::EmojiSetData::new::<BasicEmoji>().contains_utf8(s)
         }
     }

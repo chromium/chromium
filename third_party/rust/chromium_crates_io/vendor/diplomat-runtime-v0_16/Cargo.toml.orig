@@ -3,7 +3,7 @@ name = "diplomat-runtime"
 description = "Common runtime utilities used by diplomat codegen"
 # We are working on decoupling diplomat-runtime's version from the rest
 # https://github.com/rust-diplomat/diplomat/issues/958
-version = "0.16.1"
+version = "0.16.3"
 rust-version.workspace = true
 authors.workspace = true
 categories.workspace = true
@@ -23,3 +23,7 @@ log = ["dep:log"]
 [dependencies]
 jni = { version  = "0.22", optional = true }
 log = { version = "0.4", optional = true }
+
+[dev-dependencies]
+diplomat = { workspace = true }
+

@@ -1,0 +1,10 @@
+---
+source: core/src/hir/type_context.rs
+expression: output
+---
+Diplomat error: Lowering error in Foo
+> Could not evaluate Option<Box<u8>>: found Option<Box<T>>, Box<T> is not allowed in inputs
+Diplomat error: Lowering error in Foo::do_thing
+> Could not evaluate Option<Box<u32>>: found Option<Box<T>>, Box<T> is not allowed in inputs
+Diplomat error: Lowering error in Foo::do_thing2
+> Could not evaluate Option<&u32>: found Option<&T> in input, but T is not an opaque type

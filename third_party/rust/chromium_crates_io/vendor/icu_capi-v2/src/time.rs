@@ -43,7 +43,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::Time::try_from_utf8, FnInStruct, hidden)]
         #[diplomat::rust_link(icu::time::Time::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
-        pub fn from_string(v: &DiplomatStr) -> Result<Box<Time>, Rfc9557ParseError> {
+        pub fn from_string(v: &DiplomatUnvalidatedUtf8) -> Result<Box<Time>, Rfc9557ParseError> {
             Ok(Box::new(Time(icu_time::Time::try_from_utf8(v)?)))
         }
 

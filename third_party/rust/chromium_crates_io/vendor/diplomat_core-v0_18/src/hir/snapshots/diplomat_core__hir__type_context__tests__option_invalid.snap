@@ -1,0 +1,12 @@
+---
+source: core/src/hir/type_context.rs
+expression: output
+---
+Diplomat error: Lowering error in Foo
+> Option<u8> is FFI-unsafe, consider using DiplomatOption<u8>
+Diplomat error: Lowering error in Foo
+> Could not evaluate Option<u8>: found Option<T> for primitive T in a struct field, please use DiplomatOption<T>
+Diplomat error: Lowering error in Foo::do_thing
+> Could not evaluate Option<Option<u16>>: found Option<T> in input, where T is not a reference. Option<T> requires that T be a reference to an opaque
+Diplomat error: Lowering error in Foo::do_thing2
+> Could not evaluate Result<Option<char>, u8>: Results can only appear as the top-level return type of methods

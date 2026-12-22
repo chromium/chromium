@@ -1,0 +1,11 @@
+Name: temporal_utils
+URL: https://crates.io/crates/temporal_utils
+Version: 1.0.0
+Revision: 38c24acc9ced1665e89d671f3de2c7aeecff0061
+Update Mechanism: Manual (https://crbug.com/449898466)
+License: Apache-2.0
+License File: //third_party/rust/chromium_crates_io/vendor/temporal_utils-v1/LICENSE-Apache
+Shipped: yes
+Security Critical: yes
+
+Description: Gregorian and ISO-calendar date equations

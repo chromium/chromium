@@ -62,7 +62,7 @@ pub mod ffi {
         ))]
         #[diplomat::attr(any(dart, js), disable)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
-        pub fn from_fs(path: &DiplomatStr) -> Result<Box<DataProvider>, DataError> {
+        pub fn from_fs(path: &DiplomatUnvalidatedUtf8) -> Result<Box<DataProvider>, DataError> {
             Ok(Box::new(DataProvider(Some(Box::new(
                 icu_provider_fs::FsDataProvider::try_new(
                     // In the future we can start using OsString APIs to support non-utf8 paths

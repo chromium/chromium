@@ -81,12 +81,12 @@ cargo_crate("lib") {
   cargo_pkg_name = "icu_capi"
   cargo_pkg_description = "C interface to ICU4X"
   cargo_pkg_repository = "https://github.com/unicode-org/icu4x"
-  cargo_pkg_version = "2.4.0"
+  cargo_pkg_version = "2.4.1"
 
   allow_unsafe = true
 
   deps = [
-    "//third_party/rust/diplomat/v0_17:lib",
+    "//third_party/rust/diplomat/v0_18:lib",
     "//third_party/rust/diplomat_runtime/v0_16:lib",
     "//third_party/rust/fixed_decimal/v0_7:lib",
     "//third_party/rust/icu_decimal/v2:lib",

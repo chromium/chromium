@@ -8,6 +8,29 @@ use core::{fmt, ptr};
 /// This allows the C API to write to arbitrary kinds of objects, for example a
 /// C++ std::string or a char buffer.
 ///
+/// # Examples
+///
+/// Pass `&mut DiplomatWrite` as the final parameter of a `#[diplomat::bridge]`
+/// method returning `()`, `Result<(), E>`, or `Option<()>`. Backends expose this
+/// as a method returning the target language's native string type:
+///
+/// ```rust
+/// #[diplomat::bridge]
+/// mod ffi {
+///     # use core::fmt::Write;
+///     #[diplomat::opaque]
+///     pub struct Foo;
+///
+///     impl Foo {
+///         pub fn to_string(&self, write: &mut DiplomatWrite) {
+///             let _ = write!(write, "hello");
+///         }
+///     }
+/// }
+/// ```
+///
+/// # C ABI Usage
+///
 /// The way to use this object is to fill out the `buf`, `len`, `cap` fields with
 /// appropriate values for the buffer, its current length, and its current capacity,
 /// and `flush` and `grow` with appropriate callbacks (using `context` to reference any
@@ -28,7 +51,7 @@ use core::{fmt, ptr};
 /// Instances of [`DiplomatWrite`] can be created from multiple different sources.
 /// There are two constructors available in `diplomat_runtime`:
 ///
-/// 1. [`diplomat_simple_write()`] to write to a fixed-size buffer.
+/// 1. [`diplomat_array_write_create()`] to write to a fixed-size buffer.
 /// 2. [`diplomat_buffer_write_create()`] to write to a Vec allocated by Rust.
 ///    A wrapper is provided: [`RustWriteVec`](crate::rust_interop::RustWriteVec).
 ///
@@ -53,7 +76,7 @@ use core::{fmt, ptr};
 ///
 /// Diplomat backends guarantee they will only ever hand the same type of `DiplomatWrite` object to Rust
 /// code; this is only something you need to worry about if using [`RustWriteVec`](crate::rust_interop::RustWriteVec),
-/// or `DiplomatWrite` objects manually created in Rust via APIs like `diplomat_simple_write`.
+/// or `DiplomatWrite` objects manually created in Rust via APIs like `diplomat_array_write_create`.
 ///
 /// # Safety invariants:
 ///  - `flush()` and `grow()` will be passed `self` including `context` and it should always be safe to do so.
@@ -64,8 +87,7 @@ use core::{fmt, ptr};
 ///  - `grow()` must either return false or update `buf` and `cap` for a valid buffer
 ///    of at least the requested buffer size.
 ///  - If grow_failed is true all safety invariants on buf/cap/len MUST still hold.
-///  - `DiplomatWrite::flush()` will be automatically called by Diplomat. `flush()` might also be called
-///    (erroneously) on the Rust side (it's a public method), so it must be idempotent.
+///  - `DiplomatWrite::flush()` must be idempotent: it must be safe to call multiple times.
 #[repr(C)]
 pub struct DiplomatWrite {
     /// Context pointer for additional data needed by `grow()` and `flush()`. May be `null`.
@@ -100,14 +122,24 @@ pub struct DiplomatWrite {
 }
 
 impl DiplomatWrite {
-    /// Call this function before releasing the buffer to C
-    pub fn flush(&mut self) {
+    /// Internal function called before releasing this buffer to C
+    ///
+    /// This is safe to call, but you should not ever need to.
+    pub fn internal_flush(&mut self) {
         (self.flush)(self);
     }
 
-    /// Returns a pointer to the buffer's bytes.
+    // TODO(#958) remove this before 1.0
+    #[doc(hidden)]
+    #[deprecated(note = "use internal_flush instead")]
+    pub fn flush(&mut self) {
+        self.internal_flush();
+    }
+
+    /// Returns a pointer to the bytes written so far.
     ///
-    /// If growth has failed, this returns what has been written so far.
+    /// If growth has failed, this will continue to return the same bytes that have
+    /// been written so far, even though the writeable may appear unwritten on the FFI side.
     pub fn as_bytes(&self) -> &[u8] {
         if self.buf.is_null() {
             return &[];
@@ -146,18 +178,23 @@ impl fmt::Write for DiplomatWrite {
     }
 }
 
-/// Create an `DiplomatWrite` that can write to a fixed-length stack allocated `u8` buffer.
+/// 🔌 \[C API\] Create an `DiplomatWrite` that can write to a fixed-length stack allocated `u8` buffer.
 ///
 /// Once done, this will append a null terminator to the written string.
 ///
-/// This is largely used internally by Diplomat-generated FFI code, and should not need to be constructed
-/// manually outside of that context. See [`RustWriteVec`](crate::rust_interop::RustWriteVec) if you need this in Rust.
+/// This is largely used internally by Diplomat-generated FFI code, but may be used by C code wishing to
+/// receive a writeable output from a Diplomat API.
+///
+/// See [`RustWriteVec`](crate::rust_interop::RustWriteVec) if you need this in Rust.
 ///
 /// # Safety
 ///
 ///  - `buf` must be a valid pointer to a region of memory that can hold at `buf_size` bytes
 #[no_mangle]
-pub unsafe extern "C" fn diplomat_simple_write(buf: *mut u8, buf_size: usize) -> DiplomatWrite {
+pub unsafe extern "C" fn diplomat_array_write_create(
+    buf: *mut u8,
+    buf_size: usize,
+) -> DiplomatWrite {
     extern "C" fn grow(_this: *mut DiplomatWrite, _cap: usize) -> bool {
         false
     }
@@ -180,13 +217,15 @@ pub unsafe extern "C" fn diplomat_simple_write(buf: *mut u8, buf_size: usize) ->
     }
 }
 
-/// Create an [`DiplomatWrite`] that can write to a dynamically allocated buffer managed by Rust.
+/// 🔌 \[C API\] Create an [`DiplomatWrite`] that can write to a dynamically allocated buffer managed by Rust.
 ///
 /// Use [`diplomat_buffer_write_destroy()`] to free the writable and its underlying buffer.
 /// The pointer is valid until that function is called.
 ///
-/// This is largely used internally by Diplomat-generated FFI code, and should not need to be constructed
-/// manually outside of that context. See [`RustWriteVec`](crate::rust_interop::RustWriteVec) if you need this in Rust.
+/// This is largely used internally by Diplomat-generated FFI code, but may be used by C code wishing to
+/// receive a writeable output from a Diplomat API.
+///
+/// See [`RustWriteVec`](crate::rust_interop::RustWriteVec) if you need this in Rust.
 ///
 /// The grow impl never sets `grow_failed`, although it is possible for it to panic.
 #[no_mangle]
@@ -231,8 +270,8 @@ pub extern "C" fn diplomat_buffer_write_create(cap: usize) -> *mut DiplomatWrite
 /// - `this` must be a pointer to a valid [`DiplomatWrite`] constructed by
 ///   [`diplomat_buffer_write_create()`].
 #[no_mangle]
-pub extern "C" fn diplomat_buffer_write_get_bytes(this: *mut DiplomatWrite) -> *mut u8 {
-    let this = unsafe { &*this };
+pub unsafe extern "C" fn diplomat_buffer_write_get_bytes(this: *mut DiplomatWrite) -> *mut u8 {
+    let this = &*this;
     if this.grow_failed {
         core::ptr::null_mut()
     } else {
@@ -256,7 +295,12 @@ pub extern "C" fn diplomat_buffer_write_len(this: &DiplomatWrite) -> usize {
     }
 }
 
-/// Destructor for Rust-memory backed writables.
+/// 🔌 \[C API\] Destructor for Rust-memory backed writables.
+///
+/// This is largely used internally by Diplomat-generated FFI code, but may be used by C code wishing to
+/// receive a writeable output from a Diplomat API.
+///
+/// See [`RustWriteVec`](crate::rust_interop::RustWriteVec) if you need this in Rust.
 ///
 /// # Safety
 /// - `this` must be a pointer to a valid [`DiplomatWrite`] constructed by
@@ -276,14 +320,21 @@ mod sealed {
 /// Marker trait for types that have a stable, shared C ABI layout and can be written
 /// directly into a [`DiplomatWriteGeneric`].
 ///
-/// This trait is currently sealed and implemented only for scalar primitive types.
+/// This trait is currently sealed and implemented only for scalar primitive types. More types
+/// will likely be added in the future ([#900](https://github.com/rust-diplomat/diplomat/issues/900)).
 ///
-/// # Safety
-/// Implementors must:
-/// - Be `Copy` and Plain Old Data (POD).
-/// - Have a fixed, shared layout across the FFI boundary.
-/// - Contain no pointers, references, or custom `Drop` glue.
-pub unsafe trait DiplomatAbiCompatible: Copy + sealed::Sealed {}
+// # Safety
+//
+// These safety invariants are based on current assumptions and are deliberately expansive
+// and redundant. Many of them can be removed with minor design work, but make sure to check
+// users of this trait first.
+//
+// Implementors must:
+// - Be `Copy` and Plain Old Data (POD).
+// - Have a fixed, shared layout across the FFI boundary.
+// - Contain no pointers, references, or custom `Drop` glue.
+#[expect(clippy::missing_safety_doc, reason = "sealed trait")]
+pub unsafe trait AbiCompatibleForWrite: Copy + sealed::Sealed {}
 
 macro_rules! impl_abi_compatible {
     ($($ty:ty),* $(,)?) => {
@@ -291,7 +342,7 @@ macro_rules! impl_abi_compatible {
             impl sealed::Sealed for $ty {}
             // SAFETY: Scalar primitives are Copy, POD, have no pointers or Drop glue,
             // and share a fixed C ABI layout across FFI.
-            unsafe impl DiplomatAbiCompatible for $ty {}
+            unsafe impl AbiCompatibleForWrite for $ty {}
         )*
     };
 }
@@ -300,22 +351,42 @@ impl_abi_compatible!(i8, u8, i16, u16, i32, u32, i64, u64, i128, u128, isize, us
 
 /// An object that can write a sequence of primitive values of type `T` across FFI.
 ///
+/// `T` must be [`AbiCompatibleForWrite`], which is currently all scalar primitives except `bool`,
+/// but will likely be expanded in the future to support a subset of
+/// structs and potentially references ([#900](https://github.com/rust-diplomat/diplomat/issues/900)).
+///
 /// This wraps an underlying [`DiplomatWrite`] with a type-safe API for pushing elements,
 /// writing slices, and extending from iterators.
 ///
-/// # Safety invariants
-/// - All safety invariants of [`DiplomatWrite`] hold on `self.raw`.
-/// - `self.raw.len` and `self.raw.cap` are measured in bytes, and `self.raw.len` is always
-///   a multiple of `size_of::<T>()`.
-/// - `self.raw.buf` points to `self.raw.len / size_of::<T>()` consecutive properly initialized
-///   values of `T`.
+/// # Examples
+///
+/// ```rust
+/// #[diplomat::bridge]
+/// mod ffi {
+///     #[diplomat::opaque]
+///     pub struct Foo(Vec<f64>);
+///
+///     impl Foo {
+///         #[diplomat::cfg(supports = generic_writeables)]
+///         pub fn write_values(&self, write: &mut DiplomatWriteGeneric<f64>) {
+///             write.write_slice(&self.0);
+///         }
+///     }
+/// }
+/// ```
 #[repr(transparent)]
-pub struct DiplomatWriteGeneric<T: DiplomatAbiCompatible> {
+pub struct DiplomatWriteGeneric<T: AbiCompatibleForWrite> {
+    /// # Safety invariants
+    /// - All safety invariants of [`DiplomatWrite`] hold on `self.raw`.
+    /// - `self.raw.len` and `self.raw.cap` are measured in bytes, and `self.raw.len` is always
+    ///   a multiple of `size_of::<T>()`.
+    /// - `self.raw.buf` points to `self.raw.len / size_of::<T>()` consecutive properly initialized
+    ///   values of `T`.
     pub(crate) raw: DiplomatWrite,
     pub(crate) _marker: core::marker::PhantomData<T>,
 }
 
-impl<T: DiplomatAbiCompatible> DiplomatWriteGeneric<T> {
+impl<T: AbiCompatibleForWrite> DiplomatWriteGeneric<T> {
     /// Pushes a single element into the buffer.
     #[inline]
     pub fn push(&mut self, val: T) {
@@ -453,7 +524,8 @@ impl<T: DiplomatAbiCompatible> DiplomatWriteGeneric<T> {
 
     /// Returns a slice of the elements written so far if the underlying buffer is aligned for `T`.
     ///
-    /// If growth has failed, this returns what has been written so far.
+    /// If growth has failed, this will continue to return the same elements that have
+    /// been written so far, even though the writeable may appear unwritten on the FFI side.
     pub fn as_slice(&self) -> &[T] {
         if self.raw.buf.is_null() || self.raw.len == 0 {
             return &[];
@@ -475,13 +547,22 @@ impl<T: DiplomatAbiCompatible> DiplomatWriteGeneric<T> {
         unsafe { core::slice::from_raw_parts(self.raw.buf as *const T, count) }
     }
 
-    /// Call this function before releasing the buffer to C.
+    /// Internal function called before releasing this buffer to C
+    ///
+    /// This is safe to call, but you should not ever need to.
+    pub fn internal_flush(&mut self) {
+        self.raw.internal_flush();
+    }
+
+    // TODO(#958) remove this before 1.0
+    #[doc(hidden)]
+    #[deprecated(note = "use internal_flush instead")]
     pub fn flush(&mut self) {
-        self.raw.flush();
+        self.internal_flush();
     }
 }
 
-impl<T: DiplomatAbiCompatible> Extend<T> for DiplomatWriteGeneric<T> {
+impl<T: AbiCompatibleForWrite> Extend<T> for DiplomatWriteGeneric<T> {
     fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I) {
         DiplomatWriteGeneric::extend(self, iter);
     }
@@ -492,6 +573,24 @@ impl<T: DiplomatAbiCompatible> Extend<T> for DiplomatWriteGeneric<T> {
 /// Over FFI, this acts just like [`DiplomatWrite`], except that the underlying
 /// buffer contains `u16` code units and is converted into a string by backends
 /// that support `utf16_writeables`.
+///
+/// # Examples
+///
+/// ```rust
+/// #[diplomat::bridge]
+/// mod ffi {
+///     #[diplomat::opaque]
+///     pub struct Foo;
+///
+///     impl Foo {
+///         #[diplomat::cfg(supports = utf16_writeables)]
+///         pub fn to_string16(&self, write: &mut DiplomatWrite16) {
+///             write.write_slice(&[0x0048, 0x0069]); // "Hi"
+///             write.write_char_as_utf16('!');
+///         }
+///     }
+/// }
+/// ```
 pub type DiplomatWrite16 = DiplomatWriteGeneric<u16>;
 
 impl DiplomatWriteGeneric<u16> {

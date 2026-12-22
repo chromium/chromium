@@ -2231,7 +2231,7 @@ pub mod ffi {
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor = "for_ecma262")]
         #[cfg(feature = "compiled_data")]
         pub fn create_for_ecma262(
-            property_name: &DiplomatStr,
+            property_name: &DiplomatUnvalidatedUtf8,
         ) -> Result<Box<CodePointSetData>, DataError> {
             let data = icu_properties::CodePointSetData::new_for_ecma262(property_name)
                 .ok_or(DataError::Custom)?
@@ -2245,7 +2245,7 @@ pub mod ffi {
         #[cfg(feature = "buffer_provider")]
         pub fn create_for_ecma262_with_provider(
             provider: &DataProvider,
-            property_name: &DiplomatStr,
+            property_name: &DiplomatUnvalidatedUtf8,
         ) -> Result<Box<CodePointSetData>, DataError> {
             Ok(Box::new(CodePointSetData(
                 icu_properties::CodePointSetData::try_new_for_ecma262_unstable(

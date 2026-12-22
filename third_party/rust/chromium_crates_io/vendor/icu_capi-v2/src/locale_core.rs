@@ -32,7 +32,9 @@ pub mod ffi {
         #[diplomat::rust_link(icu::locale::DataLocale::try_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
         #[diplomat::demo(default_constructor)]
-        pub fn from_string(name: &DiplomatStr) -> Result<Box<Locale>, LocaleParseError> {
+        pub fn from_string(
+            name: &DiplomatUnvalidatedUtf8,
+        ) -> Result<Box<Locale>, LocaleParseError> {
             Ok(Box::new(Locale(icu_locale_core::Locale::try_from_utf8(
                 name,
             )?)))
@@ -75,7 +77,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::locale::Locale::extensions, StructField)]
         pub fn get_unicode_extension(
             &self,
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Option<()> {
             icu_locale_core::extensions::unicode::Key::try_from_utf8(s)
@@ -88,7 +90,11 @@ pub mod ffi {
 
         /// Set a Unicode extension.
         #[diplomat::rust_link(icu::locale::Locale::extensions, StructField)]
-        pub fn set_unicode_extension(&mut self, k: &DiplomatStr, v: &DiplomatStr) -> Option<()> {
+        pub fn set_unicode_extension(
+            &mut self,
+            k: &DiplomatUnvalidatedUtf8,
+            v: &DiplomatUnvalidatedUtf8,
+        ) -> Option<()> {
             let k = icu_locale_core::extensions::unicode::Key::try_from_utf8(k).ok()?;
             let v = icu_locale_core::extensions::unicode::Value::try_from_utf8(v).ok()?;
             self.0.extensions.unicode.keywords.set(k, v);
@@ -106,7 +112,10 @@ pub mod ffi {
         #[diplomat::rust_link(icu::locale::Locale::try_from_str, FnInStruct)]
         #[diplomat::rust_link(icu::locale::Locale::try_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(auto, setter = "language")]
-        pub fn set_language(&mut self, s: &DiplomatStr) -> Result<(), LocaleParseError> {
+        pub fn set_language(
+            &mut self,
+            s: &DiplomatUnvalidatedUtf8,
+        ) -> Result<(), LocaleParseError> {
             self.0.id.language = if s.is_empty() {
                 icu_locale_core::subtags::Language::UNKNOWN
             } else {
@@ -128,7 +137,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::locale::Locale::try_from_str, FnInStruct)]
         #[diplomat::rust_link(icu::locale::Locale::try_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = accessors, not(dart)), setter = "region")]
-        pub fn set_region(&mut self, s: &DiplomatStr) -> Result<(), LocaleParseError> {
+        pub fn set_region(&mut self, s: &DiplomatUnvalidatedUtf8) -> Result<(), LocaleParseError> {
             self.0.id.region = if s.is_empty() {
                 None
             } else {
@@ -150,7 +159,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::locale::Locale::try_from_str, FnInStruct)]
         #[diplomat::rust_link(icu::locale::Locale::try_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = accessors, not(dart)), setter = "script")]
-        pub fn set_script(&mut self, s: &DiplomatStr) -> Result<(), LocaleParseError> {
+        pub fn set_script(&mut self, s: &DiplomatUnvalidatedUtf8) -> Result<(), LocaleParseError> {
             self.0.id.script = if s.is_empty() {
                 None
             } else {
@@ -187,7 +196,7 @@ pub mod ffi {
 
         /// Returns whether the [`Locale`] has a specific variant.
         #[diplomat::rust_link(icu::locale::Variants, Struct)]
-        pub fn has_variant(&self, s: &DiplomatStr) -> bool {
+        pub fn has_variant(&self, s: &DiplomatUnvalidatedUtf8) -> bool {
             icu_locale_core::subtags::Variant::try_from_utf8(s)
                 .map(|v| self.0.id.variants.contains(&v))
                 .unwrap_or(false)
@@ -198,7 +207,10 @@ pub mod ffi {
         /// Returns an error if the variant string is invalid.
         /// Returns `true` if the variant was added, `false` if already present.
         #[diplomat::rust_link(icu::locale::Variants::push, FnInStruct)]
-        pub fn add_variant(&mut self, s: &DiplomatStr) -> Result<bool, LocaleParseError> {
+        pub fn add_variant(
+            &mut self,
+            s: &DiplomatUnvalidatedUtf8,
+        ) -> Result<bool, LocaleParseError> {
             let variant = icu_locale_core::subtags::Variant::try_from_utf8(s)?;
             Ok(self.0.id.variants.push(variant))
         }
@@ -208,7 +220,7 @@ pub mod ffi {
         /// Returns `true` if the variant was removed, `false` if not present.
         /// Returns `false` for invalid variant strings (they cannot exist in the locale).
         #[diplomat::rust_link(icu::locale::Variants::remove, FnInStruct)]
-        pub fn remove_variant(&mut self, s: &DiplomatStr) -> bool {
+        pub fn remove_variant(&mut self, s: &DiplomatUnvalidatedUtf8) -> bool {
             icu_locale_core::subtags::Variant::try_from_utf8(s)
                 .map(|v| self.0.id.variants.remove(&v))
                 .unwrap_or(false)
@@ -226,7 +238,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::locale::Locale::normalize, FnInStruct)]
         #[diplomat::rust_link(icu::locale::Locale::normalize_utf8, FnInStruct, hidden)]
         pub fn normalize(
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             write: &mut DiplomatWrite,
         ) -> Result<(), LocaleParseError> {
             let _infallible = icu_locale_core::Locale::normalize_utf8(s)?.write_to(write);
@@ -243,7 +255,7 @@ pub mod ffi {
         }
 
         #[diplomat::rust_link(icu::locale::Locale::normalizing_eq, FnInStruct)]
-        pub fn normalizing_eq(&self, other: &DiplomatStr) -> bool {
+        pub fn normalizing_eq(&self, other: &DiplomatUnvalidatedUtf8) -> bool {
             if let Ok(other) = str::from_utf8(other) {
                 self.0.normalizing_eq(other)
             } else {
@@ -253,7 +265,7 @@ pub mod ffi {
         }
 
         #[diplomat::rust_link(icu::locale::Locale::strict_cmp, FnInStruct)]
-        pub fn compare_to_string(&self, other: &DiplomatStr) -> core::cmp::Ordering {
+        pub fn compare_to_string(&self, other: &DiplomatUnvalidatedUtf8) -> core::cmp::Ordering {
             self.0.strict_cmp(other)
         }
 

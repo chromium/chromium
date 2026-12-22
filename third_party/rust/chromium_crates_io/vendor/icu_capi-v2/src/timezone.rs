@@ -40,7 +40,7 @@ pub mod ffi {
         #[diplomat::demo(default_constructor)]
         #[diplomat::attr(auto, named_constructor = "from_iana_id")]
         #[cfg(feature = "compiled_data")]
-        pub fn create_from_iana_id<'a>(iana_id: &'a DiplomatStr) -> Box<Self> {
+        pub fn create_from_iana_id<'a>(iana_id: &'a DiplomatUnvalidatedUtf8) -> Box<Self> {
             Box::new(Self(
                 icu_time::zone::IanaParser::new().parse_from_utf8(iana_id),
             ))
@@ -51,8 +51,8 @@ pub mod ffi {
         #[diplomat::attr(auto, named_constructor = "from_windows_id")]
         #[cfg(feature = "compiled_data")]
         pub fn create_from_windows_id<'a>(
-            windows_id: &'a DiplomatStr,
-            region: &'a DiplomatStr,
+            windows_id: &'a DiplomatUnvalidatedUtf8,
+            region: &'a DiplomatUnvalidatedUtf8,
         ) -> Box<Self> {
             Box::new(Self(
                 icu_time::zone::WindowsParser::new()
@@ -69,8 +69,8 @@ pub mod ffi {
         #[diplomat::attr(auto, named_constructor = "from_system_id")]
         #[cfg(feature = "compiled_data")]
         pub fn create_from_system_id<'a>(
-            id: &'a DiplomatStr,
-            _region: &'a DiplomatStr,
+            id: &'a DiplomatUnvalidatedUtf8,
+            _region: &'a DiplomatUnvalidatedUtf8,
         ) -> Box<Self> {
             #[cfg(target_os = "windows")]
             return Self::create_from_windows_id(id, _region);
@@ -83,7 +83,7 @@ pub mod ffi {
         /// Returns the unknown time zone if the string is not a valid BCP-47 subtag.
         #[diplomat::rust_link(icu::time::TimeZone, Struct, compact)]
         #[diplomat::attr(auto, named_constructor = "from_bcp47")]
-        pub fn create_from_bcp47(id: &DiplomatStr) -> Box<Self> {
+        pub fn create_from_bcp47(id: &DiplomatUnvalidatedUtf8) -> Box<Self> {
             icu_locale_core::subtags::Subtag::try_from_utf8(id)
                 .ok()
                 .map(icu_time::TimeZone)

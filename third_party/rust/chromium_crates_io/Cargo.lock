@@ -343,8 +343,8 @@ dependencies = [
  "symphonia",
  "syn 2.0.119",
  "syn 3.0.10",
+ "temporal",
  "temporal_capi",
- "temporal_rs",
  "xml",
  "zeroize",
  "zip",
@@ -546,21 +546,10 @@ dependencies = [
 
 [[package]]
 name = "diplomat"
-version = "0.16.1"
+version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
- "diplomat_core 0.16.1",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "diplomat"
-version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-dependencies = [
- "diplomat_core 0.17.0",
+ "diplomat_core",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -568,25 +557,12 @@ dependencies = [
 
 [[package]]
 name = "diplomat-runtime"
-version = "0.16.1"
+version = "0.16.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
 name = "diplomat_core"
-version = "0.16.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-dependencies = [
- "proc-macro2",
- "quote",
- "serde",
- "smallvec",
- "strck",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "diplomat_core"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
  "proc-macro2",
@@ -884,10 +860,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
 name = "icu_capi"
-version = "2.4.0"
+version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
- "diplomat 0.17.0",
+ "diplomat",
  "diplomat-runtime",
  "fixed_decimal",
  "icu_calendar",
@@ -2485,24 +2461,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "temporal_capi"
-version = "0.2.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-dependencies = [
- "diplomat 0.16.1",
- "diplomat-runtime",
- "icu_calendar",
- "icu_locale_core",
- "num-traits",
- "temporal_rs",
- "timezone_provider",
- "writeable",
- "zoneinfo64",
-]
-
-[[package]]
-name = "temporal_rs"
-version = "0.2.6"
+name = "temporal"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
  "calendrical_calculations",
@@ -2511,10 +2471,31 @@ dependencies = [
  "icu_locale_core",
  "ixdtf",
  "num-traits",
+ "temporal_utils",
  "timezone_provider",
  "tinystr",
  "writeable",
 ]
+
+[[package]]
+name = "temporal_capi"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = [
+ "diplomat",
+ "diplomat-runtime",
+ "icu_calendar",
+ "num-traits",
+ "temporal",
+ "timezone_provider",
+ "writeable",
+ "zoneinfo64",
+]
+
+[[package]]
+name = "temporal_utils"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
 name = "termcolor"
@@ -2544,9 +2525,10 @@ dependencies = [
 
 [[package]]
 name = "timezone_provider"
-version = "0.2.6"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
+ "temporal_utils",
  "tinystr",
  "zerotrie",
  "zerovec",

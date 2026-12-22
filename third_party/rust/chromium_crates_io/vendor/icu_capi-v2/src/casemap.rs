@@ -405,7 +405,7 @@ pub mod ffi {
         )]
         pub fn add_string_case_closure_to(
             &self,
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             builder: &mut crate::unstable::collections_sets::ffi::CodePointSetBuilder,
         ) -> bool {
             let s = str::from_utf8(s).unwrap_or("");

@@ -39,7 +39,7 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn get_strict(&self, name: &DiplomatStr) -> i16 {
+        pub fn get_strict(&self, name: &DiplomatUnvalidatedUtf8) -> i16 {
             self.0
                 .as_borrowed()
                 .get_strict_utf8(name)
@@ -56,7 +56,7 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn get_loose(&self, name: &DiplomatStr) -> i16 {
+        pub fn get_loose(&self, name: &DiplomatUnvalidatedUtf8) -> i16 {
             self.0
                 .as_borrowed()
                 .get_loose_utf8(name)
@@ -84,7 +84,7 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn get_strict(&self, name: &DiplomatStr) -> GeneralCategoryGroup {
+        pub fn get_strict(&self, name: &DiplomatUnvalidatedUtf8) -> GeneralCategoryGroup {
             self.0
                 .as_borrowed()
                 .get_strict_utf8(name)
@@ -101,7 +101,7 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn get_loose(&self, name: &DiplomatStr) -> GeneralCategoryGroup {
+        pub fn get_loose(&self, name: &DiplomatUnvalidatedUtf8) -> GeneralCategoryGroup {
             self.0
                 .as_borrowed()
                 .get_loose_utf8(name)

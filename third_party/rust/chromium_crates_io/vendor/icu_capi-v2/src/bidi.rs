@@ -62,7 +62,7 @@ pub mod ffi {
         #[diplomat::attr(*, rename = "for_text")]
         pub fn for_text_utf8<'text>(
             &self,
-            text: &'text DiplomatStr,
+            text: &'text DiplomatUnvalidatedUtf8,
             default_level: Option<u8>,
         ) -> Option<Box<BidiInfo<'text>>> {
             let text = str::from_utf8(text).ok()?;

@@ -1,0 +1,76 @@
+[package]
+name = "temporal"
+keywords = ["date", "time", "calendar", "timezone", "duration"]
+categories = ["date-and-time", "internationalization"]
+description = "Temporal in Rust is an implementation of the TC39 Temporal Builtin Proposal in Rust."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme.workspace = true
+exclude.workspace = true
+
+[dependencies]
+
+temporal_utils = { workspace = true }
+core_maths = "0.1.1"
+icu_calendar = { workspace = true, features = ["compiled_data"] }
+icu_locale_core.workspace = true
+ixdtf = { workspace = true, features = ["duration"] }
+num-traits.workspace = true
+tinystr.workspace = true
+writeable.workspace = true
+
+# log feature
+log = { workspace = true, optional = true }
+
+# tzdb feature
+timezone_provider = { workspace = true }
+
+# System time feature
+web-time = { workspace = true, optional = true }
+iana-time-zone = { workspace = true, optional = true }
+calendrical_calculations = "0.2.4"
+
+[[bench]]
+name = "zoned_date_time"
+harness = false
+required-features = ["compiled_data"]
+
+[features]
+default = ["sys-local"]
+log = ["dep:log"]
+compiled_data = ["tzdb"]
+sys = ["std", "compiled_data", "dep:web-time"]
+sys-local = ["sys", "dep:iana-time-zone"]
+tzdb = [
+    "std",
+    "timezone_provider/tzif",
+]
+std = []
+# https://github.com/boa-dev/temporal/issues/613
+# ECMA-conformant implementations must store durations as float64-representable numbers
+# Rust users probably should not enable this, unless they wish to match the quirks of JavaScript
+float64_representable_durations = []
+
+[package.metadata.cargo-all-features]
+denylist = ["default"]
+max_combination_size = 3
+# Skip redundant pairs along the `sys-local -> sys -> compiled_data -> tzdb -> std` implication chain.
+skip_feature_sets = [
+    ["sys-local", "sys"],
+    ["sys-local", "compiled_data"],
+    ["sys-local", "tzdb"],
+    ["sys-local", "std"],
+    ["sys", "compiled_data"],
+    ["sys", "tzdb"],
+    ["sys", "std"],
+    ["compiled_data", "tzdb"],
+    ["compiled_data", "std"],
+    ["tzdb", "std"],
+]
+
+[package.metadata.docs.rs]
+all-features = true

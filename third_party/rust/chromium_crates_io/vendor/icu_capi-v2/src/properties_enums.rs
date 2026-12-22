@@ -219,7 +219,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::BidiClass>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -2415,7 +2415,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::Block>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -2835,7 +2835,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::CanonicalCombiningClass>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -2943,7 +2943,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::EastAsianWidth>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -3195,7 +3195,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::GeneralCategory>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -3375,7 +3375,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::GraphemeClusterBreak>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -3483,7 +3483,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::HangulSyllableType>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -3579,7 +3579,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::IndicConjunctBreak>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -3873,7 +3873,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::IndicSyllabicCategory>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -4641,7 +4641,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::JoiningGroup>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -4749,7 +4749,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::JoiningType>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -5115,7 +5115,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::LineBreak>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -5211,7 +5211,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::NumericType>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -6579,7 +6579,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::Script>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -6741,7 +6741,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::SentenceBreak>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -6837,7 +6837,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::VerticalOrientation>::new().get_loose_utf8(s).map(Into::into)
         }
     }
@@ -7047,7 +7047,7 @@ pub mod ffi {
         /// Short names, long names, and aliases are supported, and matching is case-insensitive.
         #[diplomat::attr(dart, rename = "from_string")]
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn try_from_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             icu_properties::PropertyParser::<props::WordBreak>::new().get_loose_utf8(s).map(Into::into)
         }
     }

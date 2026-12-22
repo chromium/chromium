@@ -31,7 +31,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::ZonedDateTime::try_strict_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "strict_from_string")]
         pub fn strict_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             iana_parser: &IanaParser,
         ) -> Result<ZonedIsoDateTime, Rfc9557ParseError> {
             let icu_time::ZonedDateTime { date, time, zone } =
@@ -51,7 +51,7 @@ pub mod ffi {
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "full_from_string")]
         #[allow(deprecated)]
         pub fn full_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             iana_parser: &IanaParser,
             _offset_calculator: &crate::unstable::variant_offset::ffi::VariantOffsetsCalculator,
         ) -> Result<ZonedIsoDateTime, Rfc9557ParseError> {
@@ -97,7 +97,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::ZonedDateTime::try_strict_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "strict_from_string")]
         pub fn strict_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
             iana_parser: &IanaParser,
         ) -> Result<ZonedDateTime, Rfc9557ParseError> {
@@ -122,7 +122,7 @@ pub mod ffi {
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "full_from_string")]
         #[allow(deprecated)]
         pub fn full_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
             iana_parser: &IanaParser,
             _offset_calculator: &crate::unstable::variant_offset::ffi::VariantOffsetsCalculator,
@@ -139,7 +139,7 @@ pub mod ffi {
         )]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "location_only_from_string")]
         pub fn location_only_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
             iana_parser: &IanaParser,
         ) -> Result<ZonedDateTime, Rfc9557ParseError> {
@@ -165,7 +165,7 @@ pub mod ffi {
         )]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "offset_only_from_string")]
         pub fn offset_only_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
         ) -> Result<ZonedDateTime, Rfc9557ParseError> {
             let icu_time::ZonedDateTime { date, time, zone } =
@@ -182,7 +182,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::ZonedDateTime::try_lenient_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "lenient_from_string")]
         pub fn lenient_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
             iana_parser: &IanaParser,
         ) -> Result<ZonedDateTime, Rfc9557ParseError> {

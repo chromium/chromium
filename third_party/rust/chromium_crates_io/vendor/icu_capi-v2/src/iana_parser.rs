@@ -6,7 +6,7 @@
 #[diplomat::abi_rename = "icu4x_{0}_mv1"]
 pub mod ffi {
     use alloc::boxed::Box;
-    use diplomat_runtime::DiplomatStr;
+    use diplomat_runtime::DiplomatUnvalidatedUtf8;
 
     use crate::unstable::timezone::ffi::TimeZone;
     #[cfg(feature = "buffer_provider")]
@@ -49,7 +49,7 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn parse(&self, value: &DiplomatStr) -> Box<TimeZone> {
+        pub fn parse(&self, value: &DiplomatUnvalidatedUtf8) -> Box<TimeZone> {
             Box::new(TimeZone(self.0.as_borrowed().parse_from_utf8(value)))
         }
 
@@ -123,7 +123,10 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn parse<'a>(&'a self, value: &DiplomatStr) -> TimeZoneAndCanonicalAndNormalized<'a> {
+        pub fn parse<'a>(
+            &'a self,
+            value: &DiplomatUnvalidatedUtf8,
+        ) -> TimeZoneAndCanonicalAndNormalized<'a> {
             let icu_time::zone::iana::TimeZoneAndCanonicalAndNormalized {
                 time_zone,
                 canonical,
@@ -157,7 +160,7 @@ pub mod ffi {
     #[diplomat::rust_link(icu::time::zone::iana::TimeZoneAndCanonical, Struct)]
     pub struct TimeZoneAndCanonical<'a> {
         time_zone: Box<TimeZone>,
-        canonical: DiplomatUtf8StrSlice<'a>,
+        canonical: DiplomatValidUtf8Slice<'a>,
     }
 
     #[diplomat::opaque_mut]
@@ -184,8 +187,8 @@ pub mod ffi {
     #[diplomat::rust_link(icu::time::zone::iana::TimeZoneAndCanonicalAndNormalized, Struct)]
     pub struct TimeZoneAndCanonicalAndNormalized<'a> {
         time_zone: Box<TimeZone>,
-        canonical: DiplomatUtf8StrSlice<'a>,
-        normalized: DiplomatUtf8StrSlice<'a>,
+        canonical: DiplomatValidUtf8Slice<'a>,
+        normalized: DiplomatValidUtf8Slice<'a>,
     }
 
     #[diplomat::opaque_mut]

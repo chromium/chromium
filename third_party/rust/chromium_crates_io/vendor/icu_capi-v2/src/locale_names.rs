@@ -14,7 +14,7 @@ pub mod ffi {
     #[cfg(feature = "buffer_provider")]
     use crate::unstable::provider::ffi::DataProvider;
     #[cfg(any(feature = "compiled_data", feature = "buffer_provider"))]
-    use diplomat_runtime::DiplomatStr;
+    use diplomat_runtime::DiplomatUnvalidatedUtf8;
     #[cfg(any(feature = "compiled_data", feature = "buffer_provider"))]
     use writeable::Writeable;
 
@@ -60,7 +60,7 @@ pub mod ffi {
         )]
         pub fn for_region_light(
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -82,7 +82,7 @@ pub mod ffi {
         pub fn for_region_light_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -105,7 +105,7 @@ pub mod ffi {
         )]
         pub fn for_region_tiny(
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -127,7 +127,7 @@ pub mod ffi {
         pub fn for_region_tiny_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -150,7 +150,7 @@ pub mod ffi {
         )]
         pub fn for_region_short_tiny(
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -172,7 +172,7 @@ pub mod ffi {
         pub fn for_region_short_tiny_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -195,7 +195,7 @@ pub mod ffi {
         )]
         pub fn for_region_short_light(
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -217,7 +217,7 @@ pub mod ffi {
         pub fn for_region_short_light_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -255,7 +255,7 @@ pub mod ffi {
         )]
         pub fn for_script_light(
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -277,7 +277,7 @@ pub mod ffi {
         pub fn for_script_light_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -300,7 +300,7 @@ pub mod ffi {
         )]
         pub fn for_script_tiny(
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -322,7 +322,7 @@ pub mod ffi {
         pub fn for_script_tiny_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -345,7 +345,7 @@ pub mod ffi {
         )]
         pub fn for_script_heavy(
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -367,7 +367,7 @@ pub mod ffi {
         pub fn for_script_heavy_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -390,7 +390,7 @@ pub mod ffi {
         )]
         pub fn for_script_short_heavy(
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -412,7 +412,7 @@ pub mod ffi {
         pub fn for_script_short_heavy_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            script: &DiplomatStr,
+            script: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -454,7 +454,7 @@ pub mod ffi {
         )]
         pub fn for_variant_heavy(
             locale: &Locale,
-            variant: &DiplomatStr,
+            variant: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.
@@ -476,7 +476,7 @@ pub mod ffi {
         pub fn for_variant_heavy_with_provider(
             provider: &DataProvider,
             locale: &Locale,
-            variant: &DiplomatStr,
+            variant: &DiplomatUnvalidatedUtf8,
             write: &mut diplomat_runtime::DiplomatWrite,
         ) -> Result<(), DataError> {
             // TODO: Consider returning LocaleParseError or a dedicated DataError variant for invalid subtag syntax.

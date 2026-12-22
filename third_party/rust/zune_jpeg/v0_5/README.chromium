@@ -9,13 +9,3 @@ Shipped: yes
 Security Critical: yes
 
 Description: A fast, correct and safe jpeg decoder
-
-Local Modifications:
-- Patches 0001 through 0003 stack the remaining open PRs on top of 0.5.17:
-  https://github.com/etemesi254/zune-image/pull/508
-  https://github.com/etemesi254/zune-image/pull/534
-  https://github.com/etemesi254/zune-image/pull/599
-- Track upstream acceptance and release availability in:
-  https://github.com/etemesi254/zune-image/issues/503
-  Remove maintained patches only after verifying their complete behavior is
-  included in the selected upstream release.

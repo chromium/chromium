@@ -98,7 +98,7 @@ pub mod ffi {
         #[diplomat::attr(*, rename = "segment")]
         pub fn segment_utf8<'a>(
             &'a self,
-            input: &'a DiplomatStr,
+            input: &'a DiplomatUnvalidatedUtf8,
         ) -> Box<SentenceBreakIteratorUtf8<'a>> {
             Box::new(SentenceBreakIteratorUtf8(
                 self.0.as_borrowed().segment_utf8(input),
@@ -114,7 +114,7 @@ pub mod ffi {
         #[diplomat::attr(supports = utf8_strings, rename = "segment16")]
         pub fn segment_utf16<'a>(
             &'a self,
-            input: &'a DiplomatStr16,
+            input: &'a DiplomatUnvalidatedUtf16,
         ) -> Box<SentenceBreakIteratorUtf16<'a>> {
             Box::new(SentenceBreakIteratorUtf16(
                 self.0.as_borrowed().segment_utf16(input),

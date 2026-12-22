@@ -83,7 +83,7 @@ inline icu4x::diplomat::result<std::unique_ptr<icu4x::CaseMapper>, icu4x::DataEr
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::lowercase(std::string_view s, const icu4x::Locale& locale) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -96,7 +96,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::lowercase_write(std::string_view s, const icu4x::Locale& locale, W& writeable) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -108,7 +108,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::uppercase(std::string_view s, const icu4x::Locale& locale) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -121,7 +121,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::uppercase_write(std::string_view s, const icu4x::Locale& locale, W& writeable) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -133,7 +133,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::lowercase_with_compiled_data(std::string_view s, const icu4x::Locale& locale) {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -145,7 +145,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::lowercase_with_compiled_data_write(std::string_view s, const icu4x::Locale& locale, W& writeable) {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -156,7 +156,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::uppercase_with_compiled_data(std::string_view s, const icu4x::Locale& locale) {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -168,7 +168,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::uppercase_with_compiled_data_write(std::string_view s, const icu4x::Locale& locale, W& writeable) {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -179,7 +179,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::titlecase_segment_with_only_case_data_v1(std::string_view s, const icu4x::Locale& locale, icu4x::TitlecaseOptionsV1 options) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -193,7 +193,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::titlecase_segment_with_only_case_data_v1_write(std::string_view s, const icu4x::Locale& locale, icu4x::TitlecaseOptionsV1 options, W& writeable) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -206,7 +206,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::titlecase_segment_with_only_case_compiled_data_v1(std::string_view s, const icu4x::Locale& locale, icu4x::TitlecaseOptionsV1 options) {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -219,7 +219,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::titlecase_segment_with_only_case_compiled_data_v1_write(std::string_view s, const icu4x::Locale& locale, icu4x::TitlecaseOptionsV1 options, W& writeable) {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -231,7 +231,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::fold(std::string_view s) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -243,7 +243,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::fold_write(std::string_view s, W& writeable) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);
@@ -254,7 +254,7 @@ inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x
 }
 
 inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::fold_turkic(std::string_view s) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     std::string output;
@@ -266,7 +266,7 @@ inline icu4x::diplomat::result<std::string, icu4x::diplomat::Utf8Error> icu4x::C
 }
 template<typename W>
 inline icu4x::diplomat::result<std::monostate, icu4x::diplomat::Utf8Error> icu4x::CaseMapper::fold_turkic_write(std::string_view s, W& writeable) const {
-    if (!icu4x::diplomat::capi::diplomat_is_str(s.data(), s.size())) {
+    if (!icu4x::diplomat::capi::diplomat_is_utf8_str(s.data(), s.size())) {
     return icu4x::diplomat::Err<icu4x::diplomat::Utf8Error>();
   }
     icu4x::diplomat::capi::DiplomatWrite write = icu4x::diplomat::WriteTrait<W>::Construct(writeable);

@@ -151,7 +151,11 @@ pub mod ffi {
         #[diplomat::rust_link(icu::collator::CollatorBorrowed::compare, FnInStruct, hidden)]
         #[diplomat::attr(not(supports = utf8_strings), disable)]
         #[diplomat::attr(supports = utf8_strings, rename = "compare")]
-        pub fn compare_utf8(&self, left: &DiplomatStr, right: &DiplomatStr) -> core::cmp::Ordering {
+        pub fn compare_utf8(
+            &self,
+            left: &DiplomatUnvalidatedUtf8,
+            right: &DiplomatUnvalidatedUtf8,
+        ) -> core::cmp::Ordering {
             self.0.as_borrowed().compare_utf8(left, right)
         }
 
@@ -164,8 +168,8 @@ pub mod ffi {
         #[diplomat::attr(supports = utf8_strings, rename = "compare16")]
         pub fn compare_utf16(
             &self,
-            left: &DiplomatStr16,
-            right: &DiplomatStr16,
+            left: &DiplomatUnvalidatedUtf16,
+            right: &DiplomatUnvalidatedUtf16,
         ) -> core::cmp::Ordering {
             self.0.as_borrowed().compare_utf16(left, right)
         }

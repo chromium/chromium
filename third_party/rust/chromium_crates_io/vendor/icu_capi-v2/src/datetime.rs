@@ -27,7 +27,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::DateTime::try_from_utf8, FnInStruct, hidden)]
         #[diplomat::rust_link(icu::time::DateTime::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
-        pub fn from_string(v: &DiplomatStr) -> Result<IsoDateTime, Rfc9557ParseError> {
+        pub fn from_string(v: &DiplomatUnvalidatedUtf8) -> Result<IsoDateTime, Rfc9557ParseError> {
             let icu_time::DateTime { date, time } = icu_time::DateTime::try_from_utf8(v, Iso)?;
             Ok(IsoDateTime {
                 date: Box::new(IsoDate(date)),
@@ -51,7 +51,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::DateTime::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
         pub fn from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
         ) -> Result<DateTime, Rfc9557ParseError> {
             let icu_time::DateTime { date, time } =

@@ -26,7 +26,7 @@ pub mod ffi {
             FnInStruct
         )]
         #[diplomat::attr(supports = method_overloading, rename = "contains")]
-        pub fn contains_str(&self, s: &DiplomatStr) -> bool {
+        pub fn contains_str(&self, s: &DiplomatUnvalidatedUtf8) -> bool {
             self.0.as_borrowed().contains_utf8(s)
         }
         /// Checks whether the code point is in the set.

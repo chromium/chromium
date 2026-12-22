@@ -79,7 +79,7 @@ version = "0.16.2"
 features = ["subset"]
 
 [dependencies.icu_capi]
-version = "2.4"
+version = "2.4.1"
 default-features = false
 features = [
     "compiled_data",
@@ -227,15 +227,15 @@ package = "syn"
 version = "2"
 features = ["full"]
 
-[dependencies.temporal_capi]
-version = "0.2.6"
-features = ["zoneinfo64"]
-
-[dependencies.temporal_rs]
-version = "0.2.6"
+[dependencies.temporal]
+version = "1.0.0"
 default-features = false
 # This is necessary to enable a spec-compliance quirk
 features = ["float64_representable_durations"]
+
+[dependencies.temporal_capi]
+version = "1.0.0"
+features = ["zoneinfo64"]
 
 [dependencies.zeroize]
 version = "1.7"

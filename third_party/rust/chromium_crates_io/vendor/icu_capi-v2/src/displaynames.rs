@@ -187,7 +187,7 @@ pub mod ffi {
         #[diplomat::attr(demo_gen, disable)]
         pub fn of(
             &self,
-            region: &DiplomatStr,
+            region: &DiplomatUnvalidatedUtf8,
             write: &mut DiplomatWrite,
         ) -> Result<(), LocaleParseError> {
             let _infallible = self

@@ -1,0 +1,47 @@
+[package]
+name = "temporal_capi"
+description = "C interface to temporal"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+include = [
+    "bindings/**/*",
+    "src/**/*",
+    "tests/**/*",
+    "Cargo.toml",
+    "LICENSE-Apache",
+    "LICENSE-MIT",
+    "README.md",
+]
+
+[dependencies]
+diplomat.workspace = true
+diplomat-runtime.workspace = true
+num-traits.workspace = true
+temporal = { workspace = true, default-features = false }
+timezone_provider = { workspace = true, default-features = false }
+icu_calendar.workspace = true
+writeable.workspace = true
+zoneinfo64 = { workspace = true, optional = true }
+icu_time = { workspace = true, features = ["compiled_data"], optional = true }
+
+[features]
+compiled_data = ["temporal/compiled_data"]
+zoneinfo64 = ["dep:zoneinfo64", "timezone_provider/zoneinfo64"]
+zoneinfo64_with_icu4x_normalizer = [
+    "zoneinfo64",
+    "timezone_provider/icu4x_normalizer",
+    "dep:icu_time",
+]
+
+[package.metadata.cargo-all-features]
+# `zoneinfo64_with_icu4x_normalizer` implies `zoneinfo64`.
+skip_feature_sets = [
+    ["zoneinfo64_with_icu4x_normalizer", "zoneinfo64"],
+]
+
+[package.metadata.docs.rs]
+all-features = true

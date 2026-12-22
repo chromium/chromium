@@ -6,7 +6,7 @@
 #[diplomat::abi_rename = "icu4x_{0}_mv1"]
 pub mod ffi {
     use alloc::boxed::Box;
-    use diplomat_runtime::DiplomatStr;
+    use diplomat_runtime::DiplomatUnvalidatedUtf8;
 
     use crate::unstable::timezone::ffi::TimeZone;
     #[cfg(feature = "buffer_provider")]
@@ -57,7 +57,11 @@ pub mod ffi {
             FnInStruct,
             hidden
         )]
-        pub fn parse(&self, value: &DiplomatStr, region: &DiplomatStr) -> Option<Box<TimeZone>> {
+        pub fn parse(
+            &self,
+            value: &DiplomatUnvalidatedUtf8,
+            region: &DiplomatUnvalidatedUtf8,
+        ) -> Option<Box<TimeZone>> {
             self.0
                 .as_borrowed()
                 .parse_from_utf8(

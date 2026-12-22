@@ -303,27 +303,21 @@ allow_unsafe = false
 [crate.derivre.extra_kv]
 allow_unsafe = false
 
-# TODO: Remove multiple versions of the `diplomat` crate:
-# diplomat@0.16.1, diplomat@0.17.0
 [crate.diplomat]
 group = 'safe'
 
 [crate.diplomat.extra_kv]
 allow_unsafe = false
-multiversion_cleanup_bug = "https://crbug.com/482994758"
 
 [crate.diplomat-runtime]
 group = 'safe'
 extra_kv = { allow_unsafe = true }
 
-# TODO: Remove multiple versions of the `diplomat_core` crate:
-# diplomat_core@0.16.1, diplomat_core@0.17.0
 [crate.diplomat_core]
 group = 'safe'
 
 [crate.diplomat_core.extra_kv]
 allow_unsafe = false
-multiversion_cleanup_bug = "https://crbug.com/482994758"
 
 [crate.displaydoc.extra_kv]
 allow_unsafe = false
@@ -1043,10 +1037,16 @@ multiversion_cleanup_bug = "https://crbug.com/540235303"
 [crate.synstructure.extra_kv]
 allow_unsafe = false
 
+[crate.temporal]
+# temporal-1.0.0 omitted LICENSE-Apache from its published tarball; point to
+# the identical Apache-2.0 license in its sibling workspace crate.
+license_files = ["../temporal_capi-v1/LICENSE-Apache"]
+extra_kv = { allow_unsafe = false }
+
 [crate.temporal_capi.extra_kv]
 allow_unsafe = false
 
-[crate.temporal_rs.extra_kv]
+[crate.temporal_utils.extra_kv]
 allow_unsafe = false
 
 [crate.termcolor.extra_kv]

@@ -61,7 +61,9 @@ pub mod ffi {
         )]
         #[diplomat::rust_link(icu::calendar::types::DateDuration::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
-        pub fn from_string(v: &DiplomatStr) -> Result<DateDuration, DateDurationParseError> {
+        pub fn from_string(
+            v: &DiplomatUnvalidatedUtf8,
+        ) -> Result<DateDuration, DateDurationParseError> {
             Ok(icu_calendar::types::DateDuration::try_from_utf8(v)?.into())
         }
 
@@ -138,7 +140,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::calendar::Date::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
         #[diplomat::attr(demo_gen, disable)] // covered by Date
-        pub fn from_string(v: &DiplomatStr) -> Result<Box<IsoDate>, Rfc9557ParseError> {
+        pub fn from_string(v: &DiplomatUnvalidatedUtf8) -> Result<Box<IsoDate>, Rfc9557ParseError> {
             Ok(Box::new(IsoDate(icu_calendar::Date::try_from_utf8(
                 v, Iso,
             )?)))
@@ -294,10 +296,10 @@ pub mod ffi {
 
     #[diplomat::rust_link(icu::calendar::types::DateFields, Struct)]
     pub struct DateFields<'a> {
-        pub era: DiplomatOption<&'a DiplomatStr>,
+        pub era: DiplomatOption<&'a DiplomatUnvalidatedUtf8>,
         pub era_year: DiplomatOption<i32>,
         pub extended_year: DiplomatOption<i32>,
-        pub month_code: DiplomatOption<&'a DiplomatStr>,
+        pub month_code: DiplomatOption<&'a DiplomatUnvalidatedUtf8>,
         pub ordinal_month: DiplomatOption<u8>,
         pub day: DiplomatOption<u8>,
     }
@@ -370,9 +372,9 @@ pub mod ffi {
         #[diplomat::rust_link(icu::calendar::types::YearInput, Enum, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
         pub fn from_codes_in_calendar(
-            era_code: &DiplomatStr,
+            era_code: &DiplomatUnvalidatedUtf8,
             year: i32,
-            month_code: &DiplomatStr,
+            month_code: &DiplomatUnvalidatedUtf8,
             day: u8,
             calendar: &Calendar,
         ) -> Result<Box<Date>, CalendarError> {
@@ -410,7 +412,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::calendar::Date::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = fallible_constructors, supports = named_constructors), named_constructor)]
         pub fn from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             calendar: &Calendar,
         ) -> Result<Box<Date>, Rfc9557ParseError> {
             Ok(Box::new(Date(icu_calendar::Date::try_from_utf8(

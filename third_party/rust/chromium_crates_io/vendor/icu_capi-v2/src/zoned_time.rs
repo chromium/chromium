@@ -26,7 +26,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::ZonedTime::try_strict_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "strict_from_string")]
         pub fn strict_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             iana_parser: &IanaParser,
         ) -> Result<ZonedTime, Rfc9557ParseError> {
             let icu_time::ZonedTime { time, zone } =
@@ -46,7 +46,7 @@ pub mod ffi {
         )]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "location_only_from_string")]
         pub fn location_only_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             iana_parser: &IanaParser,
         ) -> Result<ZonedTime, Rfc9557ParseError> {
             let icu_time::ZonedTime { time, zone } =
@@ -61,7 +61,9 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::ZonedTime::try_offset_only_from_str, FnInStruct)]
         #[diplomat::rust_link(icu::time::ZonedTime::try_offset_only_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "offset_only_from_string")]
-        pub fn offset_only_from_string(v: &DiplomatStr) -> Result<ZonedTime, Rfc9557ParseError> {
+        pub fn offset_only_from_string(
+            v: &DiplomatUnvalidatedUtf8,
+        ) -> Result<ZonedTime, Rfc9557ParseError> {
             let icu_time::ZonedTime { time, zone } =
                 icu_time::ZonedTime::try_offset_only_from_utf8(v)?;
             Ok(ZonedTime {
@@ -75,7 +77,7 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::ZonedTime::try_lenient_from_utf8, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "lenient_from_string")]
         pub fn lenient_from_string(
-            v: &DiplomatStr,
+            v: &DiplomatUnvalidatedUtf8,
             iana_parser: &IanaParser,
         ) -> Result<ZonedTime, Rfc9557ParseError> {
             let icu_time::ZonedTime { time, zone } =

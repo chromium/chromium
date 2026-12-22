@@ -61,7 +61,9 @@ pub mod ffi {
         #[diplomat::rust_link(icu::time::zone::UtcOffset::from_str, FnInStruct, hidden)]
         #[diplomat::attr(all(supports = named_constructors, supports = fallible_constructors), named_constructor = "from_string")]
         #[diplomat::demo(default_constructor)]
-        pub fn from_string(offset: &DiplomatStr) -> Result<Box<Self>, TimeZoneInvalidOffsetError> {
+        pub fn from_string(
+            offset: &DiplomatUnvalidatedUtf8,
+        ) -> Result<Box<Self>, TimeZoneInvalidOffsetError> {
             icu_time::zone::UtcOffset::try_from_utf8(offset)
                 .map_err(|_| TimeZoneInvalidOffsetError)
                 .map(Self)

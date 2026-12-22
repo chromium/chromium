@@ -81,12 +81,12 @@ pub mod ffi {
         #[diplomat::rust_link(icu::decimal::provider::DecimalSymbolsV1, Struct)]
         #[expect(clippy::too_many_arguments)]
         pub fn create_with_manual_data(
-            plus_sign_prefix: &DiplomatStr,
-            plus_sign_suffix: &DiplomatStr,
-            minus_sign_prefix: &DiplomatStr,
-            minus_sign_suffix: &DiplomatStr,
-            decimal_separator: &DiplomatStr,
-            grouping_separator: &DiplomatStr,
+            plus_sign_prefix: &DiplomatUnvalidatedUtf8,
+            plus_sign_suffix: &DiplomatUnvalidatedUtf8,
+            minus_sign_prefix: &DiplomatUnvalidatedUtf8,
+            minus_sign_suffix: &DiplomatUnvalidatedUtf8,
+            decimal_separator: &DiplomatUnvalidatedUtf8,
+            grouping_separator: &DiplomatUnvalidatedUtf8,
             primary_group_size: u8,
             secondary_group_size: u8,
             min_group_size: u8,
@@ -97,7 +97,7 @@ pub mod ffi {
             use icu_provider::prelude::*;
             use zerovec::VarZeroCow;
 
-            fn str_to_cow(s: &'_ diplomat_runtime::DiplomatStr) -> VarZeroCow<'_, str> {
+            fn str_to_cow(s: &'_ diplomat_runtime::DiplomatUnvalidatedUtf8) -> VarZeroCow<'_, str> {
                 if let Ok(s) = str::from_utf8(s) {
                     VarZeroCow::new_borrowed(s)
                 } else {

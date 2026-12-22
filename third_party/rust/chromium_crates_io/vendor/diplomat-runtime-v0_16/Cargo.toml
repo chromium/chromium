@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.88"
 name = "diplomat-runtime"
-version = "0.16.1"
+version = "0.16.3"
 authors = [
     "Shadaj Laddad <shadaj@users.noreply.github.com>",
     "Manish Goregaokar <manishsmail@gmail.com>",
@@ -53,3 +53,7 @@ optional = true
 [dependencies.log]
 version = "0.4"
 optional = true
+
+[dev-dependencies.diplomat]
+version = "0.18.1"
+default-features = false
