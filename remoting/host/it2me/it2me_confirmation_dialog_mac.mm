@@ -32,7 +32,9 @@
 
 - (instancetype)initWithCallback:
                     (remoting::It2MeConfirmationDialog::ResultCallback)callback
-                        username:(const std::string&)username;
+                        username:(const std::string&)username
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)show;
 - (void)hide;
 - (void)onCancel:(id)sender;

@@ -25,7 +25,9 @@
   raw_ptr<remoting::ContinueWindow> _continue_window;
 }
 
-- (instancetype)initWithWindow:(remoting::ContinueWindow*)continue_window;
+- (instancetype)initWithWindow:(remoting::ContinueWindow*)continue_window
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)show;
 - (void)hide;
 - (void)cancelOperation:(id)sender;

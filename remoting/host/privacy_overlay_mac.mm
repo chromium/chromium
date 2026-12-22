@@ -680,7 +680,9 @@ bool IsFrameAtOrigin(NSRect frame, int expected_x, int expected_y) {
 @interface PrivacyOverlayNotificationObserver : NSObject
 - (instancetype)initWithOverlay:
                     (base::WeakPtr<remoting::PrivacyOverlayMac>)overlay
-                   buttonWindow:(NSWindow*)buttonWindow;
+                   buttonWindow:(NSWindow*)buttonWindow
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)invalidate;
 @end
 

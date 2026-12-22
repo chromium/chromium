@@ -360,7 +360,12 @@ struct BackdropContentLayout {
 // display frame.
 @interface PrivacyOverlayBackdropWindow : NSWindow
 
-- (instancetype)initWithScreenFrame:(NSRect)screenFrame;
+- (instancetype)initWithScreenFrame:(NSRect)screenFrame
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithContentRect:(NSRect)contentRect
+                          styleMask:(NSWindowStyleMask)style
+                            backing:(NSBackingStoreType)backingStoreType
+                              defer:(BOOL)flag NS_UNAVAILABLE;
 
 @end
 
@@ -387,7 +392,12 @@ struct BackdropContentLayout {
                   onDisconnect:(base::RepeatingClosure)onDisconnect
     onRemotePointerPassThrough:(base::RepeatingCallback<void(
                                     base::apple::ScopedCFTypeRef<CGEventRef>)>)
-                                   onRemotePointerPassThrough;
+                                   onRemotePointerPassThrough
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithContentRect:(NSRect)contentRect
+                          styleMask:(NSWindowStyleMask)style
+                            backing:(NSBackingStoreType)backingStoreType
+                              defer:(BOOL)flag NS_UNAVAILABLE;
 
 // Updates `_disconnectButton`'s font when `textScale` changes and computes the
 // window size needed to fit the button. When the natural width exceeds

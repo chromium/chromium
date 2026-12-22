@@ -6,6 +6,7 @@
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
 #include <unistd.h>
 
 #include <cstdint>
@@ -95,7 +96,9 @@ class LocalHotkeyInputMonitorMac : public LocalHotkeyInputMonitor {
 @interface LocalHotkeyInputMonitorManager : NSObject
 
 - (instancetype)initWithMonitor:
-    (remoting::LocalHotkeyInputMonitorMac::EventHandler*)monitor;
+    (remoting::LocalHotkeyInputMonitorMac::EventHandler*)monitor
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Called when the disconnect shortcut is detected.
 - (void)disconnectShortcutPressed;

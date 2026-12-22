@@ -77,10 +77,12 @@ class DisconnectWindowMac : public DisconnectWindowBase {
 // quickly disconnect a session.
 @interface DisconnectWindowController : NSWindowController
 
-- (instancetype)initWithDisconnectWindow:
-                    (base::WeakPtr<remoting::DisconnectWindowMac>)
-                        disconnect_window
-                                  window:(NSWindow*)window;
+- (instancetype)
+    initWithDisconnectWindow:
+        (base::WeakPtr<remoting::DisconnectWindowMac>)disconnect_window
+                      window:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithWindow:(NSWindow*)window NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 - (void)initializeWindow;
 - (void)stopSharing:(id)sender;
 - (void)onCooldownExpired;

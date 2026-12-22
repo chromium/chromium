@@ -44,7 +44,10 @@ enum class WizardPage {
 @interface PermissionWizardController : NSWindowController
 
 - (instancetype)initWithWindow:(NSWindow*)window
-                          impl:(PermissionWizard::Impl*)impl;
+                          impl:(PermissionWizard::Impl*)impl
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithWindow:(NSWindow*)window NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 - (void)hide;
 - (void)start;
 

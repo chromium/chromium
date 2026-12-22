@@ -5,6 +5,7 @@
 #include "remoting/host/input_monitor/local_mouse_input_monitor_mac.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 #include <unistd.h>
 
 #include <utility>
@@ -78,7 +79,9 @@ class LocalMouseInputMonitorMac : public LocalPointerInputMonitor {
 }
 
 - (instancetype)initWithMonitor:
-    (remoting::LocalMouseInputMonitorMac::EventHandler*)monitor;
+    (remoting::LocalMouseInputMonitorMac::EventHandler*)monitor
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Called when local pointer input is detected.
 - (void)localPointerEvent:(const webrtc::DesktopVector&)mousePos

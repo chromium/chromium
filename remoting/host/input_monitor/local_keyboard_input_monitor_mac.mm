@@ -5,6 +5,7 @@
 #include "remoting/host/input_monitor/local_keyboard_input_monitor_mac.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 #include <unistd.h>
 
 #include <cstdint>
@@ -105,7 +106,9 @@ class LocalKeyboardInputMonitorMac : public LocalKeyboardInputMonitor {
 }
 
 - (instancetype)initWithMonitor:
-    (remoting::LocalKeyboardInputMonitorMac::EventHandler*)monitor;
+    (remoting::LocalKeyboardInputMonitorMac::EventHandler*)monitor
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Called when a local key event is detected.
 - (void)localKeyPressed:(uint32_t)usb_keycode;
