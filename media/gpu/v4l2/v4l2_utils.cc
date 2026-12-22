@@ -37,9 +37,20 @@
 #include "media/media_buildflags.h"
 #include "ui/gfx/geometry/size.h"
 
-// This has not been accepted upstream.
+// Merged in Linux 7.0; not in the Chromium sysroots yet.
 #ifndef V4L2_PIX_FMT_AV1
 #define V4L2_PIX_FMT_AV1 v4l2_fourcc('A', 'V', '0', '1') /* AV1 */
+#endif
+// Added in Linux 6.5; not in the Chromium sysroots yet. Stateful AV1 decoding
+// needs only this control, so it is defined here and stateful AV1 does not
+// depend on USE_AV1_HW_DECODER, which covers the stateless AV1 uAPI.
+#ifndef V4L2_CID_MPEG_VIDEO_AV1_PROFILE
+#define V4L2_CID_MPEG_VIDEO_AV1_PROFILE (V4L2_CID_CODEC_BASE + 655)
+enum v4l2_mpeg_video_av1_profile {
+  V4L2_MPEG_VIDEO_AV1_PROFILE_MAIN = 0,
+  V4L2_MPEG_VIDEO_AV1_PROFILE_HIGH = 1,
+  V4L2_MPEG_VIDEO_AV1_PROFILE_PROFESSIONAL = 2,
+};
 #endif
 // This has been upstreamed and backported for ChromeOS, but has not been
 // picked up by the Chromium sysroots.
@@ -203,7 +214,6 @@ VideoCodecProfile V4L2ProfileToVideoCodecProfile(uint32_t v4l2_codec,
       }
       break;
 #endif
-#if BUILDFLAG(USE_AV1_HW_DECODER)
     case V4L2_CID_MPEG_VIDEO_AV1_PROFILE:
       switch (v4l2_profile) {
         case V4L2_MPEG_VIDEO_AV1_PROFILE_MAIN:
@@ -214,7 +224,6 @@ VideoCodecProfile V4L2ProfileToVideoCodecProfile(uint32_t v4l2_codec,
           return AV1PROFILE_PROFILE_PRO;
       }
       break;
-#endif
   }
   return VIDEO_CODEC_PROFILE_UNKNOWN;
 }
@@ -345,8 +354,9 @@ constexpr auto kV4L2CodecPixFmtToProfileCID =
         {V4L2_PIX_FMT_VP8_FRAME, V4L2_CID_MPEG_VIDEO_VP8_PROFILE},
         {V4L2_PIX_FMT_VP9, V4L2_CID_MPEG_VIDEO_VP9_PROFILE},
         {V4L2_PIX_FMT_VP9_FRAME, V4L2_CID_MPEG_VIDEO_VP9_PROFILE},
-#if BUILDFLAG(USE_AV1_HW_DECODER)
         {V4L2_PIX_FMT_AV1, V4L2_CID_MPEG_VIDEO_AV1_PROFILE},
+#if BUILDFLAG(USE_AV1_HW_DECODER)
+        // Stateless AV1 needs the AV1 delegate, built only with this flag.
         {V4L2_PIX_FMT_AV1_FRAME, V4L2_CID_MPEG_VIDEO_AV1_PROFILE},
 #endif
     });
@@ -365,10 +375,8 @@ std::vector<VideoCodecProfile> DefaultVideoCodecProfilesForProfileCID(
       return {VP8PROFILE_ANY};
     case V4L2_CID_MPEG_VIDEO_VP9_PROFILE:
       return {VP9PROFILE_PROFILE0};
-#if BUILDFLAG(USE_AV1_HW_DECODER)
     case V4L2_CID_MPEG_VIDEO_AV1_PROFILE:
       return {AV1PROFILE_PROFILE_MAIN};
-#endif
   }
   NOTREACHED() << "Unexpected profile control ID: " << profile_cid;
 }
@@ -388,10 +396,8 @@ constexpr auto kVideoCodecProfileToV4L2CodecPixFmt =
         {VP8PROFILE_ANY, MAKE_V4L2_CODEC_PAIR(V4L2_PIX_FMT_VP8, FRAME)},
         {VP9PROFILE_PROFILE0, MAKE_V4L2_CODEC_PAIR(V4L2_PIX_FMT_VP9, FRAME)},
         {VP9PROFILE_PROFILE2, MAKE_V4L2_CODEC_PAIR(V4L2_PIX_FMT_VP9, FRAME)},
-#if BUILDFLAG(USE_AV1_HW_DECODER)
         {AV1PROFILE_PROFILE_MAIN,
          MAKE_V4L2_CODEC_PAIR(V4L2_PIX_FMT_AV1, FRAME)},
-#endif
     });
 
 }  // namespace
