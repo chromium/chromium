@@ -129,8 +129,10 @@ public class FindsUtils {
      */
     public static void acceptOptIn(
             Context context, Profile profile, SnackbarManager snackbarManager, Runnable onDismiss) {
+        if (profile.shutdownStarted()) return;
         isFindsChannelCreated(
                 (channelExists) -> {
+                    if (profile.shutdownStarted()) return;
                     boolean firstTime = !channelExists;
                     if (firstTime) {
                         // For first time opt-in, initialize the notification channel as enabled.
@@ -140,6 +142,8 @@ public class FindsUtils {
                                         context.getResources())
                                 .ensureInitialized(ChannelId.CHROME_FINDS);
                     }
+                    FindsMetrics.recordOptInAccepted(firstTime);
+                    setOptInPromoInteracted(profile);
 
                     // Verify if notifications are fully enabled (both app-level and channel).
                     // If not, redirect to settings so the user can finalize their opt-in.
@@ -147,6 +151,7 @@ public class FindsUtils {
                     // configuration flow where app-level/channel notifications aren't enabled.
                     areFindsNotificationsEnabled(
                             (enabled) -> {
+                                if (profile.shutdownStarted()) return;
                                 onDismiss.run();
 
                                 if (!enabled) {
@@ -154,9 +159,6 @@ public class FindsUtils {
                                 } else {
                                     showOptInSnackbar(context, snackbarManager);
                                 }
-
-                                FindsMetrics.recordOptInAccepted(firstTime);
-                                setOptInPromoInteracted(profile);
                             });
                 });
     }

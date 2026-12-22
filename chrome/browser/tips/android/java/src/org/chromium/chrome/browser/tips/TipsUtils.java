@@ -115,6 +115,7 @@ public class TipsUtils {
         TipsOptInPromoTriggerOutcome.SKIPPED_BY_FEATURE_ENGAGEMENT,
         TipsOptInPromoTriggerOutcome.BOTTOM_SHEET_SUPPRESSED,
         TipsOptInPromoTriggerOutcome.SKIPPED_EXTERNAL_INTENT_LAUNCH,
+        TipsOptInPromoTriggerOutcome.SKIPPED_PROFILE_SHUTDOWN,
         TipsOptInPromoTriggerOutcome.NUM_ENTRIES
     })
     @Retention(RetentionPolicy.SOURCE)
@@ -135,9 +136,10 @@ public class TipsUtils {
         int SKIPPED_BY_FEATURE_ENGAGEMENT = 13;
         int BOTTOM_SHEET_SUPPRESSED = 14;
         int SKIPPED_EXTERNAL_INTENT_LAUNCH = 15;
+        int SKIPPED_PROFILE_SHUTDOWN = 16;
 
         // Be sure to also update enums.xml when updating these values.
-        int NUM_ENTRIES = 16;
+        int NUM_ENTRIES = 17;
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/notifications/enums.xml:TipsNotificationsOptInPromoTriggerOutcome)
@@ -844,6 +846,12 @@ public class TipsUtils {
                         if (profile == null) {
                             recordTipsOptInPromoTriggerOutcome(
                                     TipsOptInPromoTriggerOutcome.SKIPPED_NULL_PROFILE, isColdStart);
+                            return;
+                        }
+                        if (profile.shutdownStarted()) {
+                            recordTipsOptInPromoTriggerOutcome(
+                                    TipsOptInPromoTriggerOutcome.SKIPPED_PROFILE_SHUTDOWN,
+                                    isColdStart);
                             return;
                         }
                         tracker = TrackerFactory.getTrackerForProfile(profile);

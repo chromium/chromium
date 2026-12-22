@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.tips.TipsUtils.TipsOptInPromoTriggerOutcome;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
 import org.chromium.components.browser_ui.notifications.NotificationFeatureMap;
 import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
@@ -96,7 +97,9 @@ public class TipsUtilsUnitTest {
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Tracker mTracker;
     @Mock private Callback<Boolean> mOnOptInComplete;
+    @Mock private BaseNotificationManagerProxy mNotificationManager;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
+    @Captor private ArgumentCaptor<Callback<NotificationChannel>> mChannelCallbackCaptor;
 
     private Activity mActivity;
     private WindowAndroid mWindowAndroid;
@@ -531,6 +534,38 @@ public class TipsUtilsUnitTest {
 
         maybeShowTipsOptInPromo(/* profile= */ null, ELIGIBLE_TIME_IN_BACKGROUND_MS);
 
+        verify(mOnShowCallback, never()).onResult(any());
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_TIPS_NOTIFICATIONS,
+        ChromeFeatureList.USER_EDUCATION_FRAMEWORK,
+        ChromeFeatureList.USER_EDUCATION_INTERRUPTIVE_COOLDOWN_GROUP
+    })
+    public void testMaybeShowTipsOptInPromo_ProfileShutdownDuringLookup_DoesNotShow() {
+        BaseNotificationManagerProxyFactory.setInstanceForTesting(mNotificationManager);
+        TrackerFactory.setTrackerForTests(mTracker);
+        HistogramWatcher watcher =
+                expectColdStartOutcome(TipsOptInPromoTriggerOutcome.SKIPPED_PROFILE_SHUTDOWN);
+
+        TipsUtils.maybeShowTipsOptInPromo(
+                mActivity,
+                mProfile,
+                mBottomSheetController,
+                mSnackbarManager,
+                mSharedPreferences,
+                ELIGIBLE_TIME_IN_BACKGROUND_MS,
+                /* isColdStart= */ true,
+                mOnShowCallback);
+
+        verify(mNotificationManager)
+                .getNotificationChannel(eq(ChannelId.TIPS_V2), mChannelCallbackCaptor.capture());
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        mChannelCallbackCaptor.getValue().onResult(null);
+
+        verify(mTracker, never()).shouldTriggerHelpUi(any(), any());
         verify(mOnShowCallback, never()).onResult(any());
         watcher.assertExpected();
     }
