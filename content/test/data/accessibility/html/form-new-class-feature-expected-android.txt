@@ -1,0 +1,5 @@
+android.webkit.WebView focusable focused
+++android.view.View
+++++android.widget.Button clickable focusable interesting name='Submit'
+++android.accessibility.role.Form container_title='Name'
+++++android.widget.Button clickable focusable interesting name='Submit'

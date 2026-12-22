@@ -22,6 +22,7 @@ const char kAXContentInfoClassname[] = "android.accessibility.role.ContentInfo";
 const char kAXDatePickerClassname[] = "android.widget.DatePicker";
 const char kAXDeletionClassname[] = "android.accessibility.role.Deletion";
 const char kAXEditTextClassname[] = "android.widget.EditText";
+const char kAXFormClassname[] = "android.accessibility.role.Form";
 const char kAXGridViewClassname[] = "android.widget.GridView";
 const char kAXHorizontalScrollViewClassname[] =
     "android.widget.HorizontalScrollView";

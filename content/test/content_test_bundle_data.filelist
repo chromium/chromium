@@ -1733,6 +1733,8 @@ data/accessibility/aria/aria-form-expected-auralinux.txt
 data/accessibility/aria/aria-form-expected-blink.txt
 data/accessibility/aria/aria-form-expected-mac.txt
 data/accessibility/aria/aria-form-expected-win.txt
+data/accessibility/aria/aria-form-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-form-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-form.html
 data/accessibility/aria/aria-generic-expected-android-assist-data.txt
 data/accessibility/aria/aria-generic-expected-android-external.txt
@@ -5106,6 +5108,8 @@ data/accessibility/html/form-expected-fuchsia.txt
 data/accessibility/html/form-expected-mac.txt
 data/accessibility/html/form-expected-uia-win.txt
 data/accessibility/html/form-expected-win.txt
+data/accessibility/html/form-new-class-feature-expected-android-external.txt
+data/accessibility/html/form-new-class-feature-expected-android.txt
 data/accessibility/html/form-validation-message-expected-auralinux.txt
 data/accessibility/html/form-validation-message-expected-blink.txt
 data/accessibility/html/form-validation-message-expected-fuchsia.txt

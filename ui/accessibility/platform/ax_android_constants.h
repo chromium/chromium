@@ -26,6 +26,7 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXContentInfoClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXDatePickerClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXDeletionClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXEditTextClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXFormClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXGridViewClassname[];
 COMPONENT_EXPORT(AX_PLATFORM)
 extern const char kAXHorizontalScrollViewClassname[];

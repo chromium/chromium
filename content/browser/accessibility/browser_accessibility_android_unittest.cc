@@ -5059,6 +5059,95 @@ TEST_F(BrowserAccessibilityAndroidTest,
 }
 
 TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkFormClassNameAndRoleDescription) {
+  ui::AXNodeData named_form;
+  named_form.id = 2;
+  named_form.role = ax::mojom::Role::kForm;
+  named_form.SetName("Contact");
+
+  ui::AXNodeData unnamed_form;
+  unnamed_form.id = 3;
+  unnamed_form.role = ax::mojom::Role::kForm;
+
+  ui::AXNodeData empty_name_form;
+  empty_name_form.id = 4;
+  empty_name_form.role = ax::mojom::Role::kForm;
+  empty_name_form.SetName("");
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {named_form.id, unnamed_form.id, empty_name_form.id};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+      CreateManager(MakeAXTreeUpdateForTesting(root, named_form, unnamed_form,
+                                               empty_name_form));
+  auto* named_node =
+      static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+  auto* unnamed_node =
+      static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(3));
+  auto* empty_name_node =
+      static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(4));
+  ASSERT_NE(nullptr, named_node);
+  ASSERT_NE(nullptr, unnamed_node);
+  ASSERT_NE(nullptr, empty_name_node);
+
+  {
+    SCOPED_TRACE("Both flags disabled");
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {}, {features::kAccessibilityMapToNewLandmarkClassNames,
+             features::kAccessibilityDeprecateLandmarkRoleDescriptions});
+    EXPECT_STREQ(ui::kAXViewClassname, named_node->GetClassName());
+    EXPECT_EQ(u"", named_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, unnamed_node->GetClassName());
+    EXPECT_EQ(u"", unnamed_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, empty_name_node->GetClassName());
+    EXPECT_EQ(u"", empty_name_node->GetAndroidRoleDescription());
+  }
+  {
+    SCOPED_TRACE("Only map feature enabled");
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityMapToNewLandmarkClassNames},
+        {features::kAccessibilityDeprecateLandmarkRoleDescriptions});
+    EXPECT_STREQ(ui::kAXFormClassname, named_node->GetClassName());
+    EXPECT_EQ(u"", named_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, unnamed_node->GetClassName());
+    EXPECT_EQ(u"", unnamed_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, empty_name_node->GetClassName());
+    EXPECT_EQ(u"", empty_name_node->GetAndroidRoleDescription());
+  }
+  {
+    SCOPED_TRACE("Both flags enabled");
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityMapToNewLandmarkClassNames,
+         features::kAccessibilityDeprecateLandmarkRoleDescriptions},
+        {});
+    EXPECT_STREQ(ui::kAXFormClassname, named_node->GetClassName());
+    EXPECT_EQ(u"", named_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, unnamed_node->GetClassName());
+    EXPECT_EQ(u"", unnamed_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, empty_name_node->GetClassName());
+    EXPECT_EQ(u"", empty_name_node->GetAndroidRoleDescription());
+  }
+  {
+    SCOPED_TRACE("Only deprecate feature enabled");
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityDeprecateLandmarkRoleDescriptions},
+        {features::kAccessibilityMapToNewLandmarkClassNames});
+    EXPECT_STREQ(ui::kAXViewClassname, named_node->GetClassName());
+    EXPECT_EQ(u"", named_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, unnamed_node->GetClassName());
+    EXPECT_EQ(u"", unnamed_node->GetAndroidRoleDescription());
+    EXPECT_STREQ(ui::kAXViewClassname, empty_name_node->GetClassName());
+    EXPECT_EQ(u"", empty_name_node->GetAndroidRoleDescription());
+  }
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
        DocumentStructureNoteClassNameAndRoleDescription) {
   ExpectClassNameAndRoleDescriptionForFeatureMatrix(
       ax::mojom::Role::kNote,

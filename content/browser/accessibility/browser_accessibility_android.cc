@@ -845,6 +845,14 @@ const char* BrowserAccessibilityAndroid::GetClassName() const {
     role = ax::mojom::Role::kStaticText;
   }
 
+  // Per HTML-AAM and Core-AAM, a form is only exposed as a landmark when it
+  // has an accessible name; unnamed <form> elements remain android.view.View.
+  if (role == ax::mojom::Role::kForm &&
+      features::IsAccessibilityMapToNewLandmarkClassNamesEnabled() &&
+      !GetStringAttribute(ax::mojom::StringAttribute::kName).empty()) {
+    return ui::kAXFormClassname;
+  }
+
   return ui::AXRoleToAndroidClassName(role, PlatformGetParent() != nullptr);
 }
 
