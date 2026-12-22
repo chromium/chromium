@@ -73,7 +73,7 @@ public class InMemoryDownloadFile {
 
     @CalledByNative
     @SuppressWarnings("NullAway") // NPE caught by broad catch handler.
-    private void writeData(@JniType("std::vector<uint8_t>") byte[] data) {
+    private void writeData(@JniType("base::span<const uint8_t>") byte[] data) {
         try {
             mFos.write(data);
         } catch (Exception e) {

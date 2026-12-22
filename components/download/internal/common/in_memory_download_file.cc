@@ -5,7 +5,7 @@
 #include "components/download/internal/common/in_memory_download_file.h"
 
 #include "base/android/jni_string.h"
-#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/process/process_handle.h"
 #include "base/strings/stringprintf.h"
@@ -147,10 +147,7 @@ void InMemoryDownloadFile::StreamActive(MojoResult result) {
       case InputStream::EMPTY:
         break;
       case InputStream::HAS_DATA:
-        java_ref_->writeData(
-            env, std::vector<unsigned char>(
-                     incoming_data->data(),
-                     UNSAFE_TODO(incoming_data->data() + incoming_data_size)));
+        java_ref_->writeData(env, incoming_data->first(incoming_data_size));
         total_bytes_ += incoming_data_size;
         rate_estimator_.Increment(incoming_data_size);
         break;
