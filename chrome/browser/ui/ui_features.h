@@ -32,8 +32,6 @@ BASE_DECLARE_FEATURE(kBookmarkBarAreaKeyboardNavigation);
 
 BASE_DECLARE_FEATURE(kCtrlTabMru);
 
-BASE_DECLARE_FEATURE(kFastFaviconDisplay);
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 BASE_DECLARE_FEATURE(kDseIntegrity);
 BASE_DECLARE_FEATURE(kFeedbackDisabledDialog);

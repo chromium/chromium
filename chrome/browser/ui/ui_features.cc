@@ -48,10 +48,6 @@ BASE_FEATURE(kBookmarkBarAreaKeyboardNavigation,
 #endif  // !BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kCtrlTabMru, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Skip the UI update coalescing delay when the favicon arrives after a
-// navigation. Kill switch for crbug.com/554464784.
-BASE_FEATURE(kFastFaviconDisplay, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables showing the identity provider's account management page, privacy
 // policy and terms of service links in the FedCM modal permission dialog on
 // desktop and the active mode bottom sheet on Android. An account that needs
