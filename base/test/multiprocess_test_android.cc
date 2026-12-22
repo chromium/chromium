@@ -39,8 +39,8 @@ Process SpawnMultiProcessTestChild(const std::string& procname,
     fd_fds.push_back(iter.first);
   }
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> fds =
-      android::Java_MultiprocessTestClientLauncher_makeFdInfoArray(
+  jni_zero::ScopedJavaLocalRef<JArray<JIFileDescriptorInfo>> fds =
+      MultiprocessTestClientLauncherJni::makeFdInfoArray(
           env, android::ToJavaIntArray(env, fd_keys),
           android::ToJavaIntArray(env, fd_fds));
 
@@ -49,11 +49,11 @@ Process SpawnMultiProcessTestChild(const std::string& procname,
     command_line.AppendSwitchASCII(switches::kTestChildProcess, procname);
   }
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_argv =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_argv =
       android::ToJavaArrayOfStrings(env, command_line.argv());
 
-  int32_t pid = android::Java_MultiprocessTestClientLauncher_launchClient(
-      env, j_argv, fds);
+  int32_t pid =
+      MultiprocessTestClientLauncherJni::launchClient(env, j_argv, fds);
   return Process(pid);
 }
 
@@ -64,15 +64,13 @@ bool WaitForMultiprocessTestChildExit(const Process& process,
   DCHECK(env);
 
   jni_zero::ScopedJavaLocalRef<JMainReturnCodeResult> result_code =
-      android::Java_MultiprocessTestClientLauncher_waitForMainToReturn(
+      MultiprocessTestClientLauncherJni::waitForMainToReturn(
           env, process.Pid(), static_cast<int32_t>(timeout.InMilliseconds()));
-  if (result_code.is_null() ||
-      android::Java_MainReturnCodeResult_hasTimedOut(env, result_code)) {
+  if (result_code.is_null() || result_code->hasTimedOut(env)) {
     return false;
   }
   if (exit_code) {
-    *exit_code =
-        android::Java_MainReturnCodeResult_getReturnCode(env, result_code);
+    *exit_code = result_code->getReturnCode(env);
   }
   return true;
 }
@@ -83,16 +81,15 @@ bool TerminateMultiProcessTestChild(const Process& process,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
-  return android::Java_MultiprocessTestClientLauncher_terminate(
-      env, process.Pid(), exit_code, wait);
+  return MultiprocessTestClientLauncherJni::terminate(env, process.Pid(),
+                                                      exit_code, wait);
 }
 
 bool MultiProcessTestChildHasCleanExit(const Process& process) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
-  return android::Java_MultiprocessTestClientLauncher_hasCleanExit(
-      env, process.Pid());
+  return MultiprocessTestClientLauncherJni::hasCleanExit(env, process.Pid());
 }
 
 }  // namespace base

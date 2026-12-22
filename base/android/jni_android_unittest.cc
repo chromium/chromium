@@ -45,7 +45,7 @@ class JniAndroidExceptionTestContext final {
     g_log_fatal_callback_for_testing = nullptr;
     SetJavaExceptionCallback(prev_exception_callback_);
     env->ExceptionClear();
-    Java_JniAndroidTestUtils_restoreGlobalExceptionHandler(env);
+    JniAndroidTestUtilsJni::restoreGlobalExceptionHandler(env);
     instance = nullptr;
   }
 
@@ -65,10 +65,10 @@ class JniAndroidExceptionTestContext final {
     CHECK(self);
     if (self->throw_in_exception_callback) {
       self->throw_in_exception_callback = false;
-      Java_JniAndroidTestUtils_throwRuntimeException(self->env);
+      JniAndroidTestUtilsJni::throwRuntimeException(self->env);
     } else if (self->throw_oom_in_exception_callback) {
       self->throw_oom_in_exception_callback = false;
-      Java_JniAndroidTestUtils_throwOutOfMemoryError(self->env);
+      JniAndroidTestUtilsJni::throwOutOfMemoryError(self->env);
     } else {
       self->last_java_exception = message;
     }
@@ -163,7 +163,7 @@ TEST(JniAndroidTest, GetJavaStackTraceIfPresent_NoEnv) {
 
 TEST(JniAndroidTest, GetJavaStackTraceIfPresent_PendingException) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JniAndroidTestUtils_throwRuntimeExceptionUnchecked(env);
+  JniAndroidTestUtilsJni::throwRuntimeExceptionUnchecked(env);
   std::string result = GetJavaStackTraceIfPresent();
   env->ExceptionClear();
   EXPECT_EQ(result, kUnableToGetStackTraceMessage);
@@ -171,9 +171,9 @@ TEST(JniAndroidTest, GetJavaStackTraceIfPresent_PendingException) {
 
 TEST(JniAndroidTest, GetJavaStackTraceIfPresent_OutOfMemoryError) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JniAndroidTestUtils_setSimulateOomInSanitizedStacktrace(env, true);
+  JniAndroidTestUtilsJni::setSimulateOomInSanitizedStacktrace(env, true);
   std::string result = GetJavaStackTraceIfPresent();
-  Java_JniAndroidTestUtils_setSimulateOomInSanitizedStacktrace(env, false);
+  JniAndroidTestUtilsJni::setSimulateOomInSanitizedStacktrace(env, false);
   EXPECT_EQ(result, "");
 }
 
@@ -184,7 +184,7 @@ TEST(JniAndroidExceptionTest, HandleExceptionInNative) {
 
   // Do not call setGlobalExceptionHandlerAsNoOp().
 
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
   EXPECT_THAT(ctx.last_java_exception,
               Optional(StartsWith("java.lang.RuntimeException")));
   EXPECT_THAT(ctx.assertion_message, Optional(Eq(kUncaughtExceptionMessage)));
@@ -192,8 +192,8 @@ TEST(JniAndroidExceptionTest, HandleExceptionInNative) {
 
 TEST(JniAndroidExceptionTest, HandleExceptionInJava_NoOpHandler) {
   JniAndroidExceptionTestContext ctx;
-  Java_JniAndroidTestUtils_setGlobalExceptionHandlerAsNoOp(ctx.env);
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::setGlobalExceptionHandlerAsNoOp(ctx.env);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
 
   EXPECT_THAT(ctx.last_java_exception,
               Optional(StartsWith("java.lang.RuntimeException")));
@@ -203,8 +203,8 @@ TEST(JniAndroidExceptionTest, HandleExceptionInJava_NoOpHandler) {
 
 TEST(JniAndroidExceptionTest, HandleExceptionInJava_ThrowingHandler) {
   JniAndroidExceptionTestContext ctx;
-  Java_JniAndroidTestUtils_setGlobalExceptionHandlerToThrow(ctx.env);
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::setGlobalExceptionHandlerToThrow(ctx.env);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
 
   EXPECT_THAT(ctx.last_java_exception,
               Optional(StartsWith("java.lang.IllegalStateException")));
@@ -214,8 +214,8 @@ TEST(JniAndroidExceptionTest, HandleExceptionInJava_ThrowingHandler) {
 
 TEST(JniAndroidExceptionTest, HandleExceptionInJava_OomThrowingHandler) {
   JniAndroidExceptionTestContext ctx;
-  Java_JniAndroidTestUtils_setGlobalExceptionHandlerToThrowOom(ctx.env);
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::setGlobalExceptionHandlerToThrowOom(ctx.env);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
 
   // Should still report the original exception when the global exception
   // handler throws an OutOfMemoryError.
@@ -227,10 +227,10 @@ TEST(JniAndroidExceptionTest, HandleExceptionInJava_OomThrowingHandler) {
 
 TEST(JniAndroidExceptionTest, HandleExceptionInJava_OomInGetJavaExceptionInfo) {
   JniAndroidExceptionTestContext ctx;
-  Java_JniAndroidTestUtils_setGlobalExceptionHandlerToThrowOom(ctx.env);
-  Java_JniAndroidTestUtils_setSimulateOomInSanitizedStacktrace(ctx.env, true);
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
-  Java_JniAndroidTestUtils_setSimulateOomInSanitizedStacktrace(ctx.env, false);
+  JniAndroidTestUtilsJni::setGlobalExceptionHandlerToThrowOom(ctx.env);
+  JniAndroidTestUtilsJni::setSimulateOomInSanitizedStacktrace(ctx.env, true);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::setSimulateOomInSanitizedStacktrace(ctx.env, false);
 
   EXPECT_THAT(ctx.last_java_exception,
               Optional(Eq(kOomInGetJavaExceptionInfoMessage)));
@@ -241,9 +241,9 @@ TEST(JniAndroidExceptionTest, HandleExceptionInJava_OomInGetJavaExceptionInfo) {
 TEST(JniAndroidExceptionTest, HandleExceptionInJava_Reentrant) {
   JniAndroidExceptionTestContext ctx;
   // Use the SetJavaException() callback to trigger re-entrancy.
-  Java_JniAndroidTestUtils_setGlobalExceptionHandlerToThrow(ctx.env);
+  JniAndroidTestUtilsJni::setGlobalExceptionHandlerToThrow(ctx.env);
   ctx.throw_in_exception_callback = true;
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
 
   EXPECT_THAT(ctx.last_java_exception, Optional(Eq(kReetrantExceptionMessage)));
   EXPECT_THAT(ctx.assertion_message, Optional(Eq(kReetrantExceptionMessage)));
@@ -252,9 +252,9 @@ TEST(JniAndroidExceptionTest, HandleExceptionInJava_Reentrant) {
 TEST(JniAndroidExceptionTest, HandleExceptionInJava_ReentrantOom) {
   JniAndroidExceptionTestContext ctx;
   // Use the SetJavaException() callback to trigger re-entrancy.
-  Java_JniAndroidTestUtils_setGlobalExceptionHandlerToThrow(ctx.env);
+  JniAndroidTestUtilsJni::setGlobalExceptionHandlerToThrow(ctx.env);
   ctx.throw_oom_in_exception_callback = true;
-  Java_JniAndroidTestUtils_throwRuntimeException(ctx.env);
+  JniAndroidTestUtilsJni::throwRuntimeException(ctx.env);
 
   EXPECT_THAT(ctx.last_java_exception,
               Optional(Eq(kReetrantOutOfMemoryMessage)));

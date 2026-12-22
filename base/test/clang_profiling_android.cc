@@ -12,7 +12,7 @@
 // Used in java tests when clang profiling is enabled.
 namespace base {
 
-static void JNI_ClangProfiler_WriteClangProfilingProfile(JNIEnv* env) {
+static void JNI_ClangProfiler_WriteClangProfilingProfile() {
   WriteClangProfilingProfile();
 }
 

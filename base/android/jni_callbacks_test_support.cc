@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stdint.h>
+
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -27,13 +29,13 @@ std::string& GetOnceCallbackWithSubtypeResult() {
 
 static void JNI_JniCallbacksTest_TriggerOnceClosure(JNIEnv* env) {
   base::OnceClosure closure = base::BindOnce([]() { g_run_count++; });
-  Java_JniCallbacksTest_callOnceClosure(env, std::move(closure));
+  JniCallbacksTestJni::callOnceClosure(env, std::move(closure));
 }
 
 static void JNI_JniCallbacksTest_TriggerOnceCallback(JNIEnv* env) {
   base::OnceCallback<void(int32_t)> callback =
       base::BindOnce([](int32_t r) { g_once_callback2_result2 = r; });
-  Java_JniCallbacksTest_callOnceCallback(env, std::move(callback));
+  JniCallbacksTestJni::callOnceCallback(env, std::move(callback));
 }
 
 static void JNI_JniCallbacksTest_TriggerOnceCallback2(JNIEnv* env) {
@@ -42,33 +44,33 @@ static void JNI_JniCallbacksTest_TriggerOnceCallback2(JNIEnv* env) {
         g_once_callback2_result1 = r1;
         g_once_callback2_result2 = r2;
       });
-  Java_JniCallbacksTest_callOnceCallback2(env, std::move(callback));
+  JniCallbacksTestJni::callOnceCallback2(env, std::move(callback));
 }
 
 static void JNI_JniCallbacksTest_TriggerRepeatingClosure(JNIEnv* env) {
   base::RepeatingClosure closure = base::BindRepeating([]() { g_run_count++; });
-  Java_JniCallbacksTest_callRepeatingClosure(env, closure);
+  JniCallbacksTestJni::callRepeatingClosure(env, closure);
 }
 
 static void JNI_JniCallbacksTest_TriggerRepeatingClosureMoveOnly(JNIEnv* env) {
   base::RepeatingClosure closure = base::BindRepeating([]() { g_run_count++; });
-  Java_JniCallbacksTest_callRepeatingClosure(env, std::move(closure));
+  JniCallbacksTestJni::callRepeatingClosure(env, std::move(closure));
 }
 
 static void JNI_JniCallbacksTest_TriggerRepeatingCallback(JNIEnv* env) {
   // Test using std::move() with a const& param.
   base::RepeatingCallback<void(int32_t)> callback =
       base::BindRepeating([](int32_t r) { g_run_count++; });
-  Java_JniCallbacksTest_callRepeatingCallback(env, std::move(callback));
+  JniCallbacksTestJni::callRepeatingCallback(env, std::move(callback));
 }
 
 static void JNI_JniCallbacksTest_TriggerRepeatingCallback2(JNIEnv* env) {
   base::RepeatingCallback<void(bool, int32_t)> callback =
       base::BindRepeating([](bool r1, int32_t r2) { g_run_count++; });
-  Java_JniCallbacksTest_callRepeatingCallback2(env, callback);
+  JniCallbacksTestJni::callRepeatingCallback2(env, callback);
 }
 
-static void JNI_JniCallbacksTest_ResetCounters(JNIEnv* env) {
+static void JNI_JniCallbacksTest_ResetCounters() {
   g_run_count = 0;
   g_once_callback_result = false;
   g_once_callback2_result1 = false;
@@ -76,35 +78,33 @@ static void JNI_JniCallbacksTest_ResetCounters(JNIEnv* env) {
   GetOnceCallbackWithSubtypeResult().clear();
 }
 
-static base::OnceClosure JNI_JniCallbacksTest_GetOnceClosure(JNIEnv* env) {
+static base::OnceClosure JNI_JniCallbacksTest_GetOnceClosure() {
   return base::BindOnce([]() { g_run_count++; });
 }
 
-static jint JNI_JniCallbacksTest_GetRunCount(JNIEnv* env) {
+static int32_t JNI_JniCallbacksTest_GetRunCount() {
   return g_run_count;
 }
 
-static base::OnceCallback<void(bool)> JNI_JniCallbacksTest_GetOnceCallback(
-    JNIEnv* env) {
+static base::OnceCallback<void(bool)> JNI_JniCallbacksTest_GetOnceCallback() {
   return base::BindOnce([](bool r) { g_once_callback_result = r; });
 }
 
-static jboolean JNI_JniCallbacksTest_GetOnceCallbackResult(JNIEnv* env) {
+static bool JNI_JniCallbacksTest_GetOnceCallbackResult() {
   return g_once_callback_result;
 }
 
-static base::RepeatingClosure JNI_JniCallbacksTest_GetRepeatingClosure(
-    JNIEnv* env) {
+static base::RepeatingClosure JNI_JniCallbacksTest_GetRepeatingClosure() {
   return base::BindRepeating([]() { g_run_count++; });
 }
 
 static base::RepeatingCallback<void(bool)>
-JNI_JniCallbacksTest_GetRepeatingCallback(JNIEnv* env) {
+JNI_JniCallbacksTest_GetRepeatingCallback() {
   return base::BindRepeating([](bool r) { g_run_count++; });
 }
 
 static base::OnceCallback<void(bool, jni_zero::JavaRef<jobject>)>
-JNI_JniCallbacksTest_GetOnceCallback2(JNIEnv* env) {
+JNI_JniCallbacksTest_GetOnceCallback2() {
   return base::BindOnce([](bool r1, jni_zero::JavaRef<jobject> r2) {
     g_once_callback2_result1 = r1;
     g_once_callback2_result2 =
@@ -112,21 +112,21 @@ JNI_JniCallbacksTest_GetOnceCallback2(JNIEnv* env) {
   });
 }
 
-static jboolean JNI_JniCallbacksTest_GetOnceCallback2Result1(JNIEnv* env) {
+static bool JNI_JniCallbacksTest_GetOnceCallback2Result1() {
   return g_once_callback2_result1;
 }
 
-static jint JNI_JniCallbacksTest_GetOnceCallback2Result2(JNIEnv* env) {
+static int32_t JNI_JniCallbacksTest_GetOnceCallback2Result2() {
   return g_once_callback2_result2;
 }
 
 static base::RepeatingCallback<void(bool, int32_t)>
-JNI_JniCallbacksTest_GetRepeatingCallback2(JNIEnv* env) {
+JNI_JniCallbacksTest_GetRepeatingCallback2() {
   return base::BindRepeating([](bool r1, int32_t r2) { g_run_count++; });
 }
 
 static base::OnceCallback<void(jni_zero::JavaRef<jstring>)>
-JNI_JniCallbacksTest_GetOnceCallbackWithSubtype(JNIEnv* env) {
+JNI_JniCallbacksTest_GetOnceCallbackWithSubtype() {
   return base::BindOnce([](jni_zero::JavaRef<jstring> r) {
     GetOnceCallbackWithSubtypeResult() =
         ConvertJavaStringToUTF8(jni_zero::AttachCurrentThread(), r);
@@ -139,44 +139,38 @@ JNI_JniCallbacksTest_GetOnceCallbackWithSubtypeResult(JNIEnv* env) {
 }
 
 static base::RepeatingCallback<void(jni_zero::JavaRef<jstring>)>
-JNI_JniCallbacksTest_GetRepeatingCallbackWithSubtype(JNIEnv* env) {
+JNI_JniCallbacksTest_GetRepeatingCallbackWithSubtype() {
   return base::BindRepeating(
       [](jni_zero::JavaRef<jstring> r) { g_run_count++; });
 }
 
-static void JNI_JniCallbacksTest_PassOnceClosure(JNIEnv* env,
-                                                 base::OnceClosure closure) {
+static void JNI_JniCallbacksTest_PassOnceClosure(base::OnceClosure closure) {
   std::move(closure).Run();
 }
 
 static void JNI_JniCallbacksTest_PassOnceCallback(
-    JNIEnv* env,
     base::OnceCallback<void(int32_t)> callback) {
   std::move(callback).Run(42);
 }
 
 static void JNI_JniCallbacksTest_PassRepeatingClosure(
-    JNIEnv* env,
     base::RepeatingClosure closure) {
   closure.Run();
   closure.Run();
 }
 
 static void JNI_JniCallbacksTest_PassRepeatingCallback(
-    JNIEnv* env,
     base::RepeatingCallback<void(int32_t)> callback) {
   callback.Run(1);
   callback.Run(2);
 }
 
 static void JNI_JniCallbacksTest_PassOnceCallback2(
-    JNIEnv* env,
     base::OnceCallback<void(bool, int32_t)> callback) {
   std::move(callback).Run(true, 100);
 }
 
 static void JNI_JniCallbacksTest_PassRepeatingCallback2(
-    JNIEnv* env,
     base::RepeatingCallback<void(bool, int32_t)> callback) {
   callback.Run(true, 1);
   callback.Run(false, 2);

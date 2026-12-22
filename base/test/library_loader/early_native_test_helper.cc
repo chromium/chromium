@@ -13,13 +13,13 @@
 namespace base {
 
 // Ensures that the LibraryLoader swapped over to the native command line.
-static bool JNI_EarlyNativeTest_IsCommandLineInitialized(JNIEnv* env) {
+static bool JNI_EarlyNativeTest_IsCommandLineInitialized() {
   return CommandLine::InitializedForCurrentProcess();
 }
 
 // Ensures that native initialization took place, allowing early native code to
 // use things like Tracing that don't depend on content initialization.
-static bool JNI_EarlyNativeTest_IsProcessNameEmpty(JNIEnv* env) {
+static bool JNI_EarlyNativeTest_IsProcessNameEmpty() {
   return CurrentProcess::GetInstance().IsProcessNameEmpty();
 }
 

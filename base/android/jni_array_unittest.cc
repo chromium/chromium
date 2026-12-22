@@ -32,11 +32,11 @@ using jni_zero::ScopedJavaLocalRef;
 TEST(JniArray, GetLength) {
   const auto bytes = std::to_array<uint8_t>({0, 1, 2, 3});
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_bytes = ToJavaByteArray(env, bytes);
+  ScopedJavaLocalRef<JArray<int8_t>> j_bytes = ToJavaByteArray(env, bytes);
   ASSERT_TRUE(j_bytes);
   ASSERT_EQ(4, j_bytes.GetLength(env));
 
-  ScopedJavaLocalRef<jbyteArray> j_empty_bytes =
+  ScopedJavaLocalRef<JArray<int8_t>> j_empty_bytes =
       ToJavaByteArray(env, base::span<uint8_t>());
   ASSERT_TRUE(j_empty_bytes);
   ASSERT_EQ(0, j_empty_bytes.GetLength(env));
@@ -45,17 +45,18 @@ TEST(JniArray, GetLength) {
 TEST(JniArray, BasicConversions) {
   const auto bytes = std::to_array<uint8_t>({0, 1, 2, 3});
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> bytes_from_span = ToJavaByteArray(env, bytes);
+  ScopedJavaLocalRef<JArray<int8_t>> bytes_from_span =
+      ToJavaByteArray(env, bytes);
   ASSERT_TRUE(bytes_from_span);
   ASSERT_EQ(4, bytes_from_span.GetLength(env));
 
   auto input_string = std::string(base::as_string_view(bytes));
-  ScopedJavaLocalRef<jbyteArray> bytes_from_string =
+  ScopedJavaLocalRef<JArray<int8_t>> bytes_from_string =
       ToJavaByteArray(env, input_string);
   ASSERT_TRUE(bytes_from_string);
   ASSERT_EQ(4, bytes_from_string.GetLength(env));
 
-  ScopedJavaLocalRef<jbyteArray> bytes_from_ptr =
+  ScopedJavaLocalRef<JArray<int8_t>> bytes_from_ptr =
       UNSAFE_BUFFERS(ToJavaByteArray(env, bytes.data(), bytes.size()));
   ASSERT_TRUE(bytes_from_ptr);
   ASSERT_EQ(4, bytes_from_ptr.GetLength(env));
@@ -77,7 +78,7 @@ TEST(JniArray, BasicConversions) {
 TEST(JniArray, ByteArrayStringConversions) {
   JNIEnv* env = AttachCurrentThread();
   std::string input_string("hello\0world", 11u);
-  ScopedJavaLocalRef<jbyteArray> bytes_from_string =
+  ScopedJavaLocalRef<JArray<int8_t>> bytes_from_string =
       ToJavaByteArray(env, input_string);
   ASSERT_TRUE(bytes_from_string);
 
@@ -88,7 +89,7 @@ TEST(JniArray, ByteArrayStringConversions) {
 
 void CheckBoolConversion(JNIEnv* env,
                          span<const bool> bool_array,
-                         JavaRef<jbooleanArray> booleans) {
+                         JavaRef<JArray<bool>> booleans) {
   ASSERT_TRUE(booleans);
 
   jsize java_array_len = env->GetArrayLength(booleans.obj());
@@ -119,7 +120,7 @@ TEST(JniArray, BoolVectorConversions) {
 
 void CheckIntConversion(JNIEnv* env,
                         span<const int> in,
-                        JavaRef<jintArray> ints) {
+                        JavaRef<JArray<int32_t>> ints) {
   ASSERT_TRUE(ints);
 
   jsize java_array_len = env->GetArrayLength(ints.obj());
@@ -142,7 +143,7 @@ TEST(JniArray, IntConversions) {
 
 void CheckLongConversion(JNIEnv* env,
                          span<const int64_t> in,
-                         JavaRef<jlongArray> longs) {
+                         JavaRef<JArray<int64_t>> longs) {
   ASSERT_TRUE(longs);
 
   jsize java_array_len = env->GetArrayLength(longs.obj());
@@ -165,7 +166,7 @@ TEST(JniArray, LongConversions) {
 
 void CheckFloatConversion(JNIEnv* env,
                           span<const float> in,
-                          JavaRef<jfloatArray> floats) {
+                          JavaRef<JArray<float>> floats) {
   ASSERT_TRUE(floats);
 
   jsize java_array_len = env->GetArrayLength(floats.obj());
@@ -187,7 +188,7 @@ TEST(JniArray, FloatConversions) {
 
 void CheckDoubleConversion(JNIEnv* env,
                            span<const double> in,
-                           JavaRef<jdoubleArray> doubles) {
+                           JavaRef<JArray<double>> doubles) {
   ASSERT_TRUE(doubles);
 
   jsize java_array_len = env->GetArrayLength(doubles.obj());
@@ -234,7 +235,7 @@ TEST(JniArray, ArrayOfStringArrayConversionUTF16) {
 }
 
 void CheckBoolArrayConversion(JNIEnv* env,
-                              ScopedJavaLocalRef<jbooleanArray> jbooleans,
+                              ScopedJavaLocalRef<JArray<bool>> jbooleans,
                               std::vector<bool> bool_vector) {
   jboolean value;
   for (size_t i = 0; i < bool_vector.size(); ++i) {
@@ -267,7 +268,7 @@ TEST(JniArray, JavaBooleanArrayToBoolVector) {
 }
 
 void CheckIntArrayConversion(JNIEnv* env,
-                             ScopedJavaLocalRef<jintArray> jints,
+                             ScopedJavaLocalRef<JArray<int32_t>> jints,
                              std::vector<int> int_vector) {
   int32_t value;
   for (size_t i = 0; i < int_vector.size(); ++i) {
@@ -408,7 +409,7 @@ TEST(JniArray, JavaArrayOfByteArrayToStringVector) {
   char text[16];
   for (int i = 0; i < kMaxItems; ++i) {
     snprintf(text, std::ranges::size(text), "%d", i);
-    ScopedJavaLocalRef<jbyteArray> byte_array =
+    ScopedJavaLocalRef<JArray<int8_t>> byte_array =
         ToJavaByteArray(env, base::as_byte_span(text));
     ASSERT_TRUE(byte_array);
 
@@ -449,7 +450,8 @@ TEST(JniArray, JavaArrayOfByteArrayToBytesVector) {
     for (size_t j = 0; j < cur_bytes.size(); ++j) {
       cur_bytes[j] = static_cast<uint8_t>(i + j * kStep);
     }
-    ScopedJavaLocalRef<jbyteArray> byte_array = ToJavaByteArray(env, cur_bytes);
+    ScopedJavaLocalRef<JArray<int8_t>> byte_array =
+        ToJavaByteArray(env, cur_bytes);
     ASSERT_TRUE(byte_array);
 
     env->SetObjectArrayElement(array.obj(), i, byte_array.obj());
@@ -524,19 +526,19 @@ TEST(JniArray, JavaArrayOfIntArrayToIntVector) {
   const auto kInts0 =
       std::to_array<int>({0, 1, -1, std::numeric_limits<int32_t>::min(),
                           std::numeric_limits<int32_t>::max()});
-  ScopedJavaLocalRef<jintArray> int_array0 = ToJavaIntArray(env, kInts0);
+  ScopedJavaLocalRef<JArray<int32_t>> int_array0 = ToJavaIntArray(env, kInts0);
   env->SetObjectArrayElement(array.obj(), 0, int_array0.obj());
 
   const auto kInts1 = std::to_array<int>({3, 4, 5});
-  ScopedJavaLocalRef<jintArray> int_array1 = ToJavaIntArray(env, kInts1);
+  ScopedJavaLocalRef<JArray<int32_t>> int_array1 = ToJavaIntArray(env, kInts1);
   env->SetObjectArrayElement(array.obj(), 1, int_array1.obj());
 
   const auto kInts2 = std::array<int, 0>();
-  ScopedJavaLocalRef<jintArray> int_array2 = ToJavaIntArray(env, kInts2);
+  ScopedJavaLocalRef<JArray<int32_t>> int_array2 = ToJavaIntArray(env, kInts2);
   env->SetObjectArrayElement(array.obj(), 2, int_array2.obj());
 
   const auto kInts3 = std::to_array<int>({16});
-  ScopedJavaLocalRef<jintArray> int_array3 = ToJavaIntArray(env, kInts3);
+  ScopedJavaLocalRef<JArray<int32_t>> int_array3 = ToJavaIntArray(env, kInts3);
   env->SetObjectArrayElement(array.obj(), 3, int_array3.obj());
 
   // Convert to std::vector<std::vector<int>>, check the content.
@@ -564,7 +566,7 @@ TEST(JniArray, ToJavaArrayOfObjectsOfClass) {
       ScopedJavaLocalRef<jobject>(ConvertUTF8ToJavaString(env, "three")),
   };
 
-  ScopedJavaLocalRef<jobjectArray> j_array =
+  ScopedJavaLocalRef<JArray<jobject>> j_array =
       ToJavaArrayOfObjects(env, jni_zero::g_string_class, objects);
   ASSERT_TRUE(j_array);
 
@@ -594,7 +596,8 @@ TEST(JniArray, ToJavaArrayOfObjectLocalRef) {
       ScopedJavaLocalRef<jobject>(ConvertUTF8ToJavaString(env, "three")),
   };
 
-  ScopedJavaLocalRef<jobjectArray> j_array = ToJavaArrayOfObjects(env, objects);
+  ScopedJavaLocalRef<JArray<jobject>> j_array =
+      ToJavaArrayOfObjects(env, objects);
   ASSERT_TRUE(j_array);
 
   EXPECT_EQ("one",

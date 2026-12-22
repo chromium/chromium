@@ -44,7 +44,7 @@ TEST(InputHintCheckerTest, RealViewInitialization) {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JView> view =
-      Java_InputHintCheckerTestUtil_createView(env);
+      InputHintCheckerTestUtilJni::createView(env);
   ASSERT_FALSE(view.is_null());
 
   // Ensure the global singleton is bound to this thread before

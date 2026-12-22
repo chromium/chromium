@@ -17,7 +17,7 @@ FilePath InsertImageIntoMediaStore(const FilePath& path) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string j_path = path.value();
   std::string uri =
-      Java_ContentUriTestUtils_insertImageIntoMediaStore(env, j_path);
+      ContentUriTestUtilsJni::insertImageIntoMediaStore(env, j_path);
   return FilePath(uri);
 }
 

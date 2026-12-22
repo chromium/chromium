@@ -37,13 +37,13 @@ class TraceEventBindingTest : public ::testing::Test {
  protected:
   void SetUp() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    was_enabled_ = Java_TraceEventNativeTestSupport_enabled(env);
-    Java_TraceEventNativeTestSupport_setEnabled(env, true);
+    was_enabled_ = TraceEventNativeTestSupportJni::enabled(env);
+    TraceEventNativeTestSupportJni::setEnabled(env, true);
   }
 
   void TearDown() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_TraceEventNativeTestSupport_setEnabled(env, was_enabled_);
+    TraceEventNativeTestSupportJni::setEnabled(env, was_enabled_);
   }
 
   static base::expected<base::test::TestTraceProcessor::QueryResult,
@@ -89,7 +89,7 @@ TEST_F(TraceEventBindingTest, WebViewStartupOutOfOrderAndOverlappingSlices) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   base::test::TestTraceProcessor test_trace_processor;
   test_trace_processor.StartTrace("android_webview.timeline,test_ui");
-  Java_TraceEventNativeTestSupport_setEnabled(env, true);
+  TraceEventNativeTestSupportJni::setEnabled(env, true);
 
   const auto thread_track = perfetto::ThreadTrack::Current();
 
@@ -105,15 +105,15 @@ TEST_F(TraceEventBindingTest, WebViewStartupOutOfOrderAndOverlappingSlices) {
   // `Stage1.FactoryInit` even though it started at their end millisecond,
   // followed by a wrapping `FirstInstanceWithGlobalStartup` slice on the same
   // start millisecond and a 0-ms `NotFirstInstance` slice on the end boundary.
-  Java_TraceEventNativeTestSupport_webViewStartupStartChromiumLocked(
+  TraceEventNativeTestSupportJni::webViewStartupStartChromiumLocked(
       env, 116, 25, static_cast<int>(webview_pb::WEBVIEW_INSTANCE_LOAD_URL),
       static_cast<int>(webview_pb::ASYNC_WEBVIEW_STARTUP),
       static_cast<int>(webview_pb::PARTIAL_ASYNC_THEN_SYNC));
-  Java_TraceEventNativeTestSupport_webViewStartupTotalFactoryInit(env, 100, 16);
-  Java_TraceEventNativeTestSupport_webViewStartupStage1(env, 104, 12);
-  Java_TraceEventNativeTestSupport_webViewStartupFirstInstance(
+  TraceEventNativeTestSupportJni::webViewStartupTotalFactoryInit(env, 100, 16);
+  TraceEventNativeTestSupportJni::webViewStartupStage1(env, 104, 12);
+  TraceEventNativeTestSupportJni::webViewStartupFirstInstance(
       env, 116, 35, /*includedGlobalStartup=*/true);
-  Java_TraceEventNativeTestSupport_webViewStartupNotFirstInstance(env, 151, 0);
+  TraceEventNativeTestSupportJni::webViewStartupNotFirstInstance(env, 151, 0);
 
   TRACE_EVENT_END("test_ui", thread_track, TimeTicks() + Microseconds(116000));
 
@@ -170,11 +170,11 @@ TEST_F(TraceEventBindingTest,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   base::test::TestTraceProcessor test_trace_processor;
   test_trace_processor.StartTrace("android_webview.timeline");
-  Java_TraceEventNativeTestSupport_setEnabled(env, true);
+  TraceEventNativeTestSupportJni::setEnabled(env, true);
 
-  Java_TraceEventNativeTestSupport_webViewStartupFirstInstance(
+  TraceEventNativeTestSupportJni::webViewStartupFirstInstance(
       env, 210, 8, /*includedGlobalStartup=*/false);
-  Java_TraceEventNativeTestSupport_webViewStartupStartChromiumLocked(
+  TraceEventNativeTestSupportJni::webViewStartupStartChromiumLocked(
       env, 202, 7, static_cast<int>(webview_pb::GET_AW_TRACING_CONTROLLER),
       static_cast<int>(webview_pb::WEBVIEW_INSTANCE_LOAD_URL),
       static_cast<int>(webview_pb::FULLY_SYNC));

@@ -30,13 +30,11 @@ void ThreadPoolTestHelpers::EndFenceForTesting() {
 
 }  // namespace base
 
-static void JNI_ThreadPoolTestHelpers_EnableThreadPoolExecutionForTesting(
-    JNIEnv* env) {
+static void JNI_ThreadPoolTestHelpers_EnableThreadPoolExecutionForTesting() {
   base::ThreadPoolTestHelpers::EndFenceForTesting();
 }
 
-static void JNI_ThreadPoolTestHelpers_DisableThreadPoolExecutionForTesting(
-    JNIEnv* env) {
+static void JNI_ThreadPoolTestHelpers_DisableThreadPoolExecutionForTesting() {
   base::ThreadPoolTestHelpers::BeginFenceForTesting();
 }
 

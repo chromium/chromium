@@ -15,7 +15,7 @@ namespace android {
 
 FilePath GetIsolatedTestRoot() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string jtest_data_dir = Java_UrlUtils_getIsolatedTestRoot(env);
+  std::string jtest_data_dir = UrlUtilsJni::getIsolatedTestRoot(env);
   base::FilePath test_data_dir(jtest_data_dir);
   return test_data_dir;
 }
