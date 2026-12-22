@@ -14,6 +14,9 @@
 #import "base/compiler_specific.h"
 
 @interface AppDelegate : NSObject <NSApplicationDelegate>
+- (instancetype)initWithCommandLine:(NSArray*)command_line
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation AppDelegate {

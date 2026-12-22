@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <Foundation/Foundation.h>
+
 #include <string>
 
 #include "base/functional/bind.h"
@@ -20,7 +22,9 @@
 
 @interface HelperForBindObjcBlockTest : NSObject
 
-- (instancetype)initWithCounter:(CounterForBindObjcBlockTest*)counter;
+- (instancetype)initWithCounter:(CounterForBindObjcBlockTest*)counter
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)incrementCounter;
 
 @end
