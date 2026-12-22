@@ -59,7 +59,7 @@ uint64_t RegsRiscv64::GetVlenbFromRemote(pid_t pid) {
   }
 
   // We only care about the state values, no need to get anything else.
-  struct riscv64_v_regset_state regs;
+  struct riscv64_v_regset_state regs{};
   struct iovec io = {.iov_base = &regs, .iov_len = sizeof(regs)};
   if (ptrace(PTRACE_GETREGSET, pid, NT_RISCV_VECTOR, reinterpret_cast<void*>(&io)) == -1) {
     Log::Error("Failed to get vlenb from target process %d: %d", pid, errno);
@@ -73,15 +73,15 @@ RegsRiscv64::RegsRiscv64()
     : RegsImpl<uint64_t>(RISCV64_REG_LAST, RISCV64_ALL_REG_LAST,
                          Location(LOCATION_REGISTER, RISCV64_REG_RA)) {}
 
-ArchEnum RegsRiscv64::Arch() {
+ArchEnum RegsRiscv64::Arch() const {
   return ARCH_RISCV64;
 }
 
-uint64_t RegsRiscv64::pc() {
+uint64_t RegsRiscv64::pc() const {
   return regs_[RISCV64_REG_PC];
 }
 
-uint64_t RegsRiscv64::sp() {
+uint64_t RegsRiscv64::sp() const {
   return regs_[RISCV64_REG_SP];
 }
 
@@ -103,7 +103,7 @@ bool RegsRiscv64::SetPcFromReturnAddress(Memory*) {
   return true;
 }
 
-void RegsRiscv64::IterateRegisters(std::function<void(const char*, uint64_t)> fn) {
+void RegsRiscv64::IterateRegisters(std::function<void(const char*, uint64_t)> fn) const {
   fn("pc", regs_[RISCV64_REG_PC]);
   fn("ra", regs_[RISCV64_REG_RA]);
   fn("sp", regs_[RISCV64_REG_SP]);
@@ -190,11 +190,11 @@ bool RegsRiscv64::StepIfSignalHandler(uint64_t elf_offset, Elf* elf, Memory* pro
   return true;
 }
 
-Regs* RegsRiscv64::Clone() {
+Regs* RegsRiscv64::Clone() const {
   return new RegsRiscv64(*this);
 }
 
-uint16_t RegsRiscv64::Convert(uint16_t reg) {
+uint16_t RegsRiscv64::Convert(uint16_t reg) const {
   if (reg == kDwarfVlenbReg) return RISCV64_REG_VLENB;
   if (reg >= RISCV64_REG_LAST) return RISCV64_ALL_REG_LAST;
   return reg;

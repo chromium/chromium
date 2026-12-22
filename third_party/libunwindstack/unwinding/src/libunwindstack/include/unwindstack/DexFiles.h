@@ -32,6 +32,6 @@ class Memory;
 using DexFiles = GlobalDebugInterface<DexFile>;
 
 std::unique_ptr<DexFiles> CreateDexFiles(ArchEnum arch, std::shared_ptr<Memory>& memory,
-                                         std::vector<std::string> search_libs = {});
+                                         const std::vector<std::string>& search_libs = {});
 
 }  // namespace unwindstack

@@ -24,6 +24,8 @@
 #include <optional>
 #include <unordered_map>
 
+#include <android-base/thread_annotations.h>
+
 #include <unwindstack/Memory.h>
 
 namespace unwindstack {
@@ -66,14 +68,13 @@ class MemoryCache : public MemoryCacheBase {
   MemoryCache(Memory* memory) : MemoryCacheBase(memory) {}
   virtual ~MemoryCache() = default;
 
-  size_t CachedRead(uint64_t addr, void* dst, size_t size) override;
+  size_t CachedRead(uint64_t addr, void* dst, size_t size) override EXCLUDES(cache_lock_);
 
-  void Clear() override;
+  void Clear() override EXCLUDES(cache_lock_);
 
  protected:
-  CacheDataType cache_;
-
   std::mutex cache_lock_;
+  CacheDataType cache_ GUARDED_BY(cache_lock_);
 };
 
 class MemoryThreadCache : public MemoryCacheBase {

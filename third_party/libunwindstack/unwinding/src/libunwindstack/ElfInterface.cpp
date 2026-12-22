@@ -40,13 +40,11 @@
 
 namespace unwindstack {
 
-ElfInterface::~ElfInterface() {
-  for (auto symbol : symbols_) {
-    delete symbol;
-  }
-}
+ElfInterface::ElfInterface(std::shared_ptr<Memory>& memory) : memory_(memory) {}
 
-bool ElfInterface::IsValidPc(uint64_t pc) {
+ElfInterface::~ElfInterface() = default;
+
+bool ElfInterface::IsValidPc(uint64_t pc) const {
   if (!pt_loads_.empty()) {
     for (auto& entry : pt_loads_) {
       uint64_t start = entry.second.table_offset;
@@ -70,7 +68,7 @@ bool ElfInterface::IsValidPc(uint64_t pc) {
   return false;
 }
 
-bool ElfInterface::GetTextRange(uint64_t* addr, uint64_t* size) {
+bool ElfInterface::GetTextRange(uint64_t* addr, uint64_t* size) const {
   if (text_size_ != 0) {
     *addr = text_addr_;
     *size = text_size_;
@@ -125,10 +123,21 @@ std::shared_ptr<Memory> CreateMemoryFromCompressedSection(SectionInfo& info,
   if (info.size < sizeof(ChdrType)) {
     return nullptr;
   }
+  size_t end_offset;
+  if (__builtin_add_overflow(info.offset, info.size - 1, &end_offset)) {
+    // This indicates the elf is likely malformed.
+    return nullptr;
+  }
 
   uint8_t* compressed_data = elf_memory->GetPtr(info.offset);
   std::vector<uint8_t> compressed;
-  if (compressed_data == nullptr || elf_memory->GetPtr(info.offset + info.size - 1) == nullptr) {
+  if (compressed_data == nullptr || elf_memory->GetPtr(end_offset) == nullptr) {
+    // Verify the offset and size values by trying to read the first and last byte.
+    uint8_t byte;
+    if (elf_memory->Read(info.offset, &byte, 1) != 1 ||
+        elf_memory->Read(end_offset, &byte, 1) != 1) {
+      return nullptr;
+    }
     compressed.resize(info.size);
     if (!elf_memory->ReadFully(info.offset, compressed.data(), info.size)) {
       return nullptr;
@@ -208,14 +217,14 @@ bool ElfInterfaceImpl<ElfTypes>::ReadAllHeaders(int64_t* load_bias) {
 
 template <typename EhdrType, typename PhdrType>
 int64_t ElfInterface::GetLoadBias(Memory* memory) {
-  EhdrType ehdr;
+  EhdrType ehdr{};
   if (!memory->ReadFully(0, &ehdr, sizeof(ehdr))) {
     return false;
   }
 
   uint64_t offset = ehdr.e_phoff;
   for (size_t i = 0; i < ehdr.e_phnum; i++, offset += ehdr.e_phentsize) {
-    PhdrType phdr;
+    PhdrType phdr{};
     if (!memory->ReadFully(offset, &phdr, sizeof(phdr))) {
       return 0;
     }
@@ -239,50 +248,49 @@ void ElfInterfaceImpl<ElfTypes>::ReadProgramHeaders(const EhdrType& ehdr, int64_
     }
 
     switch (phdr.p_type) {
-    case PT_LOAD:
-    {
-      if ((phdr.p_flags & PF_X) == 0) {
-        continue;
+      case PT_LOAD: {
+        if ((phdr.p_flags & PF_X) == 0) {
+          continue;
+        }
+
+        pt_loads_[phdr.p_offset] =
+            LoadInfo{phdr.p_offset, phdr.p_vaddr, static_cast<size_t>(phdr.p_memsz)};
+        // Only set the load bias from the first executable load header.
+        if (first_exec_load_header) {
+          *load_bias = static_cast<uint64_t>(phdr.p_vaddr) - phdr.p_offset;
+        }
+        first_exec_load_header = false;
+        break;
       }
 
-      pt_loads_[phdr.p_offset] = LoadInfo{phdr.p_offset, phdr.p_vaddr,
-                                          static_cast<size_t>(phdr.p_memsz)};
-      // Only set the load bias from the first executable load header.
-      if (first_exec_load_header) {
-        *load_bias = static_cast<uint64_t>(phdr.p_vaddr) - phdr.p_offset;
-      }
-      first_exec_load_header = false;
-      break;
-    }
+      case PT_GNU_EH_FRAME:
+        // This is really the pointer to the .eh_frame_hdr section.
+        eh_frame_hdr_info_ = {
+            .offset = phdr.p_offset,
+            .size = phdr.p_memsz,
+            .flags = phdr.p_flags,
+            .bias = static_cast<int64_t>(static_cast<uint64_t>(phdr.p_vaddr) - phdr.p_offset)};
+        break;
 
-    case PT_GNU_EH_FRAME:
-      // This is really the pointer to the .eh_frame_hdr section.
-      eh_frame_hdr_info_ = {
-          .offset = phdr.p_offset,
-          .size = phdr.p_memsz,
-          .flags = phdr.p_flags,
-          .bias = static_cast<int64_t>(static_cast<uint64_t>(phdr.p_vaddr) - phdr.p_offset)};
-      break;
+      case PT_DYNAMIC:
+        dynamic_offset_ = phdr.p_offset;
+        dynamic_vaddr_start_ = phdr.p_vaddr;
+        if (__builtin_add_overflow(dynamic_vaddr_start_, phdr.p_memsz, &dynamic_vaddr_end_)) {
+          dynamic_offset_ = 0;
+          dynamic_vaddr_start_ = 0;
+          dynamic_vaddr_end_ = 0;
+        }
+        break;
 
-    case PT_DYNAMIC:
-      dynamic_offset_ = phdr.p_offset;
-      dynamic_vaddr_start_ = phdr.p_vaddr;
-      if (__builtin_add_overflow(dynamic_vaddr_start_, phdr.p_memsz, &dynamic_vaddr_end_)) {
-        dynamic_offset_ = 0;
-        dynamic_vaddr_start_ = 0;
-        dynamic_vaddr_end_ = 0;
-      }
-      break;
-
-    default:
-      HandleUnknownType(phdr.p_type, phdr.p_offset, phdr.p_filesz);
-      break;
+      default:
+        HandleUnknownType(phdr.p_type, phdr.p_offset, phdr.p_filesz);
+        break;
     }
   }
 }
 
 template <typename ElfTypes>
-std::string ElfInterfaceImpl<ElfTypes>::ReadBuildID() {
+std::string ElfInterfaceImpl<ElfTypes>::ReadBuildID() const {
   // Ensure there is no overflow in any of the calulations below.
   uint64_t tmp;
   if (__builtin_add_overflow(gnu_build_id_offset_, gnu_build_id_size_, &tmp)) {
@@ -310,8 +318,7 @@ std::string ElfInterfaceImpl<ElfTypes>::ReadBuildID() {
       }
 
       // Trim trailing \0 as GNU is stored as a C string in the ELF file.
-      if (name.back() == '\0')
-        name.resize(name.size() - 1);
+      if (name.back() == '\0') name.resize(name.size() - 1);
 
       // Align hdr.n_namesz to next power multiple of 4. See man 5 elf.
       offset += (hdr.n_namesz + 3) & ~3;
@@ -371,8 +378,8 @@ void ElfInterfaceImpl<ElfTypes>::ReadSectionHeaders(const EhdrType& ehdr) {
       if (str_shdr.sh_type != SHT_STRTAB) {
         continue;
       }
-      symbols_.push_back(new Symbols(shdr.sh_offset, shdr.sh_size, shdr.sh_entsize,
-                                     str_shdr.sh_offset, str_shdr.sh_size));
+      symbols_.push_back(std::make_unique<Symbols>(shdr.sh_offset, shdr.sh_size, shdr.sh_entsize,
+                                                   str_shdr.sh_offset, str_shdr.sh_size));
     } else if ((shdr.sh_type == SHT_PROGBITS || shdr.sh_type == SHT_NOBITS) && sec_size != 0) {
       // Look for the .debug_frame and .gnu_debugdata.
       if (shdr.sh_name < sec_size) {
@@ -487,12 +494,12 @@ std::string ElfInterfaceImpl<ElfTypes>::GetSoname() {
 
 template <typename ElfTypes>
 bool ElfInterfaceImpl<ElfTypes>::GetFunctionName(uint64_t addr, SharedString* name,
-                                                 uint64_t* func_offset) {
+                                                 uint64_t* func_offset) const {
   if (symbols_.empty()) {
     return false;
   }
 
-  for (const auto symbol : symbols_) {
+  for (const auto& symbol : symbols_) {
     if (symbol->template GetName<SymType>(addr, memory_.get(), name, func_offset)) {
       return true;
     }
@@ -502,12 +509,12 @@ bool ElfInterfaceImpl<ElfTypes>::GetFunctionName(uint64_t addr, SharedString* na
 
 template <typename ElfTypes>
 bool ElfInterfaceImpl<ElfTypes>::GetGlobalVariable(const std::string& name,
-                                                   uint64_t* memory_address) {
+                                                   uint64_t* memory_address) const {
   if (symbols_.empty()) {
     return false;
   }
 
-  for (const auto symbol : symbols_) {
+  for (const auto& symbol : symbols_) {
     if (symbol->template GetGlobal<SymType>(memory_.get(), name, memory_address)) {
       return true;
     }
@@ -620,15 +627,15 @@ void ElfInterfaceImpl<ElfTypes>::GetMaxSize(Memory* memory, uint64_t* size) {
 
 template <typename EhdrType, typename ShdrType>
 bool GetBuildIDInfo(Memory* memory, uint64_t* build_id_offset, uint64_t* build_id_size) {
-  EhdrType ehdr;
+  EhdrType ehdr{};
   if (!memory->ReadFully(0, &ehdr, sizeof(ehdr))) {
     return false;
   }
 
   uint64_t offset = ehdr.e_shoff;
-  uint64_t sec_offset;
-  uint64_t sec_size;
-  ShdrType shdr;
+  uint64_t sec_offset = 0;
+  uint64_t sec_size = 0;
+  ShdrType shdr{};
   if (ehdr.e_shstrndx >= ehdr.e_shnum) {
     return false;
   }
@@ -678,7 +685,7 @@ std::string ElfInterface::ReadBuildIDFromMemory(Memory* memory) {
     if (note_size - offset < sizeof(NhdrType)) {
       return "";
     }
-    NhdrType hdr;
+    NhdrType hdr{};
     if (!memory->ReadFully(note_offset + offset, &hdr, sizeof(hdr))) {
       return "";
     }

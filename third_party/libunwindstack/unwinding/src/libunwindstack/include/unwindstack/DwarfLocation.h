@@ -36,12 +36,12 @@ enum DwarfLocationEnum : uint8_t {
 };
 
 struct DwarfLocation {
-  DwarfLocationEnum type;
-  uint64_t values[2];
+  DwarfLocationEnum type = DWARF_LOCATION_UNDEFINED;
+  uint64_t values[2] = {};
 };
 
 struct DwarfLocations : public std::unordered_map<uint32_t, DwarfLocation> {
-  const DwarfCie* cie;
+  const DwarfCie* cie = nullptr;
   // The range of PCs where the locations are valid (end is exclusive).
   uint64_t pc_start = 0;
   uint64_t pc_end = 0;

@@ -31,7 +31,7 @@
 namespace unwindstack {
 
 Global::Global(std::shared_ptr<Memory>& memory) : memory_(memory) {}
-Global::Global(std::shared_ptr<Memory>& memory, std::vector<std::string>& search_libs)
+Global::Global(std::shared_ptr<Memory>& memory, const std::vector<std::string>& search_libs)
     : memory_(memory), search_libs_(search_libs) {}
 
 void Global::SetArch(ArchEnum arch) {
@@ -41,7 +41,7 @@ void Global::SetArch(ArchEnum arch) {
   }
 }
 
-bool Global::Searchable(const std::string& name) {
+bool Global::Searchable(std::string_view name) {
   if (search_libs_.empty()) {
     return true;
   }

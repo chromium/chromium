@@ -23,7 +23,8 @@
 #include <mutex>
 #include <string>
 #include <utility>
-#include <vector>
+
+#include <android-base/thread_annotations.h>
 
 #include <unwindstack/SharedString.h>
 
@@ -36,7 +37,7 @@ class Memory;
 
 class DexFile {
   struct Info {
-    uint32_t offset;  // Symbol start offset (relative to start of dex file).
+    uint32_t offset = 0;  // Symbol start offset (relative to start of dex file).
     SharedString name;
   };
 
@@ -45,7 +46,8 @@ class DexFile {
     return base_addr_ <= dex_pc && (dex_pc - base_addr_) < file_size_;
   }
 
-  bool GetFunctionName(uint64_t dex_pc, SharedString* method_name, uint64_t* method_offset);
+  bool GetFunctionName(uint64_t dex_pc, SharedString* method_name, uint64_t* method_offset)
+      EXCLUDES(dex_api_->lock_);
 
   static std::shared_ptr<DexFile> Create(uint64_t base_addr, uint64_t file_size, Memory* memory,
                                          MapInfo* info);

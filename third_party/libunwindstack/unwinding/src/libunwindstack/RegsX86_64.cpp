@@ -32,15 +32,15 @@ namespace unwindstack {
 RegsX86_64::RegsX86_64()
     : RegsImpl<uint64_t>(X86_64_REG_LAST, X86_64_ALL_REG_LAST, Location(LOCATION_SP_OFFSET, -8)) {}
 
-ArchEnum RegsX86_64::Arch() {
+ArchEnum RegsX86_64::Arch() const {
   return ARCH_X86_64;
 }
 
-uint64_t RegsX86_64::pc() {
+uint64_t RegsX86_64::pc() const {
   return regs_[X86_64_REG_PC];
 }
 
-uint64_t RegsX86_64::sp() {
+uint64_t RegsX86_64::sp() const {
   return regs_[X86_64_REG_SP];
 }
 
@@ -64,7 +64,7 @@ bool RegsX86_64::SetPcFromReturnAddress(Memory* process_memory) {
   return true;
 }
 
-void RegsX86_64::IterateRegisters(std::function<void(const char*, uint64_t)> fn) {
+void RegsX86_64::IterateRegisters(std::function<void(const char*, uint64_t)> fn) const {
   fn("rax", regs_[X86_64_REG_RAX]);
   fn("rbx", regs_[X86_64_REG_RBX]);
   fn("rcx", regs_[X86_64_REG_RCX]);
@@ -170,7 +170,7 @@ bool RegsX86_64::StepIfSignalHandler(uint64_t elf_offset, Elf* elf, Memory* proc
   return true;
 }
 
-Regs* RegsX86_64::Clone() {
+Regs* RegsX86_64::Clone() const {
   return new RegsX86_64(*this);
 }
 

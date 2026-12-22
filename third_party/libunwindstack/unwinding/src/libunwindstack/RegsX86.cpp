@@ -31,15 +31,15 @@ namespace unwindstack {
 RegsX86::RegsX86()
     : RegsImpl<uint32_t>(X86_REG_LAST, X86_ALL_REG_LAST, Location(LOCATION_SP_OFFSET, -4)) {}
 
-ArchEnum RegsX86::Arch() {
+ArchEnum RegsX86::Arch() const {
   return ARCH_X86;
 }
 
-uint64_t RegsX86::pc() {
+uint64_t RegsX86::pc() const {
   return regs_[X86_REG_PC];
 }
 
-uint64_t RegsX86::sp() {
+uint64_t RegsX86::sp() const {
   return regs_[X86_REG_SP];
 }
 
@@ -63,7 +63,7 @@ bool RegsX86::SetPcFromReturnAddress(Memory* process_memory) {
   return true;
 }
 
-void RegsX86::IterateRegisters(std::function<void(const char*, uint64_t)> fn) {
+void RegsX86::IterateRegisters(std::function<void(const char*, uint64_t)> fn) const {
   fn("eax", regs_[X86_REG_EAX]);
   fn("ebx", regs_[X86_REG_EBX]);
   fn("ecx", regs_[X86_REG_ECX]);
@@ -181,7 +181,7 @@ bool RegsX86::StepIfSignalHandler(uint64_t elf_offset, Elf* elf, Memory* process
   return false;
 }
 
-Regs* RegsX86::Clone() {
+Regs* RegsX86::Clone() const {
   return new RegsX86(*this);
 }
 

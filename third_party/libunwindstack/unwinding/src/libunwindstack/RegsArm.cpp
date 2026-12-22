@@ -32,15 +32,15 @@ namespace unwindstack {
 RegsArm::RegsArm()
     : RegsImpl<uint32_t>(ARM_REG_LAST, ARM_ALL_REG_LAST, Location(LOCATION_REGISTER, ARM_REG_LR)) {}
 
-ArchEnum RegsArm::Arch() {
+ArchEnum RegsArm::Arch() const {
   return ARCH_ARM;
 }
 
-uint64_t RegsArm::pc() {
+uint64_t RegsArm::pc() const {
   return regs_[ARM_REG_PC];
 }
 
-uint64_t RegsArm::sp() {
+uint64_t RegsArm::sp() const {
   return regs_[ARM_REG_SP];
 }
 
@@ -62,7 +62,7 @@ bool RegsArm::SetPcFromReturnAddress(Memory*) {
   return true;
 }
 
-void RegsArm::IterateRegisters(std::function<void(const char*, uint64_t)> fn) {
+void RegsArm::IterateRegisters(std::function<void(const char*, uint64_t)> fn) const {
   fn("r0", regs_[ARM_REG_R0]);
   fn("r1", regs_[ARM_REG_R1]);
   fn("r2", regs_[ARM_REG_R2]);
@@ -171,7 +171,7 @@ bool RegsArm::StepIfSignalHandler(uint64_t elf_offset, Elf* elf, Memory* process
   return true;
 }
 
-Regs* RegsArm::Clone() {
+Regs* RegsArm::Clone() const {
   return new RegsArm(*this);
 }
 

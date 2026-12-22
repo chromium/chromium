@@ -109,8 +109,8 @@ class ArmExidx {
   ArmStatus status_ = ARM_STATUS_NONE;
   uint64_t status_address_ = 0;
 
-  Memory* elf_memory_;
-  Memory* process_memory_;
+  Memory* elf_memory_ = nullptr;
+  Memory* process_memory_ = nullptr;
 
   ArmLogType log_type_ = ARM_LOG_NONE;
   uint8_t log_indent_ = 0;

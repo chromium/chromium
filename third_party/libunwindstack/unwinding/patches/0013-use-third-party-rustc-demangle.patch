@@ -7,19 +7,18 @@ size Breakpad uses.
 
 Chromium commit 8d71305 in libunwindstack.git.
 
-diff --git a/src/libunwindstack/Demangle.cpp b/src/libunwindstack/Demangle.cpp
-index 29b58b4..ee8065e 100644
 --- a/src/libunwindstack/Demangle.cpp
 +++ b/src/libunwindstack/Demangle.cpp
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,8 @@
  #include <cxxabi.h>
  #include <stdlib.h>
  
 +#include <array>
- #include <string>
- 
++
  #include <rustc_demangle.h>
-@@ -30,22 +31,24 @@ static std::string Demangle(const char* name, size_t length) {
+ 
+ #include <unwindstack/Demangle.h>
+@@ -28,22 +30,24 @@
      return name;
    }
  

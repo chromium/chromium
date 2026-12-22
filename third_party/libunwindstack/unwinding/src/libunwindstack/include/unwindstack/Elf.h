@@ -40,62 +40,75 @@ class Elf {
   Elf(std::shared_ptr<Memory>& memory) : memory_(memory) {}
   virtual ~Elf() = default;
 
+  Elf(const Elf&) = delete;
+  Elf& operator=(const Elf&) = delete;
+  Elf(Elf&&) = delete;
+  Elf& operator=(Elf&&) = delete;
+
   bool Init();
 
   void InitGnuDebugdata();
 
-  void Invalidate();
+  [[clang::reinitializes]] void Invalidate();
 
-  std::string GetSoname();
+  [[nodiscard]] std::string GetSoname();
 
   bool GetFunctionName(uint64_t addr, SharedString* name, uint64_t* func_offset);
 
-  bool GetGlobalVariableOffset(const std::string& name, uint64_t* memory_offset);
+  [[nodiscard]] bool GetGlobalVariableOffset(const std::string& name,
+                                             uint64_t* memory_offset) const;
 
-  uint64_t GetRelPc(uint64_t pc, MapInfo* map_info);
+  [[nodiscard]] uint64_t GetRelPc(uint64_t pc, MapInfo* map_info) const;
 
-  bool StepIfSignalHandler(uint64_t rel_pc, Regs* regs, Memory* process_memory);
+  [[nodiscard]] bool StepIfSignalHandler(uint64_t rel_pc, Regs* regs, Memory* process_memory);
 
-  bool Step(uint64_t rel_pc, Regs* regs, Memory* process_memory, bool* finished,
-            bool* is_signal_frame);
+  [[nodiscard]] bool Step(uint64_t rel_pc, Regs* regs, Memory* process_memory, bool* finished,
+                          bool* is_signal_frame);
 
-  ElfInterface* CreateInterfaceFromMemory(std::shared_ptr<Memory>& memory);
+  [[nodiscard]] std::unique_ptr<ElfInterface> CreateInterfaceFromMemory(
+      std::shared_ptr<Memory>& memory);
 
-  std::string GetBuildID();
+  [[nodiscard]] std::string GetBuildID() const;
 
-  std::string GetPrintableBuildID();
+  [[nodiscard]] std::string GetPrintableBuildID() const;
 
-  int64_t GetLoadBias() { return load_bias_; }
+  [[nodiscard]] int64_t GetLoadBias() const { return load_bias_; }
 
-  bool IsValidPc(uint64_t pc);
+  [[nodiscard]] bool IsValidPc(uint64_t pc) const;
 
-  bool GetTextRange(uint64_t* addr, uint64_t* size);
+  [[nodiscard]] bool GetTextRange(uint64_t* addr, uint64_t* size) const;
 
-  void GetLastError(ErrorData* data);
-  ErrorCode GetLastErrorCode();
-  uint64_t GetLastErrorAddress();
+  void GetLastError(ErrorData* data) const;
+  [[nodiscard]] ErrorCode GetLastErrorCode() const;
+  [[nodiscard]] uint64_t GetLastErrorAddress() const;
 
-  bool valid() { return valid_; }
+  [[nodiscard]] bool valid() const { return valid_; }
 
-  uint32_t machine_type() { return machine_type_; }
+  [[nodiscard]] uint32_t machine_type() const { return machine_type_; }
 
-  uint8_t class_type() { return class_type_; }
+  [[nodiscard]] uint8_t class_type() const { return class_type_; }
 
-  ArchEnum arch() { return arch_; }
+  [[nodiscard]] ArchEnum arch() const { return arch_; }
 
-  std::shared_ptr<Memory> memory() { return memory_; }
+  [[nodiscard]] std::shared_ptr<Memory> memory() const { return memory_; }
 
-  ElfInterface* interface() { return interface_.get(); }
+  const ElfInterface* interface() const [[clang::lifetimebound]] { return interface_.get(); }
+  ElfInterface* interface() [[clang::lifetimebound]] { return interface_.get(); }
 
-  ElfInterface* gnu_debugdata_interface() { return gnu_debugdata_interface_.get(); }
+  const ElfInterface* gnu_debugdata_interface() const [[clang::lifetimebound]] {
+    return gnu_debugdata_interface_.get();
+  }
+  ElfInterface* gnu_debugdata_interface() [[clang::lifetimebound]] {
+    return gnu_debugdata_interface_.get();
+  }
 
-  static bool IsValidElf(Memory* memory);
+  [[nodiscard]] static bool IsValidElf(Memory* memory);
 
-  static bool GetInfo(Memory* memory, uint64_t* size);
+  [[nodiscard]] static bool GetInfo(Memory* memory, uint64_t* size);
 
-  static int64_t GetLoadBias(Memory* memory);
+  [[nodiscard]] static int64_t GetLoadBias(Memory* memory);
 
-  static std::string GetBuildID(Memory* memory);
+  [[nodiscard]] static std::string GetBuildID(Memory* memory);
 
   // Caching cannot be enabled/disabled while unwinding. It is assumed
   // that once enabled, it remains enabled while all unwinds are running.
@@ -103,21 +116,17 @@ class Elf {
   // it could cause crashes.
   static void SetCachingEnabled(bool enable);
 
-  static bool CachingEnabled() { return cache_enabled_; }
+  [[nodiscard]] static bool CachingEnabled() { return cache_enabled_; }
 
-  static void CacheAdd(MapInfo* info);
-  static bool CacheGet(MapInfo* info);
+  static void CacheAdd(MapInfo& info);
+  [[nodiscard]] static bool CacheGet(MapInfo& info);
 
-  static std::string GetPrintableBuildID(std::string& build_id);
+  [[nodiscard]] static std::string GetPrintableBuildID(std::string_view build_id);
 
   class ScopedCacheLock {
    public:
-    ScopedCacheLock() {
-      if (cache_lock_) cache_lock_->lock();
-    }
-    ~ScopedCacheLock() {
-      if (cache_lock_) cache_lock_->unlock();
-    }
+    ScopedCacheLock() { cache_lock_.lock(); }
+    ~ScopedCacheLock() { cache_lock_.unlock(); }
   };
 
  protected:
@@ -125,18 +134,16 @@ class Elf {
   int64_t load_bias_ = 0;
   std::unique_ptr<ElfInterface> interface_;
   std::shared_ptr<Memory> memory_;
-  uint32_t machine_type_;
-  uint8_t class_type_;
-  ArchEnum arch_;
+  uint32_t machine_type_ = 0;
+  uint8_t class_type_ = 0;
+  ArchEnum arch_ = ARCH_UNKNOWN;
   // Protect calls that can modify internal state of the interface object.
   std::mutex lock_;
 
   std::unique_ptr<ElfInterface> gnu_debugdata_interface_;
 
   static bool cache_enabled_;
-  static std::unordered_map<std::string, std::unordered_map<uint64_t, std::shared_ptr<Elf>>>*
-      cache_;
-  static std::mutex* cache_lock_;
+  static std::mutex cache_lock_;
 };
 
 }  // namespace unwindstack

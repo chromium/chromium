@@ -61,18 +61,18 @@ std::shared_ptr<MapInfo> Maps::Find(uint64_t pc) {
 
 bool Maps::Parse() {
   std::shared_ptr<MapInfo> prev_map;
-  return android::procinfo::ReadMapFile(GetMapsFile(),
-                      [&](const android::procinfo::MapInfo& mapinfo) {
-    // Mark a device map in /dev/ and not in /dev/ashmem/ specially.
-    auto flags = mapinfo.flags;
-    if (strncmp(mapinfo.name.c_str(), "/dev/", 5) == 0 &&
-        strncmp(mapinfo.name.c_str() + 5, "ashmem/", 7) != 0) {
-      flags |= unwindstack::MAPS_FLAGS_DEVICE_MAP;
-    }
-    maps_.emplace_back(MapInfo::Create(prev_map, mapinfo.start, mapinfo.end, mapinfo.pgoff, flags,
-                                       mapinfo.name, use_global_elf_cache_));
-    prev_map = maps_.back();
-  });
+  return android::procinfo::ReadMapFile(
+      GetMapsFile(), [&](const android::procinfo::MapInfo& mapinfo) {
+        // Mark a device map in /dev/ and not in /dev/ashmem/ specially.
+        auto flags = mapinfo.flags;
+        if (strncmp(mapinfo.name.c_str(), "/dev/", 5) == 0 &&
+            strncmp(mapinfo.name.c_str() + 5, "ashmem/", 7) != 0) {
+          flags |= unwindstack::MAPS_FLAGS_DEVICE_MAP;
+        }
+        maps_.emplace_back(MapInfo::Create(prev_map, mapinfo.start, mapinfo.end, mapinfo.pgoff,
+                                           flags, mapinfo.name, use_global_elf_cache_));
+        prev_map = maps_.back();
+      });
 }
 
 void Maps::Add(uint64_t start, uint64_t end, uint64_t offset, uint64_t flags,
@@ -138,44 +138,48 @@ const std::string LocalUpdatableMaps::GetMapsFile() const {
   return "/proc/self/maps";
 }
 
-LocalUpdatableMaps::LocalUpdatableMaps() : Maps() {
-  pthread_rwlock_init(&maps_rwlock_, nullptr);
-}
-
 std::shared_ptr<MapInfo> LocalUpdatableMaps::Find(uint64_t pc) {
-  pthread_rwlock_rdlock(&maps_rwlock_);
-  std::shared_ptr<MapInfo> map_info = Maps::Find(pc);
-  pthread_rwlock_unlock(&maps_rwlock_);
+  std::shared_ptr<MapInfo> map_info;
+  {
+    // Read-lock to safely query the maps.
+    std::shared_lock lock(maps_rwlock_);
+    map_info = Maps::Find(pc);
+  }
 
   if (map_info == nullptr) {
-    pthread_rwlock_wrlock(&maps_rwlock_);
+    // Write-lock (exclusive) to reparse and update the maps.
+    std::scoped_lock lock(maps_rwlock_);
     // This is guaranteed not to invalidate any previous MapInfo objects so
     // we don't need to worry about any MapInfo* values already in use.
-    if (Reparse()) {
+    if (ReparseLocked()) {
       map_info = Maps::Find(pc);
     }
-    pthread_rwlock_unlock(&maps_rwlock_);
   }
 
   return map_info;
 }
 
 bool LocalUpdatableMaps::Parse() {
-  pthread_rwlock_wrlock(&maps_rwlock_);
-  bool parsed = Maps::Parse();
-  pthread_rwlock_unlock(&maps_rwlock_);
-  return parsed;
+  // Write-lock (exclusive) to parse and populate the maps.
+  std::scoped_lock lock(maps_rwlock_);
+  return Maps::Parse();
 }
 
 void LocalUpdatableMaps::ForEachMapInfo(std::function<bool(MapInfo*)> const& find_var) {
-  pthread_rwlock_rdlock(&maps_rwlock_);
+  // Read-lock to safely iterate over the maps.
+  std::shared_lock lock(maps_rwlock_);
   for (const auto& info : maps_) {
     if (!find_var(info.get())) break;
   }
-  pthread_rwlock_unlock(&maps_rwlock_);
 }
 
 bool LocalUpdatableMaps::Reparse(/*out*/ bool* any_changed) {
+  // Write-lock (exclusive) to safely reparse maps.
+  std::scoped_lock lock(maps_rwlock_);
+  return ReparseLocked(any_changed);
+}
+
+bool LocalUpdatableMaps::ReparseLocked(/*out*/ bool* any_changed) {
   // New maps will be added at the end without deleting the old ones.
   size_t last_map_idx = maps_.size();
   if (!Maps::Parse()) {

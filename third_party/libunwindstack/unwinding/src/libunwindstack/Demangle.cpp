@@ -18,7 +18,6 @@
 #include <stdlib.h>
 
 #include <array>
-#include <string>
 
 #include <rustc_demangle.h>
 
@@ -55,11 +54,16 @@ std::string DemangleNameIfNeeded(const std::string& name) {
   // This is special, the Android linker has functions of the form __dl_XXX,
   // where the XX might be a mangled name. Try to demangle that part and
   // add the __dl_ back.
-  if (name.starts_with("__dl_")) {
-    return "__dl_" + Demangle(&name[5], name.length() - 5);
+  static constexpr const char* dl_prefix = "__dl_";
+  static constexpr size_t dl_prefix_len = std::char_traits<char>::length(dl_prefix);
+
+  if (name.starts_with(dl_prefix)) {
+    const char* function_name = name.c_str() + dl_prefix_len;
+    size_t function_name_len = name.size() - dl_prefix_len;
+    return dl_prefix + Demangle(function_name, function_name_len);
   }
 
-  return Demangle(name.c_str(), name.length());
+  return Demangle(name.c_str(), name.size());
 }
 
 }  // namespace unwindstack

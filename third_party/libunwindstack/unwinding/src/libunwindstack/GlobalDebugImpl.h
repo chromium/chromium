@@ -29,7 +29,6 @@
 #include "Check.h"
 #include "GlobalDebugInterface.h"
 #include "MemoryCache.h"
-#include "MemoryRange.h"
 
 // This implements the JIT Compilation Interface.
 // See https://sourceware.org/gdb/onlinedocs/gdb/JIT-Interface.html
@@ -48,30 +47,30 @@ class GlobalDebugImpl : public GlobalDebugInterface<Symfile>, public Global {
   static constexpr uint8_t kMagic[8] = {'A', 'n', 'd', 'r', 'o', 'i', 'd', '2'};
 
   struct JITCodeEntry {
-    Uintptr_T next;
-    Uintptr_T prev;
-    Uintptr_T symfile_addr;
-    Uint64_T symfile_size;
+    Uintptr_T next = {};
+    Uintptr_T prev = {};
+    Uintptr_T symfile_addr = {};
+    Uint64_T symfile_size = {};
     // Android-specific fields:
-    Uint64_T timestamp;
-    uint32_t seqlock;
+    Uint64_T timestamp = {};
+    uint32_t seqlock = 0;
   };
 
   static constexpr size_t kSizeOfCodeEntryV1 = offsetof(JITCodeEntry, timestamp);
   static constexpr size_t kSizeOfCodeEntryV2 = sizeof(JITCodeEntry);
 
   struct JITDescriptor {
-    uint32_t version;
-    uint32_t action_flag;
-    Uintptr_T relevant_entry;
-    Uintptr_T first_entry;
+    uint32_t version = 0;
+    uint32_t action_flag = 0;
+    Uintptr_T relevant_entry = {};
+    Uintptr_T first_entry = {};
     // Android-specific fields:
-    uint8_t magic[8];
-    uint32_t flags;
-    uint32_t sizeof_descriptor;
-    uint32_t sizeof_entry;
-    uint32_t seqlock;
-    Uint64_T timestamp;
+    uint8_t magic[8] = {};
+    uint32_t flags = 0;
+    uint32_t sizeof_descriptor = 0;
+    uint32_t sizeof_entry = 0;
+    uint32_t seqlock = 0;
+    Uint64_T timestamp = {};
   };
 
   static constexpr size_t kSizeOfDescriptorV1 = offsetof(JITDescriptor, magic);
@@ -80,8 +79,8 @@ class GlobalDebugImpl : public GlobalDebugInterface<Symfile>, public Global {
   // This uniquely identifies entry in presence of concurrent modifications.
   // Each (address,seqlock) pair is unique for each newly created JIT entry.
   struct UID {
-    uint64_t address;  // Address of JITCodeEntry in memory.
-    uint32_t seqlock;  // This servers as "version" for the given address.
+    uint64_t address = 0;  // Address of JITCodeEntry in memory.
+    uint32_t seqlock = 0;  // This servers as "version" for the given address.
 
     bool operator<(const UID& other) const {
       return std::tie(address, seqlock) < std::tie(other.address, other.seqlock);
@@ -89,7 +88,7 @@ class GlobalDebugImpl : public GlobalDebugInterface<Symfile>, public Global {
   };
 
   GlobalDebugImpl(ArchEnum arch, std::shared_ptr<Memory>& memory,
-                  std::vector<std::string>& search_libs, const char* global_variable_name)
+                  const std::vector<std::string>& search_libs, const char* global_variable_name)
       : Global(memory, search_libs), global_variable_name_(global_variable_name) {
     SetArch(arch);
   }
@@ -129,7 +128,7 @@ class GlobalDebugImpl : public GlobalDebugInterface<Symfile>, public Global {
   // Invoke callback for all symfiles that contain the given PC.
   // Returns true if any callback returns true (which also aborts the iteration).
   template <typename Callback /* (Symfile*) -> bool */>
-  bool ForEachSymfile(Maps* maps, uint64_t pc, Callback callback) {
+  bool ForEachSymfile(Maps* maps, uint64_t pc, Callback callback) EXCLUDES(lock_) {
     // Use a single lock, this object should be used so infrequently that
     // a fine grain lock is unnecessary.
     std::lock_guard<std::mutex> guard(lock_);
@@ -174,7 +173,7 @@ class GlobalDebugImpl : public GlobalDebugInterface<Symfile>, public Global {
     });
   }
 
-  Symfile* Find(Maps* maps, uint64_t pc) {
+  Symfile* Find(Maps* maps, uint64_t pc) [[clang::lifetimebound]] {
     // NB: If symfiles overlap in PC ranges (which can happen for both ELF and DEX),
     // this will check all of them and return one that also has a matching function.
     Symfile* result = nullptr;
@@ -378,15 +377,15 @@ class GlobalDebugImpl : public GlobalDebugInterface<Symfile>, public Global {
 // uint64_t values on x86 are not naturally aligned,
 // but uint64_t values on ARM are naturally aligned.
 struct Uint64_P {
-  uint64_t value;
+  uint64_t value = 0;
 } __attribute__((packed));
 struct Uint64_A {
-  uint64_t value;
+  uint64_t value = 0;
 } __attribute__((aligned(8)));
 
 template <typename Symfile>
 std::unique_ptr<GlobalDebugInterface<Symfile>> CreateGlobalDebugImpl(
-    ArchEnum arch, std::shared_ptr<Memory>& memory, std::vector<std::string> search_libs,
+    ArchEnum arch, std::shared_ptr<Memory>& memory, const std::vector<std::string>& search_libs,
     const char* global_variable_name) {
   CHECK(arch != ARCH_UNKNOWN);
 

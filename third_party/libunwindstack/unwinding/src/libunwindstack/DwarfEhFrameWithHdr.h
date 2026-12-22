@@ -39,8 +39,8 @@ class DwarfEhFrameWithHdr : public DwarfSectionImpl<AddressType> {
   using DwarfSectionImpl<AddressType>::last_error_;
 
   struct FdeInfo {
-    AddressType pc;
-    uint64_t offset;
+    AddressType pc = {};
+    uint64_t offset = 0;
   };
 
   DwarfEhFrameWithHdr(std::shared_ptr<Memory>& memory) : DwarfSectionImpl<AddressType>(memory) {}

@@ -33,23 +33,23 @@
 namespace unwindstack {
 
 struct x86_user_regs {
-  uint32_t ebx;
-  uint32_t ecx;
-  uint32_t edx;
-  uint32_t esi;
-  uint32_t edi;
-  uint32_t ebp;
-  uint32_t eax;
-  uint32_t xds;
-  uint32_t xes;
-  uint32_t xfs;
-  uint32_t xgs;
-  uint32_t orig_eax;
-  uint32_t eip;
-  uint32_t xcs;
-  uint32_t eflags;
-  uint32_t esp;
-  uint32_t xss;
+  uint32_t ebx = 0;
+  uint32_t ecx = 0;
+  uint32_t edx = 0;
+  uint32_t esi = 0;
+  uint32_t edi = 0;
+  uint32_t ebp = 0;
+  uint32_t eax = 0;
+  uint32_t xds = 0;
+  uint32_t xes = 0;
+  uint32_t xfs = 0;
+  uint32_t xgs = 0;
+  uint32_t orig_eax = 0;
+  uint32_t eip = 0;
+  uint32_t xcs = 0;
+  uint32_t eflags = 0;
+  uint32_t esp = 0;
+  uint32_t xss = 0;
 };
 
 }  // namespace unwindstack

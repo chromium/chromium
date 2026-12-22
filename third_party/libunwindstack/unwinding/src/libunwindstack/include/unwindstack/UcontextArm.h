@@ -35,23 +35,23 @@
 namespace unwindstack {
 
 struct arm_stack_t {
-  uint32_t ss_sp;    // void __user*
-  int32_t ss_flags;  // int
-  uint32_t ss_size;  // size_t
+  uint32_t ss_sp = 0;    // void __user*
+  int32_t ss_flags = 0;  // int
+  uint32_t ss_size = 0;  // size_t
 };
 
 struct arm_mcontext_t {
-  uint32_t trap_no;                // unsigned long
-  uint32_t error_code;             // unsigned long
-  uint32_t oldmask;                // unsigned long
-  uint32_t regs[ARM_REG_R15 + 1];  // unsigned long
-  uint32_t cpsr;                   // unsigned long
-  uint32_t fault_address;          // unsigned long
+  uint32_t trap_no = 0;                 // unsigned long
+  uint32_t error_code = 0;              // unsigned long
+  uint32_t oldmask = 0;                 // unsigned long
+  uint32_t regs[ARM_REG_R15 + 1] = {};  // unsigned long
+  uint32_t cpsr = 0;                    // unsigned long
+  uint32_t fault_address = 0;           // unsigned long
 };
 
 struct arm_ucontext_t {
-  uint32_t uc_flags;  // unsigned long
-  uint32_t uc_link;   // struct ucontext*
+  uint32_t uc_flags = 0;  // unsigned long
+  uint32_t uc_link = 0;   // struct ucontext*
   arm_stack_t uc_stack;
   arm_mcontext_t uc_mcontext;
   // Nothing else is used, so don't define it.

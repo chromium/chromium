@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <unwindstack/SharedString.h>
 
@@ -32,9 +33,9 @@ class Memory;
 
 class Symbols {
   struct Info {
-    uint32_t size;   // Symbol size in bytes.
-    uint32_t index;  // Index into *sorted* symbol table.
-    SharedString name;
+    uint32_t size = 0;   // Symbol size in bytes.
+    uint32_t index = 0;  // Index into *sorted* symbol table.
+    std::optional<SharedString> name;
   };
 
  public:
@@ -60,11 +61,11 @@ class Symbols {
   template <typename SymType>
   void BuildRemapTable(Memory* elf_memory);
 
-  const uint64_t offset_;
-  const uint64_t count_;
-  const uint64_t entry_size_;
-  const uint64_t str_offset_;
-  uint64_t str_end_;
+  const uint64_t offset_ = 0;
+  const uint64_t count_ = 0;
+  const uint64_t entry_size_ = 0;
+  const uint64_t str_offset_ = 0;
+  uint64_t str_end_ = 0;
 
   std::map<uint64_t, Info> symbols_;  // Cache of read symbols (keyed by function *end* address).
   std::optional<std::vector<uint32_t>> remap_;  // Indices of function symbols sorted by address.

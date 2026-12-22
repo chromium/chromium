@@ -31,7 +31,7 @@ struct RegsInfo {
 
   RegsImpl<AddressType>* regs = nullptr;
   uint64_t saved_reg_map = 0;
-  AddressType saved_regs[MAX_REGISTERS];
+  AddressType saved_regs[MAX_REGISTERS] = {};
 
   inline AddressType Get(uint32_t reg) {
     if (IsSaved(reg)) {

@@ -19,9 +19,7 @@
 #include <stdint.h>
 
 #include <memory>
-#include <mutex>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include <unwindstack/Elf.h>
@@ -36,18 +34,23 @@ class MapInfo;
 class Global {
  public:
   explicit Global(std::shared_ptr<Memory>& memory);
-  Global(std::shared_ptr<Memory>& memory, std::vector<std::string>& search_libs);
+  Global(std::shared_ptr<Memory>& memory, const std::vector<std::string>& search_libs);
   virtual ~Global() = default;
+
+  Global(const Global&) = delete;
+  Global& operator=(const Global&) = delete;
+  Global(Global&&) = delete;
+  Global& operator=(Global&&) = delete;
 
   void SetArch(ArchEnum arch);
 
-  ArchEnum arch() { return arch_; }
+  [[nodiscard]] ArchEnum arch() const { return arch_; }
 
  protected:
-  bool Searchable(const std::string& name);
+  [[nodiscard]] bool Searchable(std::string_view name);
   void FindAndReadVariable(Maps* maps, const char* variable);
 
-  virtual bool ReadVariableData(uint64_t offset) = 0;
+  [[nodiscard]] virtual bool ReadVariableData(uint64_t offset) = 0;
 
   virtual void ProcessArch() = 0;
 

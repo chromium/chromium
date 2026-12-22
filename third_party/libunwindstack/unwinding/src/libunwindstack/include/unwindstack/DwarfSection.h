@@ -47,6 +47,11 @@ class DwarfSection {
   DwarfSection(std::shared_ptr<Memory>& memory);
   virtual ~DwarfSection() = default;
 
+  DwarfSection(const DwarfSection&) = delete;
+  DwarfSection& operator=(const DwarfSection&) = delete;
+  DwarfSection(DwarfSection&&) = delete;
+  DwarfSection& operator=(DwarfSection&&) = delete;
+
   class iterator {
    public:
     using iterator_category = std::bidirectional_iterator_tag;
@@ -55,34 +60,34 @@ class DwarfSection {
     using pointer = DwarfFde**;
     using reference = DwarfFde*&;
 
-    iterator(DwarfSection* section, size_t index) : index_(index) {
+    iterator(DwarfSection* section [[clang::lifetimebound]], size_t index) : index_(index) {
       section->GetFdes(&fdes_);
       if (index_ == static_cast<size_t>(-1)) {
         index_ = fdes_.size();
       }
     }
 
-    iterator& operator++() {
+    iterator& operator++() noexcept {
       index_++;
       return *this;
     }
-    iterator& operator++(int) {
+    iterator& operator++(int) noexcept {
       ++index_;
       return *this;
     }
-    iterator& operator--() {
+    iterator& operator--() noexcept {
       index_--;
       return *this;
     }
-    iterator& operator--(int) {
+    iterator& operator--(int) noexcept {
       --index_;
       return *this;
     }
 
-    bool operator==(const iterator& rhs) const { return this->index_ == rhs.index_; }
-    bool operator!=(const iterator& rhs) const { return this->index_ != rhs.index_; }
+    bool operator==(const iterator& rhs) const noexcept { return this->index_ == rhs.index_; }
+    bool operator!=(const iterator& rhs) const noexcept { return this->index_ != rhs.index_; }
 
-    const DwarfFde* operator*() {
+    const DwarfFde* operator*() const noexcept {
       if (index_ > fdes_.size()) return nullptr;
       return fdes_[index_];
     }
@@ -92,32 +97,35 @@ class DwarfSection {
     size_t index_ = 0;
   };
 
-  iterator begin() { return iterator(this, 0); }
-  iterator end() { return iterator(this, static_cast<size_t>(-1)); }
+  iterator begin() [[clang::lifetimebound]] { return iterator(this, 0); }
+  iterator end() [[clang::lifetimebound]] { return iterator(this, static_cast<size_t>(-1)); }
 
-  DwarfErrorCode LastErrorCode() { return last_error_.code; }
-  uint64_t LastErrorAddress() { return last_error_.address; }
+  [[nodiscard]] DwarfErrorCode LastErrorCode() const { return last_error_.code; }
+  [[nodiscard]] uint64_t LastErrorAddress() const { return last_error_.address; }
 
   virtual bool Init(const SectionInfo& info) = 0;
 
-  virtual bool Eval(const DwarfCie*, Memory*, const DwarfLocations&, Regs*, bool*) = 0;
+  [[nodiscard]] virtual bool Eval(const DwarfCie*, Memory*, const DwarfLocations&, Regs*,
+                                  bool*) = 0;
 
-  virtual bool Log(uint8_t indent, uint64_t pc, const DwarfFde* fde, ArchEnum arch) = 0;
+  [[nodiscard]] virtual bool Log(uint8_t indent, uint64_t pc, const DwarfFde* fde,
+                                 ArchEnum arch) = 0;
 
   virtual void GetFdes(std::vector<const DwarfFde*>* fdes) = 0;
 
-  virtual const DwarfFde* GetFdeFromPc(uint64_t pc) = 0;
+  [[nodiscard]] virtual const DwarfFde* GetFdeFromPc(uint64_t pc) [[clang::lifetimebound]] = 0;
 
-  virtual bool GetCfaLocationInfo(uint64_t pc, const DwarfFde* fde, DwarfLocations* loc_regs,
-                                  ArchEnum arch) = 0;
+  [[nodiscard]] virtual bool GetCfaLocationInfo(uint64_t pc, const DwarfFde* fde,
+                                                DwarfLocations* loc_regs, ArchEnum arch) = 0;
 
-  virtual uint64_t GetCieOffsetFromFde32(uint32_t pointer) = 0;
+  [[nodiscard]] virtual uint64_t GetCieOffsetFromFde32(uint32_t pointer) = 0;
 
-  virtual uint64_t GetCieOffsetFromFde64(uint64_t pointer) = 0;
+  [[nodiscard]] virtual uint64_t GetCieOffsetFromFde64(uint64_t pointer) = 0;
 
-  virtual uint64_t AdjustPcFromFde(uint64_t pc) = 0;
+  [[nodiscard]] virtual uint64_t AdjustPcFromFde(uint64_t pc) = 0;
 
-  bool Step(uint64_t pc, Regs* regs, Memory* process_memory, bool* finished, bool* is_signal_frame);
+  [[nodiscard]] bool Step(uint64_t pc, Regs* regs, Memory* process_memory, bool* finished,
+                          bool* is_signal_frame);
 
  protected:
   DwarfMemory memory_;
@@ -140,40 +148,43 @@ class DwarfSectionImpl : public DwarfSection {
 
   bool Init(const SectionInfo& info) override;
 
-  const DwarfCie* GetCieFromOffset(uint64_t offset);
+  [[nodiscard]] const DwarfCie* GetCieFromOffset(uint64_t offset) [[clang::lifetimebound]];
 
-  const DwarfFde* GetFdeFromOffset(uint64_t offset);
+  [[nodiscard]] const DwarfFde* GetFdeFromOffset(uint64_t offset) [[clang::lifetimebound]];
 
-  const DwarfFde* GetFdeFromPc(uint64_t pc) override;
+  [[nodiscard]] const DwarfFde* GetFdeFromPc(uint64_t pc) [[clang::lifetimebound]] override;
 
   void GetFdes(std::vector<const DwarfFde*>* fdes) override;
 
-  bool EvalRegister(const DwarfLocation* loc, uint32_t reg, AddressType* reg_ptr, void* info);
+  [[nodiscard]] bool EvalRegister(const DwarfLocation* loc, uint32_t reg, AddressType* reg_ptr,
+                                  void* info);
 
-  bool Eval(const DwarfCie* cie, Memory* regular_memory, const DwarfLocations& loc_regs, Regs* regs,
-            bool* finished) override;
+  [[nodiscard]] bool Eval(const DwarfCie* cie, Memory* regular_memory,
+                          const DwarfLocations& loc_regs, Regs* regs, bool* finished) override;
 
-  bool GetCfaLocationInfo(uint64_t pc, const DwarfFde* fde, DwarfLocations* loc_regs,
-                          ArchEnum arch) override;
+  [[nodiscard]] bool GetCfaLocationInfo(uint64_t pc, const DwarfFde* fde, DwarfLocations* loc_regs,
+                                        ArchEnum arch) override;
 
-  bool Log(uint8_t indent, uint64_t pc, const DwarfFde* fde, ArchEnum arch) override;
+  [[nodiscard]] bool Log(uint8_t indent, uint64_t pc, const DwarfFde* fde, ArchEnum arch) override;
 
  protected:
   using DwarfFdeMap =
       std::map</*end*/ uint64_t, std::pair</*start*/ uint64_t, /*offset*/ uint64_t>>;
 
-  bool GetNextCieOrFde(/*inout*/ uint64_t& offset, /*out*/ std::optional<DwarfFde>& fde);
+  [[nodiscard]] bool GetNextCieOrFde(/*inout*/ uint64_t& offset,
+                                     /*out*/ std::optional<DwarfFde>& fde);
 
-  bool FillInCieHeader(DwarfCie* cie);
+  [[nodiscard]] bool FillInCieHeader(DwarfCie* cie);
 
-  bool FillInCie(DwarfCie* cie);
+  [[nodiscard]] bool FillInCie(DwarfCie* cie);
 
-  bool FillInFdeHeader(DwarfFde* fde);
+  [[nodiscard]] bool FillInFdeHeader(DwarfFde* fde);
 
-  bool FillInFde(DwarfFde* fde);
+  [[nodiscard]] bool FillInFde(DwarfFde* fde);
 
-  bool EvalExpression(const DwarfLocation& loc, Memory* regular_memory, AddressType* value,
-                      RegsInfo<AddressType>* regs_info, bool* is_dex_pc);
+  [[nodiscard]] bool EvalExpression(const DwarfLocation& loc, Memory* regular_memory,
+                                    AddressType* value, RegsInfo<AddressType>* regs_info,
+                                    bool* is_dex_pc);
 
   static void InsertFde(uint64_t fde_offset, const DwarfFde* fde, /*out*/ DwarfFdeMap& fdes);
 

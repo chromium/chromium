@@ -16,7 +16,7 @@
 
 #include <stdint.h>
 
-#include <string>
+#include <array>
 
 #include <unwindstack/DwarfMemory.h>
 #include <unwindstack/Memory.h>
@@ -44,38 +44,73 @@ bool DwarfMemory::ReadSigned(uint64_t* value) {
   return true;
 }
 
+// Reads an unsigned Little Endian Base 128 (ULEB128) encoded integer from memory.
+// LEB128 uses 7 bits per byte for payload data, and the MSB (0x80) as a continuation flag.
 bool DwarfMemory::ReadULEB128(uint64_t* value) {
+  // A 64-bit integer requires at most ceil(64 / 7) = 10 bytes in LEB128 encoding
+  // (32-bit integers require up to 5 bytes).
+  std::array<uint8_t, 10> buffer = {};
+
+  auto bytes_read = memory_->Read(cur_offset_, buffer.data(), buffer.size());
+  if (bytes_read == 0) return false;
+
   uint64_t cur_value = 0;
   uint64_t shift = 0;
   uint8_t byte;
-  do {
-    if (!ReadBytes(&byte, 1)) {
-      return false;
-    }
+
+  for (size_t i = 0; i < bytes_read; ++i) {
+    byte = buffer[i];
+
+    // Extract the lower 7 bits (payload) and place them at the current bit position.
     cur_value += static_cast<uint64_t>(byte & 0x7f) << shift;
     shift += 7;
-  } while (byte & 0x80);
-  *value = cur_value;
-  return true;
+
+    // Check MSB (continuation bit): 0 means this is the final (terminating) byte.
+    if (!(byte & 0x80)) {
+      cur_offset_ += (i + 1);
+      *value = cur_value;
+      return true;
+    }
+  }
+
+  return false;
 }
 
+// Reads a signed Little Endian Base 128 (SLEB128) encoded integer from memory.
+// Two's complement representation where the 6th bit (0x40) of the final byte acts as the sign bit.
 bool DwarfMemory::ReadSLEB128(int64_t* value) {
+  // A 64-bit signed integer takes at most ceil(64 / 7) = 10 bytes in SLEB128 encoding.
+  std::array<uint8_t, 10> buffer = {};
+
+  auto bytes_read = memory_->Read(cur_offset_, buffer.data(), buffer.size());
+  if (bytes_read == 0) return false;
+
   uint64_t cur_value = 0;
   uint64_t shift = 0;
   uint8_t byte;
-  do {
-    if (!ReadBytes(&byte, 1)) {
-      return false;
-    }
+
+  for (size_t i = 0; i < bytes_read; ++i) {
+    byte = buffer[i];
+
+    // Extract the lower 7 bits (payload) and place them at the current bit position.
     cur_value += static_cast<uint64_t>(byte & 0x7f) << shift;
     shift += 7;
-  } while (byte & 0x80);
-  if (byte & 0x40) {
-    // Negative value, need to sign extend.
-    cur_value |= static_cast<uint64_t>(-1) << shift;
+
+    // Check MSB (continuation bit): 0 means this is the final (terminating) byte.
+    if (!(byte & 0x80)) {
+      // If the 6th bit (0x40) of the last byte is set, the number is negative.
+      // Sign-extend all remaining higher bits with 1s, taking care to avoid UB when shift >= 64.
+      if (shift < 64 && (byte & 0x40)) {
+        cur_value |= std::numeric_limits<uint64_t>::max() << shift;
+      }
+
+      cur_offset_ += (i + 1);
+      *value = static_cast<int64_t>(cur_value);
+      return true;
+    }
   }
-  *value = static_cast<int64_t>(cur_value);
-  return true;
+
+  return false;
 }
 
 template <typename AddressType>

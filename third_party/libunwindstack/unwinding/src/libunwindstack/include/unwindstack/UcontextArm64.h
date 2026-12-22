@@ -35,13 +35,13 @@
 namespace unwindstack {
 
 struct arm64_stack_t {
-  uint64_t ss_sp;    // void __user*
-  int32_t ss_flags;  // int
-  uint64_t ss_size;  // size_t
+  uint64_t ss_sp = 0;    // void __user*
+  int32_t ss_flags = 0;  // int
+  uint64_t ss_size = 0;  // size_t
 };
 
 struct arm64_sigset_t {
-  uint64_t sig;  // unsigned long
+  uint64_t sig = 0;  // unsigned long
 };
 
 constexpr uint32_t kArm64EsrMagic = 0x45535201U;
@@ -49,31 +49,31 @@ constexpr uint32_t kArm64SveMagic = 0x53564501U;
 constexpr uint32_t kArm64ExtraMagic = 0x45585401U;
 
 struct arm64_ctx {
-  uint32_t magic;
-  uint32_t size;
+  uint32_t magic = 0;
+  uint32_t size = 0;
 };
 
 struct arm64_esr_ctx {
   struct arm64_ctx head;
-  uint64_t esr;
+  uint64_t esr = 0;
 };
 
 struct arm64_sve_ctx {
   struct arm64_ctx head;
-  uint16_t vl;
-  uint16_t flags;
+  uint16_t vl = 0;
+  uint16_t flags = 0;
   uint16_t reserved[2];
 };
 
 struct arm64_mcontext_t {
-  uint64_t fault_address;               // __u64
-  uint64_t regs[ARM64_REG_PSTATE + 1];  // __u64
+  uint64_t fault_address = 0;                // __u64
+  uint64_t regs[ARM64_REG_PSTATE + 1] = {};  // __u64
   uint8_t reserved[4096] __attribute__((__aligned__(16)));
 };
 
 struct arm64_ucontext_t {
-  uint64_t uc_flags;  // unsigned long
-  uint64_t uc_link;   // struct ucontext*
+  uint64_t uc_flags = 0;  // unsigned long
+  uint64_t uc_link = 0;   // struct ucontext*
   arm64_stack_t uc_stack;
   arm64_sigset_t uc_sigmask;
   // The kernel adds extra padding after uc_sigmask to match glibc sigset_t on ARM64.

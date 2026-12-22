@@ -1,0 +1,140 @@
+Remove thread-safety annotations from public unwindstack headers
+
+//third_party/libunwindstack keeps libbase/src/include private and only
+exports unwinding/src/libunwindstack/include via libunwindstack_config.
+Upstream added #include <android-base/thread_annotations.h> and Clang
+thread-safety annotation macros to Elf.h, MapInfo.h, and Unwinder.h,
+which breaks external Chromium translation units with missing
+<android-base/thread_annotations.h> and would otherwise conflict with
+base/thread_annotations.h and -Wthread-safety.
+
+--- a/src/libunwindstack/include/unwindstack/Elf.h
++++ b/src/libunwindstack/include/unwindstack/Elf.h
+@@ -24,8 +24,6 @@
+ #include <string>
+ #include <unordered_map>
+ 
+-#include <android-base/thread_annotations.h>
+-
+ #include <unwindstack/Arch.h>
+ #include <unwindstack/ElfInterface.h>
+ #include <unwindstack/Memory.h>
+@@ -53,9 +51,9 @@
+ 
+   [[clang::reinitializes]] void Invalidate();
+ 
+-  [[nodiscard]] std::string GetSoname() EXCLUDES(lock_);
++  [[nodiscard]] std::string GetSoname();
+ 
+-  bool GetFunctionName(uint64_t addr, SharedString* name, uint64_t* func_offset) EXCLUDES(lock_);
++  bool GetFunctionName(uint64_t addr, SharedString* name, uint64_t* func_offset);
+ 
+   [[nodiscard]] bool GetGlobalVariableOffset(const std::string& name,
+                                              uint64_t* memory_offset) const;
+@@ -65,7 +63,7 @@
+   [[nodiscard]] bool StepIfSignalHandler(uint64_t rel_pc, Regs* regs, Memory* process_memory);
+ 
+   [[nodiscard]] bool Step(uint64_t rel_pc, Regs* regs, Memory* process_memory, bool* finished,
+-                          bool* is_signal_frame) EXCLUDES(lock_);
++                          bool* is_signal_frame);
+ 
+   [[nodiscard]] std::unique_ptr<ElfInterface> CreateInterfaceFromMemory(
+       std::shared_ptr<Memory>& memory);
+@@ -118,17 +116,17 @@
+   // it could cause crashes.
+   static void SetCachingEnabled(bool enable);
+ 
+-  [[nodiscard]] static bool CachingEnabled() REQUIRES(cache_lock_) { return cache_enabled_; }
++  [[nodiscard]] static bool CachingEnabled() { return cache_enabled_; }
+ 
+-  static void CacheAdd(MapInfo& info) REQUIRES(cache_lock_);
+-  [[nodiscard]] static bool CacheGet(MapInfo& info) REQUIRES(cache_lock_);
++  static void CacheAdd(MapInfo& info);
++  [[nodiscard]] static bool CacheGet(MapInfo& info);
+ 
+   [[nodiscard]] static std::string GetPrintableBuildID(std::string_view build_id);
+ 
+-  class SCOPED_CAPABILITY ScopedCacheLock {
++  class ScopedCacheLock {
+    public:
+-    ScopedCacheLock() ACQUIRE(cache_lock_) { cache_lock_.lock(); }
+-    ~ScopedCacheLock() RELEASE(cache_lock_) { cache_lock_.unlock(); }
++    ScopedCacheLock() { cache_lock_.lock(); }
++    ~ScopedCacheLock() { cache_lock_.unlock(); }
+   };
+ 
+  protected:
+@@ -145,5 +143,5 @@
+   std::unique_ptr<ElfInterface> gnu_debugdata_interface_;
+ 
+-  static bool cache_enabled_ GUARDED_BY(cache_lock_);
++  static bool cache_enabled_;
+   static std::mutex cache_lock_;
+ };
+ 
+--- a/src/libunwindstack/include/unwindstack/MapInfo.h
++++ b/src/libunwindstack/include/unwindstack/MapInfo.h
+@@ -145,7 +145,7 @@
+   // object. The invariant is that once the Elf object is set under the
+   // lock in a MapInfo object it never changes and is not freed until
+   // the MapInfo object is destructed.
+-  inline Elf* GetElfObj() [[clang::lifetimebound]] EXCLUDES(elf_mutex()) {
++  inline Elf* GetElfObj() [[clang::lifetimebound]] {
+     std::lock_guard<std::mutex> guard(elf_mutex());
+     return elf().get();
+   }
+@@ -201,7 +201,7 @@
+   // This function guarantees it will never return nullptr.
+   // We can't do thread-safety-check because of nested lock.
+   Elf* GetElf(const std::shared_ptr<Memory>& process_memory, ArchEnum expected_arch)
+-      [[clang::lifetimebound]] EXCLUDES(elf_mutex());
++      [[clang::lifetimebound]];
+ 
+   // Guaranteed to return the proper value if GetElf() has been called.
+   uint64_t GetLoadBias();
+@@ -218,8 +218,7 @@
+ 
+   std::shared_ptr<Memory> CreateMemory(const std::shared_ptr<Memory>& process_memory);
+ 
+-  bool GetFunctionName(uint64_t addr, SharedString* name, uint64_t* func_offset)
+-      EXCLUDES(elf_mutex());
++  bool GetFunctionName(uint64_t addr, SharedString* name, uint64_t* func_offset);
+ 
+   // Returns the raw build id read from the elf data.
+   SharedString GetBuildID();
+@@ -249,12 +248,11 @@
+   bool InitFileMemoryFromPreviousReadOnlyMap(MemoryFileAtOffset* memory);
+ 
+   // Protect the creation of the elf object.
+-  std::mutex& elf_mutex() RETURN_CAPABILITY(GetElfFields().elf_mutex_) {
++  std::mutex& elf_mutex() {
+     return GetElfFields().elf_mutex_;
+   }
+ 
+-  void InheritElfObject(std::shared_ptr<MapInfo>& prev_read_only_map)
+-      EXCLUDES(prev_read_only_map->elf_mutex());
++  void InheritElfObject(std::shared_ptr<MapInfo>& prev_read_only_map);
+ 
+   uint64_t start_ = 0;
+   uint64_t end_ = 0;
+--- a/src/libunwindstack/include/unwindstack/Unwinder.h
++++ b/src/libunwindstack/include/unwindstack/Unwinder.h
+@@ -23,8 +23,6 @@
+ #include <string>
+ #include <vector>
+ 
+-#include <android-base/thread_annotations.h>
+-
+ #include <unwindstack/Arch.h>
+ #include <unwindstack/DexFiles.h>
+ #include <unwindstack/Error.h>
+@@ -208,8 +206,7 @@
+                         const std::vector<std::string>* map_suffixes_to_ignore = nullptr);
+ 
+  protected:
+-  [[nodiscard]] bool SendSignalToThread(int signal, pid_t tid, ThreadEntry*& entry)
+-      TRY_ACQUIRE(true, *entry);
++  [[nodiscard]] bool SendSignalToThread(int signal, pid_t tid, ThreadEntry*& entry);
+ };
+ 
+ }  // namespace unwindstack

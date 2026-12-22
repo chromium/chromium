@@ -16,74 +16,188 @@
 
 #pragma once
 
+#include <compare>
+#include <concepts>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace unwindstack {
 
-// Ref-counted read-only string.  Used to avoid string allocations/copies.
+// Ref-counted read-only string. Used to avoid string allocations/copies.
 // It is intended to be transparent std::string replacement in most cases.
 class SharedString {
  public:
-  SharedString() : data_() {}
-  SharedString(std::string&& s) : data_(std::make_shared<const std::string>(std::move(s))) {}
-  SharedString(const std::string& s) : SharedString(std::string(s)) {}
-  SharedString(const char* s) : SharedString(std::string(s)) {}
-
-  void clear() { data_.reset(); }
-  bool is_null() const { return data_.get() == nullptr; }
-  bool empty() const { return is_null() ? true : data_->empty(); }
-  const char* c_str() const { return is_null() ? "" : data_->c_str(); }
-
-  operator const std::string&() const {
-    [[clang::no_destroy]] static const EmptyString empty;
-    return data_ ? *data_.get() : empty.str;
+  ~SharedString() = default;
+  SharedString() = default;
+  SharedString(const SharedString&) = default;
+  SharedString(SharedString&& other) noexcept : data_(std::move(other.data_)) {
+    other.data_ = GetEmptyString();
   }
 
-  operator std::string_view() const { return static_cast<const std::string&>(*this); }
+  SharedString(std::string&& s) {
+    if (s.empty()) {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(std::move(s));
+    }
+  }
+
+  SharedString(const std::string& s) {
+    if (s.empty()) {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(s);
+    }
+  }
+
+  SharedString(std::string_view sv) {
+    if (sv.empty()) {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(sv);
+    }
+  }
+
+  SharedString(const char* s) {
+    if (s == nullptr || s[0] == '\0') {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(s);
+    }
+  }
+
+  SharedString(std::nullptr_t) noexcept : SharedString() {}
+
+  SharedString& operator=(const SharedString&) = default;
+  SharedString& operator=(SharedString&& other) noexcept {
+    if (this != &other) {
+      data_ = std::move(other.data_);
+      other.data_ = GetEmptyString();
+    }
+    return *this;
+  }
+
+  SharedString& operator=(const std::string& s) {
+    if (s.empty()) {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(s);
+    }
+    return *this;
+  }
+
+  SharedString& operator=(std::string&& s) {
+    if (s.empty()) {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(std::move(s));
+    }
+    return *this;
+  }
+
+  SharedString& operator=(std::string_view s) {
+    if (s.empty()) {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(s);
+    }
+    return *this;
+  }
+
+  SharedString& operator=(const char* s) {
+    if (s == nullptr || s[0] == '\0') {
+      data_ = GetEmptyString();
+    } else {
+      data_ = std::make_shared<const std::string>(s);
+    }
+    return *this;
+  }
+
+  SharedString& operator=(std::nullptr_t) noexcept {
+    clear();
+    return *this;
+  }
+
+  void clear() noexcept { data_ = GetEmptyString(); }
+  [[nodiscard]] bool empty() const noexcept { return data_->empty(); }
+  [[nodiscard]] size_t size() const noexcept { return data_->size(); }
+  [[gnu::returns_nonnull]] [[nodiscard]] const char* c_str() const noexcept
+      [[clang::lifetimebound]] {
+    return data_->c_str();
+  }
+  operator const std::string&() const [[clang::lifetimebound]] { return *data_; }
+
+  operator std::string_view() const noexcept [[clang::lifetimebound]] {
+    return std::string_view(*data_);
+  }
 
  private:
-  std::shared_ptr<const std::string> data_;
+  static std::shared_ptr<const std::string> GetEmptyString() {
+    [[clang::no_destroy]] static const auto empty = std::make_shared<const std::string>();
+    return empty;
+  }
 
-  // Wrap the std::string in a struct with a non-constexpr user-declared
-  // constructor, ensuring that the static variable consistently uses dynamic
-  // initialization regardless of whether string() is a constexpr constructor
-  // (i.e. regardless of whether the code is compiled with C++17 or C++20). If
-  // this code were always compiled with C++20, then this struct could be
-  // removed, and the std::string variable could be declared
-  // `[[clang::no_destroy]] static constinit const` See b/330974273.
-  struct EmptyString {
-    EmptyString() {}
-    std::string str;
-  };
+  // Must never be nullptr.
+  std::shared_ptr<const std::string> data_ = GetEmptyString();
 };
 
-template <typename T, typename = std::enable_if_t<std::is_same_v<T, SharedString>>>
-static inline bool operator==(const T& a, const T& b) {
+// Comparisons
+template <typename T>
+  requires std::same_as<T, SharedString>
+inline bool operator==(const T& a, const T& b) noexcept {
   return static_cast<std::string_view>(a) == static_cast<std::string_view>(b);
 }
-static inline bool operator==(const SharedString& a, std::string_view b) {
+
+inline bool operator==(const SharedString& a, std::string_view b) noexcept {
   return static_cast<std::string_view>(a) == b;
 }
-static inline bool operator==(std::string_view a, const SharedString& b) {
+
+inline bool operator==(std::string_view a, const SharedString& b) noexcept {
   return a == static_cast<std::string_view>(b);
 }
-template <typename T, typename = std::enable_if_t<std::is_same_v<T, SharedString>>>
-static inline bool operator!=(const T& a, const T& b) {
-  return !(a == b);
+
+template <typename T>
+  requires std::same_as<T, SharedString>
+inline std::strong_ordering operator<=>(const T& a, const T& b) noexcept {
+  return static_cast<std::string_view>(a) <=> static_cast<std::string_view>(b);
 }
-static inline bool operator!=(const SharedString& a, std::string_view b) {
-  return !(a == b);
+
+inline std::strong_ordering operator<=>(const SharedString& a, std::string_view b) noexcept {
+  return static_cast<std::string_view>(a) <=> b;
 }
-static inline bool operator!=(std::string_view a, const SharedString& b) {
-  return !(a == b);
+
+inline std::strong_ordering operator<=>(std::string_view a, const SharedString& b) noexcept {
+  return a <=> static_cast<std::string_view>(b);
 }
-static inline std::string operator+(const SharedString& a, const char* b) {
-  return static_cast<const std::string&>(a) + b;
+
+// Concatenation
+inline std::string operator+(const SharedString& a, std::string_view b) {
+  std::string result;
+  std::string_view sv_a = a;
+  result.reserve(sv_a.size() + b.size());
+  result.append(sv_a);
+  result.append(b);
+  return result;
 }
-static inline std::string operator+(const char* a, const SharedString& b) {
-  return a + static_cast<const std::string&>(b);
+
+inline std::string operator+(std::string_view a, const SharedString& b) {
+  std::string result;
+  std::string_view sv_b = b;
+  result.reserve(a.size() + sv_b.size());
+  result.append(a);
+  result.append(sv_b);
+  return result;
 }
 
 }  // namespace unwindstack
+
+namespace std {
+template <>
+struct hash<unwindstack::SharedString> {
+  size_t operator()(const unwindstack::SharedString& s) const noexcept {
+    return hash<std::string_view>{}(static_cast<std::string_view>(s));
+  }
+};
+}  // namespace std

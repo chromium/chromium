@@ -33,33 +33,33 @@
 namespace unwindstack {
 
 struct x86_64_user_regs {
-  uint64_t r15;
-  uint64_t r14;
-  uint64_t r13;
-  uint64_t r12;
-  uint64_t rbp;
-  uint64_t rbx;
-  uint64_t r11;
-  uint64_t r10;
-  uint64_t r9;
-  uint64_t r8;
-  uint64_t rax;
-  uint64_t rcx;
-  uint64_t rdx;
-  uint64_t rsi;
-  uint64_t rdi;
-  uint64_t orig_rax;
-  uint64_t rip;
-  uint64_t cs;
-  uint64_t eflags;
-  uint64_t rsp;
-  uint64_t ss;
-  uint64_t fs_base;
-  uint64_t gs_base;
-  uint64_t ds;
-  uint64_t es;
-  uint64_t fs;
-  uint64_t gs;
+  uint64_t r15 = 0;
+  uint64_t r14 = 0;
+  uint64_t r13 = 0;
+  uint64_t r12 = 0;
+  uint64_t rbp = 0;
+  uint64_t rbx = 0;
+  uint64_t r11 = 0;
+  uint64_t r10 = 0;
+  uint64_t r9 = 0;
+  uint64_t r8 = 0;
+  uint64_t rax = 0;
+  uint64_t rcx = 0;
+  uint64_t rdx = 0;
+  uint64_t rsi = 0;
+  uint64_t rdi = 0;
+  uint64_t orig_rax = 0;
+  uint64_t rip = 0;
+  uint64_t cs = 0;
+  uint64_t eflags = 0;
+  uint64_t rsp = 0;
+  uint64_t ss = 0;
+  uint64_t fs_base = 0;
+  uint64_t gs_base = 0;
+  uint64_t ds = 0;
+  uint64_t es = 0;
+  uint64_t fs = 0;
+  uint64_t gs = 0;
 };
 
 }  // namespace unwindstack

@@ -111,7 +111,7 @@ FrameData* Unwinder::FillInFrame(std::shared_ptr<MapInfo>& map_info, Elf* /*elf*
 }
 
 static bool ShouldStop(const std::vector<std::string>* map_suffixes_to_ignore,
-                       const std::string& map_name) {
+                       std::string_view map_name) {
   if (map_suffixes_to_ignore == nullptr) {
     return false;
   }

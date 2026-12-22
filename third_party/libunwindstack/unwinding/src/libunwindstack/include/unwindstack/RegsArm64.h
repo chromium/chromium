@@ -34,19 +34,20 @@ class RegsArm64 : public RegsImpl<uint64_t> {
   RegsArm64();
   virtual ~RegsArm64() = default;
 
-  ArchEnum Arch() override final;
+  ArchEnum Arch() const override final;
 
   bool SetPcFromReturnAddress(Memory* process_memory) override;
 
   bool StepIfSignalHandler(uint64_t elf_offset, Elf* elf, Memory* process_memory) override;
 
-  void IterateRegisters(std::function<void(const char*, uint64_t)>) override final;
+  void IterateRegisters(std::function<void(const char*, uint64_t)>) const override final;
 
-  uint64_t pc() override;
-  uint64_t sp() override;
+  uint64_t pc() const override;
+  uint64_t sp() const override;
 
   void set_pc(uint64_t pc) override;
   void set_sp(uint64_t sp) override;
+  void set_vg(uint64_t vg);
 
   void fallback_pc() override;
 
@@ -54,15 +55,15 @@ class RegsArm64 : public RegsImpl<uint64_t> {
 
   bool SetPseudoRegister(uint16_t id, uint64_t value) override;
 
-  bool GetPseudoRegister(uint16_t id, uint64_t* value) override;
+  bool GetPseudoRegister(uint16_t id, uint64_t* value) const override;
 
-  bool IsRASigned();
+  bool IsRASigned() const;
 
   void SetPACMask(uint64_t mask);
 
-  Regs* Clone() override final;
+  Regs* Clone() const override final;
 
-  uint16_t Convert(uint16_t reg) override;
+  uint16_t Convert(uint16_t reg) const override;
 
   static const uint16_t kDwarfVGReg = 46;
 

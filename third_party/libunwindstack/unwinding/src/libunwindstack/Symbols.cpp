@@ -47,9 +47,15 @@ Symbols::Symbols(uint64_t offset, uint64_t size, uint64_t entry_size, uint64_t s
   }
 }
 
+// It is important to filter our zero-sized functions since otherwise we can get
+// duplicate end addresses in the symbol table (e.g. if there is custom "end" symbol marker).
 template <typename SymType>
 static bool IsFunc(const SymType* entry) {
-  return entry->st_shndx != SHN_UNDEF && ELF32_ST_TYPE(entry->st_info) == STT_FUNC;
+  // Allow STT_NOTYPE since the arm64 vdso kernel has a valid function
+  // symbol set this way. Most symbol tables do not contain STT_NOTYPE
+  // values with a non-zero size so this should not extra invalid functions.
+  return entry->st_size != 0 && entry->st_shndx != SHN_UNDEF &&
+         (ELF32_ST_TYPE(entry->st_info) == STT_FUNC || ELF32_ST_TYPE(entry->st_info) == STT_NOTYPE);
 }
 
 // Binary search the symbol table to find function containing the given address.
@@ -81,7 +87,7 @@ Symbols::Info* Symbols::BinarySearch(uint64_t addr, Memory* elf_memory, uint64_t
       // The elf data might be malformed.
       return nullptr;
     }
-    SymType sym;
+    SymType sym{};
     if (!elf_memory->ReadFully(offset, &sym, sizeof(sym))) {
       return nullptr;
     }
@@ -126,12 +132,10 @@ void Symbols::BuildRemapTable(Memory* elf_memory) {
     }
     for (uint64_t offset = 0; offset <= read_bytes - sizeof(SymType);
          offset += entry_size_, symbol_idx++) {
-      SymType sym;
+      SymType sym{};
       memcpy(&sym, &buffer[offset], sizeof(SymType));  // Copy to ensure alignment.
       addrs.push_back(sym.st_value);  // Always insert so it is indexable by symbol index.
-      // NB: It is important to filter our zero-sized symbols since otherwise we can get
-      // duplicate end addresses in the table (e.g. if there is custom "end" symbol marker).
-      if (IsFunc(&sym) && sym.st_size != 0) {
+      if (IsFunc(&sym)) {
         remap_->push_back(symbol_idx);  // Indices of function symbols only.
       }
     }
@@ -166,8 +170,8 @@ bool Symbols::GetName(uint64_t addr, Memory* elf_memory, SharedString* name,
     return false;
   }
   // Read and cache the symbol name.
-  if (info->name.is_null()) {
-    SymType sym;
+  if (!info->name.has_value()) {
+    SymType sym{};
     uint32_t symbol_index = remap_.has_value() ? remap_.value()[info->index] : info->index;
     uint64_t offset = symbol_index * entry_size_;
     if (__builtin_add_overflow(offset, offset_, &offset)) {
@@ -187,7 +191,7 @@ bool Symbols::GetName(uint64_t addr, Memory* elf_memory, SharedString* name,
     }
     info->name = SharedString(std::move(symbol_name));
   }
-  *name = info->name;
+  *name = info->name.value();
   return true;
 }
 
@@ -210,7 +214,7 @@ bool Symbols::GetGlobal(Memory* elf_memory, const std::string& name, uint64_t* m
       // The elf data might be malformed.
       return false;
     }
-    SymType entry;
+    SymType entry{};
     if (!elf_memory->ReadFully(offset, &entry, sizeof(entry))) {
       return false;
     }

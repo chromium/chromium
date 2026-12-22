@@ -83,18 +83,18 @@ struct OpCallback {
   // loaded for every running process, so every bit of memory counts.
   // Unlike C standard, C++ standard guarantees this array is big enough to
   // store the names, or else we would get a compilation error.
-  const char name[26];
+  const char name[26] = {};
 
   // Similarily for this field, we do NOT want to directly store function
   // pointers here. Not only would that cause the callback table to be placed
   // in .data.rel.ro section, but it would be duplicated for each AddressType.
   // Instead, we use DwarfOpHandleFunc enum to decouple the callback table from
   // the function pointers.
-  DwarfOpHandleFunc handle_func;
+  DwarfOpHandleFunc handle_func = OP_ILLEGAL;
 
-  uint8_t num_required_stack_values;
-  uint8_t num_operands;
-  uint8_t operands[2];
+  uint8_t num_required_stack_values = 0;
+  uint8_t num_operands = 0;
+  uint8_t operands[2] = {};
 };
 
 constexpr static OpCallback kCallbackTable[256] = {

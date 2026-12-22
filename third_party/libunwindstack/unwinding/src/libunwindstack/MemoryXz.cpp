@@ -175,7 +175,7 @@ bool MemoryXz::ReadBlocks() {
     uint8_t* data;
     size_t size;
   };
-  XzLookInStream callbacks;
+  XzLookInStream callbacks{};
   callbacks.Look = &XzLookInStream::LookImpl;
   callbacks.Skip = &XzLookInStream::SkipImpl;
   callbacks.Read = &XzLookInStream::ReadImpl;

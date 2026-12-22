@@ -47,6 +47,7 @@ class MapInfo {
         name_(name),
         elf_fields_(nullptr),
         prev_map_(prev_map) {}
+
   MapInfo(uint64_t start, uint64_t end, uint64_t offset, uint64_t flags, SharedString name,
           bool use_global_elf_cache = true)
       : start_(start),
@@ -79,8 +80,6 @@ class MapInfo {
   // Cached data for mapped ELF files.
   // We allocate this structure lazily since there are much fewer ELFs than maps.
   struct ElfFields {
-    ElfFields() : load_bias_(UINT64_MAX), build_id_(0) {}
-
     std::shared_ptr<Elf> elf_;
     // The offset of the beginning of this mapping to the beginning of the
     // ELF file.
@@ -93,12 +92,12 @@ class MapInfo {
     // shared libraries into a read-only and read-execute map.
     uint64_t elf_start_offset_ = 0;
 
-    std::atomic_uint64_t load_bias_;
+    std::atomic_uint64_t load_bias_{UINT64_MAX};
 
-    // This is a pointer to a new'd std::string.
+    // This is a pointer to a new'd SharedString.
     // Using an atomic value means that we don't need to lock and will
     // make it easier to move to a fine grained lock in the future.
-    std::atomic<SharedString*> build_id_;
+    std::atomic<SharedString*> build_id_{nullptr};
 
     // Set to true if the elf file data is coming from memory.
     bool memory_backed_elf_ = false;
@@ -146,7 +145,7 @@ class MapInfo {
   // object. The invariant is that once the Elf object is set under the
   // lock in a MapInfo object it never changes and is not freed until
   // the MapInfo object is destructed.
-  inline Elf* GetElfObj() {
+  inline Elf* GetElfObj() [[clang::lifetimebound]] {
     std::lock_guard<std::mutex> guard(elf_mutex());
     return elf().get();
   }
@@ -165,11 +164,12 @@ class MapInfo {
   inline uint16_t flags() const { return flags_; }
   inline void set_flags(uint16_t value) { flags_ = value; }
 
-  inline SharedString& name() { return name_; }
-  inline void set_name(SharedString& value) { name_ = value; }
+  inline const SharedString& name() const [[clang::lifetimebound]] { return name_; }
+  inline SharedString& name() [[clang::lifetimebound]] { return name_; }
+  inline void set_name(const SharedString& value) { name_ = value; }
   inline void set_name(const char* value) { name_ = value; }
 
-  inline std::shared_ptr<Elf>& elf() { return GetElfFields().elf_; }
+  inline std::shared_ptr<Elf>& elf() [[clang::lifetimebound]] { return GetElfFields().elf_; }
   inline void set_elf(std::shared_ptr<Elf>& value) { GetElfFields().elf_ = value; }
   inline void set_elf(Elf* value) { GetElfFields().elf_.reset(value); }
 
@@ -179,10 +179,14 @@ class MapInfo {
   inline uint64_t elf_start_offset() { return GetElfFields().elf_start_offset_; }
   inline void set_elf_start_offset(uint64_t value) { GetElfFields().elf_start_offset_ = value; }
 
-  inline std::atomic_uint64_t& load_bias() { return GetElfFields().load_bias_; }
+  inline std::atomic_uint64_t& load_bias() [[clang::lifetimebound]] {
+    return GetElfFields().load_bias_;
+  }
   inline void set_load_bias(uint64_t value) { GetElfFields().load_bias_ = value; }
 
-  inline std::atomic<SharedString*>& build_id() { return GetElfFields().build_id_; }
+  inline std::atomic<SharedString*>& build_id() [[clang::lifetimebound]] {
+    return GetElfFields().build_id_;
+  }
   inline void set_build_id(SharedString* value) { GetElfFields().build_id_ = value; }
 
   inline bool memory_backed_elf() { return GetElfFields().memory_backed_elf_; }
@@ -195,7 +199,9 @@ class MapInfo {
   inline void set_next_map(std::shared_ptr<MapInfo>& value) { next_map_ = value; }
 
   // This function guarantees it will never return nullptr.
-  Elf* GetElf(const std::shared_ptr<Memory>& process_memory, ArchEnum expected_arch);
+  // We can't do thread-safety-check because of nested lock.
+  Elf* GetElf(const std::shared_ptr<Memory>& process_memory, ArchEnum expected_arch)
+      [[clang::lifetimebound]];
 
   // Guaranteed to return the proper value if GetElf() has been called.
   uint64_t GetLoadBias();
@@ -225,14 +231,14 @@ class MapInfo {
 
   // A blank map can have no name, or be a kernel named map [page size compat]
   // that should be skipped.
-  inline bool IsBlank() {
+  inline bool IsBlank() const {
     return offset() == 0 && flags() == 0 && (name().empty() || name() == "[page size compat]");
   }
 
   // Returns elf_fields_. It will create the object if it is null.
-  ElfFields& GetElfFields();
+  ElfFields& GetElfFields() [[clang::lifetimebound]];
 
-  bool use_global_elf_cache() { return use_global_elf_cache_; }
+  bool use_global_elf_cache() const { return use_global_elf_cache_; }
 
  private:
   MapInfo(const MapInfo&) = delete;
@@ -242,7 +248,11 @@ class MapInfo {
   bool InitFileMemoryFromPreviousReadOnlyMap(MemoryFileAtOffset* memory);
 
   // Protect the creation of the elf object.
-  std::mutex& elf_mutex() { return GetElfFields().elf_mutex_; }
+  std::mutex& elf_mutex() {
+    return GetElfFields().elf_mutex_;
+  }
+
+  void InheritElfObject(std::shared_ptr<MapInfo>& prev_read_only_map);
 
   uint64_t start_ = 0;
   uint64_t end_ = 0;

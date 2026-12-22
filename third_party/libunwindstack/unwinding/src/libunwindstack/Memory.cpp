@@ -49,7 +49,6 @@
 namespace unwindstack {
 
 static size_t ProcessVmRead(pid_t pid, uint64_t remote_src, void* dst, size_t len) {
-
   // Split up the remote read across page boundaries.
   // From the manpage:
   //   A partial read/write may result if one of the remote_iov elements points to an invalid
@@ -64,7 +63,8 @@ static size_t ProcessVmRead(pid_t pid, uint64_t remote_src, void* dst, size_t le
   size_t total_read = 0;
   while (len > 0) {
     struct iovec dst_iov = {
-        .iov_base = &reinterpret_cast<uint8_t*>(dst)[total_read], .iov_len = len,
+        .iov_base = &reinterpret_cast<uint8_t*>(dst)[total_read],
+        .iov_len = len,
     };
 
     size_t iovecs_used = 0;
@@ -291,7 +291,7 @@ bool MemoryFileAtOffset::Init(const std::string& file, uint64_t offset, uint64_t
   if (fd == -1) {
     return false;
   }
-  struct stat buf;
+  struct stat buf{};
   if (fstat(fd, &buf) == -1) {
     return false;
   }
@@ -394,7 +394,11 @@ size_t MemoryRange::Read(uint64_t addr, void* dst, size_t size) {
   return memory_->Read(read_addr, dst, read_length);
 }
 
-bool MemoryRanges::Insert(MemoryRange* memory) {
+bool MemoryRanges::Insert(std::unique_ptr<MemoryRange> memory) {
+  if (!memory) {
+    return false;
+  }
+
   uint64_t last_addr;
   if (__builtin_add_overflow(memory->offset(), memory->length(), &last_addr)) {
     // This should never happen in the real world. However, it is possible
@@ -403,12 +407,8 @@ bool MemoryRanges::Insert(MemoryRange* memory) {
     // value.
     last_addr = UINT64_MAX;
   }
-  auto entry = maps_.try_emplace(last_addr, memory);
-  if (entry.second) {
-    return true;
-  }
-  delete memory;
-  return false;
+  auto entry = maps_.try_emplace(last_addr, std::move(memory));
+  return entry.second;
 }
 
 size_t MemoryRanges::Read(uint64_t addr, void* dst, size_t size) {

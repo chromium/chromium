@@ -14,18 +14,10 @@
  * limitations under the License.
  */
 
+#include <android-base/stringprintf.h>
 #include <elf.h>
-#include <inttypes.h>
 #include <string.h>
 #include <sys/mman.h>
-
-#include <memory>
-#include <mutex>
-#include <string>
-#include <utility>
-
-#include <android-base/stringprintf.h>
-
 #include <unwindstack/Elf.h>
 #include <unwindstack/ElfInterface.h>
 #include <unwindstack/Log.h>
@@ -34,7 +26,10 @@
 #include <unwindstack/Regs.h>
 #include <unwindstack/SharedString.h>
 
-#include <android-base/stringprintf.h>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
 
 #include "ElfInterfaceArm.h"
 #include "Symbols.h"
@@ -42,8 +37,17 @@
 namespace unwindstack {
 
 bool Elf::cache_enabled_;
-std::unordered_map<std::string, std::unordered_map<uint64_t, std::shared_ptr<Elf>>>* Elf::cache_;
-std::mutex* Elf::cache_lock_ = nullptr;
+[[clang::no_destroy]] constinit std::mutex Elf::cache_lock_;
+
+namespace {
+
+auto& GetElfCache() {
+  static auto& cache = *new std::unordered_map<
+      SharedString, std::unordered_map<uint64_t, std::shared_ptr<Elf>>>;
+  return cache;
+}
+
+}  // namespace
 
 bool Elf::Init() {
   load_bias_ = 0;
@@ -51,7 +55,7 @@ bool Elf::Init() {
     return false;
   }
 
-  interface_.reset(CreateInterfaceFromMemory(memory_));
+  interface_ = CreateInterfaceFromMemory(memory_);
   if (!interface_) {
     return false;
   }
@@ -74,7 +78,7 @@ void Elf::InitGnuDebugdata() {
   }
 
   auto memory = interface_->CreateGnuDebugdataMemory();
-  gnu_debugdata_interface_.reset(CreateInterfaceFromMemory(memory));
+  gnu_debugdata_interface_ = CreateInterfaceFromMemory(memory);
   ElfInterface* gnu = gnu_debugdata_interface_.get();
   if (gnu == nullptr) {
     return;
@@ -104,7 +108,7 @@ std::string Elf::GetSoname() {
   return interface_->GetSoname();
 }
 
-uint64_t Elf::GetRelPc(uint64_t pc, MapInfo* map_info) {
+uint64_t Elf::GetRelPc(uint64_t pc, MapInfo* map_info) const {
   return pc - map_info->start() + load_bias_ + map_info->elf_offset();
 }
 
@@ -115,7 +119,7 @@ bool Elf::GetFunctionName(uint64_t addr, SharedString* name, uint64_t* func_offs
                      gnu_debugdata_interface_->GetFunctionName(addr, name, func_offset)));
 }
 
-bool Elf::GetGlobalVariableOffset(const std::string& name, uint64_t* memory_offset) {
+bool Elf::GetGlobalVariableOffset(const std::string& name, uint64_t* memory_offset) const {
   if (!valid_) {
     return false;
   }
@@ -150,14 +154,14 @@ bool Elf::GetGlobalVariableOffset(const std::string& name, uint64_t* memory_offs
   return false;
 }
 
-std::string Elf::GetBuildID() {
+std::string Elf::GetBuildID() const {
   if (!valid_) {
     return "";
   }
   return interface_->GetBuildID();
 }
 
-void Elf::GetLastError(ErrorData* data) {
+void Elf::GetLastError(ErrorData* data) const {
   if (valid_) {
     *data = interface_->last_error();
   } else {
@@ -166,14 +170,14 @@ void Elf::GetLastError(ErrorData* data) {
   }
 }
 
-ErrorCode Elf::GetLastErrorCode() {
+ErrorCode Elf::GetLastErrorCode() const {
   if (valid_) {
     return interface_->LastErrorCode();
   }
   return ERROR_INVALID_ELF;
 }
 
-uint64_t Elf::GetLastErrorAddress() {
+uint64_t Elf::GetLastErrorAddress() const {
   if (valid_) {
     return interface_->LastErrorAddress();
   }
@@ -193,7 +197,8 @@ bool Elf::StepIfSignalHandler(uint64_t rel_pc, Regs* regs, Memory* process_memor
   return regs->StepIfSignalHandler(rel_pc - load_bias_, this, process_memory);
 }
 
-// The relative pc is always relative to the start of the map from which it comes.
+// The relative pc is always relative to the start of the map from which it
+// comes.
 bool Elf::Step(uint64_t rel_pc, Regs* regs, Memory* process_memory, bool* finished,
                bool* is_signal_frame) {
   if (!valid_) {
@@ -244,7 +249,7 @@ bool Elf::GetInfo(Memory* memory, uint64_t* size) {
   return true;
 }
 
-bool Elf::IsValidPc(uint64_t pc) {
+bool Elf::IsValidPc(uint64_t pc) const {
   if (!valid_ || (load_bias_ > 0 && pc < static_cast<uint64_t>(load_bias_))) {
     return false;
   }
@@ -260,7 +265,7 @@ bool Elf::IsValidPc(uint64_t pc) {
   return false;
 }
 
-bool Elf::GetTextRange(uint64_t* addr, uint64_t* size) {
+bool Elf::GetTextRange(uint64_t* addr, uint64_t* size) const {
   if (!valid_) {
     return false;
   }
@@ -278,7 +283,7 @@ bool Elf::GetTextRange(uint64_t* addr, uint64_t* size) {
   return false;
 }
 
-ElfInterface* Elf::CreateInterfaceFromMemory(std::shared_ptr<Memory>& memory) {
+std::unique_ptr<ElfInterface> Elf::CreateInterfaceFromMemory(std::shared_ptr<Memory>& memory) {
   if (!IsValidElf(memory.get())) {
     return nullptr;
   }
@@ -296,10 +301,10 @@ ElfInterface* Elf::CreateInterfaceFromMemory(std::shared_ptr<Memory>& memory) {
     machine_type_ = e_machine;
     if (e_machine == EM_ARM) {
       arch_ = ARCH_ARM;
-      interface.reset(new ElfInterfaceArm(memory));
+      interface = std::make_unique<ElfInterfaceArm>(memory);
     } else if (e_machine == EM_386) {
       arch_ = ARCH_X86;
-      interface.reset(new ElfInterface32(memory));
+      interface = std::make_unique<ElfInterface32>(memory);
     } else {
       // Unsupported.
       return nullptr;
@@ -321,10 +326,10 @@ ElfInterface* Elf::CreateInterfaceFromMemory(std::shared_ptr<Memory>& memory) {
       // Unsupported.
       return nullptr;
     }
-    interface.reset(new ElfInterface64(memory));
+    interface = std::make_unique<ElfInterface64>(memory);
   }
 
-  return interface.release();
+  return interface;
 }
 
 int64_t Elf::GetLoadBias(Memory* memory) {
@@ -349,28 +354,26 @@ void Elf::SetCachingEnabled(bool enable) {
   ScopedCacheLock elf_cache_lock;
   if (!cache_enabled_ && enable) {
     cache_enabled_ = true;
-    cache_ =
-        new std::unordered_map<std::string, std::unordered_map<uint64_t, std::shared_ptr<Elf>>>;
-    cache_lock_ = new std::mutex;
   } else if (cache_enabled_ && !enable) {
     cache_enabled_ = false;
-    delete cache_;
-    cache_ = nullptr;
-    delete cache_lock_;
-    cache_lock_ = nullptr;
+    GetElfCache().clear();
   }
 }
 
-void Elf::CacheAdd(MapInfo* info) {
-  if (!info->elf()->valid()) {
+void Elf::CacheAdd(MapInfo& info) {
+  if (info.name().empty() || info.elf() == nullptr || !info.elf()->valid()) {
     return;
   }
-  (*cache_)[std::string(info->name())].emplace(info->elf_start_offset(), info->elf());
+  GetElfCache()[info.name()].emplace(info.elf_start_offset(), info.elf());
 }
 
-bool Elf::CacheGet(MapInfo* info) {
-  auto name_entry = cache_->find(std::string(info->name()));
-  if (name_entry == cache_->end()) {
+bool Elf::CacheGet(MapInfo& info) {
+  if (info.name().empty()) {
+    return false;
+  }
+  auto& cache = GetElfCache();
+  auto name_entry = cache.find(info.name());
+  if (name_entry == cache.end()) {
     return false;
   }
   // First look to see if there is a zero offset entry, this indicates
@@ -380,11 +383,11 @@ bool Elf::CacheGet(MapInfo* info) {
   auto entry = offset_cache.find(elf_start_offset);
   if (entry == offset_cache.end()) {
     // Try and find using the current offset.
-    elf_start_offset = info->offset();
+    elf_start_offset = info.offset();
     entry = offset_cache.find(elf_start_offset);
     if (entry == offset_cache.end()) {
       // Look for the matching read-only map if it exists.
-      auto prev_read_only_map = info->GetPrevReadOnlyMap();
+      auto prev_read_only_map = info.GetPrevReadOnlyMap();
       if (prev_read_only_map == nullptr) {
         return false;
       }
@@ -396,9 +399,9 @@ bool Elf::CacheGet(MapInfo* info) {
     }
   }
 
-  info->set_elf(entry->second);
-  info->set_elf_start_offset(elf_start_offset);
-  info->set_elf_offset(info->offset() - elf_start_offset);
+  info.set_elf(entry->second);
+  info.set_elf_start_offset(elf_start_offset);
+  info.set_elf_offset(info.offset() - elf_start_offset);
   return true;
 }
 
@@ -420,7 +423,7 @@ std::string Elf::GetBuildID(Memory* memory) {
   return "";
 }
 
-std::string Elf::GetPrintableBuildID(std::string& build_id) {
+std::string Elf::GetPrintableBuildID(std::string_view build_id) {
   if (build_id.empty()) {
     return "";
   }
@@ -432,7 +435,7 @@ std::string Elf::GetPrintableBuildID(std::string& build_id) {
   return printable_build_id;
 }
 
-std::string Elf::GetPrintableBuildID() {
+std::string Elf::GetPrintableBuildID() const {
   std::string build_id = GetBuildID();
   return Elf::GetPrintableBuildID(build_id);
 }

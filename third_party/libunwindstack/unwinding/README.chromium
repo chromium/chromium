@@ -1,12 +1,12 @@
 Name: libunwindstack
 URL: https://android.googlesource.com/platform/system/unwinding
-Version: android-17.0.0_r1
-Revision: 31327c70da147fdc069598c4a5fd075aea8d3312
+Version: android-17.0.0_r2
+Revision: fe6374ed3fc8b7f137f04063c1b3292ee77d29f7
 License: Apache-2.0, BSD-2-Clause
 License File: //third_party/libunwindstack/LICENSE, src/libunwindstack/LICENSE_BSD
 Shipped: yes
 Security Critical: yes
-Update Mechanism: Manual
+Update Mechanism: Autoroll
 
 Description: Canonical library to unwind Android call stacks.
 
@@ -54,10 +54,11 @@ The libbase and ART patches are in ../libbase/patches/ and ../art/patches/.
 - 0013-use-third-party-rustc-demangle.patch: use Chromium's
   rustc_demangle() C API.
 - 0016-remove-static-initializers.patch: no static initializers in
-  DexFile.
+  DexFile and Elf; mark Elf::cache_lock_ constinit.
 - 0017-add-type-cast.patch: fix the DwarfSection postfix ++/-- step and
   cast MapInfo flags.
 - 0018-handle-process-vm-readv-availability.patch: no
   process_vm_readv() below Android API 23.
-- 0019-add-missing-include-in-regsinfo-header.patch: include
-  <stdlib.h> in RegsInfo.h.
+- 0024-remove-public-header-thread-annotations.patch: remove
+  <android-base/thread_annotations.h> include and thread-safety macros
+  from public headers Elf.h, MapInfo.h, and Unwinder.h.

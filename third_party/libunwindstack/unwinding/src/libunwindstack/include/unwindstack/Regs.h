@@ -43,8 +43,8 @@ class Regs {
   struct Location {
     Location(LocationEnum type, int16_t value) : type(type), value(value) {}
 
-    LocationEnum type;
-    int16_t value;
+    LocationEnum type = LOCATION_UNKNOWN;
+    int16_t value = 0;
   };
 
   Regs(uint16_t total_regs, const Location& return_loc)
@@ -53,44 +53,44 @@ class Regs {
       : total_regs_(total_regs), total_all_regs_(total_all_regs), return_loc_(return_loc) {}
   virtual ~Regs() = default;
 
-  virtual ArchEnum Arch() = 0;
+  virtual ArchEnum Arch() const = 0;
 
-  bool Is32Bit() { return ArchIs32Bit(Arch()); }
+  bool Is32Bit() const { return ArchIs32Bit(Arch()); }
 
-  virtual void* RawData() = 0;
-  virtual uint64_t pc() = 0;
-  virtual uint64_t sp() = 0;
+  virtual void* RawData() [[clang::lifetimebound]] = 0;
+  virtual uint64_t pc() const = 0;
+  virtual uint64_t sp() const = 0;
 
   virtual void set_pc(uint64_t pc) = 0;
   virtual void set_sp(uint64_t sp) = 0;
 
-  uint64_t dex_pc() { return dex_pc_; }
+  uint64_t dex_pc() const { return dex_pc_; }
   void set_dex_pc(uint64_t dex_pc) { dex_pc_ = dex_pc; }
 
   virtual void fallback_pc() {}
 
   virtual void ResetPseudoRegisters() {}
   virtual bool SetPseudoRegister(uint16_t, uint64_t) { return false; }
-  virtual bool GetPseudoRegister(uint16_t, uint64_t*) { return false; }
+  virtual bool GetPseudoRegister(uint16_t, uint64_t*) const { return false; }
 
   virtual void SetExtraRegister(uint16_t, uint64_t) {}
-  virtual uint64_t GetExtraRegister(uint16_t) { return 0; }
+  virtual uint64_t GetExtraRegister(uint16_t) const { return 0; }
 
   virtual bool StepIfSignalHandler(uint64_t elf_offset, Elf* elf, Memory* process_memory) = 0;
 
   virtual bool SetPcFromReturnAddress(Memory* process_memory) = 0;
 
-  virtual void IterateRegisters(std::function<void(const char*, uint64_t)>) = 0;
+  virtual void IterateRegisters(std::function<void(const char*, uint64_t)>) const = 0;
 
-  uint16_t total_regs() { return total_regs_; }
-  uint16_t total_all_regs() { return total_all_regs_; }
+  uint16_t total_regs() const { return total_regs_; }
+  uint16_t total_all_regs() const { return total_all_regs_; }
 
-  virtual Regs* Clone() = 0;
+  virtual Regs* Clone() const = 0;
 
   // Convert a Dwarf register number to an internal register number.
   // By default, no conversion occurs, only return an out of bound register
   // value if the register is outside of the normal set of registers.
-  virtual uint16_t Convert(uint16_t reg) {
+  virtual uint16_t Convert(uint16_t reg) const {
     if (reg >= total_regs_) return total_all_regs_;
     return reg;
   }
@@ -103,10 +103,10 @@ class Regs {
 
  protected:
   // Total number of general purpose architectural registers.
-  uint16_t total_regs_;
+  uint16_t total_regs_ = 0;
   // Always >= total_regs_ and all numbers after total_regs_ are internal
   // only numbers that do not correspond to the Dwarf register number.
-  uint16_t total_all_regs_;
+  uint16_t total_all_regs_ = 0;
   Location return_loc_;
   uint64_t dex_pc_ = 0;
 };
@@ -118,11 +118,14 @@ class RegsImpl : public Regs {
       : Regs(total_regs, total_all_regs, return_loc), regs_(total_all_regs) {}
   virtual ~RegsImpl() = default;
 
-  inline AddressType& operator[](size_t reg) { return regs_[reg]; }
+  inline AddressType& operator[](size_t reg) [[clang::lifetimebound]] { return regs_[reg]; }
+  inline const AddressType& operator[](size_t reg) const [[clang::lifetimebound]] {
+    return regs_[reg];
+  }
 
-  void* RawData() override { return regs_.data(); }
+  void* RawData() [[clang::lifetimebound]] override { return regs_.data(); }
 
-  virtual void IterateRegisters(std::function<void(const char*, uint64_t)> fn) override {
+  virtual void IterateRegisters(std::function<void(const char*, uint64_t)> fn) const override {
     for (size_t i = 0; i < regs_.size(); ++i) {
       fn(std::to_string(i).c_str(), regs_[i]);
     }

@@ -20,6 +20,8 @@
 #include "DexFile.h"
 #endif
 
+#include <vector>
+
 #include "GlobalDebugImpl.h"
 
 namespace unwindstack {
@@ -34,7 +36,7 @@ bool GlobalDebugInterface<DexFile>::Load(Maps* maps, std::shared_ptr<Memory>& me
 }
 
 std::unique_ptr<DexFiles> CreateDexFiles(ArchEnum arch, std::shared_ptr<Memory>& memory,
-                                         std::vector<std::string> search_libs) {
+                                         const std::vector<std::string>& search_libs) {
   return CreateGlobalDebugImpl<DexFile>(arch, memory, search_libs, "__dex_debug_descriptor");
 }
 
@@ -47,7 +49,7 @@ bool GlobalDebugInterface<DexFile>::Load(Maps*, std::shared_ptr<Memory>&, uint64
 }
 
 std::unique_ptr<DexFiles> CreateDexFiles(ArchEnum, std::shared_ptr<Memory>&,
-                                         std::vector<std::string>) {
+                                         const std::vector<std::string>&) {
   return nullptr;
 }
 

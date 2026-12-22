@@ -32,6 +32,6 @@ class Memory;
 using JitDebug = GlobalDebugInterface<Elf>;
 
 std::unique_ptr<JitDebug> CreateJitDebug(ArchEnum arch, std::shared_ptr<Memory>& memory,
-                                         std::vector<std::string> search_libs = {});
+                                         const std::vector<std::string>& search_libs = {});
 
 }  // namespace unwindstack

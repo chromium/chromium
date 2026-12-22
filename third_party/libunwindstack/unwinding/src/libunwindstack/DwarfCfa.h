@@ -58,11 +58,11 @@ class DwarfCfaInfo {
     // safe because this is only used in C++ code.  C++ standard, unlike C
     // standard, mandates the array size to be large enough to hold the NULL
     // terminator when initialized with a string literal.
-    const char name[36];
-    uint8_t supported_version;
-    uint8_t num_operands;
-    uint8_t operands[2];
-    uint8_t display_operands[2];
+    const char name[36] = {};
+    uint8_t supported_version = 0;
+    uint8_t num_operands = 0;
+    uint8_t operands[2] = {};
+    uint8_t display_operands[2] = {};
   };
 
   const static Info kTable[64];
@@ -100,11 +100,11 @@ class DwarfCfa {
 
  private:
   DwarfErrorData last_error_;
-  DwarfMemory* memory_;
-  const DwarfFde* fde_;
+  DwarfMemory* memory_ = nullptr;
+  const DwarfFde* fde_ = nullptr;
   ArchEnum arch_;
 
-  AddressType cur_pc_;
+  AddressType cur_pc_ = 0;
   const DwarfLocations* cie_loc_regs_ = nullptr;
   std::vector<AddressType> operands_;
   std::stack<DwarfLocations> loc_reg_state_;

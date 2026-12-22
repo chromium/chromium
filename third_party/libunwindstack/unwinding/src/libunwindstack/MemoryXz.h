@@ -43,18 +43,18 @@ class MemoryXz : public Memory {
 
   struct XzBlock {
     std::unique_ptr<uint8_t[]> decompressed_data;
-    uint32_t decompressed_size;
-    uint32_t compressed_offset;
-    uint32_t compressed_size;
-    uint16_t stream_flags;
+    uint32_t decompressed_size = 0;
+    uint32_t compressed_offset = 0;
+    uint32_t compressed_size = 0;
+    uint16_t stream_flags = 0;
   };
   bool ReadBlocks();
   bool Decompress(XzBlock* block);
 
   // Compressed input.
-  Memory* compressed_memory_;
-  uint64_t compressed_addr_;
-  uint64_t compressed_size_;
+  Memory* compressed_memory_ = nullptr;
+  uint64_t compressed_addr_ = 0;
+  uint64_t compressed_size_ = 0;
   std::string name_;
 
   // Decompressed output.

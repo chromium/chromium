@@ -34,18 +34,18 @@
 namespace unwindstack {
 
 struct __riscv_mc_f_ext_state {
-  uint32_t __f[32];
-  uint32_t __fcsr;
+  uint32_t __f[32] = {};
+  uint32_t __fcsr = 0;
 };
 
 struct __riscv_mc_d_ext_state {
-  uint64_t __f[32];
-  uint32_t __fcsr;
+  uint64_t __f[32] = {};
+  uint32_t __fcsr = 0;
 };
 
 struct __riscv_mc_q_ext_state {
-  uint64_t __f[64] __attribute__((__aligned__(16)));
-  uint32_t __fcsr;
+  uint64_t __f[64] __attribute__((__aligned__(16))) = {};
+  uint32_t __fcsr = 0;
   uint32_t __reserved[3];
 };
 
@@ -56,23 +56,23 @@ union __riscv_mc_fp_state {
 };
 
 struct __riscv_stack_t {
-  uint64_t ss_sp;
-  int32_t ss_flags;
-  uint64_t ss_size;
+  uint64_t ss_sp = 0;
+  int32_t ss_flags = 0;
+  uint64_t ss_size = 0;
 };
 
 struct riscv64_sigset_t {
-  uint64_t sig;  // unsigned long
+  uint64_t sig = 0;  // unsigned long
 };
 
 struct riscv64_mcontext_t {
-  uint64_t __gregs[32];  // unsigned long
+  uint64_t __gregs[32] = {};  // unsigned long
   union __riscv_mc_fp_state __fpregs;
 };
 
 struct riscv64_ucontext_t {
-  uint64_t uc_flags;  // unsigned long
-  struct riscv64_ucontext_t* uc_link;
+  uint64_t uc_flags = 0;  // unsigned long
+  struct riscv64_ucontext_t* uc_link = nullptr;
   __riscv_stack_t uc_stack;
   riscv64_sigset_t uc_sigmask;
   /* The kernel adds extra padding here to allow sigset_t to grow. */

@@ -80,14 +80,14 @@ class DwarfOp {
   }
 
  private:
-  DwarfMemory* memory_;
-  Memory* regular_memory_;
+  DwarfMemory* memory_ = nullptr;
+  Memory* regular_memory_ = nullptr;
 
-  RegsInfo<AddressType>* regs_info_;
+  RegsInfo<AddressType>* regs_info_ = nullptr;
   bool dex_pc_set_ = false;
   bool is_register_ = false;
   DwarfErrorData last_error_{DWARF_ERROR_NONE, 0};
-  uint8_t cur_op_;
+  uint8_t cur_op_ = 0;
   std::vector<AddressType> operands_;
   std::deque<AddressType> stack_;
 

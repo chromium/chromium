@@ -52,7 +52,7 @@ class MemoryRanges : public Memory {
   MemoryRanges() = default;
   virtual ~MemoryRanges() = default;
 
-  bool Insert(MemoryRange* memory);
+  [[nodiscard]] bool Insert(std::unique_ptr<MemoryRange> memory);
 
   size_t Read(uint64_t addr, void* dst, size_t size) override;
 

@@ -1,30 +1,32 @@
-Remove static initializers from DexFile
+Remove static initializers from DexFile and Elf
 
-Make DexFile's static cache and its lock function-local statics that
-are never destroyed. Chromium's android-binary-size check fails on new
-static initializers, which blocked rolls (crbug.com/375463618).
+Make DexFile's static cache and its lock, and Elf's static cache,
+function-local statics that are never destroyed, and mark
+Elf::cache_lock_ constinit. Chromium's android-binary-size check fails on
+new static initializers, which blocked rolls (crbug.com/375463618), and
+std::unordered_map's default constructor is not constexpr (emitting a
+dynamic initializer at -O0).
 
 Chromium commits 6c22811 and d1e3895 in libunwindstack.git. The
 dex_file_loader and mem_map part of the same change is
 art/patches/0016.
 
-diff --git a/src/libunwindstack/DexFile.cpp b/src/libunwindstack/DexFile.cpp
-index 0bb069f..c187315 100644
 --- a/src/libunwindstack/DexFile.cpp
 +++ b/src/libunwindstack/DexFile.cpp
-@@ -34,9 +34,6 @@
-
+@@ -34,10 +34,6 @@
+ 
  namespace unwindstack {
-
--std::map<DexFile::MappedFileKey, std::weak_ptr<DexFile::DexFileApi>> DexFile::g_mapped_dex_files;
--std::mutex DexFile::g_lock;
+ 
+-[[clang::no_destroy]] std::map<DexFile::MappedFileKey, std::weak_ptr<DexFile::DexFileApi>>
+-    DexFile::g_mapped_dex_files;
+-[[clang::no_destroy]] std::mutex DexFile::g_lock;
 -
  static bool CheckDexSupport() {
    if (std::string err_msg; !art_api::dex::TryLoadLibdexfile(&err_msg)) {
      Log::Error("Failed to initialize DEX file support: %s", err_msg.c_str());
-@@ -46,6 +43,9 @@ static bool CheckDexSupport() {
+@@ -47,6 +43,9 @@
  }
-
+ 
  std::shared_ptr<DexFile> DexFile::CreateFromDisk(uint64_t addr, uint64_t size, MapInfo* map) {
 +  static auto& mapped_dex_files = *new std::map<MappedFileKey, std::weak_ptr<DexFileApi>>;
 +  static auto& lock = *new std::mutex;  // Guards the static cache above.
@@ -32,9 +34,9 @@ index 0bb069f..c187315 100644
    if (map == nullptr || map->name().empty()) {
      return nullptr;  // MapInfo not backed by file.
    }
-@@ -58,9 +58,9 @@ std::shared_ptr<DexFile> DexFile::CreateFromDisk(uint64_t addr, uint64_t size, M
+@@ -59,9 +58,9 @@
    uint64_t offset_in_file = (addr - map->start()) + map->offset();
-
+ 
    // Fast-path: Check if the dex file was already mapped from disk.
 -  std::lock_guard<std::mutex> guard(g_lock);
 +  std::lock_guard<std::mutex> guard(lock);
@@ -44,16 +46,86 @@ index 0bb069f..c187315 100644
    std::shared_ptr<DexFileApi> dex_api = cache_entry.lock();
    if (dex_api != nullptr) {
      return std::shared_ptr<DexFile>(new DexFile(addr, size, std::move(dex_api)));
-diff --git a/src/libunwindstack/DexFile.h b/src/libunwindstack/DexFile.h
-index c4235db..25a9883 100644
 --- a/src/libunwindstack/DexFile.h
 +++ b/src/libunwindstack/DexFile.h
-@@ -74,8 +74,6 @@ class DexFile {
+@@ -60,8 +60,7 @@
+     std::mutex lock_;                 // The C API is not thread-safe so we need to lock it.
+   };
+ 
+-  static std::shared_ptr<DexFile> CreateFromDisk(uint64_t addr, uint64_t size, MapInfo* map)
+-      EXCLUDES(g_lock);
++  static std::shared_ptr<DexFile> CreateFromDisk(uint64_t addr, uint64_t size, MapInfo* map);
+ 
+   DexFile(uint64_t base_addr, uint64_t file_size, std::shared_ptr<DexFileApi>&& dex_api)
+       : base_addr_(base_addr), file_size_(file_size), dex_api_(std::move(dex_api)) {}
+@@ -77,8 +76,6 @@
    // Therefore, we maintain cache to avoid loading the same file (sub-range) many times.
    // The cache is weak: It will not keep DexFiles alive (the weak_ptr will become null).
    using MappedFileKey = std::tuple<std::string, uint64_t, uint64_t>;  // (path, offset, size).
--  static std::map<MappedFileKey, std::weak_ptr<DexFileApi>> g_mapped_dex_files;
+-  static std::map<MappedFileKey, std::weak_ptr<DexFileApi>> g_mapped_dex_files GUARDED_BY(g_lock);
 -  static std::mutex g_lock;  // Guards the static cache above.
  };
-
+ 
  }  // namespace unwindstack
+--- a/src/libunwindstack/Elf.cpp
++++ b/src/libunwindstack/Elf.cpp
+@@ -37,9 +37,17 @@
+ namespace unwindstack {
+ 
+ bool Elf::cache_enabled_;
+-[[clang::no_destroy]] std::unordered_map<
+-    SharedString, std::unordered_map<uint64_t, std::shared_ptr<Elf>>> Elf::cache_;
+-[[clang::no_destroy]] std::mutex Elf::cache_lock_;
++[[clang::no_destroy]] constinit std::mutex Elf::cache_lock_;
++
++namespace {
++
++auto& GetElfCache() {
++  static auto& cache = *new std::unordered_map<
++      SharedString, std::unordered_map<uint64_t, std::shared_ptr<Elf>>>;
++  return cache;
++}
++
++}  // namespace
+ 
+ bool Elf::Init() {
+   load_bias_ = 0;
+@@ -348,7 +356,7 @@
+     cache_enabled_ = true;
+   } else if (cache_enabled_ && !enable) {
+     cache_enabled_ = false;
+-    cache_.clear();
++    GetElfCache().clear();
+   }
+ }
+ 
+@@ -356,15 +364,16 @@
+   if (info.name().empty() || info.elf() == nullptr || !info.elf()->valid()) {
+     return;
+   }
+-  cache_[info.name()].emplace(info.elf_start_offset(), info.elf());
++  GetElfCache()[info.name()].emplace(info.elf_start_offset(), info.elf());
+ }
+ 
+ bool Elf::CacheGet(MapInfo& info) {
+   if (info.name().empty()) {
+     return false;
+   }
+-  auto name_entry = cache_.find(info.name());
+-  if (name_entry == cache_.end()) {
++  auto& cache = GetElfCache();
++  auto name_entry = cache.find(info.name());
++  if (name_entry == cache.end()) {
+     return false;
+   }
+   // First look to see if there is a zero offset entry, this indicates
+--- a/src/libunwindstack/include/unwindstack/Elf.h
++++ b/src/libunwindstack/include/unwindstack/Elf.h
+@@ -145,7 +145,5 @@
+   std::unique_ptr<ElfInterface> gnu_debugdata_interface_;
+ 
+   static bool cache_enabled_ GUARDED_BY(cache_lock_);
+-  static std::unordered_map<SharedString, std::unordered_map<uint64_t, std::shared_ptr<Elf>>> cache_
+-      GUARDED_BY(cache_lock_);
+   static std::mutex cache_lock_;
+ };

@@ -35,16 +35,16 @@
 namespace unwindstack {
 
 struct arm64_user_regs {
-  uint64_t regs[ARM64_REG_PSTATE + 1];
+  uint64_t regs[ARM64_REG_PSTATE + 1] = {};
 };
 
 struct arm64_user_sve_header {
-  uint32_t size;
-  uint32_t max_size;
-  uint16_t vl;
-  uint16_t max_vl;
-  uint16_t flags;
-  uint16_t reserved;
+  uint32_t size = 0;
+  uint32_t max_size = 0;
+  uint16_t vl = 0;
+  uint16_t max_vl = 0;
+  uint16_t flags = 0;
+  uint16_t reserved = 0;
 };
 
 }  // namespace unwindstack

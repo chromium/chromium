@@ -34,7 +34,7 @@ class RegsX86_64 : public RegsImpl<uint64_t> {
   RegsX86_64();
   virtual ~RegsX86_64() = default;
 
-  ArchEnum Arch() override final;
+  ArchEnum Arch() const override final;
 
   bool SetPcFromReturnAddress(Memory* process_memory) override;
 
@@ -42,15 +42,15 @@ class RegsX86_64 : public RegsImpl<uint64_t> {
 
   void SetFromUcontext(x86_64_ucontext_t* ucontext);
 
-  void IterateRegisters(std::function<void(const char*, uint64_t)>) override final;
+  void IterateRegisters(std::function<void(const char*, uint64_t)>) const override final;
 
-  uint64_t pc() override;
-  uint64_t sp() override;
+  uint64_t pc() const override;
+  uint64_t sp() const override;
 
   void set_pc(uint64_t pc) override;
   void set_sp(uint64_t sp) override;
 
-  Regs* Clone() override final;
+  Regs* Clone() const override final;
 
   static Regs* Read(const void* data);
 

@@ -35,42 +35,42 @@
 namespace unwindstack {
 
 struct x86_64_stack_t {
-  uint64_t ss_sp;    // void __user*
-  int32_t ss_flags;  // int
-  int32_t pad;
-  uint64_t ss_size;  // size_t
+  uint64_t ss_sp = 0;    // void __user*
+  int32_t ss_flags = 0;  // int
+  int32_t pad = 0;
+  uint64_t ss_size = 0;  // size_t
 };
 
 struct x86_64_mcontext_t {
-  uint64_t r8;
-  uint64_t r9;
-  uint64_t r10;
-  uint64_t r11;
-  uint64_t r12;
-  uint64_t r13;
-  uint64_t r14;
-  uint64_t r15;
-  uint64_t rdi;
-  uint64_t rsi;
-  uint64_t rbp;
-  uint64_t rbx;
-  uint64_t rdx;
-  uint64_t rax;
-  uint64_t rcx;
-  uint64_t rsp;
-  uint64_t rip;
-  uint64_t efl;
-  uint64_t csgsfs;
-  uint64_t err;
-  uint64_t trapno;
-  uint64_t oldmask;
-  uint64_t cr2;
+  uint64_t r8 = 0;
+  uint64_t r9 = 0;
+  uint64_t r10 = 0;
+  uint64_t r11 = 0;
+  uint64_t r12 = 0;
+  uint64_t r13 = 0;
+  uint64_t r14 = 0;
+  uint64_t r15 = 0;
+  uint64_t rdi = 0;
+  uint64_t rsi = 0;
+  uint64_t rbp = 0;
+  uint64_t rbx = 0;
+  uint64_t rdx = 0;
+  uint64_t rax = 0;
+  uint64_t rcx = 0;
+  uint64_t rsp = 0;
+  uint64_t rip = 0;
+  uint64_t efl = 0;
+  uint64_t csgsfs = 0;
+  uint64_t err = 0;
+  uint64_t trapno = 0;
+  uint64_t oldmask = 0;
+  uint64_t cr2 = 0;
   // Only care about the registers, skip everything else.
 };
 
 struct x86_64_ucontext_t {
-  uint64_t uc_flags;  // unsigned long
-  uint64_t uc_link;   // struct ucontext*
+  uint64_t uc_flags = 0;  // unsigned long
+  uint64_t uc_link = 0;   // struct ucontext*
   x86_64_stack_t uc_stack;
   x86_64_mcontext_t uc_mcontext;
   // Nothing else is used, so don't define it.

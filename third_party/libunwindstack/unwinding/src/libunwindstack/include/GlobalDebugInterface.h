@@ -28,15 +28,21 @@ namespace unwindstack {
 template <typename Symfile>
 class GlobalDebugInterface {
  public:
-  virtual ~GlobalDebugInterface() {}
+  GlobalDebugInterface() = default;
+  virtual ~GlobalDebugInterface() = default;
+
+  GlobalDebugInterface(const GlobalDebugInterface&) = delete;
+  GlobalDebugInterface& operator=(const GlobalDebugInterface&) = delete;
+  GlobalDebugInterface(GlobalDebugInterface&&) = delete;
+  GlobalDebugInterface& operator=(GlobalDebugInterface&&) = delete;
 
   virtual bool GetFunctionName(Maps* maps, uint64_t pc, SharedString* name, uint64_t* offset) = 0;
 
-  virtual Symfile* Find(Maps* maps, uint64_t pc) = 0;
+  [[nodiscard]] virtual Symfile* Find(Maps* maps, uint64_t pc) [[clang::lifetimebound]] = 0;
 
  protected:
-  bool Load(Maps* maps, std::shared_ptr<Memory>& memory, uint64_t addr, uint64_t size,
-            /*out*/ std::shared_ptr<Symfile>& dex);
+  [[nodiscard]] bool Load(Maps* maps, std::shared_ptr<Memory>& memory, uint64_t addr, uint64_t size,
+                          /*out*/ std::shared_ptr<Symfile>& dex);
 };
 
 }  // namespace unwindstack

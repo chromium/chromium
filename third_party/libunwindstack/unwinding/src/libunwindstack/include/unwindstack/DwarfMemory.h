@@ -47,7 +47,7 @@ class DwarfMemory {
   template <typename AddressType>
   bool ReadEncodedValue(uint8_t encoding, uint64_t* value);
 
-  uint64_t cur_offset() { return cur_offset_; }
+  uint64_t cur_offset() const { return cur_offset_; }
   void set_cur_offset(uint64_t cur_offset) { cur_offset_ = cur_offset; }
 
   void set_pc_offset(int64_t offset) { pc_offset_ = offset; }

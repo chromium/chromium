@@ -425,10 +425,10 @@ bool DwarfSectionImpl<AddressType>::EvalExpression(const DwarfLocation& loc, Mem
 
 template <typename AddressType>
 struct EvalInfo {
-  const DwarfLocations* loc_regs;
-  const DwarfCie* cie;
-  Memory* regular_memory;
-  AddressType cfa;
+  const DwarfLocations* loc_regs = nullptr;
+  const DwarfCie* cie = nullptr;
+  Memory* regular_memory = nullptr;
+  AddressType cfa{};
   bool return_address_undefined = false;
   RegsInfo<AddressType> regs_info;
 };
@@ -440,7 +440,8 @@ bool DwarfSectionImpl<AddressType>::EvalRegister(const DwarfLocation* loc, uint3
   Memory* regular_memory = eval_info->regular_memory;
   switch (loc->type) {
     case DWARF_LOCATION_OFFSET:
-      if (!regular_memory->ReadFully(eval_info->cfa + loc->values[0], reg_ptr, sizeof(AddressType))) {
+      if (!regular_memory->ReadFully(eval_info->cfa + loc->values[0], reg_ptr,
+                                     sizeof(AddressType))) {
         last_error_.code = DWARF_ERROR_MEMORY_INVALID;
         last_error_.address = eval_info->cfa + loc->values[0];
         return false;
@@ -774,7 +775,9 @@ const DwarfFde* DwarfSectionImpl<AddressType>::GetFdeFromPc(uint64_t pc) {
 template <typename AddressType>
 void DwarfSectionImpl<AddressType>::BuildFdeIndex() {
   struct FdeInfo {
-    uint64_t pc_start, pc_end, fde_offset;
+    uint64_t pc_start = 0;
+    uint64_t pc_end = 0;
+    uint64_t fde_offset = 0;
   };
   std::vector<FdeInfo> fdes;
   for (uint64_t offset = entries_offset_; offset < entries_end_;) {

@@ -40,15 +40,15 @@ RegsArm64::RegsArm64()
     : RegsImpl<uint64_t>(ARM64_REG_LAST, ARM64_ALL_REG_LAST,
                          Location(LOCATION_REGISTER, ARM64_REG_LR)) {}
 
-ArchEnum RegsArm64::Arch() {
+ArchEnum RegsArm64::Arch() const {
   return ARCH_ARM64;
 }
 
-uint64_t RegsArm64::pc() {
+uint64_t RegsArm64::pc() const {
   return regs_[ARM64_REG_PC];
 }
 
-uint64_t RegsArm64::sp() {
+uint64_t RegsArm64::sp() const {
   return regs_[ARM64_REG_SP];
 }
 
@@ -79,6 +79,10 @@ void RegsArm64::set_sp(uint64_t sp) {
   regs_[ARM64_REG_SP] = sp;
 }
 
+void RegsArm64::set_vg(uint64_t vg) {
+  regs_[ARM64_REG_VG] = vg;
+}
+
 void RegsArm64::fallback_pc() {
   // As a last resort, try stripping the PC of the pointer
   // authentication code.
@@ -95,7 +99,7 @@ bool RegsArm64::SetPcFromReturnAddress(Memory*) {
   return true;
 }
 
-void RegsArm64::IterateRegisters(std::function<void(const char*, uint64_t)> fn) {
+void RegsArm64::IterateRegisters(std::function<void(const char*, uint64_t)> fn) const {
   fn("x0", regs_[ARM64_REG_R0]);
   fn("x1", regs_[ARM64_REG_R1]);
   fn("x2", regs_[ARM64_REG_R2]);
@@ -287,14 +291,14 @@ bool RegsArm64::SetPseudoRegister(uint16_t id, uint64_t value) {
   return true;
 }
 
-bool RegsArm64::GetPseudoRegister(uint16_t id, uint64_t* value) {
+bool RegsArm64::GetPseudoRegister(uint16_t id, uint64_t* value) const {
   if (id >= ARM64_PREG_LAST) return false;
 
   *value = pseudo_regs_[id];
   return true;
 }
 
-bool RegsArm64::IsRASigned() {
+bool RegsArm64::IsRASigned() const {
   return pseudo_regs_[ARM64_PREG_RA_SIGN_STATE] != 0;
 }
 
@@ -302,11 +306,11 @@ void RegsArm64::SetPACMask(uint64_t mask) {
   pac_mask_ = mask;
 }
 
-Regs* RegsArm64::Clone() {
+Regs* RegsArm64::Clone() const {
   return new RegsArm64(*this);
 }
 
-uint16_t RegsArm64::Convert(uint16_t reg) {
+uint16_t RegsArm64::Convert(uint16_t reg) const {
   if (reg == kDwarfVGReg) return ARM64_REG_VG;
   if (reg >= ARM64_REG_LAST) return ARM64_ALL_REG_LAST;
   return reg;

@@ -107,7 +107,7 @@ crowbar_workflow(
             "patches/0016-remove-static-initializers.patch",
             "patches/0017-add-type-cast.patch",
             "patches/0018-handle-process-vm-readv-availability.patch",
-            "patches/0019-add-missing-include-in-regsinfo-header.patch",
+            "patches/0024-remove-public-header-thread-annotations.patch",
         ]),
     ],
 )

@@ -22,6 +22,7 @@
 
 #include <functional>
 #include <memory>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
@@ -69,14 +70,14 @@ class Maps {
   void Sort();
 
   typedef std::vector<std::shared_ptr<MapInfo>>::iterator iterator;
-  iterator begin() { return maps_.begin(); }
-  iterator end() { return maps_.end(); }
+  iterator begin() [[clang::lifetimebound]] { return maps_.begin(); }
+  iterator end() [[clang::lifetimebound]] { return maps_.end(); }
 
   typedef std::vector<std::shared_ptr<MapInfo>>::const_iterator const_iterator;
-  const_iterator begin() const { return maps_.begin(); }
-  const_iterator end() const { return maps_.end(); }
+  const_iterator begin() const [[clang::lifetimebound]] { return maps_.begin(); }
+  const_iterator end() const [[clang::lifetimebound]] { return maps_.end(); }
 
-  size_t Total() { return maps_.size(); }
+  size_t Total() const { return maps_.size(); }
 
   std::shared_ptr<MapInfo> Get(size_t index) {
     if (index >= maps_.size()) return nullptr;
@@ -84,7 +85,7 @@ class Maps {
   }
 
   void set_use_global_elf_cache(bool check) { use_global_elf_cache_ = check; }
-  bool use_global_elf_cache() { return use_global_elf_cache_; }
+  bool use_global_elf_cache() const { return use_global_elf_cache_; }
 
  protected:
   std::vector<std::shared_ptr<MapInfo>> maps_;
@@ -110,7 +111,7 @@ class LocalMaps : public RemoteMaps {
 
 class LocalUpdatableMaps : public Maps {
  public:
-  LocalUpdatableMaps();
+  LocalUpdatableMaps() = default;
   virtual ~LocalUpdatableMaps() = default;
 
   std::shared_ptr<MapInfo> Find(uint64_t pc) override;
@@ -124,7 +125,9 @@ class LocalUpdatableMaps : public Maps {
   bool Reparse(/*out*/ bool* any_changed = nullptr);
 
  private:
-  pthread_rwlock_t maps_rwlock_;
+  bool ReparseLocked(/*out*/ bool* any_changed = nullptr);
+
+  mutable std::shared_mutex maps_rwlock_;
 };
 
 class BufferMaps : public Maps {

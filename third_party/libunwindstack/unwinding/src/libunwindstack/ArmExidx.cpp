@@ -111,19 +111,19 @@ bool ArmExidx::ExtractEntryData(uint32_t entry_offset) {
   if (data & (1UL << 31)) {
     // Compact model.
     switch ((data >> 24) & 0xf) {
-    case 0:
-      num_table_words = 0;
-      data_.push_back((data >> 16) & 0xff);
-      break;
-    case 1:
-    case 2:
-      num_table_words = (data >> 16) & 0xff;
-      addr += 4;
-      break;
-    default:
-      // Only a personality of 0, 1, 2 is valid.
-      status_ = ARM_STATUS_INVALID_PERSONALITY;
-      return false;
+      case 0:
+        num_table_words = 0;
+        data_.push_back((data >> 16) & 0xff);
+        break;
+      case 1:
+      case 2:
+        num_table_words = (data >> 16) & 0xff;
+        addr += 4;
+        break;
+      default:
+        // Only a personality of 0, 1, 2 is valid.
+        status_ = ARM_STATUS_INVALID_PERSONALITY;
+        return false;
     }
     data_.push_back((data >> 8) & 0xff);
     data_.push_back(data & 0xff);
@@ -538,29 +538,29 @@ inline bool ArmExidx::DecodePrefix_10(uint8_t byte) {
   CHECK((byte >> 6) == 0x2);
 
   switch ((byte >> 4) & 0x3) {
-  case 0:
-    return DecodePrefix_10_00(byte);
-  case 1:
-    return DecodePrefix_10_01(byte);
-  case 2:
-    return DecodePrefix_10_10(byte);
-  default:
-    switch (byte & 0xf) {
     case 0:
-      return DecodePrefix_10_11_0000();
+      return DecodePrefix_10_00(byte);
     case 1:
-      return DecodePrefix_10_11_0001();
+      return DecodePrefix_10_01(byte);
     case 2:
-      return DecodePrefix_10_11_0010();
-    case 3:
-      return DecodePrefix_10_11_0011();
+      return DecodePrefix_10_10(byte);
     default:
-      if (byte & 0x8) {
-        return DecodePrefix_10_11_1nnn(byte);
-      } else {
-        return DecodePrefix_10_11_01nn();
+      switch (byte & 0xf) {
+        case 0:
+          return DecodePrefix_10_11_0000();
+        case 1:
+          return DecodePrefix_10_11_0001();
+        case 2:
+          return DecodePrefix_10_11_0010();
+        case 3:
+          return DecodePrefix_10_11_0011();
+        default:
+          if (byte & 0x8) {
+            return DecodePrefix_10_11_1nnn(byte);
+          } else {
+            return DecodePrefix_10_11_01nn();
+          }
       }
-    }
   }
 }
 
@@ -756,19 +756,19 @@ inline bool ArmExidx::DecodePrefix_11(uint8_t byte) {
   CHECK((byte >> 6) == 0x3);
 
   switch ((byte >> 3) & 0x7) {
-  case 0:
-    return DecodePrefix_11_000(byte);
-  case 1:
-    return DecodePrefix_11_001(byte);
-  case 2:
-    return DecodePrefix_11_010(byte);
-  default:
-    // 11xxxyyy: Spare (xxx != 000, 001, 010)
-    if (log_type_ != ARM_LOG_NONE) {
-      Log::Info(log_indent_, "Spare");
-    }
-    status_ = ARM_STATUS_SPARE;
-    return false;
+    case 0:
+      return DecodePrefix_11_000(byte);
+    case 1:
+      return DecodePrefix_11_001(byte);
+    case 2:
+      return DecodePrefix_11_010(byte);
+    default:
+      // 11xxxyyy: Spare (xxx != 000, 001, 010)
+      if (log_type_ != ARM_LOG_NONE) {
+        Log::Info(log_indent_, "Spare");
+      }
+      status_ = ARM_STATUS_SPARE;
+      return false;
   }
 }
 
@@ -780,51 +780,52 @@ bool ArmExidx::Decode() {
   }
 
   switch (byte >> 6) {
-  case 0:
-    // 00xxxxxx: vsp = vsp + (xxxxxxx << 2) + 4
-    if (log_type_ != ARM_LOG_NONE) {
-      int32_t cfa_offset = ((byte & 0x3f) << 2) + 4;
-      if (log_type_ == ARM_LOG_FULL) {
-        Log::Info(log_indent_, "vsp = vsp + %d", cfa_offset);
-      } else {
-        log_cfa_offset_ += cfa_offset;
-      }
-      AdjustRegisters(cfa_offset);
+    case 0:
+      // 00xxxxxx: vsp = vsp + (xxxxxxx << 2) + 4
+      if (log_type_ != ARM_LOG_NONE) {
+        int32_t cfa_offset = ((byte & 0x3f) << 2) + 4;
+        if (log_type_ == ARM_LOG_FULL) {
+          Log::Info(log_indent_, "vsp = vsp + %d", cfa_offset);
+        } else {
+          log_cfa_offset_ += cfa_offset;
+        }
+        AdjustRegisters(cfa_offset);
 
-      if (log_skip_execution_) {
-        break;
+        if (log_skip_execution_) {
+          break;
+        }
       }
-    }
-    cfa_ += ((byte & 0x3f) << 2) + 4;
-    break;
-  case 1:
-    // 01xxxxxx: vsp = vsp - (xxxxxxx << 2) + 4
-    if (log_type_ != ARM_LOG_NONE) {
-      uint32_t cfa_offset = ((byte & 0x3f) << 2) + 4;
-      if (log_type_ == ARM_LOG_FULL) {
-        Log::Info(log_indent_, "vsp = vsp - %d", cfa_offset);
-      } else {
-        log_cfa_offset_ -= cfa_offset;
-      }
-      AdjustRegisters(-cfa_offset);
+      cfa_ += ((byte & 0x3f) << 2) + 4;
+      break;
+    case 1:
+      // 01xxxxxx: vsp = vsp - (xxxxxxx << 2) + 4
+      if (log_type_ != ARM_LOG_NONE) {
+        uint32_t cfa_offset = ((byte & 0x3f) << 2) + 4;
+        if (log_type_ == ARM_LOG_FULL) {
+          Log::Info(log_indent_, "vsp = vsp - %d", cfa_offset);
+        } else {
+          log_cfa_offset_ -= cfa_offset;
+        }
+        AdjustRegisters(-cfa_offset);
 
-      if (log_skip_execution_) {
-        break;
+        if (log_skip_execution_) {
+          break;
+        }
       }
-    }
-    cfa_ -= ((byte & 0x3f) << 2) + 4;
-    break;
-  case 2:
-    return DecodePrefix_10(byte);
-  default:
-    return DecodePrefix_11(byte);
+      cfa_ -= ((byte & 0x3f) << 2) + 4;
+      break;
+    case 2:
+      return DecodePrefix_10(byte);
+    default:
+      return DecodePrefix_11(byte);
   }
   return true;
 }
 
 bool ArmExidx::Eval() {
   pc_set_ = false;
-  while (Decode());
+  while (Decode()) {
+  }
   return status_ == ARM_STATUS_FINISH;
 }
 

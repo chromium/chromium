@@ -35,37 +35,37 @@
 namespace unwindstack {
 
 struct x86_stack_t {
-  uint32_t ss_sp;    // void __user*
-  int32_t ss_flags;  // int
-  uint32_t ss_size;  // size_t
+  uint32_t ss_sp = 0;    // void __user*
+  int32_t ss_flags = 0;  // int
+  uint32_t ss_size = 0;  // size_t
 };
 
 struct x86_mcontext_t {
-  uint32_t gs;
-  uint32_t fs;
-  uint32_t es;
-  uint32_t ds;
-  uint32_t edi;
-  uint32_t esi;
-  uint32_t ebp;
-  uint32_t esp;
-  uint32_t ebx;
-  uint32_t edx;
-  uint32_t ecx;
-  uint32_t eax;
-  uint32_t trapno;
-  uint32_t err;
-  uint32_t eip;
-  uint32_t cs;
-  uint32_t efl;
-  uint32_t uesp;
-  uint32_t ss;
+  uint32_t gs = 0;
+  uint32_t fs = 0;
+  uint32_t es = 0;
+  uint32_t ds = 0;
+  uint32_t edi = 0;
+  uint32_t esi = 0;
+  uint32_t ebp = 0;
+  uint32_t esp = 0;
+  uint32_t ebx = 0;
+  uint32_t edx = 0;
+  uint32_t ecx = 0;
+  uint32_t eax = 0;
+  uint32_t trapno = 0;
+  uint32_t err = 0;
+  uint32_t eip = 0;
+  uint32_t cs = 0;
+  uint32_t efl = 0;
+  uint32_t uesp = 0;
+  uint32_t ss = 0;
   // Only care about the registers, skip everything else.
 };
 
 struct x86_ucontext_t {
-  uint32_t uc_flags;  // unsigned long
-  uint32_t uc_link;   // struct ucontext*
+  uint32_t uc_flags = 0;  // unsigned long
+  uint32_t uc_link = 0;   // struct ucontext*
   x86_stack_t uc_stack;
   x86_mcontext_t uc_mcontext;
   // Nothing else is used, so don't define it.

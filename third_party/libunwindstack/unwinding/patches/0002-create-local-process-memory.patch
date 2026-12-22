@@ -6,11 +6,9 @@ base/profiler/native_unwinder_android.cc.
 
 Chromium commit 11659d4 in libunwindstack.git.
 
-diff --git a/src/libunwindstack/Memory.cpp b/src/libunwindstack/Memory.cpp
-index 0594a7a..ff78df7 100644
 --- a/src/libunwindstack/Memory.cpp
 +++ b/src/libunwindstack/Memory.cpp
-@@ -206,6 +206,10 @@ std::shared_ptr<Memory> Memory::CreateProcessMemoryLocalUnsafe() {
+@@ -206,6 +206,10 @@
    return std::shared_ptr<Memory>(new MemoryLocalUnsafe());
  }
  
@@ -21,15 +19,13 @@ index 0594a7a..ff78df7 100644
  std::shared_ptr<Memory> Memory::CreateProcessMemory(pid_t pid) {
    if (pid == getpid()) {
      return std::shared_ptr<Memory>(new MemoryLocal());
-diff --git a/src/libunwindstack/include/unwindstack/Memory.h b/src/libunwindstack/include/unwindstack/Memory.h
-index ec95bb4..4ef8c19 100644
 --- a/src/libunwindstack/include/unwindstack/Memory.h
 +++ b/src/libunwindstack/include/unwindstack/Memory.h
-@@ -32,6 +32,7 @@ class Memory {
-   Memory() = default;
-   virtual ~Memory() = default;
+@@ -37,6 +37,7 @@
+   Memory(Memory&&) = delete;
+   Memory& operator=(Memory&&) = delete;
  
 +  static std::unique_ptr<Memory> CreateLocalProcessMemory();
-   static std::shared_ptr<Memory> CreateProcessMemory(pid_t pid);
-   static std::shared_ptr<Memory> CreateProcessMemoryCached(pid_t pid);
-   static std::shared_ptr<Memory> CreateProcessMemoryThreadCached(pid_t pid);
+   [[nodiscard]] static std::shared_ptr<Memory> CreateProcessMemory(pid_t pid);
+   [[nodiscard]] static std::shared_ptr<Memory> CreateProcessMemoryCached(pid_t pid);
+   [[nodiscard]] static std::shared_ptr<Memory> CreateProcessMemoryThreadCached(pid_t pid);

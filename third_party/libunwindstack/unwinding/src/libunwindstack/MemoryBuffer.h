@@ -34,9 +34,9 @@ class MemoryBuffer : public Memory {
 
   size_t Read(uint64_t addr, void* dst, size_t size) override;
 
-  uint8_t* GetPtr(size_t offset) override;
+  uint8_t* GetPtr(size_t offset) [[clang::lifetimebound]] override;
 
-  uint8_t* Data() { return raw_.data(); }
+  uint8_t* Data() [[clang::lifetimebound]] { return raw_.data(); }
   uint64_t Size() { return raw_.size(); }
 
  private:
