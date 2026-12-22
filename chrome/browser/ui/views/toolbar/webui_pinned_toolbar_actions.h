@@ -19,6 +19,10 @@
 class PinnedActionToolbarButtonMenuModel;
 class WebUIToolbarControlDelegate;
 
+namespace ui {
+class MenuModel;
+}  // namespace ui
+
 namespace views {
 class MenuRunner;
 }
@@ -128,6 +132,7 @@ class WebUIPinnedToolbarActions : public PinnedToolbarActions,
   // Allow this class to observe actions for currently displaying buttons.
   std::vector<base::CallbackListSubscription> action_subscriptions_;
   std::unique_ptr<PinnedActionToolbarButtonMenuModel> menu_model_;
+  std::unique_ptr<ui::MenuModel> ephemeral_menu_model_;
   std::unique_ptr<views::MenuRunner> menu_runner_;
   // The action ID associated with the most recently opened context menu.
   // Note: This is unset initially, and is not cleared when the menu closes.

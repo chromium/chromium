@@ -54,6 +54,12 @@ class ContextualTasksPinnedActionToolbarButton
       actions::ActionId action_id,
       base::WeakPtr<PinnedToolbarActionsContainer> container);
 
+  // Wraps `menu_model` to record Contextual Tasks ephemeral button context menu
+  // metrics while forwarding all operations to `menu_model`. `menu_model` must
+  // outlive the returned `ui::MenuModel`.
+  static std::unique_ptr<ui::MenuModel> CreateEphemeralMenuModel(
+      ui::MenuModel& menu_model);
+
   // PinnedActionToolbarButton:
   std::unique_ptr<views::ActionViewInterface> GetActionViewInterface() override;
 

@@ -179,6 +179,13 @@ ContextualTasksPinnedActionToolbarButton::Create(
       browser, action_id, std::move(container));
 }
 
+// static
+std::unique_ptr<ui::MenuModel>
+ContextualTasksPinnedActionToolbarButton::CreateEphemeralMenuModel(
+    ui::MenuModel& menu_model) {
+  return std::make_unique<EphemeralButtonMenuModel>(menu_model);
+}
+
 std::unique_ptr<views::ActionViewInterface>
 ContextualTasksPinnedActionToolbarButton::GetActionViewInterface() {
   return std::make_unique<EphemeralButtonActionViewInterface>(this);
