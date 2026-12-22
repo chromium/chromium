@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLaunche
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
@@ -68,6 +69,7 @@ public class SigninButtonCoordinator extends ToolbarChildButton implements UrlFo
             BottomSheetController bottomSheetController,
             ModalDialogManager modalDialogManager,
             SnackbarManager snackbarManager,
+            CustomTabLauncher customTabLauncher,
             ThemeColorProvider themeColorProvider,
             IncognitoStateProvider incognitoStateProvider) {
         super(context, themeColorProvider, incognitoStateProvider);
@@ -88,6 +90,7 @@ public class SigninButtonCoordinator extends ToolbarChildButton implements UrlFo
                         bottomSheetController,
                         modalDialogManager,
                         snackbarManager,
+                        customTabLauncher,
                         themeColorProvider,
                         onSigninTapped);
 

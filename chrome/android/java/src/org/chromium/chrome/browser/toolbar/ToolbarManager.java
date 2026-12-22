@@ -84,6 +84,7 @@ import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopContro
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelperManager;
+import org.chromium.chrome.browser.customtabs.CustomTabLauncherImpl;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.download.DownloadFeatures;
@@ -2257,7 +2258,8 @@ public class ToolbarManager
                         mDownloadButtonStateSupplier,
                         this::onDownloadButtonClicked,
                         suppressTabStripAtStart,
-                        mResourceProvider);
+                        mResourceProvider,
+                        new CustomTabLauncherImpl());
 
         mHomepageStateListener =
                 () -> {

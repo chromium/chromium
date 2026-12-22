@@ -89,6 +89,7 @@ import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
@@ -137,6 +138,7 @@ public class TopToolbarCoordinatorUnitTest {
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private SnackbarManager mSnackbarManager;
+    @Mock private CustomTabLauncher mCustomTabLauncher;
     @Mock private Runnable mOnSigninTapped;
     @Mock private Profile mProfile;
     @Mock private Profile mOtrProfile;
@@ -253,7 +255,8 @@ public class TopToolbarCoordinatorUnitTest {
                         mDownloadButtonStateSupplier,
                         mOnDownloadButtonClicked,
                         /* suppressTabStripAtStart= */ false,
-                        mOmniboxResourceProvider);
+                        mOmniboxResourceProvider,
+                        mCustomTabLauncher);
     }
 
     private boolean isGlicActionChipVisible() {
@@ -741,7 +744,8 @@ public class TopToolbarCoordinatorUnitTest {
                 mDownloadButtonStateSupplier,
                 mOnDownloadButtonClicked,
                 /* suppressTabStripAtStart= */ false,
-                mOmniboxResourceProvider);
+                mOmniboxResourceProvider,
+                mCustomTabLauncher);
         assertEquals(mOnLongClickListener, Shadows.shadowOf(toolbarPhone).getOnLongClickListener());
     }
 

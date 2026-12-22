@@ -54,6 +54,7 @@ import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
@@ -96,6 +97,7 @@ final class SigninButtonMediator
     private final BottomSheetController mBottomSheetController;
     private final ModalDialogManager mModalDialogManager;
     private final SnackbarManager mSnackbarManager;
+    private final CustomTabLauncher mCustomTabLauncher;
     private final ThemeColorProvider mThemeColorProvider;
     private final SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
     private final Runnable mOnSigninTapped;
@@ -136,6 +138,7 @@ final class SigninButtonMediator
      *     sheet.
      * @param modalDialogManager The {@link ModalDialogManager} to manage the dialog.
      * @param snackbarManager The {@link SnackbarManager} to show sign-in/sign-out snackbars.
+     * @param customTabLauncher The {@link CustomTabLauncher} to open URLs in a Custom Tab.
      * @param themeColorProvider The {@link ThemeColorProvider} to get toolbar tint changes.
      * @param onSigninTapped Runnable to be called when the sign-in button is tapped.
      */
@@ -150,6 +153,7 @@ final class SigninButtonMediator
             BottomSheetController bottomSheetController,
             ModalDialogManager modalDialogManager,
             SnackbarManager snackbarManager,
+            CustomTabLauncher customTabLauncher,
             ThemeColorProvider themeColorProvider,
             Runnable onSigninTapped) {
         mContext = context;
@@ -161,6 +165,7 @@ final class SigninButtonMediator
         mDeviceLockActivityLauncher = deviceLockActivityLauncher;
         mModalDialogManager = modalDialogManager;
         mSnackbarManager = snackbarManager;
+        mCustomTabLauncher = customTabLauncher;
         mBottomSheetController = bottomSheetController;
         mSigninAndHistorySyncActivityLauncher = signinAndHistorySyncActivityLauncher;
         mThemeColorProvider = themeColorProvider;
@@ -405,6 +410,7 @@ final class SigninButtonMediator
                                 mWindowAndroid,
                                 mSigninCoordinator,
                                 mSigninAndHistorySyncActivityLauncher,
+                                mCustomTabLauncher,
                                 (ListMenuButton) view);
             }
             mAccountMenuCoordinator.toggleVisibility();

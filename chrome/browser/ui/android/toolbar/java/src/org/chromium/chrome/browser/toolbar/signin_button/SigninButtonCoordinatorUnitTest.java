@@ -37,6 +37,7 @@ import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLaunche
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -54,6 +55,7 @@ public class SigninButtonCoordinatorUnitTest {
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private SnackbarManager mSnackbarManager;
+    @Mock private CustomTabLauncher mCustomTabLauncher;
     @Mock private ThemeColorProvider mThemeColorProvider;
     @Mock private IncognitoStateProvider mIncognitoStateProvider;
     @Mock private OmniboxStub mOmniboxStub;
@@ -91,6 +93,7 @@ public class SigninButtonCoordinatorUnitTest {
                         mBottomSheetController,
                         mModalDialogManager,
                         mSnackbarManager,
+                        mCustomTabLauncher,
                         mThemeColorProvider,
                         mIncognitoStateProvider);
         mTabSupplier.set(mTab);
@@ -156,6 +159,7 @@ public class SigninButtonCoordinatorUnitTest {
                         mBottomSheetController,
                         mModalDialogManager,
                         mSnackbarManager,
+                        mCustomTabLauncher,
                         mThemeColorProvider,
                         /* onSigninTapped= */ () -> {});
 

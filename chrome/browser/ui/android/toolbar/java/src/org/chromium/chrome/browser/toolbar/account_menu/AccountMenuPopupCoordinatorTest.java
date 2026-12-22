@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuMediator.Even
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.sync.SyncService;
 import org.chromium.ui.base.WindowAndroid;
@@ -73,6 +74,7 @@ public class AccountMenuPopupCoordinatorTest {
     @Mock private SyncService mSyncService;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninLauncher;
+    @Mock private CustomTabLauncher mCustomTabLauncher;
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsNativeMock;
 
     private Activity mActivity;
@@ -113,6 +115,7 @@ public class AccountMenuPopupCoordinatorTest {
                 mWindowAndroid,
                 mSigninCoordinator,
                 mSigninLauncher,
+                mCustomTabLauncher,
                 mAnchorView);
     }
 

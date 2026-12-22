@@ -69,6 +69,7 @@ import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.AvatarGenerator;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.SigninFeatureMap;
@@ -78,6 +79,7 @@ import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninPromoAction;
+import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.SyncService.SyncStateChangedListener;
 import org.chromium.components.sync.UserActionableError;
@@ -167,6 +169,7 @@ public class AccountMenuMediator
     private final ModelList mModelList;
     private final @Nullable BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     private final SigninAndHistorySyncActivityLauncher mSigninLauncher;
+    private final CustomTabLauncher mCustomTabLauncher;
     private final Runnable mDismissCallback;
     private @Nullable CallbackController mCallbackController = new CallbackController();
     private @Nullable ProfileDataCache mProfileDataCache;
@@ -209,6 +212,7 @@ public class AccountMenuMediator
             ModelList modelList,
             @Nullable BottomSheetSigninAndHistorySyncCoordinator signinCoordinator,
             SigninAndHistorySyncActivityLauncher signinLauncher,
+            CustomTabLauncher customTabLauncher,
             Runnable dismissCallback) {
         mContext = context;
         mProfile = profile;
@@ -216,6 +220,7 @@ public class AccountMenuMediator
         mModelList = modelList;
         mSigninCoordinator = signinCoordinator;
         mSigninLauncher = signinLauncher;
+        mCustomTabLauncher = customTabLauncher;
         mDismissCallback = dismissCallback;
 
         mSigninManager = assumeNonNull(IdentityServicesProvider.get().getSigninManager(mProfile));
@@ -497,7 +502,11 @@ public class AccountMenuMediator
                 GmsUpdateLauncher.launch(mContext);
                 return;
             case UserActionableError.BOOKMARKS_LIMIT_EXCEEDED:
-                // TODO(crbug.com/555648510): Need access to SettingsCustomTabLauncher.
+                SyncSettingsUtils.openBookmarkLimitHelpPage(
+                        activity,
+                        mSyncService,
+                        BookmarksLimitExceededHelpClickedSource.ACCOUNT_MENU,
+                        mCustomTabLauncher);
                 return;
             case UserActionableError.DEVICE_MANAGEMENT_ERROR:
                 SyncSettingsUtils.openDeviceManagementResolution(mContext, mSyncService);

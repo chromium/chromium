@@ -91,6 +91,7 @@ import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefChangeRegistrar;
@@ -259,6 +260,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
      *     whether the click came from a touchscreen.
      * @param suppressTabStripAtStart if {@code true}, suppress tab strip when Chrome starts.
      * @param omniboxResourceProvider The {@link OmniboxResourceProvider} for Omnibox resources.
+     * @param customTabLauncher The {@link CustomTabLauncher} for opening URLs in a Custom Tab.
      */
     public TopToolbarCoordinator(
             ToolbarControlContainer controlContainer,
@@ -311,7 +313,8 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
             NonNullObservableSupplier<DownloadToolbarButtonState> downloadButtonStateSupplier,
             Callback<Boolean> onDownloadButtonClicked,
             boolean suppressTabStripAtStart,
-            OmniboxResourceProvider omniboxResourceProvider) {
+            OmniboxResourceProvider omniboxResourceProvider,
+            CustomTabLauncher customTabLauncher) {
         mSuppressTabStripAtStart = suppressTabStripAtStart;
         mToolbarLayout = toolbarLayout;
         mMenuButtonCoordinator = browsingModeMenuButtonCoordinator;
@@ -343,6 +346,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
                             bottomSheetController,
                             modalDialogManager,
                             snackbarManager,
+                            customTabLauncher,
                             normalThemeColorProvider,
                             incognitoStateProvider);
         }

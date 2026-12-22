@@ -17,6 +17,7 @@ import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuProperties.ItemType;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.ui.base.WindowAndroid;
@@ -43,6 +44,7 @@ class AccountMenuContentsCoordinator {
      *     sign-in flow.
      * @param signinLauncher {@link SigninAndHistorySyncActivityLauncher} for launching Signin
      *     Activity.
+     * @param customTabLauncher {@link CustomTabLauncher} for opening URLs in a Custom Tab.
      * @param dismissCallback Callback invoked when an interaction within the menu should dismiss
      *     it.
      */
@@ -52,6 +54,7 @@ class AccountMenuContentsCoordinator {
             WindowAndroid windowAndroid,
             @Nullable BottomSheetSigninAndHistorySyncCoordinator signinCoordinator,
             SigninAndHistorySyncActivityLauncher signinLauncher,
+            CustomTabLauncher customTabLauncher,
             Runnable dismissCallback) {
         if (profile.isOffTheRecord()) {
             throw new IllegalStateException("Profile should not be off the record");
@@ -118,6 +121,7 @@ class AccountMenuContentsCoordinator {
                         modelList,
                         signinCoordinator,
                         signinLauncher,
+                        customTabLauncher,
                         dismissCallback);
     }
 

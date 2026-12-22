@@ -17,6 +17,7 @@ import org.chromium.chrome.browser.toolbar.MenuBuilderHelper;
 import org.chromium.chrome.browser.toolbar.R;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.listmenu.ListMenuButton;
@@ -46,6 +47,7 @@ public class AccountMenuPopupCoordinator implements AccountMenuCoordinator {
      *     sign-in flow.
      * @param signinLauncher {@link SigninAndHistorySyncActivityLauncher} for launching Signin
      *     Activity.
+     * @param customTabLauncher {@link CustomTabLauncher} for opening URLs in a Custom Tab.
      * @param anchorView The {@link ListMenuButton} to anchor the popup window to.
      */
     public AccountMenuPopupCoordinator(
@@ -54,6 +56,7 @@ public class AccountMenuPopupCoordinator implements AccountMenuCoordinator {
             WindowAndroid windowAndroid,
             @Nullable BottomSheetSigninAndHistorySyncCoordinator signinCoordinator,
             SigninAndHistorySyncActivityLauncher signinLauncher,
+            CustomTabLauncher customTabLauncher,
             ListMenuButton anchorView) {
         mContext = context;
         mAnchorView = anchorView;
@@ -64,6 +67,7 @@ public class AccountMenuPopupCoordinator implements AccountMenuCoordinator {
                         windowAndroid,
                         signinCoordinator,
                         signinLauncher,
+                        customTabLauncher,
                         this::dismiss);
     }
 

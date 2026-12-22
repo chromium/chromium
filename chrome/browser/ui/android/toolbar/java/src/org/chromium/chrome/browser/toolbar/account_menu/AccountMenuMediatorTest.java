@@ -79,6 +79,7 @@ import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNa
 import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityService;
 import org.chromium.chrome.browser.subscription_eligibility.SubscriptionEligibilityServiceFactory;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.sync.SyncSettingsUtils;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
@@ -98,6 +99,7 @@ import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLaunche
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
+import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
@@ -106,6 +108,7 @@ import org.chromium.components.signin.metrics.SigninPromoAction;
 import org.chromium.components.signin.test.util.AccountCapabilitiesBuilder;
 import org.chromium.components.signin.test.util.FakeAccountManagerFacade;
 import org.chromium.components.signin.test.util.TestAccounts;
+import org.chromium.components.sync.BookmarksLimitExceededHelpClickedSource;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.sync.SyncService.SyncStateChangedListener;
 import org.chromium.components.sync.UserActionableError;
@@ -167,6 +170,7 @@ public class AccountMenuMediatorTest {
     @Mock private TrustedVaultClient.Backend mTrustedVaultBackend;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninLauncher;
+    @Mock private CustomTabLauncher mCustomTabLauncher;
     @Mock private SigninMetricsUtils.Natives mSigninMetricsUtilsNativeMock;
     @Mock private ManagedBrowserUtils.Natives mManagedBrowserUtilsNatives;
     @Mock private ProfileManager.Natives mProfileManagerNatives;
@@ -230,6 +234,7 @@ public class AccountMenuMediatorTest {
                         mModelList,
                         mSigninCoordinator,
                         mSigninLauncher,
+                        mCustomTabLauncher,
                         mDismissCallback);
     }
 
@@ -1230,6 +1235,22 @@ public class AccountMenuMediatorTest {
                 startedIntent.getData());
         assertEquals(mContext.getPackageName(), startedIntent.getStringExtra("callerId"));
         assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, startedIntent.getFlags());
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_ERROR_CARD)
+    public void testErrorCardClick_bookmarksLimitExceeded() {
+        signInWithSyncError(UserActionableError.BOOKMARKS_LIMIT_EXCEEDED);
+
+        clickErrorCardButton();
+
+        verify(mDismissCallback).run();
+        verify(mSyncService)
+                .acknowledgeBookmarksLimitExceededError(
+                        BookmarksLimitExceededHelpClickedSource.ACCOUNT_MENU);
+        verify(mCustomTabLauncher)
+                .openUrlInCct(
+                        mActivity, SyncSettingsUtils.BOOKMARKS_LIMIT_EXCEEDED_HELP_CENTER_URL);
     }
 
     @Test
