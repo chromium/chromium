@@ -942,8 +942,8 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.BackgroundRefresh.StartupWait.NeverExecuted" units="ms"
-    expires_after="2027-02-04">
+<histogram name="IOS.BackgroundRefresh.StartupWait.NeverStarted" units="ms"
+    expires_after="2027-06-21">
   <owner>fedegermi@google.com</owner>
   <owner>marq@chromium.org</owner>
   <summary>
@@ -954,7 +954,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.BackgroundRefresh.StartupWait.Timeout" units="ms"
-    expires_after="2027-02-04">
+    expires_after="2027-06-21">
   <owner>fedegermi@google.com</owner>
   <owner>marq@chromium.org</owner>
   <summary>
