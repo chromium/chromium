@@ -58,6 +58,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/display/types/display_constants.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
 
@@ -256,6 +257,13 @@ bool IsNavigateFromNonFormNonContextMenuLink(
          !navigation_handle->WasStartedFromContextMenu();
 }
 
+// Returns true if `web_contents` has not committed a page yet, or shows
+// about:blank.
+bool IsBlankTab(const content::WebContents& web_contents) {
+  const GURL& last_committed_url = web_contents.GetLastCommittedURL();
+  return !last_committed_url.is_valid() || last_committed_url.IsAboutBlank();
+}
+
 // Returns if the the link navigation should be handled, either for web apps or
 // arc apps. If this is a prerender navigation, then returning 'true' here will
 // cancel the prerender in preparation of having the throttle run again when
@@ -290,13 +298,23 @@ bool ShouldThrottleCaptureNavigation(
     if (is_new_frame_capture_for_non_prerendering) {
       return false;
     }
+    // The experiment app only captures navigations in a blank tab, such as an
+    // about:blank tab that the app opens and then navigates, or a blank tab
+    // that submits a form. A target="_self" click or a script navigation in a
+    // tab that shows a page stays in that tab. For a prerender,
+    // `web_contents` is the tab that started the prerender.
+    const bool is_from_blank_tab = IsBlankTab(*web_contents);
+    debug_dict->Set("is_from_blank_tab", is_from_blank_tab);
+    if (!is_from_blank_tab) {
+      return false;
+    }
     // Note: During prerendering, for navigations that would normally be cause
     // by the NavigationCapturingProcess, they go through here still. This is an
     // unfortunate edge case as it's not possible to know if the prerender is
     // for a new frame or an existing one. The responsibility of this throttle
     // is to handle the 'existing frame' cases, and to function all prerenders
-    // for that case must be cancelled. So - this means that ALL prerenders are
-    // then cancelled.
+    // for that case must be cancelled. So - this means that ALL prerenders
+    // started from a blank tab are then cancelled.
     // TODO(https://crbug.com/397964745): Have a better way to allow
     // prerendering to occur and still allow this supplemental capturing.
   }
@@ -548,10 +566,10 @@ ThrottleCheckResult ChromeOsReimplNavigationCapturingThrottle::HandleRequest() {
   // link is clicked, we'll run NavigationThrottles again. If we leave the
   // prerendering alive, the activating navigation won't run throttles.
   // TODO(https://crbug.com/397964745): Have a better way to allow prerendering
-  // here, as this stops prerendering for ALL in-app-scope links, whether or not
-  // they are captured via the NavigationCapturingProcess or not (as prerender
-  // runs without calling browser_navigator.cc, so this throttle is created &
-  // used).
+  // here. Experiment web apps cancel prerenders only from blank tabs (even when
+  // a navigation would go through NavigationCapturingProcess, because prerender
+  // runs without calling browser_navigator.cc and creates this throttle). ARC
+  // apps and the Projector SWA still cancel all in-app-scope prerenders.
   if (is_for_prerender) {
     return content::NavigationThrottle::CANCEL_AND_IGNORE;
   }
@@ -660,8 +678,7 @@ bool ChromeOsReimplNavigationCapturingThrottle::
   content::WebContents* contents = navigation_handle()->GetWebContents();
   CHECK(contents);
 
-  const GURL& last_committed_url = contents->GetLastCommittedURL();
-  return !last_committed_url.is_valid() || last_committed_url.IsAboutBlank() ||
+  return IsBlankTab(*contents) ||
          // Some navigations are via JavaScript `location.href = url;`.
          // This can be used for user clicked buttons as well as redirects.
          // Check whether the action was in the context of a user activation to

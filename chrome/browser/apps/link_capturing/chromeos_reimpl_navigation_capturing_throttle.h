@@ -24,7 +24,8 @@ namespace apps {
 // Specifically, this throttle handles:
 // 1. ARC apps (Android apps on ChromeOS classic).
 // 2. Projector System Web App (and potentially other System Web Apps).
-// 3. ChromeOS Web App Experiments (e.g. Microsoft 365 experiment app).
+// 3. ChromeOS Web App Experiments (e.g. Microsoft 365 experiment app), only
+//    for navigations in blank tabs.
 class ChromeOsReimplNavigationCapturingThrottle
     : public content::NavigationThrottle {
  public:

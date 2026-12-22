@@ -7,6 +7,7 @@
 #include <string>
 
 #include "ash/wm/window_pin_util.h"
+#include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
 #include "base/values.h"
@@ -30,11 +31,14 @@
 #include "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/prerender_host_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_utils.h"
 #include "net/base/net_errors.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
@@ -44,9 +48,9 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/aura/window.h"
 #include "ui/base/base_window.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 static_assert(BUILDFLAG(IS_CHROMEOS), "For ChromeOS only");
 
@@ -71,7 +75,7 @@ class ChromeOsReimplNavigationCapturingThrottleBrowserTest
     web_app::WebAppBrowserTestBase::SetUpOnMainThread();
 
     // Enable `ChromeOsWebAppExperiments` for the installed web app so that
-    // in-tab link clicks to `extended_scope_` are intercepted by
+    // navigations to `extended_scope_` in blank tabs are intercepted by
     // `ChromeOsReimplNavigationCapturingThrottle` and relaunched into a
     // standalone app window via AppService.
     extended_scope_ = embedded_https_test_server().GetURL(kAppHost, "/");
@@ -136,28 +140,16 @@ class ChromeOsReimplNavigationCapturingThrottleBrowserTest
             .ExtractString());
   }
 
-  // Navigates the active browser tab to `source_url`, injects an `<a
-  // target="_self">` pointing to `link_url` with optional `rel` and
-  // `referrer_policy`, simulates a real mouse click on it, waits for the
-  // captured app window to finish loading `TargetUrl()`, and returns the
-  // lowercased `#request-headers` text of the launched app's document.
-  std::string ClickSelfLinkAndGetLaunchedAppHeaders(
-      const GURL& source_url,
-      const GURL& link_url,
-      const std::string& rel,
-      const std::string& referrer_policy = "") {
-    EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), source_url));
-    content::WebContents* source_contents =
-        browser()->GetTabStripModel()->GetActiveWebContents();
-
+  // Adds an `<a target="_self">` to `link_url` that covers the viewport of
+  // `contents`, so that `content::SimulateMouseClick()` clicks it.
+  void AddFullViewportSelfLink(content::WebContents* contents,
+                               const GURL& link_url) {
     const std::string create_link_script = content::JsReplace(
         R"(
           (() => {
             const a = document.createElement('a');
             a.href = $1;
             a.target = '_self';
-            a.rel = $2;
-            a.referrerPolicy = $3;
             a.style.position = 'fixed';
             a.style.top = '0';
             a.style.left = '0';
@@ -167,27 +159,88 @@ class ChromeOsReimplNavigationCapturingThrottleBrowserTest
             document.body.appendChild(a);
           })();
         )",
+        link_url);
+    ASSERT_TRUE(content::ExecJs(contents, create_link_script));
+    content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(contents);
+  }
+
+  // Opens a blank tab by running `open_script` in `source_contents`, waits for
+  // the tab to be added to the tab strip of `browser()`, and returns its
+  // `WebContents`. `ChromeOsReimplNavigationCapturingThrottle` is not created
+  // for a `WebContents` that is not in a tab strip yet. Destroys
+  // `WebContentsAddedObserver` before returning so a later app launch does not
+  // hit `DCHECK(!web_contents_)`. Returns `nullptr` if `open_script` fails.
+  content::WebContents* OpenBlankTab(content::WebContents* source_contents,
+                                     const std::string& open_script) {
+    content::WebContentsAddedObserver blank_tab_observer;
+    if (!content::ExecJs(source_contents, open_script)) {
+      ADD_FAILURE() << "Failed to open blank tab: " << open_script;
+      return nullptr;
+    }
+    content::WebContents* blank_tab = blank_tab_observer.GetWebContents();
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return browser()->GetTabStripModel()->GetIndexOfWebContents(blank_tab) !=
+             TabStripModel::kNoTab;
+    }));
+    return blank_tab;
+  }
+
+  // Navigates the active browser tab to `source_url` and opens a blank tab
+  // named "blank_tab" from it. Then clicks an `<a target="blank_tab">` in
+  // `source_url` that points to `link_url`, with optional `rel` and
+  // `referrer_policy`. Uses synthetic `a.click()` inside `ExecJs()`, which
+  // matches a mouse click for `initiator_origin`, `referrer`,
+  // `referrer_policy`, link transition, and transient activation in Blink. The
+  // initiator and the referrer of the captured navigation come from
+  // `source_url`. Waits for the captured app window to load `TargetUrl()` and
+  // for the blank tab to close, and returns the lowercased `#request-headers`
+  // text of the launched app's document.
+  std::string ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
+      const GURL& source_url,
+      const GURL& link_url,
+      const std::string& rel,
+      const std::string& referrer_policy = "") {
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), source_url));
+    content::WebContents* source_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+
+    // The experiment app only captures navigations in blank tabs.
+    content::WebContents* blank_tab =
+        OpenBlankTab(source_contents, "window.open('', 'blank_tab');");
+    if (!blank_tab) {
+      return {};
+    }
+    content::WebContentsDestroyedWatcher blank_tab_closed_watcher(blank_tab);
+
+    const std::string click_link_script = content::JsReplace(
+        R"(
+          (() => {
+            const a = document.createElement('a');
+            a.href = $1;
+            a.target = 'blank_tab';
+            a.rel = $2;
+            a.referrerPolicy = $3;
+            document.body.appendChild(a);
+            a.click();
+          })();
+        )",
         link_url, rel, referrer_policy);
-    EXPECT_TRUE(content::ExecJs(source_contents, create_link_script));
-    content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(source_contents);
 
     ui_test_utils::BrowserCreatedObserver browser_created_observer;
     content::TestNavigationObserver nav_observer(TargetUrl());
     nav_observer.StartWatchingNewWebContents();
 
-    content::SimulateMouseClick(source_contents,
-                                blink::WebInputEvent::Modifiers::kNoModifiers,
-                                blink::WebMouseEvent::Button::kLeft);
+    EXPECT_TRUE(content::ExecJs(source_contents, click_link_script));
 
     BrowserWindowInterface* app_browser = browser_created_observer.Wait();
     nav_observer.Wait();
+    blank_tab_closed_watcher.Wait();
 
     EXPECT_TRUE(app_browser);
     EXPECT_NE(app_browser, browser());
     EXPECT_TRUE(
         web_app::AppBrowserController::IsForWebApp(app_browser, app_id_));
-    // The source tab was navigated with user activation, so it remains on
-    // `source_url` after the captured navigation is cancelled.
+    EXPECT_EQ(1, browser()->GetTabStripModel()->count());
     EXPECT_EQ(source_contents->GetLastCommittedURL(), source_url);
 
     content::WebContents* app_contents =
@@ -211,7 +264,7 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
                        CrossSiteLinkClickDoesNotSendSameSiteStrictCookie) {
   SetTestCookies();
 
-  const std::string headers = ClickSelfLinkAndGetLaunchedAppHeaders(
+  const std::string headers = ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
       AttackerUrl(), TargetUrl(), /*rel=*/"");
 
   EXPECT_THAT(headers, HasSubstr("sec-fetch-site: cross-site"));
@@ -235,7 +288,7 @@ IN_PROC_BROWSER_TEST_F(
     CrossSiteNoReferrerLinkClickStillPreservesCrossSiteInitiator) {
   SetTestCookies();
 
-  const std::string headers = ClickSelfLinkAndGetLaunchedAppHeaders(
+  const std::string headers = ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
       AttackerUrl(), TargetUrl(), /*rel=*/"noreferrer");
 
   EXPECT_THAT(headers, HasSubstr("sec-fetch-site: cross-site"));
@@ -255,7 +308,7 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
   const GURL redirect_url = embedded_https_test_server().GetURL(
       kAttackerHost, "/server-redirect?" + TargetUrl().spec());
 
-  const std::string headers = ClickSelfLinkAndGetLaunchedAppHeaders(
+  const std::string headers = ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
       AttackerUrl(), redirect_url, /*rel=*/"");
 
   EXPECT_THAT(headers, HasSubstr("sec-fetch-site: cross-site"));
@@ -268,38 +321,41 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
 }
 
 // Regression test for https://crbug.com/569008661: Verify that a cross-site
-// script-initiated navigation without user gesture (`location.href = ...` with
-// `EXECUTE_SCRIPT_NO_USER_GESTURE`), which triggers the dangling-WebContents
-// `ClosePage()` branch in `ChromeOsReimplNavigationCapturingThrottle`,
-// snapshots and preserves the cross-site `initiator_origin` and `referrer`
-// before `ClosePage()` runs, and does not send `SameSite=Strict` cookies.
+// script-initiated navigation of a blank tab without user gesture
+// (`location.href = ...` with `EXECUTE_SCRIPT_NO_USER_GESTURE`), where
+// `IsBlankTab(*contents)` triggers the dangling-WebContents `ClosePage()`
+// branch in `ChromeOsReimplNavigationCapturingThrottle`, snapshots and
+// preserves the cross-site `initiator_origin` and `referrer` before
+// `ClosePage()` runs, and does not send `SameSite=Strict` cookies.
 IN_PROC_BROWSER_TEST_F(
     ChromeOsReimplNavigationCapturingThrottleBrowserTest,
     CrossSiteScriptNavigationWithoutGestureDoesNotSendSameSiteStrictCookie) {
   SetTestCookies();
 
-  // Open the attacker page in a second tab because the no-gesture script
-  // navigation causes `IsEmptyDanglingWebContentsAfterLinkCapture()` to return
-  // true and `ClosePage()` to close the navigating tab.
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), AttackerUrl(),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), AttackerUrl()));
   content::WebContents* attacker_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  ASSERT_EQ(attacker_contents->GetLastCommittedURL(), AttackerUrl());
+
+  // The attacker page opens a blank tab and navigates it by script without user
+  // gesture. The experiment app only captures navigations in blank tabs, and
+  // `IsBlankTab()` causes `ClosePage()` to close the blank tab.
+  content::WebContents* blank_tab = OpenBlankTab(
+      attacker_contents, "window.blankTab = window.open('', 'blank_tab');");
+  ASSERT_TRUE(blank_tab);
+  content::WebContentsDestroyedWatcher blank_tab_closed_watcher(blank_tab);
 
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   content::TestNavigationObserver nav_observer(TargetUrl());
   nav_observer.StartWatchingNewWebContents();
 
   ASSERT_TRUE(content::ExecJs(
-      attacker_contents, content::JsReplace("location.href = $1;", TargetUrl()),
+      attacker_contents,
+      content::JsReplace("blankTab.location.href = $1;", TargetUrl()),
       content::EXECUTE_SCRIPT_NO_USER_GESTURE));
 
   BrowserWindowInterface* app_browser = browser_created_observer.Wait();
   nav_observer.Wait();
+  blank_tab_closed_watcher.Wait();
 
   ASSERT_TRUE(app_browser);
   EXPECT_NE(app_browser, browser());
@@ -334,7 +390,7 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
   // scope (`https://app.site.test/`), so clicking a link to `TargetUrl()` is
   // captured into a new app window.
   const GURL same_site_source_url = SameSiteOutOfScopeUrl();
-  const std::string headers = ClickSelfLinkAndGetLaunchedAppHeaders(
+  const std::string headers = ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
       same_site_source_url, TargetUrl(), /*rel=*/"");
 
   EXPECT_THAT(headers, HasSubstr("sec-fetch-site: same-site"));
@@ -356,7 +412,7 @@ IN_PROC_BROWSER_TEST_F(
     CrossSiteLinkClickWithUnsafeUrlReferrerPolicyPreservesFullReferrer) {
   SetTestCookies();
 
-  const std::string headers = ClickSelfLinkAndGetLaunchedAppHeaders(
+  const std::string headers = ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
       AttackerUrl(), TargetUrl(), /*rel=*/"",
       /*referrer_policy=*/"unsafe-url");
 
@@ -380,7 +436,7 @@ IN_PROC_BROWSER_TEST_F(
   const GURL cross_site_redirect_url = embedded_https_test_server().GetURL(
       kAttackerHost, "/server-redirect?" + TargetUrl().spec());
 
-  const std::string headers = ClickSelfLinkAndGetLaunchedAppHeaders(
+  const std::string headers = ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(
       SameSiteOutOfScopeUrl(), cross_site_redirect_url, /*rel=*/"");
 
   EXPECT_THAT(headers, HasSubstr("sec-fetch-site: cross-site"));
@@ -452,7 +508,10 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
            policy::URLBlocklist::URL_IN_BLOCKLIST;
   }));
 
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), SourceUrl()));
+  // Start from a blank tab, because the experiment app only captures
+  // navigations in blank tabs.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
   ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
   ASSERT_EQ(1, browser()->GetTabStripModel()->count());
 
@@ -485,10 +544,12 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
   }));
 
   // The first hop is not blocked, so only the redirect target hits the
-  // policy and the capture logic.
+  // policy and the capture logic. Start from a blank tab, because the
+  // experiment app only captures navigations in blank tabs.
   const GURL redirect_url = embedded_https_test_server().GetURL(
       kSourceHost, "/server-redirect?" + TargetUrl().spec());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), SourceUrl()));
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
   ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
   ASSERT_EQ(1, browser()->GetTabStripModel()->count());
 
@@ -515,26 +576,14 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
 // once unlocked.
 IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
                        NavigationCapturingSkippedWhileLocked) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), SourceUrl()));
+  // Start from a blank tab, because the experiment app only captures
+  // navigations in blank tabs.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
   content::WebContents* source_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
-  ASSERT_TRUE(content::ExecJs(source_contents, content::JsReplace(
-                                                   R"(
-            (() => {
-              const a = document.createElement('a');
-              a.href = $1;
-              a.target = '_self';
-              a.style.position = 'fixed';
-              a.style.top = '0';
-              a.style.left = '0';
-              a.style.width = '100vw';
-              a.style.height = '100vh';
-              a.textContent = 'click me';
-              document.body.appendChild(a);
-            })();
-          )",
-                                                   TargetUrl())));
-  content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(source_contents);
+  ASSERT_NO_FATAL_FAILURE(
+      AddFullViewportSelfLink(source_contents, TargetUrl()));
 
   aura::Window* locked_window = browser()->GetWindow()->GetNativeWindow();
   ash::PinWindow(locked_window, /*trusted=*/true);
@@ -552,9 +601,90 @@ IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
 
   ash::UnpinWindow(locked_window);
 
-  // Once unlocked, clicking the same link captures into an app window.
-  ClickSelfLinkAndGetLaunchedAppHeaders(SourceUrl(), TargetUrl(), /*rel=*/"");
+  // Once unlocked, a link click into a blank tab captures into an app window.
+  ClickLinkIntoBlankTabAndGetLaunchedAppHeaders(SourceUrl(), TargetUrl(),
+                                                /*rel=*/"");
   EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+}
+
+// Regression test for https://crbug.com/574496901: Verify that the experiment
+// app does not capture a target="_self" link click or a script navigation in a
+// tab that shows a page. The navigation stays in the tab, and the tab is not
+// closed.
+IN_PROC_BROWSER_TEST_F(ChromeOsReimplNavigationCapturingThrottleBrowserTest,
+                       NoLinkCaptureForSelfClickFromCommittedTab) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), SourceUrl()));
+  content::WebContents* source_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_NO_FATAL_FAILURE(
+      AddFullViewportSelfLink(source_contents, TargetUrl()));
+
+  content::TestNavigationObserver click_observer(source_contents);
+  content::SimulateMouseClick(source_contents,
+                              blink::WebInputEvent::Modifiers::kNoModifiers,
+                              blink::WebMouseEvent::Button::kLeft);
+  click_observer.Wait();
+
+  EXPECT_TRUE(click_observer.last_navigation_succeeded());
+  EXPECT_EQ(TargetUrl(), source_contents->GetLastCommittedURL());
+  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+  EXPECT_FALSE(web_app::AppBrowserController::IsForWebApp(browser(), app_id_));
+
+  // Without user activation, the throttle used to launch the app and close
+  // the tab.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), SourceUrl()));
+  content::TestNavigationObserver script_observer(source_contents);
+  ASSERT_TRUE(content::ExecJs(
+      source_contents, content::JsReplace("location.href = $1;", TargetUrl()),
+      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  script_observer.Wait();
+
+  EXPECT_TRUE(script_observer.last_navigation_succeeded());
+  EXPECT_EQ(TargetUrl(), source_contents->GetLastCommittedURL());
+  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+  EXPECT_FALSE(web_app::AppBrowserController::IsForWebApp(browser(), app_id_));
+}
+
+class ChromeOsReimplNavigationCapturingThrottlePrerenderBrowserTest
+    : public ChromeOsReimplNavigationCapturingThrottleBrowserTest {
+ public:
+  ChromeOsReimplNavigationCapturingThrottlePrerenderBrowserTest()
+      : prerender_helper_(base::BindRepeating(
+            &ChromeOsReimplNavigationCapturingThrottlePrerenderBrowserTest::
+                GetActiveWebContents,
+            base::Unretained(this))) {}
+
+ protected:
+  content::WebContents* GetActiveWebContents() {
+    return browser()->GetTabStripModel()->GetActiveWebContents();
+  }
+
+  content::test::PrerenderTestHelper prerender_helper_;
+};
+
+// Regression test for https://crbug.com/574496901: Verify that a same-site
+// prerender into the experiment app scope from a tab that shows a page is not
+// cancelled by `ChromeOsReimplNavigationCapturingThrottle`.
+IN_PROC_BROWSER_TEST_F(
+    ChromeOsReimplNavigationCapturingThrottlePrerenderBrowserTest,
+    PrerenderFromCommittedTabIsNotCancelled) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), SameSiteOutOfScopeUrl()));
+
+  const GURL prerender_url = embedded_https_test_server().GetURL(
+      kAppHost, "/set-header?Supports-Loading-Mode:%20credentialed-prerender");
+  const content::PrerenderHostId host_id =
+      prerender_helper_.AddPrerender(prerender_url);
+  ASSERT_TRUE(host_id);
+
+  // Activation does not run navigation throttles. This checks that the tab
+  // uses the prerendered page and that no app window opens.
+  content::test::PrerenderHostObserver host_observer(*GetActiveWebContents(),
+                                                     host_id);
+  prerender_helper_.NavigatePrimaryPage(prerender_url);
+  EXPECT_TRUE(host_observer.was_activated());
+  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
 }
 
 }  // namespace
