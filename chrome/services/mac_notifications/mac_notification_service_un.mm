@@ -45,7 +45,9 @@
     : NSObject <UNUserNotificationCenterDelegate>
 - (instancetype)initWithActionHandler:
     (base::RepeatingCallback<
-        void(mac_notifications::mojom::NotificationActionInfoPtr)>)handler;
+        void(mac_notifications::mojom::NotificationActionInfoPtr)>)handler
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (bool)recentlyHandledClickAction;
 @end
 

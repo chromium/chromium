@@ -14,7 +14,8 @@
     : NSObject <RenderWidgetHostViewMacDelegate>
 
 - (instancetype)initWithRenderWidgetHostNSViewID:
-    (uint64_t)renderWidgetHostNSViewID;
+    (uint64_t)renderWidgetHostNSViewID NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

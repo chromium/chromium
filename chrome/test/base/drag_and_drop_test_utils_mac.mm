@@ -5,6 +5,7 @@
 #include "chrome/test/base/drag_and_drop_test_utils.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
 #include <memory>
 #include <string>
@@ -44,7 +45,8 @@
 @interface FakeDraggingInfo : NSObject <NSDraggingInfo>
 - (instancetype)initWithPasteboard:(NSPasteboard*)pasteboard
                   locationInWindow:(NSPoint)location
-                 destinationWindow:(NSWindow*)window;
+                 destinationWindow:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation FakeDraggingInfo

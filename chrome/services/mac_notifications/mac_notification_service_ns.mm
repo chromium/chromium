@@ -32,7 +32,9 @@
     : NSObject <NSUserNotificationCenterDelegate>
 - (instancetype)initWithActionHandler:
     (mojo::PendingRemote<
-        mac_notifications::mojom::MacNotificationActionHandler>)handler;
+        mac_notifications::mojom::MacNotificationActionHandler>)handler
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 namespace {

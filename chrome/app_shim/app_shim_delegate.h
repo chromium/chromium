@@ -15,7 +15,9 @@ class AppShimController;
 // IPC messages to Chrome.
 @interface AppShimDelegate
     : NSObject <NSApplicationDelegate, NSUserInterfaceValidations>
-- (instancetype)initWithController:(AppShimController*)controller;
+- (instancetype)initWithController:(AppShimController*)controller
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)enableAccessibilitySupport:
     (chrome::mojom::AppShimScreenReaderSupportMode)mode;
 @end

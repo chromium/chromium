@@ -19,7 +19,7 @@
 @end
 
 @interface FakeUNUserNotificationCenter : NSObject
-- (nullable instancetype)init;
+- (nullable instancetype)init NS_DESIGNATED_INITIALIZER;
 - (void)setDelegate:(id<UNUserNotificationCenterDelegate> _Nullable)delegate;
 - (void)removeAllDeliveredNotifications;
 - (void)setNotificationCategories:

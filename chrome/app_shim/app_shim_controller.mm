@@ -79,7 +79,9 @@
 @interface ProfileMenuTarget : NSObject {
   raw_ptr<AppShimController> _controller;
 }
-- (instancetype)initWithController:(AppShimController*)controller;
+- (instancetype)initWithController:(AppShimController*)controller
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)clearController;
 @end
 
@@ -110,7 +112,9 @@
 @interface ApplicationDockMenuTarget : NSObject {
   raw_ptr<AppShimController> _controller;
 }
-- (instancetype)initWithController:(AppShimController*)controller;
+- (instancetype)initWithController:(AppShimController*)controller
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)clearController;
 @end
 
