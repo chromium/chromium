@@ -230,7 +230,7 @@ public class ThreadedInputConnectionFactory implements ChromiumBaseInputConnecti
             // focused, then keyboard fails to activate. When this happens, keyboard gets initially
             // activated and then dismissed after some time (presumably caused by window dismissal
             // behavior change with AndroidX.) As a workaround, we delay the keyboard activation by
-            // 1 sec. Note that we delay keyboard activation only the following happen:
+            // 1 sec. Note that we delay keyboard activation only when the following happen:
             // 1) Window focus loss.
             // 2) (Optional) view focus loss.
             // 3) View focus gain.

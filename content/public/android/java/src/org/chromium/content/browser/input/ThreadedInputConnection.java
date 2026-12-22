@@ -745,7 +745,7 @@ class ThreadedInputConnection extends BaseInputConnection implements ChromiumBas
      * @see InputConnection#commitCorrection(android.view.inputmethod.CorrectionInfo)
      *     <p>Note: Android spec requires committing the replacement and calling updateSelection(),
      *     we omit the synchronous call here to avoid high input latency. There is no requirement
-     *     for this update to be synchronous. So we reply on Blink’s asynchronous calls. This also
+     *     for this update to be synchronous. So we rely on Blink's asynchronous calls. This also
      *     accommodates Gboard, which treats commitCorrection as a signal rather than following the
      *     official spec to replace text.
      */

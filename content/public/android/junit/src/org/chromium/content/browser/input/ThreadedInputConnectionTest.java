@@ -335,7 +335,7 @@ public class ThreadedInputConnectionTest {
         mConnection.updateStateOnUiThread("ello", 0, 0, -1, -1, true, false);
         RobolectricUtil.runAllBackgroundAndUi();
 
-        // Assert: No more update extracted text updates sent to ImeAdapter.
+        // Assert: No more extracted text updates sent to ImeAdapter.
         mInOrder.verify(mImeAdapter, never())
                 .updateExtractedText(anyInt(), any(ExtractedText.class));
         mInOrder.verify(mImeAdapter).updateSelection(0, 0, -1, -1);
@@ -370,8 +370,8 @@ public class ThreadedInputConnectionTest {
         mInOrder.verify(mImeAdapter).updateExtractedText(anyInt(), any(ExtractedText.class));
         mInOrder.verify(mImeAdapter).updateSelection(1, 1, 3, 4);
 
-        // Act: Force a connection reset Instead of calling ImeAdapter#onCreateInputConnection()
-        // To stop monitoring extracted text changes.
+        // Act: Force a connection reset instead of calling ImeAdapter#onCreateInputConnection()
+        // to stop monitoring extracted text changes.
         mConnection.resetOnUiThread();
         RobolectricUtil.runAllBackgroundAndUi();
 
@@ -379,7 +379,7 @@ public class ThreadedInputConnectionTest {
         mConnection.updateStateOnUiThread("ello", 0, 0, -1, -1, true, false);
         RobolectricUtil.runAllBackgroundAndUi();
 
-        // Assert: No more update extracted text updates sent to ImeAdapter.
+        // Assert: No more extracted text updates sent to ImeAdapter.
         mInOrder.verify(mImeAdapter, never())
                 .updateExtractedText(anyInt(), any(ExtractedText.class));
         mInOrder.verify(mImeAdapter).updateSelection(0, 0, -1, -1);
