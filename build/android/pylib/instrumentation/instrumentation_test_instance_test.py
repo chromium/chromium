@@ -6,6 +6,8 @@
 """Unit tests for instrumentation_test_instance."""
 
 import collections
+import os
+import pathlib
 import tempfile
 import unittest
 
@@ -106,6 +108,38 @@ class InstrumentationTestInstanceTest(unittest.TestCase):
         args = self.createFlagAttributesArgs(strict_mode='off')
         o._initializeFlagAttributes(args)
         self.assertEqual(o._flags, ['--enable-test-intents'])
+
+    def test_initializeUseWebviewProviderAttributes_usesMappingIfExists(self):
+        o = self.createTestInstance()
+        o._proguard_mapping_path = None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            apk_path = os.path.join(tmpdir, 'SystemWebView64.apk')
+            mapping_path = f'{apk_path}.mapping'
+            pathlib.Path(mapping_path).touch()
+            args = mock.Mock(use_webview_provider=apk_path)
+            o._initializeUseWebviewProviderAttributes(args)
+            self.assertEqual(o._proguard_mapping_path, mapping_path)
+
+    def test_initializeUseWebviewProviderAttributes_skipsMissingMapping(self):
+        o = self.createTestInstance()
+        o._proguard_mapping_path = None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            apk_path = os.path.join(tmpdir, 'SystemWebView64.apk')
+            args = mock.Mock(use_webview_provider=apk_path)
+            o._initializeUseWebviewProviderAttributes(args)
+            self.assertIsNone(o._proguard_mapping_path)
+
+    def test_initializeUseWebviewProviderAttributes_preservesExplicitMapping(
+        self,
+    ):
+        o = self.createTestInstance()
+        o._proguard_mapping_path = '/explicit/path.mapping'
+        with tempfile.TemporaryDirectory() as tmpdir:
+            apk_path = os.path.join(tmpdir, 'SystemWebView64.apk')
+            pathlib.Path(f'{apk_path}.mapping').touch()
+            args = mock.Mock(use_webview_provider=apk_path)
+            o._initializeUseWebviewProviderAttributes(args)
+            self.assertEqual(o._proguard_mapping_path, '/explicit/path.mapping')
 
     def testGetTests_noFilter(self):
         o = self.createTestInstance()

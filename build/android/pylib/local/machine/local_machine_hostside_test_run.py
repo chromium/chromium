@@ -247,34 +247,46 @@ class LocalMachineHostsideTestRun(test_run.TestRun):
         current_test = None
         json_results_path = None
         archive_logcat = None
-        for line in junitrun.RunCommandsAndSerializeOutput([job], 1):
-            if raw_logs_fh:
-                raw_logs_fh.write(line)
-            sys.stdout.write(line)
+        try:
+            for line in junitrun.RunCommandsAndSerializeOutput([job], 1):
+                if raw_logs_fh:
+                    raw_logs_fh.write(line)
+                deobfuscated_lines = [
+                    f'{out_line}\n'
+                    for out_line in self._test_instance.MaybeDeobfuscateLines(
+                        [line.rstrip('\r\n')]
+                    )
+                ]
+                for out_line in deobfuscated_lines:
+                    sys.stdout.write(out_line)
 
-            # Collect log data between a test starting and the test failing.
-            # There can be info after a test fails and before the next test starts
-            # that we discard.
-            if test_start_match := _TEST_START_RE.match(line):
-                current_test = test_start_match.group(1)
-                log_lines = [line]
-                if archive_logcat is not None:
-                    archive_logcat.__exit__(None, None, None)
-                archive_logcat = self._ArchiveLogcat(self.device, current_test)
-                archive_logcat.__enter__()
-            else:
-                log_lines.append(line)
-                if _TEST_END_RE.match(line) and current_test:
-                    per_test_logs[current_test] = ''.join(log_lines)
-                    archive_logcat.__exit__(None, None, None)
-                    archive_logcat = None
-                    current_test = None
-                elif json_results_path_match := _JSON_RESULTS_RE.match(line):
-                    json_results_path = json_results_path_match.group(1)
-
-        sys.stdout.flush()
-        if archive_logcat is not None:
-            archive_logcat.__exit__(None, None, None)
+                # Collect log data between a test starting and the test failing.
+                # There can be info after a test fails and before the next test
+                # starts that we discard.
+                if test_start_match := _TEST_START_RE.match(line):
+                    current_test = test_start_match.group(1)
+                    log_lines = deobfuscated_lines
+                    if archive_logcat is not None:
+                        prev_logcat, archive_logcat = archive_logcat, None
+                        prev_logcat.__exit__(None, None, None)
+                    logcat_ctx = self._ArchiveLogcat(self.device, current_test)
+                    logcat_ctx.__enter__()
+                    archive_logcat = logcat_ctx
+                else:
+                    log_lines.extend(deobfuscated_lines)
+                    if _TEST_END_RE.match(line) and current_test:
+                        per_test_logs[current_test] = ''.join(log_lines)
+                        prev_logcat, archive_logcat = archive_logcat, None
+                        prev_logcat.__exit__(None, None, None)
+                        current_test = None
+                    elif json_results_path_match := _JSON_RESULTS_RE.match(
+                        line
+                    ):
+                        json_results_path = json_results_path_match.group(1)
+        finally:
+            sys.stdout.flush()
+            if archive_logcat is not None:
+                archive_logcat.__exit__(None, None, None)
 
         result_list = []
         if json_results_path:
@@ -282,8 +294,28 @@ class LocalMachineHostsideTestRun(test_run.TestRun):
                 json_results = json.load(f)
                 parsed_results = _ParseResultsFromJson(json_results)
             for r in parsed_results:
+                failure_reason = r.GetFailureReason()
+                if failure_reason:
+                    failure_reason = '\n'.join(
+                        self._test_instance.MaybeDeobfuscateLines(
+                            failure_reason.splitlines()
+                        )
+                    )
+                    r.SetFailureReason(failure_reason)
                 if r.GetType() in _FAILURE_TYPES:
-                    r.SetLog(per_test_logs.get(r.GetName(), ''))
+                    log = per_test_logs.get(r.GetName(), '')
+                    # Tradefed logs the failure stack after the test's ENDED
+                    # line, and ResultDB truncates failure_reason at 1024 bytes,
+                    # so include the full deobfuscated failure reason in the
+                    # test log as well.
+                    if failure_reason and failure_reason not in log:
+                        log = log.rstrip('\n')
+                        log = (
+                            f'{log}\n{failure_reason}'
+                            if log
+                            else failure_reason
+                        )
+                    r.SetLog(log)
             attempt_counter = collections.Counter(
                 result.GetName() for result in parsed_results
             )
@@ -337,6 +369,9 @@ class LocalMachineHostsideTestRun(test_run.TestRun):
                         device.adb,
                         filter_specs=LOGCAT_FILTERS,
                         output_file=logcat_file.name,
+                        transform_func=(
+                            self._test_instance.MaybeDeobfuscateLines
+                        ),
                         check_error=False,
                     ) as logmon:
                         yield logcat_file

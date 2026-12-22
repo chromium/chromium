@@ -992,6 +992,10 @@ class InstrumentationTestInstance(test_instance.TestInstance):
         ):
             return
         self._use_webview_provider = args.use_webview_provider
+        if not self._proguard_mapping_path:
+            mapping_path = f'{self._use_webview_provider}.mapping'
+            if os.path.exists(mapping_path):
+                self._proguard_mapping_path = mapping_path
 
     def _initializeSkiaGoldAttributes(self, args):
         self._skia_gold_properties = gold_utils.AndroidSkiaGoldProperties(args)
