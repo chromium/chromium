@@ -346,13 +346,10 @@ base::TimeTicks CADisplayLinkMac::ComputeCADisplayTime(
   // From the CADisplayLink params dump:
   // `params.display_timebase` ~= `params.callback_timebase` + `frame_interval`.
   // `next_display_time` = `params.display_timebase`.
-  // Experimentally, frames committed within 1.5 ms of `next_display_time` may
-  // miss the latch deadline for that VSync. Snap to the next VSync tick when
-  // the commit finishes past (`next_display_time` - `kLatchBufferTime`).
-  if ((latch_time + kLatchBufferTime) > next_display_time) {
-    return (latch_time + kLatchBufferTime)
-        .SnappedToNextTick(next_display_time, frame_interval);
+  if (latch_time > next_display_time) {
+    return latch_time.SnappedToNextTick(next_display_time, frame_interval);
   }
+
   return next_display_time;
 }
 

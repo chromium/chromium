@@ -19,7 +19,7 @@ class ImageTransportSurfaceOverlayMacTest;
 namespace viz {
 class ExternalBeginFrameSourceMacTest;
 class MockDisplayLinkMac;
-}
+}  // namespace viz
 
 namespace ui {
 
@@ -108,8 +108,9 @@ class DISPLAY_EXPORT DisplayLinkMac : public base::RefCounted<DisplayLinkMac> {
   static bool SupportsDisplayLinkMacInBrowser();
   static bool SupportsCADisplayLinkInGPU();
 
-  // Experimentally, frames committed within 1.5 ms of a VSync may miss the
-  // latch deadline for that VSync and be deferred to the following tick.
+  // Experimentally for CVDisplayLink, frames committed within 1.5 ms of
+  // `current_display_time` may miss the latch deadline and be deferred to the
+  // following tick.
   static constexpr base::TimeDelta kLatchBufferTime = base::Microseconds(1500);
 
   // Computes the expected display time for a frame latched at `latch_time`,
