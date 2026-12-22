@@ -1056,13 +1056,31 @@ export class OmniboxPopupSearchboxElement extends
 
   /**
    * Returns true if `value` should be treated as a cleared input, i.e. the
-   * dropdown should close and the backend should be told the draft was
-   * cleared. Empty text while in keyword mode is NOT a cleared input: the
-   * keyword is still active and an empty query should show keyword-scoped
-   * zero-suggest, so the dropdown must stay open.
+   * dropdown should show no typed suggestions and the backend should be told
+   * the draft was cleared. Empty text while in keyword mode is NOT a cleared
+   * input: the keyword is still active and an empty query should show
+   * keyword-scoped zero-suggest, so the dropdown must stay open.
    */
   private isInputCleared_(value: string): boolean {
     return !value.trim() && !this.keywordModeManager.isInKeywordMode;
+  }
+
+  /**
+   * Queries autocomplete for the empty input after a user edit (e.g. deleting,
+   * cutting or undoing typed text) leaves a cleared input (see
+   * `isInputCleared_()`), like `OmniboxEditModel::UpdateInput()` does for the
+   * Views omnibox. Whitespace-only input is queried as empty. The result
+   * usually has no matches, but the dropdown can still show the "+" button.
+   */
+  private queryAutocompleteForClearedInput_() {
+    // Like `onSearchboxInputTextUpdated_()` does for other text, don't query
+    // before the initial input state arrives.
+    if (!this.hasReceivedInitialInputState_) {
+      this.clearAutocompleteMatches();
+      return;
+    }
+    this.queryAutocomplete(
+        '', /*preventInlineAutocomplete=*/ false, /*isOnFocus=*/ false);
   }
 
   protected shouldShowVoiceLens_(isEnabled: boolean): boolean {
@@ -1434,7 +1452,7 @@ export class OmniboxPopupSearchboxElement extends
       this.queryAutocomplete(
           newValue, /*preventInlineAutocomplete=*/ false, /*isOnFocus=*/ false);
     } else {
-      this.clearAutocompleteMatches();
+      this.queryAutocompleteForClearedInput_();
     }
   }
 
@@ -1484,7 +1502,7 @@ export class OmniboxPopupSearchboxElement extends
       this.queryAutocomplete(
           text, /*preventInlineAutocomplete=*/ true, /*isOnFocus=*/ false);
     } else {
-      this.clearAutocompleteMatches();
+      this.queryAutocompleteForClearedInput_();
       this.popupPageHandler_.onInputCleared(this.currentSequenceNum_);
     }
   }
@@ -1699,7 +1717,7 @@ export class OmniboxPopupSearchboxElement extends
       this.queryAutocomplete(
           newValue, /*preventInlineAutocomplete=*/ true, /*isOnFocus=*/ false);
     } else {
-      this.clearAutocompleteMatches();
+      this.queryAutocompleteForClearedInput_();
     }
   }
 
@@ -1737,7 +1755,7 @@ export class OmniboxPopupSearchboxElement extends
             newValue, /*preventInlineAutocomplete=*/ true,
             /*isOnFocus=*/ false);
       } else {
-        this.clearAutocompleteMatches();
+        this.queryAutocompleteForClearedInput_();
       }
     }
   }
@@ -2718,7 +2736,7 @@ export class OmniboxPopupSearchboxElement extends
         // and pressing Backspace) shows zero-prefix suggestions instead of
         // closing the dropdown, like
         // `OmniboxEditModel::StartZeroSuggestRequest()` does for the Views
-        // omnibox. Clearing the user's own text still closes it.
+        // omnibox.
         const isQueryPending = this.activeQueryId !== -1 && !this.result;
         if (this.dropdownIsVisible || isQueryPending) {
           // Like the Views omnibox, keep the visible (or pending) zero-prefix
@@ -2730,7 +2748,7 @@ export class OmniboxPopupSearchboxElement extends
               '', /*preventInlineAutocomplete=*/ false, /*isOnFocus=*/ true);
         }
       } else {
-        this.clearAutocompleteMatches();
+        this.queryAutocompleteForClearedInput_();
       }
       this.popupPageHandler_.onInputCleared(this.currentSequenceNum_);
     } else if (this.hasReceivedInitialInputState_) {
@@ -2843,7 +2861,7 @@ export class OmniboxPopupSearchboxElement extends
       }
 
       if (this.isInputCleared_(result.text)) {
-        this.clearAutocompleteMatches();
+        this.queryAutocompleteForClearedInput_();
         this.popupPageHandler_.onInputCleared(this.currentSequenceNum_);
       } else {
         this.queryAutocomplete(

@@ -4100,23 +4100,28 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                                    "(el) => el.value === ''", true)));
 }
 
-// Verifies that deleting all of the user's own text on the New Tab Page closes
-// the suggestions dropdown without querying zero-prefix suggestions, unlike
-// deleting the permanent text (see
-// `ClearPermanentTextKeepsZeroSuggestDropdownOpen`).
+// Verifies that deleting all of the user's own text on the New Tab Page queries
+// autocomplete for the empty input, like the Views omnibox. Unlike deleting the
+// permanent text (see `ClearPermanentTextKeepsZeroSuggestDropdownOpen`), this
+// doesn't query zero-prefix suggestions. The AI Mode popup isn't enabled, so
+// the dropdown closes without the "+" button and the input shows its focus
+// ring.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
-                       ClearUserTextOnNtpClosesDropdown) {
+                       ClearUserTextOnNtpQueriesEmptyInput) {
   RunTestSequence(
       FocusOmniboxOnInitialNtp(kTab1), InputWebUIText("hello world"),
       WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
                            "(el) => el && el.dropdownIsVisible"),
       // Select and delete all of the typed text.
       SelectAllWebUIInput(), ClearWebUIText(), WaitForOmniboxText(u""),
-      // The dropdown closes, no query is pending, and the omnibox keeps focus.
+      // The result for the empty input has no matches, so the dropdown closes.
+      // The omnibox keeps focus and shows its focus ring.
       WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
                            "(el) => el && !el.dropdownIsVisible && "
-                           "el.result === null && el.activeQueryId === -1"),
-      WaitForOmniboxFocus(true));
+                           "el.activeQueryId !== -1 && "
+                           "el.result?.input === '' && "
+                           "el.result.matches.length === 0"),
+      WaitForOmniboxFocus(true), WaitForInputWrapperFocusRing(true));
 }
 
 namespace {
@@ -14149,12 +14154,16 @@ INSTANTIATE_TEST_SUITE_P(All,
                            return info.param ? "RTL" : "LTR";
                          });
 
-// Like `ClearUserTextOnNtpClosesDropdown`, but with real key presses to type,
-// select and delete the text. Also verifies that the input shows its focus
-// ring with the dropdown closed, and that the AI Mode button is shown.
+// Like `ClearUserTextOnNtpQueriesEmptyInput`, but with real key presses to
+// type, select and delete the text. Also verifies that the dropdown stays open
+// for the "+" (add context) button without matches, like the classic popup,
+// and that the AI Mode button is shown.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxAimPopupFlowsInteractiveTest,
                        RealBackspaceOnNtpTypedTextShowsAimButton) {
   static constexpr char kTypedText[] = "hello world";
+  const DeepQuery kContextButton = {
+      "omnibox-full-app", "omnibox-popup-searchbox",
+      "omnibox-popup-contextual-entrypoint", "#context"};
   RunTestSequence(
       SetAimEligibleResponse(), FocusOmniboxOnInitialNtp(kTab1),
       InAnyContext(WaitForOmniboxAimStateReady(kPopupWebView)),
@@ -14167,12 +14176,16 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxAimPopupFlowsInteractiveTest,
       InAnyContext(CheckWebUIInputSelection(0, strlen(kTypedText))),
       InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_BACK, ui::EF_NONE)),
       InAnyContext(WaitForWebUIInputValue("")), WaitForOmniboxText(u""),
-      // The dropdown closes, no query is pending, and the omnibox keeps focus,
-      // showing its focus ring.
+      // Autocomplete runs for the empty input. Its result has no matches, but
+      // the dropdown stays open for the "+" button, and the omnibox keeps
+      // focus.
       WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
-                           "(el) => el && !el.dropdownIsVisible && "
-                           "el.result === null && el.activeQueryId === -1"),
-      WaitForOmniboxFocus(true), WaitForInputWrapperFocusRing(true),
+                           "(el) => el && el.dropdownIsVisible && "
+                           "el.activeQueryId !== -1 && "
+                           "el.result?.input === '' && "
+                           "el.result.matches.length === 0"),
+      InAnyContext(WaitForElementToRender(kPopupWebView, kContextButton)),
+      WaitForOmniboxFocus(true),
       // The AI Mode button is shown.
       InAnyContext(WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
                                         "(el) => el.aimButtonVisible_")),
