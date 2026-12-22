@@ -933,6 +933,12 @@ void LaunchpadService::ResolvePendingFetchFromCache() {
   base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   std::vector<TasksStore::GetAllTasksCallback> fetch_callbacks =
       TakePendingFetchCallbacks();
+  // Surface fetch failures so callers and observers can distinguish a failed
+  // cold fetch from a genuinely empty task list.
+  if (!std::exchange(generation_metadata_.has_error, true) &&
+      !NotifyGenerationStateChanged(++generation_state_epoch_)) {
+    return;
+  }
   tasks_store_.GetAllTasks(base::BindOnce(&LaunchpadService::RunFetchCallbacks,
                                           weak_this,
                                           std::move(fetch_callbacks)));
@@ -1019,8 +1025,7 @@ void LaunchpadService::CompleteTaskGeneration(
       if (!NotifyTasksChanged(*result)) {
         return;
       }
-    } else if (!is_background) {
-      // Background failures are not surfaced to the user.
+    } else {
       generation_metadata_.has_error = true;
     }
     if (!NotifyGenerationStateChanged(state_epoch)) {

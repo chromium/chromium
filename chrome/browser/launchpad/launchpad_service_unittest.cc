@@ -337,7 +337,9 @@ class LaunchpadServiceTest : public testing::Test {
 class LaunchpadServiceCooldownDisabledTest : public LaunchpadServiceTest {
  public:
   LaunchpadServiceCooldownDisabledTest()
-      : LaunchpadServiceTest(/*enable_launchpad=*/true) {}
+      : LaunchpadServiceTest(
+            /*enable_launchpad=*/true,
+            {{features::kEnableFetchTasksCooldown.name, "false"}}) {}
 };
 
 class LaunchpadServiceCooldownEnabledTest : public LaunchpadServiceTest {
@@ -1241,9 +1243,10 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
       .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
 
   EXPECT_TRUE(GetAllTasksSync().empty());
-  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_1")));
+  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,
@@ -1556,10 +1559,12 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
               ElementsAre(Field(&LaunchpadTask::id, "task_cached")));
   EXPECT_THAT(future_2.Take(),
               ElementsAre(Field(&LaunchpadTask::id, "task_cached")));
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
 
   // Subsequent read retries the fetch cleanly instead of staying stranded.
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_fresh")));
+  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,
@@ -1724,6 +1729,69 @@ TEST_F(
   EXPECT_FALSE(service);
   EXPECT_TRUE(callback_destroyed);
   EXPECT_FALSE(callback_invoked);
+}
+
+TEST_F(
+    LaunchpadServiceCooldownEnabledTest,
+    GetAllTasksWithMetadata_ServiceDestroyedInFetchErrorNotificationDropsCallbacks) {
+  auto service = std::make_unique<LaunchpadService>(
+      &profile_, &mock_personal_context_service_,
+      identity_test_environment_.identity_manager());
+
+  personal_context::FetchContextCallback fetch_callback;
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(MoveArg<3>(&fetch_callback));
+
+  testing::StrictMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(service.get());
+  EXPECT_CALL(observer, OnTasksGenerationStateChanged(
+                            Field(&TasksGenerationMetadata::has_error, true)))
+      .WillOnce([&]() {
+        observation.Reset();
+        service.reset();
+      });
+
+  bool callback_invoked = false;
+  bool callback_destroyed = false;
+  service->GetAllTasksWithMetadata(
+      MakeLifetimeTrackingCallback<const std::vector<LaunchpadTask>&,
+                                   const TasksGenerationMetadata&>(
+          &callback_invoked, &callback_destroyed));
+  ASSERT_TRUE(fetch_callback);
+
+  std::move(fetch_callback).Run(MakeErrorResult());
+  EXPECT_FALSE(service);
+  EXPECT_TRUE(callback_destroyed);
+  EXPECT_FALSE(callback_invoked);
+}
+
+TEST_F(LaunchpadServiceCooldownEnabledTest,
+       GetAllTasks_ConsecutiveFailedFetchesSuppressDuplicateErrorNotification) {
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(2)
+      .WillRepeatedly([](personal_context::proto::ContextMemoryFeature,
+                         const google::protobuf::MessageLite&,
+                         const personal_context::ContextMemoryRequestOptions&,
+                         personal_context::FetchContextCallback callback) {
+        std::move(callback).Run(MakeErrorResult());
+      });
+
+  testing::StrictMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service_);
+  EXPECT_CALL(observer, OnTasksGenerationStateChanged(
+                            Field(&TasksGenerationMetadata::has_error, true)))
+      .Times(1);
+
+  EXPECT_TRUE(GetAllTasksSync().empty());
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(GetAllTasksSync().empty());
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,
@@ -3650,7 +3718,7 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
       observation(&observer);
   observation.Observe(&service_);
 
-  // Server fetch must not toggle generation state, and should only notify
+  // Server fetch must not toggle `is_generating`, and should only notify
   // OnTasksChanged when fetched tasks are stored.
   EXPECT_CALL(observer, OnTasksGenerationStateChanged(_)).Times(0);
   EXPECT_CALL(observer,
@@ -3666,12 +3734,14 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
   EXPECT_FALSE(
       service_.GetGenerationMetadata().last_generation_time.has_value());
 
-  // Failed server fetch after cooldown should not notify observers or set
-  // generation error metadata, and should return preserved cached tasks.
+  // Failed server fetch after cooldown notifies observers with `has_error =
+  // true` and returns preserved cached tasks.
+  EXPECT_CALL(observer, OnTasksGenerationStateChanged(
+                            Field(&TasksGenerationMetadata::has_error, true)));
   task_environment_.FastForwardBy(base::Minutes(3));
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_1")));
-  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,
@@ -3713,13 +3783,20 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
   EXPECT_EQ(initial_future.Get<1>().last_generation_time,
             expected_generation_time);
 
-  // Failed server fetch after cooldown preserves `last_generation_time`.
+  // Failed server fetch after cooldown preserves `last_generation_time` and
+  // surfaces `has_error`.
+  EXPECT_CALL(observer,
+              OnTasksGenerationStateChanged(
+                  AllOf(Field(&TasksGenerationMetadata::is_generating, false),
+                        Field(&TasksGenerationMetadata::last_generation_time,
+                              expected_generation_time),
+                        Field(&TasksGenerationMetadata::has_error, true))));
   task_environment_.FastForwardBy(base::Minutes(3));
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_1")));
   EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
             expected_generation_time);
-  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
 
   // Subsequent server fetch omitting `last_generation_time` clears it.
   {
@@ -4035,17 +4112,18 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
   EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
             initial_time);
 
-  // Parse error after cooldown preserves cached tasks and timestamp without
-  // setting `has_error`, and allows an immediate retry.
+  // Parse error after cooldown preserves cached tasks and timestamp, sets
+  // `has_error`, and allows an immediate retry.
   task_environment_.FastForwardBy(base::Minutes(3));
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_1")));
   EXPECT_EQ(service_.GetGenerationMetadata().last_generation_time,
             initial_time);
-  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service_.GetGenerationMetadata().has_error);
 
   EXPECT_THAT(GetAllTasksSync(),
               ElementsAre(Field(&LaunchpadTask::id, "task_2")));
+  EXPECT_FALSE(service_.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceCooldownEnabledTest,
@@ -5142,7 +5220,7 @@ TEST_F(LaunchpadServiceBackgroundTest,
                            identity_test_environment_.identity_manager());
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_FALSE(service.IsGeneratingTasks());
-  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service.GetGenerationMetadata().has_error);
 
   // Resolving the auth error triggers background generation again.
   EXPECT_CALL(
@@ -5549,14 +5627,14 @@ TEST_F(LaunchpadServiceBackgroundTest,
 
   // Retry 1 fired no later than initial_delay, with max retry 2 delay of
   // 2 * initial_delay, so advancing to t = 3 * initial_delay guarantees retry 2
-  // has fired and exhausted retries without surfacing a user-visible error.
+  // has fired and exhausted retries, surfacing `has_error`.
   task_environment_.FastForwardBy(initial_delay * 0.61);
   EXPECT_EQ(fetch_count, 3);
   EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
   EXPECT_FALSE(service.IsGeneratingTasks());
   EXPECT_FALSE(
       service.GetGenerationMetadata().last_generation_time.has_value());
-  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service.GetGenerationMetadata().has_error);
 }
 
 TEST_F(LaunchpadServiceBackgroundTest,
@@ -5790,8 +5868,12 @@ TEST_F(LaunchpadServiceBackgroundSignedOutTest,
   EXPECT_CALL(observer, OnTasksGenerationStateChanged(_)).Times(0);
   std::move(second_callback)
       .Run(MakeTasksResult("signed_out_stale", base::Time::Now()));
+  testing::Mock::VerifyAndClearExpectations(&observer);
 
-  // A subsequent failed read resolves from the cleared local store (empty).
+  // A subsequent failed read resolves from the cleared local store (empty)
+  // and surfaces `has_error`.
+  EXPECT_CALL(observer, OnTasksGenerationStateChanged(
+                            Field(&TasksGenerationMetadata::has_error, true)));
   personal_context::ContextMemoryError error =
       personal_context::ContextMemoryError::FromExecutionError(
           personal_context::ContextMemoryError::ExecutionError::
@@ -5894,7 +5976,7 @@ TEST_F(LaunchpadServiceBackgroundSignedOutTest,
 }
 
 TEST_F(LaunchpadServiceBackgroundTest,
-       BackgroundGeneration_ReadsServeCacheAndDoNotSetUserVisibleError) {
+       BackgroundGeneration_ReadsServeCacheAndFailureSurfacesError) {
   personal_context::FetchContextCallback bg_callback;
   personal_context::MockPersonalContextService mock_personal_context_service;
   ExpectFetch(
@@ -5930,11 +6012,11 @@ TEST_F(LaunchpadServiceBackgroundTest,
   EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
   EXPECT_TRUE(service.GetGenerationMetadata().is_generating);
 
-  // Background failure must not surface as user-visible `has_error` and does
-  // not reschedule another run.
+  // Background failure surfaces `has_error` and does not reschedule another
+  // run.
   std::move(bg_callback).Run(MakeNonRetryableErrorResult());
   EXPECT_FALSE(service.IsGeneratingTasks());
-  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service.GetGenerationMetadata().has_error);
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
 }
@@ -5958,7 +6040,7 @@ TEST_F(LaunchpadServiceBackgroundTest,
                            identity_test_environment_.identity_manager());
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
-  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service.GetGenerationMetadata().has_error);
   task_environment_.FastForwardBy(
       features::kBackgroundTaskGenerationMaxRetryDelay.Get() * 2);
 }
@@ -5990,7 +6072,7 @@ TEST_F(LaunchpadServiceBackgroundTest,
                              identity_test_environment_.identity_manager());
     task_environment_.FastForwardBy(base::TimeDelta());
     EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
-    EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+    EXPECT_TRUE(service.GetGenerationMetadata().has_error);
 
     task_environment_.FastForwardBy(base::Minutes(10));
     testing::Mock::VerifyAndClearExpectations(&mock_personal_context_service);
@@ -6397,11 +6479,11 @@ TEST_F(LaunchpadServiceBackgroundTest,
   task_environment_.FastForwardBy(base::TimeDelta());
 
   EXPECT_FALSE(service.IsGeneratingTasks());
-  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  EXPECT_TRUE(service.GetGenerationMetadata().has_error);
   ASSERT_EQ(states.size(), 2u);
   EXPECT_TRUE(states[0].is_generating);
   EXPECT_FALSE(states[1].is_generating);
-  EXPECT_FALSE(states[1].has_error);
+  EXPECT_TRUE(states[1].has_error);
 }
 
 TEST_F(LaunchpadServiceBackgroundTest,

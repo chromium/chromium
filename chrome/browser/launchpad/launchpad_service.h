@@ -261,9 +261,10 @@ class LaunchpadService : public KeyedService,
   // and returns `pending_fetch_callbacks_`.
   std::vector<TasksStore::GetAllTasksCallback> TakePendingFetchCallbacks();
 
-  // Invalidates the active fetch guard and resolves `pending_fetch_callbacks_`
-  // from `tasks_store_` (used on fetch failure or if `FetchContext()` drops
-  // its reply callback).
+  // Invalidates the active fetch guard, marks `generation_metadata_.has_error`
+  // on fetch failure, and resolves `pending_fetch_callbacks_` from
+  // `tasks_store_` (used on fetch failure, parse error, or if
+  // `FetchContext()` drops its reply callback).
   void ResolvePendingFetchFromCache();
 
   // Parses `result`, updates `last_fetch_time_`, invalidates any in-flight
@@ -284,7 +285,7 @@ class LaunchpadService : public KeyedService,
   // completion time: clears generation state, updates `last_generation_time`
   // on success, notifies observers, resolves pending `GenerateTasks()` and any
   // superseded `GetAllTasks()` callbacks, and fails any superseded status
-  // mutation callbacks. Background failures leave `has_error` unchanged.
+  // mutation callbacks. Sets `has_error` to `true` on failure.
   void CompleteTaskGeneration(std::optional<std::vector<LaunchpadTask>> result,
                               std::optional<base::Time> last_generation_time);
 
@@ -401,7 +402,7 @@ class LaunchpadService : public KeyedService,
   std::vector<TasksStore::OperationCallback> stale_status_callbacks_;
 
   // Tracks whether a manual or background generation request is in flight, the
-  // last server generation timestamp, and whether the last user-initiated
+  // last server generation timestamp, and whether the last fetch or generation
   // attempt failed.
   TasksGenerationMetadata generation_metadata_;
 

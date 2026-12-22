@@ -13,7 +13,7 @@ namespace launchpad::features {
 BASE_FEATURE_PARAM(size_t, kMaxTasksCacheSize, &kLaunchpad, 150);
 
 // Enables cooldown-based server fetches when reading tasks via `GetAllTasks()`.
-BASE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown, &kLaunchpad, false);
+BASE_FEATURE_PARAM(bool, kEnableFetchTasksCooldown, &kLaunchpad, true);
 
 // Cooldown duration during which `LaunchpadService::GetAllTasks()` reads
 // from the client in-memory cache. When no fetch has occurred yet or at least
