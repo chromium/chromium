@@ -663,37 +663,35 @@ class PaymentsAutofillClient : public RiskDataLoader {
   // possible, and returns `true` on success. `delegate` will be notified of
   // events. `suggestions` are generated using the `cards_to_suggest` data and
   // include fields such as `main_text`, `minor_text`, and
-  // `IsSelectable` member function. Should be called only if the feature
-  // is supported by the platform. This function is implemented on all
-  // platforms so this should be a pure virtual function to enforce the override
-  // implementation.
+  // `IsSelectable` member function. Should be called only on Android if the
+  // feature is supported by the platform.
   virtual bool ShowTouchToFillCreditCard(
       base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      base::span<const Suggestion> suggestions) = 0;
+      base::span<const Suggestion> suggestions);
 
   // Shows the Touch To Fill surface for filling IBAN information, if
   // possible, returning `true` on success. `delegate` will be notified of
-  // events. This function is not implemented on iOS and iOS WebView, and
-  // should not be used on those platforms.
+  // events. Should be called only on Android if the feature is supported by
+  // the platform.
   virtual bool ShowTouchToFillIban(
       base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      base::span<const Iban> ibans_to_suggest) = 0;
+      base::span<const Iban> ibans_to_suggest);
 
   // Shows the Touch To Fill surface for filling Wallet affiliated loyalty card
   // information, if possible, returning `true` on success. `delegate` will be
-  // notified of events. This function is not implemented on iOS and iOS
-  // WebView, and should not be used on those platforms.
+  // notified of events. Should be called only on Android if the feature is
+  // supported by the platform.
   virtual bool ShowTouchToFillAffiliatedLoyaltyCard(
       base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      std::vector<LoyaltyCard> loyalty_cards_to_suggest) = 0;
+      std::vector<LoyaltyCard> loyalty_cards_to_suggest);
 
   // Shows the Touch To Fill surface for filling Wallet loyalty card
   // information, if possible, returning `true` on success. `delegate` will be
-  // notified of events. This function is not implemented on iOS and iOS
-  // WebView, and should not be used on those platforms.
+  // notified of events. Should be called only on Android if the feature is
+  // supported by the platform.
   virtual bool ShowTouchToFillForAllLoyaltyCards(
       base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      std::vector<LoyaltyCard> loyalty_cards_to_suggest) = 0;
+      std::vector<LoyaltyCard> loyalty_cards_to_suggest);
 
   // Updates the BNPL UI, returning true on success. This either:
   // 1. Updates the BNPL payment method option on the Touch To Fill surface, OR
@@ -748,9 +746,9 @@ class PaymentsAutofillClient : public RiskDataLoader {
   virtual bool ShowTouchToFillError(const AutofillErrorDialogContext& context);
 
   // Hides the Touch To Fill surface for filling payment information if one is
-  // currently shown. Should be called only if the feature is supported by the
-  // platform.
-  virtual void HideTouchToFillPaymentMethod() = 0;
+  // currently shown. Should be called only on Android if the feature is
+  // supported by the platform.
+  virtual void HideTouchToFillPaymentMethod();
 
   // Sets the Touch To Fill surface visibility to `visible`. Should be called
   // only if the feature is supported by the platform.

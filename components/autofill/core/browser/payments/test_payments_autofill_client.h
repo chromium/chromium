@@ -55,7 +55,6 @@ class CreditCardCvcAuthenticator;
 class OmniboxAutofillDelegate;
 enum class SuggestionHidingReason;
 #endif
-class TouchToFillPaymentMethodDelegate;
 
 namespace payments {
 
@@ -184,19 +183,6 @@ class TestPaymentsAutofillClient : public PaymentsAutofillClient {
       const AutofillOfferData& offer,
       const OfferNotificationOptions& options) override;
   void DismissOfferNotification() override;
-  bool ShowTouchToFillCreditCard(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      base::span<const Suggestion> suggestions) override;
-  bool ShowTouchToFillIban(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      base::span<const Iban> ibans_to_suggest) override;
-  bool ShowTouchToFillAffiliatedLoyaltyCard(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      std::vector<LoyaltyCard> loyalty_cards_to_suggest) override;
-  bool ShowTouchToFillForAllLoyaltyCards(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      std::vector<LoyaltyCard> loyalty_cards_to_suggest) override;
-  void HideTouchToFillPaymentMethod() override;
   PaymentsDataManager& GetPaymentsDataManager() final;
 #if !BUILDFLAG(IS_IOS)
   std::unique_ptr<webauthn::InternalAuthenticator>

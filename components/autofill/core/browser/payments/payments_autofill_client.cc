@@ -5,15 +5,12 @@
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 
 #include "base/notreached.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
+#include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
 #include "components/signin/public/identity_manager/account_info.h"
-
-#if !BUILDFLAG(IS_IOS)
-#endif  // !BUILDFLAG(IS_IOS)
 
 namespace autofill::payments {
 
@@ -58,6 +55,30 @@ const AutofillOfferManager* PaymentsAutofillClient::GetAutofillOfferManager()
   return const_cast<PaymentsAutofillClient*>(this)->GetAutofillOfferManager();
 }
 
+bool PaymentsAutofillClient::ShowTouchToFillCreditCard(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    base::span<const Suggestion> suggestions) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillIban(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    base::span<const Iban> ibans_to_suggest) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillAffiliatedLoyaltyCard(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
+  NOTREACHED();
+}
+
 bool PaymentsAutofillClient::OnPurchaseAmountExtracted(
     base::span<const BnplIssuerContext> bnpl_issuer_contexts,
     std::optional<int64_t> extracted_amount,
@@ -90,6 +111,10 @@ bool PaymentsAutofillClient::ShowTouchToFillBnplTos(
 
 bool PaymentsAutofillClient::ShowTouchToFillError(
     const AutofillErrorDialogContext& context) {
+  NOTREACHED();
+}
+
+void PaymentsAutofillClient::HideTouchToFillPaymentMethod() {
   NOTREACHED();
 }
 

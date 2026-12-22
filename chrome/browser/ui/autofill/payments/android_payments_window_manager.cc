@@ -10,8 +10,9 @@
 #include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
 #include "base/time/time.h"
+#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/ui/android/autofill/payments/payments_window_bridge.h"
-#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.h"
+#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/core/browser/metrics/payments/bnpl_metrics.h"
 #include "components/autofill/core/browser/payments/payments_window_manager_util.h"
@@ -64,9 +65,9 @@ void AndroidPaymentsWindowManager::WebContentsDestroyed() {
   }
 
   // On Android, the PaymentsAutofillClient can only be a
-  // ChromePaymentsAutofillClient.
-  ChromePaymentsAutofillClient* payments_autofill_client =
-      static_cast<ChromePaymentsAutofillClient*>(
+  // ChromePaymentsAutofillClientAndroid.
+  ChromePaymentsAutofillClientAndroid* payments_autofill_client =
+      static_cast<ChromePaymentsAutofillClientAndroid*>(
           client_->GetPaymentsAutofillClient());
 
   switch (flow_state_->flow_type) {

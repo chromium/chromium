@@ -14,7 +14,6 @@
 #include "build/build_config.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
-#include "components/autofill/core/browser/integrators/touch_to_fill/touch_to_fill_payment_method_delegate.h"
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_strategy.h"
 #include "components/autofill/core/browser/payments/credit_card_cvc_authenticator.h"
@@ -367,32 +366,6 @@ void TestPaymentsAutofillClient::UpdateOfferNotification(
     const OfferNotificationOptions& options) {}
 
 void TestPaymentsAutofillClient::DismissOfferNotification() {}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillCreditCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Suggestion> suggestions) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillIban(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Iban> ibans_to_suggest) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillAffiliatedLoyaltyCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-  return false;
-}
-
-void TestPaymentsAutofillClient::HideTouchToFillPaymentMethod() {}
 
 PaymentsDataManager& TestPaymentsAutofillClient::GetPaymentsDataManager() {
   return client_->GetPersonalDataManager().payments_data_manager();

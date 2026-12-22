@@ -8,10 +8,12 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/i18n/language_tag.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
@@ -29,6 +31,11 @@ class AutofillWalletReminderNoticeBottomSheetBridge;
 class BnplIssuer;
 class ContentAutofillClient;
 struct FilledCardInformationBubbleOptions;
+class Iban;
+class LoyaltyCard;
+struct Suggestion;
+class TouchToFillPaymentMethodController;
+class TouchToFillPaymentMethodDelegate;
 
 namespace payments {
 
@@ -53,6 +60,18 @@ class ChromePaymentsAutofillClientAndroid
   // PaymentsAutofillClient:
   void OnCardDataAvailable(const FilledCardInformationBubbleOptions& options,
                            const url::Origin& origin) final;
+  bool ShowTouchToFillCreditCard(
+      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+      base::span<const Suggestion> suggestions) final;
+  bool ShowTouchToFillIban(
+      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+      base::span<const Iban> ibans_to_suggest) final;
+  bool ShowTouchToFillAffiliatedLoyaltyCard(
+      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+      std::vector<LoyaltyCard> loyalty_cards_to_suggest) final;
+  bool ShowTouchToFillForAllLoyaltyCards(
+      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+      std::vector<LoyaltyCard> loyalty_cards_to_suggest) final;
   bool OnPurchaseAmountExtracted(
       base::span<const BnplIssuerContext> bnpl_issuer_contexts,
       std::optional<int64_t> extracted_amount,
@@ -71,6 +90,7 @@ class ChromePaymentsAutofillClientAndroid
                               base::OnceClosure accept_callback,
                               base::OnceClosure cancel_callback) final;
   bool ShowTouchToFillError(const AutofillErrorDialogContext& context) final;
+  void HideTouchToFillPaymentMethod() final;
   void SetTouchToFillVisible(bool visible) final;
   BnplStrategy* GetBnplStrategy() final;
   BnplUiDelegate* GetBnplUiDelegate() final;
@@ -78,6 +98,9 @@ class ChromePaymentsAutofillClientAndroid
       AccountInfo account_info,
       base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) final;
   void ShowWalletReminderNotice(LegalMessageLines legal_message_lines) final;
+
+  // ChromePaymentsAutofillClientAndroid-specific:
+  TouchToFillPaymentMethodController* GetTouchToFillPaymentMethodController();
 
  private:
   friend class ChromePaymentsAutofillClientAndroidTestApi;
@@ -91,6 +114,9 @@ class ChromePaymentsAutofillClientAndroid
 
   std::unique_ptr<AutofillWalletReminderNoticeBottomSheetBridge>
       autofill_wallet_reminder_notice_bottom_sheet_bridge_;
+
+  std::unique_ptr<TouchToFillPaymentMethodController>
+      touch_to_fill_payment_method_controller_;
 
   // The `BnplStrategy` used to determine the next step in a BNPL flow.
   // Lazily initialized: access only through `GetBnplStrategy()`.

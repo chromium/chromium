@@ -7,7 +7,6 @@
 #import <optional>
 
 #import "base/check_deref.h"
-#import "base/containers/span.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/notimplemented.h"
@@ -348,32 +347,6 @@ void IOSWebViewPaymentsAutofillClient::UpdateOfferNotification(
     const OfferNotificationOptions& options) {}
 
 void IOSWebViewPaymentsAutofillClient::DismissOfferNotification() {}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillCreditCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Suggestion> suggestions) {
-  return false;
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillIban(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Iban> ibans_to_suggest) {
-  return false;
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillAffiliatedLoyaltyCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-  return false;
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-  return false;
-}
-
-void IOSWebViewPaymentsAutofillClient::HideTouchToFillPaymentMethod() {}
 
 PaymentsDataManager&
 IOSWebViewPaymentsAutofillClient::GetPaymentsDataManager() {

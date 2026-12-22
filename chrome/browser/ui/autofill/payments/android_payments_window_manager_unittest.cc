@@ -15,7 +15,8 @@
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/browser/ui/autofill/payments/android_payments_window_manager.h"
 #include "chrome/browser/ui/autofill/payments/android_payments_window_manager_test_api.h"
-#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.h"
+#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android.h"
+#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android_test_api.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/core/browser/payments/payments_window_manager.h"
 #include "content/public/browser/web_contents.h"
@@ -72,8 +73,8 @@ class AndroidPaymentsWindowManagerTest
         chrome_payments_client()->GetPaymentsWindowManager());
   }
 
-  ChromePaymentsAutofillClient* chrome_payments_client() {
-    return static_cast<ChromePaymentsAutofillClient*>(
+  ChromePaymentsAutofillClientAndroid* chrome_payments_client() {
+    return static_cast<ChromePaymentsAutofillClientAndroid*>(
         ChromeAutofillClient::FromWebContents(web_contents())
             ->GetPaymentsAutofillClient());
   }
@@ -101,8 +102,8 @@ class AndroidPaymentsWindowManagerTest
     std::unique_ptr<MockTouchToFillPaymentMethodController> mock =
         std::make_unique<MockTouchToFillPaymentMethodController>();
     MockTouchToFillPaymentMethodController* pointer = mock.get();
-    chrome_payments_client()->SetTouchToFillPaymentMethodControllerForTesting(
-        std::move(mock));
+    test_api(*chrome_payments_client())
+        .SetTouchToFillPaymentMethodController(std::move(mock));
     return pointer;
   }
 

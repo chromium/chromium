@@ -8,7 +8,6 @@
 #import <memory>
 #include <optional>
 
-#import "base/containers/span.h"
 #import "base/functional/callback.h"
 #import "base/memory/raw_ref.h"
 #import "base/memory/weak_ptr.h"
@@ -167,19 +166,6 @@ class IOSChromePaymentsAutofillClient : public PaymentsAutofillClient {
       const AutofillOfferData& offer,
       const OfferNotificationOptions& options) override;
   void DismissOfferNotification() override;
-  bool ShowTouchToFillCreditCard(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      base::span<const Suggestion> suggestions) override;
-  bool ShowTouchToFillIban(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      base::span<const Iban> ibans_to_suggest) override;
-  bool ShowTouchToFillAffiliatedLoyaltyCard(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      std::vector<LoyaltyCard> loyalty_cards_to_suggest) override;
-  bool ShowTouchToFillForAllLoyaltyCards(
-      base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-      std::vector<LoyaltyCard> loyalty_cards_to_suggest) override;
-  void HideTouchToFillPaymentMethod() override;
   PaymentsDataManager& GetPaymentsDataManager() final;
   payments::MandatoryReauthManager* GetOrCreatePaymentsMandatoryReauthManager()
       override;

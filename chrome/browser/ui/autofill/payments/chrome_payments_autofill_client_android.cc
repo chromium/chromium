@@ -4,21 +4,28 @@
 
 #include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_sheet_enums.h"
 #include "chrome/browser/keyboard_accessory/android/manual_filling_controller.h"
 #include "chrome/browser/keyboard_accessory/android/payment_method_accessory_controller.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
+#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller_impl.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view.h"
+#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view_impl.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_controller_impl.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_type.h"
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
@@ -27,14 +34,18 @@
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
+#include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
 #include "components/autofill/core/browser/payments/android_bnpl_strategy.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller_impl.h"
 #include "components/autofill/core/browser/ui/payments/bubble_show_options.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/feature_engagement/public/tracker.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/android/window_android.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 
@@ -46,7 +57,9 @@ ChromePaymentsAutofillClient::Create(ContentAutofillClient* client) {
 
 ChromePaymentsAutofillClientAndroid::ChromePaymentsAutofillClientAndroid(
     ContentAutofillClient* client)
-    : ChromePaymentsAutofillClient(client) {}
+    : ChromePaymentsAutofillClient(client),
+      touch_to_fill_payment_method_controller_(
+          std::make_unique<TouchToFillPaymentMethodControllerImpl>(client)) {}
 
 ChromePaymentsAutofillClientAndroid::~ChromePaymentsAutofillClientAndroid() =
     default;
@@ -90,6 +103,70 @@ void ChromePaymentsAutofillClientAndroid::OnCardDataAvailable(
                 ->ShowAccessorySheetTab(AccessoryTabType::CREDIT_CARDS);
           },
           web_contents()->GetWeakPtr()));
+}
+
+bool ChromePaymentsAutofillClientAndroid::ShowTouchToFillCreditCard(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    base::span<const Suggestion> suggestions) {
+  // Create the manual filling controller which will be used to show the
+  // unmasked virtual card details in the manual fallback.
+  ManualFillingController::GetOrCreate(web_contents())
+      ->UpdateSourceAvailability(
+          ManualFillingController::FillingSource::CREDIT_CARD_FALLBACKS,
+          !suggestions.empty());
+
+  return GetTouchToFillPaymentMethodController()->ShowPaymentMethods(
+      std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
+      delegate, suggestions);
+}
+
+bool ChromePaymentsAutofillClientAndroid::ShowTouchToFillIban(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    base::span<const Iban> ibans_to_suggest) {
+  return GetTouchToFillPaymentMethodController()->ShowIbans(
+      std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
+      delegate, ibans_to_suggest);
+}
+
+bool ChromePaymentsAutofillClientAndroid::ShowTouchToFillAffiliatedLoyaltyCard(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
+  const url::Origin current_origin =
+      client()->GetLastCommittedPrimaryMainFrameOrigin();
+
+  std::vector<LoyaltyCard> affiliated_loyalty_cards;
+  std::ranges::copy_if(loyalty_cards_to_suggest,
+                       std::back_inserter(affiliated_loyalty_cards),
+                       [&current_origin](const LoyaltyCard& card) {
+                         return card.GetAffiliationCategory(current_origin) ==
+                                LoyaltyCard::AffiliationCategory::kAffiliated;
+                       });
+
+  feature_engagement::Tracker* tracker =
+      feature_engagement::TrackerFactory::GetForBrowserContext(
+          Profile::FromBrowserContext(web_contents()->GetBrowserContext()));
+  const bool first_time_usage =
+      tracker && tracker->IsInitialized() &&
+      tracker->WouldTriggerHelpUI(
+          feature_engagement::kIPHAutofillEnableLoyaltyCardsFeature);
+
+  const bool loyalty_cards_shown =
+      GetTouchToFillPaymentMethodController()->ShowAffiliatedLoyaltyCards(
+          std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
+          delegate, affiliated_loyalty_cards, loyalty_cards_to_suggest,
+          first_time_usage);
+  if (first_time_usage && loyalty_cards_shown) {
+    tracker->NotifyEvent("keyboard_accessory_loyalty_cards_autofilled");
+  }
+  return loyalty_cards_shown;
+}
+
+bool ChromePaymentsAutofillClientAndroid::ShowTouchToFillForAllLoyaltyCards(
+    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
+    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
+  return GetTouchToFillPaymentMethodController()->ShowAllLoyaltyCards(
+      std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
+      delegate, loyalty_cards_to_suggest);
 }
 
 bool ChromePaymentsAutofillClientAndroid::OnPurchaseAmountExtracted(
@@ -147,6 +224,10 @@ bool ChromePaymentsAutofillClientAndroid::ShowTouchToFillError(
       autofill_error_dialog_controller.GetDescription());
 }
 
+void ChromePaymentsAutofillClientAndroid::HideTouchToFillPaymentMethod() {
+  GetTouchToFillPaymentMethodController()->Hide();
+}
+
 void ChromePaymentsAutofillClientAndroid::SetTouchToFillVisible(bool visible) {
   GetTouchToFillPaymentMethodController()->SetVisible(visible);
 }
@@ -181,6 +262,11 @@ void ChromePaymentsAutofillClientAndroid::ShowWalletReminderNotice(
   if (auto* bridge = GetOrCreateWalletReminderNoticeBridge()) {
     bridge->RequestShowContent(std::move(legal_message_lines));
   }
+}
+
+TouchToFillPaymentMethodController*
+ChromePaymentsAutofillClientAndroid::GetTouchToFillPaymentMethodController() {
+  return touch_to_fill_payment_method_controller_.get();
 }
 
 AutofillWalletReminderNoticeBottomSheetBridge*

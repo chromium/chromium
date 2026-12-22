@@ -8,7 +8,6 @@
 #import <variant>
 
 #import "base/check_deref.h"
-#import "base/containers/span.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/ptr_util.h"
@@ -534,32 +533,6 @@ void IOSChromePaymentsAutofillClient::UpdateOfferNotification(
     const OfferNotificationOptions& options) {}
 
 void IOSChromePaymentsAutofillClient::DismissOfferNotification() {}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillCreditCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Suggestion> suggestions) {
-  return false;
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillIban(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Iban> ibans_to_suggest) {
-  return false;
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillAffiliatedLoyaltyCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-  return false;
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-  return false;
-}
-
-void IOSChromePaymentsAutofillClient::HideTouchToFillPaymentMethod() {}
 
 PaymentsDataManager& IOSChromePaymentsAutofillClient::GetPaymentsDataManager() {
   return client_->GetPersonalDataManager().payments_data_manager();

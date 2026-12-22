@@ -10,6 +10,7 @@
 
 #include "base/check_deref.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
 #include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android.h"
 
@@ -30,6 +31,11 @@ class ChromePaymentsAutofillClientAndroidTestApi {
       std::unique_ptr<AutofillWalletReminderNoticeBottomSheetBridge> bridge) {
     client_->autofill_wallet_reminder_notice_bottom_sheet_bridge_ =
         std::move(bridge);
+  }
+
+  void SetTouchToFillPaymentMethodController(
+      std::unique_ptr<TouchToFillPaymentMethodController> controller) {
+    client_->touch_to_fill_payment_method_controller_ = std::move(controller);
   }
 
  private:

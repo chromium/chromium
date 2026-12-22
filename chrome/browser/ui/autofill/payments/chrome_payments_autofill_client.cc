@@ -14,7 +14,6 @@
 #include "base/notimplemented.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/autofill/autofill_offer_manager_factory.h"
-#include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/autofill/payments/create_card_unmask_prompt_view.h"
 #include "chrome/browser/ui/autofill/payments/credit_card_scanner_controller.h"
@@ -31,8 +30,6 @@
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
-#include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
-#include "components/autofill/core/browser/integrators/touch_to_fill/touch_to_fill_payment_method_delegate.h"
 #include "components/autofill/core/browser/metrics/payments/risk_data_metrics.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
@@ -66,8 +63,6 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
-#include "components/feature_engagement/public/feature_constants.h"
-#include "components/feature_engagement/public/tracker.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/user_prefs/user_prefs.h"
@@ -75,15 +70,11 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
-#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/preferences/autofill/settings_navigation_helper.h"
 #include "chrome/browser/keyboard_accessory/android/manual_filling_controller.h"
-#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
-#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller_impl.h"
-#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view_impl.h"
 #include "chrome/browser/ui/android/autofill/autofill_cvc_save_message_delegate.h"
 #include "chrome/browser/ui/android/autofill/autofill_message_controller_impl.h"
 #include "chrome/browser/ui/android/autofill/autofill_message_model.h"
@@ -132,10 +123,7 @@ ChromePaymentsAutofillClient::ChromePaymentsAutofillClient(
           std::make_unique<SaveAndFillManagerImpl>(&client_.get())),
       payments_churned_users_manager_(
           std::make_unique<payments::PaymentsChurnedUsersManager>(client)) {
-#if BUILDFLAG(IS_ANDROID)
-  touch_to_fill_payment_method_controller_ =
-      std::make_unique<TouchToFillPaymentMethodControllerImpl>(&client_.get());
-#else
+#if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(features::kAutofillEnableOmniboxAutofill)) {
     omnibox_autofill_delegate_ =
         std::make_unique<OmniboxAutofillDelegate>(&client_.get());
@@ -888,99 +876,6 @@ void ChromePaymentsAutofillClient::DismissOfferNotification() {
 #endif
 }
 
-bool ChromePaymentsAutofillClient::ShowTouchToFillCreditCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Suggestion> suggestions) {
-#if BUILDFLAG(IS_ANDROID)
-  // Create the manual filling controller which will be used to show the
-  // unmasked virtual card details in the manual fallback.
-  ManualFillingController::GetOrCreate(web_contents())
-      ->UpdateSourceAvailability(
-          ManualFillingController::FillingSource::CREDIT_CARD_FALLBACKS,
-          !suggestions.empty());
-
-  return GetTouchToFillPaymentMethodController()->ShowPaymentMethods(
-      std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
-      delegate, std::move(suggestions));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillIban(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    base::span<const Iban> ibans_to_suggest) {
-#if BUILDFLAG(IS_ANDROID)
-  return GetTouchToFillPaymentMethodController()->ShowIbans(
-      std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
-      delegate, std::move(ibans_to_suggest));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillAffiliatedLoyaltyCard(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-#if BUILDFLAG(IS_ANDROID)
-  const url::Origin current_origin =
-      client_->GetLastCommittedPrimaryMainFrameOrigin();
-
-  std::vector<LoyaltyCard> affiliated_loyalty_cards;
-  std::ranges::copy_if(loyalty_cards_to_suggest,
-                       std::back_inserter(affiliated_loyalty_cards),
-                       [&current_origin](const LoyaltyCard& card) {
-                         return card.GetAffiliationCategory(current_origin) ==
-                                LoyaltyCard::AffiliationCategory::kAffiliated;
-                       });
-
-  feature_engagement::Tracker* tracker =
-      feature_engagement::TrackerFactory::GetForBrowserContext(
-          Profile::FromBrowserContext(web_contents()->GetBrowserContext()));
-  const bool first_time_usage =
-      tracker && tracker->IsInitialized() &&
-      tracker->WouldTriggerHelpUI(
-          feature_engagement::kIPHAutofillEnableLoyaltyCardsFeature);
-
-  const bool loyalty_cards_shown =
-      GetTouchToFillPaymentMethodController()->ShowAffiliatedLoyaltyCards(
-          std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
-          delegate, std::move(affiliated_loyalty_cards),
-          std::move(loyalty_cards_to_suggest), first_time_usage);
-  if (first_time_usage && loyalty_cards_shown) {
-    tracker->NotifyEvent("keyboard_accessory_loyalty_cards_autofilled");
-  }
-  return loyalty_cards_shown;
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
-    base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
-    std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
-#if BUILDFLAG(IS_ANDROID)
-  return GetTouchToFillPaymentMethodController()->ShowAllLoyaltyCards(
-      std::make_unique<TouchToFillPaymentMethodViewImpl>(web_contents()),
-      delegate, std::move(loyalty_cards_to_suggest));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-void ChromePaymentsAutofillClient::HideTouchToFillPaymentMethod() {
-#if BUILDFLAG(IS_ANDROID)
-  GetTouchToFillPaymentMethodController()->Hide();
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
 PaymentsDataManager& ChromePaymentsAutofillClient::GetPaymentsDataManager() {
   return client_->GetPersonalDataManager().payments_data_manager();
 }
@@ -1156,11 +1051,6 @@ ChromePaymentsAutofillClient::GetAutofillMessageController() {
 
   return *autofill_message_controller_;
 }
-
-TouchToFillPaymentMethodController*
-ChromePaymentsAutofillClient::GetTouchToFillPaymentMethodController() {
-  return touch_to_fill_payment_method_controller_.get();
-}
 #endif
 
 AutofillProgressDialogControllerImpl*
@@ -1197,14 +1087,6 @@ void ChromePaymentsAutofillClient::
 void ChromePaymentsAutofillClient::SetAutofillMessageControllerForTesting(
     std::unique_ptr<AutofillMessageController> autofill_message_controller) {
   autofill_message_controller_ = std::move(autofill_message_controller);
-}
-
-void ChromePaymentsAutofillClient::
-    SetTouchToFillPaymentMethodControllerForTesting(
-        std::unique_ptr<TouchToFillPaymentMethodController>
-            touch_to_fill_payment_method_controller) {
-  touch_to_fill_payment_method_controller_ =
-      std::move(touch_to_fill_payment_method_controller);
 }
 #endif  // #if BUILDFLAG(IS_ANDROID)
 

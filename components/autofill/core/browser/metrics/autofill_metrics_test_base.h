@@ -63,6 +63,7 @@ class MockPaymentsAutofillClient : public payments::TestPaymentsAutofillClient {
               ((base::WeakPtr<TouchToFillPaymentMethodDelegate>),
                (base::span<const autofill::Suggestion>)),
               (override));
+  MOCK_METHOD(void, HideTouchToFillPaymentMethod, (), (override));
 };
 
 class MockCreditCardAccessManager : public CreditCardAccessManager {
