@@ -2,13 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
+#include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/extension_apitest.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "extensions/browser/app_window/app_window.h"
+#include "extensions/browser/app_window/app_window_registry.h"
+#include "extensions/test/extension_test_message_listener.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/display/types/display_constants.h"
 
@@ -32,6 +41,31 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTest,
 #endif  // BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(ExtensionApiTest, MAYBE_ExtensionFullscreenAccessPass) {
   // Test that fullscreen can be accessed from an extension with permission.
+  ExtensionTestMessageListener ready_listener("ready");
+  ready_listener.SetOnSatisfied(base::BindOnce(
+      [](Profile* profile, const ExtensionTestMessageListener* listener,
+         const std::string&) {
+        AppWindowRegistry::AppWindowList app_windows =
+            AppWindowRegistry::Get(profile)->GetAppWindowsForApp(
+                listener->extension_id_for_message());
+        ASSERT_EQ(1u, app_windows.size());
+        content::WebContents* web_contents =
+            app_windows.front()->web_contents();
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE,
+            base::BindOnce(
+                [](base::WeakPtr<content::WebContents> contents) {
+                  if (!contents) {
+                    return;
+                  }
+                  content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(
+                      contents.get());
+                  content::SimulateMouseClick(
+                      contents.get(), 0, blink::WebMouseEvent::Button::kLeft);
+                },
+                web_contents->GetWeakPtr()));
+      },
+      base::Unretained(profile()), base::Unretained(&ready_listener)));
   ASSERT_TRUE(RunExtensionTest("fullscreen/has_permission",
                                {.launch_as_platform_app = true}))
       << message_;

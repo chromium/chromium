@@ -10,10 +10,12 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/escape.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -48,6 +50,7 @@
 #include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "content/public/browser/gpu_data_manager.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/allowlist_state.h"
 #include "extensions/browser/api/management/management_api.h"
 #include "extensions/browser/api/webstore_private/webstore_private_api.h"
@@ -62,12 +65,14 @@
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/switches.h"
+#include "extensions/test/extension_test_message_listener.h"
 #include "gpu/config/gpu_feature_type.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/cpp/ip_address_space_overrides_test_utils.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/mojom/ip_address_space.mojom.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/gl/gl_switches.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -253,11 +258,34 @@ class ExtensionWebstorePrivateApiTest : public MixinBasedExtensionApiTest {
     const GURL crx_url = GetTestServerURL(crx_file);
     extension_test_util::SetGalleryUpdateURL(crx_url);
 
+    ExtensionTestMessageListener uninstall_listener("ready_for_uninstall");
+    uninstall_listener.SetOnRepeatedlySatisfied(base::BindRepeating(
+        &ExtensionWebstorePrivateApiTest::OnReadyForUninstall,
+        base::Unretained(this), base::Unretained(&uninstall_listener)));
+
     GURL page_url = GetTestServerURL(page);
     return OpenTestURL(page_url);
   }
 
  private:
+  void OnReadyForUninstall(ExtensionTestMessageListener* listener,
+                           const std::string&) {
+    listener->Reset();
+    content::WebContents* web_contents = GetActiveWebContents();
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](base::WeakPtr<content::WebContents> contents) {
+                         if (!contents) {
+                           return;
+                         }
+                         content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(
+                             contents.get());
+                         content::SimulateMouseClick(
+                             contents.get(), 0,
+                             blink::WebMouseEvent::Button::kLeft);
+                       },
+                       web_contents->GetWeakPtr()));
+  }
   base::ScopedTempDir webstore_install_dir_;
   // WebstoreInstaller needs a reference to a FilePath when setting the download
   // directory for testing.

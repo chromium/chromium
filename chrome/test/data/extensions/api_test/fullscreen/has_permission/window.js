@@ -6,10 +6,8 @@ window.onload = function() {
   function requestFullscreen() {
     document.onwebkitfullscreenchange = chrome.test.succeed;
     document.onwebkitfullscreenerror = chrome.test.fail;
-    chrome.test.runWithUserGesture(function() {
-      document.body.webkitRequestFullscreen();
-    });
+    document.body.webkitRequestFullscreen();
   }
-  document.body.onclick = requestFullscreen;  // enables manual testing.
-  chrome.test.runTests([requestFullscreen]);
+  document.addEventListener('click', requestFullscreen, {once: true});
+  chrome.test.sendMessage('ready');
 };

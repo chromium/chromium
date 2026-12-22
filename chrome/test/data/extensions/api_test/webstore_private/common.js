@@ -62,9 +62,13 @@ function installAndCleanUp(installOptions, whileInstalled) {
 
               whileInstalled();
 
-              chrome.test.runWithUserGesture(callbackPass(function() {
-                chrome.management.uninstall(extensionId, {}, callbackPass());
-              }));
+              document.addEventListener(
+                  'click', callbackPass(function() {
+                    chrome.management.uninstall(
+                        extensionId, {}, callbackPass());
+                  }),
+                  {once: true});
+              chrome.test.sendMessage('ready_for_uninstall');
             }));
       }));
 }
