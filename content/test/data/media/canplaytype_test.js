@@ -610,7 +610,7 @@ function testWebmVariants() {
       testMimeCodecMap(WEBM_CODEC_MAP, false);
 }
 
-function testOggVariants(has_theora_support) {
+function testOggVariants(has_theora_support, has_ogg_video_support) {
   const OGG_THEORA_MAP = {
     'probably': [
       'video/ogg; codecs="theora"',
@@ -630,13 +630,21 @@ function testOggVariants(has_theora_support) {
     ],
   };
 
-  const OGG_CODEC_MAP = {
+  const OGG_VIDEO_MAP = {
     'probably': [
       'video/ogg; codecs="flac, opus, vorbis"',
       'video/ogg; codecs="vp8"',
       'video/ogg; codecs="vp8.0"',
       'video/ogg; codecs="vp8, opus"',
       'video/ogg; codecs="vp8, vorbis"',
+    ],
+    'maybe': [
+      'video/ogg',
+    ],
+  };
+
+  const OGG_AUDIO_MAP = {
+    'probably': [
       'audio/ogg; codecs="flac"',
       'audio/ogg; codecs="opus"',
       'audio/ogg; codecs="vorbis"',
@@ -648,14 +656,14 @@ function testOggVariants(has_theora_support) {
     ],
     'maybe': [
       'application/ogg',
-      'video/ogg',
       'audio/ogg',
-    ]
+    ],
   };
   return testBadOggVariants('video/ogg') && testBadOggVariants('audio/ogg') &&
       testBadOggVariants('application/ogg') &&
       testMimeCodecMap(OGG_THEORA_MAP, !has_theora_support) &&
-      testMimeCodecMap(OGG_CODEC_MAP, false);
+      testMimeCodecMap(OGG_VIDEO_MAP, !has_ogg_video_support) &&
+      testMimeCodecMap(OGG_AUDIO_MAP, false);
 }
 
 function testFlacVariants() {

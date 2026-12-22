@@ -5,6 +5,7 @@
 #include <string>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
@@ -54,7 +55,9 @@ IN_PROC_BROWSER_TEST_F(MediaCanPlayTypeTest, CodecSupportTest) {
 
   ExecuteTest("testWavVariants()");
   ExecuteTest("testWebmVariants()");
-  ExecuteTest("testOggVariants(false)");  // has_theora_support=false
+  ExecuteTest(base::StringPrintf(
+      "testOggVariants(false, %s)",
+      base::ToString(base::FeatureList::IsEnabled(media::kOggVideo))));
   ExecuteTest("testFlacVariants()");
   ExecuteTest("testMp3Variants()");
 
