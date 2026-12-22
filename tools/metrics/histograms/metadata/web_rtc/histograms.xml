@@ -2526,7 +2526,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebRTC.Video.EstimatedClockDrift_ppm" units="ppm"
-    expires_after="2026-11-18">
+    expires_after="2027-06-22">
   <owner>kron@chromium.org</owner>
   <owner>webrtc-video@google.com</owner>
   <summary>
@@ -2535,7 +2535,8 @@ chromium-metrics-reviews@google.com.
     relative clock drift in points per million (ppm), i.e., the ratio of the
     relative drift times 1e6. The histogram is recorded when
     TimestampExtrapolator is destroyed if the number of samples is at least
-    3000, which corresponds to 100 s for a 30 fps stream.
+    3000, which corresponds to 100 s for a 30 fps stream. Warning: this
+    histogram was expired from 2026-11-18 to 2026-12-22; data may be missing.
   </summary>
 </histogram>
 
@@ -2716,7 +2717,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebRTC.Video.HwCapabilities.Decode.{Codec}" enum="Boolean"
-    expires_after="2027-01-04">
+    expires_after="2027-06-22">
   <owner>kron@chromium.org</owner>
   <owner>video-performance-team@google.com</owner>
   <summary>
@@ -2733,7 +2734,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebRTC.Video.HwCapabilities.Encode.{Codec}"
-    enum="EncodeScalabilityMode" expires_after="2027-01-04">
+    enum="EncodeScalabilityMode" expires_after="2027-06-22">
   <owner>kron@chromium.org</owner>
   <owner>video-performance-team@google.com</owner>
   <summary>
