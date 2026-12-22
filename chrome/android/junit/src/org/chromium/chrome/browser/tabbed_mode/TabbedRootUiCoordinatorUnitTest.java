@@ -10,7 +10,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
@@ -102,6 +104,8 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuDelegate;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarHostManager;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarColorProvider;
 import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
 import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
@@ -109,6 +113,8 @@ import org.chromium.components.browser_ui.widget.loading.LoadingFullscreenCoordi
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
+import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -119,6 +125,7 @@ import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.url.JUnitTestGURLs;
 
 import java.lang.ref.WeakReference;
 import java.util.Collections;
@@ -163,6 +170,7 @@ public class TabbedRootUiCoordinatorUnitTest {
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJni;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private PrefService mPrefService;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
 
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
     @Captor private ArgumentCaptor<TabGroupSyncService.Observer> mTabGroupSyncObserverCaptor;
@@ -543,6 +551,40 @@ public class TabbedRootUiCoordinatorUnitTest {
 
         assertNull(coordinator.getTabGroupSyncReadySupplier().get());
         verify(mSyncReadyCallback, never()).onResult(any());
+    }
+
+    @Test
+    public void testGetPreviewBitmap_incognitoSelected_usesOriginalProfile() {
+        when(mCurrentProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        SavedTabGroupTab savedTab = new SavedTabGroupTab();
+        savedTab.url = JUnitTestGURLs.URL_1;
+        SavedTabGroup savedTabGroup = new SavedTabGroup();
+        savedTabGroup.collaborationId = "collaboration-id";
+        savedTabGroup.savedTabs.add(savedTab);
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync-id"});
+        when(mTabGroupSyncService.getGroup("sync-id")).thenReturn(savedTabGroup);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        // Non-zero so that FaviconHelper#destroy() passes its assert.
+        when(mFaviconHelperJni.init()).thenReturn(1L);
+
+        AtomicBoolean called = new AtomicBoolean();
+        mCoordinator
+                .createDataSharingTabGroupsDelegate()
+                .getPreviewBitmap("collaboration-id", /* size= */ 0, _ -> called.set(true));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue(called.get());
+        verify(mOriginalProfile).isOffTheRecord();
+        verify(mCurrentProfile, never()).isOffTheRecord();
+        verify(mFaviconHelperJni)
+                .getForeignFaviconImageForURL(
+                        anyLong(),
+                        eq(mOriginalProfile),
+                        eq(JUnitTestGURLs.URL_1),
+                        anyInt(),
+                        anyBoolean(),
+                        any());
     }
 
     private void setUpTabGroupSyncEnabled() {
