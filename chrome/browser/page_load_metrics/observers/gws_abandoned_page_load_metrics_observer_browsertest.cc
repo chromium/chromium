@@ -432,6 +432,21 @@ void GWSAbandonedPageLoadMetricsObserverBrowserTest::TestNavigationAbandonment(
   EXPECT_TRUE(content::NavigateToURL(
       browser()->GetTabStripModel()->GetActiveWebContents(), url_non_srp_2()));
 
+  // When a hidden SRP navigation is expected to commit, wait for its load
+  // event to be observed before the flushing navigation below. Otherwise the
+  // flushing navigation can reach ReadyToCommitNextNavigation() before the
+  // hidden renderer delivers its load timing update, logging the flushing
+  // abandonment at an earlier milestone (e.g., kCommitSent or kParseStart)
+  // that is expected to have no abandonment histograms below.
+  std::unique_ptr<PageLoadMetricsTestWaiter> load_waiter;
+  if (expect_committed && abandon_reason == AbandonReason::kHidden &&
+      (!abandon_after_hiding_reason.has_value() ||
+       abandon_after_hiding_reason == AbandonReason::kHidden)) {
+    load_waiter = std::make_unique<PageLoadMetricsTestWaiter>(web_contents);
+    load_waiter->AddPageExpectation(
+        PageLoadMetricsTestWaiter::TimingField::kLoadEvent);
+  }
+
   // Navigate to SRP, but pause it just after we reach the desired milestone.
   content::TestNavigationManager navigation(web_contents, target_url);
   web_contents->GetController().LoadURL(
@@ -464,6 +479,10 @@ void GWSAbandonedPageLoadMetricsObserverBrowserTest::TestNavigationAbandonment(
   // Wait until the SRP navigation finishes.
   EXPECT_TRUE(navigation.WaitForNavigationFinished());
   EXPECT_EQ(expect_committed, navigation.was_committed());
+  if (load_waiter) {
+    load_waiter->Wait();
+    load_waiter.reset();
+  }
 
   // Navigate to a non-SRP page to flush metrics. Prefer `web_contents` when it
   // is still open (including when it was hidden by switching to another tab),
