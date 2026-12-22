@@ -7351,6 +7351,9 @@
     "DefaultBrowserPromptSurfacesWin10": [
         {
             "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
                 "windows"
             ],
             "experiments": [
