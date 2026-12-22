@@ -17,6 +17,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -48,10 +49,11 @@ proto::PerformActionsResponse MakeDroppedActResponse() {
 
 // Unified completion responder for a single transport turn (either the initial
 // `PerformActionsRequest` or an accepted `ResolveYieldRequest`). Yielding pops
-// the responder and replies immediately with `STATUS_YIELDED_TO_USER`;
-// resolving installs a new responder and updated `ObservationConfig` for the
-// resumed batch. Receiving `base::unexpected(status)` delivers a
-// `ResolveYieldResponse` with that error status (valid only for resolve turns).
+// the responder and replies immediately with `STATUS_YIELDED_TO_USER` or
+// `STATUS_YIELDED_TO_AGENT`; resolving installs a new responder and updated
+// `ObservationConfig` for the resumed batch. Receiving
+// `base::unexpected(status)` delivers a `ResolveYieldResponse` with that error
+// status (valid only for resolve turns).
 using TurnResponder = base::OnceCallback<void(
     base::expected<proto::PerformActionsResponse,
                    proto::ResolveYieldResponse::Status>)>;
@@ -91,6 +93,7 @@ struct ActuationYieldCoordinator::PendingYield {
   PendingYield() = default;
   ~PendingYield() = default;
 
+  bool is_user_yield = true;
   std::string yield_id;
   base::Time expire_time;
   base::WallClockTimer expiry_timer;
@@ -203,6 +206,49 @@ bool ActuationYieldCoordinator::BeginYield(
     proto::UserYield user_yield,
     base::Time expire_time,
     std::unique_ptr<PendingYieldHandler> handler) {
+  return BeginYieldInternal(
+      task_id, generation, /*is_user_yield=*/true, expire_time,
+      std::move(handler),
+      [&user_yield](const std::string& yield_id, int64_t expire_sec) {
+        user_yield.set_yield_id(yield_id);
+        user_yield.set_expiration_timestamp_sec(expire_sec);
+        proto::PerformActionsResponse yielded_response;
+        yielded_response.set_status(
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+        *yielded_response.mutable_user_yield() = std::move(user_yield);
+        return yielded_response;
+      });
+}
+
+bool ActuationYieldCoordinator::BeginYield(
+    TaskId task_id,
+    uint64_t generation,
+    proto::AgentYield agent_yield,
+    base::Time expire_time,
+    std::unique_ptr<PendingYieldHandler> handler) {
+  return BeginYieldInternal(
+      task_id, generation, /*is_user_yield=*/false, expire_time,
+      std::move(handler),
+      [&agent_yield](const std::string& yield_id, int64_t expire_sec) {
+        agent_yield.set_yield_id(yield_id);
+        agent_yield.set_expiration_timestamp_sec(expire_sec);
+        proto::PerformActionsResponse yielded_response;
+        yielded_response.set_status(
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT);
+        *yielded_response.mutable_agent_yield() = std::move(agent_yield);
+        return yielded_response;
+      });
+}
+
+bool ActuationYieldCoordinator::BeginYieldInternal(
+    TaskId task_id,
+    uint64_t generation,
+    bool is_user_yield,
+    base::Time expire_time,
+    std::unique_ptr<PendingYieldHandler> handler,
+    base::FunctionRef<proto::PerformActionsResponse(const std::string&,
+                                                    int64_t)>
+        build_yielded_response) {
   CHECK(handler);
 
   auto it = in_flight_acts_.find(task_id);
@@ -215,9 +261,9 @@ bool ActuationYieldCoordinator::BeginYield(
   if (expire_time <= now) {
     return false;
   }
-  static constexpr base::TimeDelta kMaxUserYieldDuration = base::Hours(24);
+  static constexpr base::TimeDelta kMaxYieldDuration = base::Hours(24);
   const base::Time clamped_expire =
-      std::min(expire_time, now + kMaxUserYieldDuration);
+      std::min(expire_time, now + kMaxYieldDuration);
   const int64_t expire_sec =
       (clamped_expire - base::Time::UnixEpoch()).InSeconds();
   const base::Time truncated_expire =
@@ -228,10 +274,9 @@ bool ActuationYieldCoordinator::BeginYield(
 
   const std::string yield_id =
       base::Uuid::GenerateRandomV4().AsLowercaseString();
-  user_yield.set_yield_id(yield_id);
-  user_yield.set_expiration_timestamp_sec(expire_sec);
 
   auto pending = std::make_unique<PendingYield>();
+  pending->is_user_yield = is_user_yield;
   pending->yield_id = yield_id;
   pending->expire_time = truncated_expire;
   pending->handler = std::move(handler);
@@ -245,18 +290,16 @@ bool ActuationYieldCoordinator::BeginYield(
   in_flight->pending_yield = std::move(pending);
   TurnResponder responder = std::move(in_flight->responder);
 
-  base::WeakPtr<ActuationYieldCoordinator> weak_self =
-      weak_ptr_factory_.GetWeakPtr();
-  on_yield_began_.Run(task_id);
-  if (!weak_self) {
-    return true;
+  if (is_user_yield) {
+    base::WeakPtr<ActuationYieldCoordinator> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    on_yield_began_.Run(task_id);
+    if (!weak_self) {
+      return true;
+    }
   }
 
-  proto::PerformActionsResponse yielded_response;
-  yielded_response.set_status(
-      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
-  *yielded_response.mutable_user_yield() = std::move(user_yield);
-  std::move(responder).Run(std::move(yielded_response));
+  std::move(responder).Run(build_yielded_response(yield_id, expire_sec));
   return true;
 }
 
@@ -279,9 +322,11 @@ void ActuationYieldCoordinator::ResolveYield(
 
   if (base::Time::Now() >= pending->expire_time) {
     in_flight->observation_config.reset();
-    on_yield_cancelled_.Run(task_id);
-    if (!weak_self) {
-      return;
+    if (pending->is_user_yield) {
+      on_yield_cancelled_.Run(task_id);
+      if (!weak_self) {
+        return;
+      }
     }
     pending->handler->Cancel();
     pending.reset();
@@ -310,9 +355,11 @@ void ActuationYieldCoordinator::ResolveYield(
     return;
   }
   if (resume) {
-    on_yield_resolved_.Run(task_id);
-    if (!weak_self) {
-      return;
+    if (pending->is_user_yield) {
+      on_yield_resolved_.Run(task_id);
+      if (!weak_self) {
+        return;
+      }
     }
     pending.reset();
     std::move(resume).Run();
@@ -339,11 +386,13 @@ void ActuationYieldCoordinator::InvalidatePendingYield(TaskId task_id) {
   InFlightAct* in_flight = it->second.get();
   std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
   in_flight->observation_config.reset();
-  base::WeakPtr<ActuationYieldCoordinator> weak_self =
-      weak_ptr_factory_.GetWeakPtr();
-  on_yield_cancelled_.Run(task_id);
-  if (!weak_self) {
-    return;
+  if (pending->is_user_yield) {
+    base::WeakPtr<ActuationYieldCoordinator> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    on_yield_cancelled_.Run(task_id);
+    if (!weak_self) {
+      return;
+    }
   }
   // Destroy `pending` only after mutating `in_flight`, since
   // `~PendingYieldHandler()` may synchronously complete or drop the
@@ -385,9 +434,11 @@ void ActuationYieldCoordinator::CompleteAct(
   if (pending) {
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
-    on_yield_cancelled_.Run(task_id);
-    if (!weak_self) {
-      return;
+    if (pending->is_user_yield) {
+      on_yield_cancelled_.Run(task_id);
+      if (!weak_self) {
+        return;
+      }
     }
     pending.reset();
     if (!weak_self) {
@@ -417,11 +468,13 @@ void ActuationYieldCoordinator::OnPendingYieldExpired(
   InFlightAct* in_flight = it->second.get();
   std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
   in_flight->observation_config.reset();
-  base::WeakPtr<ActuationYieldCoordinator> weak_self =
-      weak_ptr_factory_.GetWeakPtr();
-  on_yield_cancelled_.Run(task_id);
-  if (!weak_self) {
-    return;
+  if (pending->is_user_yield) {
+    base::WeakPtr<ActuationYieldCoordinator> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    on_yield_cancelled_.Run(task_id);
+    if (!weak_self) {
+      return;
+    }
   }
   pending->handler->Cancel();
 }
@@ -440,9 +493,11 @@ void ActuationYieldCoordinator::OnStartedActDropped(TaskId task_id,
   if (pending) {
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
-    on_yield_cancelled_.Run(task_id);
-    if (!weak_self) {
-      return;
+    if (pending->is_user_yield) {
+      on_yield_cancelled_.Run(task_id);
+      if (!weak_self) {
+        return;
+      }
     }
     pending.reset();
     if (!weak_self) {

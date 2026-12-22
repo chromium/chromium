@@ -4,6 +4,7 @@
 
 #include "components/actor/transport/actuation_transport_handler.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -1328,11 +1329,51 @@ TEST_F(ActuationTransportHandlerTest,
   EXPECT_EQ(delegate_->stopped_task_ids(), std::vector<TaskId>{TaskId(7)});
 }
 
-TEST_F(ActuationTransportHandlerTest,
-       ActAndResolveYieldRetainActiveTaskOnYieldedToUser) {
+struct YieldRetentionTestCase {
+  const char* name;
+  proto::PerformActionsResponse::Status yield_status;
+  bool is_agent_yield;
+  const char* first_yield_id;
+  const char* second_yield_id;
+};
+
+class ActuationTransportHandlerYieldRetentionTest
+    : public ActuationTransportHandlerTest,
+      public testing::WithParamInterface<YieldRetentionTestCase> {
+ protected:
+  static void SetYieldMetadata(proto::PerformActionsResponse* response,
+                               bool is_agent_yield,
+                               std::string_view yield_id,
+                               std::optional<int64_t> expiration_sec) {
+    if (is_agent_yield) {
+      response->mutable_agent_yield()->set_yield_id(std::string(yield_id));
+      if (expiration_sec) {
+        response->mutable_agent_yield()->set_expiration_timestamp_sec(
+            *expiration_sec);
+      }
+      return;
+    }
+    response->mutable_user_yield()->set_yield_id(std::string(yield_id));
+    if (expiration_sec) {
+      response->mutable_user_yield()->set_expiration_timestamp_sec(
+          *expiration_sec);
+    }
+  }
+
+  static const std::string& GetYieldId(
+      const proto::PerformActionsResponse& response,
+      bool is_agent_yield) {
+    return is_agent_yield ? response.agent_yield().yield_id()
+                          : response.user_yield().yield_id();
+  }
+};
+
+TEST_P(ActuationTransportHandlerYieldRetentionTest,
+       ActAndResolveYieldRetainActiveTask) {
+  const YieldRetentionTestCase& tc = GetParam();
   StartSessionTask(7, "server-task-7");
 
-  // First `PerformActions` yields to the user.
+  // First `PerformActions` yields.
   proto::ServerToBrowserPayload act_msg;
   act_msg.set_task_id("server-task-7");
   act_msg.set_request_id("req_act_1");
@@ -1341,42 +1382,42 @@ TEST_F(ActuationTransportHandlerTest,
                       act_msg.SerializeAsString());
 
   proto::PerformActionsResponse yielded_response;
-  yielded_response.set_status(
-      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
-  yielded_response.mutable_user_yield()->set_yield_id("yield-1");
-  yielded_response.mutable_user_yield()->set_expiration_timestamp_sec(12345);
+  yielded_response.set_status(tc.yield_status);
+  SetYieldMetadata(&yielded_response, tc.is_agent_yield, tc.first_yield_id,
+                   /*expiration_sec=*/12345);
   delegate_->TakeActCallback().Run(std::move(yielded_response));
 
   ASSERT_EQ(session_.sent_messages().size(), 2u);
   EXPECT_EQ(session_.sent_messages()[1].perform_actions().status(),
-            proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
-  EXPECT_EQ(
-      session_.sent_messages()[1].perform_actions().user_yield().yield_id(),
-      "yield-1");
+            tc.yield_status);
+  EXPECT_EQ(GetYieldId(session_.sent_messages()[1].perform_actions(),
+                       tc.is_agent_yield),
+            tc.first_yield_id);
 
   // Task remains active so `ResolveYield` reaches `delegate_`, and a nested
-  // `STATUS_YIELDED_TO_USER` inside `ResolveYieldResponse` also keeps it
-  // active.
+  // yield inside `ResolveYieldResponse` also keeps it active.
   proto::ServerToBrowserPayload resolve_msg;
   resolve_msg.set_task_id("server-task-7");
   resolve_msg.set_request_id("req_resolve_1");
-  resolve_msg.mutable_resolve_yield()->set_yield_id("yield-1");
+  resolve_msg.mutable_resolve_yield()->set_yield_id(tc.first_yield_id);
   handler_->OnMessage(stream_transport::PayloadType::kActuation,
                       resolve_msg.SerializeAsString());
   ASSERT_TRUE(delegate_->last_resolve_yield_task_id().has_value());
   EXPECT_EQ(*delegate_->last_resolve_yield_task_id(), TaskId(7));
+  ASSERT_TRUE(delegate_->last_resolve_yield_request().has_value());
+  EXPECT_EQ(delegate_->last_resolve_yield_request()->yield_id(),
+            tc.first_yield_id);
 
   proto::ResolveYieldResponse second_yield_response;
   second_yield_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
-  second_yield_response.mutable_perform_actions()->set_status(
-      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
-  // Even if a terminal action_status_code were set alongside
-  // STATUS_YIELDED_TO_USER, the task must stay active.
+  second_yield_response.mutable_perform_actions()->set_status(tc.yield_status);
+  // Even if a terminal action_status_code were set alongside a yielded status,
+  // the task must stay active.
   second_yield_response.mutable_perform_actions()->set_action_status_code(
       static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
-  second_yield_response.mutable_perform_actions()
-      ->mutable_user_yield()
-      ->set_yield_id("yield-2");
+  SetYieldMetadata(second_yield_response.mutable_perform_actions(),
+                   tc.is_agent_yield, tc.second_yield_id,
+                   /*expiration_sec=*/std::nullopt);
   delegate_->TakeResolveYieldCallback().Run(std::move(second_yield_response));
 
   ASSERT_EQ(session_.sent_messages().size(), 3u);
@@ -1384,13 +1425,38 @@ TEST_F(ActuationTransportHandlerTest,
             proto::ResolveYieldResponse::STATUS_OK);
   EXPECT_EQ(
       session_.sent_messages()[2].resolve_yield().perform_actions().status(),
-      proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
-  EXPECT_EQ(session_.sent_messages()[2]
-                .resolve_yield()
-                .perform_actions()
-                .user_yield()
-                .yield_id(),
-            "yield-2");
+      tc.yield_status);
+  EXPECT_EQ(
+      GetYieldId(session_.sent_messages()[2].resolve_yield().perform_actions(),
+                 tc.is_agent_yield),
+      tc.second_yield_id);
+
+  // Follow-up `ResolveYield` after the nested yield is also forwarded.
+  proto::ServerToBrowserPayload followup_resolve_msg;
+  followup_resolve_msg.set_task_id("server-task-7");
+  followup_resolve_msg.set_request_id("req_resolve_2");
+  followup_resolve_msg.mutable_resolve_yield()->set_yield_id(
+      tc.second_yield_id);
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      followup_resolve_msg.SerializeAsString());
+  ASSERT_TRUE(delegate_->last_resolve_yield_task_id().has_value());
+  EXPECT_EQ(*delegate_->last_resolve_yield_task_id(), TaskId(7));
+  ASSERT_TRUE(delegate_->last_resolve_yield_request().has_value());
+  EXPECT_EQ(delegate_->last_resolve_yield_request()->yield_id(),
+            tc.second_yield_id);
+
+  proto::ResolveYieldResponse final_response;
+  final_response.set_status(proto::ResolveYieldResponse::STATUS_OK);
+  final_response.mutable_perform_actions()->set_status(
+      proto::PerformActionsResponse::STATUS_OK);
+  delegate_->TakeResolveYieldCallback().Run(std::move(final_response));
+
+  ASSERT_EQ(session_.sent_messages().size(), 4u);
+  EXPECT_EQ(session_.sent_messages()[3].resolve_yield().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(
+      session_.sent_messages()[3].resolve_yield().perform_actions().status(),
+      proto::PerformActionsResponse::STATUS_OK);
 
   proto::ServerToBrowserPayload stop_msg;
   stop_msg.set_task_id("server-task-7");
@@ -1400,6 +1466,30 @@ TEST_F(ActuationTransportHandlerTest,
                       stop_msg.SerializeAsString());
   EXPECT_EQ(delegate_->stopped_task_ids(), std::vector<TaskId>{TaskId(7)});
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ActuationTransportHandlerYieldRetentionTest,
+    testing::Values(
+        YieldRetentionTestCase{
+            .name = "YieldedToUser",
+            .yield_status =
+                proto::PerformActionsResponse::STATUS_YIELDED_TO_USER,
+            .is_agent_yield = false,
+            .first_yield_id = "yield-1",
+            .second_yield_id = "yield-2",
+        },
+        YieldRetentionTestCase{
+            .name = "YieldedToAgent",
+            .yield_status =
+                proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT,
+            .is_agent_yield = true,
+            .first_yield_id = "agent-yield-1",
+            .second_yield_id = "agent-yield-2",
+        }),
+    [](const testing::TestParamInfo<YieldRetentionTestCase>& info) {
+      return info.param.name;
+    });
 
 TEST_F(ActuationTransportHandlerTest,
        IgnoresInvalidPayloadOrNonActuationPayloadType) {

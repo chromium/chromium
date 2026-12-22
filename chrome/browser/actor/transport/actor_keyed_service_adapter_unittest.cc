@@ -223,7 +223,31 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
     return adapter_.yield_coordinator_;
   }
 
-  // Starts an in-flight wait `Act()` on `task_id`, puts it into a pending
+  // Starts an in-flight wait `Act()` on `task_id` and returns its active
+  // generation.
+  std::optional<uint64_t> StartWaitActForYield(
+      TaskId task_id,
+      int wait_time_ms,
+      const proto::ObservationConfig* observation_config,
+      base::TimeDelta pre_yield_delay,
+      base::test::TestFuture<proto::PerformActionsResponse>& act_future) {
+    proto::PerformActionsRequest request;
+    request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
+    if (observation_config) {
+      *request.mutable_observation_config() = *observation_config;
+    }
+    adapter_.Act(task_id, request, act_future.GetCallback());
+    if (!pre_yield_delay.is_zero()) {
+      task_environment_.FastForwardBy(pre_yield_delay);
+    }
+
+    std::optional<uint64_t> generation =
+        yield_coordinator().GetActiveActGeneration(task_id);
+    EXPECT_TRUE(generation.has_value());
+    return generation;
+  }
+
+  // Starts an in-flight wait `Act()` on `task_id`, puts it into a pending user
   // yield, and returns the emitted `yield_id`.
   // TODO(crbug.com/584863288): Switch to the public yield path once the first
   // production yield source lands.
@@ -234,20 +258,9 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
       bool accept_resolve = true,
       int* resolve_count = nullptr,
       base::TimeDelta pre_yield_delay = base::TimeDelta()) {
-    proto::PerformActionsRequest request;
-    request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
-    if (observation_config) {
-      *request.mutable_observation_config() = *observation_config;
-    }
     base::test::TestFuture<proto::PerformActionsResponse> act_future;
-    adapter_.Act(task_id, request, act_future.GetCallback());
-    if (!pre_yield_delay.is_zero()) {
-      task_environment_.FastForwardBy(pre_yield_delay);
-    }
-
-    std::optional<uint64_t> generation =
-        yield_coordinator().GetActiveActGeneration(task_id);
-    EXPECT_TRUE(generation.has_value());
+    std::optional<uint64_t> generation = StartWaitActForYield(
+        task_id, wait_time_ms, observation_config, pre_yield_delay, act_future);
     if (!generation.has_value()) {
       return std::string();
     }
@@ -260,6 +273,32 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
     EXPECT_EQ(response.status(),
               proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
     return response.user_yield().yield_id();
+  }
+
+  // Starts an in-flight wait `Act()` on `task_id`, puts it into a pending
+  // agent yield, and returns the emitted `yield_id`.
+  std::string StartActAndBeginAgentYield(
+      TaskId task_id,
+      int wait_time_ms,
+      const proto::ObservationConfig* observation_config = nullptr,
+      bool accept_resolve = true,
+      int* resolve_count = nullptr,
+      base::TimeDelta pre_yield_delay = base::TimeDelta()) {
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    std::optional<uint64_t> generation = StartWaitActForYield(
+        task_id, wait_time_ms, observation_config, pre_yield_delay, act_future);
+    if (!generation.has_value()) {
+      return std::string();
+    }
+    EXPECT_TRUE(yield_coordinator().BeginYield(
+        task_id, *generation, proto::AgentYield(),
+        base::Time::Now() + base::Minutes(5),
+        std::make_unique<TestPendingYieldHandler>(accept_resolve,
+                                                  resolve_count)));
+    const proto::PerformActionsResponse& response = act_future.Get();
+    EXPECT_EQ(response.status(),
+              proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT);
+    return response.agent_yield().yield_id();
   }
 
   // Must be initialized before `task_environment_` starts thread-pool threads.
@@ -2950,6 +2989,92 @@ TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
   EXPECT_THAT(StepTypes(flow_recorder_.flow(1)),
               ElementsAre(Step::ACTUATION_TURN_FLOW_START,
                           Step::ACTUATION_TURN_TASK_STOPPED_BY_USER));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       AgentYieldDoesNotEmitUserConfirmationFlowSteps) {
+  const proto::ObservationConfig none_config = MakeNoObservationConfig();
+
+  // Case 1: Begin + resolve an AgentYield does not emit user confirmation
+  // steps or set awaiting-user-confirmation state.
+  {
+    TaskId task_id = StartTask();
+    int resolve_count = 0;
+    const std::string yield_id =
+        StartActAndBeginAgentYield(task_id, /*wait_time_ms=*/200, &none_config,
+                                   /*accept_resolve=*/true, &resolve_count);
+    ASSERT_FALSE(yield_id.empty());
+    EXPECT_TRUE(flow_recorder_.batches().empty());
+
+    ActorTask* task = actor_service_->GetTask(task_id);
+    ASSERT_TRUE(task);
+    ASSERT_TRUE(task->flow_logger());
+    EXPECT_FALSE(task->flow_logger()->is_awaiting_user_confirmation());
+
+    base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+    adapter_.ResolveYield(task_id, MakeResolveYieldRequest(yield_id),
+                          resolve_future.GetCallback());
+    EXPECT_EQ(resolve_count, 1);
+    task_environment_.FastForwardBy(base::Milliseconds(200));
+    ASSERT_TRUE(resolve_future.Wait());
+    EXPECT_EQ(resolve_future.Get().status(),
+              proto::ResolveYieldResponse::STATUS_OK);
+    EXPECT_TRUE(flow_recorder_.batches().empty());
+
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+    ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(0)),
+        AllOf(testing::Not(testing::Contains(
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED)),
+              testing::Not(testing::Contains(
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE))));
+  }
+
+  // Case 2: Begin + invalidate/expire an AgentYield does not emit user
+  // confirmation steps.
+  {
+    TaskId task_id = StartTask();
+    const std::string yield_id =
+        StartActAndBeginAgentYield(task_id, /*wait_time_ms=*/200, &none_config);
+    ASSERT_FALSE(yield_id.empty());
+    EXPECT_EQ(flow_recorder_.batches().size(), 1u);
+
+    yield_coordinator().InvalidatePendingYield(task_id);
+    task_environment_.FastForwardBy(base::Milliseconds(200));
+    EXPECT_EQ(flow_recorder_.batches().size(), 1u);
+
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+    ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(1)),
+        AllOf(testing::Not(testing::Contains(
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED)),
+              testing::Not(testing::Contains(
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE))));
+  }
+
+  // Case 3: Begin + timer expiry of an AgentYield does not emit user
+  // confirmation steps.
+  {
+    TaskId task_id = StartTask();
+    const std::string yield_id = StartActAndBeginAgentYield(
+        task_id, /*wait_time_ms=*/600000, &none_config);
+    ASSERT_FALSE(yield_id.empty());
+    EXPECT_EQ(flow_recorder_.batches().size(), 2u);
+
+    task_environment_.FastForwardBy(base::Minutes(5));
+    EXPECT_EQ(flow_recorder_.batches().size(), 2u);
+
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+    ASSERT_EQ(flow_recorder_.batches().size(), 3u);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(2)),
+        AllOf(testing::Not(testing::Contains(
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED)),
+              testing::Not(testing::Contains(
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE))));
+  }
 }
 
 TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,

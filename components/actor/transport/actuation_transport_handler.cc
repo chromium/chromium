@@ -377,6 +377,8 @@ void ActuationTransportHandler::MaybeEraseStoppedTask(
   if (response.status() != proto::PerformActionsResponse::STATUS_OK &&
       response.status() !=
           proto::PerformActionsResponse::STATUS_YIELDED_TO_USER &&
+      response.status() !=
+          proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT &&
       IsTaskStoppedResultCode(response.action_status_code())) {
     active_tasks_.erase(task_id_str);
   }
