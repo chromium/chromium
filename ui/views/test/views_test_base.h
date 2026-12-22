@@ -183,7 +183,6 @@ class ViewsTestBase : public PlatformTest {
   NativeWidgetType native_widget_type_ = NativeWidgetType::kDefault;
 
   std::unique_ptr<ViewsTestHelper> test_helper_;
-  bool interactive_setup_called_ = false;
   bool setup_called_ = false;
   bool teardown_called_ = false;
 };

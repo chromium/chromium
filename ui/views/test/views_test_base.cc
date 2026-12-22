@@ -61,10 +61,6 @@ void ViewsTestBase::SetUp() {
 }
 
 void ViewsTestBase::TearDown() {
-  if (interactive_setup_called_) {
-    ui::ResourceBundle::CleanupSharedInstance();
-  }
-
   // Flush the message loop because we have pending release tasks
   // and these tasks if un-executed would upset Valgrind.
   RunPendingMessages();
@@ -76,7 +72,6 @@ void ViewsTestBase::TearDown() {
 
 void ViewsTestBase::SetUpForInteractiveTests() {
   DCHECK(!setup_called_);
-  interactive_setup_called_ = true;
 
   // Mojo is initialized here similar to how each browser test case initializes
   // Mojo when starting. This only works because each interactive_ui_test runs
@@ -85,9 +80,11 @@ void ViewsTestBase::SetUpForInteractiveTests() {
 
   gl::GLSurfaceTestSupport::InitializeOneOff();
   ui::RegisterPathProvider();
-  base::FilePath ui_test_pak_path;
-  ASSERT_TRUE(base::PathService::Get(ui::UI_TEST_PAK, &ui_test_pak_path));
-  ui::ResourceBundle::InitSharedInstanceWithPakPath(ui_test_pak_path);
+  if (!ui::ResourceBundle::HasSharedInstance()) {
+    base::FilePath ui_test_pak_path;
+    ASSERT_TRUE(base::PathService::Get(ui::UI_TEST_PAK, &ui_test_pak_path));
+    ui::ResourceBundle::InitSharedInstanceWithPakPath(ui_test_pak_path);
+  }
   ax_platform_.emplace();
 }
 
