@@ -657,10 +657,20 @@ public class SingleCategorySettings extends BaseSiteSettingsFragment
                 // Per-origin notification permission state is mapped to Android notification
                 // channels since Android O, send the user directly to Android Settings to modify
                 // the state.
+                Website site = websitePreference.site();
+                // There is no notification channel if the origin is merely embargoed. Create it
+                // just-in-time if the user tries to change the setting.
+                if (site.isEmbargoed(ContentSettingsType.NOTIFICATIONS)) {
+                    site.setContentSetting(
+                            getBrowserContextHandle(),
+                            ContentSettingsType.NOTIFICATIONS,
+                            ContentSetting.BLOCK);
+                }
                 getSiteSettingsDelegate()
                         .getChannelIdForOrigin(
-                                websitePreference.site().getAddress().getOrigin(),
+                                site.getAddress().getOrigin(),
                                 (channelId) -> {
+                                    if (!isAdded()) return;
                                     Intent intent =
                                             new Intent(
                                                     Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);

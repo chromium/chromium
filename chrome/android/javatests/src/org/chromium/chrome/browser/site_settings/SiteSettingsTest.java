@@ -7,6 +7,10 @@ package org.chromium.chrome.browser.site_settings;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.intent.Intents.intended;
+import static androidx.test.espresso.intent.Intents.intending;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
@@ -28,16 +32,20 @@ import static org.mockito.Mockito.verify;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.components.content_settings.PrefNames.DESKTOP_SITE_WINDOW_SETTING_ENABLED;
 
+import android.app.Activity;
+import android.app.Instrumentation.ActivityResult;
 import android.content.Context;
 import android.content.Intent;
 import android.media.MediaDrm;
 import android.os.Bundle;
+import android.provider.Settings;
 
 import androidx.appcompat.widget.SearchView;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.contrib.RecyclerViewActions;
+import androidx.test.espresso.intent.Intents;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -63,6 +71,7 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -1396,6 +1405,48 @@ public class SiteSettingsTest {
                         // Blocked origin should have no summary.
                         assertNull(blockedGroup.getPreference(1).getSummary());
                     });
+
+            Assert.assertEquals(
+                    ChromeChannelDefinitions.ChannelId.SITES,
+                    SiteSettingsTestHelper.getChannelId(urlToEmbargo));
+
+            Intents.init();
+            try {
+                intending(hasAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS))
+                        .respondWith(new ActivityResult(Activity.RESULT_OK, null));
+
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            SingleCategorySettings websitePreferences =
+                                    (SingleCategorySettings) settingsActivity.getMainFragment();
+                            ExpandablePreferenceGroup blockedGroup =
+                                    (ExpandablePreferenceGroup)
+                                            websitePreferences.findPreference(
+                                                    SingleCategorySettings.BLOCKED_GROUP);
+                            websitePreferences.onPreferenceTreeClick(blockedGroup.getPreference(0));
+                        });
+
+                CriteriaHelper.pollInstrumentationThread(
+                        () -> {
+                            String channelId = SiteSettingsTestHelper.getChannelId(urlToEmbargo);
+                            Criteria.checkThat(
+                                    "Channel was not created for embargoed origin",
+                                    channelId,
+                                    not(ChromeChannelDefinitions.ChannelId.SITES));
+                            try {
+                                intended(
+                                        allOf(
+                                                hasAction(
+                                                        Settings
+                                                                .ACTION_CHANNEL_NOTIFICATION_SETTINGS),
+                                                hasExtra(Settings.EXTRA_CHANNEL_ID, channelId)));
+                            } catch (AssertionError e) {
+                                throw new CriteriaNotSatisfiedException(e);
+                            }
+                        });
+            } finally {
+                Intents.release();
+            }
         } finally {
             ApplicationTestUtils.finishActivity(settingsActivity);
             SiteSettingsTestUtils.cleanUpCookiesAndPermissions(profile);
