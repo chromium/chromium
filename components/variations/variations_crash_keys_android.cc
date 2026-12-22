@@ -32,8 +32,8 @@ void SaveVariations(variations::ExperimentListInfo info) {
   std::string elf_build_id = crash_reporter::GetElfBuildId();
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  anr_collector::Java_AnrCollector_saveVariations(
-      env, combined_variations_string, elf_build_id);
+  AnrCollectorJni::saveVariations(env, combined_variations_string,
+                                  elf_build_id);
 }
 
 }  // namespace

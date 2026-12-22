@@ -21,19 +21,19 @@ namespace instance_id {
 ScopedUseFakeInstanceIDAndroid::ScopedUseFakeInstanceIDAndroid() {
   JNIEnv* env = AttachCurrentThread();
   previous_value_ =
-      Java_FakeInstanceIDWithSubtype_clearDataAndSetEnabled(env, true);
+      FakeInstanceIDWithSubtypeJni::clearDataAndSetEnabled(env, true);
 }
 
 ScopedUseFakeInstanceIDAndroid::~ScopedUseFakeInstanceIDAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  Java_FakeInstanceIDWithSubtype_clearDataAndSetEnabled(env, previous_value_);
+  FakeInstanceIDWithSubtypeJni::clearDataAndSetEnabled(env, previous_value_);
 }
 
 bool ScopedUseFakeInstanceIDAndroid::DispatchMessageForToken(
     const std::string& token,
     std::string_view raw_data) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_FakeInstanceIDWithSubtype_dispatchMessageForToken(
+  return FakeInstanceIDWithSubtypeJni::dispatchMessageForToken(
       env, token, base::android::ToJavaByteArray(env, raw_data));
 }
 

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "components/subresource_filter/android/subresource_filter_jni_headers/AdsBlockedDialog_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -85,21 +86,21 @@ class AdsBlockedDialog : public AdsBlockedDialogBase {
 
   // Called from Java to indicate that the user tapped the positive button to
   // allow ads for the site in question.
-  void OnAllowAdsClicked(JNIEnv* env);
+  void OnAllowAdsClicked();
 
   // Called from Java when the user clicks on 'Learn more'.
-  void OnLearnMoreClicked(JNIEnv* env);
+  void OnLearnMoreClicked();
 
   // Called from Java when the dialog is dismissed.
-  void OnDismissed(JNIEnv* env);
+  void OnDismissed();
 
  private:
-  AdsBlockedDialog(jni_zero::ScopedJavaLocalRef<jobject> jwindow_android,
+  AdsBlockedDialog(jni_zero::JavaRef<JWindowAndroid> jwindow_android,
                    base::OnceClosure allow_ads_clicked_callback,
                    base::OnceClosure learn_more_clicked_callback,
                    base::OnceClosure dialog_dismissed_callback);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ads_blocked_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JAdsBlockedDialog> java_ads_blocked_dialog_;
   base::OnceClosure allow_ads_clicked_callback_;
   base::OnceClosure learn_more_clicked_callback_;
   base::OnceClosure dialog_dismissed_callback_;

@@ -99,7 +99,7 @@ static_library("gcm_driver") {
   }
 
   if (is_android) {
-    deps += [ "android:jni_headers" ]
+    public_deps += [ "android:jni_headers" ]
   }
 }
 

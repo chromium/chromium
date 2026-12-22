@@ -38,24 +38,20 @@ JavaCrashKey& GetCrashKey(int32_t index) {
 
 void SetAndroidCrashKey(CrashKeyIndex index, const std::string& value) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> jinstance =
-      Java_CrashKeys_getInstance(env);
-  Java_CrashKeys_set(env, jinstance, static_cast<int32_t>(index),
-                     base::android::ConvertUTF8ToJavaString(env, value));
+  CrashKeysJni::getInstance(env)->set(
+      env, static_cast<int32_t>(index),
+      base::android::ConvertUTF8ToJavaString(env, value));
 }
 
 void ClearAndroidCrashKey(CrashKeyIndex index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> jinstance =
-      Java_CrashKeys_getInstance(env);
-  Java_CrashKeys_set(env, jinstance, static_cast<int32_t>(index), nullptr);
+  CrashKeysJni::getInstance(env)->set(env, static_cast<int32_t>(index),
+                                      /*value=*/nullptr);
 }
 
 void FlushAndroidCrashKeys() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> jinstance =
-      Java_CrashKeys_getInstance(env);
-  Java_CrashKeys_flushToNative(env, jinstance);
+  CrashKeysJni::getInstance(env)->flushToNative(env);
 }
 
 static void JNI_CrashKeys_Set(int32_t key,

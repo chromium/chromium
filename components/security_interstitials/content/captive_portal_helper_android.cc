@@ -23,7 +23,6 @@
 namespace security_interstitials {
 
 static void JNI_CaptivePortalHelper_SetOSReportsCaptivePortalForTesting(
-    JNIEnv* env,
     bool os_reports_captive_portal) {
   content::GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE,
@@ -32,12 +31,12 @@ static void JNI_CaptivePortalHelper_SetOSReportsCaptivePortalForTesting(
 }
 
 void ReportNetworkConnectivity(JNIEnv* env) {
-  Java_CaptivePortalHelper_reportNetworkConnectivity(env);
+  CaptivePortalHelperJni::reportNetworkConnectivity(env);
 }
 
 std::string GetCaptivePortalServerUrl(JNIEnv* env) {
   return base::android::ConvertJavaStringToUTF8(
-      Java_CaptivePortalHelper_getCaptivePortalServerUrl(env));
+      CaptivePortalHelperJni::getCaptivePortalServerUrl(env));
 }
 
 bool IsBehindCaptivePortal() {

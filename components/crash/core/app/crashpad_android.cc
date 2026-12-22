@@ -368,15 +368,11 @@ void MakePackagePaths(bool use_64_bit,
   jni_zero::ScopedJavaLocalRef<jstring> arch =
       base::android::ConvertUTF8ToJavaString(
           env, std::string_view(GetTargetAbi(use_64_bit)));
-  jni_zero::ScopedJavaLocalRef<jobjectArray> paths =
-      Java_PackagePaths_makePackagePaths(env, arch, is_same_bitness);
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> paths =
+      PackagePathsJni::makePackagePaths(env, arch, is_same_bitness);
 
-  base::android::ConvertJavaStringToUTF8(
-      env, static_cast<jstring>(env->GetObjectArrayElement(paths.obj(), 0)),
-      classpath);
-  base::android::ConvertJavaStringToUTF8(
-      env, static_cast<jstring>(env->GetObjectArrayElement(paths.obj(), 1)),
-      libpath);
+  *classpath = base::android::ConvertJavaStringToUTF8(env, paths.Get(env, 0));
+  *libpath = base::android::ConvertJavaStringToUTF8(env, paths.Get(env, 1));
 }
 
 void BuildHandlerArgs(CrashReporterClient* crash_reporter_client,

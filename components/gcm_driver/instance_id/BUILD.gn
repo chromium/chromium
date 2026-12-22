@@ -32,7 +32,7 @@ static_library("instance_id") {
       "instance_id_android.cc",
       "instance_id_android.h",
     ]
-    deps += [ "android:jni_headers" ]
+    public_deps = [ "android:jni_headers" ]
   } else {
     sources += [
       "instance_id_impl.cc",

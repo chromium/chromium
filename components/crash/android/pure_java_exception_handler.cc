@@ -8,7 +8,7 @@
 #include "components/crash/android/jni_headers/PureJavaExceptionHandler_jni.h"
 
 void UninstallPureJavaExceptionHandler() {
-  Java_PureJavaExceptionHandler_uninstallHandler(
+  PureJavaExceptionHandlerJni::uninstallHandler(
       jni_zero::AttachCurrentThread());
 }
 

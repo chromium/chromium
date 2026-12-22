@@ -4,6 +4,8 @@
 
 #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -359,7 +361,7 @@ SafeBrowsingJavaThreatType SBThreatTypeToSafeBrowsingApiJavaThreatType(
 
 // Convert a vector of SBThreatTypes to JavaIntArray of SafeBrowsing API's
 // threat types.
-ScopedJavaLocalRef<jintArray> SBThreatTypeSetToSafeBrowsingJavaArray(
+ScopedJavaLocalRef<JArray<int32_t>> SBThreatTypeSetToSafeBrowsingJavaArray(
     JNIEnv* env,
     const SBThreatTypeSet& threat_types) {
   DCHECK_LT(0u, threat_types.size());
@@ -485,14 +487,14 @@ PendingGetSafetyNetIdCallbacksList& GetPendingGetSafetyNetIdCallbacks() {
 bool StartAllowlistCheck(const GURL& url, SafetyNetJavaThreatType threat_type) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_SafeBrowsingApiBridge_ensureSafetyNetApiInitialized(env)) {
+  if (!SafeBrowsingApiBridgeJni::ensureSafetyNetApiInitialized(env)) {
     return false;
   }
 
   ScopedJavaLocalRef<jstring> j_url = ConvertUTF8ToJavaString(env, url.spec());
   int j_threat_type = static_cast<int>(threat_type);
-  return Java_SafeBrowsingApiBridge_startAllowlistLookup(env, j_url,
-                                                         j_threat_type);
+  return SafeBrowsingApiBridgeJni::startAllowlistLookup(env, j_url,
+                                                        j_threat_type);
 }
 
 }  // namespace
@@ -572,7 +574,7 @@ static void JNI_SafeBrowsingApiBridge_OnUrlCheckDoneBySafeBrowsingApi(
     int64_t callback_id,
     int32_t j_lookup_result,
     int32_t j_threat_type,
-    JavaRef<jintArray> j_threat_attributes,
+    JavaRef<JArray<int32_t>> j_threat_attributes,
     int32_t j_response_status,
     int64_t check_delta_microseconds) {
   SafeBrowsingApiLookupResult lookup_result =
@@ -608,7 +610,6 @@ void OnVerifyAppsEnabledDone(int64_t callback_id, int32_t j_result) {
 }
 
 static void JNI_SafeBrowsingApiBridge_OnVerifyAppsEnabledDone(
-    JNIEnv* env,
     int64_t callback_id,
     int32_t j_result) {
   content::GetUIThreadTaskRunner({})->PostTask(
@@ -638,7 +639,6 @@ void OnHasHarmfulAppsDone(int64_t callback_id,
 }
 
 static void JNI_SafeBrowsingApiBridge_OnHasHarmfulAppsDone(
-    JNIEnv* env,
     int64_t callback_id,
     int32_t j_result,
     int32_t j_num_of_apps,
@@ -761,11 +761,11 @@ void SafeBrowsingApiHandlerBridge::StartUrlCheckBySafeBrowsing(
   DCHECK(!threat_types.empty());
 
   ScopedJavaLocalRef<jstring> j_url = ConvertUTF8ToJavaString(env, url.spec());
-  ScopedJavaLocalRef<jintArray> j_threat_types =
+  ScopedJavaLocalRef<JArray<int32_t>> j_threat_types =
       SBThreatTypeSetToSafeBrowsingJavaArray(env, threat_types);
   int j_int_protocol = static_cast<int>(protocol);
 
-  Java_SafeBrowsingApiBridge_startUriLookupBySafeBrowsingApi(
+  SafeBrowsingApiBridgeJni::startUriLookupBySafeBrowsingApi(
       env, callback_id, j_url, j_threat_types, j_int_protocol);
 }
 
@@ -791,28 +791,28 @@ void SafeBrowsingApiHandlerBridge::StartIsVerifyAppsEnabled(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_SafeBrowsingApiBridge_ensureSafetyNetApiInitialized(env)) {
+  if (!SafeBrowsingApiBridgeJni::ensureSafetyNetApiInitialized(env)) {
     std::move(callback).Run(VerifyAppsEnabledResult::FAILED);
     return;
   }
 
   int64_t callback_id = next_verify_apps_callback_id_++;
   GetPendingVerifyAppsCallbacks().insert({callback_id, std::move(callback)});
-  Java_SafeBrowsingApiBridge_isVerifyAppsEnabled(env, callback_id);
+  SafeBrowsingApiBridgeJni::isVerifyAppsEnabled(env, callback_id);
 }
 
 void SafeBrowsingApiHandlerBridge::StartEnableVerifyApps(
     VerifyAppsResponseCallback callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_SafeBrowsingApiBridge_ensureSafetyNetApiInitialized(env)) {
+  if (!SafeBrowsingApiBridgeJni::ensureSafetyNetApiInitialized(env)) {
     std::move(callback).Run(VerifyAppsEnabledResult::FAILED);
     return;
   }
 
   int64_t callback_id = next_verify_apps_callback_id_++;
   GetPendingVerifyAppsCallbacks().insert({callback_id, std::move(callback)});
-  Java_SafeBrowsingApiBridge_enableVerifyApps(env, callback_id);
+  SafeBrowsingApiBridgeJni::enableVerifyApps(env, callback_id);
 }
 
 void SafeBrowsingApiHandlerBridge::StartHasPotentiallyHarmfulApps(
@@ -828,14 +828,14 @@ void SafeBrowsingApiHandlerBridge::StartHasPotentiallyHarmfulApps(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_SafeBrowsingApiBridge_ensureSafetyNetApiInitialized(env)) {
+  if (!SafeBrowsingApiBridgeJni::ensureSafetyNetApiInitialized(env)) {
     std::move(callback).Run(HasHarmfulAppsResultStatus::LOCAL_FAILURE, 0, 0);
     return;
   }
 
   int64_t callback_id = next_harmful_apps_callback_id_++;
   GetPendingHarmfulAppsCallbacks().insert({callback_id, std::move(callback)});
-  Java_SafeBrowsingApiBridge_hasPotentiallyHarmfulApps(env, callback_id);
+  SafeBrowsingApiBridgeJni::hasPotentiallyHarmfulApps(env, callback_id);
 }
 
 void SafeBrowsingApiHandlerBridge::StartGetSafetyNetId(
@@ -847,7 +847,7 @@ void SafeBrowsingApiHandlerBridge::StartGetSafetyNetId(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_SafeBrowsingApiBridge_ensureSafetyNetApiInitialized(
+  if (!SafeBrowsingApiBridgeJni::ensureSafetyNetApiInitialized(
           env, /*requireFirstParty=*/true)) {
     std::move(callback).Run(std::string());
     return;
@@ -864,7 +864,7 @@ void SafeBrowsingApiHandlerBridge::StartGetSafetyNetId(
 
   pending_get_safety_net_id_callbacks_.push_back(
       GetPendingGetSafetyNetIdCallbacks().Add(std::move(callback)));
-  Java_SafeBrowsingApiBridge_getSafetyNetId(env);
+  SafeBrowsingApiBridgeJni::getSafetyNetId(env);
 }
 
 void SafeBrowsingApiHandlerBridge::CacheSafetyNetId(const std::string& result) {

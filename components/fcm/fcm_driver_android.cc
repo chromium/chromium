@@ -4,6 +4,8 @@
 
 #include "components/fcm/fcm_driver_android.h"
 
+#include <jni.h>
+
 #include <utility>
 
 #include "base/android/jni_string.h"
@@ -18,18 +20,17 @@ namespace fcm {
 FcmDriverAndroid::FcmDriverAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_.Reset(Java_FcmBridge_create(env, jni_zero::MakeRaw(this)));
-  Java_FcmBridge_fetchInstallationId(env, java_ref_);
+  java_ref_.Reset(FcmBridgeJni::create(env, jni_zero::MakeRaw(this)));
+  java_ref_->fetchInstallationId(env);
 }
 
 FcmDriverAndroid::~FcmDriverAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FcmBridge_destroy(env, java_ref_);
+  java_ref_->destroy(env);
 }
 
 void FcmDriverAndroid::OnInstallationIdRefreshed(
-    JNIEnv* env,
     const std::string& installation_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::optional<InstallationId> id_opt;
@@ -40,7 +41,6 @@ void FcmDriverAndroid::OnInstallationIdRefreshed(
 }
 
 void FcmDriverAndroid::OnMessageReceived(
-    JNIEnv* env,
     const std::string& message_id,
     const std::map<std::string, std::string>& data,
     const std::vector<uint8_t>& raw_data) {
@@ -56,7 +56,7 @@ void FcmDriverAndroid::OnMessageReceived(
   DispatchIncomingMessage(message);
 }
 
-void FcmDriverAndroid::OnMessagesDeleted(JNIEnv* env) {
+void FcmDriverAndroid::OnMessagesDeleted() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DispatchMessagesDeleted();
 }

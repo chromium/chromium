@@ -5,13 +5,14 @@
 #ifndef COMPONENTS_FCM_FCM_DRIVER_ANDROID_H_
 #define COMPONENTS_FCM_FCM_DRIVER_ANDROID_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <map>
 #include <string>
 #include <vector>
 
 #include "base/sequence_checker.h"
+#include "components/fcm/android/jni_headers/FcmBridge_shared_jni.h"
 #include "components/fcm/fcm_driver.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -27,17 +28,15 @@ class FcmDriverAndroid : public FcmDriver {
   FcmDriverAndroid& operator=(const FcmDriverAndroid&) = delete;
 
   // Methods called from Java via JNI:
-  void OnInstallationIdRefreshed(JNIEnv* env,
-                                 const std::string& installation_id);
-  void OnMessageReceived(JNIEnv* env,
-                         const std::string& message_id,
+  void OnInstallationIdRefreshed(const std::string& installation_id);
+  void OnMessageReceived(const std::string& message_id,
                          const std::map<std::string, std::string>& data,
                          const std::vector<uint8_t>& raw_data);
-  void OnMessagesDeleted(JNIEnv* env);
+  void OnMessagesDeleted();
 
  private:
   SEQUENCE_CHECKER(sequence_checker_);
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JFcmBridge> java_ref_;
 };
 
 }  // namespace fcm

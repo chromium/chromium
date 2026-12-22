@@ -36,7 +36,7 @@ int GenerateLowEntropySource() {
   // Note: As in the non-Android case below, the Java implementation also uses
   // a static cache, so subsequent invocations will return the same value.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_LowEntropySource_generateLowEntropySource(env);
+  return LowEntropySourceJni::generateLowEntropySource(env);
 #else
   static const int low_entropy_source =
       base::RandIntInclusive(0, EntropyState::kMaxLowEntropySize - 1);
@@ -53,7 +53,7 @@ int GeneratePseudoLowEntropySource() {
   // Note: As in the non-Android case below, the Java implementation also uses
   // a static cache, so subsequent invocations will return the same value.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_LowEntropySource_generatePseudoLowEntropySource(env);
+  return LowEntropySourceJni::generatePseudoLowEntropySource(env);
 #else
   static const int pseudo_low_entropy_source =
       base::RandIntInclusive(0, EntropyState::kMaxLowEntropySize - 1);

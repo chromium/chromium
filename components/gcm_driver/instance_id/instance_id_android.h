@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_GCM_DRIVER_INSTANCE_ID_INSTANCE_ID_ANDROID_H_
 #define COMPONENTS_GCM_DRIVER_INSTANCE_ID_INSTANCE_ID_ANDROID_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <string>
 
@@ -14,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
+#include "components/gcm_driver/instance_id/android/jni_headers/InstanceIDBridge_shared_jni.h"
 #include "components/gcm_driver/instance_id/instance_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -65,16 +66,14 @@ class InstanceIDAndroid : public InstanceID {
   void DeleteIDImpl(DeleteIDCallback callback) override;
 
   // Methods called from Java via JNI:
-  void DidGetID(JNIEnv* env, int32_t request_id, const std::string& id);
-  void DidGetCreationTime(JNIEnv* env,
-                          int32_t request_id,
-                          int64_t creation_time_unix_ms);
-  void DidGetToken(JNIEnv* env, int32_t request_id, const std::string& token);
-  void DidDeleteToken(JNIEnv* env, int32_t request_id, bool success);
-  void DidDeleteID(JNIEnv* env, int32_t request_id, bool success);
+  void DidGetID(int32_t request_id, const std::string& id);
+  void DidGetCreationTime(int32_t request_id, int64_t creation_time_unix_ms);
+  void DidGetToken(int32_t request_id, const std::string& token);
+  void DidDeleteToken(int32_t request_id, bool success);
+  void DidDeleteID(int32_t request_id, bool success);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JInstanceIDBridge> java_ref_;
 
   base::IDMap<std::unique_ptr<GetIDCallback>> get_id_callbacks_;
   base::IDMap<std::unique_ptr<GetCreationTimeCallback>>

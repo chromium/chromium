@@ -52,7 +52,6 @@ SecurityLevel GetSecurityLevelForWebContentsInternal(
 
 // The actual JNI function, now a thin wrapper.
 static int32_t JNI_SecurityStateModel_GetMaliciousContentStatusForWebContents(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   return security_state::internal::
       GetMaliciousContentStatusForWebContentsInternal(
@@ -61,14 +60,12 @@ static int32_t JNI_SecurityStateModel_GetMaliciousContentStatusForWebContents(
 
 // The actual JNI function, now a thin wrapper.
 static int32_t JNI_SecurityStateModel_GetSecurityLevelForWebContents(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   return security_state::internal::GetSecurityLevelForWebContentsInternal(
       web_contents, security_state::GetSecurityStateModelDelegate());
 }
 
 static bool JNI_SecurityStateModel_IsHttpsOnlyModeUpgradedForWebContents(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   if (!web_contents) {
     return false;

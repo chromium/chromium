@@ -17,7 +17,7 @@ void ProcessExitReasonFromSystem::RecordExitReasonToUma(
     base::ProcessId pid,
     const std::string& uma_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ProcessExitReasonFromSystem_recordExitReasonToUma(
+  ProcessExitReasonFromSystemJni::recordExitReasonToUma(
       env, pid, base::android::ConvertUTF8ToJavaString(env, uma_name));
 }
 

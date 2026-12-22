@@ -4,6 +4,7 @@
 
 #include "components/gcm_driver/instance_id/instance_id_android.h"
 
+#include <jni.h>
 #include <stdint.h>
 
 #include <memory>
@@ -28,13 +29,15 @@ InstanceIDAndroid::ScopedBlockOnAsyncTasksForTesting::
     ScopedBlockOnAsyncTasksForTesting() {
   JNIEnv* env = AttachCurrentThread();
   previous_value_ =
-      Java_InstanceIDBridge_setBlockOnAsyncTasksForTesting(env, true);
+      InstanceIDBridgeJni::setBlockOnAsyncTasksForTesting(  // IN-TEST
+          env, true);
 }
 
 InstanceIDAndroid::ScopedBlockOnAsyncTasksForTesting::
     ~ScopedBlockOnAsyncTasksForTesting() {
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_setBlockOnAsyncTasksForTesting(env, previous_value_);
+  InstanceIDBridgeJni::setBlockOnAsyncTasksForTesting(  // IN-TEST
+      env, previous_value_);
 }
 
 // static
@@ -56,7 +59,7 @@ InstanceIDAndroid::InstanceIDAndroid(const std::string& app_id,
   std::string subtype = app_id;
 
   JNIEnv* env = AttachCurrentThread();
-  java_ref_.Reset(Java_InstanceIDBridge_create(
+  java_ref_.Reset(InstanceIDBridgeJni::create(
       env, reinterpret_cast<intptr_t>(this), subtype));
 }
 
@@ -64,7 +67,7 @@ InstanceIDAndroid::~InstanceIDAndroid() {
   DCHECK(thread_checker_.CalledOnValidThread());
 
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_destroy(env, java_ref_);
+  java_ref_->destroy(env);
 }
 
 void InstanceIDAndroid::GetID(GetIDCallback callback) {
@@ -74,7 +77,7 @@ void InstanceIDAndroid::GetID(GetIDCallback callback) {
       std::make_unique<GetIDCallback>(std::move(callback)));
 
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_getId(env, java_ref_, request_id);
+  java_ref_->getId(env, request_id);
 }
 
 void InstanceIDAndroid::GetCreationTime(GetCreationTimeCallback callback) {
@@ -84,7 +87,7 @@ void InstanceIDAndroid::GetCreationTime(GetCreationTimeCallback callback) {
       std::make_unique<GetCreationTimeCallback>(std::move(callback)));
 
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_getCreationTime(env, java_ref_, request_id);
+  java_ref_->getCreationTime(env, request_id);
 }
 
 void InstanceIDAndroid::GetToken(
@@ -108,8 +111,7 @@ void InstanceIDAndroid::GetToken(
       [](int sum, Flags flag) { return sum + static_cast<int>(flag); });
 
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_getToken(env, java_ref_, request_id, authorized_entity,
-                                 scope, java_flags);
+  java_ref_->getToken(env, request_id, authorized_entity, scope, java_flags);
 }
 
 void InstanceIDAndroid::ValidateToken(const std::string& authorized_entity,
@@ -130,8 +132,7 @@ void InstanceIDAndroid::DeleteTokenImpl(const std::string& authorized_entity,
       std::make_unique<DeleteTokenCallback>(std::move(callback)));
 
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_deleteToken(env, java_ref_, request_id,
-                                    authorized_entity, scope);
+  java_ref_->deleteToken(env, request_id, authorized_entity, scope);
 }
 
 void InstanceIDAndroid::DeleteIDImpl(DeleteIDCallback callback) {
@@ -141,12 +142,10 @@ void InstanceIDAndroid::DeleteIDImpl(DeleteIDCallback callback) {
       std::make_unique<DeleteIDCallback>(std::move(callback)));
 
   JNIEnv* env = AttachCurrentThread();
-  Java_InstanceIDBridge_deleteInstanceID(env, java_ref_, request_id);
+  java_ref_->deleteInstanceID(env, request_id);
 }
 
-void InstanceIDAndroid::DidGetID(JNIEnv* env,
-                                 int32_t request_id,
-                                 const std::string& id) {
+void InstanceIDAndroid::DidGetID(int32_t request_id, const std::string& id) {
   DCHECK(thread_checker_.CalledOnValidThread());
 
   GetIDCallback* callback = get_id_callbacks_.Lookup(request_id);
@@ -155,8 +154,7 @@ void InstanceIDAndroid::DidGetID(JNIEnv* env,
   get_id_callbacks_.Remove(request_id);
 }
 
-void InstanceIDAndroid::DidGetCreationTime(JNIEnv* env,
-                                           int32_t request_id,
+void InstanceIDAndroid::DidGetCreationTime(int32_t request_id,
                                            int64_t creation_time_unix_ms) {
   DCHECK(thread_checker_.CalledOnValidThread());
 
@@ -175,8 +173,7 @@ void InstanceIDAndroid::DidGetCreationTime(JNIEnv* env,
   get_creation_time_callbacks_.Remove(request_id);
 }
 
-void InstanceIDAndroid::DidGetToken(JNIEnv* env,
-                                    int32_t request_id,
+void InstanceIDAndroid::DidGetToken(int32_t request_id,
                                     const std::string& token) {
   DCHECK(thread_checker_.CalledOnValidThread());
 
@@ -187,9 +184,7 @@ void InstanceIDAndroid::DidGetToken(JNIEnv* env,
   get_token_callbacks_.Remove(request_id);
 }
 
-void InstanceIDAndroid::DidDeleteToken(JNIEnv* env,
-                                       int32_t request_id,
-                                       bool success) {
+void InstanceIDAndroid::DidDeleteToken(int32_t request_id, bool success) {
   DCHECK(thread_checker_.CalledOnValidThread());
 
   DeleteTokenCallback* callback = delete_token_callbacks_.Lookup(request_id);
@@ -199,9 +194,7 @@ void InstanceIDAndroid::DidDeleteToken(JNIEnv* env,
   delete_token_callbacks_.Remove(request_id);
 }
 
-void InstanceIDAndroid::DidDeleteID(JNIEnv* env,
-                                    int32_t request_id,
-                                    bool success) {
+void InstanceIDAndroid::DidDeleteID(int32_t request_id, bool success) {
   DCHECK(thread_checker_.CalledOnValidThread());
 
   DeleteIDCallback* callback = delete_id_callbacks_.Lookup(request_id);

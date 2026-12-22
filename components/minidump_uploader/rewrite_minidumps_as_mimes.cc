@@ -305,7 +305,6 @@ void WriteAnrAsMime(crashpad::FileReader* anr_reader,
 }
 
 static void JNI_CrashReportMimeWriter_RewriteAnrsAsMIMEs(
-    JNIEnv* env,
     const std::vector<std::string>& anr_strings,
     const std::string& dest_dir) {
   for (size_t i = 0; i < anr_strings.size(); i += 4) {
@@ -335,7 +334,6 @@ static void JNI_CrashReportMimeWriter_RewriteAnrsAsMIMEs(
 }
 
 static void JNI_CrashReportMimeWriter_RewriteMinidumpsAsMIMEs(
-    JNIEnv* env,
     const std::string& src_dir,
     const std::string& dest_dir) {
   RewriteMinidumpsAsMIMEs(base::FilePath(src_dir), base::FilePath(dest_dir),
@@ -344,7 +342,6 @@ static void JNI_CrashReportMimeWriter_RewriteMinidumpsAsMIMEs(
 
 static std::vector<std::string>
 JNI_CrashReportMimeWriter_RewriteMinidumpsAsMIMEsAndGetCrashKeys(
-    JNIEnv* env,
     const std::string& src_dir,
     const std::string& dest_dir) {
   std::vector<std::string> key_value_arr;

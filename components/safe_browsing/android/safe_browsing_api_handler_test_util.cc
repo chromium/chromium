@@ -21,25 +21,25 @@ namespace safe_browsing::test {
 void WithMockSafeBrowsingApiHandler::SetUp() {
   env_ = jni_zero::AttachCurrentThread();
   ASSERT_TRUE(env_);
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setUp(env_);
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::setUp(env_);
 }
 
 void WithMockSafeBrowsingApiHandler::TearDown() {
   SafeBrowsingApiHandlerBridge::GetInstance()
       .ResetSafeBrowsingApiAvailableForTesting();
   SafeBrowsingApiHandlerBridge::GetInstance().ResetSafetyNetIdForTesting();
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_tearDown(env_);
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::tearDown(env_);
 }
 
 void WithMockSafeBrowsingApiHandler::SetSafetyNetApiInitializationState(
     SafetyNetApiInitializationState state) {
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setSafetyNetApiInitializationState(
-      env_, static_cast<int>(state));
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
+      setSafetyNetApiInitializationState(env_, static_cast<int>(state));
 }
 
 void WithMockSafeBrowsingApiHandler::SetVerifyAppsResult(
     VerifyAppsEnabledResult result) {
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setVerifyAppsResult(
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::setVerifyAppsResult(
       env_, static_cast<int>(result));
 }
 
@@ -47,13 +47,13 @@ void WithMockSafeBrowsingApiHandler::SetHarmfulAppsResult(
     HasHarmfulAppsResultStatus result,
     int num_of_apps,
     int status_code) {
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setHarmfulAppsResult(
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::setHarmfulAppsResult(
       env_, static_cast<int>(result), num_of_apps, status_code);
 }
 
 void WithMockSafeBrowsingApiHandler::SetSafetyNetIdResultEmpty() {
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setSafetyNetIdResultEmpty(
-      env_);
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
+      setSafetyNetIdResultEmpty(env_);
 }
 
 void WithMockSafeBrowsingApiHandler::AddLocalAllowlistEntry(
@@ -64,10 +64,10 @@ void WithMockSafeBrowsingApiHandler::AddLocalAllowlistEntry(
       base::android::ConvertUTF8ToJavaString(env_, url.spec());
 
   if (is_download_allowlist) {
-    Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setCsdDownloadAllowlistMatch(
-        env_, j_url, is_match);
+    SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
+        setCsdDownloadAllowlistMatch(env_, j_url, is_match);
   } else {
-    Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setCsdAllowlistMatch(
+    SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::setCsdAllowlistMatch(
         env_, j_url, is_match);
   }
 }
@@ -95,13 +95,14 @@ void WithMockSafeBrowsingApiHandler::AddSafeBrowsingResponse(
   for (auto returned_threat_attribute : returned_threat_attributes) {
     *itr++ = static_cast<int>(returned_threat_attribute);
   }
-  Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setSafeBrowsingApiHandlerResponse(
-      env_, j_url, base::android::ToJavaIntArray(env_, int_threat_types),
-      static_cast<int>(expected_protocol),
-      static_cast<int>(returned_lookup_result),
-      static_cast<int>(returned_threat_type),
-      base::android::ToJavaIntArray(env_, int_threat_attributes),
-      static_cast<int>(returned_response_status));
+  SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
+      setSafeBrowsingApiHandlerResponse(
+          env_, j_url, base::android::ToJavaIntArray(env_, int_threat_types),
+          static_cast<int>(expected_protocol),
+          static_cast<int>(returned_lookup_result),
+          static_cast<int>(returned_threat_type),
+          base::android::ToJavaIntArray(env_, int_threat_attributes),
+          static_cast<int>(returned_response_status));
 }
 
 void WithMockSafeBrowsingApiHandler::RunHashDatabaseUrlCheck(
@@ -143,10 +144,9 @@ void WithMockSafeBrowsingApiHandler::RunHashRealTimeUrlCheck(
   SafeBrowsingApiHandlerBridge::GetInstance().StartHashRealTimeUrlCheck(
       std::move(callback), url, threat_types);
   run_loop.Run();
-  EXPECT_EQ(
-      Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_getSafeBrowsingApiUrlCheckTimeObserverResult(
-          env_),
-      kExpectedSafeBrowsingCheckDeltaMicroseconds);
+  EXPECT_EQ(SafeBrowsingApiHandlerBridgeNativeUnitTestHelperJni::
+                getSafeBrowsingApiUrlCheckTimeObserverResult(env_),
+            kExpectedSafeBrowsingCheckDeltaMicroseconds);
 }
 
 }  // namespace safe_browsing::test

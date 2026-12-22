@@ -53,8 +53,8 @@ source_set("android") {
     "ads_blocked_dialog.h",
     "subresource_filter_feature_map.cc",
   ]
+  public_deps = [ ":subresource_filter_jni_headers" ]
   deps = [
-    ":subresource_filter_jni_headers",
     "//base",
     "//components/subresource_filter/core/browser",
     "//content/public/browser",

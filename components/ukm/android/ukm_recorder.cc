@@ -25,17 +25,18 @@ struct MetricFromJava {
 
 MetricFromJava ConvertJavaMetric(
     JNIEnv* env,
-    jni_zero::ScopedJavaLocalRef<jobject> j_metric) {
+    jni_zero::JavaRef<JUkmRecorder_Metric> j_metric) {
   MetricFromJava metric;
   metric.name = base::android::ConvertJavaStringToUTF8(
-      env, Java_UkmRecorder_getNameFromMetric(env, j_metric));
-  metric.value = Java_UkmRecorder_getValueFromMetric(env, j_metric);
+      env, UkmRecorderJni::getNameFromMetric(env, j_metric));
+  metric.value = UkmRecorderJni::getValueFromMetric(env, j_metric);
   return metric;
 }
 
-void ConvertJavaMetricsArrayToVector(JNIEnv* env,
-                                     jni_zero::JavaRef<jobjectArray> array,
-                                     std::vector<MetricFromJava>* out) {
+void ConvertJavaMetricsArrayToVector(
+    JNIEnv* env,
+    jni_zero::JavaRef<JArray<JUkmRecorder_Metric>> array,
+    std::vector<MetricFromJava>* out) {
   if (!array) {
     return;
   }
@@ -45,9 +46,7 @@ void ConvertJavaMetricsArrayToVector(JNIEnv* env,
   CHECK_GE(jlength, 0) << "Invalid array length: " << jlength;
   size_t length = static_cast<size_t>(std::max(0, jlength));
   for (size_t i = 0; i < length; ++i) {
-    jni_zero::ScopedJavaLocalRef<jobject> j_metric = jni_zero::AdoptRef(
-        env, static_cast<jobject>(env->GetObjectArrayElement(array.obj(), i)));
-    out->emplace_back(ConvertJavaMetric(env, j_metric));
+    out->emplace_back(ConvertJavaMetric(env, array.Get(env, i)));
   }
 }
 
@@ -56,7 +55,7 @@ static void JNI_UkmRecorder_RecordEventWithMultipleMetrics(
     JNIEnv* env,
     jni_zero::JavaRef<JWebContents> j_web_contents,
     jni_zero::JavaRef<jstring> j_event_name,
-    jni_zero::JavaRef<jobjectArray> j_metrics) {
+    jni_zero::JavaRef<JArray<JUkmRecorder_Metric>> j_metrics) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   const std::string event_name(

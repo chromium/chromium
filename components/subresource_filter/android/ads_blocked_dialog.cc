@@ -39,7 +39,7 @@ std::unique_ptr<AdsBlockedDialogBase> AdsBlockedDialog::Create(
 }
 
 AdsBlockedDialog::AdsBlockedDialog(
-    jni_zero::ScopedJavaLocalRef<jobject> j_window_android,
+    jni_zero::JavaRef<JWindowAndroid> j_window_android,
     base::OnceClosure allow_ads_clicked_callback,
     base::OnceClosure learn_more_clicked_callback,
     base::OnceClosure dialog_dismissed_callback)
@@ -47,7 +47,7 @@ AdsBlockedDialog::AdsBlockedDialog(
       learn_more_clicked_callback_(std::move(learn_more_clicked_callback)),
       dialog_dismissed_callback_(std::move(dialog_dismissed_callback)) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ads_blocked_dialog_ = Java_AdsBlockedDialog_create(
+  java_ads_blocked_dialog_ = AdsBlockedDialogJni::create(
       env, jni_zero::MakeRaw(this), j_window_android);
 }
 
@@ -61,23 +61,23 @@ AdsBlockedDialog::~AdsBlockedDialog() {
 
 void AdsBlockedDialog::Show(bool should_post_dialog) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AdsBlockedDialog_show(env, java_ads_blocked_dialog_, should_post_dialog);
+  java_ads_blocked_dialog_->show(env, should_post_dialog);
 }
 
 void AdsBlockedDialog::Dismiss() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AdsBlockedDialog_dismiss(env, java_ads_blocked_dialog_);
+  java_ads_blocked_dialog_->dismiss(env);
 }
 
-void AdsBlockedDialog::OnAllowAdsClicked(JNIEnv* env) {
+void AdsBlockedDialog::OnAllowAdsClicked() {
   std::move(allow_ads_clicked_callback_).Run();
 }
 
-void AdsBlockedDialog::OnLearnMoreClicked(JNIEnv* env) {
+void AdsBlockedDialog::OnLearnMoreClicked() {
   std::move(learn_more_clicked_callback_).Run();
 }
 
-void AdsBlockedDialog::OnDismissed(JNIEnv* env) {
+void AdsBlockedDialog::OnDismissed() {
   Dismiss();
   java_ads_blocked_dialog_.Reset();
   std::move(dialog_dismissed_callback_).Run();

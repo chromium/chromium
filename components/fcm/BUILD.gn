@@ -33,7 +33,7 @@ static_library("fcm") {
       "fcm_driver_android.cc",
       "fcm_driver_android.h",
     ]
-    deps += [ "android:jni_headers" ]
+    public_deps += [ "android:jni_headers" ]
   }
 }
 

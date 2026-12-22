@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_GCM_DRIVER_GCM_DRIVER_ANDROID_H_
 #define COMPONENTS_GCM_DRIVER_GCM_DRIVER_ANDROID_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <optional>
 #include <string>
@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
+#include "components/gcm_driver/android/jni_headers/GCMDriver_shared_jni.h"
 #include "components/gcm_driver/gcm_driver.h"
 #include "components/gcm_driver/gcm_stats_recorder_android.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -43,15 +44,11 @@ class GCMDriverAndroid : public GCMDriver,
   ~GCMDriverAndroid() override;
 
   // Methods called from Java via JNI:
-  void OnRegisterFinished(JNIEnv* env,
-                          const std::string& app_id,
+  void OnRegisterFinished(const std::string& app_id,
                           const std::string& registration_id,
                           bool success);
-  void OnUnregisterFinished(JNIEnv* env,
-                            const std::string& app_id,
-                            bool success);
+  void OnUnregisterFinished(const std::string& app_id, bool success);
   void OnMessageReceived(
-      JNIEnv* env,
       const std::string& app_id,
       const std::string& sender_id,
       const std::optional<std::string>& message_id,
@@ -92,7 +89,7 @@ class GCMDriverAndroid : public GCMDriver,
                                fcm::FcmDecryptionResult result) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JGCMDriver> java_ref_;
 
   // Callback for SetGCMRecording.
   GCMStatisticsRecordingCallback gcm_statistics_recording_callback_;

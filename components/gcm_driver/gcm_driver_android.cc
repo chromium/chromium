@@ -4,6 +4,7 @@
 
 #include "components/gcm_driver/gcm_driver_android.h"
 
+#include <jni.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -37,19 +38,18 @@ GCMDriverAndroid::GCMDriverAndroid(
   if (enabled) {
     JNIEnv* env = AttachCurrentThread();
     java_ref_.Reset(
-        Java_GCMDriver_create(env, reinterpret_cast<intptr_t>(this)));
+        GCMDriverJni::create(env, reinterpret_cast<intptr_t>(this)));
   }
 }
 
 GCMDriverAndroid::~GCMDriverAndroid() {
   if (java_ref_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_GCMDriver_destroy(env, java_ref_);
+    java_ref_->destroy(env);
   }
 }
 
-void GCMDriverAndroid::OnRegisterFinished(JNIEnv* env,
-                                          const std::string& app_id,
+void GCMDriverAndroid::OnRegisterFinished(const std::string& app_id,
                                           const std::string& registration_id,
                                           bool success) {
   GCMClient::Result result =
@@ -60,8 +60,7 @@ void GCMDriverAndroid::OnRegisterFinished(JNIEnv* env,
   RegisterFinished(app_id, registration_id, result);
 }
 
-void GCMDriverAndroid::OnUnregisterFinished(JNIEnv* env,
-                                            const std::string& app_id,
+void GCMDriverAndroid::OnUnregisterFinished(const std::string& app_id,
                                             bool success) {
   GCMClient::Result result =
       success ? GCMClient::SUCCESS : GCMClient::UNKNOWN_ERROR;
@@ -72,7 +71,6 @@ void GCMDriverAndroid::OnUnregisterFinished(JNIEnv* env,
 }
 
 void GCMDriverAndroid::OnMessageReceived(
-    JNIEnv* env,
     const std::string& app_id,
     const std::string& sender_id,
     const std::optional<std::string>& message_id,
@@ -130,7 +128,7 @@ void GCMDriverAndroid::AddAppHandler(const std::string& app_id,
   JNIEnv* env = AttachCurrentThread();
   // TODO(melandory, mamir): check if messages were persisted
   // and only then go to java.
-  Java_GCMDriver_replayPersistedMessages(env, java_ref_, app_id);
+  java_ref_->replayPersistedMessages(env, app_id);
 }
 
 void GCMDriverAndroid::WaitForInitialConnectionReady(
@@ -212,7 +210,7 @@ void GCMDriverAndroid::RegisterImpl(
 
   recorder_.RecordRegistrationSent(app_id);
 
-  Java_GCMDriver_register(env, java_ref_, app_id, sender_ids[0]);
+  java_ref_->register_(env, app_id, sender_ids[0]);
 }
 
 void GCMDriverAndroid::UnregisterImpl(const std::string& app_id) {
@@ -227,7 +225,7 @@ void GCMDriverAndroid::UnregisterWithSenderIdImpl(
 
   recorder_.RecordUnregistrationSent(app_id);
 
-  Java_GCMDriver_unregister(env, java_ref_, app_id, sender_id);
+  java_ref_->unregister(env, app_id, sender_id);
 }
 
 void GCMDriverAndroid::SendImpl(const std::string& app_id,

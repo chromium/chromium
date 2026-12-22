@@ -4,7 +4,7 @@
 
 #include "base/android/feature_map.h"
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
@@ -31,7 +31,7 @@ base::android::FeatureMap* GetFeatureMap() {
 
 }  // namespace
 
-static int64_t JNI_GwpAsanFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_GwpAsanFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

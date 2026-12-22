@@ -93,7 +93,7 @@ void LaunchDateAndTimeSettings() {
 // https://crbug.com/430877 .
 #if BUILDFLAG(IS_ANDROID)
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DateAndTimeSettingsHelper_openDateAndTimeSettings(env);
+  DateAndTimeSettingsHelperJni::openDateAndTimeSettings(env);
 #elif BUILDFLAG(IS_LINUX)
   std::unique_ptr<base::Environment> env = base::Environment::Create();
   std::vector<std::string> argv = GetDateAndTimeSettingsCommand(env.get());

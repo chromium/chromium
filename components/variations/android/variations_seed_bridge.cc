@@ -4,6 +4,8 @@
 
 #include "components/variations/android/variations_seed_bridge.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/time/time.h"
@@ -22,18 +24,18 @@ namespace android {
 
 std::unique_ptr<variations::SeedResponse> GetVariationsFirstRunSeed() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_seed_data =
-      Java_VariationsSeedBridge_getVariationsFirstRunSeedData(env);
+  ScopedJavaLocalRef<JArray<int8_t>> j_seed_data =
+      VariationsSeedBridgeJni::getVariationsFirstRunSeedData(env);
   ScopedJavaLocalRef<jstring> j_seed_signature =
-      Java_VariationsSeedBridge_getVariationsFirstRunSeedSignature(env);
+      VariationsSeedBridgeJni::getVariationsFirstRunSeedSignature(env);
   ScopedJavaLocalRef<jstring> j_seed_country =
-      Java_VariationsSeedBridge_getVariationsFirstRunSeedCountry(env);
+      VariationsSeedBridgeJni::getVariationsFirstRunSeedCountry(env);
   ScopedJavaLocalRef<jstring> j_seed_geo_level1 =
-      Java_VariationsSeedBridge_getVariationsFirstRunSeedGeoLevel1(env);
+      VariationsSeedBridgeJni::getVariationsFirstRunSeedGeoLevel1(env);
   int64_t j_response_date =
-      Java_VariationsSeedBridge_getVariationsFirstRunSeedDate(env);
+      VariationsSeedBridgeJni::getVariationsFirstRunSeedDate(env);
   bool j_is_gzip_compressed =
-      Java_VariationsSeedBridge_getVariationsFirstRunSeedIsGzipCompressed(env);
+      VariationsSeedBridgeJni::getVariationsFirstRunSeedIsGzipCompressed(env);
 
   auto seed = std::make_unique<variations::SeedResponse>();
   if (!j_seed_data.is_null()) {
@@ -50,17 +52,17 @@ std::unique_ptr<variations::SeedResponse> GetVariationsFirstRunSeed() {
 
 bool HasFirstRunSeed() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_VariationsSeedBridge_hasJavaPref(env);
+  return VariationsSeedBridgeJni::hasJavaPref(env);
 }
 
 void ClearJavaFirstRunPrefs() {
   JNIEnv* env = AttachCurrentThread();
-  Java_VariationsSeedBridge_clearFirstRunPrefs(env);
+  VariationsSeedBridgeJni::clearFirstRunPrefs(env);
 }
 
 void MarkVariationsSeedAsStored() {
   JNIEnv* env = AttachCurrentThread();
-  Java_VariationsSeedBridge_markVariationsSeedAsStored(env);
+  VariationsSeedBridgeJni::markVariationsSeedAsStored(env);
 }
 
 void SetJavaFirstRunPrefsForTesting(const std::string& seed_data,
@@ -70,7 +72,7 @@ void SetJavaFirstRunPrefsForTesting(const std::string& seed_data,
                                     int64_t response_date,
                                     bool is_gzip_compressed) {
   JNIEnv* env = AttachCurrentThread();
-  Java_VariationsSeedBridge_setVariationsFirstRunSeed(
+  VariationsSeedBridgeJni::setVariationsFirstRunSeed(
       env, base::android::ToJavaByteArray(env, seed_data),
       ConvertUTF8ToJavaString(env, seed_signature),
       ConvertUTF8ToJavaString(env, seed_country),
@@ -81,7 +83,7 @@ void SetJavaFirstRunPrefsForTesting(const std::string& seed_data,
 
 bool HasMarkedPrefsForTesting() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_VariationsSeedBridge_hasNativePref(env);
+  return VariationsSeedBridgeJni::hasNativePref(env);
 }
 
 }  // namespace android
