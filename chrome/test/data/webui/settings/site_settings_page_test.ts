@@ -274,13 +274,26 @@ suite('UnusedSitePermissionsReview', function() {
   let page: SettingsSiteSettingsPageElement;
   let safetyHubBrowserProxy: TestSafetyHubBrowserProxy;
 
-  setup(async function() {
-    safetyHubBrowserProxy = new TestSafetyHubBrowserProxy();
-    SafetyHubBrowserProxyImpl.setInstance(safetyHubBrowserProxy);
+  async function createPage() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     page = document.createElement('settings-site-settings-page');
     document.body.appendChild(page);
     await microtasksFinished();
+  }
+
+  setup(async function() {
+    loadTimeData.overrideValues({
+      isGuest: false,
+    });
+    safetyHubBrowserProxy = new TestSafetyHubBrowserProxy();
+    SafetyHubBrowserProxyImpl.setInstance(safetyHubBrowserProxy);
+    await createPage();
+  });
+
+  teardown(function() {
+    loadTimeData.overrideValues({
+      isGuest: false,
+    });
   });
 
   test('VisibilityWithChangingPermissionList', async function() {
@@ -326,6 +339,13 @@ suite('UnusedSitePermissionsReview', function() {
     loadTimeData.overrideValues({
       isGuest: true,
     });
+    safetyHubBrowserProxy.reset();
+    await createPage();
+
+    assertEquals(
+        0,
+        safetyHubBrowserProxy.getCallCount(
+            'getRevokedUnusedSitePermissionsList'));
 
     // The element is not visible since it is guest mode.
     webUIListenerCallback(
@@ -333,11 +353,6 @@ suite('UnusedSitePermissionsReview', function() {
         unusedSitePermissionMockData);
     await microtasksFinished();
     assertFalse(isChildVisible(page, '#safetyHubModule'));
-
-    // Reset loadTimeData values.
-    loadTimeData.overrideValues({
-      isGuest: false,
-    });
   });
 });
 
