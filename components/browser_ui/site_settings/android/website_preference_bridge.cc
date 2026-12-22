@@ -741,11 +741,8 @@ void OnCookiesInfoReady(
   base::android::RunObjectCallbackAndroid(java_callback, map);
 }
 
-// WebsitePreferenceBridge.Natives.fetchStorageInfo, fetchLocalStorageInfo, and
-// fetchSharedDictionaryInfo declare `Callback<?>` to match the public raw
-// ArrayList/HashMap callbacks, so keep JCallback<jobject>.
 void OnStorageInfoReady(
-    const ScopedJavaGlobalRef<JCallback<jobject>>& java_callback,
+    const ScopedJavaGlobalRef<JCallback<JList<JStorageInfo>>>& java_callback,
     const storage::UsageInfoEntries& entries) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JList<JStorageInfo>> list =
@@ -785,7 +782,8 @@ void OnStorageInfoCleared(
 void OnLocalStorageModelInfoLoaded(
     BrowserContext* browser_context,
     bool fetch_important,
-    const ScopedJavaGlobalRef<JCallback<jobject>>& java_callback,
+    const ScopedJavaGlobalRef<JCallback<JMap<jstring, JLocalStorageInfo>>>&
+        java_callback,
     const std::list<content::StorageUsageInfo>& local_storage_info) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JMap<jstring, JLocalStorageInfo>> map =
@@ -817,7 +815,8 @@ void OnLocalStorageModelInfoLoaded(
 
 void OnSharedDictionaryInfoLoaded(
     BrowserContext* browser_context,
-    const ScopedJavaGlobalRef<JCallback<jobject>>& java_callback,
+    const ScopedJavaGlobalRef<JCallback<JList<JSharedDictionaryInfo>>>&
+        java_callback,
     const std::vector<net::SharedDictionaryUsageInfo>& shared_dictionary_info) {
   JNIEnv* env = AttachCurrentThread();
 
@@ -860,7 +859,7 @@ static void JNI_WebsitePreferenceBridge_FetchCookiesInfo(
 
 static void JNI_WebsitePreferenceBridge_FetchLocalStorageInfo(
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<JCallback<jobject>> java_callback,
+    JavaRef<JCallback<JMap<jstring, JLocalStorageInfo>>> java_callback,
     bool fetch_important) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
   auto local_storage_helper =
@@ -868,30 +867,32 @@ static void JNI_WebsitePreferenceBridge_FetchLocalStorageInfo(
           browser_context->GetDefaultStoragePartition());
   local_storage_helper->StartFetching(base::BindOnce(
       &OnLocalStorageModelInfoLoaded, browser_context, fetch_important,
-      ScopedJavaGlobalRef<JCallback<jobject>>(java_callback)));
+      ScopedJavaGlobalRef<JCallback<JMap<jstring, JLocalStorageInfo>>>(
+          java_callback)));
 }
 
 static void JNI_WebsitePreferenceBridge_FetchStorageInfo(
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<JCallback<jobject>> java_callback) {
+    JavaRef<JCallback<JList<JStorageInfo>>> java_callback) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
 
   auto storage_info_fetcher =
       base::MakeRefCounted<browser_ui::StorageInfoFetcher>(browser_context);
-  storage_info_fetcher->FetchStorageInfo(
-      base::BindOnce(&OnStorageInfoReady,
-                     ScopedJavaGlobalRef<JCallback<jobject>>(java_callback)));
+  storage_info_fetcher->FetchStorageInfo(base::BindOnce(
+      &OnStorageInfoReady,
+      ScopedJavaGlobalRef<JCallback<JList<JStorageInfo>>>(java_callback)));
 }
 
 static void JNI_WebsitePreferenceBridge_FetchSharedDictionaryInfo(
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<JCallback<jobject>> java_callback) {
+    JavaRef<JCallback<JList<JSharedDictionaryInfo>>> java_callback) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
   browser_context->GetDefaultStoragePartition()
       ->GetNetworkContext()
       ->GetSharedDictionaryUsageInfo(base::BindOnce(
           &OnSharedDictionaryInfoLoaded, browser_context,
-          ScopedJavaGlobalRef<JCallback<jobject>>(java_callback)));
+          ScopedJavaGlobalRef<JCallback<JList<JSharedDictionaryInfo>>>(
+              java_callback)));
 }
 
 static void JNI_WebsitePreferenceBridge_ClearLocalStorageData(

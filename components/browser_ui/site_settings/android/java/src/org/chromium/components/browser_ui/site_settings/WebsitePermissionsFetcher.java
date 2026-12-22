@@ -31,9 +31,9 @@ import org.chromium.url.Origin;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
@@ -558,11 +558,9 @@ public class WebsitePermissionsFetcher {
                         mBrowserContextHandle,
                         new Callback<>() {
                             @Override
-                            public void onResult(HashMap result) {
-                                for (Object o : result.entrySet()) {
-                                    @SuppressWarnings("unchecked")
-                                    Map.Entry<String, LocalStorageInfo> entry =
-                                            (Map.Entry<String, LocalStorageInfo>) o;
+                            public void onResult(Map<String, LocalStorageInfo> result) {
+                                for (Map.Entry<String, LocalStorageInfo> entry :
+                                        result.entrySet()) {
                                     String address = entry.getKey();
                                     if (address == null) continue;
                                     findOrCreateSite(address, null)
@@ -611,11 +609,8 @@ public class WebsitePermissionsFetcher {
                         mBrowserContextHandle,
                         new Callback<>() {
                             @Override
-                            public void onResult(ArrayList result) {
-                                @SuppressWarnings("unchecked")
-                                ArrayList<StorageInfo> infoArray = result;
-
-                                for (StorageInfo info : infoArray) {
+                            public void onResult(List<StorageInfo> result) {
+                                for (StorageInfo info : result) {
                                     String address = info.getHost();
                                     if (address == null) continue;
                                     // Convert host to origin, in order to avoid duplication in the
@@ -640,11 +635,8 @@ public class WebsitePermissionsFetcher {
                         mBrowserContextHandle,
                         new Callback<>() {
                             @Override
-                            public void onResult(ArrayList result) {
-                                @SuppressWarnings("unchecked")
-                                ArrayList<SharedDictionaryInfo> infoArray = result;
-
-                                for (SharedDictionaryInfo info : infoArray) {
+                            public void onResult(List<SharedDictionaryInfo> result) {
+                                for (SharedDictionaryInfo info : result) {
                                     String origin = info.getOrigin();
                                     if (origin == null) continue;
                                     findOrCreateSite(origin, null).addSharedDictionaryInfo(info);

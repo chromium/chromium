@@ -88,13 +88,11 @@ public class WebsitePreferenceBridge {
         list.add(new StorageInfo(host, size));
     }
 
-    // Must return an ArrayList at runtime because fetchStorageInfo() takes Callback<ArrayList>.
     @CalledByNative
     private static List<StorageInfo> createStorageInfoList() {
         return new ArrayList<>();
     }
 
-    // Must return a HashMap at runtime because fetchLocalStorageInfo() takes Callback<HashMap>.
     @CalledByNative
     private static Map<String, LocalStorageInfo> createLocalStorageInfoMap() {
         return new HashMap<>();
@@ -106,8 +104,6 @@ public class WebsitePreferenceBridge {
         map.put(origin, new LocalStorageInfo(origin, size, important));
     }
 
-    // Must return an ArrayList at runtime because fetchSharedDictionaryInfo() takes
-    // Callback<ArrayList>.
     @CalledByNative
     private static List<SharedDictionaryInfo> createSharedDictionaryInfoList() {
         return new ArrayList<>();
@@ -157,19 +153,20 @@ public class WebsitePreferenceBridge {
 
     public void fetchLocalStorageInfo(
             BrowserContextHandle browserContextHandle,
-            Callback<HashMap> callback,
+            Callback<Map<String, LocalStorageInfo>> callback,
             boolean fetchImportant) {
         WebsitePreferenceBridgeJni.get()
                 .fetchLocalStorageInfo(browserContextHandle, callback, fetchImportant);
     }
 
     public void fetchStorageInfo(
-            BrowserContextHandle browserContextHandle, Callback<ArrayList> callback) {
+            BrowserContextHandle browserContextHandle, Callback<List<StorageInfo>> callback) {
         WebsitePreferenceBridgeJni.get().fetchStorageInfo(browserContextHandle, callback);
     }
 
     public void fetchSharedDictionaryInfo(
-            BrowserContextHandle browserContextHandle, Callback<ArrayList> callback) {
+            BrowserContextHandle browserContextHandle,
+            Callback<List<SharedDictionaryInfo>> callback) {
         WebsitePreferenceBridgeJni.get().fetchSharedDictionaryInfo(browserContextHandle, callback);
     }
 
@@ -656,16 +653,16 @@ public class WebsitePreferenceBridge {
                 BrowserContextHandle browserContextHandle,
                 Callback<Map<String, CookiesInfo>> callback);
 
-        // Use wildcard Callback<?> so the public fetch*Info() methods can take raw
-        // Callback<ArrayList> / Callback<HashMap> without exposing them to JNI.
-        void fetchStorageInfo(BrowserContextHandle browserContextHandle, Callback<?> callback);
+        void fetchStorageInfo(
+                BrowserContextHandle browserContextHandle, Callback<List<StorageInfo>> callback);
 
         void fetchSharedDictionaryInfo(
-                BrowserContextHandle browserContextHandle, Callback<?> callback);
+                BrowserContextHandle browserContextHandle,
+                Callback<List<SharedDictionaryInfo>> callback);
 
         void fetchLocalStorageInfo(
                 BrowserContextHandle browserContextHandle,
-                Callback<?> callback,
+                Callback<Map<String, LocalStorageInfo>> callback,
                 boolean includeImportant);
 
         void getOriginsForPermission(

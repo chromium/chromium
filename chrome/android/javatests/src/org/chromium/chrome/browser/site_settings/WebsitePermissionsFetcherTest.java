@@ -499,7 +499,7 @@ public class WebsitePermissionsFetcherTest {
         @Override
         public void fetchLocalStorageInfo(
                 BrowserContextHandle browserContextHandle,
-                Callback<HashMap> callback,
+                Callback<Map<String, LocalStorageInfo>> callback,
                 boolean fetchImportant) {
             if (fetchImportant) {
                 callback.onResult(mImportantLocalStorageInfoMap);
@@ -517,13 +517,14 @@ public class WebsitePermissionsFetcherTest {
 
         @Override
         public void fetchStorageInfo(
-                BrowserContextHandle browserContextHandle, Callback<ArrayList> callback) {
+                BrowserContextHandle browserContextHandle, Callback<List<StorageInfo>> callback) {
             callback.onResult(mStorageInfos);
         }
 
         @Override
         public void fetchSharedDictionaryInfo(
-                BrowserContextHandle browserContextHandle, Callback<ArrayList> callback) {
+                BrowserContextHandle browserContextHandle,
+                Callback<List<SharedDictionaryInfo>> callback) {
             callback.onResult(mSharedDictionaryInfos);
         }
 
