@@ -54,9 +54,9 @@ namespace {
 // may be -1 if |array| is not a valid Java array), provide a safe wrapper
 // that always returns a valid, non-negative size.
 template <typename JavaArrayType>
-size_t SafeGetArrayLength(JNIEnv* env, JavaArrayType jarray) {
-  DCHECK(jarray);
-  jsize length = env->GetArrayLength(jarray);
+size_t SafeGetArrayLength(JNIEnv* env, JavaArrayType array) {
+  DCHECK(array);
+  jsize length = env->GetArrayLength(array);
   DCHECK_GE(length, 0) << "Invalid array length: " << length;
   return static_cast<size_t>(std::max(0, length));
 }

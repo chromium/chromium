@@ -695,11 +695,11 @@ static void JNI_WebsitePreferenceBridge_RevokeObjectPermission(
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
     JavaRef<jstring> jorigin,
-    JavaRef<jstring> jobject) {
+    JavaRef<jstring> j_object) {
   GURL origin(ConvertJavaStringToUTF8(env, jorigin));
   DCHECK(origin.is_valid());
   std::optional<base::Value> object =
-      base::JSONReader::Read(ConvertJavaStringToUTF8(env, jobject),
+      base::JSONReader::Read(ConvertJavaStringToUTF8(env, j_object),
                              base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   DCHECK(object && object->is_dict());
   permissions::ObjectPermissionContextBase* context = GetChooserContext(
