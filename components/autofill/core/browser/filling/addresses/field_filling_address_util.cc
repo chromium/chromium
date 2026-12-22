@@ -29,6 +29,7 @@
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/filling/field_filling_util.h"
 #include "components/autofill/core/browser/geo/autofill_country.h"
+#include "components/autofill/core/browser/geo/phone_number_i18n.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/address_data.h"
@@ -160,13 +161,24 @@ std::optional<SelectOption> GetPhoneCountryCodeSelectControlValue(
   return {};
 }
 
-// Returns the phone number value for the given `field_max_length`. The
-// returned value might be `number`, or `city_and_number`, or could possibly
-// be a meaningful subset `number`, if that's appropriate for the field.
+// Returns the phone number value to fill into an input with `field_max_length`.
+// Omits an optional trunk prefix when applicable, or falls back to
+// `PHONE_HOME_CITY_AND_NUMBER` or a trailing substring if the value exceeds
+// `field_max_length`.
 std::u16string GetPhoneNumberValueForInput(
+    const std::u16string& value,
+    const AutofillProfile& profile,
+    FieldType field_type,
     uint64_t field_max_length,
-    const std::u16string& number,
-    const std::u16string& city_and_number) {
+    const base::i18n::LanguageTag& app_locale) {
+  const std::u16string number =
+      field_type == PHONE_HOME_CITY_AND_NUMBER &&
+              i18n::ShouldOmitOptionalTrunkPrefix(
+                  profile.GetInfo(PHONE_HOME_COUNTRY_CODE, app_locale))
+          ? profile.GetInfo(PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX,
+                            app_locale)
+          : value;
+
   // If the complete `number` fits into the field return it as is.
   // `field_max_length == 0` means that there's no size limit.
   if (field_max_length == 0 || field_max_length >= number.length()) {
@@ -175,6 +187,8 @@ std::u16string GetPhoneNumberValueForInput(
 
   // Try after removing the country code, if `number` exceeds the maximum size
   // of the field.
+  const std::u16string city_and_number =
+      profile.GetInfo(PHONE_HOME_CITY_AND_NUMBER, app_locale);
   if (city_and_number.length() <= field_max_length) {
     return city_and_number;
   }
@@ -209,9 +223,8 @@ std::u16string GetValueForProfileForInput(
     return {};
   }
   if (GroupTypeOfFieldType(field_type) == FieldTypeGroup::kPhone) {
-    return GetPhoneNumberValueForInput(
-        field.max_length(), value,
-        profile.GetInfo(PHONE_HOME_CITY_AND_NUMBER, app_locale));
+    return GetPhoneNumberValueForInput(value, profile, field_type,
+                                       field.max_length(), app_locale);
   }
   if (field_type == ADDRESS_HOME_STREET_ADDRESS) {
     return GetStreetAddressForInput(value, profile.language_code(),

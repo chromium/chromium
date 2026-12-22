@@ -906,6 +906,13 @@ BASE_FEATURE(kAutofillMoveSmallFormLogicToClient,
 BASE_FEATURE(kAutofillNewSuggestionGeneration,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, filling and national display formatting for
+// `PHONE_HOME_CITY_AND_NUMBER` fields omit the domestic trunk prefix ('0') for
+// Indian (+91) phone numbers without modifying `PhoneNumber::GetInfo()`.
+// TODO(crbug.com/40222549): Clean up when launched.
+BASE_FEATURE(kAutofillOmitOptionalTrunkPrefix,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 // When enabled, `SuggestionType::kAddressEntryOnTyping` suggestions are offered
 // even if `FormFieldData::should_autocomplete()` is false

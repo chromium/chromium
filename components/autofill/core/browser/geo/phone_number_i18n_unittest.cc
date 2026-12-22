@@ -13,6 +13,7 @@
 #include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -346,6 +347,32 @@ TEST(PhoneNumberUtilTest, FormatPhoneNationallyForDisplayWithoutTrunkPrefix) {
       i18n::FormatPhoneNationallyForDisplay(
           "+4930123456", "DE", PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX),
       "30 123456");
+}
+
+// Tests that `kAutofillOmitOptionalTrunkPrefix` omits the leading '0' only for
+// Indian (+91) numbers formatted for `PHONE_HOME_CITY_AND_NUMBER` fields.
+TEST(PhoneNumberUtilTest,
+     FormatPhoneNationallyForDisplay_OmitOptionalTrunkPrefix) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillOmitOptionalTrunkPrefix);
+  EXPECT_EQ(i18n::FormatPhoneNationallyForDisplay("+919876543210", "IN",
+                                                  PHONE_HOME_CITY_AND_NUMBER),
+            "98765 43210");
+  EXPECT_EQ(i18n::FormatPhoneNationallyForDisplay("09876543210", "IN",
+                                                  PHONE_HOME_CITY_AND_NUMBER),
+            "98765 43210");
+  EXPECT_EQ(i18n::FormatPhoneNationallyForDisplay("+911123456789", "IN",
+                                                  PHONE_HOME_CITY_AND_NUMBER),
+            "11 2345 6789");
+  EXPECT_EQ(i18n::FormatPhoneNationallyForDisplay("+919876543210", "US",
+                                                  PHONE_HOME_CITY_AND_NUMBER),
+            "98765 43210");
+  EXPECT_EQ(i18n::FormatPhoneNationallyForDisplay("+4930123456", "IN",
+                                                  PHONE_HOME_CITY_AND_NUMBER),
+            "030 123456");
+  EXPECT_EQ(i18n::FormatPhoneNationallyForDisplay(
+                "+919876543210", "IN", PHONE_HOME_CITY_CODE_WITH_TRUNK_PREFIX),
+            "098765 43210");
 }
 
 // Tests that the phone numbers are correctly formatted to display to the user.

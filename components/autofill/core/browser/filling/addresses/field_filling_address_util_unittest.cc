@@ -7,11 +7,13 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/i18n/language_tag.h"
 #include "base/path_service.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/autofill_type.h"
@@ -981,6 +983,48 @@ INSTANTIATE_TEST_SUITE_P(
                                            u"やまもと あおい",
                                            u"ヤマモト アオイ",
                                            "JP"))));
+
+// Verifies that `kAutofillOmitOptionalTrunkPrefix` omits the leading '0' only
+// for Indian (+91) numbers filled into `PHONE_HOME_CITY_AND_NUMBER` fields.
+TEST_F(FieldFillingAddressUtilTest, OmitOptionalTrunkPrefix) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillOmitOptionalTrunkPrefix);
+  struct TestCase {
+    std::string_view name;
+    std::string_view profile_country;
+    std::u16string_view stored_phone;
+    std::u16string_view expected_value;
+    FieldType field_type = PHONE_HOME_CITY_AND_NUMBER;
+    size_t max_length = 0;
+  };
+
+  static constexpr TestCase kCases[] = {
+      {"IndiaMobile", "IN", u"+91 98765 43210", u"9876543210"},
+      {"IndiaLandline", "IN", u"+91 11 2345 6789", u"1123456789"},
+      {"IndiaDomesticStored", "IN", u"09876543210", u"9876543210"},
+      {"IndiaNumberInForeignProfile", "US", u"+91 98765 43210", u"9876543210"},
+      {"IndiaMaxLength5", "IN", u"+91 98765 43210", u"43210",
+       PHONE_HOME_CITY_AND_NUMBER, 5},
+      {"GermanNumberInIndianProfile", "IN", u"+49 174 1234567", u"01741234567"},
+      {"IndiaWholeNumberField", "IN", u"+91 98765 43210", u"+919876543210",
+       PHONE_HOME_WHOLE_NUMBER},
+  };
+
+  for (const TestCase& tc : kCases) {
+    SCOPED_TRACE(tc.name);
+    AutofillProfile profile(
+        AddressCountryCode(std::string(tc.profile_country)));
+    profile.SetRawInfo(PHONE_HOME_WHOLE_NUMBER, tc.stored_phone);
+    AutofillField field;
+    field.set_max_length(tc.max_length);
+
+    const FillingValueAndType result = GetFillingValueAndTypeForProfile(
+        profile, kAppLocale, tc.field_type, field,
+        /*address_normalizer=*/nullptr);
+    EXPECT_EQ(result.value, tc.expected_value);
+    EXPECT_EQ(result.filling_type, tc.field_type);
+  }
+}
 
 }  // namespace
 

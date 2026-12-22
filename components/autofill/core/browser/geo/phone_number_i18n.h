@@ -106,11 +106,17 @@ std::u16string GetFormattedPhoneNumberForDisplay(
     const AutofillProfile& profile,
     const base::i18n::LanguageTag& locale);
 
+// Returns true if the optional domestic trunk prefix should be omitted for a
+// standalone national phone number with calling code `phone_country_code`
+// (digits only, e.g. u"91").
+bool ShouldOmitOptionalTrunkPrefix(std::u16string_view phone_country_code);
+
 // Returns `phone_number` in i18n::phonenumbers::PhoneNumberUtil::
 // PhoneNumberFormat::NATIONAL format if the number is valid for
 // `country_code` (without a trunk prefix if `field_type` is
-// `PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX`). Otherwise, returns the
-// given `phone_number`.
+// `PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX`, or if `field_type` is
+// `PHONE_HOME_CITY_AND_NUMBER` and `ShouldOmitOptionalTrunkPrefix()` holds).
+// Otherwise, returns the given `phone_number`.
 std::string FormatPhoneNationallyForDisplay(std::string_view phone_number,
                                             const std::string& country_code,
                                             FieldType field_type);

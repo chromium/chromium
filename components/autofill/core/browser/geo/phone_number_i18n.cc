@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
@@ -20,6 +21,7 @@
 #include "components/autofill/core/browser/data_quality/autofill_data_util.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/geo/autofill_country.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "third_party/libphonenumber/phonenumber_api.h"
 
 namespace autofill {
@@ -367,17 +369,35 @@ std::u16string GetFormattedPhoneNumberForDisplay(
   return base::UTF8ToUTF16(phone);
 }
 
+bool ShouldOmitOptionalTrunkPrefix(std::u16string_view phone_country_code) {
+  static constexpr char16_t kIndiaPhoneCountryCode[] = u"91";
+  // Checked before `IsEnabled()` so only Indian (+91) numbers activate the
+  // Finch trial.
+  return phone_country_code == kIndiaPhoneCountryCode &&
+         base::FeatureList::IsEnabled(
+             features::kAutofillOmitOptionalTrunkPrefix);
+}
+
 std::string FormatPhoneNationallyForDisplay(std::string_view phone_number,
                                             const std::string& country_code,
                                             FieldType field_type) {
-  if (IsValidPhoneNumber(phone_number, country_code)) {
-    return FormatPhoneNumber(
-        phone_number, country_code,
-        field_type == PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX
-            ? PhoneFormat::kNationalWithoutTrunkPrefix
-            : PhoneFormat::kNational);
+  ::i18n::phonenumbers::PhoneNumber parsed_number;
+  PhoneNumberUtil* phone_util = PhoneNumberUtil::GetInstance();
+  if (phone_util->ParseAndKeepRawInput(std::string(phone_number), country_code,
+                                       &parsed_number) !=
+          PhoneNumberUtil::NO_PARSING_ERROR ||
+      !phone_util->IsValidNumber(parsed_number)) {
+    return std::string(phone_number);
   }
-  return std::string(phone_number);
+  const bool omit_trunk_prefix =
+      field_type == PHONE_HOME_CITY_AND_NUMBER_WITHOUT_TRUNK_PREFIX ||
+      (field_type == PHONE_HOME_CITY_AND_NUMBER &&
+       ShouldOmitOptionalTrunkPrefix(
+           base::NumberToString16(parsed_number.country_code())));
+  return FormatPhoneNumber(phone_number, country_code,
+                           omit_trunk_prefix
+                               ? PhoneFormat::kNationalWithoutTrunkPrefix
+                               : PhoneFormat::kNational);
 }
 
 std::string FormatPhoneForDisplay(std::string_view phone_number,

@@ -1482,6 +1482,32 @@ TEST_F(AddressSuggestionGeneratorTest,
                   u"030 123456", Suggestion::Text::IsPrimary(true))));
 }
 
+// Verifies that `kAutofillOmitOptionalTrunkPrefix` omits the leading '0' from
+// `PHONE_HOME_CITY_AND_NUMBER` suggestion main text only for Indian (+91)
+// numbers.
+TEST_F(AddressSuggestionGeneratorTest,
+       CreateSuggestionsFromProfiles_OmitOptionalTrunkPrefix) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillOmitOptionalTrunkPrefix);
+  auto get_suggestions = [&](std::string_view country,
+                             std::u16string_view phone) {
+    AutofillProfile profile{AddressCountryCode(std::string(country))};
+    profile.SetRawInfo(PHONE_HOME_WHOLE_NUMBER, phone);
+    return CreateSuggestionsFromProfilesForTest(
+        {profile}, {PHONE_HOME_CITY_AND_NUMBER}, SuggestionType::kAddressEntry,
+        PHONE_HOME_CITY_AND_NUMBER, FormFieldData());
+  };
+  EXPECT_THAT(get_suggestions("IN", u"+91 98765 43210"),
+              SuggestionVectorMainTextsAre(Suggestion::Text(
+                  u"98765 43210", Suggestion::Text::IsPrimary(true))));
+  EXPECT_THAT(get_suggestions("US", u"+91 98765 43210"),
+              SuggestionVectorMainTextsAre(Suggestion::Text(
+                  u"98765 43210", Suggestion::Text::IsPrimary(true))));
+  EXPECT_THAT(get_suggestions("IN", u"+49 30 123456"),
+              SuggestionVectorMainTextsAre(Suggestion::Text(
+                  u"030 123456", Suggestion::Text::IsPrimary(true))));
+}
+
 // Tests that suggestions are not offered on non address fields.
 TEST_F(AddressSuggestionGeneratorTest, NotAddressField) {
   AutofillProfile profile1 = test::GetFullProfile();
