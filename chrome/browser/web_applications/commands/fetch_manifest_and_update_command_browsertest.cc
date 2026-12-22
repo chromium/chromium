@@ -6,10 +6,13 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -17,21 +20,29 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_result.h"
+#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
+#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/locks/web_app_lock_manager.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
+#include "chrome/browser/web_applications/scheduler/manifest_silent_update_result.h"
+#include "chrome/browser/web_applications/scheduler/web_app_install_from_migrate_from_field_result.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
+#include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/webapps/browser/features.h"
+#include "components/webapps/isolated_web_apps/types/iwa_version.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -42,6 +53,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "url/gurl.h"
 
 namespace web_app {
 
@@ -307,6 +319,141 @@ IN_PROC_BROWSER_TEST_F(FetchManifestAndUpdateCommandMigrationTest,
   const WebApp* app_a = provider().registrar_unsafe().GetAppById(app_a_id);
   ASSERT_TRUE(app_a->pending_update_info().has_value());
   EXPECT_EQ(app_a->pending_update_info()->name(), "Migrate From Updated Name");
+}
+
+using FetchManifestAndUpdateCommandIsolatedWebAppTest =
+    IsolatedWebAppBrowserTestHarness;
+
+IN_PROC_BROWSER_TEST_F(FetchManifestAndUpdateCommandIsolatedWebAppTest,
+                       MigrateFromAndLiveUpdatesIgnoredForIsolatedWebApp) {
+  constexpr std::string_view kSubpathManifest = R"({
+    "id": "/subpath_app",
+    "name": "Subpath Trigger",
+    "start_url": "/subpath_page.html",
+    "display": "standalone",
+    "migrate_from": [
+      {
+        "id": "/",
+        "install_url": "/alternate_update.html",
+        "behavior": "force"
+      }
+    ]
+  })";
+
+  constexpr std::string_view kModifiedRootManifest = R"({
+    "name": "Sample IWA",
+    "version": "1.0.0",
+    "id": "/",
+    "scope": "/",
+    "start_url": "/modified_start.html",
+    "display": "standalone",
+    "display_override": ["unframed"],
+    "icons": [
+      {"src": "/icon.png", "sizes": "256x256", "type": "image/png"}
+    ],
+    "file_handlers": [
+      {
+        "action": "/open_doc.html",
+        "accept": {"application/pdf": [".pdf"]}
+      }
+    ],
+    "protocol_handlers": [
+      {"protocol": "web+sample", "url": "/handle_proto.html?u=%s"}
+    ],
+    "shortcuts": [
+      {
+        "name": "Sample Shortcut",
+        "url": "/modified_start.html",
+        "icons": [{"src": "/icon.png", "sizes": "256x256", "type": "image/png"}]
+      }
+    ]
+  })";
+
+  std::unique_ptr<ScopedBundledIsolatedWebApp> bundle =
+      IsolatedWebAppBuilder(
+          ManifestBuilder().SetName("Sample IWA").SetVersion("1.0.0"))
+          .AddHtml("/subpath_page.html",
+                   R"(<!doctype html>
+                      <link rel="manifest" href="/subpath.webmanifest">
+                      <body>Subpath page</body>)")
+          .AddResource("/subpath.webmanifest", kSubpathManifest,
+                       "application/manifest+json")
+          .AddHtml("/alternate_update.html",
+                   R"(<!doctype html>
+                      <link rel="manifest" href="/modified.webmanifest">
+                      <body>Alternate update page</body>)")
+          .AddResource("/modified.webmanifest", kModifiedRootManifest,
+                       "application/manifest+json")
+          .AddHtml("/modified_start.html", "<body>Modified start</body>")
+          .BuildBundle();
+
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo url_info,
+                       bundle->Install(profile()));
+  const GURL iwa_root_url = url_info.origin().GetURL();
+
+  content::RenderFrameHost* iwa_frame = OpenApp(url_info.app_id());
+  ASSERT_NE(iwa_frame, nullptr);
+  BrowserWindowInterface* app_browser = GetBrowserFromFrame(iwa_frame);
+  ASSERT_NE(app_browser, nullptr);
+  content::WebContents* app_web_contents =
+      app_browser->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(app_web_contents, nullptr);
+  ASSERT_EQ(WebAppTabHelper::FromWebContents(app_web_contents)->window_app_id(),
+            url_info.app_id());
+
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      app_browser, iwa_root_url.Resolve("/subpath_page.html")));
+  test::WaitForLoadCompleteAndMaybeManifestSeen(*app_web_contents);
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+
+  histogram_tester.ExpectTotalCount("WebApp.FetchManifestAndUpdate.Result", 0);
+  histogram_tester.ExpectUniqueSample(
+      "WebApp.InstallFromMigrateFromField.Result",
+      WebAppInstallFromMigrateFromFieldResult::kNoSourceAppInstalled, 1);
+  EXPECT_EQ(provider().registrar_unsafe().GetAppById(GenerateAppId(
+                /*manifest_id_path=*/"subpath_app", iwa_root_url)),
+            nullptr);
+
+  const WebApp* iwa =
+      provider().registrar_unsafe().GetAppById(url_info.app_id());
+  ASSERT_NE(iwa, nullptr);
+  EXPECT_EQ(iwa->untranslated_name(), "Sample IWA");
+  EXPECT_EQ(iwa->start_url(), iwa_root_url);
+  EXPECT_TRUE(iwa->display_mode_override().empty());
+  EXPECT_TRUE(iwa->file_handlers().empty());
+  EXPECT_TRUE(iwa->protocol_handlers().empty());
+  EXPECT_TRUE(iwa->shortcuts_menu_item_infos().empty());
+  EXPECT_FALSE(iwa->pending_update_info().has_value());
+  EXPECT_FALSE(iwa->pending_migration_info().has_value());
+  ASSERT_TRUE(iwa->isolation_data().has_value());
+  EXPECT_EQ(iwa->isolation_data()->version(), *IwaVersion::Create("1.0.0"));
+
+  base::test::TestFuture<FetchManifestAndUpdateCompletionInfo> fetch_future;
+  provider().scheduler().FetchManifestAndUpdate(
+      iwa_root_url.Resolve("/alternate_update.html"), iwa->manifest_id(),
+      /*previous_time_for_silent_icon_update=*/std::nullopt,
+      /*force_trusted_silent_update=*/false, fetch_future.GetCallback());
+  ASSERT_TRUE(fetch_future.Wait());
+  EXPECT_EQ(fetch_future.Get().result,
+            FetchManifestAndUpdateResult::kAppNotInstalled);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      app_browser, iwa_root_url.Resolve("/alternate_update.html")));
+  base::test::TestFuture<ManifestSilentUpdateCompletionInfo> silent_future;
+  provider().scheduler().ScheduleManifestSilentUpdate(
+      *app_web_contents,
+      /*previous_time_for_silent_icon_update=*/std::nullopt,
+      silent_future.GetCallback());
+  ASSERT_TRUE(silent_future.Wait());
+  EXPECT_EQ(silent_future.Get().result,
+            ManifestSilentUpdateCheckResult::kAppNotAllowedToUpdate);
+
+  iwa = provider().registrar_unsafe().GetAppById(url_info.app_id());
+  ASSERT_NE(iwa, nullptr);
+  EXPECT_EQ(iwa->start_url(), iwa_root_url);
+  EXPECT_TRUE(iwa->display_mode_override().empty());
+  EXPECT_FALSE(iwa->pending_update_info().has_value());
 }
 
 }  // namespace web_app

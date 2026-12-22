@@ -5,8 +5,11 @@
 #include "chrome/browser/web_applications/jobs/migration_target_install_job.h"
 
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/test_future.h"
 #include "base/time/default_clock.h"
+#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
+#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/test/fake_web_app_origin_association_manager.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
@@ -202,6 +205,41 @@ TEST_F(MigrationTargetInstallJobTest, NoUpdateSuggestedApp) {
       app_id, WebAppFilter::IsAppSuggestedForMigration()));
   EXPECT_FALSE(fake_provider().registrar_unsafe().AppMatches(
       app_id, WebAppFilter::IsAppSurfaceableToUser()));
+}
+
+TEST_F(MigrationTargetInstallJobTest,
+       AlreadyInstalledIsolatedAppNotOverwritten) {
+  std::unique_ptr<ScopedBundledIsolatedWebApp> bundle =
+      IsolatedWebAppBuilder(
+          ManifestBuilder().SetName("Original IWA").SetVersion("1.0.0"))
+          .BuildBundle();
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo url_info,
+                       bundle->Install(profile()));
+
+  const GURL iwa_root_url = url_info.origin().GetURL();
+  blink::Manifest::MigrateFrom migrate_from;
+  migrate_from.id = iwa_root_url.Resolve("/old_app");
+  migrate_from.behavior = blink::mojom::ManifestMigrationBehavior::kSuggest;
+
+  blink::Manifest::Builder builder(iwa_root_url.Resolve("/updated_start.html"),
+                                   iwa_root_url, iwa_root_url);
+  builder.SetName(u"Updated IWA Name");
+  builder.SetManifestUrl(iwa_root_url.Resolve("/manifest.webmanifest"));
+  builder.SetMigrateFrom({std::move(migrate_from)});
+  blink::Manifest manifest = std::move(builder).BuildChecked();
+
+  EXPECT_EQ(RunJob(std::move(manifest)),
+            MigrationTargetInstallJobResult::kAlreadyInstalled);
+
+  const WebApp* app =
+      fake_provider().registrar_unsafe().GetAppById(url_info.app_id());
+  ASSERT_TRUE(app);
+  EXPECT_EQ(app->untranslated_name(), "Original IWA");
+  EXPECT_EQ(app->start_url(), iwa_root_url);
+  EXPECT_TRUE(app->isolation_data().has_value());
+  EXPECT_EQ(
+      fake_provider().registrar_unsafe().GetInstallState(url_info.app_id()),
+      proto::InstallState::INSTALLED_WITH_OS_INTEGRATION);
 }
 
 }  // namespace web_app

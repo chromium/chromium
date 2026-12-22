@@ -5,6 +5,7 @@
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_command.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/task/sequenced_task_runner.h"
@@ -15,6 +16,8 @@
 #include "base/test/test_future.h"
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_result.h"
 #include "chrome/browser/web_applications/commands/manifest_silent_update_command.h"
+#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
+#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/locks/web_app_lock_manager.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
@@ -33,7 +36,9 @@
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "components/webapps/browser/features.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "components/webapps/isolated_web_apps/types/iwa_version.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -42,6 +47,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/test/sk_gmock_support.h"
+#include "url/gurl.h"
 
 namespace web_app {
 namespace {
@@ -640,6 +646,53 @@ TEST_F(FetchManifestAndUpdateTest,
   EXPECT_EQ(result,
             FetchManifestAndUpdateResult::kManifestToWebAppInstallInfoFailed);
   ExpectInstalledIconsUnchanged(app_id);
+}
+
+class FetchManifestAndUpdateIwaTest : public FetchManifestAndUpdateTest {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kIsolatedWebApps};
+};
+
+TEST_F(FetchManifestAndUpdateIwaTest, IsolatedWebAppNotUpdated) {
+  std::unique_ptr<ScopedBundledIsolatedWebApp> bundle =
+      IsolatedWebAppBuilder(
+          ManifestBuilder().SetName("Original IWA").SetVersion("1.0.0"))
+          .BuildBundle();
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo url_info,
+                       bundle->Install(profile()));
+
+  const GURL iwa_root_url = url_info.origin().GetURL();
+  const GURL update_page_url = iwa_root_url.Resolve("/alternate_update.html");
+  web_contents_manager().CreateBasicInstallPageState(
+      update_page_url, iwa_root_url.Resolve("/manifest.webmanifest"),
+      iwa_root_url.Resolve("/modified_start.html"));
+  std::optional<blink::Manifest>& manifest =
+      web_contents_manager().GetOrCreatePageState(update_page_url).opt_manifest;
+  manifest = manifest->ToBuilder()
+                 .SetId(iwa_root_url)
+                 .SetName(u"Updated IWA")
+                 .BuildChecked();
+
+  for (bool force_trusted_silent_update : {false, true}) {
+    base::test::TestFuture<FetchManifestAndUpdateCompletionInfo> future;
+    provider().scheduler().FetchManifestAndUpdate(
+        update_page_url, webapps::ManifestId(iwa_root_url),
+        /*previous_time_for_silent_icon_update=*/std::nullopt,
+        force_trusted_silent_update, future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_EQ(future.Get().result,
+              FetchManifestAndUpdateResult::kAppNotInstalled);
+  }
+
+  const WebApp* app =
+      provider().registrar_unsafe().GetAppById(url_info.app_id());
+  ASSERT_TRUE(app);
+  EXPECT_EQ(app->untranslated_name(), "Original IWA");
+  EXPECT_EQ(app->start_url(), iwa_root_url);
+  EXPECT_FALSE(app->pending_update_info().has_value());
+  ASSERT_TRUE(app->isolation_data().has_value());
+  EXPECT_EQ(app->isolation_data()->version(), *IwaVersion::Create("1.0.0"));
 }
 
 }  // namespace

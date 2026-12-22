@@ -106,6 +106,8 @@ class WebAppFilter {
   // Only consider web apps that are eligible for manifest updates. This
   // includes apps in all states (including suggested from migration and
   // suggested from sync) as long as they are not marked for uninstallation.
+  // Top-level IWAs are excluded, as they must only be updated via Signed Web
+  // Bundles.
   static WebAppFilter IsAppEligibleForManifestUpdate();
 
   // Only consider web apps that are eligible for exposing window capture
@@ -120,9 +122,9 @@ class WebAppFilter {
   friend WebAppFilter operator&(WebAppFilter lhs, WebAppFilter rhs);
   friend WebAppFilter operator|(WebAppFilter lhs, WebAppFilter rhs);
 
-  // Logical exclusion. This operator returns a filter that matches all apps
-  // that are eligible for manifest updates (i.e., not stubs or uninstalling),
-  // EXCEPT for those that match the provided `filter`.
+  // Logical exclusion. This operator returns a filter that matches all apps in
+  // the registrar (i.e., not stubs or uninstalling), EXCEPT for those that
+  // match the provided `filter`.
   //
   // Example:
   // If the registrar contains apps {A, B, C, D} and `filter` matches {A, B},

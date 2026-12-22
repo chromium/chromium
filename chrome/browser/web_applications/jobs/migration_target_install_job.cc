@@ -20,7 +20,6 @@
 #include "chrome/browser/web_applications/locks/with_app_resources.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
-#include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
@@ -101,8 +100,7 @@ void MigrationTargetInstallJob::Start() {
     return;
   }
   webapps::AppId app_id = GenerateAppIdFromManifestId(*manifest_id);
-  if (lock_resources_->registrar().AppMatches(
-          app_id, WebAppFilter::IsAppEligibleForManifestUpdate())) {
+  if (lock_resources_->registrar().GetInstallState(app_id).has_value()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&MigrationTargetInstallJob::Complete,

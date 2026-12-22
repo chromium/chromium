@@ -83,7 +83,10 @@ void ManifestUpdateManager::OnManifestSeenOnPrimaryPage(
 
     WebAppTabHelper* tab_helper =
         WebAppTabHelper::FromWebContents(&web_contents);
-    if (tab_helper && tab_helper->window_app_id().has_value()) {
+    if (tab_helper && tab_helper->window_app_id().has_value() &&
+        provider_->registrar_unsafe().AppMatches(
+            *tab_helper->window_app_id(),
+            WebAppFilter::IsAppEligibleForManifestUpdate())) {
       const webapps::AppId& window_app_id = *tab_helper->window_app_id();
       for (const auto& migrate_from : manifest.migrate_from()) {
         std::optional<webapps::ManifestId> migrate_from_manifest_id =

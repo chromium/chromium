@@ -2255,6 +2255,8 @@ TEST_F(WebAppRegistrarTest, Filter_IsIsolatedApp) {
   RegisterAppUnsafe(std::move(isolated_web_app));
 
   EXPECT_TRUE(registrar().AppMatches(app_id, WebAppFilter::IsIsolatedApp()));
+  EXPECT_FALSE(registrar().AppMatches(
+      app_id, WebAppFilter::IsAppEligibleForManifestUpdate()));
   EXPECT_EQ(app_id, registrar().FindBestAppWithUrlInScope(
                         app_url, WebAppFilter::IsIsolatedApp()));
 }
@@ -2293,6 +2295,8 @@ TEST_F(WebAppRegistrarTest, Filter_IsIsolatedSubApp) {
       registrar().AppMatches(sub_app_id, WebAppFilter::IsIsolatedSubApp()));
   EXPECT_FALSE(registrar().AppMatches(sub_app_id,
                                       WebAppFilter::IsDevModeIsolatedSubApp()));
+  EXPECT_TRUE(registrar().AppMatches(
+      sub_app_id, WebAppFilter::IsAppEligibleForManifestUpdate()));
   EXPECT_EQ(sub_app_id, registrar().FindBestAppWithUrlInScope(
                             sub_app_url, WebAppFilter::IsIsolatedSubApp()));
 }

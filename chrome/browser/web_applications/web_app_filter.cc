@@ -144,7 +144,7 @@ WebAppFilter WebAppFilter::IsAppValidMigrationSource() {
 
 // static
 WebAppFilter WebAppFilter::IsAppEligibleForManifestUpdate() {
-  return IsInRegistrar();
+  return IsInRegistrar() & !IsIsolatedApp();
 }
 
 // static
