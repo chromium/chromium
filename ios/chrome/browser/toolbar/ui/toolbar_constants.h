@@ -30,7 +30,7 @@ extern NSString* const kToolbarOpenNewTabButtonIdentifier;
 // Accessibility identifier of a toolbar button's blue dot.
 extern NSString* const kToolbarButtonBlueDotIdentifier;
 
-// The height of the promo banner displayed in the toolbar.
+// The minimum height of the promo banner displayed in the toolbar.
 extern const CGFloat kToolbarPromoBannerHeight;
 
 // The height of the toolbar.

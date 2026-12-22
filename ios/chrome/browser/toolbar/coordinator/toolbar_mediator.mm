@@ -166,6 +166,14 @@
   [self setUICurrentlySupportsPromo:!visible];
 }
 
+- (void)bannerPromoHeightDidChange {
+  // Like showing or hiding the banner, this changes the toolbar height, which
+  // the web content insets depend on.
+  if (_fullscreenBrowserAgent) {
+    _fullscreenBrowserAgent->InvalidateInsetRange();
+  }
+}
+
 #pragma mark - CRWWebStateObserver
 
 - (void)webState:(web::WebState*)webState

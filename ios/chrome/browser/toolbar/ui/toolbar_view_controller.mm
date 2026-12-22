@@ -348,6 +348,12 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   BannerPromoView* _bannerPromo;
   // Whether the banner promo is displayed.
   BOOL _bannerPromoVisible;
+  // Height of the banner promo for the current preferred content size
+  // category, computed when first needed as it's read on every fullscreen
+  // update. Only cached once `self.viewLoaded` is true, and reset in
+  // `-updateBannerPromoHeight` when the preferred content size category
+  // changes.
+  std::optional<CGFloat> _bannerPromoHeight;
   // Constraint for the banner promo background height.
   NSLayoutConstraint* _bannerPromoBackgroundHeightConstraint;
   // Constraint for the banner promo background top.
@@ -558,6 +564,25 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   _bannerPromo.delegate = bannerPromoDelegate;
 }
 
+- (CGFloat)bannerPromoHeight {
+  CHECK(_topPosition);
+  if (_bannerPromoHeight) {
+    return *_bannerPromoHeight;
+  }
+  UIContentSizeCategory category =
+      self.traitCollection.preferredContentSizeCategory;
+  CGFloat height =
+      std::max(kToolbarPromoBannerHeight,
+               [BannerPromoView heightForContentSizeCategory:category]);
+  // Only cache the height once `-viewDidLoad` has registered
+  // `-updateBannerPromoHeight` for trait changes, as nothing would invalidate
+  // the cache before that.
+  if (self.viewLoaded) {
+    _bannerPromoHeight = height;
+  }
+  return height;
+}
+
 #pragma mark - UIViewController
 
 - (void)loadView {
@@ -587,6 +612,8 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
                                 underName:kPrimaryToolbarGuide];
     [self.layoutGuideCenter referenceView:_locationBarContainer
                                 underName:kTopOmniboxGuide];
+    [self registerForTraitChanges:@[ UITraitPreferredContentSizeCategory.class ]
+                       withAction:@selector(updateBannerPromoHeight)];
   } else {
     [self.layoutGuideCenter referenceView:self.view
                                 underName:kSecondaryToolbarGuide];
@@ -1158,11 +1185,12 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     return 0;
   }
 
+  CGFloat bannerPromoHeight = self.bannerPromoHeight;
   if (![self isBannerBelowToolbar]) {
-    return kToolbarPromoBannerHeight + self.view.safeAreaInsets.top;
+    return bannerPromoHeight + self.view.safeAreaInsets.top;
   }
 
-  return kToolbarPromoBannerHeight * progress;
+  return bannerPromoHeight * progress;
 }
 
 // Updates the vertical position of the elements for fullscreen `progress`.
@@ -1543,6 +1571,22 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     [NSLayoutConstraint activateConstraints:_bannerPromoAboveConstraints];
     [NSLayoutConstraint deactivateConstraints:_bannerPromoBelowConstraints];
   }
+}
+
+// Updates the height of the promo banner, which depends on the preferred
+// content size category.
+- (void)updateBannerPromoHeight {
+  std::optional<CGFloat> previousHeight = _bannerPromoHeight;
+  _bannerPromoHeight.reset();
+  if (!self.bannerPromoVisible || self.bannerPromoHeight == previousHeight) {
+    return;
+  }
+
+  _bannerPromoBackgroundHeightConstraint.constant = [self
+      bannerPromoBackgroundHeightForFullscreenProgress:_fullscreenProgress];
+  [self updateVerticalPositionForFullscreenProgress:_fullscreenProgress];
+  [self.toolbarHeightDelegate toolbarsHeightChanged];
+  [self.mutator bannerPromoHeightDidChange];
 }
 
 // Updates the constraints for the text-only location bar.

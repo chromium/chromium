@@ -117,6 +117,7 @@ source_set("unit_tests") {
   deps = [
     ":buttons_consumer",
     ":constants",
+    ":height_delegate",
     ":ui",
     ":vertical_sidebar",
     "//base",
@@ -134,6 +135,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/toolbar/ui/buttons",
     "//ios/chrome/browser/toolbar/ui/buttons:actions",
     "//ios/chrome/common/ui/colors",
+    "//ios/chrome/common/ui/util",
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//third_party/ocmock",

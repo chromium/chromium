@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/banner_promo_view.h"
 
+#import <algorithm>
+#import <cmath>
+
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -34,7 +37,29 @@ const CGFloat kContentHorizontalMargin = 26;
 // Margin on the top and bottom of the content.
 const CGFloat kContentVerticalMargin = 8.5;
 
+// Maximum number of lines of the banner's text, which keeps the banner compact.
+constexpr NSInteger kTextMaxNumberOfLines = 2;
+
 NSString* const kCloseButtonAccessibilityIdentifier = @"PromoCloseButtonAXID";
+
+// Returns the font of the banner's text for `category`.
+UIFont* TextFont(UIContentSizeCategory category) {
+  // An unspecified `category` isn't capped by
+  // `ContentSizeCategoryWithMaxCategory()` and UIKit then uses the
+  // application's category, so use that one explicitly.
+  if ([category isEqualToString:UIContentSizeCategoryUnspecified]) {
+    category = UIApplication.sharedApplication.preferredContentSizeCategory;
+  }
+  UITraitCollection* trait_collection = [UITraitCollection
+      traitCollectionWithPreferredContentSizeCategory:
+          ContentSizeCategoryWithMaxCategory(
+              category, UIContentSizeCategoryExtraExtraExtraLarge)];
+  UIFontDescriptor* bold_descriptor = [[UIFontDescriptor
+      preferredFontDescriptorWithTextStyle:UIFontTextStyleFootnote
+             compatibleWithTraitCollection:trait_collection]
+      fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold];
+  return [UIFont fontWithDescriptor:bold_descriptor size:0.0];
+}
 
 // Creates the image to go in the close button.
 UIImage* CloseButtonImage(BOOL highlighted) {
@@ -107,6 +132,27 @@ NSString* const kBannerPromoBackgroundColor = @"banner_promo_background_color";
   UIStackView* _contentsStackView;
 }
 
++ (CGFloat)heightForContentSizeCategory:(UIContentSizeCategory)category {
+  // Measures `kTextMaxNumberOfLines` lines of the localized text with a
+  // `UILabel` to match its line spacing and font leading. Each line holds the
+  // whole text, as the scripts of a mixed-script text can have different line
+  // heights.
+  NSString* text =
+      l10n_util::GetNSString(IDS_IOS_DEFAULT_BROWSER_BANNER_PROMO_TEXT);
+  NSMutableArray<NSString*>* lines = [[NSMutableArray alloc] init];
+  for (NSInteger i = 0; i < kTextMaxNumberOfLines; ++i) {
+    [lines addObject:text];
+  }
+  UILabel* label = [[UILabel alloc] init];
+  label.font = TextFont(category);
+  label.numberOfLines = kTextMaxNumberOfLines;
+  label.text = [lines componentsJoinedByString:@"\n"];
+  CGFloat textHeight =
+      [label sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].height;
+  return std::max(std::ceil(textHeight), kLogoSize) +
+         2 * kContentVerticalMargin;
+}
+
 - (instancetype)init {
   self = [super initWithFrame:CGRectZero];
   if (self) {
@@ -114,8 +160,7 @@ NSString* const kBannerPromoBackgroundColor = @"banner_promo_background_color";
     _text.translatesAutoresizingMaskIntoConstraints = NO;
     _text.text =
         l10n_util::GetNSString(IDS_IOS_DEFAULT_BROWSER_BANNER_PROMO_TEXT);
-    // The promo's height is fixed, so cap the number of lines of text at 2.
-    _text.numberOfLines = 2;
+    _text.numberOfLines = kTextMaxNumberOfLines;
     _text.font = [self textFont];
     _text.textColor = [UIColor colorNamed:@"banner_promo_text_color"];
     [_text
@@ -211,17 +256,7 @@ NSString* const kBannerPromoBackgroundColor = @"banner_promo_background_color";
 
 // Returns the font to be used for the text label
 - (UIFont*)textFont {
-  UIContentSizeCategory category = ContentSizeCategoryWithMaxCategory(
-      self.traitCollection.preferredContentSizeCategory,
-      UIContentSizeCategoryAccessibilityExtraLarge);
-  UITraitCollection* traitCollection = [UITraitCollection
-      traitCollectionWithPreferredContentSizeCategory:category];
-
-  UIFontDescriptor* boldDescriptor = [[UIFontDescriptor
-      preferredFontDescriptorWithTextStyle:UIFontTextStyleFootnote
-             compatibleWithTraitCollection:traitCollection]
-      fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold];
-  return [UIFont fontWithDescriptor:boldDescriptor size:0.0];
+  return TextFont(self.traitCollection.preferredContentSizeCategory);
 }
 
 - (void)handleViewTap:(UITapGestureRecognizer*)recognizer {

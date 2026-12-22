@@ -74,6 +74,7 @@
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_consumer.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_utils.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_view_controller.h"
 #import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
@@ -897,11 +898,10 @@ TEST_F(MainToolbarCoordinatorTest, PrimaryToolbarHeightInDuoFoldedPortrait) {
   // Showing the banner promo does not add extra vertical spacing because the
   // full-height toolbar already includes top padding.
   [primary_toolbar loadViewIfNeeded];
-  ASSERT_TRUE([primary_toolbar conformsToProtocol:@protocol(ToolbarConsumer)]);
-  id<ToolbarConsumer> top_toolbar =
-      static_cast<id<ToolbarConsumer>>(primary_toolbar);
+  ToolbarViewController* top_toolbar =
+      base::apple::ObjCCastStrict<ToolbarViewController>(primary_toolbar);
   [top_toolbar showBannerPromo];
-  EXPECT_EQ(kToolbarHeight + kToolbarPromoBannerHeight,
+  EXPECT_EQ(kToolbarHeight + top_toolbar.bannerPromoHeight,
             [coordinator_ expandedPrimaryToolbarHeight]);
 
   // Unfolding to Regular x Regular restores the tab-strip collapsed height

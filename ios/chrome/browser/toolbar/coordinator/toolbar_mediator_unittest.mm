@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
 
 #import "base/i18n/language_tag.h"
+#import "base/scoped_observation.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
@@ -14,6 +15,7 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
@@ -81,6 +83,20 @@
 namespace {
 
 MenuScenarioHistogram kTestMenuScenario = kMenuScenarioHistogramToolbarMenu;
+
+// Counts obscured inset range invalidations on a `FullscreenBrowserAgent`.
+class FakeFullscreenBrowserAgentObserver
+    : public FullscreenBrowserAgentObserver {
+ public:
+  void WillUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override {
+    ++invalidation_count_;
+  }
+
+  int invalidation_count() const { return invalidation_count_; }
+
+ private:
+  int invalidation_count_ = 0;
+};
 
 }  // namespace
 
@@ -466,6 +482,28 @@ TEST_P(ToolbarMediatorTest, TestTabGroupIndicatorVisibilityUpdated) {
   OCMExpect([mock_app_agent_ setUICurrentlySupportsPromo:YES]);
   [mediator_ tabGroupIndicatorVisibilityUpdated:NO];
   EXPECT_OCMOCK_VERIFY(mock_app_agent_);
+}
+
+// Tests that `bannerPromoHeightDidChange` invalidates the fullscreen inset
+// range while connected and is a no-op after `disconnect`.
+TEST_P(ToolbarMediatorTest, TestBannerPromoHeightChangeInvalidatesInsetRange) {
+  if (!GetParam()) {
+    // Promo is only supported on top position.
+    return;
+  }
+  FakeFullscreenBrowserAgentObserver observer;
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      observation(&observer);
+  observation.Observe(FullscreenBrowserAgent::FromBrowser(browser_.get()));
+
+  [mediator_ bannerPromoHeightDidChange];
+  EXPECT_EQ(1, observer.invalidation_count());
+
+  [mediator_ disconnect];
+  [mediator_ bannerPromoHeightDidChange];
+  EXPECT_EQ(1, observer.invalidation_count());
+  mediator_ = nil;
 }
 
 // Tests that keyboard notifications force fullscreen mode for the bottom

@@ -472,7 +472,7 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
     }
   }
   if (_topToolbarViewController.bannerPromoVisible) {
-    height += kToolbarPromoBannerHeight;
+    height += _topToolbarViewController.bannerPromoHeight;
     if (!ShouldHaveFullHeightTopToolbar(_topToolbarViewController) &&
         !isOmniboxInBottomPosition) {
       height += kBannerPromoVerticalSpacing;

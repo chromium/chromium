@@ -15,6 +15,10 @@
 // Called when the tab group indicator visibility is updated.
 - (void)tabGroupIndicatorVisibilityUpdated:(BOOL)visible;
 
+// Called when the height of the visible promo banner changes, for example
+// with the preferred content size category.
+- (void)bannerPromoHeightDidChange;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_UI_TOOLBAR_MUTATOR_H_

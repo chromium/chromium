@@ -25,6 +25,10 @@ extern NSString* const kBannerPromoBackgroundColor;
 // View to display a banner promo in the toolbar.
 @interface BannerPromoView : UIView
 
+// Returns the height that the banner needs to show its text on its maximum
+// number of lines for `category`, excluding safe area insets.
++ (CGFloat)heightForContentSizeCategory:(UIContentSizeCategory)category;
+
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
