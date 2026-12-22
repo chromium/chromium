@@ -431,7 +431,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   if (IsDownloadListEnabled()) {
     [self hideDownloadList];
   }
-  [self hideDriveFilePicker];
+  [self hideDriveFilePickerAnimated:NO];
   [self hideEnhancedCalendarBottomSheet];
   [self dismissEnterpriseWarningDialog];
   [self hideEnterprisePrompt];
@@ -1608,7 +1608,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 - (void)showDriveFilePicker {
   // If there is a coordinator, stop it before showing it again.
-  [self hideDriveFilePicker];
+  [self hideDriveFilePickerAnimated:NO];
   // Return early if the current WebState is not choosing files.
   web::WebState* activeWebState = self.activeWebState;
   if (!activeWebState || activeWebState->IsBeingDestroyed()) {
@@ -1644,8 +1644,8 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   [_driveFilePickerCoordinator start];
 }
 
-- (void)hideDriveFilePicker {
-  [_driveFilePickerCoordinator stop];
+- (void)hideDriveFilePickerAnimated:(BOOL)animated {
+  [_driveFilePickerCoordinator stopAnimated:animated];
   _driveFilePickerCoordinator = nil;
 }
 
@@ -1672,7 +1672,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   CHECK(authenticationService->HasPrimaryIdentity());
 
   // If there is a coordinator, stop it before showing it again.
-  [self hideDriveFilePicker];
+  [self hideDriveFilePickerAnimated:NO];
   // Sign-in can be disabled by policy/settings before the asynchronous sign-out
   // completes while UI is presented, so `HasPrimaryIdentity()` may still be
   // true even though `SigninEnabled()` is already false.

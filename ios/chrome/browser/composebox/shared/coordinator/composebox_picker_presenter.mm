@@ -618,7 +618,7 @@ constexpr int kChromeIOSProductId = 71720513;
 
       id<DriveFilePickerCommands> drivePickerHandler =
           HandlerForProtocol(dispatcher, DriveFilePickerCommands);
-      [drivePickerHandler hideDriveFilePicker];
+      [drivePickerHandler hideDriveFilePickerAnimated:NO];
     }
 
     if (completion) {

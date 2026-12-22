@@ -106,6 +106,6 @@
 + (void)hideDriveFilePicker {
   id<DriveFilePickerCommands> handler =
       chrome_test_util::HandlerForActiveBrowser();
-  [handler hideDriveFilePicker];
+  [handler hideDriveFilePickerAnimated:NO];
 }
 @end

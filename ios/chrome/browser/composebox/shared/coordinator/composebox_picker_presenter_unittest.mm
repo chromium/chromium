@@ -162,7 +162,7 @@ class FakeFpopService : public contextual_search::FpopService {
 - (void)showDriveFilePicker {
 }
 
-- (void)hideDriveFilePicker {
+- (void)hideDriveFilePickerAnimated:(BOOL)animated {
   self.drivePickerHidden = YES;
 }
 

@@ -55,7 +55,7 @@
 - (void)showDriveFilePicker {
 }
 
-- (void)hideDriveFilePicker {
+- (void)hideDriveFilePickerAnimated:(BOOL)animated {
 }
 
 - (void)setDriveFilePickerSelectedIdentity:

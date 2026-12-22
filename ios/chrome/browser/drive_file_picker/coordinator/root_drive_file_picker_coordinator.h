@@ -5,7 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_DRIVE_FILE_PICKER_COORDINATOR_ROOT_DRIVE_FILE_PICKER_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_DRIVE_FILE_PICKER_COORDINATOR_ROOT_DRIVE_FILE_PICKER_COORDINATOR_H_
 
-#import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
+#import "ios/chrome/browser/shared/coordinator/chrome_coordinator/animated_coordinator.h"
 
 @class ComposeboxSnackbarPresenter;
 @protocol DriveFilePickerResponseCommands;
@@ -18,7 +18,7 @@ class WebState;
 // All identities handled by this coordinator are on the device and match
 // `kRestrictAccountsToPatterns`.
 // This should not be started if sign-in is disabled.
-@interface RootDriveFilePickerCoordinator : ChromeCoordinator
+@interface RootDriveFilePickerCoordinator : AnimatedCoordinator
 
 // Commands handler to forward Drive file picker results or cancellation to.
 @property(nonatomic, weak) id<DriveFilePickerResponseCommands> responseHandler;

@@ -85,6 +85,13 @@ void ConfirmChangeProfileWithCompletion(
   [coordinator confirmChangeProfileWithCompletion:completion];
 }
 
+// Dispatches `hideDriveFilePickerAnimated:` to stop the Drive file picker.
+void HideDriveFilePicker(Browser* browser, bool animated) {
+  id<DriveFilePickerCommands> drive_file_picker_handler = HandlerForProtocol(
+      browser->GetCommandDispatcher(), DriveFilePickerCommands);
+  [drive_file_picker_handler hideDriveFilePickerAnimated:animated];
+}
+
 }  // namespace
 
 @implementation RootDriveFilePickerCoordinator {
@@ -182,7 +189,10 @@ void ConfirmChangeProfileWithCompletion(
   [self startRootFilePicker];
 }
 
-- (void)stop {
+#pragma mark - AnimatedCoordinator
+
+- (void)stopAnimated:(BOOL)animated {
+  [super stopAnimated:animated];
   if (!_itemsPicked && self.responseHandler) {
     [self.responseHandler driveFilePickerDidCancel];
     self.responseHandler = nil;
@@ -197,7 +207,7 @@ void ConfirmChangeProfileWithCompletion(
   [_mediator disconnect];
   _mediator = nil;
   [_navigationController.presentingViewController
-      dismissViewControllerAnimated:NO
+      dismissViewControllerAnimated:animated
                          completion:nil];
   [self stopChildBrowseCoordinator];
   _navigationController.presentationController.delegate = nil;
@@ -208,6 +218,8 @@ void ConfirmChangeProfileWithCompletion(
   [_signinCoordinator stop];
   _signinCoordinator = nil;
 }
+
+#pragma mark - Public
 
 - (void)setSelectedIdentity:(id<SystemIdentity>)selectedIdentity {
   if (selectedIdentity == _currentIdentity) {
@@ -229,12 +241,9 @@ void ConfirmChangeProfileWithCompletion(
 - (void)presentationControllerDidDismiss:
     (UIPresentationController*)presentationController {
   _metricsHelper.userDismissed = YES;
-  // If the navigation controller is not dismissed programmatically i.e. not
-  // dismissed using `dismissViewControllerAnimated:completion:`, then call
-  // `-hideDriveFilePicker`.
-  id<DriveFilePickerCommands> driveFilePickerHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), DriveFilePickerCommands);
-  [driveFilePickerHandler hideDriveFilePicker];
+  // The navigation controller was already dismissed interactively, so stop the
+  // coordinator without animating dismissal again.
+  HideDriveFilePicker(self.browser, /*animated=*/false);
 }
 
 - (void)presentationControllerDidAttemptToDismiss:
@@ -275,7 +284,7 @@ void ConfirmChangeProfileWithCompletion(
 }
 
 - (void)mediatorDidStopFileSelection:(DriveFilePickerMediator*)mediator {
-  [self stopAnimated];
+  HideDriveFilePicker(self.browser, /*animated=*/true);
 }
 
 - (void)browseToParentWithMediator:(DriveFilePickerMediator*)mediator {
@@ -316,7 +325,7 @@ void ConfirmChangeProfileWithCompletion(
   }
   [self.responseHandler driveFilePickerDidPickItems:results];
 
-  [self stopAnimated];
+  HideDriveFilePicker(self.browser, /*animated=*/true);
 }
 
 - (void)mediatorDidReachAttachmentLimit:(DriveFilePickerMediator*)mediator {
@@ -501,9 +510,7 @@ void ConfirmChangeProfileWithCompletion(
     [self startRootFilePicker];
     return;
   }
-  id<DriveFilePickerCommands> driveFilePickerHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), DriveFilePickerCommands);
-  [driveFilePickerHandler hideDriveFilePicker];
+  HideDriveFilePicker(self.browser, /*animated=*/false);
 }
 
 // Shows an alert letting the user know that switching profiles will cancel the
@@ -554,28 +561,14 @@ void ConfirmChangeProfileWithCompletion(
                                        }];
   _alertController = nil;
   if (!proceed) {
-    id<DriveFilePickerCommands> driveFilePickerHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), DriveFilePickerCommands);
-    [driveFilePickerHandler hideDriveFilePicker];
+    HideDriveFilePicker(self.browser, /*animated=*/false);
   }
 }
 
 // Called when user interrupted a download/upload.
 - (void)userInterrupted {
   _metricsHelper.userInterrupted = YES;
-  [self stopAnimated];
-}
-
-// Stops the Drive file picker after animating its dismissal.
-- (void)stopAnimated {
-  __weak id<DriveFilePickerCommands> driveFilePickerHandler =
-      HandlerForProtocol(self.browser->GetCommandDispatcher(),
-                         DriveFilePickerCommands);
-  [_navigationController.presentingViewController
-      dismissViewControllerAnimated:YES
-                         completion:^{
-                           [driveFilePickerHandler hideDriveFilePicker];
-                         }];
+  HideDriveFilePicker(self.browser, /*animated=*/true);
 }
 
 // Called when a tap is detected in the window. This should present the 'Discard

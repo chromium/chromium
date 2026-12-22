@@ -180,14 +180,9 @@
 }
 
 - (void)mediatorDidStopFileSelection:(DriveFilePickerMediator*)mediator {
-  __weak id<DriveFilePickerCommands> driveFilePickerHandler =
-      HandlerForProtocol(self.browser->GetCommandDispatcher(),
-                         DriveFilePickerCommands);
-  [self.baseNavigationController.presentingViewController
-      dismissViewControllerAnimated:YES
-                         completion:^{
-                           [driveFilePickerHandler hideDriveFilePicker];
-                         }];
+  id<DriveFilePickerCommands> driveFilePickerHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), DriveFilePickerCommands);
+  [driveFilePickerHandler hideDriveFilePickerAnimated:YES];
 }
 
 - (void)browseToParentWithMediator:(DriveFilePickerMediator*)mediator {

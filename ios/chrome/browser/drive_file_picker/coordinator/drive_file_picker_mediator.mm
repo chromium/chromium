@@ -433,7 +433,7 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
 
 - (void)submitFileSelection {
   if (!_webState || _webState->IsBeingDestroyed()) {
-    [self.driveFilePickerHandler hideDriveFilePicker];
+    [self.driveFilePickerHandler hideDriveFilePickerAnimated:NO];
     return;
   }
 
@@ -450,7 +450,7 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
       ChooseFileTabHelper::FromWebState(_webState.get());
   CHECK(tab_helper);
   if (!tab_helper->IsChoosingFiles()) {
-    [self.driveFilePickerHandler hideDriveFilePicker];
+    [self.driveFilePickerHandler hideDriveFilePickerAnimated:NO];
     return;
   }
   NSMutableArray<NSURL*>* fileURLs = [NSMutableArray array];
@@ -465,7 +465,6 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
   _metricsHelper.submittedFiles = fileURLs;
   NSString* displayString = GetDisplayStringForFileUrls(fileURLs);
   tab_helper->StopChoosingFiles(fileURLs, displayString, /*icon_image=*/nil);
-  [self.delegate mediatorDidStopFileSelection:self];
 }
 
 - (void)setAcceptedTypesIgnored:(BOOL)ignoreAcceptedTypes {
@@ -1350,7 +1349,7 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
     (const signin::PrimaryAccountChangeEvent&)event {
   switch (event.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
     case signin::PrimaryAccountChangeEvent::Type::kCleared:
-      [self.driveFilePickerHandler hideDriveFilePicker];
+      [self.driveFilePickerHandler hideDriveFilePickerAnimated:NO];
       break;
     case signin::PrimaryAccountChangeEvent::Type::kSet:
     case signin::PrimaryAccountChangeEvent::Type::kNone:
@@ -1362,7 +1361,7 @@ constexpr base::TimeDelta kClearItemsDelay = base::Seconds(2.0);
 
 - (void)onServiceStatusChanged {
   if (!_authenticationService->SigninEnabled()) {
-    [self.driveFilePickerHandler hideDriveFilePicker];
+    [self.driveFilePickerHandler hideDriveFilePickerAnimated:NO];
   }
 }
 

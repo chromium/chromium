@@ -36,7 +36,7 @@ class WebState;
 - (void)showDriveFilePicker;
 
 // Hides the Drive file picker.
-- (void)hideDriveFilePicker;
+- (void)hideDriveFilePickerAnimated:(BOOL)animated;
 
 // Updates the identity of the root drive folder.
 // `selectedIdentity` must be non-`nil`, on the device, and match

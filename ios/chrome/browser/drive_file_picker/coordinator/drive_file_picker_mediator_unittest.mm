@@ -142,7 +142,7 @@ class MockDriveFilePickerImageFetcher : public DriveFilePickerImageFetcher {
 @implementation FakeComposeboxMenuDriveFilePickerCommands
 - (void)showDriveFilePicker {
 }
-- (void)hideDriveFilePicker {
+- (void)hideDriveFilePickerAnimated:(BOOL)animated {
   self.hideDriveFilePickerCalled = YES;
 }
 - (void)setDriveFilePickerSelectedIdentity:(id<SystemIdentity>)identity {
