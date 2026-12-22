@@ -133,7 +133,7 @@ export class WidgetPlatformElement extends CrLitElement {
   private eventTracker_: EventTracker = new EventTracker();
   private dragController_: WidgetDragController = new WidgetDragController({
     getGrid: () => this.$.grid,
-    getCards: () => this.shadowRoot.querySelectorAll<HTMLElement>('.grid-item'),
+    captureFlipRects: (skip?: HTMLElement) => this.captureCardRects_(skip),
     getPlaceholder: () =>
         this.shadowRoot.querySelector<HTMLElement>('.drag-placeholder'),
     getVisibleKeys: () => this.visibleEntries_.map(entry => entry.key),
@@ -643,6 +643,9 @@ export class WidgetPlatformElement extends CrLitElement {
     }
     this.resizeFlipRects_ = null;
     if (!this.prefersReducedMotion_()) {
+      // Cancel any drag glide still running so the new rects are read at rest
+      // and no element ends up with two stacked glides.
+      this.dragController_.cancelFlipAnimations();
       playFlipAnimations(rects, this.resizeFlipAnimations_);
     }
   }

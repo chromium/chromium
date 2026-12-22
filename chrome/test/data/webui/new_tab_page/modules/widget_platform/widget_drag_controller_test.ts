@@ -476,6 +476,8 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
   suite('Controller', () => {
     let windowProxy: TestMock<WindowProxy>;
     let reducedMotion: boolean;
+    // Whether the host re-renders as soon as the drag state changes.
+    let hostUpdates: boolean;
     let grid: HTMLElement;
     let placeholder: HTMLElement;
     let keys: string[];
@@ -490,6 +492,7 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       document.body.style.userSelect = '';
 
       reducedMotion = true;
+      hostUpdates = true;
       windowProxy = installMock(WindowProxy);
       windowProxy.setResultMapperFor('matchMedia', (query: string) => {
         const mql = new FakeMediaQueryList(query);
@@ -534,7 +537,15 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       spans = new Map();
       const host: WidgetDragHost = {
         getGrid: () => grid,
-        getCards: () => grid.querySelectorAll<HTMLElement>('.grid-item'),
+        captureFlipRects: (skip?: HTMLElement) => {
+          const rects = new Map<HTMLElement, DOMRect>();
+          for (const item of Array.from(grid.children) as HTMLElement[]) {
+            if (item !== skip) {
+              rects.set(item, item.getBoundingClientRect());
+            }
+          }
+          return rects;
+        },
         getPlaceholder: () => placeholder,
         getVisibleKeys: () => keys,
         getActiveColumnCount: () => 2,
@@ -548,11 +559,13 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
         getUpdateComplete: () => Promise.resolve(true),
         onDragStateChanged: (state: DragState) => {
           states.push(state);
-          for (const card of host.getCards()) {
+          for (const card of grid.querySelectorAll<HTMLElement>('.grid-item')) {
             const idx = state.previewOrder?.indexOf(card.dataset['moduleId']!);
             card.style.order = idx !== undefined && idx >= 0 ? `${idx}` : '';
           }
-          controller.onHostUpdated();
+          if (hostUpdates) {
+            controller.onHostUpdated();
+          }
         },
         onOrderCommitted: (order: string[]) => commits.push(order),
       };
@@ -966,6 +979,81 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
       assertEquals('', document.body.style.userSelect);
       await microtasksFinished();
       assertDeepEquals([], commits);
+    });
+
+    suite('FlipGlides', () => {
+      // Grid item that is not a card, like a trailing slotted element.
+      let trailing: HTMLElement;
+
+      setup(() => {
+        reducedMotion = false;
+        // `a` spans both columns, so the trailing element shares the last row
+        // with `d`.
+        spans.set('a', {colSpan: 2, rowSpan: 1});
+        getCard('a').style.gridColumn = 'span 2';
+        trailing = document.createElement('div');
+        trailing.style.order = `${keys.length}`;
+        grid.appendChild(trailing);
+      });
+
+      // Moves `a` one row down, below `b`, which pushes the trailing element
+      // onto a row of its own.
+      async function liftABelowB() {
+        await liftA(0, ROW_HEIGHT + GAP_WIDTH);
+        assertDeepEquals(['b', 'a', 'c', 'd'], controller.previewOrder);
+      }
+
+      test('glides every element the host captures on reorder', async () => {
+        await liftABelowB();
+        assertEquals(1, getCard('b').getAnimations().length);
+        assertEquals(1, getCard('c').getAnimations().length);
+        assertEquals(1, trailing.getAnimations().length);
+        // The lifted card follows the pointer instead.
+        assertEquals(0, getCard('a').getAnimations().length);
+      });
+
+      test('cancelFlipAnimations() cancels the running glides', async () => {
+        await liftABelowB();
+        const glides =
+            [getCard('b'), trailing].map(item => item.getAnimations()[0]!);
+
+        controller.cancelFlipAnimations();
+        for (const glide of glides) {
+          assertEquals('idle', glide.playState);
+        }
+        assertEquals(0, getCard('b').getAnimations().length);
+        assertEquals(0, trailing.getAnimations().length);
+      });
+
+      test('cancelFlipAnimations() drops the pending glides', async () => {
+        hostUpdates = false;
+        await liftABelowB();
+        assertEquals(0, getCard('b').getAnimations().length);
+
+        controller.cancelFlipAnimations();
+        controller.onHostUpdated();
+        assertEquals(0, getCard('b').getAnimations().length);
+        assertEquals(0, trailing.getAnimations().length);
+      });
+
+      test('cancels lingering glides when the next card lifts', async () => {
+        await liftABelowB();
+        // Pause the glide so that it is still in flight after the drop.
+        const glide = trailing.getAnimations()[0]!;
+        glide.pause();
+
+        // With reduced motion the drop settles right away. That alone does
+        // not cancel the glide.
+        reducedMotion = true;
+        pointer(window, 'pointerup', 150, 100 + ROW_HEIGHT + GAP_WIDTH);
+        await microtasksFinished();
+        assertEquals(null, controller.activeKey);
+        assertEquals('paused', glide.playState);
+
+        await liftA(10, 0);
+        assertEquals('a', controller.activeKey);
+        assertEquals('idle', glide.playState);
+      });
     });
 
     suite('PointerCapture', () => {

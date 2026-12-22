@@ -805,6 +805,104 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     await finishPointerDrag(grid, x, y, 'pointercancel');
   });
 
+  // Creates a 3-column grid of `a` (1x1), `b` (2x1) and `c` (2x1) followed by
+  // a trailing slotted element in the last cell of row 2, then lifts `a` into
+  // that cell. In the resulting preview order `b`, `c`, `a`, the slotted
+  // element wraps onto a row of its own. Returns where the pointer ended up.
+  async function liftCardIntoTrailingCell(): Promise<{
+    grid: WidgetPlatformElement,
+    slotted: HTMLElement,
+    x: number,
+    y: number,
+  }> {
+    const grid = await createGrid(['a', 'b', 'c'], 1280, {
+      b: {colSpan: 2, rowSpan: 1},
+      c: {colSpan: 2, rowSpan: 1},
+    });
+    const slotted = createElement();
+    grid.appendChild(slotted);
+    await microtasksFinished();
+    assertColumnTracks(grid, 3);
+    assertEquals('', slotted.style.gridColumn);
+    assertSharesRowWith(grid, slotted, 'c');
+
+    const cardA = getCard(grid, 'a');
+    const rectA = cardA.getBoundingClientRect();
+    const slottedRect = slotted.getBoundingClientRect();
+    const x = slottedRect.left + slottedRect.width / 2;
+    const y = slottedRect.top + slottedRect.height / 2;
+    cardA.dispatchEvent(new PointerEvent('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      bubbles: true,
+      composed: true,
+      clientX: rectA.left + rectA.width / 2,
+      clientY: rectA.top + rectA.height / 2,
+    }));
+    window.dispatchEvent(new PointerEvent('pointermove', {
+      button: 0,
+      clientX: x,
+      clientY: y,
+    }));
+    await flushAnimationFrame();
+    assertDeepEquals(['b', 'c', 'a'], getVisualOrder(grid));
+    return {grid, slotted, x, y};
+  }
+
+  test('glides trailing slotted elements on drag reorder', async () => {
+    reducedMotion = false;
+    const {grid, slotted, x, y} = await liftCardIntoTrailingCell();
+
+    // `b` glides to the start of row 1, while the slotted element glides onto
+    // row 3 and expands across all 3 columns (`312px` -> `952px`).
+    assertEquals(1, getCard(grid, 'b').getAnimations().length);
+    assertEquals('span 3', slotted.style.gridColumn);
+    const glide = getOnlyGlideKeyframes(slotted);
+    assertNearPx(312, parseFloat(String(glide.from['width'])));
+    assertNearPx(952, parseFloat(String(glide.to['width'])));
+    assertTrue(!!glide.from['transform']);
+
+    reducedMotion = true;
+    await finishPointerDrag(grid, x, y, 'pointercancel');
+  });
+
+  test('cancels drag glides before a post-drop repack glides', async () => {
+    reducedMotion = false;
+    const {grid, slotted, x, y} = await liftCardIntoTrailingCell();
+    trackOrderChanges(grid);
+    const cardB = getCard(grid, 'b');
+    const dragGlides = [cardB, slotted].map(
+        element => getOnlyGlideKeyframes(element).animation);
+    // Pause the drag glides so that they are still in flight once the drop
+    // has settled.
+    for (const glide of dragGlides) {
+      glide.pause();
+    }
+
+    // `b`, `c`, `a` pack best into 2 columns, so applying the dropped order
+    // repacks the grid and glides every card and the slotted element again.
+    const orderChanged = eventToPromise('widget-order-changed', grid);
+    window.dispatchEvent(new PointerEvent('pointerup', {
+      button: 0,
+      clientX: x,
+      clientY: y,
+    }));
+    await orderChanged;
+    await waitForDrop(grid);
+    assertColumnTracks(grid, 2);
+
+    // The repack glides replace the drag glides instead of stacking on them.
+    for (const glide of dragGlides) {
+      assertEquals('idle', glide.playState);
+    }
+    const cardBGlides = cardB.getAnimations();
+    const slottedGlides = slotted.getAnimations();
+    assertTrue(cardBGlides.length <= 1);
+    assertTrue(slottedGlides.length <= 1);
+    assertTrue(cardBGlides.every(a => !dragGlides.includes(a)));
+    assertTrue(slottedGlides.every(a => !dragGlides.includes(a)));
+  });
+
   test('skips FLIP animations for hidden zero-sized elements', async () => {
     reducedMotion = false;
     document.body.style.width = '1280px';

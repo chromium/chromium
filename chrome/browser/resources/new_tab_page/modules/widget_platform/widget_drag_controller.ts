@@ -53,7 +53,9 @@ export interface DragState {
 
 export interface WidgetDragHost {
   getGrid(): HTMLElement;
-  getCards(): NodeListOf<HTMLElement>;
+  // Currently painted rects of all grid items that should FLIP-glide on
+  // reorder, excluding `skip`.
+  captureFlipRects(skip?: HTMLElement): Map<HTMLElement, DOMRect>;
   getPlaceholder(): HTMLElement|null;
   getVisibleKeys(): string[];
   getActiveColumnCount(): number;
@@ -557,8 +559,7 @@ export class WidgetDragController {
     }
     this.endPointerHold_?.();
     this.setGridMinHeight_(null);
-    this.flipRects_ = null;
-    this.cancelFlipAnimations_();
+    this.cancelFlipAnimations();
     this.setBodyDragging_(false);
     this.clearDragState_();
   }
@@ -566,6 +567,18 @@ export class WidgetDragController {
   destroy() {
     this.abort();
     this.autoScroller_.stop();
+  }
+
+  /**
+   * Cancels any FLIP glides still running from a drag reorder and drops any
+   * that are pending.
+   */
+  cancelFlipAnimations() {
+    this.flipRects_ = null;
+    for (const animation of this.flipAnimations_) {
+      animation.cancel();
+    }
+    this.flipAnimations_.clear();
   }
 
   private notifyState_() {
@@ -768,9 +781,11 @@ export class WidgetDragController {
   }
 
   private startLift_(session: ActiveDragSession) {
-    // Cancel any in-flight resize glide before measuring `card` so its locked
-    // floating rect reflects its settled layout, not an intermediate glide.
+    // Cancel any in-flight resize or drag glide before measuring `card` so its
+    // locked floating rect reflects its settled layout, not an intermediate
+    // glide.
     this.host_.onBeforeDragLift?.();
+    this.cancelFlipAnimations();
     const card = session.card;
     const rect = card.getBoundingClientRect();
     session.started = true;
@@ -1072,21 +1087,7 @@ export class WidgetDragController {
       this.flipRects_ = null;
       return;
     }
-    const rects = new Map<HTMLElement, DOMRect>();
-    for (const card of this.host_.getCards()) {
-      const key = card.dataset['moduleId'];
-      if (key && key !== this.draggedKey_) {
-        rects.set(card, card.getBoundingClientRect());
-      }
-    }
-    this.flipRects_ = rects;
-  }
-
-  private cancelFlipAnimations_() {
-    for (const animation of this.flipAnimations_) {
-      animation.cancel();
-    }
-    this.flipAnimations_.clear();
+    this.flipRects_ = this.host_.captureFlipRects(this.dragSession_?.card);
   }
 
   private playFlipAnimations_() {
