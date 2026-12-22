@@ -327,7 +327,10 @@ target(link_target_type, "gles2_sources") {
   ]
 
   if (use_dawn) {
-    deps += [ "//gpu/webgpu:common" ]
+    deps += [
+      "//gpu/vulkan:vulkan_allocator",
+      "//gpu/webgpu:common",
+    ]
     sources += [
       "dawn_caching_interface.cc",
       "dawn_caching_interface.h",

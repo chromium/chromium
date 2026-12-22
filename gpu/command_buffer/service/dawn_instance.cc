@@ -10,12 +10,18 @@
 
 #include "base/base_paths.h"
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
 #include "base/strings/string_split.h"
 #include "build/buildflag.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_preferences.h"
+
+#if defined(DAWN_ENABLE_BACKEND_VULKAN)
+#include "gpu/vulkan/vulkan_allocation_callbacks.h"
+#include "third_party/dawn/include/dawn/native/VulkanBackend.h"
+#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/bundle_locations.h"
@@ -170,6 +176,27 @@ scoped_refptr<DawnInstance> DawnInstance::Create(
   // Create the instance with all the previous descriptors chained.
   wgpu::InstanceDescriptor instance_desc;
   instance_desc.nextInChain = &dawn_instance_desc;
+#if defined(DAWN_ENABLE_BACKEND_VULKAN)
+  class InstanceVulkanAllocationCallbacks final
+      : public dawn::native::vulkan::VulkanAllocationCallbacks {
+   public:
+    const VkAllocationCallbacks* GetCallbacks() const override {
+      return callbacks_.callbacks();
+    }
+
+   private:
+    VulkanAllocationCallbacks callbacks_;
+  };
+
+  dawn::native::vulkan::VulkanInstanceDescriptor vulkan_instance_desc;
+  if (base::FeatureList::IsEnabled(kVulkanAllocationCallbacks)) {
+    vulkan_instance_desc.createAllocationCallbacks = []() {
+      return std::make_unique<InstanceVulkanAllocationCallbacks>();
+    };
+    vulkan_instance_desc.nextInChain = instance_desc.nextInChain;
+    instance_desc.nextInChain = &vulkan_instance_desc;
+  }
+#endif
   static constexpr auto kInstanceFeatures = std::array{
       wgpu::InstanceFeatureName::MultipleDevicesPerAdapter,
       wgpu::InstanceFeatureName::TimedWaitAny,

@@ -8,10 +8,12 @@
 #include <vulkan/vulkan_core.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/check_op.h"
 #include "base/component_export.h"
 #include "base/files/file_path.h"
+#include "gpu/vulkan/vulkan_allocation_callbacks.h"
 #include "gpu/vulkan/vulkan_info.h"
 #include "third_party/skia/include/gpu/vk/VulkanPreferredFeatures.h"
 #include "ui/gfx/extension_set.h"
@@ -48,6 +50,10 @@ class COMPONENT_EXPORT(VULKAN) VulkanInstance {
   skgpu::VulkanPreferredFeatures& skia_features() { return skia_features_; }
 
   VkInstance vk_instance() { return vk_instance_; }
+  const VkAllocationCallbacks* vk_allocation_callbacks() const {
+    return vk_allocation_callbacks_ ? vk_allocation_callbacks_->callbacks()
+                                    : nullptr;
+  }
 
   bool is_from_angle() const;
 
@@ -70,6 +76,7 @@ class COMPONENT_EXPORT(VULKAN) VulkanInstance {
 
   VkInstance owned_vk_instance_ = VK_NULL_HANDLE;
   VkInstance vk_instance_ = VK_NULL_HANDLE;
+  std::optional<VulkanAllocationCallbacks> vk_allocation_callbacks_;
   bool debug_report_enabled_ = false;
   const bool force_native_;
 #if DCHECK_IS_ON()

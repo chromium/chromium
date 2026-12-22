@@ -8,12 +8,14 @@
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/native_library.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/synchronization/lock.h"
 #include "build/build_config.h"
+#include "gpu/vulkan/vulkan_allocation_callbacks.h"
 #include "gpu/vulkan/vulkan_crash_keys.h"
 #include "gpu/vulkan/vulkan_device_queue.h"
 #include "gpu/vulkan/vulkan_function_pointers.h"
@@ -207,8 +209,11 @@ bool VulkanInstance::CreateInstance(
       // ppEnabledExtensionNames
   };
 
-  VkResult result =
-      vkCreateInstance(&instance_create_info, nullptr, &owned_vk_instance_);
+  if (base::FeatureList::IsEnabled(kVulkanAllocationCallbacks)) {
+    vk_allocation_callbacks_.emplace();
+  }
+  VkResult result = vkCreateInstance(
+      &instance_create_info, vk_allocation_callbacks(), &owned_vk_instance_);
   if (VK_SUCCESS != result) {
     LOG(ERROR) << "vkCreateInstance() failed: " << result;
     return false;
@@ -529,9 +534,10 @@ void VulkanInstance::Destroy() {
   }
 #endif
   if (owned_vk_instance_ != VK_NULL_HANDLE) {
-    vkDestroyInstance(owned_vk_instance_, nullptr);
+    vkDestroyInstance(owned_vk_instance_, vk_allocation_callbacks());
     owned_vk_instance_ = VK_NULL_HANDLE;
   }
+  vk_allocation_callbacks_.reset();
   vk_instance_ = VK_NULL_HANDLE;
 }
 

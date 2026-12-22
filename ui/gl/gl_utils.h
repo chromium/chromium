@@ -7,6 +7,7 @@
 #ifndef UI_GL_GL_UTILS_H_
 #define UI_GL_GL_UTILS_H_
 
+#include <cstdint>
 #include <string_view>
 
 #include "base/command_line.h"
@@ -42,6 +43,15 @@ GL_EXPORT void DisableANGLE();
 GL_EXPORT void DisableANGLEVulkan();
 GL_EXPORT bool IsANGLEVulkanDisabled();
 GL_EXPORT void SetANGLEVulkanDisabledForTesting(bool disabled);
+
+// Returns true if the given PCI/Vulkan vendor and device IDs identify Google's
+// SwiftShader software Vulkan implementation.
+inline constexpr bool IsSwiftShaderDevice(uint32_t vendor_id,
+                                          uint32_t device_id) {
+  constexpr uint32_t kGoogleVendorId = 0x1AE0;
+  constexpr uint32_t kSwiftShaderDeviceId = 0xC0DE;
+  return vendor_id == kGoogleVendorId && device_id == kSwiftShaderDeviceId;
+}
 
 GL_EXPORT bool UsePassthroughCommandDecoder(
     const base::CommandLine* command_line);

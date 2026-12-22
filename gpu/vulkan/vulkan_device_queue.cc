@@ -6,13 +6,16 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <cstring>
+#include <optional>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/strings/stringprintf.h"
@@ -21,6 +24,7 @@
 #include "base/trace_event/process_memory_dump.h"
 #include "build/build_config.h"
 #include "gpu/config/gpu_info.h"  // nogncheck
+#include "gpu/vulkan/vulkan_allocation_callbacks.h"
 #include "gpu/vulkan/vulkan_command_pool.h"
 #include "gpu/vulkan/vulkan_crash_keys.h"
 #include "gpu/vulkan/vulkan_fence_helper.h"
@@ -28,6 +32,7 @@
 #include "gpu/vulkan/vulkan_info.h"
 #include "gpu/vulkan/vulkan_util.h"
 #include "ui/gl/gl_angle_util_vulkan.h"
+#include "ui/gl/gl_utils.h"
 
 namespace gpu {
 namespace {
@@ -346,12 +351,32 @@ bool VulkanDeviceQueue::Initialize(
   device_create_info.ppEnabledExtensionNames = enabled_extensions.data();
   device_create_info.pEnabledFeatures = &enabled_device_features_2_.features;
 
+  // Verify once per process that vkCreateDevice inherits the VkInstance's
+  // VkAllocationCallbacks per the Vulkan spec. Skip SwiftShader, which is
+  // known not to inherit VkInstance's callbacks properly.
+  std::optional<ScopedVulkanAllocationObserver> alloc_observer;
+  if (instance_->vk_allocation_callbacks() != nullptr &&
+      !gl::IsSwiftShaderDevice(vk_physical_device_properties_.vendorID,
+                               vk_physical_device_properties_.deviceID)) {
+    static std::atomic<bool> checked_device_alloc_inheritance{false};
+    if (!checked_device_alloc_inheritance.exchange(true)) {
+      alloc_observer.emplace();
+    }
+  }
+
   result = vkCreateDevice(vk_physical_device_, &device_create_info, nullptr,
                           &owned_vk_device_);
   if (VK_SUCCESS != result) {
     DLOG(ERROR) << "vkCreateDevice failed. result:" << result;
     return false;
   }
+  if (alloc_observer && !alloc_observer->saw_allocation()) {
+    // Indicates a non-conformant driver where we might need to pass
+    // VkAllocationCallbacks in more places than just the instance. Crash keys
+    // (vulkan_device_name and vulkan_device_type) are already set above.
+    base::debug::DumpWithoutCrashing();
+  }
+  alloc_observer.reset();
 
   enabled_extensions_ = gfx::ExtensionSet(std::begin(enabled_extensions),
                                           std::end(enabled_extensions));

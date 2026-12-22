@@ -267,8 +267,6 @@ constexpr uint32_t kVendorARM = 0x13b5;
 constexpr uint32_t kVendorQualcomm = 0x5143;
 constexpr uint32_t kVendorImagination = 0x1010;
 constexpr uint32_t kVendorIntel = 0x8086;
-constexpr uint32_t kVendorGoogle = 0x1AE0;
-constexpr uint32_t kDeviceSwiftShader = 0xC0DE;
 constexpr uint32_t kVendorMesa = 0x10005;
 constexpr uint32_t kDeviceLavapipe = 0x0;
 
@@ -847,8 +845,8 @@ bool CheckVulkanCompatibilities(
 
   // Some devices implement Vulkan using Swiftshader or Lavapipe. We do not want
   // those, because of performance, and stability (crbug.com/1479335).
-  if ((device_properties.vendor_id == kVendorGoogle &&
-       device_properties.device_id == kDeviceSwiftShader) ||
+  if (gl::IsSwiftShaderDevice(device_properties.vendor_id,
+                              device_properties.device_id) ||
       (device_properties.vendor_id == kVendorMesa &&
        device_properties.device_id == kDeviceLavapipe)) {
     return false;

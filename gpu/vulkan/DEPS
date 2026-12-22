@@ -1,6 +1,7 @@
 include_rules = [
   "+components/crash/core/common/crash_key.h",
   "+components/viz/common/resources/shared_image_format.h",
+  "+partition_alloc/buildflags.h",
 ]
 
 specific_include_rules = {

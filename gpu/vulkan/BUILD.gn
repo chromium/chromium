@@ -16,19 +16,32 @@ buildflag_header("buildflags") {
   flags = [ "ENABLE_VULKAN=$enable_vulkan" ]
 }
 
-if (enable_vulkan) {
-  use_vulkan_xcb = ozone_platform_x11
+use_vulkan_xcb = ozone_platform_x11
 
-  config("vulkan_config") {
-    defines = [ "VK_NO_PROTOTYPES" ]
-    if (use_vulkan_xcb) {
-      defines += [ "USE_VULKAN_XCB" ]
-    }
-    if (ozone_platform_wayland && !use_system_libwayland) {
-      configs = [ "//third_party/wayland:wayland_config" ]
-    }
+config("vulkan_config") {
+  # Only include Vulkan types/typedefs; Chromium loads Vulkan functions
+  # dynamically rather than linking libvulkan.
+  defines = [ "VK_NO_PROTOTYPES" ]
+  if (use_vulkan_xcb) {
+    defines += [ "USE_VULKAN_XCB" ]
   }
+  if (ozone_platform_wayland && !use_system_libwayland) {
+    configs = [ "//third_party/wayland:wayland_config" ]
+  }
+}
 
+component("vulkan_allocator") {
+  defines = [ "IS_VULKAN_ALLOCATOR_IMPL" ]
+
+  public = [ "vulkan_allocation_callbacks.h" ]
+  sources = [ "vulkan_allocation_callbacks.cc" ]
+
+  deps = [ "//base" ]
+  public_deps = [ "//third_party/vulkan-headers/src:vulkan_headers" ]
+  public_configs = [ ":vulkan_config" ]
+}
+
+if (enable_vulkan) {
   source_set("vulkan_function_pointers") {
     visibility = [
       ":vma_wrapper",
@@ -130,6 +143,7 @@ if (enable_vulkan) {
 
     public_deps = [
       ":vma_wrapper",
+      ":vulkan_allocator",
       ":vulkan_function_pointers",
     ]
 

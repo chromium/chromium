@@ -71,6 +71,7 @@
 #include "ui/gl/gl_context_egl.h"
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_surface_egl.h"
+#include "ui/gl/gl_utils.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <dawn/native/D3D11Backend.h>
@@ -1831,7 +1832,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
 
     const bool is_swiftshader =
         adapter_info.adapterType == wgpu::AdapterType::CPU &&
-        adapter_info.vendorID == 0x1AE0 && adapter_info.deviceID == 0xC0DE;
+        gl::IsSwiftShaderDevice(adapter_info.vendorID, adapter_info.deviceID);
 
     // The adapter must be able to import external textures, or it must be a
     // SwiftShader adapter. For SwiftShader, we will perform a manual

@@ -530,6 +530,7 @@ test("gpu_unittests") {
     "ipc/host/shader_cache_metrics_unittest.cc",
     "ipc/service/gpu_watchdog_thread_unittest.cc",
     "ipc/service/shared_image_stub_validation_unittest.cc",
+    "vulkan/vulkan_allocation_callbacks_unittest.cc",
   ]
 
   if (enable_validating_command_decoder) {
@@ -663,6 +664,7 @@ test("gpu_unittests") {
     "//gpu/ipc/host",
     "//gpu/ipc/service",
     "//gpu/vulkan:buildflags",
+    "//gpu/vulkan:vulkan_allocator",
     "//mojo/core/embedder",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/test_support:test_utils",
