@@ -9,6 +9,7 @@ import android.app.Activity;
 import androidx.annotation.IntDef;
 
 import org.chromium.base.Callback;
+import org.chromium.base.DeviceInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -93,6 +94,11 @@ public class AppRatingPromoController {
             }
             triggerAppRatingReviewFlow(activity, profile, /* tracker= */ null);
             return PromoResult.SHOWN;
+        }
+
+        // App rating is disabled on desktop, checked after bypass_checks to allow manual testing.
+        if (DeviceInfo.isDesktop()) {
+            return PromoResult.NOT_SHOWN;
         }
 
         // Check if the enterprise policy AppStoreRatingEnabled is disabled.

@@ -973,7 +973,7 @@ public abstract class ChromeFeatureList {
             newCachedFlag(
                     ANDROID_APP_RATING_PROMPT,
                     /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
+                    /* defaultValueInTests= */ !BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sAndroidAutoMintedTwa =
             newCachedFlag(ANDROID_AUTO_MINTED_TWA, false);
     public static final CachedFlag sAndroidAutoProjected =

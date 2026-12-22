@@ -544,8 +544,7 @@
     "AndroidAppRatingPrompt": [
         {
             "platforms": [
-                "android",
-                "android_desktop"
+                "android"
             ],
             "experiments": [
                 {
