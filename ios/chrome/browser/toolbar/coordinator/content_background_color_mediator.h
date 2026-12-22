@@ -5,16 +5,17 @@
 #ifndef IOS_CHROME_BROWSER_TOOLBAR_COORDINATOR_CONTENT_BACKGROUND_COLOR_MEDIATOR_H_
 #define IOS_CHROME_BROWSER_TOOLBAR_COORDINATOR_CONTENT_BACKGROUND_COLOR_MEDIATOR_H_
 
-#import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
 
 @protocol ContentBackgroundColorConsumer;
 class WebStateList;
 
 // Works out the background color of the content shown for the active WebState
-// of a Browser: the NTP's background color while the NTP is visible, otherwise
-// the web page's under-page background color, otherwise `kBackgroundColor`.
-// It only observes the WebStates and pushes the color to its consumer while
-// active.
+// of a Browser: the web page's under-page background color, or
+// `kBackgroundColor` when there is no active WebState, when the NTP is visible
+// (without reading the WebState's under-page background color), or when the
+// page has no color. It only observes the WebStates and pushes the color to its
+// consumer while active.
 @interface ContentBackgroundColorMediator : NSObject
 
 // The consumer of the color. Assigning a different consumer while active
@@ -26,10 +27,6 @@ class WebStateList;
 // `NO`. Becoming active pushes the current color; setting this after
 // `-disconnect` is a no-op.
 @property(nonatomic, assign, getter=isActive) BOOL active;
-
-// The solid color that the NTP's background shows, or nil if unknown. Kept
-// while inactive, since the NTP reports it whenever it changes.
-@property(nonatomic, strong) UIColor* NTPBackgroundColor;
 
 // Initializes the mediator with `webStateList`, which must be non-null and
 // outlive this mediator (until `-disconnect` is called).

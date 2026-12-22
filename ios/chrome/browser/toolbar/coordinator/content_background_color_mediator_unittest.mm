@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/toolbar/coordinator/content_background_color_mediator.h"
 
+#import <UIKit/UIKit.h>
+
 #import <memory>
 
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
@@ -35,12 +37,8 @@ UIColor* BlueColor() {
   return [UIColor colorWithRed:0 green:0 blue:1 alpha:1];
 }
 
-UIColor* CyanColor() {
-  return [UIColor colorWithRed:0 green:1 blue:1 alpha:1];
-}
-
-UIColor* MagentaColor() {
-  return [UIColor colorWithRed:1 green:0 blue:1 alpha:1];
+UIColor* DefaultColor() {
+  return [UIColor colorNamed:kBackgroundColor];
 }
 
 }  // namespace
@@ -145,55 +143,41 @@ TEST_F(ContentBackgroundColorMediatorTest, PushesWebPageColor) {
 // and when there's no WebState.
 TEST_F(ContentBackgroundColorMediatorTest,
        FallsBackToDefaultColorWithoutPageColor) {
-  UIColor* default_color = [UIColor colorNamed:kBackgroundColor];
   mediator_.active = YES;
-  ASSERT_NSEQ(@[ default_color ], consumer_.colors);
+  ASSERT_NSEQ(@[ DefaultColor() ], consumer_.colors);
 
   mediator_.active = NO;
   InsertWebPage(nil);
   mediator_.active = YES;
-  EXPECT_NSEQ((@[ default_color, default_color ]), consumer_.colors);
+  EXPECT_NSEQ((@[ DefaultColor(), DefaultColor() ]), consumer_.colors);
 }
 
-// Tests that the consumer gets the NTP's background color while the NTP shows,
-// and its changes, whatever the background (default, palette, image) it comes
-// from.
-TEST_F(ContentBackgroundColorMediatorTest, PushesNTPColorWhileVisible) {
-  UIColor* default_color = [UIColor colorNamed:kBackgroundColor];
-  mediator_.NTPBackgroundColor = CyanColor();
-  InsertNTP();
+// Tests that the default background color is used while the NTP is visible,
+// even when the WebState has an under-page background color.
+TEST_F(ContentBackgroundColorMediatorTest, FallsBackToDefaultColorOnNTP) {
+  web::FakeWebState* web_state = InsertNTP();
+  web_state->SetUnderPageBackgroundColor(RedColor());
   mediator_.active = YES;
-  ASSERT_NSEQ(@[ CyanColor() ], consumer_.colors);
-
-  // E.g. the user picks a palette or a background image.
-  mediator_.NTPBackgroundColor = MagentaColor();
-  EXPECT_NSEQ((@[ CyanColor(), MagentaColor() ]), consumer_.colors);
-
-  // Without a known NTP color, the default background color shows.
-  mediator_.NTPBackgroundColor = nil;
-  EXPECT_NSEQ((@[ CyanColor(), MagentaColor(), default_color ]),
-              consumer_.colors);
+  EXPECT_NSEQ(@[ DefaultColor() ], consumer_.colors);
 }
 
 // Tests that navigating from the NTP to a web page updates the color.
 TEST_F(ContentBackgroundColorMediatorTest, UpdatesColorOnNavigationFromNTP) {
-  mediator_.NTPBackgroundColor = CyanColor();
   web::FakeWebState* web_state = InsertNTP();
   mediator_.active = YES;
-  ASSERT_NSEQ(@[ CyanColor() ], consumer_.colors);
+  ASSERT_NSEQ(@[ DefaultColor() ], consumer_.colors);
 
   web_state->SetUnderPageBackgroundColor(RedColor());
   Navigate(web_state, GURL(kExampleURL), GURL(kExampleURL));
-  EXPECT_NSEQ((@[ CyanColor(), CyanColor(), RedColor(), RedColor() ]),
+  EXPECT_NSEQ((@[ DefaultColor(), DefaultColor(), RedColor(), RedColor() ]),
               consumer_.colors);
 }
 
-// Tests that navigating back from a web page to the NTP shows the NTP's color,
-// which only applies once the NTP's page loads, when the NTP tab helper marks
-// the NTP visible.
+// Tests that navigating back from a web page to the NTP falls back to the
+// default background color only once the NTP's page loads, when the NTP tab
+// helper marks the NTP visible.
 TEST_F(ContentBackgroundColorMediatorTest,
-       AppliesNTPColorAfterBackNavigationLoads) {
-  mediator_.NTPBackgroundColor = CyanColor();
+       FallsBackToDefaultColorAfterBackNavigationLoads) {
   web::FakeWebState* web_state = InsertWebPage(RedColor());
   mediator_.active = YES;
   ASSERT_NSEQ(@[ RedColor() ], consumer_.colors);
@@ -203,20 +187,19 @@ TEST_F(ContentBackgroundColorMediatorTest,
   EXPECT_NSEQ((@[ RedColor(), RedColor(), RedColor() ]), consumer_.colors);
 
   web_state->OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
-  EXPECT_NSEQ((@[ RedColor(), RedColor(), RedColor(), CyanColor() ]),
+  EXPECT_NSEQ((@[ RedColor(), RedColor(), RedColor(), DefaultColor() ]),
               consumer_.colors);
 }
 
 // Tests that switching the active WebState updates the color.
 TEST_F(ContentBackgroundColorMediatorTest, UpdatesColorOnActiveWebStateSwitch) {
-  mediator_.NTPBackgroundColor = CyanColor();
   InsertWebPage(RedColor());
   InsertNTP();
   mediator_.active = YES;
-  ASSERT_NSEQ(@[ CyanColor() ], consumer_.colors);
+  ASSERT_NSEQ(@[ DefaultColor() ], consumer_.colors);
 
   web_state_list_.ActivateWebStateAt(0);
-  EXPECT_NSEQ((@[ CyanColor(), RedColor() ]), consumer_.colors);
+  EXPECT_NSEQ((@[ DefaultColor(), RedColor() ]), consumer_.colors);
 }
 
 // Tests that an inactive mediator doesn't update the consumer, and pushes the
@@ -229,7 +212,6 @@ TEST_F(ContentBackgroundColorMediatorTest, InactiveDoesNothing) {
   mediator_.active = NO;
   web_state->SetUnderPageBackgroundColor(BlueColor());
   InsertWebPage(GreenColor());
-  mediator_.NTPBackgroundColor = CyanColor();
   EXPECT_NSEQ(@[ RedColor() ], consumer_.colors);
 
   mediator_.active = YES;

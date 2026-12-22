@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/toolbar/coordinator/content_background_color_mediator.h"
 
+#import <UIKit/UIKit.h>
+
 #import <memory>
 
 #import "base/check.h"
@@ -84,15 +86,6 @@
   [self updateConsumer];
 }
 
-- (void)setNTPBackgroundColor:(UIColor*)NTPBackgroundColor {
-  if (_NTPBackgroundColor == NTPBackgroundColor ||
-      [_NTPBackgroundColor isEqual:NTPBackgroundColor]) {
-    return;
-  }
-  _NTPBackgroundColor = NTPBackgroundColor;
-  [self updateConsumer];
-}
-
 #pragma mark - Public
 
 - (void)disconnect {
@@ -139,15 +132,14 @@
 
 #pragma mark - Private
 
-// Returns the background color of the content of the active WebState.
+// Returns the background color of the content of the active WebState, or
+// `kBackgroundColor` when there is no active WebState, the NTP is visible, or
+// the page has no color.
 - (UIColor*)contentBackgroundColor {
   web::WebState* webState = _webStateList->GetActiveWebState();
-  UIColor* color = nil;
-  if (webState) {
-    color = IsVisibleURLNewTabPage(webState)
-                ? self.NTPBackgroundColor
-                : webState->GetUnderPageBackgroundColor();
-  }
+  UIColor* color = (webState && !IsVisibleURLNewTabPage(webState))
+                       ? webState->GetUnderPageBackgroundColor()
+                       : nil;
   return color ?: [UIColor colorNamed:kBackgroundColor];
 }
 
