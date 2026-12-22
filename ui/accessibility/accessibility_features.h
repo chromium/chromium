@@ -96,11 +96,13 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityMapToNewLandmarkClassNames);
 AX_BASE_EXPORT bool IsAccessibilityMapToNewLandmarkClassNamesEnabled();
 
 // When enabled alongside kAccessibilityMapToNewLandmarkClassNames, stops
-// populating the role string in roleDescription for landmark roles that use the
-// new Android className mappings (author-specified aria-roledescription is
-// preserved). Use ShouldDeprecateLandmarkRoleDescriptions() to check whether
-// deprecation is active, as it also requires
-// kAccessibilityMapToNewLandmarkClassNames to be enabled.
+// populating the role string in roleDescription for landmark roles with
+// Android className mappings (including navigation and search, whose Android
+// className mappings are already enabled; author-specified
+// aria-roledescription is preserved). Use
+// ShouldDeprecateLandmarkRoleDescriptions() to check whether deprecation is
+// active, as it also requires kAccessibilityMapToNewLandmarkClassNames to be
+// enabled.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(
     kAccessibilityDeprecateLandmarkRoleDescriptions);
 AX_BASE_EXPORT bool ShouldDeprecateLandmarkRoleDescriptions();

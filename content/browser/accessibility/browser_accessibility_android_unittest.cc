@@ -203,6 +203,10 @@ class MockContentClient : public TestContentClient {
         return u"footer";
       case IDS_AX_ROLE_MAIN_CONTENT:
         return u"main";
+      case IDS_AX_ROLE_NAVIGATIONAL_LINK:
+        return u"navigation";
+      case IDS_AX_ROLE_SEARCH:
+        return u"search";
       case IDS_AX_ROLE_NOTE:
         return u"note";
       case IDS_AX_ROLE_DESCRIPTION_TERM:
@@ -392,34 +396,47 @@ class BrowserAccessibilityAndroidTest : public ::testing::Test {
   }
 
   // Verifies all four combinations of a className mapping feature and its
-  // paired roleDescription deprecation feature for a node with `role`.
+  // paired roleDescription deprecation feature for a node with `role`,
+  // including preserving an author-specified aria-roledescription.
   void ExpectClassNameAndRoleDescriptionForFeatureMatrix(
       ax::mojom::Role role,
       const base::Feature& map_feature,
       const base::Feature& deprecate_feature,
       const char* expected_class_name,
-      const std::u16string& expected_role_description) {
+      const std::u16string& expected_role_description,
+      const char* expected_legacy_class_name = ui::kAXViewClassname) {
     ui::AXNodeData target;
     target.id = 2;
     target.role = role;
 
+    ui::AXNodeData custom_target;
+    custom_target.id = 3;
+    custom_target.role = role;
+    custom_target.AddStringAttribute(
+        ax::mojom::StringAttribute::kRoleDescription, "custom role");
+
     ui::AXNodeData root;
     root.id = 1;
     root.role = ax::mojom::Role::kRootWebArea;
-    root.child_ids = {target.id};
+    root.child_ids = {target.id, custom_target.id};
 
     std::unique_ptr<ui::BrowserAccessibilityManager> manager =
-        CreateManager(MakeAXTreeUpdateForTesting(root, target));
+        CreateManager(MakeAXTreeUpdateForTesting(root, target, custom_target));
     auto* node =
         static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    auto* custom_node =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(3));
     ASSERT_NE(nullptr, node);
+    ASSERT_NE(nullptr, custom_node);
 
     {
       SCOPED_TRACE("Both flags disabled");
       base::test::ScopedFeatureList features;
       features.InitWithFeatures({}, {map_feature, deprecate_feature});
-      EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+      EXPECT_STREQ(expected_legacy_class_name, node->GetClassName());
       EXPECT_EQ(expected_role_description, node->GetAndroidRoleDescription());
+      EXPECT_STREQ(expected_legacy_class_name, custom_node->GetClassName());
+      EXPECT_EQ(u"custom role", custom_node->GetAndroidRoleDescription());
     }
     {
       SCOPED_TRACE("Only map feature enabled");
@@ -427,6 +444,8 @@ class BrowserAccessibilityAndroidTest : public ::testing::Test {
       features.InitWithFeatures({map_feature}, {deprecate_feature});
       EXPECT_STREQ(expected_class_name, node->GetClassName());
       EXPECT_EQ(expected_role_description, node->GetAndroidRoleDescription());
+      EXPECT_STREQ(expected_class_name, custom_node->GetClassName());
+      EXPECT_EQ(u"custom role", custom_node->GetAndroidRoleDescription());
     }
     {
       SCOPED_TRACE("Both flags enabled");
@@ -434,13 +453,17 @@ class BrowserAccessibilityAndroidTest : public ::testing::Test {
       features.InitWithFeatures({map_feature, deprecate_feature}, {});
       EXPECT_STREQ(expected_class_name, node->GetClassName());
       EXPECT_EQ(u"", node->GetAndroidRoleDescription());
+      EXPECT_STREQ(expected_class_name, custom_node->GetClassName());
+      EXPECT_EQ(u"custom role", custom_node->GetAndroidRoleDescription());
     }
     {
       SCOPED_TRACE("Only deprecate feature enabled");
       base::test::ScopedFeatureList features;
       features.InitWithFeatures({deprecate_feature}, {map_feature});
-      EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+      EXPECT_STREQ(expected_legacy_class_name, node->GetClassName());
       EXPECT_EQ(expected_role_description, node->GetAndroidRoleDescription());
+      EXPECT_STREQ(expected_legacy_class_name, custom_node->GetClassName());
+      EXPECT_EQ(u"custom role", custom_node->GetAndroidRoleDescription());
     }
   }
 
@@ -4969,6 +4992,59 @@ TEST_F(BrowserAccessibilityAndroidTest,
       features::kAccessibilityMapToNewLandmarkClassNames,
       features::kAccessibilityDeprecateLandmarkRoleDescriptions,
       ui::kAXMainContentClassname, u"main");
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkNavigationClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kNavigation,
+      features::kAccessibilityMapToNewLandmarkClassNames,
+      features::kAccessibilityDeprecateLandmarkRoleDescriptions,
+      ui::kAXNavigationViewClassname, u"navigation",
+      ui::kAXNavigationViewClassname);
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkSearchClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kSearch,
+      features::kAccessibilityMapToNewLandmarkClassNames,
+      features::kAccessibilityDeprecateLandmarkRoleDescriptions,
+      ui::kAXSearchViewClassname, u"search", ui::kAXSearchViewClassname);
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkNavigationAndSearchContainerTitle) {
+  ui::AXNodeData nav;
+  nav.id = 2;
+  nav.role = ax::mojom::Role::kNavigation;
+  nav.SetName("Primary");
+  nav.SetNameFrom(ax::mojom::NameFrom::kAttribute);
+
+  ui::AXNodeData search;
+  search.id = 3;
+  search.role = ax::mojom::Role::kSearch;
+  search.SetName("Site search");
+  search.SetNameFrom(ax::mojom::NameFrom::kRelatedElement);
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {nav.id, search.id};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+      CreateManager(MakeAXTreeUpdateForTesting(root, nav, search));
+  auto* nav_node =
+      static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+  auto* search_node =
+      static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(3));
+  ASSERT_NE(nullptr, nav_node);
+  ASSERT_NE(nullptr, search_node);
+
+  EXPECT_STREQ(ui::kAXNavigationViewClassname, nav_node->GetClassName());
+  EXPECT_EQ(u"Primary", nav_node->GetAndroidContainerTitle());
+  EXPECT_STREQ(ui::kAXSearchViewClassname, search_node->GetClassName());
+  EXPECT_EQ(u"Site search", search_node->GetAndroidContainerTitle());
 }
 
 TEST_F(BrowserAccessibilityAndroidTest,
