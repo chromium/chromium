@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Tegn, marker eller trykk på noe på skjermen for å søke</translation>
 <translation id="1678855624321223424">Basert på retningslinjene for organisasjonen din kan denne filen inneholde sensitiv informasjon</translation>
 <translation id="1689333818294560261">Kallenavn</translation>
+<translation id="1689639016934054624">Gi tilbake</translation>
 <translation id="169048873465870056">Vil du fjerne fanen og slette gruppen?</translation>
 <translation id="1692115862433274081">Bruk en annen konto</translation>
 <translation id="1692775886887472370">Gjennomgå planen for auto-navigering</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Adressen slettes fra denne enheten.}other{Disse adressene slettes fra denne enheten.}}</translation>
 <translation id="2297989278479054870">Når du logger av, fjernes blant annet bokmerkene og passordene i Google-kontoen din fra denne enheten.</translation>
 <translation id="2299218006564889602">Passordene dine krypteres på enheten før de lagres i Google Passordlagring.</translation>
+<translation id="2306203494839222173">Gi oppgaven tilbake</translation>
 <translation id="2306265833370324042">Vis <ph name="SEARCH_ENGINE_NAME" />-detaljer</translation>
 <translation id="2309265394777270359">Lukk fane</translation>
 <translation id="2310789833878085574">Lagre og autofyll</translation>
@@ -1495,6 +1497,7 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="565364728543769472">Ta opp video</translation>
 <translation id="5656431592348714536">Forbedret kalender</translation>
 <translation id="5659593005791499971">E-post</translation>
+<translation id="5662313186118174711">Du tar over</translation>
 <translation id="5666313630530585305">Logg på et nettsted.</translation>
 <translation id="5669335982068190158">Du ble logget av som en del av tilbakestillingen av iPhone. Trykk på Fortsett under for å logge på.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="6406506848690869874">Synkroniser</translation>
 <translation id="6410390304316730527">Safe Browsing beskytter deg mot angripere som kan prøve å lure deg til å gjøre farlige ting, som å installere skadelig programvare eller avsløre personopplysninger, for eksempel passord, telefonnumre eller kredittkortinformasjon. Hvis du slår det av, må du være forsiktig når du surfer på ukjente eller useriøse nettsteder.</translation>
 <translation id="6410883413783534063">Åpne faner for å besøke ulike sider samtidig</translation>
+<translation id="6411025555607159333">Fortsett oppgaven</translation>
 <translation id="6412195388778525440">Fjern fanen</translation>
 <translation id="6417468503703810114">Standardatferd</translation>
 <translation id="6418346271604475326">Forbereder PDF</translation>
@@ -2517,6 +2521,7 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="8739546376441802490">Det finnes allerede et nettsted som er festet</translation>
 <translation id="8741627442233023406">{count,plural, =1{Gå gjennom fanen…}other{Gå gjennom alle fanene…}}</translation>
 <translation id="8741995161408053644">Google-kontoen din kan ha andre typer nettleserlogger på <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Svar</translation>
 <translation id="8748678031495824833">Åpne AI-verktøy på siden</translation>
 <translation id="8750037785291841318">Her finner du fanene dine</translation>
 <translation id="8751126814549746156">Loggen slettes automatisk etter 18 måneder. Du kan endre denne tidsperioden i innstillingene. Chatter som er gjennomgått av tjenesteleverandører, skilles fra kontoen din og oppbevares i opptil 3 år. Du kan når som helst <ph name="BEGIN_LINK" />slå av<ph name="END_LINK" /> logginnstillingen.</translation>

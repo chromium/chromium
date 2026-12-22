@@ -539,6 +539,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1571738973904005196">Visa fliken <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (gäst)</translation>
 <translation id="1573127087832371028">Beskriv problemet</translation>
+<translation id="1573165005366479329">Flikgruppen har bytt namn till <ph name="GROUP_TITLE" />.</translation>
 <translation id="1573415331092567032">Använd det här kortkommandot utanför Chrome</translation>
 <translation id="1574335334663388774">Version <ph name="APP_VERSION" /> av <ph name="APP_NAME" /> är redan installerad på enheten</translation>
 <translation id="1578488449637163638">Mörkt</translation>
@@ -595,6 +596,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1632293440289326475">Förläng batteritiden med hjälp av strömsparläget</translation>
 <translation id="1634783886312010422">Har du redan ändrat det här lösenordet på <ph name="WEBSITE" />?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{Vill du ta bort fliken och radera gruppen?}=1{Vill du ta bort fliken och radera gruppen?}other{Vill du ta bort flikarna och radera grupperna?}}</translation>
+<translation id="1637172880850650134">Inga flikgrupper än</translation>
 <translation id="1637765355341780467">Något gick snett när profilen skulle öppnas. Vissa funktioner kanske inte är tillgängliga.</translation>
 <translation id="1639239467298939599">Profilen läses in</translation>
 <translation id="1640672724030957280">Hämtar ...</translation>
@@ -871,6 +873,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1921544956190977703">Du har Chromes starkaste skydd mot farliga webbplatser, nedladdningar och tillägg</translation>
 <translation id="1921584744613111023"><ph name="DPI" /> dpi</translation>
 <translation id="1921600948984918136"><ph name="NAME" /> sparas endast på den här enheten. Om du vill använda det på dina andra enheter sparar du det i kontot.</translation>
+<translation id="1922266179035888350"><ph name="GROUP_TITLE" /> har stängts, <ph name="TAB_COUNT_TEXT" /></translation>
 <translation id="1924725605995508501"><ph name="PORT_NAME" /> (<ph name="SERVICE_NAME" />)</translation>
 <translation id="192494336144674234">Öppna med</translation>
 <translation id="1925017091976104802">Tryck på <ph name="MODIFIER_KEY_DESCRIPTION" /> för att klistra in</translation>
@@ -1678,6 +1681,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2805646850212350655">Microsofts krypterande filsystem</translation>
 <translation id="2805756323405976993">Appar</translation>
 <translation id="2806891468525657116">Genvägen finns redan</translation>
+<translation id="2806942297059026841"><ph name="TITLE" />, <ph name="META" />. <ph name="ACTION" /></translation>
 <translation id="2807517655263062534">Filer som du laddar ned visas här</translation>
 <translation id="2814489978934728345">Sluta ladda den här sidan</translation>
 <translation id="281678554528702272">Obs! Dessa inställningar för webbplatsåtkomst kan åsidosättas av företagsprinciper eller kraftfulla API:er.</translation>
@@ -2132,6 +2136,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3285218179623157680"><ph name="WINDOW_TITLE" /> – nedre vy</translation>
 <translation id="3285329711156774325">Sök efter färdigheter</translation>
 <translation id="3285969135399641759">Lär dig en ny färdighet</translation>
+<translation id="3287942014983548982">Öppna här</translation>
 <translation id="3289856944988573801">Använd Ethernet eller wifi om du vill söka efter uppdateringar.</translation>
 <translation id="3290249595466894471">Ett litet urval av sidor, nedladdning, tilläggsaktivitet och systeminformation skickas även för att upptäcka nya hot</translation>
 <translation id="3292966601422448005">Behörigheter som du tillåter för <ph name="APP_NAME" /> tillåts även för dess installerade appar.</translation>
@@ -2614,6 +2619,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3761733456040768239">Fler åtgärder för <ph name="CARD_DESCRIPTION" />, CVC har sparats</translation>
 <translation id="3763549179847864476">Bakåtknapp i Integritetsguide</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{Kommunicera med en USB-enhet}other{Kommunicera med # USB-enheter}}</translation>
+<translation id="376496549735496273">Öppna i ett annat fönster</translation>
 <translation id="3765055238058255342">den här korttypen</translation>
 <translation id="3765841986579723851">Redigerades i dag</translation>
 <translation id="3767835232661747729">För närvarande kan du bara dela lösenord med familjemedlemmar. <ph name="BEGIN_LINK" />Bjud in familjemedlemmar<ph name="END_LINK" /> att gå med i gruppen så att du får ut mer av dina produkter och prenumerationer på Google.</translation>
@@ -3092,6 +3098,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4285418559658561636">Uppdatera lösenordet</translation>
 <translation id="4285498937028063278">Lossa</translation>
 <translation id="428565720843367874">Ett oväntat fel uppstod i antivirusprogrammet när filen skulle genomsökas.</translation>
+<translation id="4286544264592359864">Öppna grupp</translation>
 <translation id="4287502603002637393">{MUTED_NOTIFICATIONS_COUNT,plural, =1{Visa}other{Visa alla}}</translation>
 <translation id="4289540628985791613">Översikt</translation>
 <translation id="428963538941819373">Dessa webbplatser kan använda information som de har sparat om dig när du surfar på <ph name="HOST" /></translation>
@@ -3283,6 +3290,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4492544090316143330">Få lösenord på telefonen</translation>
 <translation id="4493167769966437077">Ta bort <ph name="LANGUAGE_NAME" /> från språk som aldrig ska översättas</translation>
 <translation id="4495002167047709180">Vill du tillåta tillägget på <ph name="SITE" />?</translation>
+<translation id="449985388460202621">Byt namn …</translation>
 <translation id="4500055235123625757">Gemini kan svara på frågor om videon eller ljudet du har spelat upp på <ph name="LINK_BEGIN" />vissa webbplatser<ph name="LINK_END" />.</translation>
 <translation id="4500647907053779331">&amp;Översätt markering till <ph name="LANGUAGE" /></translation>
 <translation id="4502477450742595012">Högerklicka på en flik och välj Lägg till fliken i en ny grupp</translation>
@@ -3886,6 +3894,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5135533361271311778">Det gick inte att skapa bokmärkesobjektet.</translation>
 <translation id="5136529877787728692">F7</translation>
 <translation id="5138227688689900538">Visa färre</translation>
+<translation id="5138869617125822374">Det går inte att duplicera en flik mellan fönster med olika profiler eller lägen.</translation>
 <translation id="5139823398361067371">Ange säkerhetsnyckelns pinkod. Om du inte kommer ihåg pinkoden måste du återställa säkerhetsnyckeln.</translation>
 <translation id="5139955368427980650">&amp;Öppna</translation>
 <translation id="5140852400507269896">{BOOKMARKS_COUNT,plural, =1{# tillägg}other{# tillägg}}</translation>
@@ -4304,6 +4313,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5601503069213153581">Pinkod</translation>
 <translation id="5601833336918638013">Tillåt inte att webbplatser söker efter Bluetooth-enheter</translation>
 <translation id="5602586420788540146">Öppna i en ny flikgrupp</translation>
+<translation id="5606765675032947"><ph name="GROUP_TITLE" /> har öppnats igen.</translation>
 <translation id="5606849116180480101">{NUM_EXTENSIONS,plural, =1{Detta tillägg har blockerats}other{Dessa tillägg har blockerats}}</translation>
 <translation id="5610867721023328944">Försök igen eller välj något av de tillgängliga temana nedan.</translation>
 <translation id="5611398002774823980">Spara i kontot</translation>
@@ -5498,6 +5508,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="6916676294509106572">Kalendern i Outlook har dolts</translation>
 <translation id="6916818963747321523">Utöka alla</translation>
 <translation id="6917873303492266709">Om du vill dela, gå med i och samarbeta i flikgrupper öppnar du inställningarna och aktiverar Tillåt inloggning i Chrome</translation>
+<translation id="6918598482167821721">Flikar på andra enheter</translation>
 <translation id="6919024778564101854">Redigerades <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Försök att logga in på webbplatsen. Ladda sedan ned igen</translation>
 <translation id="6919461818524183254">Välj kortkommando</translation>
@@ -5738,6 +5749,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7181329571386134105">Om du vill tillåta att <ph name="CHILD_NAME" /> installerar framtida tillägg utan ditt godkännande ska du öppna Family Link-appen på din enhet och uppdatera Google Chrome-inställningarna för <ph name="CHILD_NAME" />.</translation>
 <translation id="7181976109296206547">Granska uppdateringar av logotyp, namn och webbadress</translation>
 <translation id="7182051712900867547">Använd ett annat konto</translation>
+<translation id="7182605417842233439">{COUNT,plural, =1{1 grupp}other{# grupper}}</translation>
 <translation id="7182791023900310535">Flytta lösenordet</translation>
 <translation id="7184054569440068670">Aktivera AI-uppspelning</translation>
 <translation id="718427252411067142">Om du vill hindra andra från att använda ditt lösenord öppnar du appen och ändrar lösenordet</translation>
@@ -5750,7 +5762,6 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7188508872042490670">Webbplatsdata på enheten</translation>
 <translation id="7188755083797868960">Öppna läsläget snabbare med en genväg. Tryck på Alt + Skift + R för att aktivera eller inaktivera läsläget.</translation>
 <translation id="7189234443051076392">Kontrollera att det finns tillräckligt mycket utrymme på enheten</translation>
-<translation id="7189558282078169397">Flikar från andra enheter</translation>
 <translation id="7190921792980745354">Vill du blockera <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="7191063546666816478">Vissa länkar som stöds öppnas fortfarande i <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> och <ph name="NUMBER_OF_OTHER_APPS" /> andra appar.</translation>
 <translation id="7191631508323321927">Hall</translation>
@@ -5791,6 +5802,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7222335051802562841">Slutför uppdatering</translation>
 <translation id="7222513457790351522">Logga in och synkronisera historik och flikar med <ph name="EMAIL" /> om du vill få tillgång till historiken från <ph name="DEVICE" />. Du får även din läslista med mera på alla dina enheter. Du kan sluta synkronisera när som helst i inställningarna. Google kan anpassa Sök och andra tjänster utifrån din historik.</translation>
 <translation id="7223027547122518521">Välj en fil som webbplatsen kan läsa</translation>
+<translation id="7223425852288154590">Besök</translation>
 <translation id="7225082563376899794">Fyll i lösenord med Windows Hello</translation>
 <translation id="7226163413959353072">AI-assistent som ger viktiga insikter, förtydligar begrepp, hittar svar och mycket mer</translation>
 <translation id="7227391850294393931">Ta bort från sidan</translation>
@@ -6017,6 +6029,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7458168200501453431">Använder samma stavningskontroll som Google Sök. Text som du anger i webbläsaren skickas till Google.</translation>
 <translation id="7458933488302148148">Kontrollera dina sparade lösenord och öka säkerheten online</translation>
 <translation id="7460045493116006516">Aktuellt tema som du har installerat</translation>
+<translation id="7461044771824938426"><ph name="GROUP_TITLE" /> har stängts. Den förblir sparad.</translation>
 <translation id="7461924472993315131">Fäst</translation>
 <translation id="7462644385455960321">Avsluta helskärmsläget för att visa flikar horisontellt</translation>
 <translation id="7463985990119325874">Organisationen hanterar hur data som samlas in av dessa funktioner får användas.</translation>
@@ -6472,6 +6485,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7972837668077967426">Canvas</translation>
 <translation id="7973776233567882054">Vilket av följande beskriver ditt nätverk bäst?</translation>
 <translation id="7974713334845253259">Standardfärg</translation>
+<translation id="7975364595067428880"><ph name="TAB_COUNT" /> · <ph name="STATUS" /></translation>
 <translation id="7977029776654598145">När funktionen används</translation>
 <translation id="7978100757563451333">Flikar delas för mer relevanta svar. Google använder innehållet och webbadressen på delade flikar. Din aktuella flik delas i nya chattar. Du kan ändra den här inställningen när som helst.</translation>
 <translation id="7978324202327430335">Fungerar på webbplatser som har stöd för ljudtranskription i realtid</translation>
@@ -6682,6 +6696,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8188389033983459049">Kontrollera enhetsinställningarna och aktivera Bluetooth om du vill fortsätta</translation>
 <translation id="8188742492803591566">Ange åtkomstkoden som visas på Chromecast-enheten eller tv:n om du vill börja casta skärmen</translation>
 <translation id="8189257540098107776">Det går inte att nå Google Lösenordshantering</translation>
+<translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> och 1 till}other{<ph name="TAB_TITLES" /> och # till}}</translation>
 <translation id="8191230140820435481">Hantera dina appar, tillägg och teman</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> vill dela det som visas på skärmen.</translation>
 <translation id="8192987867137903606">Stoppa röstinmatning</translation>
@@ -6751,6 +6766,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8256319818471787266">Ludde</translation>
 <translation id="8257950718085972371">Fortsätt att blockera kameraåtkomsten</translation>
 <translation id="8258027225380843424">Importen har slutförts.</translation>
+<translation id="8259757625041639445">Öppna igen i det här fönstret</translation>
 <translation id="8260177673299865994">Förbättra nedladdningsskyddet</translation>
 <translation id="8261378640211443080">Det här tillägget finns inte i <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> och kan ha lagts till utan att du vet om det.</translation>
 <translation id="8261506727792406068">Radera</translation>
@@ -7098,6 +7114,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8636500887554457830">Tillåt inte att webbplatser skickar popup-fönster eller omdirigerar dig</translation>
 <translation id="8636514272606969031">Sidopanelen har fästs</translation>
 <translation id="8638719155236856752">Nätverksstatus för ChromeOS</translation>
+<translation id="8639831693148653623">Det här fönstret</translation>
 <translation id="8639963783467694461">Inställningar för autofyll</translation>
 <translation id="8640575194957831802">Öppnades senast</translation>
 <translation id="8644655801811752511">Det går inte att återställa den här säkerhetsnyckeln. Testa att återställa nyckeln direkt när du sätter i den.</translation>
@@ -7245,6 +7262,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8781834595282316166">Ny flik i grupp</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, använd vänster- och högerpilen för att flytta genvägen. Tryck på Retur eller Esc för att slutföra.</translation>
 <translation id="8783171585655659524">Inkludera skärmbild</translation>
+<translation id="8787333017219138436">Stängdes nyss</translation>
 <translation id="878862491037637275">Den här flikgruppen är full</translation>
 <translation id="8791157330927639737">Läs mer om uppdateringar</translation>
 <translation id="8791534160414513928">Skicka en Do Not Track-begäran med din webbtrafik</translation>
@@ -7306,6 +7324,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8855242995793521265">Gör inte webbläsaren eller enheten märkbart långsammare.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{Vill du installera appen?}other{Vill du installera apparna?}}</translation>
 <translation id="8858449624332155432">Policyn har konfigurerats med motstridiga värden från flera källor.</translation>
+<translation id="8859293592923559423">Högerklicka på en flik och välj Lägg till fliken i en ny grupp. Dina grupper finns kvar här även efter att du har stängt dem.</translation>
 <translation id="8859662783913000679">Föräldrakonto</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} konto}other{{COUNT} konton}}</translation>
 <translation id="8862171793076850931">Behörighet att casta har avvisats. Öppna en hjälpcenterartikel på en ny flik om du vill läsa mer.</translation>
@@ -7598,6 +7617,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="9180847522826713506">Klicka på nyckelikonen om du vill visa lösenordet eller lägga till en anteckning om det</translation>
 <translation id="9185698642371842814">Fråga i AI-läge</translation>
 <translation id="9188384082572831687">Inga öppna flikar på <ph name="DEVICE_NAME" /></translation>
+<translation id="9192978590238483919">Det går inte att duplicera fliken.</translation>
 <translation id="919840898042157087">Statisk rörelse</translation>
 <translation id="9199503643457729322">Klicka för att navigera bort från Integritetsguide.</translation>
 <translation id="9199695835892108985">Vill du återställa alla behörigheter för serieportar?</translation>

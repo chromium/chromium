@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Marca co dedo, destaca ou toca calquera cousa da pantalla para buscala</translation>
 <translation id="1678855624321223424">Segundo as políticas da túa organización, este ficheiro pode conter información confidencial</translation>
 <translation id="1689333818294560261">Alcume</translation>
+<translation id="1689639016934054624">Devolver</translation>
 <translation id="169048873465870056">Queres quitar a pestana e eliminar o grupo?</translation>
 <translation id="1692115862433274081">Utilizar outra conta</translation>
 <translation id="1692775886887472370">Revisar o plan de navegación automática</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Este enderezo eliminarase do dispositivo.}other{Estes enderezos eliminaranse do dispositivo.}}</translation>
 <translation id="2297989278479054870">Cando peches a sesión, os marcadores, os contrasinais e outros datos da túa Conta de Google quitaranse deste dispositivo.</translation>
 <translation id="2299218006564889602">Os teus contrasinais encríptanse no dispositivo antes de gardarse no xestor de contrasinais de Google.</translation>
+<translation id="2306203494839222173">Devolver tarefa</translation>
 <translation id="2306265833370324042">Mostrar os detalles de <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Pechar pestana</translation>
 <translation id="2310789833878085574">Gardar e autocompletar</translation>
@@ -1495,6 +1497,7 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="565364728543769472">Gravar vídeo</translation>
 <translation id="5656431592348714536">Calendario mellorado</translation>
 <translation id="5659593005791499971">Correo electrónico</translation>
+<translation id="5662313186118174711">Estás tomando o control</translation>
 <translation id="5666313630530585305">Inicia sesión nun sitio web.</translation>
 <translation id="5669335982068190158">Pechouse sesión como parte do restablecemento do iPhone. Para iniciar sesión, toca debaixo a opción de continuar.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6406506848690869874">Sincronización</translation>
 <translation id="6410390304316730527">A función Navegación segura protéxete contra os piratas informáticos que poden enganarte para que realices accións perigosas, como instalar un software malicioso ou revelar información persoal (por exemplo, contrasinais, números de teléfono ou tarxetas de crédito). Se a desactivas, ten coidado ao consultar sitios descoñecidos ou con mala reputación.</translation>
 <translation id="6410883413783534063">Abre pestanas para visitar páxinas diferentes ao mesmo tempo</translation>
+<translation id="6411025555607159333">Continuar tarefa</translation>
 <translation id="6412195388778525440">Quitar pestana</translation>
 <translation id="6417468503703810114">Funcionamento predeterminado</translation>
 <translation id="6418346271604475326">Preparando PDF</translation>
@@ -2517,6 +2521,7 @@ Podes reinicialo cando queiras.</translation>
 <translation id="8739546376441802490">Xa existe o sitio fixado</translation>
 <translation id="8741627442233023406">{count,plural, =1{Revisar a pestana…}other{Revisar todas as pestanas…}}</translation>
 <translation id="8741995161408053644">É posible que a túa conta de Google teña outras formas do historial de navegación en <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Responder</translation>
 <translation id="8748678031495824833">Abrir as ferramentas de IA na páxina</translation>
 <translation id="8750037785291841318">Aquí atoparás as túas pestanas</translation>
 <translation id="8751126814549746156">O teu historial elimínase automaticamente ao cabo de 18 meses. Podes indicar outro período de tempo en Configuración. Os chats revisados polos fornecedores de servizos desconéctanse da túa conta e gárdanse durante un máximo de 3 anos. Podes <ph name="BEGIN_LINK" />desactivar<ph name="END_LINK" /> a opción de configuración do historial cando queiras.</translation>

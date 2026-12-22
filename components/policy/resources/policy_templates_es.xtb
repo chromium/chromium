@@ -241,6 +241,11 @@ Si se habilita esta política, se permitirá que los usuarios usen el hardware e
 <translation id="1149841949061115313">Canal de LTC</translation>
 <translation id="1150742937785306405">Permitir que los usuarios activen o desactiven la opción de anuncios sugeridos por el sitio de <ph name="PRIVACY_SANDBOX_NAME" /> en sus dispositivos.</translation>
 <translation id="1151353063931113432">Permitir imágenes en estos sitios</translation>
+<translation id="1151555469379944357">Permite crear una lista de patrones de URL donde se especifique qué sitios pueden mostrar contenido mixto (como contenido HTTP en sitios HTTPS) bloqueable (es decir, activo), y para qué contenido mixto opcionalmente bloqueable se inhabilitarán las actualizaciones.
+
+          Si no se define esta política, el contenido mixto bloqueable se bloqueará, el contenido mixto opcionalmente bloqueable se actualizará y los usuarios de ordenador podrán establecer excepciones para permitir este contenido en sitios concretos.
+
+          Para obtener información detallada sobre los patrones de URL válidos, consulta https://chromeenterprise.google/policies/url-patterns. Se permite el uso de caracteres comodín (<ph name="WILDCARD_VALUE" />).</translation>
 <translation id="1151987132434751822">Los esquemas de autenticación en los que se pueden aplicar las credenciales de políticas. Puede ser uno de los siguientes:
             * basic
             * digest
@@ -705,6 +710,15 @@ Ten en cuenta que otros ajustes de actualización de dispositivos, como la fijac
 
       Si no se establece la política, el valor predeterminado MultiProfileUserBehaviorMustBePrimary se aplicará a usuarios administrados por empresas y MultiProfileUserBehaviorUnrestricted se utilizará para usuarios no administrados.</translation>
 <translation id="1465619815762735808">Hacer clic para ejecutar</translation>
+<translation id="1466701484007313081">Habilita el uso de un proveedor de búsqueda predeterminado en el menú contextual.
+
+          Si se inhabilita esta política, no se mostrará la opción de búsqueda del menú contextual que depende de tu proveedor de búsqueda predeterminado.
+
+          Si se habilita esta política o no se define, la opción de menú contextual de tu proveedor de búsqueda predeterminado estará disponible.
+
+          El valor de la política solo se aplica cuando la política <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> está habilitada y no es aplicable en caso contrario.
+
+          En <ph name="ANDROID_NAME" />, esta política controla el elemento de búsqueda web en el menú de selección de texto y se aplica independientemente de si se ha habilitado <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> o no.</translation>
 <translation id="1467633031685836974">Esta función permite que la navegación a través de los hiperenlaces y las URL de la barra de direcciones se centre en un texto específico dentro de una página web, al cual se desplazará una vez que esta se haya cargado por completo.
 
 Si habilitas esta política o no la configuras, se habilitará el desplazamiento de una página web a un texto específico a través de la URL.
@@ -11429,6 +11443,19 @@ Si se define esta política, los usuarios no podrán modificarla en <ph name="PR
 
       Si esta política se habilita, el usuario podrá usar el navegador <ph name="LACROS_NAME" />.</translation>
 <translation id="8016036090567963459">No permitir que Chrome reproduzca automáticamente el contenido multimedia</translation>
+<translation id="8016154596000279074">Esta política está obsoleta porque la función Comparación de pestañas se retiró en la versión M147 y la política ya no tiene ningún efecto.
+
+Comparación de pestañas es una herramienta basada en IA para comparar la información de las pestañas de un usuario. Por ejemplo, la función se puede ofrecer al usuario cuando se abran varias pestañas con productos de una categoría similar.
+
+Si se asigna el valor 0, permite que se use la función y que Google utilice datos relevantes para mejorar sus modelos de IA. Según la función, los datos pertinentes pueden ser peticiones, entradas, resultados, materiales de origen y comentarios escritos. También es posible que los revisen un equipo de personas para mejorar los modelos de IA. 0 es el valor predeterminado, excepto en los casos indicados abajo.
+
+Si se asigna el valor 1, permite que se use la función, pero no permite que Google mejore los modelos con el contenido de los usuarios (incluyendo peticiones, entradas, resultados, materiales de origen y comentarios escritos). 1 es el valor predeterminado de los usuarios de empresa que se gestionan en la <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> y de las cuentas de centro educativo que se gestionan en <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />.
+
+Si se asigna el valor 2, no se permite la función.
+
+Si no se define esta política, su comportamiento lo determinará la política <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
+
+Para obtener más información sobre el tratamiento de datos en las funciones de IA generativa, consulta https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="802147957407376460">Girar la pantalla 0 grados</translation>
 <translation id="8021777486638359878">Considerar que el usuario está inactivo mientras se reproduce audio</translation>
 <translation id="8022597231371051452">Lista de permitidos para informes de telemetría de sitios web</translation>
@@ -11708,6 +11735,11 @@ Para obtener más información, consulta el artículo del Centro de Ayuda https:
 <translation id="8202566089100454374">Google Maps (compatible desde la versión 135)</translation>
 <translation id="8202834945144737726">Habilitar el flujo de atestación de <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> para una lista de URLs en la pantalla de inicio de sesión</translation>
 <translation id="8204634641358373241">Ocultar opciones de entrada en la estantería</translation>
+<translation id="8213451086496657736">Permite crear una lista de patrones de URL donde se especifique qué sitios no pueden mostrar contenido mixto (como contenido HTTP en sitios HTTPS) bloqueable (es decir, activo) y qué contenido mixto opcionalmente bloqueable (es decir, pasivo) se actualizará.
+
+          Si no se define esta política, el contenido mixto bloqueable se bloqueará y el contenido mixto opcionalmente bloqueable se actualizará, pero los usuarios de ordenador podrán establecer excepciones para permitir este contenido en sitios concretos.
+
+          Para obtener información detallada sobre los patrones de URL válidos, consulta https://chromeenterprise.google/policies/url-patterns. Se permite el uso de caracteres comodín (<ph name="WILDCARD_VALUE" />).</translation>
 <translation id="8213770777756919897">Ten en cuenta que esta política está obsoleta y se eliminará de la versión 85 de <ph name="PRODUCT_OS_NAME" />. Utiliza <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" /> en su lugar.
 
           Cuando se configura esta política, se especifica la acción que realiza <ph name="PRODUCT_OS_NAME" /> cuando el usuario permanece inactivo durante el periodo de tiempo indicado por el retraso de inactividad, que puede configurarse por separado.
@@ -13169,6 +13201,13 @@ Definir la lista de URLs de esta política tiene el mismo resultado que asignar 
 Esta política ha quedado obsoleta en la versión M69 y ha sido sustituida por OverrideSecurityRestrictionsOnInsecureOrigin. Si ambas políticas están presentes, OverrideSecurityRestrictionsOnInsecureOrigin anulará esta política.
 
 Para obtener más información sobre contextos seguros, consulta la página https://www.w3.org/TR/secure-contexts/</translation>
+<translation id="9140568385854791765">Esta política está obsoleta y no se aplica desde la versión M162 porque los usuarios de perfiles gestionados ahora ven la información legal sobre señales del dispositivo durante la creación o la apertura del perfil, lo que sustituye a la ventana de consentimiento de navegación independiente.
+
+Si se habilita la política (True), <ph name="PRODUCT_NAME" /> podrá solicitar el consentimiento de los usuarios gestionados antes de compartir señales de dispositivos en dispositivos no gestionados para obtener acceso.
+
+Si se inhabilita la política (False) o no se define, <ph name="PRODUCT_NAME" /> no podrá recoger señales de dispositivos.
+
+Algunos ejemplos de señales de dispositivos son la información del SO, el registro y la presencia de archivos.</translation>
 <translation id="9142561920976791097">Se usará el nuevo comportamiento de envío de eventos en controles de formulario inhabilitados.</translation>
 <translation id="91459503271584213">Iniciar los hosts de mensajería nativa ejecutables directamente en Windows</translation>
 <translation id="9146808643918146928">Controla si los usuarios pueden activar el modo Desarrollador en chrome://extensions.

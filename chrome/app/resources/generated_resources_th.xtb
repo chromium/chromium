@@ -5478,6 +5478,7 @@
 <translation id="6916676294509106572">ปฏิทิน Outlook ซ่อนอยู่</translation>
 <translation id="6916818963747321523">ขยายทั้งหมด</translation>
 <translation id="6917873303492266709">หากต้องการแชร์ เข้าร่วม และทำงานร่วมกันในกลุ่มแท็บ ให้เปิดการตั้งค่าและเปิด "อนุญาตให้ลงชื่อเข้าใช้ Chrome"</translation>
+<translation id="6918598482167821721">แท็บบนอุปกรณ์อื่นๆ</translation>
 <translation id="6919024778564101854">แก้ไขเมื่อ <ph name="DATE" /></translation>
 <translation id="6919354101107095996">ลองลงชื่อเข้าใช้เว็บไซต์ แล้วดาวน์โหลดอีกครั้ง</translation>
 <translation id="6919461818524183254">เลือกแป้นพิมพ์ลัด</translation>
@@ -5730,7 +5731,6 @@
 <translation id="7188508872042490670">ข้อมูลเว็บไซต์ในอุปกรณ์</translation>
 <translation id="7188755083797868960">เปิดโหมดการอ่านได้เร็วขึ้นด้วยทางลัด กด Alt + Shift + R เพื่อเปิด/ปิดโหมดการอ่าน</translation>
 <translation id="7189234443051076392">ตรวจสอบว่าอุปกรณ์มีพื้นที่ว่างเพียงพอ</translation>
-<translation id="7189558282078169397">แท็บจากอุปกรณ์อื่นๆ</translation>
 <translation id="7190921792980745354">บล็อก <ph name="MEMBER_FULL_NAME" /> ไหม</translation>
 <translation id="7191063546666816478">ลิงก์ที่รองรับบางลิงก์จะยังคงเปิดใน <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> และอีก <ph name="NUMBER_OF_OTHER_APPS" /> แอป</translation>
 <translation id="7191631508323321927">ห้องโถง</translation>

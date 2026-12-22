@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Dibuja, resalta o toca cualquier elemento de la pantalla para buscarlo</translation>
 <translation id="1678855624321223424">Según las políticas de tu organización, este archivo puede contener información sensible</translation>
 <translation id="1689333818294560261">Nombre</translation>
+<translation id="1689639016934054624">Devolver</translation>
 <translation id="169048873465870056">¿Eliminar la pestaña y el grupo?</translation>
 <translation id="1692115862433274081">Usar otra cuenta</translation>
 <translation id="1692775886887472370">Revisa el plan de Navegación automática</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Esta dirección se eliminará de este dispositivo.}other{Estas direcciones se eliminarán de este dispositivo.}}</translation>
 <translation id="2297989278479054870">Cuando cierres sesión, los marcadores, las contraseñas y otros datos de tu cuenta de Google se eliminarán de este dispositivo.</translation>
 <translation id="2299218006564889602">Tus contraseñas se cifran en tu dispositivo antes de que se guarden en el Gestor de contraseñas de Google.</translation>
+<translation id="2306203494839222173">Devolver tarea</translation>
 <translation id="2306265833370324042">Mostrar detalles de <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Cerrar pestaña</translation>
 <translation id="2310789833878085574">Guardar y autocompletar</translation>
@@ -1495,6 +1497,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="565364728543769472">Grabar vídeo</translation>
 <translation id="5656431592348714536">Calendario mejorado</translation>
 <translation id="5659593005791499971">Correo electrónico</translation>
+<translation id="5662313186118174711">Estás tomando el control</translation>
 <translation id="5666313630530585305">Inicia sesión en un sitio web.</translation>
 <translation id="5669335982068190158">Se ha cerrado tu sesión al restablecer tu iPhone. Toca Continuar abajo para iniciar sesión.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6406506848690869874">Sincronización</translation>
 <translation id="6410390304316730527">La función Navegación segura te protege frente a atacantes que pueden intentar engañarte para que realices alguna acción peligrosa, como instalar malware o revelar información personal, incluidas contraseñas, números de teléfono o tarjetas de crédito. Si desactivas esta función, debes tener cuidado al navegar por sitios desconocidos o que no sean de confianza.</translation>
 <translation id="6410883413783534063">Abre pestañas para visitar varias páginas al mismo tiempo</translation>
+<translation id="6411025555607159333">Continuar tarea</translation>
 <translation id="6412195388778525440">Quitar pestaña</translation>
 <translation id="6417468503703810114">Comportamiento predeterminado</translation>
 <translation id="6418346271604475326">Preparando PDF</translation>
@@ -2517,6 +2521,7 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="8739546376441802490">El sitio fijado ya existe</translation>
 <translation id="8741627442233023406">{count,plural, =1{Revisar la pestaña…}other{Revisar todas las pestañas…}}</translation>
 <translation id="8741995161408053644">Es posible que tu cuenta de Google tenga otras formas del historial de navegación en la página <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Responder</translation>
 <translation id="8748678031495824833">Abrir herramientas de IA en la página</translation>
 <translation id="8750037785291841318">Aquí verás tus pestañas</translation>
 <translation id="8751126814549746156">Tu historial se elimina automáticamente al cabo de 18 meses. Puedes cambiar este periodo en Ajustes. Las conversaciones revisadas por los proveedores de servicios se separan de tu cuenta y se conservan durante un máximo de 3 años. Puedes <ph name="BEGIN_LINK" />desactivar<ph name="END_LINK" /> el ajuste Historial en cualquier momento.</translation>

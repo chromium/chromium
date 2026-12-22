@@ -1402,7 +1402,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
         <ph name="BREAK" />
         Puedes administrar la configuración desde el menú de la tarjeta o ver más opciones en la sección Personalizar Chrome.</translation>
 <translation id="251722524540674480">Confirmar tu nombre de usuario</translation>
-<translation id="2517472476991765520">Buscar</translation>
+<translation id="2517472476991765520">Escanear</translation>
 <translation id="2518024842978892609">Usar los certificados de cliente</translation>
 <translation id="2518620532958109495">Pueden entrar en el modo de pantalla completa automáticamente</translation>
 <translation id="2519517390894391510">Nombre de perfil del certificado</translation>
@@ -5485,6 +5485,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="6916676294509106572">Se ocultó el Calendario de Outlook</translation>
 <translation id="6916818963747321523">Expandir todo</translation>
 <translation id="6917873303492266709">Para compartir grupos de pestañas, unirte a ellos y colaborar, abre la configuración y activa Permitir el acceso a Chrome</translation>
+<translation id="6918598482167821721">Pestañas en otros dispositivos</translation>
 <translation id="6919024778564101854">Editado el <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Intenta acceder al sitio. Luego, vuelve a iniciar la descarga.</translation>
 <translation id="6919461818524183254">Seleccionar combinación de teclas</translation>
@@ -5737,7 +5738,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7188508872042490670">Datos de sitios en el dispositivo</translation>
 <translation id="7188755083797868960">Abre el modo de lectura más rápido con una combinación de teclas. Presiona Alt + Mayúsculas + R para activar o desactivar el modo de lectura.</translation>
 <translation id="7189234443051076392">Asegúrate de que haya espacio suficiente en tu dispositivo</translation>
-<translation id="7189558282078169397">Pestañas de otros dispositivos</translation>
 <translation id="7190921792980745354">¿Quieres bloquear a <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="7191063546666816478">Algunos vínculos compatibles se seguirán abriendo en <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> y otras <ph name="NUMBER_OF_OTHER_APPS" /> apps.</translation>
 <translation id="7191631508323321927">Pasillo</translation>

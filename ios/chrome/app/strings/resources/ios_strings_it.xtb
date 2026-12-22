@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Per fare una ricerca, disegna, evidenzia o tocca qualsiasi elemento sullo schermo</translation>
 <translation id="1678855624321223424">In base alle policy della tua organizzazione, questo file potrebbe contenere informazioni sensibili</translation>
 <translation id="1689333818294560261">Nickname</translation>
+<translation id="1689639016934054624">Restituisci</translation>
 <translation id="169048873465870056">Rimuovere scheda ed eliminare gruppo?</translation>
 <translation id="1692115862433274081">Usa un altro account</translation>
 <translation id="1692775886887472370">Rivedi il piano di navigazione automatica</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Questo indirizzo verrà eliminato da questo dispositivo.}other{Questi indirizzi verranno eliminati da questo dispositivo.}}</translation>
 <translation id="2297989278479054870">Quando esci, i preferiti, le password e altri dati nel tuo Account Google verranno rimossi da questo dispositivo.</translation>
 <translation id="2299218006564889602">Le tue password vengono criptate sul dispositivo prima di essere salvate in Gestore delle password di Google.</translation>
+<translation id="2306203494839222173">Restituisci attività</translation>
 <translation id="2306265833370324042">Mostra dettagli <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Chiudi scheda</translation>
 <translation id="2310789833878085574">Salva e compila automaticamente</translation>
@@ -1495,6 +1497,7 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="565364728543769472">Fai un video</translation>
 <translation id="5656431592348714536">Calendario migliorato</translation>
 <translation id="5659593005791499971">Email</translation>
+<translation id="5662313186118174711">Stai prendendo il controllo</translation>
 <translation id="5666313630530585305">Accedi a un sito web.</translation>
 <translation id="5669335982068190158">Il tuo account è stato disconnesso durante il ripristino dell'iPhone. Tocca Continua sotto per accedere.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="6406506848690869874">Sincronizzazione</translation>
 <translation id="6410390304316730527">La Navigazione sicura ti protegge da attaccanti che potrebbero indurti con l'inganno a effettuare operazioni pericolose, come installare software dannosi o rivelare informazioni personali (ad esempio password, numeri di telefono o carte di credito). Se la disattivi, fai attenzione quando navighi in siti sconosciuti o sospetti.</translation>
 <translation id="6410883413783534063">Apri più schede per visitare pagine diverse contemporaneamente</translation>
+<translation id="6411025555607159333">Continua l'attività</translation>
 <translation id="6412195388778525440">Rimuovi scheda</translation>
 <translation id="6417468503703810114">Comportamento predefinito</translation>
 <translation id="6418346271604475326">Preparazione del PDF</translation>
@@ -2517,6 +2521,7 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="8739546376441802490">Il sito fissato esiste già</translation>
 <translation id="8741627442233023406">{count,plural, =1{Rivedi la scheda…}other{Rivedi tutte le schede…}}</translation>
 <translation id="8741995161408053644">Il tuo Account Google potrebbe avere altre forme di cronologia di navigazione all'indirizzo <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Risposta</translation>
 <translation id="8748678031495824833">Apri gli strumenti AI nella pagina</translation>
 <translation id="8750037785291841318">Qui troverai le tue schede</translation>
 <translation id="8751126814549746156">La cronologia viene eliminata automaticamente dopo 18 mesi. Puoi modificare questo periodo di tempo in Impostazioni. Le chat esaminate dai fornitori di servizi vengono separate dal tuo account e conservate per un massimo di 3 anni. Puoi <ph name="BEGIN_LINK" />disattivare<ph name="END_LINK" /> l'impostazione della cronologia in qualsiasi momento.</translation>

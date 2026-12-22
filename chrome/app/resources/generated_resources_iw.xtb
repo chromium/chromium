@@ -537,6 +537,7 @@
 <translation id="1571738973904005196">הצגת הכרטיסייה: <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (אורח)</translation>
 <translation id="1573127087832371028">תיאור הבעיה</translation>
+<translation id="1573165005366479329">השם של קבוצת הכרטיסיות הוא עכשיו <ph name="GROUP_TITLE" />.</translation>
 <translation id="1573415331092567032">‏שימוש בקיצור הדרך הזה מחוץ ל-Chrome</translation>
 <translation id="1574335334663388774">גרסה <ph name="APP_VERSION" /> של <ph name="APP_NAME" /> כבר מותקנת במכשיר הזה</translation>
 <translation id="1578488449637163638">כהה</translation>
@@ -593,6 +594,7 @@
 <translation id="1632293440289326475">כדי להאריך את חיי הסוללה, כדאי להפעיל את התכונה 'חיסכון באנרגיה'</translation>
 <translation id="1634783886312010422">האם כבר שינית את הסיסמה הזו באתר <ph name="WEBSITE" />?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{להסיר את הכרטיסייה ולמחוק את הקבוצה?}=1{להסיר את הכרטיסיות ולמחוק את הקבוצה?}one{להסיר את הכרטיסיות ולמחוק את הקבוצות?}two{להסיר את הכרטיסיות ולמחוק את הקבוצות?}other{להסיר את הכרטיסיות ולמחוק את הקבוצות?}}</translation>
+<translation id="1637172880850650134">עדיין אין קבוצות של כרטיסיות</translation>
 <translation id="1637765355341780467">אירעה שגיאה בפתיחת הפרופיל שלך. ייתכן שחלק מהתכונות לא יהיו זמינות.</translation>
 <translation id="1639239467298939599">בטעינה</translation>
 <translation id="1640672724030957280">מוריד...</translation>
@@ -867,6 +869,7 @@
 <translation id="1921544956190977703">‏בחשבון פועלת האבטחה החזקה ביותר של Chrome מפני אתרים, הורדות ותוספים מסוכנים</translation>
 <translation id="1921584744613111023">‏dpi‏ <ph name="DPI" /></translation>
 <translation id="1921600948984918136">התיקייה "<ph name="NAME" />" שמורה רק במכשיר הזה. כדי להשתמש בה במכשירים אחרים, צריך לשמור אותה בחשבון.</translation>
+<translation id="1922266179035888350">הקבוצה <ph name="GROUP_TITLE" /> נסגרה, <ph name="TAB_COUNT_TEXT" /></translation>
 <translation id="1924725605995508501">‫<ph name="PORT_NAME" /> ‏(<ph name="SERVICE_NAME" />)</translation>
 <translation id="192494336144674234">פתיחה באמצעות</translation>
 <translation id="1925017091976104802">יש ללחוץ על <ph name="MODIFIER_KEY_DESCRIPTION" /> כדי להדביק</translation>
@@ -1670,6 +1673,7 @@
 <translation id="2805646850212350655">‏מערכת קבצים מצפינה של Microsoft</translation>
 <translation id="2805756323405976993">אפליקציות</translation>
 <translation id="2806891468525657116">קיצור הדרך כבר קיים</translation>
+<translation id="2806942297059026841">‫<ph name="TITLE" />,‏ <ph name="META" />. ‫<ph name="ACTION" /></translation>
 <translation id="2807517655263062534">קבצים שמורידים יופיעו כאן</translation>
 <translation id="2814489978934728345">הפסקת טעינת הדף</translation>
 <translation id="281678554528702272">‏הערה: יכול להיות שכללי מדיניות ארגוניים או ממשקי API חזקים יבטלו את הגדרות הגישה האלה לאתר.</translation>
@@ -2123,6 +2127,7 @@
 <translation id="3285218179623157680">‫<ph name="WINDOW_TITLE" /> – תצוגה תחתונה</translation>
 <translation id="3285329711156774325">כאן אפשר לחפש מיומנויות</translation>
 <translation id="3285969135399641759">איך ללמוד מיומנות חדשה</translation>
+<translation id="3287942014983548982">פתוחה כאן</translation>
 <translation id="3289856944988573801">‏כדי לבדוק אם יש עדכונים, צריך להשתמש באתרנט או ב-Wi-Fi.</translation>
 <translation id="3290249595466894471">בנוסף, נשלחת דגימה קטנה שכוללת דפים, הורדות, פעילות של תוספים ופרטי מערכת כדי לאתר איומים חדשים</translation>
 <translation id="3292966601422448005">ההרשאות שיינתנו לאפליקציה <ph name="APP_NAME" /> יינתנו גם לאפליקציות להתקנה שלה.</translation>
@@ -2603,6 +2608,7 @@
 <translation id="3761733456040768239">‏פעולות נוספות שקשורות לכרטיס <ph name="CARD_DESCRIPTION" />, קוד האימות (CVC) נשמר</translation>
 <translation id="3763549179847864476">כפתור 'הקודם' במדריך בנושא פרטיות</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{‏תקשורת עם מכשיר USB אחד}one{‏תקשורת עם # מכשירי USB}two{‏תקשורת עם # מכשירי USB}other{‏תקשורת עם # מכשירי USB}}</translation>
+<translation id="376496549735496273">פתוחה בחלון אחר</translation>
 <translation id="3765055238058255342">סוג הכרטיס הזה</translation>
 <translation id="3765841986579723851">נערך היום</translation>
 <translation id="3767835232661747729">‏בשלב הזה אפשר לשתף סיסמאות רק עם חברים בקבוצה המשפחתית. עליך <ph name="BEGIN_LINK" />להזמין בני משפחה<ph name="END_LINK" /> להצטרף לקבוצה, וכך ניתן יהיה להפיק יותר ממוצרי Google ומהמינויים לשירותי Google.</translation>
@@ -3079,6 +3085,7 @@
 <translation id="4285418559658561636">עדכון סיסמה</translation>
 <translation id="4285498937028063278">ביטול ההצמדה</translation>
 <translation id="428565720843367874">תוכנת האנטי-וירוס נכשלה באופן בלתי צפוי בעת סריקת קובץ זה.</translation>
+<translation id="4286544264592359864">לקבוצה</translation>
 <translation id="4287502603002637393">{MUTED_NOTIFICATIONS_COUNT,plural, =1{הצגה}one{הצגת הכול}two{הצגת הכול}other{הצגת הכול}}</translation>
 <translation id="4289540628985791613">סקירה כללית</translation>
 <translation id="428963538941819373">האתרים האלה יכולים להשתמש במידע שנשמר עליך בזמן הגלישה בשרת <ph name="HOST" /></translation>
@@ -3271,6 +3278,7 @@
 <translation id="4492544090316143330">גישה לסיסמאות בטלפון</translation>
 <translation id="4493167769966437077">הסרת השפה ה<ph name="LANGUAGE_NAME" /> מרשימת השפות שאף פעם לא יוצגו הצעות לתרגם אותן</translation>
 <translation id="4495002167047709180">לאשר את התוסף הזה באתר <ph name="SITE" />?</translation>
+<translation id="449985388460202621">שינוי שם…</translation>
 <translation id="4500055235123625757">‏‫Gemini יכול לענות על שאלות לגבי הסרטון או האודיו שהפעלת <ph name="LINK_BEGIN" />באתרים מסוימים<ph name="LINK_END" />.</translation>
 <translation id="4500647907053779331">&amp;תרגום הטקסט שנבחר ל<ph name="LANGUAGE" /></translation>
 <translation id="4502477450742595012">לוחצים לחיצה ימנית על הכרטיסייה ובוחרים באפשרות 'הוספת כרטיסייה לקבוצה חדשה'</translation>
@@ -3872,6 +3880,7 @@
 <translation id="5135533361271311778">לא ניתן ליצור פריט סימנייה.</translation>
 <translation id="5136529877787728692">F7</translation>
 <translation id="5138227688689900538">פחות</translation>
+<translation id="5138869617125822374">אי אפשר לשכפל כרטיסייה בין חלונות עם פרופילים או מצבים שונים.</translation>
 <translation id="5139823398361067371">יש להזין את קוד האימות של מפתח האבטחה. אם לא ידוע לך מהו קוד האימות, יהיה עליך לאפס את מפתח האבטחה.</translation>
 <translation id="5139955368427980650">&amp;פתיחה</translation>
 <translation id="5140852400507269896">{BOOKMARKS_COUNT,plural, =1{תוסף אחד}one{‫# תוספים}two{‫# תוספים}other{‫# תוספים}}</translation>
@@ -4289,6 +4298,7 @@
 <translation id="5601503069213153581">קוד אימות</translation>
 <translation id="5601833336918638013">‏לא לאפשר לאתרים לאתר מכשירי Bluetooth</translation>
 <translation id="5602586420788540146">פתיחה בקבוצת כרטיסיות חדשה</translation>
+<translation id="5606765675032947">הקבוצה <ph name="GROUP_TITLE" /> נפתחה מחדש.</translation>
 <translation id="5606849116180480101">{NUM_EXTENSIONS,plural, =1{התוסף הזה נחסם}one{התוספים האלה נחסמו}two{התוספים האלה נחסמו}other{התוספים האלה נחסמו}}</translation>
 <translation id="5610867721023328944">אפשר לנסות שוב או לבחור מתוך העיצובים שמוצגים למטה.</translation>
 <translation id="5611398002774823980">שמירה בחשבון</translation>
@@ -5487,6 +5497,7 @@
 <translation id="6916676294509106572">‏יומן Outlook מוסתר</translation>
 <translation id="6916818963747321523">הרחבת הכול</translation>
 <translation id="6917873303492266709">‏כדי לשתף, להצטרף ולשתף פעולה בקבוצות של כרטיסיות, צריך לפתוח את ההגדרות ולהפעיל את האפשרות 'התרת כניסה אל Chrome'</translation>
+<translation id="6918598482167821721">כרטיסיות במכשירים אחרים</translation>
 <translation id="6919024778564101854">נערך: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">אפשר לנסות להיכנס לאתר. לאחר מכן, אפשר להוריד שוב.</translation>
 <translation id="6919461818524183254">בחירת מקשי קיצור</translation>
@@ -5725,6 +5736,7 @@
 <translation id="7181329571386134105">‏כדי לאשר ל<ph name="CHILD_NAME" /> להתקין תוספים בעתיד בלי אישור ממך, עליך לפתוח את אפליקציית Family Link במכשיר שלך ולעדכן את הגדרות Google Chrome של <ph name="CHILD_NAME" />.</translation>
 <translation id="7181976109296206547">‏בדיקת העדכונים של הלוגו, השם וכתובת ה-URL</translation>
 <translation id="7182051712900867547">שימוש בחשבון אחר</translation>
+<translation id="7182605417842233439">{COUNT,plural, =1{קבוצה אחת}one{‫# קבוצות}two{‫# קבוצות}other{‫# קבוצות}}</translation>
 <translation id="7182791023900310535">העברת הסיסמה שלך</translation>
 <translation id="7184054569440068670">‏הפעלה של השמעת AI</translation>
 <translation id="718427252411067142">כדי למנוע מאנשים אחרים להשתמש בסיסמה שלך, עליך לפתוח את האפליקציה ולשנות את הסיסמה</translation>
@@ -5737,7 +5749,6 @@
 <translation id="7188508872042490670">נתונים מאתרים ששמורים במכשיר</translation>
 <translation id="7188755083797868960">‏אפשר לפתוח את מצב הקריאה מהר יותר באמצעות קיצור דרך. כדי להפעיל או להשבית את מצב הקריאה, צריך ללחוץ על Alt + Shift + R.</translation>
 <translation id="7189234443051076392">צריך לוודא שיש מספיק מקום פנוי במכשיר</translation>
-<translation id="7189558282078169397">כרטיסיות ממכשירים אחרים</translation>
 <translation id="7190921792980745354">לחסום את <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="7191063546666816478">חלק מהקישורים הנתמכים ימשיכו להיפתח באפליקציות <ph name="APP_NAME" />,‏ <ph name="APP_NAME_2" />,‏ <ph name="APP_NAME_3" /> ובעוד <ph name="NUMBER_OF_OTHER_APPS" /> אפליקציות.</translation>
 <translation id="7191631508323321927">מסדרון</translation>
@@ -5778,6 +5789,7 @@
 <translation id="7222335051802562841">סיום העדכון</translation>
 <translation id="7222513457790351522">‏כדי להעביר את ההיסטוריה מ<ph name="DEVICE" />, צריך להיכנס לחשבון <ph name="EMAIL" /> ולסנכרן אליו את ההיסטוריה והכרטיסיות. גם רשימת הקריאה ופריטים נוספים יופיעו בכל המכשירים שלך. תמיד אפשר להיכנס להגדרות ולהפסיק את הסנכרון. יכול להיות ש-Google תתאים לך אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
 <translation id="7223027547122518521">בחירת קובץ שהאתר הזה יכול לקרוא</translation>
+<translation id="7223425852288154590">לקבוצה</translation>
 <translation id="7225082563376899794">‏שימוש ב-Windows Hello בזמן מילוי סיסמאות</translation>
 <translation id="7226163413959353072">‏עוזר אישי מבוסס-AI שמספק מסקנות עיקריות, מסביר מושגים, מוצא תשובות ועוד</translation>
 <translation id="7227391850294393931">הסרה מהדף</translation>
@@ -6003,6 +6015,7 @@
 <translation id="7458168200501453431">‏נעשה שימוש בבדיקת האיות של חיפוש Google. הטקסט המוקלד בדפדפן נשלח אל Google.</translation>
 <translation id="7458933488302148148">כדאי לבדוק את הסיסמאות השמורות כדי להגביר את האבטחה ולשמור על הבטיחות באינטרנט</translation>
 <translation id="7460045493116006516">העיצוב הנוכחי</translation>
+<translation id="7461044771824938426">הקבוצה <ph name="GROUP_TITLE" /> נסגרה. היא תישאר שמורה.</translation>
 <translation id="7461924472993315131">הצמדה</translation>
 <translation id="7462644385455960321">כדי להציג את הכרטיסיות לרוחב, צריך לצאת מהמסך המלא</translation>
 <translation id="7463985990119325874">הארגון שלך קובע את אופן השימוש בנתונים שנאספו באמצעות התכונות האלה.</translation>
@@ -6454,6 +6467,7 @@
 <translation id="7972837668077967426">לוח הציור</translation>
 <translation id="7973776233567882054">איזה מהמשפטים הבאים מתאר את הרשת שלך בצורה הטובה ביותר?</translation>
 <translation id="7974713334845253259">צבע ברירת המחדל</translation>
+<translation id="7975364595067428880">‫<ph name="TAB_COUNT" /> · ‏<ph name="STATUS" /></translation>
 <translation id="7977029776654598145">כשמשתמשים בתכונה</translation>
 <translation id="7978100757563451333">‏כרטיסיות ישותפו כדי לתת תשובות רלוונטיות יותר. ‫Google משתמשת בתוכן ובכתובת ה-URL של הכרטיסיות שמשותפות. הכרטיסייה הנוכחית תשותף בשיחות חדשות. אפשר לשנות את ההגדרה הזו בכל שלב.</translation>
 <translation id="7978324202327430335">התכונה פועלת באתרים שתומכים בתמלול אודיו בזמן אמת</translation>
@@ -6663,6 +6677,7 @@
 <translation id="8188389033983459049">יש לבדוק את הגדרות המכשיר ולהפעיל אותו כדי להמשיך</translation>
 <translation id="8188742492803591566">‏צריך להזין את קוד הגישה שמופיע ב-Chromecast או בטלוויזיה כדי להתחיל בהעברה של המסך.</translation>
 <translation id="8189257540098107776">‏לא ניתן להתחבר למנהל הסיסמאות של Google</translation>
+<translation id="8190224145454035418">{COUNT,plural, =1{‫<ph name="TAB_TITLES" /> ועוד כרטיסייה אחת}one{‫<ph name="TAB_TITLES" /> ועוד # כרטיסיות}two{‫<ph name="TAB_TITLES" /> ועוד # כרטיסיות}other{‫<ph name="TAB_TITLES" /> ועוד # כרטיסיות}}</translation>
 <translation id="8191230140820435481">לנהל את היישומים, התוספים והעיצובים שלך</translation>
 <translation id="8192944472786724289">האפליקציה <ph name="APP_NAME" /> מבקשת הרשאה לשתף את המסך שלך.</translation>
 <translation id="8192987867137903606">הפסקת הקלט הקולי</translation>
@@ -6732,6 +6747,7 @@
 <translation id="8256319818471787266">נבחן</translation>
 <translation id="8257950718085972371">המשך לחסום גישה למצלמה</translation>
 <translation id="8258027225380843424">הייבוא הושלם בהצלחה.</translation>
+<translation id="8259757625041639445">פתיחה מחדש בחלון הזה</translation>
 <translation id="8260177673299865994">שיפור ההגנה מפני הורדות</translation>
 <translation id="8261378640211443080">התוסף הזה לא רשום ב<ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> וייתכן שנוסף ללא ידיעתך.</translation>
 <translation id="8261506727792406068">מחיקה</translation>
@@ -7078,6 +7094,7 @@
 <translation id="8636500887554457830">לא לאפשר לאתרים לשלוח חלונות קופצים או להשתמש בהפניות אוטומטיות</translation>
 <translation id="8636514272606969031">החלונית הצדדית הוצמדה</translation>
 <translation id="8638719155236856752">‏תקינות הרשת של ChromeOS</translation>
+<translation id="8639831693148653623">החלון הזה</translation>
 <translation id="8639963783467694461">הגדרות מילוי אוטומטי</translation>
 <translation id="8640575194957831802">נפתחו לאחרונה</translation>
 <translation id="8644655801811752511">לא ניתן לאפס את מפתח האבטחה הזה. צריך לנסות לאפס אותו מיד אחרי החיבור.</translation>
@@ -7224,6 +7241,7 @@
 <translation id="8781834595282316166">כרטיסייה חדשה בקבוצה</translation>
 <translation id="878190123554258638">‏‫<ph name="SHORTCUT_TITLE" />, כדי להזיז את קיצור הדרך, צריך להשתמש במקשי החיצים שמאלה וימינה. כדי לסיים, צריך ללחוץ על Enter או על Escape.</translation>
 <translation id="8783171585655659524">צירוף צילום מסך</translation>
+<translation id="8787333017219138436">נסגרה ממש עכשיו</translation>
 <translation id="878862491037637275">קבוצת הכרטיסיות הזו מלאה</translation>
 <translation id="8791157330927639737">מידע נוסף על עדכון</translation>
 <translation id="8791534160414513928">‏שליחת בקשת 'Do Not Track' יחד עם תנועת הגלישה שלך</translation>
@@ -7285,6 +7303,7 @@
 <translation id="8855242995793521265">ההגנה המשופרת לא מאטה במידה משמעותית את הדפדפן או המכשיר.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{להתקין את האפליקציה?}one{להתקין את האפליקציות?}two{להתקין את האפליקציות?}other{להתקין את האפליקציות?}}</translation>
 <translation id="8858449624332155432">המדיניות שהוגדרה כוללת ערכים סותרים מכמה מקורות.</translation>
+<translation id="8859293592923559423">עליך ללחוץ לחיצה ימנית על כרטיסייה כלשהי ואז ללחוץ על "הוספת כרטיסייה לקבוצה חדשה". הקבוצות שלך נשארות כאן, גם אחרי שהן נסגרות.</translation>
 <translation id="8859662783913000679">חשבון הורה</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{חשבון אחד ({COUNT})}one{{COUNT} חשבונות}two{{COUNT} חשבונות}other{{COUNT} חשבונות}}</translation>
 <translation id="8862171793076850931">‏ההרשאה להפעלת Cast נדחתה. מידע נוסף זמין במאמר במרכז העזרה.</translation>
@@ -7577,6 +7596,7 @@
 <translation id="9180847522826713506">כדי להציג את הסיסמה או להוסיף הערה לגביה, צריך ללחוץ על סמל המפתח</translation>
 <translation id="9185698642371842814">‏שליחת שאלה במצב AI</translation>
 <translation id="9188384082572831687">אין כרטיסיות פתוחות במכשיר <ph name="DEVICE_NAME" /></translation>
+<translation id="9192978590238483919">אי אפשר לשכפל את הכרטיסייה.</translation>
 <translation id="919840898042157087">מצב סטטי באפשרויות התנועה</translation>
 <translation id="9199503643457729322">אפשר ללחוץ על הלחצן הזה כדי לצאת מהמדריך בנושא פרטיות.</translation>
 <translation id="9199695835892108985">לאפס את כל ההרשאות ליציאה הטורית?</translation>

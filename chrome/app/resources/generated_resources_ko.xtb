@@ -5496,6 +5496,7 @@
 <translation id="6916676294509106572">Outlook Calendar 숨김</translation>
 <translation id="6916818963747321523">모두 펼치기</translation>
 <translation id="6917873303492266709">탭 그룹을 공유하고, 탭 그룹에 참여하며, 탭 그룹에서 공동작업하려면 설정을 열고 Chrome 로그인 허용을 사용 설정하세요.</translation>
+<translation id="6918598482167821721">다른 기기 탭</translation>
 <translation id="6919024778564101854"><ph name="DATE" />에 수정됨</translation>
 <translation id="6919354101107095996">사이트에 로그인한 다음 다시 다운로드해 보세요</translation>
 <translation id="6919461818524183254">바로가기 선택</translation>
@@ -5748,7 +5749,6 @@
 <translation id="7188508872042490670">기기 내 사이트 데이터</translation>
 <translation id="7188755083797868960">단축키를 사용하여 더 빠르게 읽기 모드를 여세요. Alt + Shift + R을 누르면 읽기 모드로 전환됩니다.</translation>
 <translation id="7189234443051076392">기기 저장용량이 충분한지 확인합니다.</translation>
-<translation id="7189558282078169397">다른 기기의 탭</translation>
 <translation id="7190921792980745354"><ph name="MEMBER_FULL_NAME" />님을 차단하시겠습니까?</translation>
 <translation id="7191063546666816478">지원되는 링크 일부는 <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> 외 <ph name="NUMBER_OF_OTHER_APPS" />개의 다른 앱에서 계속 열 수 있습니다.</translation>
 <translation id="7191631508323321927">복도</translation>

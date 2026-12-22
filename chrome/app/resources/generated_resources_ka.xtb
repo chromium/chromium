@@ -5501,6 +5501,7 @@
 <translation id="6916676294509106572">Outlook Calendar დამალულია</translation>
 <translation id="6916818963747321523">ყველას გაფართოება</translation>
 <translation id="6917873303492266709">ჩანართების ჯგუფების გასაზიარებლად, მათში გასაწევრიანებლად ან თანამშრომლობისთვის გახსენით პარამეტრები და ჩართეთ Chrome-ით შესვლის დაშვება</translation>
+<translation id="6918598482167821721">სხვა მოწყობილობების ჩანართები</translation>
 <translation id="6919024778564101854">რედაქტირებულია: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">ცადეთ საიტში შესვლა. შემდეგ კი ხელახლა შესვლა.</translation>
 <translation id="6919461818524183254">აირჩიეთ მალსახმობი</translation>
@@ -5753,7 +5754,6 @@
 <translation id="7188508872042490670">მოწყობილობაზე შენახული საიტების მონაცემები</translation>
 <translation id="7188755083797868960">მალსახმობის დახმარებით გახსენით წაკითხვის რეჟიმი უფრო სწრაფად. წაკითხვის რეჟიმის გადასართავად დააჭირეთ კლავიშთა კომბინაციას Alt + Shift + R.</translation>
 <translation id="7189234443051076392">დარწმუნდით, რომ თქვენს მოწყობილობაზე ხელმისაწვდომი მეხსიერება საკმარისია</translation>
-<translation id="7189558282078169397">ჩანართები სხვა მოწყობილობებიდან</translation>
 <translation id="7190921792980745354">გსურთ, დაბლოკოთ <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="7191063546666816478">ზოგიერთი მხარდაჭერილი ბმული კვლავ გაიხსნება <ph name="APP_NAME" />-ში, <ph name="APP_NAME_2" />-ში, <ph name="APP_NAME_3" />-სა და <ph name="NUMBER_OF_OTHER_APPS" /> სხვა აპში.</translation>
 <translation id="7191631508323321927">დერეფანი</translation>

@@ -5469,6 +5469,7 @@
 <translation id="6916676294509106572">Outlook Calendar-ը թաքցվեց</translation>
 <translation id="6916818963747321523">Ծավալել բոլորը</translation>
 <translation id="6917873303492266709">Ներդիրների խմբերով կիսվելու, դրանց միանալու կամ դրանցում համատեղ աշխատելու համար բացեք կարգավորումները և միացրեք «Թույլատրել մուտքը Chrome-ում» կարգավորումը։</translation>
+<translation id="6918598482167821721">Ներդիրներ այլ սարքերից</translation>
 <translation id="6919354101107095996">Փորձեք մուտք գործել կայքում։ Այնուհետև նորից փորձեք ներբեռնել։</translation>
 <translation id="6919461818524183254">Ընտրեք դյուրանցում</translation>
 <translation id="6919952941889172531">Միացնե՞լ բարելավված Ապահով դիտարկումը Chrome-ի այս պրոֆիլի համար</translation>
@@ -5717,7 +5718,6 @@
 <translation id="7188508872042490670">Կայքերի տվյալները սարքում</translation>
 <translation id="7188755083797868960">Արագ բացեք ընթերցման ռեժիմը դյուրանցման միջոցով։ Սեղմեք Alt + Shift + R՝ ընթերցման ռեժիմը միացնելու կամ անջատելու համար։</translation>
 <translation id="7189234443051076392">Համոզվեք, որ ձեր սարքում բավարար տարածք կա</translation>
-<translation id="7189558282078169397">Ներդիրներ այլ սարքերից</translation>
 <translation id="7190921792980745354">Արգելափակե՞լ <ph name="MEMBER_FULL_NAME" />-ին</translation>
 <translation id="7191063546666816478">Որոշ աջակցվող հղումներ նախկինի պես կբացվեն <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> ու ևս <ph name="NUMBER_OF_OTHER_APPS" /> հավելվածում։</translation>
 <translation id="7191631508323321927">Միջանցք</translation>

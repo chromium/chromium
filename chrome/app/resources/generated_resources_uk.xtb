@@ -5499,6 +5499,7 @@
 <translation id="6916676294509106572">Календар Outlook приховано</translation>
 <translation id="6916818963747321523">Розгорнути все</translation>
 <translation id="6917873303492266709">Щоб ділитися групами вкладок, приєднуватися до них і працювати в них разом з іншими користувачами, відкрийте налаштування й увімкніть опцію "Дозволити вхід у Chrome"</translation>
+<translation id="6918598482167821721">Вкладки на інших пристроях</translation>
 <translation id="6919024778564101854">Змінено <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Спробуйте ввійти на сайті, а потім – завантажити знову</translation>
 <translation id="6919461818524183254">Виберіть комбінацію клавіш</translation>
@@ -5751,7 +5752,6 @@
 <translation id="7188508872042490670">Дані сайтів на пристрої</translation>
 <translation id="7188755083797868960">Відкривайте режим читання швидше за допомогою комбінації клавіш. Щоб увімкнути або вимкнути цей режим, натисніть Alt + Shift + R.</translation>
 <translation id="7189234443051076392">Переконайтеся, що на пристрої достатньо вільного місця</translation>
-<translation id="7189558282078169397">Вкладки з інших пристроїв</translation>
 <translation id="7190921792980745354">Заблокувати користувача <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="7191063546666816478">Деякі підтримувані посилання все ще відкриватимуться в <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> та інших (<ph name="NUMBER_OF_OTHER_APPS" />) додатках.</translation>
 <translation id="7191631508323321927">Коридор</translation>

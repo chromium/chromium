@@ -256,6 +256,11 @@ Se la policy viene impostata su Attivata, gli utenti possono utilizzare l'hardwa
 <translation id="1149841949061115313">Canale LTC</translation>
 <translation id="1150742937785306405">Consenti agli utenti di attivare o disattivare sul loro dispositivo l'impostazione di <ph name="PRIVACY_SANDBOX_NAME" /> relativa agli annunci suggeriti dai siti.</translation>
 <translation id="1151353063931113432">Consenti immagini su questi siti</translation>
+<translation id="1151555469379944357">Consente di impostare un elenco di pattern URL che specificano i siti autorizzati a visualizzare contenuti misti (ossia contenuti HTTP su siti HTTPS) bloccabili (ossia attivi) e per i quali gli aggiornamenti dei contenuti misti bloccabili facoltativi verranno disattivati.
+
+          Se questa policy non viene impostata, i contenuti misti bloccabili verranno bloccati e quelli bloccabili facoltativi verranno aggiornati; inoltre, gli utenti su piattaforme desktop potranno configurare eccezioni per consentire i contenuti misti per siti specifici.
+
+          Per informazioni dettagliate sui pattern URL validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti.</translation>
 <translation id="1151987132434751822">Gli schemi di autenticazione per i quali è possibile applicare le credenziali della policy. È possibile impostare uno dei seguenti valori:
             * basic
             * digest
@@ -731,6 +736,15 @@ Tieni presente che altre impostazioni di aggiornamento del dispositivo, come il 
 
       Se la norma non viene impostata, per gli utenti gestiti dall'azienda viene applicato il valore predefinito "MultiProfileUserBehaviorMustBePrimary", mentre per gli utenti non gestiti viene applicato il valore "MultiProfileUserBehaviorUnrestricted".</translation>
 <translation id="1465619815762735808">Click to play</translation>
+<translation id="1466701484007313081">Consente di attivare l'utilizzo di un motore di ricerca predefinito nel menu contestuale.
+
+          Se la policy viene impostata su Disattivata, la voce del menu contestuale di ricerca che si basa sul tuo motore di ricerca predefinito non è disponibile.
+
+          Se la policy viene impostata su Attivata o se non viene configurata, la voce del menu contestuale per il tuo motore di ricerca predefinito è disponibile.
+
+          Il valore della policy viene applicato solo se la policy <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> viene attivata e non è applicabile altrimenti.
+
+          Su <ph name="ANDROID_NAME" />, questa policy controlla l'elemento di ricerca web nel menu di selezione del testo e si applica indipendentemente dall'attivazione di <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />.</translation>
 <translation id="1467633031685836974">Questa funzionalità consente di indirizzare link ipertestuali e navigazioni degli URL nella barra degli indirizzi a testo specifico in una pagina web, a cui si passa al termine del caricamento della pagina.
 
 Se attivi o non configuri questa policy, viene attivato lo scorrimento della pagina web ai frammenti di testo specifici tramite URL.
@@ -11516,6 +11530,19 @@ Se la policy viene configurata, gli utenti non possono modificarla in <ph name="
 
       Se questa policy viene impostata su Attivata, l'utente può usare il browser <ph name="LACROS_NAME" />.</translation>
 <translation id="8016036090567963459">Non consentire a Chrome di riprodurre automaticamente i contenuti multimediali</translation>
+<translation id="8016154596000279074">Questa policy è deprecata perché la funzionalità Confronta schede è stata rimossa nella versione M147 e la policy non ha più alcun effetto.
+
+Confronta schede è uno strumento basato sull'AI per confrontare le informazioni nelle schede di un utente. Ad esempio, la funzionalità può essere offerta all'utente quando sono aperte più schede con prodotti in una categoria simile.
+
+0 = Consente di utilizzare la funzionalità e permette al contempo a Google di utilizzare i dati pertinenti per migliorare i propri modelli di AI. A seconda della funzionalità, tra i dati pertinenti sono inclusi prompt, input, output, contenuti originali e feedback scritto. Potrebbero anche essere esaminati da persone per migliorare i modelli di AI. 0 è il valore predefinito, ad eccezione dei casi riportati di seguito.
+
+1 = Consente di utilizzare la funzionalità, ma non consente a Google di migliorare i modelli utilizzando i contenuti degli utenti (inclusi prompt, input, output, contenuti originali e feedback scritto). 1 è il valore predefinito per gli utenti aziendali gestiti da <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> e per gli account Education gestiti da <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />.
+
+2 = Non consente di utilizzare la funzionalità.
+
+Se la policy non viene configurata, il relativo comportamento viene determinato dalla policy <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
+
+Per ulteriori informazioni sulla gestione dei dati per le funzionalità di AI generativa, visita la pagina https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="802147957407376460">Ruota lo schermo di 0°</translation>
 <translation id="8021777486638359878">Considera l'utente inattivo durante la riproduzione di audio</translation>
 <translation id="8022597231371051452">Lista consentita dei report sulla telemetria dei siti web</translation>
@@ -11795,6 +11822,11 @@ Se questa policy non viene impostata, verrà applicato il comportamento predefin
 <translation id="8202566089100454374">Google Maps (supportato dalla versione 135)</translation>
 <translation id="8202834945144737726">Attiva il flusso di attestazione <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> per un elenco di URL nella schermata di accesso</translation>
 <translation id="8204634641358373241">Nascondi opzioni di immissione nella barra delle app</translation>
+<translation id="8213451086496657736">Consente di impostare un elenco di pattern URL che specifica i siti non autorizzati a mostrare contenuti misti (ossia contenuti HTTP su siti HTTPS) bloccabili (ossia attivi) e per i quali i contenuti misti bloccabili facoltativi (ossia passivi) verranno aggiornati.
+
+          Se questa policy non viene impostata, i contenuti misti bloccabili verranno bloccati e quelli bloccabili facoltativi verranno aggiornati, ma gli utenti su piattaforme desktop potranno configurare eccezioni per consentire i contenuti misti per siti specifici.
+
+          Per informazioni dettagliate sui pattern URL validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti.</translation>
 <translation id="8213770777756919897">Tieni presente che questa policy è obsoleta e verrà rimossa nella versione 85 di <ph name="PRODUCT_OS_NAME" />. Usa la policy <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />.
 
           Se viene impostata, questa policy specifica l'azione compiuta da <ph name="PRODUCT_OS_NAME" /> quando l'utente rimane inattivo per il periodo di tempo indicato dal ritardo di inattività, che può essere configurato separatamente.
@@ -13276,6 +13308,13 @@ L'impostazione di un elenco di URL in questa policy ha lo stesso effetto dell'im
 Questa policy è stata ritirata nella versione M69 ed è stata sostituita dalla policy OverrideSecurityRestrictionsOnInsecureOrigin. Se sono presenti entrambe le policy, viene usata la policy OverrideSecurityRestrictionsOnInsecureOrigin.
 
 Per ulteriori informazioni sui contesti sicuri, visita il sito https://www.w3.org/TR/secure-contexts/</translation>
+<translation id="9140568385854791765">Questa policy è deprecata e non ha alcun effetto a partire dalla versione M162, in quanto gli utenti del profilo gestito ora vedono il disclaimer sugli indicatori del dispositivo durante la creazione o l'apertura del profilo, che sostituisce la finestra di dialogo per il consenso separata.
+
+Se la policy viene impostata su Attivata (True), <ph name="PRODUCT_NAME" /> chiede il consenso degli utenti gestiti prima di condividere gli indicatori dei dispositivi sui dispositivi non gestiti per ottenere l'accesso.
+
+Se la policy viene impostata su Disattivata (False) o se non viene configurata, <ph name="PRODUCT_NAME" /> non può raccogliere gli indicatori dei dispositivi.
+
+Alcuni esempi di indicatori dei dispositivi includono, a titolo esemplificativo, informazioni sul sistema operativo, registro e presenza di file.</translation>
 <translation id="9142561920976791097">Verrà utilizzato il nuovo comportamento per l'esecuzione di eventi sui controlli dei moduli disattivati.</translation>
 <translation id="91459503271584213">Avvia direttamente gli host di messaggistica nativi eseguibili su Windows</translation>
 <translation id="9146808643918146928">Controlla se gli utenti possono attivare la modalità sviluppatore su chrome://extensions.

@@ -5489,6 +5489,7 @@
 <translation id="6916676294509106572">Outlook カレンダーを非表示にしました</translation>
 <translation id="6916818963747321523">すべて開く</translation>
 <translation id="6917873303492266709">タブグループの共有、参加、共同作業を行うには、設定を開いて [Chrome へのログインを許可する] をオンにしてください</translation>
+<translation id="6918598482167821721">他のデバイスのタブ</translation>
 <translation id="6919024778564101854">編集日: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">サイトにログインしてから、もう一度ダウンロードしてください</translation>
 <translation id="6919461818524183254">ショートカットを選択</translation>
@@ -5742,7 +5743,6 @@
 <translation id="7188508872042490670">デバイス上のサイトデータ</translation>
 <translation id="7188755083797868960">ショートカットを使うとリーディング モードをすばやく開けます。Alt+Shift+R キーを押すと、リーディング モードに切り替わります。</translation>
 <translation id="7189234443051076392">デバイスに十分な空き容量があることを確認してください</translation>
-<translation id="7189558282078169397">他のデバイスからのタブ</translation>
 <translation id="7190921792980745354"><ph name="MEMBER_FULL_NAME" /> さんをブロックしますか？</translation>
 <translation id="7191063546666816478">サポートされているリンクの一部は、引き続き <ph name="APP_NAME" />、<ph name="APP_NAME_2" />、<ph name="APP_NAME_3" />、その他 <ph name="NUMBER_OF_OTHER_APPS" /> 件のアプリで開かれます。</translation>
 <translation id="7191631508323321927">廊下</translation>

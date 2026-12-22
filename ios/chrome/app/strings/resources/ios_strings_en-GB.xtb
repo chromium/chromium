@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Incognito</translation>
 <translation id="1053651653201045802">Signed out. Sign back in to use the bookmarks, passwords and more in your account.</translation>
 <translation id="1054745118061919935">By continuing, you agree to the <ph name="BEGIN_LINK" />Terms of Service<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Remove <ph name="USER_EMAIL" /> from this device</translation>
 <translation id="10614374240317010">Never saved</translation>
 <translation id="1062138828266376352">Your PIN wasn't changed. Please check your Internet connection and try again</translation>
 <translation id="1063070031224282617">Choose where to save '<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />' (<ph name="FILE_SIZE" />)</translation>
@@ -246,6 +247,7 @@
 <translation id="1676102443145105381">Draw, highlight or tap anything on your screen to search</translation>
 <translation id="1678855624321223424">Based on your organisation's policies, this file may contain sensitive information</translation>
 <translation id="1689333818294560261">Nickname</translation>
+<translation id="1689639016934054624">Give back</translation>
 <translation id="169048873465870056">Remove tab and delete group?</translation>
 <translation id="1692115862433274081">Use another account</translation>
 <translation id="1692775886887472370">Review auto-browse plan</translation>
@@ -441,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{This address will be deleted from this device.}other{These addresses will be deleted from this device.}}</translation>
 <translation id="2297989278479054870">After you sign out, the bookmarks, passwords and more in your Google Account will be removed from this device.</translation>
 <translation id="2299218006564889602">Your passwords are encrypted on your device before they’re saved to Google Password Manager.</translation>
+<translation id="2306203494839222173">Give back task</translation>
 <translation id="2306265833370324042">Show <ph name="SEARCH_ENGINE_NAME" /> details</translation>
 <translation id="2309265394777270359">Close tab</translation>
 <translation id="2310789833878085574">Save and autofill</translation>
@@ -645,6 +648,7 @@
 <translation id="2957817184363338604">Your chats will be saved in your Gemini history. History includes your audio, Gemini Live videos and screenshares, what you share with Gemini (like prompts, <ph name="BEGIN_LINK" />attachments<ph name="END_LINK" /> and <ph name="BEGIN_LINK" />screens<ph name="END_LINK" />), Gemini's responses, tasks and tool calls, feedback, info from websites that you visit with Gemini, product usage data, your device's general location, IP address and home or work addresses in your Google Account. It can also include data from apps that you connect to Gemini.</translation>
 <translation id="2962516096219646456">See all autofill data</translation>
 <translation id="2965594942405840553">This action can't be undone</translation>
+<translation id="2966390291095181124">{count,plural, =1{Tab group, {title}, 1 tab. Gemini is working in this group.}other{Tab group, {title}, {count} tabs. Gemini is working in this group.}}</translation>
 <translation id="2969979262385602596">Failed to sign in. Please try again later.</translation>
 <translation id="2975761176769946178">A URL is required</translation>
 <translation id="2976021065742004496">Shop, plan and ask about anything on your page</translation>
@@ -844,6 +848,7 @@
 <translation id="3616161326314492065">Take photos and share with Gemini to create and remix images.</translation>
 <translation id="3622175633937495219">Search history (<ph name="COUNT" /> found)</translation>
 <translation id="3622367523017909177">Gemini needs your help with this step</translation>
+<translation id="3623571857570510177">Add</translation>
 <translation id="3625008969091706597">You can swipe the edge to go back.</translation>
 <translation id="362709345066740529">Customise your cards, feed and more here</translation>
 <translation id="3630104167004786843">Don't get updates</translation>
@@ -1492,6 +1497,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="565364728543769472">Take video</translation>
 <translation id="5656431592348714536">Enhanced calendar</translation>
 <translation id="5659593005791499971">Email</translation>
+<translation id="5662313186118174711">You're taking over</translation>
 <translation id="5666313630530585305">Sign in to a website.</translation>
 <translation id="5669335982068190158">You were signed out as part of your iPhone reset. Tap continue below to sign in.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1736,6 +1742,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6406506848690869874">Sync</translation>
 <translation id="6410390304316730527">Safe Browsing protects you against attackers who may trick you into doing something dangerous, like installing malicious software or revealing personal information such as passwords, phone numbers or credit cards. If you turn it off, be careful when browsing unfamiliar or unreputable sites.</translation>
 <translation id="6410883413783534063">Open tabs to visit different pages at the same time</translation>
+<translation id="6411025555607159333">Continue task</translation>
 <translation id="6412195388778525440">Remove tab</translation>
 <translation id="6417468503703810114">Default behaviour</translation>
 <translation id="6418346271604475326">Preparing PDF</translation>
@@ -2514,6 +2521,7 @@ You can restart at any time.</translation>
 <translation id="8739546376441802490">Pinned site already exists</translation>
 <translation id="8741627442233023406">{count,plural, =1{Review the tab…}other{Review all tabs…}}</translation>
 <translation id="8741995161408053644">Your Google Account may have other forms of browsing history at <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Answer</translation>
 <translation id="8748678031495824833">Open on-page AI tools</translation>
 <translation id="8750037785291841318">You'll find your tabs here</translation>
 <translation id="8751126814549746156">Your history is automatically deleted after 18 months. You can change this time period in Settings. Chats reviewed by service providers are separated from your account and kept for up to three years. You can <ph name="BEGIN_LINK" />turn off<ph name="END_LINK" /> your History setting at any time.</translation>
