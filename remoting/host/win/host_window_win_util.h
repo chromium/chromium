@@ -129,15 +129,34 @@ UINT GetMonitorDpi(HMONITOR monitor, HWND hwnd);
 bool IsHighContrastEnabled();
 
 // Applies `WDA_EXCLUDEFROMCAPTURE` to `hwnd` so the window is excluded from
-// screen capture. In production, returns false whenever capture exclusion fails
-// so `PrivacyOverlayWin` fails closed rather than displaying an opaque curtain
-// that would be captured and streamed to the remote client.
+// screen capture, then reads the display affinity back to confirm it. Call it
+// after `hwnd`'s final extended style (including `WS_EX_LAYERED`) and layered
+// attributes (`SetLayeredWindowAttributes()`) are set so the retry path can
+// save and restore them. In production, returns false whenever capture
+// exclusion fails or cannot be confirmed so `PrivacyOverlayWin` fails closed
+// rather than displaying an opaque curtain that would be captured and streamed
+// to the remote client.
 bool ApplyCaptureExclusion(HWND hwnd);
 
 // Allows `ApplyCaptureExclusion()` to succeed in unit tests running on headless
 // bots where `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` fails with
 // `ERROR_INVALID_PARAMETER`, `ERROR_NOT_SUPPORTED`, or `ERROR_ACCESS_DENIED`.
+// It does not mask a failure to restore a layered window or a display affinity
+// mismatch after a successful call.
 base::AutoReset<bool> ScopedAllowCaptureExclusionFailureForTesting();
+
+// Makes `ApplyCaptureExclusion()` skip the initial layered
+// `SetWindowDisplayAffinity()` call and take its `ERROR_NOT_ENOUGH_MEMORY`
+// retry path (temporarily clearing `WS_EX_LAYERED`) for layered windows in unit
+// tests.
+base::AutoReset<bool> ScopedForceLayeredCaptureExclusionRetryForTesting();
+
+// Bypasses `SetWindowDisplayAffinity()` (treating it as succeeded) for non-null
+// windows inside `ApplyCaptureExclusion()` while `GetWindowDisplayAffinity()`
+// reports `affinity`, allowing tests to verify post-success readback handling
+// deterministically even on headless bots.
+base::AutoReset<std::optional<DWORD>>
+ScopedSimulateCaptureExclusionAffinityReadbackForTesting(DWORD affinity);
 
 // Registers the Ctrl+Alt+Esc disconnect shortcut (`kDisconnectHotkeyId`) for
 // `hwnd`. Returns false if `hwnd` is null or `RegisterHotKey()` fails.

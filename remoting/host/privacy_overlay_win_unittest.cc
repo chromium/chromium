@@ -422,6 +422,15 @@ TEST_F(PrivacyOverlayWinTest,
   EXPECT_EQ(button_alpha, 0);
   EXPECT_NE(button_flags & LWA_ALPHA, 0u);
 
+  // The affinity is 0 only when
+  // `ScopedAllowCaptureExclusionFailureForTesting()` masked a
+  // `SetWindowDisplayAffinity()` failure on a headless bot.
+  DWORD button_affinity = 0;
+  if (GetWindowDisplayAffinity(windows.button_hwnd, &button_affinity) &&
+      button_affinity != 0) {
+    EXPECT_EQ(button_affinity, static_cast<DWORD>(WDA_EXCLUDEFROMCAPTURE));
+  }
+
   HWND disconnect_btn_hwnd = GetDlgItem(windows.button_hwnd, IDC_DISCONNECT);
   ASSERT_NE(disconnect_btn_hwnd, nullptr);
   EXPECT_FALSE(GetWindowTextOrEmpty(disconnect_btn_hwnd).empty());
@@ -457,6 +466,53 @@ TEST_F(PrivacyOverlayWinTest,
   EXPECT_EQ(button_rect.left, expected_left);
   EXPECT_GT(button_rect.top, center_y);
   EXPECT_LE(button_rect.bottom, monitor_info.rcMonitor.bottom);
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       RestoresLayeredAttributesWhenCaptureExclusionRetriesUnlayered) {
+  base::AutoReset<bool> force_layered_retry =
+      ScopedForceLayeredCaptureExclusionRetryForTesting();
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_FALSE(windows.backdrop_hwnds.empty());
+
+  // The retry path temporarily clears `WS_EX_LAYERED`. Every window must come
+  // back layered with its original alpha: opaque backdrops and a fully
+  // transparent idle button.
+  for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
+    EXPECT_TRUE(IsWindowVisible(backdrop_hwnd));
+    EXPECT_NE(GetWindowLongPtr(backdrop_hwnd, GWL_EXSTYLE) & WS_EX_LAYERED, 0);
+    BYTE alpha = 0;
+    DWORD flags = 0;
+    ASSERT_TRUE(
+        GetLayeredWindowAttributes(backdrop_hwnd, nullptr, &alpha, &flags));
+    EXPECT_EQ(alpha, 255);
+    EXPECT_NE(flags & LWA_ALPHA, 0u);
+
+    DWORD affinity = 0;
+    if (GetWindowDisplayAffinity(backdrop_hwnd, &affinity) && affinity != 0) {
+      EXPECT_EQ(affinity, static_cast<DWORD>(WDA_EXCLUDEFROMCAPTURE));
+    }
+  }
+
+  EXPECT_FALSE(IsWindowVisible(windows.button_hwnd));
+  LONG_PTR button_ex_style = GetWindowLongPtr(windows.button_hwnd, GWL_EXSTYLE);
+  EXPECT_NE(button_ex_style & WS_EX_LAYERED, 0);
+  EXPECT_NE(button_ex_style & WS_EX_TRANSPARENT, 0);
+  BYTE button_alpha = 255;
+  DWORD button_flags = 0;
+  ASSERT_TRUE(GetLayeredWindowAttributes(windows.button_hwnd, nullptr,
+                                         &button_alpha, &button_flags));
+  EXPECT_EQ(button_alpha, 0);
+  EXPECT_NE(button_flags & LWA_ALPHA, 0u);
+
+  DWORD button_affinity = 0;
+  if (GetWindowDisplayAffinity(windows.button_hwnd, &button_affinity) &&
+      button_affinity != 0) {
+    EXPECT_EQ(button_affinity, static_cast<DWORD>(WDA_EXCLUDEFROMCAPTURE));
+  }
 }
 
 TEST_F(PrivacyOverlayWinTest,

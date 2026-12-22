@@ -42,6 +42,8 @@ constexpr wchar_t kAccessibilityRegistryPath[] =
 constexpr wchar_t kTextScaleFactorValueName[] = L"TextScaleFactor";
 
 bool g_allow_capture_exclusion_failure_for_testing = false;
+bool g_force_layered_capture_exclusion_retry_for_testing = false;
+std::optional<DWORD> g_simulated_affinity_readback_for_testing;
 std::optional<bool> g_hotkey_registration_override_for_testing;
 std::optional<double> g_text_scale_override_for_testing;
 
@@ -106,22 +108,63 @@ BOOL CALLBACK EnumMonitorsCallback(HMONITOR monitor,
   return TRUE;
 }
 
+bool CallSetWindowDisplayAffinity(HWND hwnd) {
+  if (hwnd && g_simulated_affinity_readback_for_testing.has_value()) {
+    return true;
+  }
+  return SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != FALSE;
+}
+
+// Returns true if `hwnd` currently reports `WDA_EXCLUDEFROMCAPTURE` as its
+// display affinity, logging the observed affinity otherwise.
+bool IsExcludedFromCapture(HWND hwnd) {
+  DWORD affinity = WDA_NONE;
+  if (hwnd && g_simulated_affinity_readback_for_testing.has_value()) {
+    affinity = *g_simulated_affinity_readback_for_testing;
+  } else if (!GetWindowDisplayAffinity(hwnd, &affinity)) {
+    PLOG(ERROR) << "GetWindowDisplayAffinity failed";
+    return false;
+  }
+  if (affinity != WDA_EXCLUDEFROMCAPTURE) {
+    LOG(ERROR) << "Window display affinity is " << affinity
+               << " instead of WDA_EXCLUDEFROMCAPTURE";
+    return false;
+  }
+  return true;
+}
+
+// Outcome of `RetryCaptureExclusionWithoutLayeredStyle()`.
+enum class LayeredRetryResult {
+  // Capture exclusion was applied, the layered style and attributes were
+  // restored, and the restored window still reports `WDA_EXCLUDEFROMCAPTURE`.
+  kSucceeded,
+  // `SetWindowDisplayAffinity()` failed on the unlayered window, and the
+  // layered style and attributes were restored.
+  kAffinityFailed,
+  // Reading layered attributes before retrying failed, restoring
+  // `WS_EX_LAYERED` or its attributes failed, or the restored window no longer
+  // reports `WDA_EXCLUDEFROMCAPTURE`. The window must not be shown.
+  kRestoreFailed,
+};
+
 // On some Windows 10 configurations (e.g. headless test VMs), calling
 // `SetWindowDisplayAffinity()` while `WS_EX_LAYERED` is set fails in
 // `win32kfull!GreProtectSpriteContent` with `ERROR_NOT_ENOUGH_MEMORY`.
 // Temporarily clears `WS_EX_LAYERED` to apply capture exclusion, then restores
-// the layered window style and attributes. Sets `*out_error` to the error code
-// from the unlayered `SetWindowDisplayAffinity()` call.
-bool RetryCaptureExclusionWithoutLayeredStyle(HWND hwnd,
-                                              LONG_PTR ex_style,
-                                              DWORD* out_error) {
+// the layered window style and attributes and re-reads the display affinity.
+// Sets `*out_error` to the error code from the unlayered
+// `SetWindowDisplayAffinity()` call.
+LayeredRetryResult RetryCaptureExclusionWithoutLayeredStyle(HWND hwnd,
+                                                            LONG_PTR ex_style,
+                                                            DWORD* out_error) {
   DCHECK(out_error);
   COLORREF cr_key = 0;
   BYTE alpha = 255;
   DWORD flags = LWA_ALPHA;
   if (!GetLayeredWindowAttributes(hwnd, &cr_key, &alpha, &flags)) {
-    alpha = 255;
-    flags = LWA_ALPHA;
+    PLOG(ERROR) << "GetLayeredWindowAttributes failed before retrying capture "
+                   "exclusion";
+    return LayeredRetryResult::kRestoreFailed;
   }
 
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex_style & ~WS_EX_LAYERED);
@@ -129,15 +172,46 @@ bool RetryCaptureExclusionWithoutLayeredStyle(HWND hwnd,
   // Windows APIs are not guaranteed to reset `GetLastError()` on success or on
   // certain internal failure paths.
   SetLastError(ERROR_SUCCESS);
-  bool succeeded = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+  bool succeeded = CallSetWindowDisplayAffinity(hwnd);
   *out_error = GetLastError();
 
-  // Restore the layered window style and attributes. Restoring `WS_EX_LAYERED`
-  // preserves the display affinity applied above while the window was
-  // unlayered.
+  // Restore the layered window style and attributes whether or not the call
+  // above succeeded. A layered window is not drawn until its attributes are
+  // set, so a failed restore would leave the window invisible on the local
+  // display.
+  // Check the post-condition directly rather than `prev_style == 0 &&
+  // GetLastError() != 0`: on Windows 10, `SetWindowLongPtr()` can succeed while
+  // leaving a non-zero last-error code when re-adding `WS_EX_LAYERED` to a
+  // window whose previous extended style was 0.
+  SetLastError(ERROR_SUCCESS);
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex_style);
-  SetLayeredWindowAttributes(hwnd, cr_key, alpha, flags);
-  return succeeded;
+  DWORD style_error = GetLastError();
+  if ((GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED) == 0) {
+    if (style_error != ERROR_SUCCESS) {
+      SetLastError(style_error);
+      PLOG(ERROR) << "Failed to restore WS_EX_LAYERED after retrying capture "
+                     "exclusion";
+    } else {
+      LOG(ERROR) << "Failed to restore WS_EX_LAYERED after retrying capture "
+                    "exclusion";
+    }
+    return LayeredRetryResult::kRestoreFailed;
+  }
+  if (!SetLayeredWindowAttributes(hwnd, cr_key, alpha, flags)) {
+    PLOG(ERROR) << "Failed to restore layered window attributes after retrying "
+                   "capture exclusion";
+    return LayeredRetryResult::kRestoreFailed;
+  }
+  if (!succeeded) {
+    return LayeredRetryResult::kAffinityFailed;
+  }
+
+  // Re-read the display affinity after restoring `WS_EX_LAYERED` rather than
+  // assuming the style change preserved it.
+  if (!IsExcludedFromCapture(hwnd)) {
+    return LayeredRetryResult::kRestoreFailed;
+  }
+  return LayeredRetryResult::kSucceeded;
 }
 
 // Measures the wrapped pixel height of `text` within `max_width` using `font`,
@@ -267,20 +341,36 @@ bool IsHighContrastEnabled() {
 }
 
 bool ApplyCaptureExclusion(HWND hwnd) {
-  // Clear the thread's last-error code before calling
-  // `SetWindowDisplayAffinity` because Win32 APIs do not always clear
-  // `GetLastError()` on success, and we inspect `GetLastError()` below to
-  // distinguish benign headless-bot errors from real display driver failures.
-  SetLastError(ERROR_SUCCESS);
-  if (SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)) {
-    return true;
+  LONG_PTR ex_style = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+  bool is_layered = (ex_style & WS_EX_LAYERED) != 0;
+  bool force_retry =
+      g_force_layered_capture_exclusion_retry_for_testing && is_layered;
+
+  DWORD error = ERROR_NOT_ENOUGH_MEMORY;
+  if (!force_retry) {
+    // Clear the thread's last-error code before calling
+    // `SetWindowDisplayAffinity` because Win32 APIs do not always clear
+    // `GetLastError()` on success, and we inspect `GetLastError()` below to
+    // distinguish benign headless-bot errors from real display driver failures.
+    SetLastError(ERROR_SUCCESS);
+    if (CallSetWindowDisplayAffinity(hwnd)) {
+      // Confirm the affinity on the window in its current (possibly layered)
+      // state. A mismatch is never masked by the testing override.
+      return IsExcludedFromCapture(hwnd);
+    }
+    error = GetLastError();
   }
 
-  DWORD error = GetLastError();
-  LONG_PTR ex_style = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-  if (error == ERROR_NOT_ENOUGH_MEMORY && (ex_style & WS_EX_LAYERED) != 0) {
-    if (RetryCaptureExclusionWithoutLayeredStyle(hwnd, ex_style, &error)) {
-      return true;
+  if (error == ERROR_NOT_ENOUGH_MEMORY && is_layered) {
+    switch (RetryCaptureExclusionWithoutLayeredStyle(hwnd, ex_style, &error)) {
+      case LayeredRetryResult::kSucceeded:
+        return true;
+      case LayeredRetryResult::kRestoreFailed:
+        // Never masked by the testing override: the window may be locally
+        // invisible or capturable.
+        return false;
+      case LayeredRetryResult::kAffinityFailed:
+        break;
     }
   }
 
@@ -298,6 +388,17 @@ bool ApplyCaptureExclusion(HWND hwnd) {
 base::AutoReset<bool> ScopedAllowCaptureExclusionFailureForTesting() {
   return base::AutoReset<bool>(&g_allow_capture_exclusion_failure_for_testing,
                                true);
+}
+
+base::AutoReset<bool> ScopedForceLayeredCaptureExclusionRetryForTesting() {
+  return base::AutoReset<bool>(
+      &g_force_layered_capture_exclusion_retry_for_testing, true);
+}
+
+base::AutoReset<std::optional<DWORD>>
+ScopedSimulateCaptureExclusionAffinityReadbackForTesting(DWORD affinity) {
+  return base::AutoReset<std::optional<DWORD>>(
+      &g_simulated_affinity_readback_for_testing, affinity);
 }
 
 bool RegisterDisconnectHotKey(HWND hwnd) {

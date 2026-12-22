@@ -270,6 +270,151 @@ TEST(HostWindowWinUtilTest, AppliesCaptureExclusionToLayeredPopupWindow) {
 }
 
 TEST(HostWindowWinUtilTest,
+     LayeredRetryRestoresStyleAndAttributesAndKeepsAffinity) {
+  base::AutoReset<bool> allow_capture_exclusion_failure =
+      ScopedAllowCaptureExclusionFailureForTesting();
+  base::AutoReset<bool> force_layered_retry =
+      ScopedForceLayeredCaptureExclusionRetryForTesting();
+
+  ScopedHwnd hwnd(CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT, L"STATIC",
+                                  L"Layered Popup", WS_POPUP, 0, 0, 100, 100,
+                                  nullptr, nullptr, CURRENT_MODULE(), nullptr));
+  ASSERT_NE(hwnd.get(), nullptr);
+  ASSERT_TRUE(SetLayeredWindowAttributes(hwnd.get(), 0, 0, LWA_ALPHA));
+
+  EXPECT_TRUE(ApplyCaptureExclusion(hwnd.get()));
+
+  LONG_PTR ex_style = GetWindowLongPtr(hwnd.get(), GWL_EXSTYLE);
+  EXPECT_NE(ex_style & WS_EX_LAYERED, 0);
+  EXPECT_NE(ex_style & WS_EX_TRANSPARENT, 0);
+
+  BYTE alpha = 255;
+  DWORD flags = 0;
+  ASSERT_TRUE(GetLayeredWindowAttributes(hwnd.get(), nullptr, &alpha, &flags));
+  EXPECT_EQ(alpha, 0);
+  EXPECT_NE(flags & LWA_ALPHA, 0u);
+
+  // The affinity is 0 only when the testing override masked a
+  // `SetWindowDisplayAffinity()` failure on a headless bot.
+  DWORD affinity = 0;
+  if (GetWindowDisplayAffinity(hwnd.get(), &affinity) && affinity != 0) {
+    EXPECT_EQ(affinity, static_cast<DWORD>(WDA_EXCLUDEFROMCAPTURE));
+  }
+}
+
+TEST(HostWindowWinUtilTest,
+     LayeredRetryRestoresAttributesWhenUnlayeredAffinityCallFails) {
+  base::AutoReset<bool> force_layered_retry =
+      ScopedForceLayeredCaptureExclusionRetryForTesting();
+
+  ScopedHwnd parent_hwnd(CreateWindowExW(0, L"STATIC", L"Parent Popup",
+                                         WS_POPUP, 0, 0, 100, 100, nullptr,
+                                         nullptr, CURRENT_MODULE(), nullptr));
+  ASSERT_NE(parent_hwnd.get(), nullptr);
+
+  // `WS_CHILD` windows support `WS_EX_LAYERED` on Windows 8+, while
+  // `SetWindowDisplayAffinity()` deterministically fails with
+  // `ERROR_INVALID_PARAMETER` on child windows regardless of display driver.
+  HWND child_hwnd = CreateWindowExW(WS_EX_LAYERED, L"STATIC", L"Layered Child",
+                                    WS_CHILD, 0, 0, 50, 50, parent_hwnd.get(),
+                                    nullptr, CURRENT_MODULE(), nullptr);
+  ASSERT_NE(child_hwnd, nullptr);
+  ASSERT_TRUE(SetLayeredWindowAttributes(child_hwnd, 0, 128, LWA_ALPHA));
+
+  EXPECT_FALSE(ApplyCaptureExclusion(child_hwnd));
+  EXPECT_NE(GetWindowLongPtr(child_hwnd, GWL_EXSTYLE) & WS_EX_LAYERED, 0);
+  BYTE alpha = 0;
+  DWORD flags = 0;
+  ASSERT_TRUE(GetLayeredWindowAttributes(child_hwnd, nullptr, &alpha, &flags));
+  EXPECT_EQ(alpha, 128);
+  EXPECT_NE(flags & LWA_ALPHA, 0u);
+
+  {
+    base::AutoReset<bool> allow_capture_exclusion_failure =
+        ScopedAllowCaptureExclusionFailureForTesting();
+    EXPECT_TRUE(ApplyCaptureExclusion(child_hwnd));
+    EXPECT_NE(GetWindowLongPtr(child_hwnd, GWL_EXSTYLE) & WS_EX_LAYERED, 0);
+    alpha = 0;
+    flags = 0;
+    ASSERT_TRUE(
+        GetLayeredWindowAttributes(child_hwnd, nullptr, &alpha, &flags));
+    EXPECT_EQ(alpha, 128);
+    EXPECT_NE(flags & LWA_ALPHA, 0u);
+  }
+}
+
+TEST(HostWindowWinUtilTest,
+     LayeredRetryFailsClosedWhenLayeredAttributesAreNotConfigured) {
+  base::AutoReset<bool> allow_capture_exclusion_failure =
+      ScopedAllowCaptureExclusionFailureForTesting();
+  base::AutoReset<bool> force_layered_retry =
+      ScopedForceLayeredCaptureExclusionRetryForTesting();
+
+  ScopedHwnd hwnd(CreateWindowExW(
+      WS_EX_LAYERED, L"STATIC", L"Unconfigured Layered Popup", WS_POPUP, 0, 0,
+      100, 100, nullptr, nullptr, CURRENT_MODULE(), nullptr));
+  ASSERT_NE(hwnd.get(), nullptr);
+  BYTE alpha = 0;
+  DWORD flags = 0;
+  ASSERT_FALSE(GetLayeredWindowAttributes(hwnd.get(), nullptr, &alpha, &flags));
+
+  // Missing layered attributes trigger `kRestoreFailed`, which must fail closed
+  // even when the headless-bot failure override is active.
+  EXPECT_FALSE(ApplyCaptureExclusion(hwnd.get()));
+  EXPECT_NE(GetWindowLongPtr(hwnd.get(), GWL_EXSTYLE) & WS_EX_LAYERED, 0);
+}
+
+TEST(HostWindowWinUtilTest,
+     AffinityReadbackMismatchFailsClosedEvenWithFailureOverride) {
+  base::AutoReset<bool> allow_capture_exclusion_failure =
+      ScopedAllowCaptureExclusionFailureForTesting();
+
+  ScopedHwnd popup_hwnd(CreateWindowExW(0, L"STATIC", L"Popup", WS_POPUP, 0, 0,
+                                        100, 100, nullptr, nullptr,
+                                        CURRENT_MODULE(), nullptr));
+  ASSERT_NE(popup_hwnd.get(), nullptr);
+
+  ScopedHwnd layered_hwnd(CreateWindowExW(
+      WS_EX_LAYERED, L"STATIC", L"Layered Popup", WS_POPUP, 0, 0, 100, 100,
+      nullptr, nullptr, CURRENT_MODULE(), nullptr));
+  ASSERT_NE(layered_hwnd.get(), nullptr);
+  ASSERT_TRUE(
+      SetLayeredWindowAttributes(layered_hwnd.get(), 0, 200, LWA_ALPHA));
+
+  {
+    base::AutoReset<std::optional<DWORD>> mismatch_readback =
+        ScopedSimulateCaptureExclusionAffinityReadbackForTesting(WDA_NONE);
+    // Direct path: readback mismatch must fail closed and bypass the override.
+    EXPECT_FALSE(ApplyCaptureExclusion(popup_hwnd.get()));
+    EXPECT_FALSE(ApplyCaptureExclusion(layered_hwnd.get()));
+
+    // Layered retry path: readback mismatch after restoring `WS_EX_LAYERED`
+    // must fail closed while still restoring the layered style and alpha.
+    base::AutoReset<bool> force_layered_retry =
+        ScopedForceLayeredCaptureExclusionRetryForTesting();
+    EXPECT_FALSE(ApplyCaptureExclusion(layered_hwnd.get()));
+    EXPECT_NE(GetWindowLongPtr(layered_hwnd.get(), GWL_EXSTYLE) & WS_EX_LAYERED,
+              0);
+    BYTE alpha = 0;
+    DWORD flags = 0;
+    ASSERT_TRUE(GetLayeredWindowAttributes(layered_hwnd.get(), nullptr, &alpha,
+                                           &flags));
+    EXPECT_EQ(alpha, 200);
+    EXPECT_NE(flags & LWA_ALPHA, 0u);
+  }
+
+  {
+    base::AutoReset<std::optional<DWORD>> matching_readback =
+        ScopedSimulateCaptureExclusionAffinityReadbackForTesting(
+            WDA_EXCLUDEFROMCAPTURE);
+    EXPECT_TRUE(ApplyCaptureExclusion(popup_hwnd.get()));
+    base::AutoReset<bool> force_layered_retry =
+        ScopedForceLayeredCaptureExclusionRetryForTesting();
+    EXPECT_TRUE(ApplyCaptureExclusion(layered_hwnd.get()));
+  }
+}
+
+TEST(HostWindowWinUtilTest,
      ApplyCaptureExclusionFailsClosedByDefaultAndHonorsTestingOverride) {
   ScopedHwnd parent_hwnd(CreateWindowExW(0, L"STATIC", L"Parent Popup",
                                          WS_POPUP, 0, 0, 100, 100, nullptr,

@@ -597,12 +597,6 @@ bool PrivacyOverlayWin::BeginOverlay() {
     return false;
   }
 
-  // Exclude the Disconnect button dialog from screen capture immediately before
-  // it is ever shown so remote viewers never see it.
-  if (!ApplyCaptureExclusion(hwnd_)) {
-    return false;
-  }
-
   HWND hwnd_button = GetDlgItem(hwnd_, IDC_DISCONNECT);
   HWND hwnd_message = GetDlgItem(hwnd_, IDC_DISCONNECT_SHARINGWITH);
   HWND hwnd_toggle_button = GetDlgItem(hwnd_, IDC_TOGGLE_ALIGNMENT);
@@ -673,8 +667,34 @@ bool PrivacyOverlayWin::BeginOverlay() {
     LONG_PTR btn_ex_style = GetWindowLongPtr(hwnd_button, GWL_EXSTYLE);
     SetWindowLongPtr(hwnd_button, GWL_EXSTYLE, btn_ex_style | WS_EX_RTLREADING);
   }
+  // Verify `WS_EX_LAYERED` took effect directly rather than relying on
+  // `SetWindowLongPtr() == 0 && GetLastError() != 0`, since Win32 can dirty
+  // `GetLastError()` on a successful `WS_EX_LAYERED` update when the previous
+  // extended style was 0.
+  SetLastError(ERROR_SUCCESS);
   SetWindowLongPtr(hwnd_, GWL_EXSTYLE, ex_style);
-  SetLayeredWindowAttributes(hwnd_, 0, 0, LWA_ALPHA);
+  DWORD ex_style_error = GetLastError();
+  if ((GetWindowLongPtr(hwnd_, GWL_EXSTYLE) & WS_EX_LAYERED) == 0) {
+    if (ex_style_error != ERROR_SUCCESS) {
+      SetLastError(ex_style_error);
+      PLOG(ERROR) << "Failed to set Privacy Overlay button extended style";
+    } else {
+      LOG(ERROR) << "Privacy Overlay button dialog missing WS_EX_LAYERED";
+    }
+    return false;
+  }
+  if (!SetLayeredWindowAttributes(hwnd_, 0, 0, LWA_ALPHA)) {
+    PLOG(ERROR) << "Failed to set Privacy Overlay button layered attributes";
+    return false;
+  }
+
+  // Exclude the Disconnect button dialog from screen capture before it is ever
+  // shown so remote viewers never see it. Apply (and verify) exclusion only
+  // after `WS_EX_LAYERED` is set so the affinity is confirmed on the window in
+  // the layered state in which it is shown.
+  if (!ApplyCaptureExclusion(hwnd_)) {
+    return false;
+  }
 
   // Wrap the formatted client email in explicit LTR directional formatting
   // marks (LRE/PDF) when rendering in an RTL context so neutral characters
@@ -1113,7 +1133,13 @@ bool PrivacyOverlayWin::UpdateBackdrops() {
 
       // Configure layered opacity and exclude the backdrop from screen capture
       // before showing so remote viewers never see a flash of the overlay.
-      SetLayeredWindowAttributes(backdrop_hwnd, 0, 255, LWA_ALPHA);
+      if (!SetLayeredWindowAttributes(backdrop_hwnd, 0, 255, LWA_ALPHA)) {
+        PLOG(ERROR)
+            << "Failed to set Privacy Overlay backdrop layered attributes";
+        SetWindowLongPtr(backdrop_hwnd, GWLP_USERDATA, 0);
+        DestroyWindow(backdrop_hwnd);
+        return false;
+      }
       if (!ApplyCaptureExclusion(backdrop_hwnd)) {
         SetWindowLongPtr(backdrop_hwnd, GWLP_USERDATA, 0);
         DestroyWindow(backdrop_hwnd);
