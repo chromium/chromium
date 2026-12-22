@@ -9162,15 +9162,18 @@ Keep your key file in a safe place. You will need it to create new versions of y
         Show tabs from other devices in side panel
       </message>
       <if expr="use_titlecase">
-        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE" desc="Title of the 'Tabs from other devices' side panel entry.">
-          Tabs From Other Devices
+        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE" desc="Title of the 'Other device tabs' side panel entry.">
+          Other Device Tabs
         </message>
       </if>
       <if expr="not use_titlecase">
-        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE" desc="Title of the 'Tabs from other devices' side panel entry.">
-          Tabs from other devices
+        <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE" desc="Title of the 'Other device tabs' side panel entry.">
+          Other device tabs
         </message>
       </if>
+      <message name="IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_SEARCH_PROMPT" desc="Placeholder text/label for the search field in the 'Other device tabs' side panel.">
+        Search
+      </message>
       <message name="IDS_SIDE_PANEL_ACTOR_TASK_TITLE" desc="Placeholder title of the actor task side panel entry. It will be replaced by the name of the feature that started the task." translateable="false">
         Actor task
       </message>

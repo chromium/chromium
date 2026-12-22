@@ -62,6 +62,7 @@ TabsFromOtherDevicesSidePanelUI::TabsFromOtherDevicesSidePanelUI(
   static constexpr webui::LocalizedString kStrings[] = {
       {"noSyncedResults", IDS_HISTORY_NO_SYNCED_RESULTS},
       {"loading", IDS_HISTORY_LOADING},
+      {"searchPrompt", IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_SEARCH_PROMPT},
       {"title", IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE},
   };
   source->AddLocalizedStrings(kStrings);

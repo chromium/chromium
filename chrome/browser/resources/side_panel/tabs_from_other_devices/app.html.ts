@@ -14,6 +14,7 @@ export function getHtml(this: TabsFromOtherDevicesAppElement) {
   return html`<!--_html_template_start_-->
 <div id="container">
   <cr-toolbar-search-field id="search-input" label="$i18n{searchPrompt}"
+      clear-label="$i18n{clearSearch}"
       @search-changed="${this.onSearchChanged_}"
       ?hidden="${this.syncedDevices_.length === 0}">
   </cr-toolbar-search-field>

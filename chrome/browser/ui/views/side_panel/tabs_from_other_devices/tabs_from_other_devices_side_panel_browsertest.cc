@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -24,9 +25,11 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
+#include "chrome/browser/ui/views/side_panel/side_panel_header.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_web_ui_view.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices.mojom.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_ui.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
@@ -41,6 +44,7 @@
 #include "content/public/browser/web_ui_browser_interface_broker_registry.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -49,6 +53,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "ui/actions/actions.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/view_utils.h"
 #include "url/gurl.h"
@@ -127,6 +133,25 @@ class TabsFromOtherDevicesSidePanelBrowserTest : public InProcessBrowserTest {
         SendTabToSelfSyncServiceFactory::GetForProfile(GetProfile()));
   }
 
+  content::WebContents* OpenSidePanelAndWaitForWebContents() {
+    coordinator()->SetNoDelaysForTesting(true);
+    coordinator()->Show(SidePanelEntryId::kTabsFromOtherDevices);
+    const bool visible =
+        base::test::RunUntil([&]() { return GetSidePanel()->GetVisible(); });
+    EXPECT_TRUE(visible);
+    if (!visible) {
+      return nullptr;
+    }
+
+    views::WebView* side_panel_web_view = views::AsViewClass<views::WebView>(
+        GetSidePanel()->GetViewByID(SidePanelWebUIView::kSidePanelWebViewId));
+    EXPECT_NE(side_panel_web_view, nullptr);
+    if (!side_panel_web_view) {
+      return nullptr;
+    }
+    return side_panel_web_view->web_contents();
+  }
+
  private:
   base::test::ScopedFeatureList features_;
   base::CallbackListSubscription create_services_subscription_;
@@ -184,16 +209,8 @@ IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
   const GURL initial_url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
 
-  coordinator()->SetNoDelaysForTesting(true);
-  coordinator()->Show(SidePanelEntryId::kTabsFromOtherDevices);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return GetSidePanel()->GetVisible(); }));
-
-  views::WebView* side_panel_web_view = views::AsViewClass<views::WebView>(
-      GetSidePanel()->GetViewByID(SidePanelWebUIView::kSidePanelWebViewId));
-  ASSERT_NE(side_panel_web_view, nullptr);
   content::WebContents* side_panel_contents =
-      side_panel_web_view->web_contents();
+      OpenSidePanelAndWaitForWebContents();
   ASSERT_NE(side_panel_contents, nullptr);
   ASSERT_NE(side_panel_contents->GetWebUI(), nullptr);
   auto* side_panel_ui = side_panel_contents->GetWebUI()
@@ -225,4 +242,55 @@ IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
   EXPECT_THAT(
       initial_state->target_devices,
       ElementsAre(Pointee(Field(&TargetDevice::cache_guid, kTargetGuid))));
+}
+
+// Verifies that the action item, rendered header title, document title, and
+// search field labels use the expected localized strings.
+IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
+                       LoadsLocalizedStrings) {
+  content::WebContents* side_panel_contents =
+      OpenSidePanelAndWaitForWebContents();
+  ASSERT_NE(side_panel_contents, nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(side_panel_contents));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               side_panel_contents,
+               "Boolean(document.querySelector('tabs-from-other-devices-app')"
+               "?.shadowRoot?.querySelector('#search-input'))") == true;
+  }));
+
+  const std::string expected_title =
+      l10n_util::GetStringUTF8(IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE);
+  const std::u16string expected_title_16 =
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE);
+  const std::string expected_search_prompt = l10n_util::GetStringUTF8(
+      IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_SEARCH_PROMPT);
+  const std::string expected_clear_search =
+      l10n_util::GetStringUTF8(IDS_CLEAR_SEARCH);
+
+  actions::ActionItem* action_item = actions::ActionManager::Get().FindAction(
+      kActionSidePanelShowTabsFromOtherDevices,
+      BrowserActions::From(browser())->root_action_item());
+  ASSERT_NE(action_item, nullptr);
+  EXPECT_EQ(action_item->GetText(), expected_title_16);
+  EXPECT_EQ(action_item->GetTooltipText(), expected_title_16);
+  EXPECT_EQ(GetSidePanel()
+                ->GetHeaderView<SidePanelHeader>()
+                ->panel_title()
+                ->GetText(),
+            expected_title_16);
+
+  EXPECT_EQ(content::EvalJs(side_panel_contents, "document.title"),
+            expected_title);
+  EXPECT_EQ(
+      content::EvalJs(side_panel_contents,
+                      "document.querySelector('tabs-from-other-devices-app')"
+                      ".shadowRoot.querySelector('#search-input').label"),
+      expected_search_prompt);
+  EXPECT_EQ(
+      content::EvalJs(side_panel_contents,
+                      "document.querySelector('tabs-from-other-devices-app')"
+                      ".shadowRoot.querySelector('#search-input').clearLabel"),
+      expected_clear_search);
 }
