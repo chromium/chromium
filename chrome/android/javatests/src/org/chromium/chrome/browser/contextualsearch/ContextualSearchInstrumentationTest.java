@@ -11,6 +11,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisableIf;
@@ -82,7 +83,8 @@ public class ContextualSearchInstrumentationTest extends ContextualSearchInstrum
         assertPeekingPanelNonResolve();
         fakeResponse(mFakeServer.buildResolvedSearchTermWithRelatedSearches(SEARCH_NODE_TERM));
         expandPanelAndAssert();
-        mPanel.updatePanelToStateForTest(PanelState.EXPANDED);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mPanel.updatePanelToStateForTest(PanelState.EXPANDED));
         assertExpandedPanelNonResolve();
         maximizePanel();
         // TODO(donnd): consider asserting that no caption or other intelligent UI is showing.
