@@ -2913,9 +2913,10 @@ function getTextAttributes(
     return null;
   }
   if (activePreserveRenderedWhitespace) {
-    const preserves = preservesWhitespace(style.whiteSpace);
+    const whiteSpace = style.whiteSpace;
+    const preserves = preservesWhitespace(whiteSpace);
     let collapsed = collapseInlineText(
-        textContent, style.whiteSpace, /*stripLeadingSpace=*/ true, preserves);
+        textContent, whiteSpace, /*stripLeadingSpace=*/ true, preserves);
     if (!preserves && collapsed.endsWith(' ')) {
       collapsed = collapsed.slice(0, -1);
     }
@@ -3185,13 +3186,6 @@ function updateWhitespaceStack(
   if (display === ATTR_DISPLAY_CONTENTS) {
     return state;
   }
-  const isFloated = !!style?.cssFloat && style.cssFloat !== STYLE_VALUE_NONE;
-  const isOutOfFlow = style?.position === ATTR_POSITION_ABSOLUTE ||
-      style?.position === ATTR_POSITION_FIXED || isFloated;
-  if (isOutOfFlow) {
-    // Out-of-flow elements do not participate in the surrounding context.
-    return pushWhitespaceState(stack, element);
-  }
   const isInlineReplaced =
       display === ATTR_DISPLAY_INLINE && INLINE_REPLACED_TAGS.has(tagName);
   const isInlineMath = tagName === TAG_MATH &&
@@ -3209,6 +3203,16 @@ function updateWhitespaceStack(
   }
   if (display === ATTR_DISPLAY_INLINE) {
     return state;
+  }
+  // Floated and absolute/fixed elements always have a block-level `display`.
+  const cssFloat = style?.cssFloat;
+  const position = style?.position;
+  const isOutOfFlow = position === ATTR_POSITION_ABSOLUTE ||
+      position === ATTR_POSITION_FIXED ||
+      (!!cssFloat && cssFloat !== STYLE_VALUE_NONE);
+  if (isOutOfFlow) {
+    // Out-of-flow elements do not participate in the surrounding context.
+    return pushWhitespaceState(stack, element);
   }
   trimTrailingSpace(state);
   state.stripLeadingSpace = true;
@@ -3273,11 +3277,12 @@ function createTextContentNode(
   if (!style) {
     return;
   }
-  const preserves = preservesWhitespace(style.whiteSpace);
+  const whiteSpace = style.whiteSpace;
+  const preserves = preservesWhitespace(whiteSpace);
   // Collapse before masking/transforming so collapsed indentation under
   // `-webkit-text-security` is dropped instead of masked into bullets.
   const collapsed = collapseInlineText(
-      raw, style.whiteSpace, whitespaceState.stripLeadingSpace, preserves);
+      raw, whiteSpace, whitespaceState.stripLeadingSpace, preserves);
   if (!collapsed) {
     return;
   }

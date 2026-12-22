@@ -665,6 +665,42 @@ void RunActionableOptimizationToggleAndFragmentBoxes(
   EXPECT_EQ(*unoptimized_fragments, *optimized_fragments);
 }
 
+// Verifies that floated, absolute and fixed inline elements trim their
+// trailing space, unlike relatively positioned ones.
+void RunOutOfFlowInlineWhitespace(
+    AnnotatedPageContentExtractionJsTestDriver& driver) {
+  ASSERT_TRUE(driver.NavigateAndInject(driver.GetPrimaryUrl("/simple.html")));
+  ASSERT_TRUE(driver.ExecJs(R"js(
+    document.body.innerHTML = `
+      <p>a <span style="position: relative">x </span>b</p>
+      <p>a <span style="float: left">x </span>b</p>
+      <p>a <span style="position: absolute">x </span>b</p>
+      <p>a <span style="position: fixed">x </span>b</p>
+      <p>a <b style="display: inline; float: right">x </b>b</p>
+    `;
+  )js"));
+
+  base::DictValue apc = ExtractPageContent(driver);
+  const base::DictValue* root = apc.FindDict("rootNode");
+  ASSERT_TRUE(root);
+  std::vector<const base::DictValue*> paragraphs =
+      FindNodesByType(*root, proto::CONTENT_ATTRIBUTE_PARAGRAPH);
+  ASSERT_EQ(paragraphs.size(), 5u);
+
+  const std::vector<std::vector<std::string>> expected = {
+      {"a ", "x ", "b"},  // relative
+      {"a ", "x", "b"},   // float
+      {"a ", "x", "b"},   // absolute
+      {"a ", "x", "b"},   // fixed (emitted as a container)
+      {"a ", "x", "b"},   // explicit `display: inline` with float
+  };
+  for (size_t i = 0; i < expected.size(); ++i) {
+    std::vector<std::string> texts;
+    CollectTextInSubtree(*paragraphs[i], texts);
+    EXPECT_EQ(texts, expected[i]) << "paragraph " << i;
+  }
+}
+
 // Verifies extraction pierces open (including nested) Shadow DOM trees while
 // leaving closed Shadow DOM inaccessible.
 void RunOpenShadowDom(AnnotatedPageContentExtractionJsTestDriver& driver) {
@@ -1345,6 +1381,7 @@ GetAnnotatedPageContentExtractionJsTestCases() {
       {"ActionableOptimizationToggleAndFragmentBoxes",
        &RunActionableOptimizationToggleAndFragmentBoxes},
       {"OpenShadowDom", &RunOpenShadowDom},
+      {"OutOfFlowInlineWhitespace", &RunOutOfFlowInlineWhitespace},
       {"SameOriginAndCrossOriginIframesAndDelegate",
        &RunSameOriginAndCrossOriginIframesAndDelegate},
       {"FormControlsAndPasswordRedaction",
