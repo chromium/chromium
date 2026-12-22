@@ -262,7 +262,7 @@ void MessageWrapper::SetSecondaryMenuItemSelectedCallback(
   secondary_menu_item_selected_callback_ = std::move(callback);
 }
 
-void MessageWrapper::SetDuration(long customDuration) {
+void MessageWrapper::SetDuration(int64_t customDuration) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_message_wrapper_->setDuration(env, customDuration);
 }

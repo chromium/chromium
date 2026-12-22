@@ -7,6 +7,7 @@
 
 #include <jni.h>
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -95,7 +96,7 @@ class MessageWrapper {
   void SetSecondaryMenuItemSelectedCallback(
       base::RepeatingCallback<void(int)> callback);
 
-  void SetDuration(long customDuration);
+  void SetDuration(int64_t customDuration);
 
   // Note that the message will immediately be dismissed after the primary
   // action callback is run. Making the message remain visible after the primary
