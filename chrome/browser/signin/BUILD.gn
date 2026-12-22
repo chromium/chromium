@@ -700,11 +700,9 @@ source_set("unit_tests") {
       "//chrome/browser/reading_list",
       "//chrome/browser/ui/android/tab_model:test_support",
       "//components/contextual_tasks/public:feature_list",
-      "//components/policy/core/common:test_support",
       "//components/prefs:test_support",
       "//components/reading_list/core",
       "//components/reading_list/core:test_support",
-      "//services/network:test_support",
       "//services/tracing/public/cpp/background_tracing",
     ]
   }

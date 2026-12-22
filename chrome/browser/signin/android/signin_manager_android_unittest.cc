@@ -10,11 +10,9 @@
 #include <utility>
 
 #include "base/android/device_info.h"
-#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
@@ -38,10 +36,6 @@
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/split_stores_and_local_upm.h"
-#include "components/policy/core/common/cloud/cloud_external_data_manager.h"
-#include "components/policy/core/common/cloud/cloud_policy_constants.h"
-#include "components/policy/core/common/cloud/mock_user_cloud_policy_store.h"
-#include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -56,7 +50,6 @@
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_id.h"
-#include "services/network/test/test_network_connection_tracker.h"
 #include "services/tracing/public/cpp/background_tracing/background_tracing_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -223,20 +216,6 @@ TEST_F(SigninManagerAndroidTest, WipeLocalPasswords) {
 
 namespace {
 
-// Builds a `UserCloudPolicyManager` backed by a mock store so that a
-// `UserPolicySigninService` (and thus `SigninManagerAndroid`) can be created
-// for a `TestingProfile`.
-std::unique_ptr<policy::UserCloudPolicyManager> BuildCloudPolicyManager() {
-  auto store = std::make_unique<policy::MockUserCloudPolicyStore>(
-      policy::dm_protocol::GetChromeUserPolicyType());
-  EXPECT_CALL(*store, Load()).Times(::testing::AnyNumber());
-  return std::make_unique<policy::UserCloudPolicyManager>(
-      std::move(store), /*extension_install_store=*/nullptr, base::FilePath(),
-      /*cloud_external_data_manager=*/nullptr,
-      base::SingleThreadTaskRunner::GetCurrentDefault(),
-      network::TestNetworkConnectionTracker::CreateGetter());
-}
-
 base::test::ScopedFeatureList CreateRestrictSigninFeatureList(bool enabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatureState(
@@ -260,7 +239,6 @@ class SigninManagerAndroidEligibilityTest : public ::testing::Test {
     TestingProfile::Builder builder;
     builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
                                     GetIdentityTestEnvironmentFactories());
-    builder.SetUserCloudPolicyManager(BuildCloudPolicyManager());
     profile_ = builder.Build();
     identity_test_env_adaptor_ =
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());

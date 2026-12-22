@@ -14,15 +14,11 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
-#include "base/threading/thread_checker.h"
-#include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
-#include "google_apis/gaia/gaia_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace policy {
-class UserCloudPolicyManager;
 class UserPolicySigninService;
 }  // namespace policy
 
@@ -125,17 +121,6 @@ class SigninManagerAndroid : public KeyedService {
     const std::vector<std::string> user_affiliation_ids;
   };
 
-  // Cached value for a previous execution of IsAccountManaged().
-  struct CachedIsAccountManaged {
-    GaiaId gaia_id;
-    bool is_account_managed;
-    base::Time expiration_time;
-  };
-
-  static bool MatchesCachedIsAccountManagedEntry(
-      const CachedIsAccountManaged& cached_entry,
-      const CoreAccountInfo& account);
-
   using RegisterPolicyWithAccountCallback = base::OnceCallback<void(
       const std::optional<ManagementCredentials>& credentials)>;
 
@@ -163,8 +148,6 @@ class SigninManagerAndroid : public KeyedService {
 
   const raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
   const raw_ref<PrefService> local_state_;
-  const raw_ptr<policy::UserCloudPolicyManager> user_cloud_policy_manager_ =
-      nullptr;
   const raw_ptr<policy::UserPolicySigninService> user_policy_signin_service_ =
       nullptr;
 
@@ -172,8 +155,6 @@ class SigninManagerAndroid : public KeyedService {
   jni_zero::ScopedJavaGlobalRef<jobject> java_signin_manager_;
 
   PrefChangeRegistrar local_state_pref_change_registrar_;
-
-  base::ThreadChecker thread_checker_;
 
   base::WeakPtrFactory<SigninManagerAndroid> weak_factory_;
 };

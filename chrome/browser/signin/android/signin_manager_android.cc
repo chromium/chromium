@@ -23,7 +23,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_id_from_account_info.h"
 #include "components/google/core/common/google_util.h"
-#include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/prefs/android/pref_service_android.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
@@ -125,13 +124,11 @@ SigninManagerAndroid::SigninManagerAndroid(
     : profile_(profile),
       identity_manager_(identity_manager),
       local_state_(CHECK_DEREF(local_state)),
-      user_cloud_policy_manager_(profile_->GetUserCloudPolicyManager()),
       user_policy_signin_service_(
           policy::UserPolicySigninServiceFactory::GetForProfile(profile_)),
       weak_factory_(this) {
   CHECK(profile_, base::NotFatalUntil::M162);
   CHECK(identity_manager_, base::NotFatalUntil::M162);
-  CHECK(user_cloud_policy_manager_, base::NotFatalUntil::M162);
   CHECK(user_policy_signin_service_, base::NotFatalUntil::M162);
 
   java_signin_manager_ = Java_SigninManagerImpl_create(
@@ -170,14 +167,6 @@ SigninManagerAndroid::ManagementCredentials::ManagementCredentials(
       user_affiliation_ids(user_affiliation_ids) {}
 
 SigninManagerAndroid::ManagementCredentials::~ManagementCredentials() = default;
-
-// static
-bool SigninManagerAndroid::MatchesCachedIsAccountManagedEntry(
-    const CachedIsAccountManaged& cached_entry,
-    const CoreAccountInfo& account) {
-  return cached_entry.gaia_id == account.gaia &&
-         cached_entry.expiration_time > base::Time::Now();
-}
 
 void SigninManagerAndroid::StopApplyingCloudPolicy(JNIEnv* env) {
   user_policy_signin_service_->ShutdownCloudPolicyManager();
