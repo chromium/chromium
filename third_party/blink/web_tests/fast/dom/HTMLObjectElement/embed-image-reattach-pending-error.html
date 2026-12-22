@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/597138692">
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+
+<body>
+<script>
+const PNG_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+promise_test(async t => {
+  const embed1 = document.createElement("embed");
+  embed1.type = "image/png";
+  embed1.src = "data:image/png,invalid";
+  const embed2 = document.createElement("embed");
+  embed2.type = "image/png";
+  embed2.src = "data:image/png,invalid";
+
+  let embed2ErrorCount = 0;
+  embed2.addEventListener("error", () => {
+    embed2ErrorCount++;
+  });
+
+  const embed2Loaded = new Promise(resolve => {
+    embed2.addEventListener("load", resolve, { once: true });
+  });
+  const embed1Errored = new Promise(resolve => {
+    embed1.addEventListener("error", () => {
+      embed2.style.display = "none";
+      embed2.getBoundingClientRect();
+      embed2.src = PNG_DATA_URL;
+      embed2.style.display = "";
+      embed2.getBoundingClientRect();
+      resolve();
+    }, { once: true });
+  });
+
+  document.body.append(embed1, embed2);
+  t.add_cleanup(() => {
+    embed1.remove();
+    embed2.remove();
+  });
+
+  await Promise.all([embed1Errored, embed2Loaded]);
+  assert_equals(embed2ErrorCount, 0, "Stale error event should be cancelled on re-attach");
+}, "Re-attaching an image <embed> with a valid src while its error event is queued cancels the stale error event");
+</script>
