@@ -2656,12 +2656,12 @@ TEST_F(ActorServiceTest,
   service->SetTaskInterventionDelegate(task_id, delegate);
   service->SetNavigationConfirmationCallback(task_id, nav_callback);
 
-  base::test::TestFuture<bool> user_decision;
+  base::test::TestFuture<UserConfirmationDialogDecision> user_decision;
   raw_task->RequestUserConfirmationForNavigation(
       url::Origin::Create(GURL("https://www.airline.com")),
-      user_decision.GetCallback());
+      /*for_blocklisted_origin=*/true, user_decision.GetCallback());
   ASSERT_TRUE(user_decision.IsReady());
-  EXPECT_FALSE(user_decision.Get());
+  EXPECT_EQ(UserConfirmationDialogDecision::kDenied, user_decision.Get());
   EXPECT_FALSE(delegate.requestNavigationConfirmationCalled);
 
   base::test::TestFuture<bool> model_decision;

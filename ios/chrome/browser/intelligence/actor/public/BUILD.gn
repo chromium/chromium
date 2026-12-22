@@ -82,5 +82,6 @@ source_set("unit_tests") {
   deps = [
     ":host_suffix",
     "//testing/gtest",
+    "//url",
   ]
 }

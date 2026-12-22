@@ -267,11 +267,18 @@ class ActorTask : public web::WebStateObserver,
       const url::Origin& navigation_origin,
       NavigationConfirmationDecisionCallback callback);
 
-  // Prompts the user via `intervention_delegate_` to confirm navigating to
-  // `navigation_origin`. Transitions the task from `kActing` to
-  // `kWaitingOnUser` while waiting for the user's response.
+  // Requests user confirmation to navigate to `navigation_origin`. When the
+  // task is in `kActing`, `for_blocklisted_origin` is true,
+  // `kActorSkipPreapprovedSensitiveSiteConfirmation` is enabled, and
+  // `navigation_origin` matches `preapproved_sensitive_sites()`, invokes
+  // `callback` immediately with `kAutoApproved` without prompting or leaving
+  // `kActing`. Otherwise, prompts via the intervention delegate and transitions
+  // from `kActing` to `kWaitingOnUser` until the user responds
+  // (`kApprovedByUser` or `kDenied`), or fails closed immediately with
+  // `kDenied` if the task is not in `kActing` or has no intervention delegate.
   void RequestUserConfirmationForNavigation(
       const url::Origin& navigation_origin,
+      bool for_blocklisted_origin,
       UserConfirmationDialogDecisionCallback callback);
 
   // web::WebStateObserver overrides.

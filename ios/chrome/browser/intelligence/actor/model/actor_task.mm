@@ -216,7 +216,6 @@ void SendRegistrationSnapshot(
                               currentState:state
                                  webStates:web_states];
 }
-
 }  // namespace
 
 #pragma mark - ActorTask::WaitingOnUser
@@ -455,6 +454,7 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   scoped_web_state_observations_.RemoveAllObservations();
   SetInterventionDelegate(nil);
   navigation_confirmation_callback_.Reset();
+  preapproved_sensitive_sites_.clear();
   // `SetState` also clears cached observations and transitions the web states
   // to `kInactive` control state.
   SetState(TerminalStateForStopReason(stop_reason));
@@ -1353,11 +1353,31 @@ void ActorTask::ConfirmNavigationToOrigin(
 
 void ActorTask::RequestUserConfirmationForNavigation(
     const url::Origin& navigation_origin,
+    bool for_blocklisted_origin,
     UserConfirmationDialogDecisionCallback callback) {
-  if (state_ != ActorTaskState::kActing || !intervention_delegate_) {
-    std::move(callback).Run(false);
+  if (state_ != ActorTaskState::kActing) {
+    std::move(callback).Run(UserConfirmationDialogDecision::kDenied);
     return;
   }
+  // TODO(crbug.com/587946751): Move pre-approved sensitive-site handling into
+  // `EvaluateSensitiveUrl()` after crrev.com/c/9020425 lands so uncached
+  // redirects still flow through Origin Critic.
+  if (for_blocklisted_origin &&
+      std::ranges::any_of(preapproved_sensitive_sites_,
+                          [&](const HostSuffix& suffix) {
+                            return suffix.Matches(navigation_origin);
+                          }) &&
+      IsActorSkipPreapprovedSensitiveSiteConfirmationEnabled()) {
+    LogJournalEvent(*journal_, navigation_origin.GetURL(), task_id_,
+                    "ActorTask::AutoApprovePreapprovedSensitiveSite", {});
+    std::move(callback).Run(UserConfirmationDialogDecision::kAutoApproved);
+    return;
+  }
+  if (!intervention_delegate_) {
+    std::move(callback).Run(UserConfirmationDialogDecision::kDenied);
+    return;
+  }
+
   CHECK(!pending_navigation_confirmation_callback_);
 
   pending_navigation_confirmation_callback_ = std::move(callback);
@@ -1399,7 +1419,9 @@ void ActorTask::OnNavigationUserConfirmationResolved(
   const bool permission_granted = result.value_or(false);
 
   const ActorTaskState resumed_state = weak_self->ExitWaitingOnUser(wait_id);
-  std::move(decision_callback).Run(permission_granted);
+  std::move(decision_callback)
+      .Run(permission_granted ? UserConfirmationDialogDecision::kApprovedByUser
+                              : UserConfirmationDialogDecision::kDenied);
   if (!weak_self) {
     return;
   }
@@ -1418,7 +1440,7 @@ void ActorTask::CancelPendingNavigationConfirmation() {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(std::move(pending_navigation_confirmation_callback_),
-                     false));
+                     UserConfirmationDialogDecision::kDenied));
 }
 
 #pragma mark - ActorTaskBackgroundWorker::TaskStateDelegate

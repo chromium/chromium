@@ -857,6 +857,14 @@ bool ShouldPromptUserForActorNavigationToNewOrigins() {
          kActorOriginGatingPromptUserForNavigationToNewOrigins.Get();
 }
 
+BASE_FEATURE(kActorSkipPreapprovedSensitiveSiteConfirmation,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsActorSkipPreapprovedSensitiveSiteConfirmationEnabled() {
+  return base::FeatureList::IsEnabled(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+}
+
 BASE_FEATURE(kActorSustainedPageMode, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsActorSustainedPageModeEnabled() {

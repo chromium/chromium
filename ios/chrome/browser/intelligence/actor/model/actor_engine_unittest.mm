@@ -77,6 +77,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
 #import "url/origin.h"
@@ -85,6 +86,9 @@ namespace actor {
 namespace {
 
 constexpr char kSourceUrl[] = "https://safe.com";
+constexpr char kSensitiveOptGuideHost[] = "sensitive-opt-guide.com";
+constexpr char kSensitiveOptGuideLoginUrl[] =
+    "https://sensitive-opt-guide.com/login";
 
 // Returns the provenance attributed to tasks created by these tests.
 TaskSourceInfo TestSource() {
@@ -239,14 +243,15 @@ class ActorEngineTest : public PlatformTest {
   std::unique_ptr<ActorTask> CreateTask(
       ActorTaskId task_id,
       const std::string& title,
-      base::WeakPtr<EnterprisePolicyChecker> policy_checker) {
+      base::WeakPtr<EnterprisePolicyChecker> policy_checker,
+      std::vector<HostSuffix> preapproved_sensitive_sites = {}) {
     return std::make_unique<ActorTask>(
         task_id, title, TestSource(),
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
         std::move(policy_checker), base::DoNothing(), base::DoNothing(),
-        /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
+        std::move(preapproved_sensitive_sites));
   }
 
   void TearDown() override {
@@ -1040,10 +1045,10 @@ TEST_F(ActorEngineFailCurrentToolTest,
       [this]() { return !hooks_.execute_callback.is_null(); }));
 
   // Enter `kWaitingOnUser` via navigation confirmation request.
-  base::test::TestFuture<bool> confirm_future;
+  base::test::TestFuture<UserConfirmationDialogDecision> confirm_future;
   task_->RequestUserConfirmationForNavigation(
       url::Origin::Create(GURL("https://example.com")),
-      confirm_future.GetCallback());
+      /*for_blocklisted_origin=*/true, confirm_future.GetCallback());
   ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
 
   // Complete the tool while the task is still waiting on the user.
@@ -1055,7 +1060,8 @@ TEST_F(ActorEngineFailCurrentToolTest,
   // Once the user confirms, the deferred tool completion runs and finishes
   // `Act()`.
   [intervention_delegate runNavigationConfirmationCompletion:YES];
-  EXPECT_TRUE(confirm_future.Get());
+  EXPECT_EQ(UserConfirmationDialogDecision::kApprovedByUser,
+            confirm_future.Get());
   const std::vector<ActionResult>& results = act_future.Get().action_results;
   ASSERT_EQ(1u, results.size());
   EXPECT_TRUE(results[0].tool_result.IsOk());
@@ -1083,10 +1089,10 @@ TEST_F(ActorEngineFailCurrentToolTest,
       [this]() { return !hooks_.execute_callback.is_null(); }));
 
   // Enter `kWaitingOnUser` via the first navigation confirmation request.
-  base::test::TestFuture<bool> first_confirm_future;
+  base::test::TestFuture<UserConfirmationDialogDecision> first_confirm_future;
   task_->RequestUserConfirmationForNavigation(
       url::Origin::Create(GURL("https://example.com")),
-      first_confirm_future.GetCallback());
+      /*for_blocklisted_origin=*/true, first_confirm_future.GetCallback());
   ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
 
   // Complete the first tool while the task is waiting on the user.
@@ -1098,15 +1104,16 @@ TEST_F(ActorEngineFailCurrentToolTest,
   // Resolve the first confirmation, which transitions back to `kActing`,
   // delivers the decision, and posts `FlushDeferredFinishToolInvoke()`.
   [intervention_delegate runNavigationConfirmationCompletion:YES];
-  EXPECT_TRUE(first_confirm_future.Get());
+  EXPECT_EQ(UserConfirmationDialogDecision::kApprovedByUser,
+            first_confirm_future.Get());
   ASSERT_EQ(ActorTaskState::kActing, task_->GetState());
   ASSERT_TRUE(HasTaskDeferredFinishToolInvoke());
 
   // Re-enter `kWaitingOnUser` before `FlushDeferredFinishToolInvoke()` runs.
-  base::test::TestFuture<bool> second_confirm_future;
+  base::test::TestFuture<UserConfirmationDialogDecision> second_confirm_future;
   task_->RequestUserConfirmationForNavigation(
       url::Origin::Create(GURL("https://other.example")),
-      second_confirm_future.GetCallback());
+      /*for_blocklisted_origin=*/true, second_confirm_future.GetCallback());
   ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
 
   // Allow the queued `FlushDeferredFinishToolInvoke()` task to run; it must
@@ -1119,7 +1126,8 @@ TEST_F(ActorEngineFailCurrentToolTest,
   // Once the second confirmation resolves, the deferred completion runs and
   // starts the next action.
   [intervention_delegate runNavigationConfirmationCompletion:YES];
-  EXPECT_TRUE(second_confirm_future.Get());
+  EXPECT_EQ(UserConfirmationDialogDecision::kApprovedByUser,
+            second_confirm_future.Get());
 
   ASSERT_TRUE(base::test::RunUntil(
       [this]() { return !hooks_.validate_callback.is_null(); }));
@@ -3122,6 +3130,24 @@ class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
             }));
   }
 
+  // Recreates `task_` and `engine_` with `preapproved_sensitive_sites` and
+  // re-wires `checker_` and the loaded-hints callback.
+  void ResetTaskWithPreapprovedSensitiveSites(
+      std::vector<HostSuffix> preapproved_sensitive_sites) {
+    // Clear `checker_` before `engine_` is destroyed and unregisters it.
+    checker_ = nullptr;
+    engine_.reset();
+    task_ =
+        CreateTask(ActorTaskId(1), "Test Task", policy_checker_.GetWeakPtr(),
+                   std::move(preapproved_sensitive_sites));
+    engine_ = std::make_unique<ActorEngine>(&execution_updates_delegate_,
+                                            task_.get());
+    checker_ = engine_->GetOriginGatingChecker();
+    EXPECT_NE(checker_, nullptr);
+    SetIsHintsComponentLoadedCallbackForTesting(
+        base::BindRepeating([]() { return true; }));
+  }
+
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   raw_ptr<TestOptimizationGuideService> optimization_guide_service_ = nullptr;
 };
@@ -3182,6 +3208,237 @@ TEST_F(ActorEngineOptimizationGuideTest,
   EXPECT_TRUE(cached_decision.is_allowed);
   EXPECT_EQ(cached_decision.attribution,
             origin_gating::DecisionSource::kCacheWithUserConfirmation);
+}
+
+// Tests that when `kActorSkipPreapprovedSensitiveSiteConfirmation` is enabled
+// and the destination matches a task's pre-approved sensitive site, a
+// `GLIC_ACTION_PAGE_BLOCK` hit auto-approves without prompting the user and
+// bypasses `kCacheWithUserConfirmation`.
+TEST_F(
+    ActorEngineOptimizationGuideTest,
+    Act_PreapprovedOptimizationGuideSensitiveSite_AutoApprovesWithoutCaching) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+  ResetTaskWithPreapprovedSensitiveSites(
+      {*HostSuffix::Parse(kSensitiveOptGuideHost)});
+
+  const GURL sensitive_url("https://www.sensitive-opt-guide.com/login");
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL(kSourceUrl));
+  tab.navigation_manager->set_simulated_response_url(sensitive_url);
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url(sensitive_url.spec());
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_EQ(1, optimization_guide_service_->sensitive_query_count());
+  EXPECT_FALSE(intervention_delegate.requestNavigationConfirmationCalled);
+
+  // Verify the auto-approval bypassed `kCacheWithUserConfirmation`: querying
+  // the sensitive URL outside `kActing` still queries Optimization Guide and
+  // fails closed instead of returning a cached user confirmation.
+  origin_gating::OriginGatingChecker* task_checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(task_checker, nullptr);
+
+  const origin_gating::GatingDecision outside_acting_decision = ComputeDecision(
+      task_checker,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl), .destination = sensitive_url}));
+  EXPECT_FALSE(outside_acting_decision.is_allowed);
+  EXPECT_EQ(2, optimization_guide_service_->sensitive_query_count());
+}
+
+// Tests that auto-approving a subdomain-scoped pre-approved sensitive site
+// (`myaccount.google.com`) does not widen permission via site-scoped
+// `kCacheWithUserConfirmation` to sibling (`mail.google.com`) or parent
+// (`google.com`) origins, which must still prompt the user.
+TEST_F(
+    ActorEngineOptimizationGuideTest,
+    Act_PreapprovedSubdomainSensitiveSite_DoesNotWidenToSiblingOrParentOrigins) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+  ResetTaskWithPreapprovedSensitiveSites(
+      {*HostSuffix::Parse("myaccount.google.com")});
+
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL(kSourceUrl));
+
+  auto start_navigation =
+      [&](const GURL& destination,
+          base::test::TestFuture<PerformActionsResult>& future) {
+        optimization_guide_service_->set_sensitive_url(destination);
+        tab.navigation_manager->set_simulated_response_url(destination);
+
+        optimization_guide::proto::Action action;
+        action.mutable_navigate()->set_url(destination.spec());
+        action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+        std::vector<std::unique_ptr<ActorToolRequest>> actions;
+        actions.push_back(std::make_unique<ActorToolRequest>(action));
+        task_->Act(std::move(actions), "Navigating", future.GetCallback());
+      };
+
+  // Pre-approved subdomain auto-approves without prompting.
+  {
+    base::test::TestFuture<PerformActionsResult> future;
+    start_navigation(GURL("https://myaccount.google.com/security"), future);
+    const std::vector<ActionResult>& results = future.Get().action_results;
+    ASSERT_EQ(1u, results.size());
+    EXPECT_TRUE(results[0].tool_result.IsOk());
+    EXPECT_FALSE(intervention_delegate.requestNavigationConfirmationCalled);
+  }
+
+  // Sibling subdomain under the same eTLD+1 must still prompt.
+  {
+    base::test::TestFuture<PerformActionsResult> future;
+    start_navigation(GURL("https://mail.google.com/inbox"), future);
+    ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+      return intervention_delegate.hasPendingNavigationConfirmation;
+    }));
+    EXPECT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+    EXPECT_NSEQ(@"mail.google.com",
+                intervention_delegate.promptedNavigationDomain);
+
+    // Decline so `google.com` is not added to `kCacheWithUserConfirmation`
+    // before checking the parent origin below.
+    [intervention_delegate runNavigationConfirmationCompletion:NO];
+    const std::vector<ActionResult>& results = future.Get().action_results;
+    ASSERT_EQ(1u, results.size());
+    EXPECT_EQ(mojom::ActionResultCode::kTriggeredNavigationBlocked,
+              results[0].tool_result.code());
+  }
+
+  // Parent eTLD+1 origin must also still prompt.
+  {
+    base::test::TestFuture<PerformActionsResult> future;
+    start_navigation(GURL("https://google.com/account"), future);
+    ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+      return intervention_delegate.hasPendingNavigationConfirmation;
+    }));
+    EXPECT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+    EXPECT_NSEQ(@"google.com", intervention_delegate.promptedNavigationDomain);
+
+    [intervention_delegate runNavigationConfirmationCompletion:YES];
+    const std::vector<ActionResult>& results = future.Get().action_results;
+    ASSERT_EQ(1u, results.size());
+    EXPECT_TRUE(results[0].tool_result.IsOk());
+  }
+}
+
+// Tests that pre-approved sensitive sites are still blocked when Safe Browsing
+// is disabled.
+TEST_F(ActorEngineOptimizationGuideTest,
+       Act_PreapprovedSensitiveSite_StillBlockedWhenSafeBrowsingDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+  const GURL sensitive_url(kSensitiveOptGuideLoginUrl);
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  ResetTaskWithPreapprovedSensitiveSites(
+      {*HostSuffix::Parse(kSensitiveOptGuideHost)});
+  profile_->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+
+  ControlledTab tab = AddControlledTab(GURL(kSourceUrl));
+  tab.navigation_manager->set_simulated_response_url(sensitive_url);
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url(sensitive_url.spec());
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  EXPECT_EQ(0, optimization_guide_service_->sensitive_query_count());
+}
+
+// Tests that enterprise policy blocks override pre-approved sensitive sites.
+TEST_F(ActorEngineOptimizationGuideTest,
+       PreapprovedSensitiveSite_StillBlockedByEnterprisePolicy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+  const GURL sensitive_url(kSensitiveOptGuideLoginUrl);
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  FakeEnterprisePolicyChecker blocking_policy_checker;
+  blocking_policy_checker.SetDefaultUrlBlockReason(
+      EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
+  std::unique_ptr<ActorTask> policy_task = CreateTask(
+      ActorTaskId(2), "Policy Task", blocking_policy_checker.GetWeakPtr(),
+      {*HostSuffix::Parse(kSensitiveOptGuideHost)});
+  origin_gating::OriginGatingChecker* checker =
+      policy_task->engine().GetOriginGatingChecker();
+  ASSERT_NE(checker, nullptr);
+
+  const origin_gating::GatingDecision decision = ComputeDecision(
+      checker,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl), .destination = sensitive_url}));
+  EXPECT_FALSE(decision.is_allowed);
+  EXPECT_EQ(decision.attribution,
+            origin_gating::DecisionSource::kEnterprisePolicy);
+}
+
+// Tests that Actor Safety List blocks override pre-approved sensitive sites.
+TEST_F(ActorEngineOptimizationGuideTest,
+       PreapprovedSensitiveSite_StillBlockedBySafetyList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+  const GURL sensitive_url(kSensitiveOptGuideLoginUrl);
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
+                                  R"json({
+    "navigation_blocked": [
+      {"from": "https://safe.com", "to": "https://sensitive-opt-guide.com"}
+    ]
+  })json");
+  ResetTaskWithPreapprovedSensitiveSites(
+      {*HostSuffix::Parse(kSensitiveOptGuideHost)});
+
+  origin_gating::OriginGatingChecker* checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(checker, nullptr);
+
+  const origin_gating::GatingDecision decision = ComputeDecision(
+      checker,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl), .destination = sensitive_url}));
+  EXPECT_FALSE(decision.is_allowed);
+  EXPECT_EQ(decision.attribution, ActorCustomPredicate::kSafetyList);
 }
 
 // Test fixture for `EnqueueFollowupAction()` using `ControllableActorTool`.

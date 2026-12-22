@@ -288,6 +288,15 @@ bool IsActorOriginGatingForExplicitNavigationEnabled();
 // Returns true if origin gating is enabled for implicit navigations.
 bool IsActorOriginGatingForImplicitNavigationEnabled();
 
+// Feature flag controlling whether mid-task sensitive-site confirmation prompts
+// are auto-approved for domains the user already accepted on the Start Task
+// plan card.
+BASE_DECLARE_FEATURE(kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+// Returns true if pre-approved sensitive sites from the Start Task plan card
+// should skip mid-task confirmation prompts.
+bool IsActorSkipPreapprovedSensitiveSiteConfirmationEnabled();
+
 // Feature flag for suppressing disruptive UI and auto-rejecting
 // permission-gated web API requests while an actor task is actuating the tab,
 // controlled via per-category feature parameters.

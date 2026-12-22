@@ -9,6 +9,10 @@
 #import <string>
 #import <string_view>
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace actor {
 
 // A validated, canonicalized, lowercase ASCII, `www.`-stripped registrable host
@@ -20,6 +24,11 @@ class HostSuffix {
   // Parses and canonicalizes `raw_host`. Returns `std::nullopt` if `raw_host`
   // is not a valid registrable host suffix.
   static std::optional<HostSuffix> Parse(std::string_view raw_host);
+
+  // Returns true if `origin` is a non-opaque `https://` origin whose host
+  // matches `host_` (exact domain or dot-boundary subdomain, including
+  // `www.`-prefixed hosts).
+  bool Matches(const url::Origin& origin) const;
 
   const std::string& host() const { return host_; }
 

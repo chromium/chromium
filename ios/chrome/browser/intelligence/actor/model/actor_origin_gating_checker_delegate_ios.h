@@ -85,15 +85,18 @@ class ActorOriginGatingCheckerDelegateIOS
 
  private:
   // Requests explicit user confirmation for navigating to `destination_origin`
-  // and resolves `callback` once the user responds.
+  // and resolves `callback` once the user responds. `for_blocklisted_origin` is
+  // true when triggered by the sensitive-site blocklist rather than a general
+  // new-origin prompt.
   void RequestUserConfirmation(
       const url::Origin& destination_origin,
+      bool for_blocklisted_origin,
       base::OnceCallback<void(NoVerdictResult)> callback);
 
   // Handles the user's decision from the confirmation prompt.
   void OnUserConfirmationDecision(
       base::OnceCallback<void(NoVerdictResult)> callback,
-      bool permission_granted);
+      UserConfirmationDialogDecision decision);
 
   // Handles the result of querying the Origin Critic model for an out-of-turn
   // cross-origin navigation.

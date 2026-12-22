@@ -163,7 +163,8 @@ void ActorOriginGatingCheckerDelegateIOS::OnNoVerdict(
       url::Origin::Create(event.destination());
 
   if (requires_user_confirmation) {
-    RequestUserConfirmation(destination_origin, std::move(callback));
+    RequestUserConfirmation(destination_origin, /*for_blocklisted_origin=*/true,
+                            std::move(callback));
     return;
   }
 
@@ -185,7 +186,9 @@ void ActorOriginGatingCheckerDelegateIOS::OnNoVerdict(
   // Check preconditions before evaluating the feature parameter.
   if (user_confirmation_callback_ &&
       ShouldPromptUserForActorNavigationToNewOrigins()) {
-    RequestUserConfirmation(destination_origin, std::move(callback));
+    RequestUserConfirmation(destination_origin,
+                            /*for_blocklisted_origin=*/false,
+                            std::move(callback));
     return;
   }
 
@@ -206,6 +209,7 @@ void ActorOriginGatingCheckerDelegateIOS::OnNoVerdict(
 
 void ActorOriginGatingCheckerDelegateIOS::RequestUserConfirmation(
     const url::Origin& destination_origin,
+    bool for_blocklisted_origin,
     base::OnceCallback<void(NoVerdictResult)> callback) {
   if (!user_confirmation_callback_ || destination_origin.opaque()) {
     std::move(callback).Run(
@@ -214,7 +218,7 @@ void ActorOriginGatingCheckerDelegateIOS::RequestUserConfirmation(
   }
 
   user_confirmation_callback_.Run(
-      destination_origin,
+      destination_origin, for_blocklisted_origin,
       base::BindOnce(
           &ActorOriginGatingCheckerDelegateIOS::OnUserConfirmationDecision,
           weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
@@ -222,14 +226,30 @@ void ActorOriginGatingCheckerDelegateIOS::RequestUserConfirmation(
 
 void ActorOriginGatingCheckerDelegateIOS::OnUserConfirmationDecision(
     base::OnceCallback<void(NoVerdictResult)> callback,
-    bool permission_granted) {
-  // `did_prompt_user = true` causes `OriginGatingChecker::OnNoVerdictAnswer`
-  // to cache approved origins under
-  // `DecisionSource::kCacheWithUserConfirmation` (ignored when `is_allowed` is
-  // false).
-  std::move(callback).Run({.is_allowed = permission_granted,
-                           .did_prompt_user = true,
-                           .bypass_cache = false});
+    UserConfirmationDialogDecision decision) {
+  switch (decision) {
+    case UserConfirmationDialogDecision::kDenied:
+      std::move(callback).Run({.is_allowed = false,
+                               .did_prompt_user = true,
+                               .bypass_cache = false});
+      return;
+    case UserConfirmationDialogDecision::kApprovedByUser:
+      // `did_prompt_user = true` causes
+      // `OriginGatingChecker::OnNoVerdictAnswer` to cache approved origins
+      // under `DecisionSource::kCacheWithUserConfirmation`.
+      std::move(callback).Run(
+          {.is_allowed = true, .did_prompt_user = true, .bypass_cache = false});
+      return;
+    case UserConfirmationDialogDecision::kAutoApproved:
+      // Bypass `kCacheWithUserConfirmation`, which caches by eTLD+1 and would
+      // otherwise widen a subdomain-scoped `HostSuffix` to sibling origins.
+      // TODO(crbug.com/587946751): Move pre-approved sensitive-site handling
+      // into `EvaluateSensitiveUrl()` after crrev.com/c/9020425 lands so
+      // uncached redirects also flow through Origin Critic.
+      std::move(callback).Run(
+          {.is_allowed = true, .did_prompt_user = false, .bypass_cache = true});
+      return;
+  }
 }
 
 void ActorOriginGatingCheckerDelegateIOS::OnNavigationConfirmationDecision(

@@ -9,7 +9,9 @@
 #import "base/strings/string_util.h"
 #import "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #import "net/base/url_util.h"
+#import "url/origin.h"
 #import "url/url_canon.h"
+#import "url/url_constants.h"
 
 namespace actor {
 
@@ -55,5 +57,12 @@ std::optional<HostSuffix> HostSuffix::Parse(std::string_view raw_host) {
 
 HostSuffix::HostSuffix(std::string canonical_host)
     : host_(std::move(canonical_host)) {}
+
+bool HostSuffix::Matches(const url::Origin& origin) const {
+  // Restrict to HTTPS so plaintext or MITM-downgraded `http://` responses
+  // never bypass sensitive-site confirmation.
+  return !origin.opaque() && origin.scheme() == url::kHttpsScheme &&
+         origin.DomainIs(host_);
+}
 
 }  // namespace actor

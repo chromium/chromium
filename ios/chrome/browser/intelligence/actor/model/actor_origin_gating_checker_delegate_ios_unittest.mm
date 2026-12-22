@@ -620,7 +620,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
 // is true and sets `did_prompt_user = true` when approved.
 TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
        OnNoVerdict_ConfirmationRequired_PromptsUserAndAllowsWhenApproved) {
-  base::test::TestFuture<url::Origin, UserConfirmationDialogDecisionCallback>
+  base::test::TestFuture<url::Origin, bool,
+                         UserConfirmationDialogDecisionCallback>
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       null_policy_checker_.GetWeakPtr(),
@@ -628,7 +629,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
       user_prompt_future.GetRepeatingCallback<
-          const url::Origin&, UserConfirmationDialogDecisionCallback>());
+          const url::Origin&, bool, UserConfirmationDialogDecisionCallback>());
 
   base::test::TestFuture<NoVerdictResult> future;
   delegate.OnNoVerdict(
@@ -638,11 +639,14 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
           .destination = GURL(kCrossOriginUrl)}),
       /*requires_user_confirmation=*/true, future.GetCallback());
 
-  auto [prompted_origin, decision_callback] = user_prompt_future.Take();
+  auto [prompted_origin, for_blocklisted_origin, decision_callback] =
+      user_prompt_future.Take();
   EXPECT_EQ(prompted_origin, url::Origin::Create(GURL(kCrossOriginUrl)));
+  EXPECT_TRUE(for_blocklisted_origin);
   EXPECT_FALSE(future.IsReady());
 
-  std::move(decision_callback).Run(/*permission_granted=*/true);
+  std::move(decision_callback)
+      .Run(UserConfirmationDialogDecision::kApprovedByUser);
 
   const NoVerdictResult result = future.Get();
   EXPECT_TRUE(result.is_allowed);
@@ -654,7 +658,8 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
 // when the user declines the confirmation prompt.
 TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
        OnNoVerdict_ConfirmationRequired_PromptsUserAndBlocksWhenDeclined) {
-  base::test::TestFuture<url::Origin, UserConfirmationDialogDecisionCallback>
+  base::test::TestFuture<url::Origin, bool,
+                         UserConfirmationDialogDecisionCallback>
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       null_policy_checker_.GetWeakPtr(),
@@ -662,7 +667,7 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
       /*is_hints_component_loaded_callback=*/base::NullCallback(),
       /*confirm_navigation_callback=*/base::NullCallback(),
       user_prompt_future.GetRepeatingCallback<
-          const url::Origin&, UserConfirmationDialogDecisionCallback>());
+          const url::Origin&, bool, UserConfirmationDialogDecisionCallback>());
 
   base::test::TestFuture<NoVerdictResult> future;
   delegate.OnNoVerdict(
@@ -672,11 +677,13 @@ TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
           .destination = GURL(kCrossOriginUrl)}),
       /*requires_user_confirmation=*/true, future.GetCallback());
 
-  auto [prompted_origin, decision_callback] = user_prompt_future.Take();
+  auto [prompted_origin, for_blocklisted_origin, decision_callback] =
+      user_prompt_future.Take();
   EXPECT_EQ(prompted_origin, url::Origin::Create(GURL(kCrossOriginUrl)));
+  EXPECT_TRUE(for_blocklisted_origin);
   EXPECT_FALSE(future.IsReady());
 
-  std::move(decision_callback).Run(/*permission_granted=*/false);
+  std::move(decision_callback).Run(UserConfirmationDialogDecision::kDenied);
 
   const NoVerdictResult result = future.Get();
   EXPECT_FALSE(result.is_allowed);
@@ -695,7 +702,8 @@ TEST_F(
       kActorOriginGating,
       {{kActorOriginGatingPromptUserForNavigationToNewOriginsParam, "true"}});
 
-  base::test::TestFuture<url::Origin, UserConfirmationDialogDecisionCallback>
+  base::test::TestFuture<url::Origin, bool,
+                         UserConfirmationDialogDecisionCallback>
       user_prompt_future;
   ActorOriginGatingCheckerDelegateIOS delegate(
       null_policy_checker_.GetWeakPtr(),
@@ -705,7 +713,7 @@ TEST_F(
           [](const url::Origin& origin,
              NavigationConfirmationDecisionCallback callback) { FAIL(); }),
       user_prompt_future.GetRepeatingCallback<
-          const url::Origin&, UserConfirmationDialogDecisionCallback>());
+          const url::Origin&, bool, UserConfirmationDialogDecisionCallback>());
 
   base::test::TestFuture<NoVerdictResult> future;
   delegate.OnNoVerdict(
@@ -715,15 +723,57 @@ TEST_F(
           .destination = GURL(kCrossOriginUrl)}),
       /*requires_user_confirmation=*/false, future.GetCallback());
 
-  auto [prompted_origin, decision_callback] = user_prompt_future.Take();
+  auto [prompted_origin, for_blocklisted_origin, decision_callback] =
+      user_prompt_future.Take();
   EXPECT_EQ(prompted_origin, url::Origin::Create(GURL(kCrossOriginUrl)));
+  EXPECT_FALSE(for_blocklisted_origin);
 
-  std::move(decision_callback).Run(/*permission_granted=*/true);
+  std::move(decision_callback)
+      .Run(UserConfirmationDialogDecision::kApprovedByUser);
 
   const NoVerdictResult result = future.Get();
   EXPECT_TRUE(result.is_allowed);
   EXPECT_TRUE(result.did_prompt_user);
   EXPECT_FALSE(result.bypass_cache);
+}
+
+// Tests that `OnNoVerdict()` allows execution with `did_prompt_user = false`
+// and `bypass_cache = true` when a pre-approved sensitive site is
+// auto-approved, avoiding site-wide `kCacheWithUserConfirmation` caching.
+TEST_F(ActorOriginGatingCheckerDelegateIOSTest,
+       OnNoVerdict_ConfirmationRequired_AutoApprovedBypassesCache) {
+  base::test::TestFuture<url::Origin, bool,
+                         UserConfirmationDialogDecisionCallback>
+      user_prompt_future;
+  ActorOriginGatingCheckerDelegateIOS delegate(
+      null_policy_checker_.GetWeakPtr(),
+      /*optimization_guide_decider=*/nullptr,
+      /*is_hints_component_loaded_callback=*/base::NullCallback(),
+      /*confirm_navigation_callback=*/base::NullCallback(),
+      user_prompt_future.GetRepeatingCallback<
+          const url::Origin&, bool, UserConfirmationDialogDecisionCallback>());
+
+  base::test::TestFuture<NoVerdictResult> future;
+  delegate.OnNoVerdict(
+      /*context=*/nullptr,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSameOriginUrl1),
+          .destination = GURL(kCrossOriginUrl)}),
+      /*requires_user_confirmation=*/true, future.GetCallback());
+
+  auto [prompted_origin, for_blocklisted_origin, decision_callback] =
+      user_prompt_future.Take();
+  EXPECT_EQ(prompted_origin, url::Origin::Create(GURL(kCrossOriginUrl)));
+  EXPECT_TRUE(for_blocklisted_origin);
+  EXPECT_FALSE(future.IsReady());
+
+  std::move(decision_callback)
+      .Run(UserConfirmationDialogDecision::kAutoApproved);
+
+  const NoVerdictResult result = future.Get();
+  EXPECT_TRUE(result.is_allowed);
+  EXPECT_FALSE(result.did_prompt_user);
+  EXPECT_TRUE(result.bypass_cache);
 }
 
 }  // namespace

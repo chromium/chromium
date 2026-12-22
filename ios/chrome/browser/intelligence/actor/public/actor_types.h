@@ -269,15 +269,27 @@ using NavigationConfirmationCallback = base::RepeatingCallback<void(
     const url::Origin& navigation_origin,
     NavigationConfirmationDecisionCallback callback)>;
 
-// Callback invoked with the user's decision on whether allow navigating to
-// a sensitive or unconfirmed origin (`true` if the user confirmed).
+// Outcome of a navigation user confirmation request.
+enum class UserConfirmationDialogDecision {
+  // Navigation is denied (declined by the user, cancelled, or failed closed).
+  kDenied,
+  // Navigation was explicitly approved by the user via a confirmation prompt.
+  kApprovedByUser,
+  // Navigation was auto-approved for a task's pre-approved sensitive site
+  // without showing a prompt.
+  kAutoApproved,
+};
+
+// Callback invoked with the outcome of a navigation user confirmation request.
 using UserConfirmationDialogDecisionCallback =
-    base::OnceCallback<void(bool permission_granted)>;
+    base::OnceCallback<void(UserConfirmationDialogDecision decision)>;
 
 // Callback to prompt the user for confirmation before navigating to
-// `navigation_origin`.
+// `navigation_origin`. `for_blocklisted_origin` is true when triggered by the
+// sensitive-site blocklist rather than a general new-origin prompt.
 using UserConfirmationDialogCallback = base::RepeatingCallback<void(
     const url::Origin& navigation_origin,
+    bool for_blocklisted_origin,
     UserConfirmationDialogDecisionCallback callback)>;
 
 // Receives the outcome of `ActorService::CreateTask()`. `task_id` is the
