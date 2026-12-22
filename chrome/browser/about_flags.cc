@@ -1357,17 +1357,6 @@ const FeatureEntry::FeatureVariation
          nullptr}};
 
 const FeatureEntry::FeatureParam
-    kContextManagementEnableTabDeselectionParams[] = {
-        {"enable_tab_deselection", "true"},
-        {"enable_single_tab_menu_item", "false"}};
-
-const FeatureEntry::FeatureParam
-    kContextManagementKeepMenuOpenAndTabDeselectionParams[] = {
-        {"KeepMenuOpenOnTabSelectForRealboxComposebox", "true"},
-        {"enable_tab_deselection", "true"},
-        {"enable_single_tab_menu_item", "false"}};
-
-const FeatureEntry::FeatureParam
     kContextManagementEnableSingleTabMenuItemParams[] = {
         {"enable_single_tab_menu_item", "true"},
         {"enable_tab_deselection", "true"},
@@ -1382,16 +1371,8 @@ const FeatureEntry::FeatureParam
 const FeatureEntry::FeatureParam kContextManagementEnableTabChipsParams[] = {
     {"enable_tab_chips", "true"}};
 
-// Normal 'Enabled' option is just the flag enabled with param 'realbox closes
-// menu on tab select' enabled by default. 'Disabled' option disables the flag,
-// and thus the context menu and 'realbox closes menu on tab select'.
 const FeatureEntry::FeatureVariation
     kContextManagementInComposeboxVariations[] = {
-        {"Context Management in composebox (with tab deselection)",
-         kContextManagementEnableTabDeselectionParams, nullptr},
-        {"Context Management in composebox (keeps menu open, with tab "
-         "deselection)",
-         kContextManagementKeepMenuOpenAndTabDeselectionParams, nullptr},
         {"With single tab above tab flyout",
          kContextManagementEnableSingleTabMenuItemParams, nullptr},
         {"With single tab above tab flyout, without Tabs header",
