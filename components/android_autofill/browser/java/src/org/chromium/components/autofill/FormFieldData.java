@@ -224,18 +224,6 @@ public class FormFieldData {
         return mServerPredictions;
     }
 
-    public String getServerPredictionsString() {
-        String[] predictions = getServerPredictions();
-        return (predictions != null && predictions.length > 0)
-                ? String.join(",", predictions)
-                : getEmptyServerPredictionsString();
-    }
-
-    @VisibleForTesting
-    public static String getEmptyServerPredictionsString() {
-        return "NO_SERVER_DATA";
-    }
-
     public boolean hasPreviouslyAutofilled() {
         return mPreviouslyAutofilled;
     }
