@@ -1247,7 +1247,16 @@ TEST_F(TranslateBubbleViewTest, FocusReturnsToSearchFieldOnReset) {
   EXPECT_TRUE(search_field->HasFocus());
 }
 
-TEST_F(TranslateBubbleViewTest, SearchAndSelectLanguageWithImeComposition) {
+// TODO(crbug.com/598203038): Flaky under TSan due to ScopedFeatureList race.
+#if defined(THREAD_SANITIZER)
+#define MAYBE_SearchAndSelectLanguageWithImeComposition \
+  DISABLED_SearchAndSelectLanguageWithImeComposition
+#else
+#define MAYBE_SearchAndSelectLanguageWithImeComposition \
+  SearchAndSelectLanguageWithImeComposition
+#endif
+TEST_F(TranslateBubbleViewTest,
+       MAYBE_SearchAndSelectLanguageWithImeComposition) {
   base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   mock_model_->SetNumberOfTargetLanguages(21);
   CreateAndShowBubble();
