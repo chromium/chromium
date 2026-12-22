@@ -765,6 +765,10 @@ public final class ProductionSupportedFlagList {
                 "Whether blink::HeapVector promptly frees its backing store via"
                         + " Allocator::FreeVectorBacking()."),
         Flag.baseFeature(
+                "HighPriorityInternalMediaTaskType",
+                "Runs TaskType::kInternalMedia and TaskType::kInternalMediaRealTime at high"
+                        + " priority for visible non-ad frames."),
+        Flag.baseFeature(
                 "HistogramDenylist",
                 "Disables or overrides the denylist for UMA histogram uploads "
                         + "(e.g. Variations.FeatureAccess)."),
