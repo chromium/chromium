@@ -940,7 +940,6 @@ source_set("browser_view") {
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
     "//components/autofill/core/common:features",
-    "//components/collaboration/public",
     "//components/content_settings/core/common:features",
     "//components/enterprise/buildflags",
     "//components/feature_engagement/public",

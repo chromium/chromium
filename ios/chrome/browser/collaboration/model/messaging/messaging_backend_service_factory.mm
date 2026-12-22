@@ -7,7 +7,6 @@
 #import <memory>
 #import <utility>
 
-#import "components/collaboration/internal/messaging/configuration.h"
 #import "components/collaboration/internal/messaging/data_sharing_change_notifier_impl.h"
 #import "components/collaboration/internal/messaging/instant_message_processor_impl.h"
 #import "components/collaboration/internal/messaging/messaging_backend_service_impl.h"
@@ -78,12 +77,9 @@ MessagingBackendServiceFactory::BuildServiceInstanceFor(
   auto instant_message_processor =
       std::make_unique<InstantMessageProcessorImpl>();
 
-  // iOS does not need any specialized configuration.
-  MessagingBackendConfiguration configuration;
-
   auto messaging_backend_service =
       std::make_unique<MessagingBackendServiceImpl>(
-          configuration, std::move(tab_group_change_notifier),
+          std::move(tab_group_change_notifier),
           std::move(data_sharing_change_notifier),
           std::move(messaging_backend_store),
           std::move(instant_message_processor), tab_group_sync_service,

@@ -6,7 +6,6 @@
 
 #include <optional>
 
-#include "base/callback_list.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -22,7 +21,6 @@
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/performance_manager/public/background_tab_loading_policy.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
@@ -60,13 +58,11 @@
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
 #include "components/find_in_page/find_notification_details.h"
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
 #include "components/javascript_dialogs/app_modal_dialog_view.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/saved_tab_groups/internal/saved_tab_group_model.h"
@@ -4238,27 +4234,12 @@ class TabRestoreFocusModeTest : public TabRestoreTest {
  public:
   TabRestoreFocusModeTest() {
     scoped_feature_list.InitAndEnableFeature(features::kTabGroupsFocusing);
-    dependency_manager_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &TabRestoreFocusModeTest::RegisterFakeServices,
-                base::Unretained(this)));
   }
 
   TabRestoreFocusModeTest(const TabRestoreFocusModeTest&) = delete;
   TabRestoreFocusModeTest& operator=(const TabRestoreFocusModeTest&) = delete;
 
  protected:
-  void RegisterFakeServices(content::BrowserContext* context) {
-    collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
-        ->SetTestingFactory(
-            context, base::BindRepeating([](content::BrowserContext* context)
-                                             -> std::unique_ptr<KeyedService> {
-              return std::make_unique<
-                  collaboration::messaging::EmptyMessagingBackendService>();
-            }));
-  }
-
   tab_groups::TabGroupId CreateFocusedEphemeralGroup(
       TabStripModel* tab_strip_model,
       const std::vector<int>& indices) {
@@ -4295,7 +4276,6 @@ class TabRestoreFocusModeTest : public TabRestoreTest {
   }
 
   base::test::ScopedFeatureList scoped_feature_list;
-  base::CallbackListSubscription dependency_manager_subscription_;
 };
 
 IN_PROC_BROWSER_TEST_F(TabRestoreFocusModeTest, RestoreFocusedTabGroup) {

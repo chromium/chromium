@@ -9,16 +9,11 @@
 #include <string>
 #include <vector>
 
-#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/ui/webui/organizer_panel/tab_groups.mojom.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
-
-namespace content {
-class BrowserContext;
-}  // namespace content
 
 namespace tab_groups {
 class TabGroupSyncService;
@@ -78,11 +73,6 @@ class TabGroupsOrganizerPageHandlerTestBase : public InProcessBrowserTest {
   tab_groups::TabGroupSyncService* sync_service();
 
   void SetUpOnMainThread() override;
-
- private:
-  void RegisterFakeServices(content::BrowserContext* context);
-
-  base::CallbackListSubscription dependency_manager_subscription_;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_ORGANIZER_PANEL_TAB_GROUPS_ORGANIZER_PAGE_HANDLER_TEST_SUPPORT_H_

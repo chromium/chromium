@@ -16,7 +16,6 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -48,10 +47,8 @@
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/sessions/core/command_storage_backend.h"
 #include "components/sessions/core/command_storage_features.h"
 #include "components/sessions/core/command_storage_manager.h"
@@ -109,13 +106,7 @@ std::string TestParamNameGenerator(
 // tab restore operations).
 class EncryptedSessionStorageBrowserTestBase : public InProcessBrowserTest {
  public:
-  EncryptedSessionStorageBrowserTestBase() {
-    dependency_manager_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &EncryptedSessionStorageBrowserTestBase::RegisterFakeServices,
-                base::Unretained(this)));
-  }
+  EncryptedSessionStorageBrowserTestBase() = default;
 
  protected:
   void InitEncryptionFeature(const TestParams& params) {
@@ -212,19 +203,6 @@ class EncryptedSessionStorageBrowserTestBase : public InProcessBrowserTest {
     }
   }
 
- protected:
-  // Registers fake implementations of services before they are created. This
-  // prevents complex collaboration and messaging database/sync services from
-  // initializing, avoiding unnecessary dependencies during session tests.
-  void RegisterFakeServices(content::BrowserContext* context) {
-    collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
-        ->SetTestingFactory(
-            context, base::BindRepeating([](content::BrowserContext* context)
-                                             -> std::unique_ptr<KeyedService> {
-              return std::make_unique<
-                  collaboration::messaging::EmptyMessagingBackendService>();
-            }));
-  }
 #if BUILDFLAG(IS_CHROMEOS)
   void SetUpCommandLine(base::CommandLine* command_line) override {
     command_line->AppendSwitch(ash::switches::kCreateBrowserOnStartupForTests);
@@ -390,7 +368,6 @@ class EncryptedSessionStorageBrowserTestBase : public InProcessBrowserTest {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  base::CallbackListSubscription dependency_manager_subscription_;
 };
 
 // Tests Session Restore functionality for a particular stage of the command

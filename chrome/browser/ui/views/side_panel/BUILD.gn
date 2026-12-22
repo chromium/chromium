@@ -263,7 +263,6 @@ source_set("interactive_ui_tests") {
   ]
   deps = [
     ":side_panel",
-    "//chrome/browser/data_sharing",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui:browser_actions",

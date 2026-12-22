@@ -235,7 +235,7 @@ class MessagingBackendServiceImplTest : public testing::Test {
     unowned_messaging_backend_store_ = messaging_backend_store.get();
 
     service_ = std::make_unique<MessagingBackendServiceImpl>(
-        configuration, std::move(tab_group_change_notifier),
+        std::move(tab_group_change_notifier),
         std::move(data_sharing_change_notifier),
         std::move(messaging_backend_store),
         std::make_unique<InstantMessageProcessorImpl>(),
@@ -308,8 +308,6 @@ class MessagingBackendServiceImplTest : public testing::Test {
   signin::IdentityTestEnvironment identity_test_env_;
   AccountInfo account_info_;
 
-  // Use default configuration unless we specify something else.
-  MessagingBackendConfiguration configuration;
   std::unique_ptr<data_sharing::MockDataSharingService>
       mock_data_sharing_service_;
   std::unique_ptr<tab_groups::MockTabGroupSyncService>
@@ -2590,140 +2588,6 @@ TEST_F(MessagingBackendServiceImplTest, TestTabSelectionClearsChipByDefault) {
   // Selecting a tab outside a tab group should not do anything.
   tg_notifier_observer_->OnTabSelectionChanged(
       tab_groups::test::GenerateRandomTabID(), true);
-}
-
-TEST_F(MessagingBackendServiceImplTest,
-       TestTabSelectionClearsAfterUnselectBasedOnConfiguration) {
-  configuration.clear_chip_on_tab_selection = false;
-  CreateAndInitializeService();
-  AddPersistentMessageObserver();
-
-  data_sharing::GroupId collaboration_group_id =
-      data_sharing::GroupId("my group id");
-  PersistentMessage expected_message_chip;
-  expected_message_chip.collaboration_event = CollaborationEvent::UNDEFINED;
-  expected_message_chip.type = PersistentNotificationType::CHIP;
-  PersistentMessage expected_message_dot;
-  expected_message_dot.collaboration_event = CollaborationEvent::UNDEFINED;
-  expected_message_dot.type = PersistentNotificationType::DIRTY_TAB;
-
-  // Make sure there are still dirty tabs in the group.
-  collaboration_pb::Message db_message = CreateStoredMessage(
-      collaboration_group_id, collaboration_pb::EventType::TAB_UPDATED,
-      DirtyType::kDot, base::Time::Now());
-  AddMessage(db_message);
-
-  tab_groups::SavedTabGroup tab_group =
-      CreateSharedTabGroup(collaboration_group_id);
-  std::vector<tab_groups::SavedTabGroup> all_groups = {tab_group};
-  EXPECT_CALL(*mock_tab_group_sync_service_, GetAllGroups())
-      .WillRepeatedly(Return(all_groups));
-  EXPECT_CALL(*mock_tab_group_sync_service_, GetGroup(tab_group.saved_guid()))
-      .WillRepeatedly(Return(tab_group));
-  base::Uuid tab1_sync_id = tab_group.saved_tabs().at(0).saved_tab_guid();
-  tab_groups::SavedTabGroupTab* tab1 = tab_group.GetTab(tab1_sync_id);
-  base::Uuid tab2_sync_id = tab_group.saved_tabs().at(1).saved_tab_guid();
-  tab_groups::SavedTabGroupTab* tab2 = tab_group.GetTab(tab2_sync_id);
-
-  // Create dirty message for tab 1.
-  collaboration_pb::Message db_message1 = CreateStoredMessage(
-      collaboration_group_id, collaboration_pb::EventType::TAB_UPDATED,
-      DirtyType::kDotAndChip, base::Time::Now());
-  db_message1.mutable_tab_data()->set_sync_tab_id(
-      tab1_sync_id.AsLowercaseString());
-  db_message1.mutable_tab_data()->set_sync_tab_group_id(
-      tab_group.saved_guid().AsLowercaseString());
-  AddMessage(db_message1);
-
-  // Create dirty message for tab 2.
-  collaboration_pb::Message db_message2 = CreateStoredMessage(
-      collaboration_group_id, collaboration_pb::EventType::TAB_UPDATED,
-      DirtyType::kDotAndChip, base::Time::Now());
-  db_message2.mutable_tab_data()->set_sync_tab_id(
-      tab2_sync_id.AsLowercaseString());
-  db_message2.mutable_tab_data()->set_sync_tab_group_id(
-      tab_group.saved_guid().AsLowercaseString());
-  AddMessage(db_message2);
-
-  PersistentMessage last_persistent_message_chip;
-  PersistentMessage last_persistent_message_dot;
-
-  // Select tab 1, it should clear the dot for tab 1.
-  EXPECT_CALL(mock_persistent_message_observer_,
-              HidePersistentMessage(
-                  PersistentMessageTypeAndEventEq(expected_message_dot)))
-      .Times(1)
-      .WillOnce(SaveArg<0>(&last_persistent_message_dot));
-  EXPECT_TRUE(GetDirtyMessageForTab(collaboration_group_id, tab1_sync_id,
-                                    DirtyType::kDot)
-                  .has_value());
-  EXPECT_TRUE(GetDirtyMessageForTab(collaboration_group_id, tab1_sync_id,
-                                    DirtyType::kChip)
-                  .has_value());
-  tg_notifier_observer_->OnTabSelectionChanged(tab1->local_tab_id().value(),
-                                               true);
-  EXPECT_FALSE(GetDirtyMessageForTab(collaboration_group_id, tab1_sync_id,
-                                     DirtyType::kDot)
-                   .has_value());
-  EXPECT_TRUE(GetDirtyMessageForTab(collaboration_group_id, tab1_sync_id,
-                                    DirtyType::kChip)
-                  .has_value());
-  EXPECT_EQ(tab1_sync_id,
-            last_persistent_message_dot.attribution.tab_metadata->sync_tab_id);
-
-  // Select tab 2 and unselect tab 1, it should clear the chip for tab 1 and the
-  // dot for tab 2.
-  EXPECT_CALL(mock_persistent_message_observer_,
-              HidePersistentMessage(
-                  PersistentMessageTypeAndEventEq(expected_message_chip)))
-      .Times(1)
-      .WillOnce(SaveArg<0>(&last_persistent_message_chip));
-  EXPECT_CALL(mock_persistent_message_observer_,
-              HidePersistentMessage(
-                  PersistentMessageTypeAndEventEq(expected_message_dot)))
-      .Times(1)
-      .WillOnce(SaveArg<0>(&last_persistent_message_dot));
-  EXPECT_TRUE(GetDirtyMessageForTab(collaboration_group_id, tab2_sync_id,
-                                    DirtyType::kDot)
-                  .has_value());
-  EXPECT_TRUE(GetDirtyMessageForTab(collaboration_group_id, tab2_sync_id,
-                                    DirtyType::kChip)
-                  .has_value());
-
-  tg_notifier_observer_->OnTabSelectionChanged(tab1->local_tab_id().value(),
-                                               false);
-  tg_notifier_observer_->OnTabSelectionChanged(tab2->local_tab_id().value(),
-                                               true);
-  EXPECT_FALSE(GetDirtyMessageForTab(collaboration_group_id, tab1_sync_id,
-                                     DirtyType::kChip)
-                   .has_value());
-  EXPECT_FALSE(GetDirtyMessageForTab(collaboration_group_id, tab2_sync_id,
-                                     DirtyType::kDot)
-                   .has_value());
-  EXPECT_TRUE(GetDirtyMessageForTab(collaboration_group_id, tab2_sync_id,
-                                    DirtyType::kChip)
-                  .has_value());
-
-  EXPECT_EQ(tab1_sync_id,
-            last_persistent_message_chip.attribution.tab_metadata->sync_tab_id);
-  EXPECT_EQ(tab2_sync_id,
-            last_persistent_message_dot.attribution.tab_metadata->sync_tab_id);
-
-  // Selecting a tab outside a tab group should clear the chip for tab 2.
-  EXPECT_CALL(mock_persistent_message_observer_,
-              HidePersistentMessage(
-                  PersistentMessageTypeAndEventEq(expected_message_chip)))
-      .Times(1)
-      .WillOnce(SaveArg<0>(&last_persistent_message_chip));
-  tg_notifier_observer_->OnTabSelectionChanged(tab2->local_tab_id().value(),
-                                               false);
-  tg_notifier_observer_->OnTabSelectionChanged(
-      tab_groups::test::GenerateRandomTabID(), true);
-  EXPECT_FALSE(GetDirtyMessageForTab(collaboration_group_id, tab2_sync_id,
-                                     DirtyType::kChip)
-                   .has_value());
-  EXPECT_EQ(tab2_sync_id,
-            last_persistent_message_chip.attribution.tab_metadata->sync_tab_id);
 }
 
 TEST_F(MessagingBackendServiceImplTest,

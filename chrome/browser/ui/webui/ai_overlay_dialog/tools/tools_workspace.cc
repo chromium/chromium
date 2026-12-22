@@ -1247,18 +1247,10 @@ base::DictValue AiOverlayTools::BuildWorkspaceSnapshot() {
                 group_dict.Set("is_collapsed", false);
               }
 
-              // Check if saved/shared in sync service
+              // Check if saved in sync service.
               if (sync_service) {
-                std::optional<tab_groups::SavedTabGroup> saved_group =
-                    sync_service->GetGroup(group_id);
-                if (saved_group) {
-                  group_dict.Set("is_saved", true);
-                  group_dict.Set("is_shared",
-                                 saved_group->collaboration_id().has_value());
-                } else {
-                  group_dict.Set("is_saved", false);
-                  group_dict.Set("is_shared", false);
-                }
+                group_dict.Set("is_saved",
+                               sync_service->GetGroup(group_id).has_value());
               }
 
               groups_in_window.Append(std::move(group_dict));
@@ -1398,7 +1390,6 @@ base::DictValue AiOverlayTools::BuildWorkspaceSnapshot() {
                      saved_group.saved_guid().AsLowercaseString());
       saved_dict.Set("title", base::UTF16ToUTF8(saved_group.title()));
       saved_dict.Set("color", TabGroupColorToString(saved_group.color()));
-      saved_dict.Set("is_shared", saved_group.collaboration_id().has_value());
       saved_dict.Set("is_open", false);
 
       base::ListValue saved_tabs_list;

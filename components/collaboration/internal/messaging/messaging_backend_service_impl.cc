@@ -518,7 +518,6 @@ bool HasSeenTabUpdate(const tab_groups::SavedTabGroupTab& tab) {
 // This structured sequence guarantees that events are handled correctly and
 // that dependencies are met before any actions are taken.
 MessagingBackendServiceImpl::MessagingBackendServiceImpl(
-    const MessagingBackendConfiguration& configuration,
     std::unique_ptr<TabGroupChangeNotifier> tab_group_change_notifier,
     std::unique_ptr<DataSharingChangeNotifier> data_sharing_change_notifier,
     std::unique_ptr<MessagingBackendStore> messaging_backend_store,
@@ -526,8 +525,7 @@ MessagingBackendServiceImpl::MessagingBackendServiceImpl(
     tab_groups::TabGroupSyncService* tab_group_sync_service,
     data_sharing::DataSharingService* data_sharing_service,
     signin::IdentityManager* identity_manager)
-    : configuration_(configuration),
-      tab_group_change_notifier_(std::move(tab_group_change_notifier)),
+    : tab_group_change_notifier_(std::move(tab_group_change_notifier)),
       data_sharing_change_notifier_(std::move(data_sharing_change_notifier)),
       store_(std::move(messaging_backend_store)),
       instant_message_processor_(std::move(instant_message_processor)),
@@ -1093,6 +1091,10 @@ void MessagingBackendServiceImpl::OnTabUpdated(
 void MessagingBackendServiceImpl::OnTabSelectionChanged(
     const tab_groups::LocalTabID& tab_id,
     bool is_selected) {
+  if (!is_selected) {
+    return;
+  }
+
   std::optional<tab_groups::SavedTabGroupTab> tab;
   std::optional<data_sharing::GroupId> collaboration_group_id;
   for (const auto& group : tab_group_sync_service_->GetAllGroups()) {
@@ -1108,47 +1110,16 @@ void MessagingBackendServiceImpl::OnTabSelectionChanged(
     return;
   }
 
-  if (!is_selected && !configuration_.clear_chip_on_tab_selection) {
-    CHECK(collaboration_group_id);
-    // When we do not clear the chip on selection, we instead clear the chip
-    // when a user selects a different tab after having selected one.
-    store_->ClearDirtyMessageForTab(*collaboration_group_id,
-                                    tab->saved_tab_guid(), DirtyType::kChip);
-
-    // Specialized handling of creating a PersistentMessage, since we do not
-    // have a stored collaboration_pb::Message available.
-    PersistentMessage persistent_message =
-        CreatePersistentMessageFromTabGroupAndTab(
-            *collaboration_group_id, *tab, CollaborationEvent::UNDEFINED);
-
-    NotifyHidePersistentMessagesForTypes(persistent_message,
-                                         {PersistentNotificationType::CHIP});
-  }
-
-  if (!is_selected) {
-    return;
-  }
-
-  if (configuration_.clear_chip_on_tab_selection) {
-    store_->ClearDirtyMessageForTab(
-        *collaboration_group_id, tab->saved_tab_guid(), DirtyType::kDotAndChip);
-  } else {
-    store_->ClearDirtyMessageForTab(*collaboration_group_id,
-                                    tab->saved_tab_guid(), DirtyType::kDot);
-  }
+  store_->ClearDirtyMessageForTab(
+      *collaboration_group_id, tab->saved_tab_guid(), DirtyType::kDotAndChip);
 
   PersistentMessage persistent_message =
       CreatePersistentMessageFromTabGroupAndTab(*collaboration_group_id, *tab,
                                                 CollaborationEvent::UNDEFINED);
 
-  if (configuration_.clear_chip_on_tab_selection) {
-    NotifyHidePersistentMessagesForTypes(
-        persistent_message, {PersistentNotificationType::CHIP,
-                             PersistentNotificationType::DIRTY_TAB});
-  } else {
-    NotifyHidePersistentMessagesForTypes(
-        persistent_message, {PersistentNotificationType::DIRTY_TAB});
-  }
+  NotifyHidePersistentMessagesForTypes(persistent_message,
+                                       {PersistentNotificationType::CHIP,
+                                        PersistentNotificationType::DIRTY_TAB});
 
   DisplayOrHideTabGroupDirtyDotForTabGroup(*collaboration_group_id,
                                            tab->saved_group_guid());

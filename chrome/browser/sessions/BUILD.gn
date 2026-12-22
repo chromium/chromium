@@ -318,7 +318,6 @@ if (!is_android) {
       ":sessions",
       ":test_support",
       "//base",
-      "//chrome/browser/collaboration/messaging",
       "//chrome/browser/page_content_annotations:extraction_service",
       "//chrome/browser/prefs:util",
       "//chrome/browser/tab_group_sync:factories",

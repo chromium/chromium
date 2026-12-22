@@ -8,13 +8,11 @@
 
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
-#include "build/build_config.h"
 #include "chrome/browser/data_sharing/data_sharing_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_group_sync/feature_utils.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
-#include "components/collaboration/internal/messaging/configuration.h"
 #include "components/collaboration/internal/messaging/data_sharing_change_notifier_impl.h"
 #include "components/collaboration/internal/messaging/instant_message_processor_impl.h"
 #include "components/collaboration/internal/messaging/messaging_backend_service_impl.h"
@@ -97,15 +95,8 @@ MessagingBackendServiceFactory::BuildServiceInstanceForBrowserContext(
   auto instant_message_processor =
       std::make_unique<InstantMessageProcessorImpl>();
 
-  // This configuration object allows us to control platform specific behavior.
-  MessagingBackendConfiguration configuration;
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
-  configuration.clear_chip_on_tab_selection = false;
-#endif
-
   auto service = std::make_unique<MessagingBackendServiceImpl>(
-      configuration, std::move(tab_group_change_notifier),
+      std::move(tab_group_change_notifier),
       std::move(data_sharing_change_notifier),
       std::move(messaging_backend_store), std::move(instant_message_processor),
       tab_group_sync_service, data_sharing_service, identity_manager);

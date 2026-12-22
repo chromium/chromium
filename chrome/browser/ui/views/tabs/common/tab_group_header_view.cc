@@ -303,7 +303,7 @@ gfx::Size TabGroupHeaderView::CalculatePreferredSize(
   }
 
   // The horizontal layout's preferred size is dynamic based on the label and
-  // leading icon (agent icon or sync/share icon).
+  // leading icon (agent icon or sync icon).
   int sync_icon_width_with_margin = 0;
   if (sync_icon_ && sync_icon_->GetVisible()) {
     const auto* margins = sync_icon_->GetProperty(views::kMarginsKey);

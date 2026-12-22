@@ -242,8 +242,6 @@ class Tab : public gfx::AnimationDelegate,
   FRIEND_TEST_ALL_PREFIXES(TabHoverCardInteractiveUiTest,
                            HoverCardVisibleOnTabCloseButtonFocusAfterTabFocus);
   FRIEND_TEST_ALL_PREFIXES(TabContentsTest, AccessibleNameChanged);
-  FRIEND_TEST_ALL_PREFIXES(TabContentsTest,
-                           AccessibleNameChangesWithCollaborationMessages);
 
   // Invoked from Layout to adjust the position of the favicon or alert
   // indicator for pinned tabs. The visual_width parameter is how wide the

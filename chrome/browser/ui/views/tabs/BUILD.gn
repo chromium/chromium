@@ -602,7 +602,6 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//chrome/test/base:testing_profile",
     "//chrome/test/views",
-    "//components/collaboration/public",
     "//components/split_tabs",
     "//components/tab_groups",
     "//components/tabs:enum",

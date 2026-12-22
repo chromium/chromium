@@ -229,11 +229,6 @@ std::string_view CollaborationServiceShareOrManageEntryPointToString(
       return "iOSTabGroupViewManage";
     case CollaborationServiceShareOrManageEntryPoint::kiOSMessage:
       return "iOSMessage";
-    case CollaborationServiceShareOrManageEntryPoint::
-        kDesktopGroupEditorShareOrManageButton:
-      return "DesktopGroupEditorShareOrManageButton";
-    case CollaborationServiceShareOrManageEntryPoint::kDesktopNotification:
-      return "DesktopNotification";
   }
 }
 

@@ -26,7 +26,6 @@
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
@@ -73,7 +72,6 @@
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
@@ -1776,19 +1774,6 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
 
 class OrganizerPanelTabGroupsUiTest : public OrganizerPanelUiTest {
  public:
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    OrganizerPanelUiTest::SetUpBrowserContextKeyedServices(context);
-    collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
-        ->SetTestingFactory(
-            context,
-            base::BindRepeating(
-                [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
-                  return std::make_unique<
-                      collaboration::messaging::EmptyMessagingBackendService>();
-                }));
-  }
-
   void SetUpOnMainThread() override {
     OrganizerPanelUiTest::SetUpOnMainThread();
     ASSERT_TRUE(

@@ -48,7 +48,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/buildflags.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
@@ -118,7 +117,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
@@ -303,13 +301,7 @@ BrowserWindowInterface* FindBrowserWithType(BrowserWindowInterface::Type type) {
 
 class SessionRestoreTest : public InProcessBrowserTest {
  public:
-  SessionRestoreTest() {
-    dependency_manager_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(
-                base::BindRepeating(&SessionRestoreTest::RegisterFakeServices,
-                                    base::Unretained(this)));
-  }
+  SessionRestoreTest() = default;
   ~SessionRestoreTest() override = default;
 
  protected:
@@ -319,16 +311,6 @@ class SessionRestoreTest : public InProcessBrowserTest {
     command_line->AppendSwitch(ash::switches::kCreateBrowserOnStartupForTests);
   }
 #endif
-
-  void RegisterFakeServices(content::BrowserContext* context) {
-    collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
-        ->SetTestingFactory(
-            context, base::BindRepeating([](content::BrowserContext* context)
-                                             -> std::unique_ptr<KeyedService> {
-              return std::make_unique<
-                  collaboration::messaging::EmptyMessagingBackendService>();
-            }));
-  }
 
   void SetUpOnMainThread() override {
 #if BUILDFLAG(IS_CHROMEOS)
@@ -512,8 +494,6 @@ class SessionRestoreTest : public InProcessBrowserTest {
 #if !BUILDFLAG(GOOGLE_CHROME_BRANDING)
   base::test::ScopedFeatureList scoped_feature_list_;
 #endif  // !BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
-  base::CallbackListSubscription dependency_manager_subscription_;
 
   // Used by QuitBrowserAndRestore() to simulate memory pressure. Outlives the
   // restore so that the pressure isn't lifted while tabs are still loading.

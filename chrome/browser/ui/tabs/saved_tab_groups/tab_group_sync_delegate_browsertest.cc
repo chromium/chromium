@@ -14,7 +14,6 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/data_type_store_service_factory.h"
@@ -40,8 +39,6 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
-#include "components/collaboration/public/messaging/messaging_backend_service.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_service.h"
@@ -82,23 +79,7 @@ using testing::NotNull;
 class TabGroupSyncDelegateBrowserTest : public InProcessBrowserTest,
                                         public TabGroupSyncService::Observer {
  public:
-  TabGroupSyncDelegateBrowserTest() {
-    dependency_manager_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &TabGroupSyncDelegateBrowserTest::RegisterFakeServices,
-                base::Unretained(this)));
-  }
-
-  void RegisterFakeServices(content::BrowserContext* context) {
-    collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
-        ->SetTestingFactory(
-            context, base::BindRepeating([](content::BrowserContext* context)
-                                             -> std::unique_ptr<KeyedService> {
-              return std::make_unique<
-                  collaboration::messaging::EmptyMessagingBackendService>();
-            }));
-  }
+  TabGroupSyncDelegateBrowserTest() = default;
 
   void OnWillBeDestroyed() override {
     if (service_) {
@@ -225,7 +206,6 @@ class TabGroupSyncDelegateBrowserTest : public InProcessBrowserTest,
   raw_ptr<TabGroupSyncService> service_;
   base::OnceClosure quit_;
   bool callback_received_ = false;
-  base::CallbackListSubscription dependency_manager_subscription_;
 };
 
 class TabGroupSyncDelegateSessionRestoreBrowserTest

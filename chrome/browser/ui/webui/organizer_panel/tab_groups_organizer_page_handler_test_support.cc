@@ -4,17 +4,12 @@
 
 #include "chrome/browser/ui/webui/organizer_panel/tab_groups_organizer_page_handler_test_support.h"
 
-#include <memory>
 #include <utility>
 
-#include "base/functional/bind.h"
 #include "base/run_loop.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -97,27 +92,11 @@ void FakeTabGroupsOrganizerPage::FlushForTesting() {
   receiver_.FlushForTesting();
 }
 
-TabGroupsOrganizerPageHandlerTestBase::TabGroupsOrganizerPageHandlerTestBase() {
-  dependency_manager_subscription_ =
-      BrowserContextDependencyManager::GetInstance()
-          ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-              &TabGroupsOrganizerPageHandlerTestBase::RegisterFakeServices,
-              base::Unretained(this)));
-}
+TabGroupsOrganizerPageHandlerTestBase::TabGroupsOrganizerPageHandlerTestBase() =
+    default;
 
 TabGroupsOrganizerPageHandlerTestBase::
     ~TabGroupsOrganizerPageHandlerTestBase() = default;
-
-void TabGroupsOrganizerPageHandlerTestBase::RegisterFakeServices(
-    content::BrowserContext* context) {
-  collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
-      ->SetTestingFactory(
-          context, base::BindRepeating([](content::BrowserContext* context)
-                                           -> std::unique_ptr<KeyedService> {
-            return std::make_unique<
-                collaboration::messaging::EmptyMessagingBackendService>();
-          }));
-}
 
 tab_groups::TabGroupSyncService*
 TabGroupsOrganizerPageHandlerTestBase::sync_service() {

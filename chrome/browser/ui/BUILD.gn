@@ -1676,7 +1676,6 @@ if (!is_android) {
       "//components/bookmarks/browser",
       "//components/commerce/core:commerce_constants",
       "//components/content_settings/core/common",
-      "//components/data_sharing/public",
       "//components/password_manager/core/common",
       "//components/privacy_sandbox:features",
       "//components/safe_browsing/core/common",

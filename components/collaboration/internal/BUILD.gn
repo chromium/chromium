@@ -82,8 +82,6 @@ source_set("collaboration_finder") {
 
 static_library("messaging_internal") {
   sources = [
-    "messaging/configuration.cc",
-    "messaging/configuration.h",
     "messaging/data_sharing_change_notifier.cc",
     "messaging/data_sharing_change_notifier.h",
     "messaging/data_sharing_change_notifier_impl.cc",
