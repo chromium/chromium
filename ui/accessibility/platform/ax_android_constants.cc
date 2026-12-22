@@ -14,6 +14,7 @@ const char kAXBannerClassname[] = "android.accessibility.role.Banner";
 const char kAXButtonClassname[] = "android.widget.Button";
 const char kAXCheckBoxClassname[] = "android.widget.CheckBox";
 const char kAXCheckedTextViewClassname[] = "android.widget.CheckedTextView";
+const char kAXCommentClassname[] = "android.accessibility.role.Comment";
 const char kAXComplementaryClassname[] =
     "android.accessibility.role.Complementary";
 const char kAXCompoundButtonClassname[] = "android.widget.CompoundButton";
@@ -49,6 +50,7 @@ const char kAXSectionHeaderClassname[] =
     "android.accessibility.role.SectionHeader";
 const char kAXSeekBarClassname[] = "android.widget.SeekBar";
 const char kAXSpinnerClassname[] = "android.widget.Spinner";
+const char kAXSuggestionClassname[] = "android.accessibility.role.Suggestion";
 const char kAXSwitchClassname[] = "android.widget.Switch";
 const char kAXTabWidgetClassname[] = "android.widget.TabWidget";
 const char kAXTermClassname[] = "android.accessibility.role.Term";

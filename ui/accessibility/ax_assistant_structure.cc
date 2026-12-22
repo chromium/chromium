@@ -469,6 +469,11 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXBannerClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kComment:
+      return features::
+                     IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()
+                 ? kAXCommentClassname
+                 : kAXViewClassname;
     case ax::mojom::Role::kComplementary:
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXComplementaryClassname
@@ -521,6 +526,11 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::
                      IsAccessibilityMapToNewDocumentStructureClassNamesEnabled()
                  ? kAXNoteClassname
+                 : kAXViewClassname;
+    case ax::mojom::Role::kSuggestion:
+      return features::
+                     IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()
+                 ? kAXSuggestionClassname
                  : kAXViewClassname;
     case ax::mojom::Role::kTerm:
       return features::

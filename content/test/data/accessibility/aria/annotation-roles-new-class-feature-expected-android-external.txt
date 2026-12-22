@@ -1,0 +1,7 @@
+WebView focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="rootWebArea"]
+++Comment supplementalDescription:"comment" actions:[AX_FOCUS] bundle:[chromeRole="comment"]
+++Suggestion supplementalDescription:"suggestion" actions:[AX_FOCUS] bundle:[chromeRole="suggestion"]
+++View actions:[AX_FOCUS] bundle:[chromeRole="paragraph"]
+++++TextView text:"This is " actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="staticText"]
+++++Mark text:"highlighted" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="mark"]
+++++TextView text:"." actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="staticText"]

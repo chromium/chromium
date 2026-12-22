@@ -9210,6 +9210,16 @@ bool AXObject::SupportsNameFromContents(bool recursive,
     return !GetElement()->HasOneTextChild();
   }
 
+  if (RoleValue() == ax::mojom::blink::Role::kComment) {
+    // TODO(https://crbug.com/599486986): The spec says name from: contents.
+#if BUILDFLAG(IS_ANDROID)
+    if (::features::
+            IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()) {
+      return true;
+    }
+#endif
+  }
+
   // Check if the ARIA role supports name from contents according to the spec.
   if (RoleSupportsNameFromContents(RoleValue())) {
     return true;

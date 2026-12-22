@@ -841,6 +841,8 @@ data/accessibility/aria/annotation-roles-expected-blink.txt
 data/accessibility/aria/annotation-roles-expected-mac.txt
 data/accessibility/aria/annotation-roles-expected-uia-win.txt
 data/accessibility/aria/annotation-roles-expected-win.txt
+data/accessibility/aria/annotation-roles-new-class-feature-expected-android-external.txt
+data/accessibility/aria/annotation-roles-new-class-feature-expected-android.txt
 data/accessibility/aria/annotation-roles.html
 data/accessibility/aria/apg-patterns-thirdparty/accordion-expected-android-external.txt
 data/accessibility/aria/apg-patterns-thirdparty/accordion-expected-android.txt

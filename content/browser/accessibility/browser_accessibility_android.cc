@@ -1814,9 +1814,11 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
       // Default is no special role description.
       return GetLocalizedString(IDS_AX_MEDIA_VIDEO_ELEMENT);
 
+    case ax::mojom::Role::kComment:
     case ax::mojom::Role::kContentDeletion:
     case ax::mojom::Role::kContentInsertion:
     case ax::mojom::Role::kMark:
+    case ax::mojom::Role::kSuggestion:
       return features::
                      IsAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsEnabled()
                  ? std::u16string()

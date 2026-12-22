@@ -1,0 +1,7 @@
+android.webkit.WebView focusable focused
+++android.accessibility.role.Comment role_description='comment' interesting name='comment' item_index=0 row_index=0
+++android.accessibility.role.Suggestion role_description='suggestion' interesting name='suggestion'
+++android.view.View
+++++android.widget.TextView interesting name='This is '
+++++android.accessibility.role.Mark role_description='highlight' interesting name='highlighted'
+++++android.widget.TextView interesting name='.'

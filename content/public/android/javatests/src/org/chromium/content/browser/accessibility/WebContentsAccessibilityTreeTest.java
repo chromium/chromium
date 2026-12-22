@@ -309,8 +309,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
     public void test_annotationRoles() {
         performAriaTest("annotation-roles.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
+    public void test_annotationRoles_newClass() {
+        performAriaTest("annotation-roles.html", "annotation-roles-new-class-feature");
     }
 
     @Test
