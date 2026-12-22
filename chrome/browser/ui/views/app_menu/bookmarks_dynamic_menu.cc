@@ -52,8 +52,12 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
 #include "ui/compositor/layer_tree_owner.h"
+#include "ui/gfx/favicon_size.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -262,6 +266,11 @@ const GURL* BookmarksDynamicMenu::GetBookmarkUrl(
   const bookmarks::BookmarkNode* node =
       folder_or_url ? folder_or_url->GetIfBookmarkURL() : nullptr;
   return node ? &node->url() : nullptr;
+}
+
+void BookmarksDynamicMenu::OnMenuClosed() {
+  bookmark_service_observation_.Reset();
+  dynamic_section_.reset();
 }
 
 void BookmarksDynamicMenu::BuildBookmarksActions(
@@ -766,15 +775,35 @@ actions::ActionItem* BookmarksDynamicMenu::AddBookmarkNodeAction(
                              : node->GetTitle();
   builder.SetText(ui::EscapeMenuLabelAmpersands(title));
 
-  const gfx::Image& image = service->bookmark_model()->GetFavicon(node);
-  builder.SetImage(!image.IsEmpty() ? ui::ImageModel::FromImage(image)
-                                    : favicon::GetDefaultFaviconModel());
+  int64_t node_id = node->id();
+  if (node->is_favicon_loaded()) {
+    const gfx::Image& image = service->bookmark_model()->GetFavicon(node);
+    builder.SetImage(!image.IsEmpty() ? ui::ImageModel::FromImage(image)
+                                      : favicon::GetDefaultFaviconModel());
+  } else {
+    builder.SetImage(ui::ImageModel::FromImageGenerator(
+        base::BindRepeating(
+            [](base::WeakPtr<bookmarks::BookmarkModel> model, int64_t node_id,
+               const ui::ColorProvider* color_provider) {
+              const bookmarks::BookmarkNode* bookmark_node =
+                  model ? model->GetNodeById(node_id) : nullptr;
+              if (bookmark_node) {
+                if (const gfx::Image& image = model->GetFavicon(bookmark_node);
+                    !image.IsEmpty()) {
+                  return image.AsImageSkia();
+                }
+              }
+              return favicon::GetDefaultFaviconModel().Rasterize(
+                  color_provider);
+            },
+            service->bookmark_model()->AsWeakPtr(), node_id),
+        gfx::Size(gfx::kFaviconSize, gfx::kFaviconSize)));
+  }
 
   builder.SetProperty(AppMenuActionItem::kContainerColorKey,
                       ui::kColorMenuBackground);
   builder.SetProperty(AppMenuActionItem::kSupportsMiddleClickKey, true);
 
-  int64_t node_id = node->id();
   builder.SetInvokeActionCallback(base::BindRepeating(
       [](BrowserWindowInterface* browser, int64_t node_id,
          actions::ActionItem* item, actions::ActionInvocationContext context) {
