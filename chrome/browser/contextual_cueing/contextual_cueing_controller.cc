@@ -849,8 +849,25 @@ void ContextualCueingController::OnHistoryQueryComplete(
         GetTabProtoFromWebContents(background_tabs[i].contents);
     FetchFavicon(background_tabs[i].tab, background_tabs[i].contents);
   }
-  CUEING_LOG(base::StringPrintf("Requesting %d background tabs.",
-                                request.background_tabs_size()));
+  const bool debug_logging_enabled =
+      optimization_guide_keyed_service_ &&
+      optimization_guide_keyed_service_->GetOptimizationGuideLogger() &&
+      optimization_guide_keyed_service_->GetOptimizationGuideLogger()
+          ->ShouldEnableDebugLogs();
+  const size_t dropped_background_tabs =
+      background_tabs.size() -
+      static_cast<size_t>(request.background_tabs_size());
+  CUEING_LOG(base::StringPrintf(
+      "Requesting %d background tabs (%zu eligible dropped by cap).",
+      request.background_tabs_size(), dropped_background_tabs));
+  if (debug_logging_enabled) {
+    for (int i = 0; i < request.background_tabs_size(); ++i) {
+      const optimization_guide::proto::Tab& bg_tab = request.background_tabs(i);
+      CUEING_LOG(
+          base::StringPrintf("  Background tab [%d]: url='%s' title='%s'", i,
+                             bg_tab.url(), bg_tab.title()));
+    }
+  }
   LOCAL_HISTOGRAM_COUNTS_100("ContextualCueing.V2.NumRequestedBackgroundTabs",
                              request.background_tabs_size());
 
@@ -880,6 +897,15 @@ void ContextualCueingController::OnHistoryQueryComplete(
   }
   CUEING_LOG(base::StringPrintf("Requesting %d historical tabs.",
                                 request.historical_tabs_size()));
+  if (debug_logging_enabled) {
+    for (int i = 0; i < request.historical_tabs_size(); ++i) {
+      const optimization_guide::proto::Tab& hist_tab =
+          request.historical_tabs(i);
+      CUEING_LOG(
+          base::StringPrintf("  Historical tab [%d]: url='%s' title='%s'", i,
+                             hist_tab.url(), hist_tab.title()));
+    }
+  }
   LOCAL_HISTOGRAM_COUNTS_100("ContextualCueing.V2.NumRequestedHistoricalTabs",
                              request.historical_tabs_size());
 
