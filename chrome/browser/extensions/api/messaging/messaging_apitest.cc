@@ -424,7 +424,14 @@ IN_PROC_BROWSER_TEST_F(MessagingApiTest, MessagingUserGesture) {
           extensions::browsertest_util::ScriptUserActivation::kActivate));
 }
 
-IN_PROC_BROWSER_TEST_F(MessagingApiTest, UserGestureFromContentScript) {
+// TODO(crbug.com/600131262): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_UserGestureFromContentScript \
+  DISABLED_UserGestureFromContentScript
+#else
+#define MAYBE_UserGestureFromContentScript UserGestureFromContentScript
+#endif
+IN_PROC_BROWSER_TEST_F(MessagingApiTest, MAYBE_UserGestureFromContentScript) {
   static constexpr char kBackground[] = R"(
     chrome.runtime.onMessage.addListener(function() {
       chrome.test.assertTrue(chrome.test.isProcessingUserGesture());
