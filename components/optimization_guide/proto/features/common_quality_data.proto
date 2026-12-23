@@ -2901,6 +2901,10 @@ enum RedactionDecision {
 
   // Is a empty field that autofill recognized as an OTP field.
   REDACTION_DECISION_UNREDACTED_EMPTY_OTP_FIELD = 9;
+
+  // Is a form control filled with a sensitive value (such as a password,
+  // payment instrument, or one-time code) and so must be redacted.
+  REDACTION_DECISION_REDACTED_SENSITIVE_VALUE_FILLED = 10;
 }
 
 // The type of data that can be autofilled into a form.
