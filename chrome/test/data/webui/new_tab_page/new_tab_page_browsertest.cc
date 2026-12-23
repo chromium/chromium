@@ -200,8 +200,37 @@ IN_PROC_BROWSER_TEST_F(NewTabPageTest, ActionChips) {
   RunTest("new_tab_page/action_chips/action_chips_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSide) {
-  RunTest("new_tab_page/left_hand_side_test.js", "mocha.run()");
+// The LeftHandSide Mocha suite is split into smaller browser tests so that each
+// finishes well within the test launcher timeout on slower (e.g. debug) bots.
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSideCore) {
+  RunTest("new_tab_page/left_hand_side_test.js",
+          "runMochaSuite('NewTabPageLeftHandSideTest Core')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSidePreloading) {
+  RunTest("new_tab_page/left_hand_side_test.js",
+          "runMochaSuite('NewTabPageLeftHandSideTest Preloading')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSideErrorHandling) {
+  RunTest("new_tab_page/left_hand_side_test.js",
+          "runMochaSuite('NewTabPageLeftHandSideTest ErrorHandling')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSideNavigation) {
+  RunTest("new_tab_page/left_hand_side_test.js",
+          "runMochaSuite('NewTabPageLeftHandSideTest Navigation')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSideMetrics) {
+  RunTest("new_tab_page/left_hand_side_test.js",
+          "runMochaSuite('NewTabPageLeftHandSideTest Metrics')");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSideGhostLoaderAndBrandmark) {
+  RunTest(
+      "new_tab_page/left_hand_side_test.js",
+      "runMochaSuite('NewTabPageLeftHandSideTest GhostLoaderAndBrandmark')");
 }
 
 IN_PROC_BROWSER_TEST_F(NewTabPageTest, LhsBrandmark) {
