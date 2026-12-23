@@ -37,6 +37,8 @@ domain Log
       string text
       optional enum category
         cors
+        fetch-4xx
+        xhr-4xx
       # Timestamp when this entry was added.
       Runtime.Timestamp timestamp
       # URL of the resource if known.

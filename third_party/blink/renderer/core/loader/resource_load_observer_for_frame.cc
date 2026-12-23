@@ -274,8 +274,8 @@ void ResourceLoadObserverForFrame::DidReceiveResponse(
   probe::DidReceiveResourceResponse(GetProbe(), identifier, document_loader_,
                                     response, resource);
   // It is essential that inspector gets resource response BEFORE console.
-  frame->Console().ReportResourceResponseReceived(document_loader_, identifier,
-                                                  response);
+  frame->Console().ReportResourceResponseReceived(
+      document_loader_, identifier, response, request.GetRequestContext());
 }
 
 void ResourceLoadObserverForFrame::CheckGuardrailsPolicyForSizeLimit(

@@ -29,4 +29,8 @@ enum ConsoleMessageSource {
 
 enum ConsoleMessageCategory {
   Cors,
+  // HTTP 4xx response to a `fetch()` request.
+  Fetch4xx,
+  // HTTP 4xx response to an `XMLHttpRequest` request.
+  Xhr4xx,
 };

@@ -72,6 +72,10 @@ String MessageCategoryValue(mojom::blink::ConsoleMessageCategory category) {
   switch (category) {
     case mojom::blink::ConsoleMessageCategory::Cors:
       return protocol::Log::LogEntry::CategoryEnum::Cors;
+    case mojom::blink::ConsoleMessageCategory::Fetch4xx:
+      return protocol::Log::LogEntry::CategoryEnum::Fetch4xx;
+    case mojom::blink::ConsoleMessageCategory::Xhr4xx:
+      return protocol::Log::LogEntry::CategoryEnum::Xhr4xx;
   }
   return g_empty_string;
 }

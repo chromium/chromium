@@ -1,0 +1,8 @@
+Tests that fetch() and XMLHttpRequest 4xx responses tag Log.LogEntry.category.
+fetch-404: level=error, category=fetch-4xx
+xhr-async-400: level=error, category=xhr-4xx
+xhr-sync-404: level=error, category=xhr-4xx
+fetch-500: level=error, category=none
+xhr-async-500: level=error, category=none
+img-404: level=error, category=none
+

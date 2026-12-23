@@ -30,6 +30,8 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_FRAME_CONSOLE_H_
 
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-shared.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -61,9 +63,12 @@ class CORE_EXPORT FrameConsole final : public GarbageCollected<FrameConsole> {
                              const String& message,
                              SourceLocation*);
 
-  void ReportResourceResponseReceived(DocumentLoader*,
-                                      uint64_t request_identifier,
-                                      const ResourceResponse&);
+  void ReportResourceResponseReceived(
+      DocumentLoader*,
+      uint64_t request_identifier,
+      const ResourceResponse&,
+      mojom::blink::RequestContextType request_context =
+          mojom::blink::RequestContextType::UNSPECIFIED);
 
   void DidFailLoading(DocumentLoader*,
                       uint64_t request_identifier,

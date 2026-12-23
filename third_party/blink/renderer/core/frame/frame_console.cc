@@ -31,6 +31,10 @@
 #include <memory>
 
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
+#include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-shared.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -110,7 +114,8 @@ bool FrameConsole::ShouldReportDetailedMessage(
 void FrameConsole::ReportResourceResponseReceived(
     DocumentLoader* loader,
     uint64_t request_identifier,
-    const ResourceResponse& response) {
+    const ResourceResponse& response,
+    mojom::blink::RequestContextType request_context) {
   if (!loader)
     return;
   if (response.HttpStatusCode() < 400)
@@ -122,6 +127,16 @@ void FrameConsole::ReportResourceResponseReceived(
       mojom::blink::ConsoleMessageSource::kNetwork,
       mojom::blink::ConsoleMessageLevel::kError, message,
       response.CurrentRequestUrl().GetString(), loader, request_identifier);
+  if (response.HttpStatusCode() < 500) {
+    if (request_context == mojom::blink::RequestContextType::FETCH) {
+      console_message->SetCategory(
+          mojom::blink::ConsoleMessageCategory::Fetch4xx);
+    } else if (request_context ==
+               mojom::blink::RequestContextType::XML_HTTP_REQUEST) {
+      console_message->SetCategory(
+          mojom::blink::ConsoleMessageCategory::Xhr4xx);
+    }
+  }
   AddMessage(console_message);
 }
 
