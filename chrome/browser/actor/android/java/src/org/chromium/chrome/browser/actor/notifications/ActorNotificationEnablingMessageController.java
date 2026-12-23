@@ -57,6 +57,15 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
     private static final UnownedUserDataKey<ActorNotificationEnablingMessageController> KEY =
             new UnownedUserDataKey<>();
 
+    /** Observer for opt-in message events tied to an Actor task. */
+    public interface Observer {
+        /**
+         * Called when the user grants notification permission from the message enqueued for {@code
+         * taskId}.
+         */
+        void onPermissionGrantedForTask(@ActorTaskId int taskId);
+    }
+
     private final Activity mActivity;
     private final WindowAndroid mWindowAndroid;
     private final MonotonicObservableSupplier<Profile> mProfileSupplier;
@@ -67,6 +76,7 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
     private @Nullable PropertyModel mActiveMessageModel;
     private @ActorTaskId int mActiveMessageTaskId = ActorTaskId.INVALID_TASK_ID;
     private boolean mHasRecordedImpression;
+    private @Nullable Observer mObserver;
 
     /**
      * Constructs a controller for the Actor notification enabling message.
@@ -113,6 +123,16 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
     /** Detaches {@code controller} from any {@link WindowAndroid} hosts. */
     public static void detach(ActorNotificationEnablingMessageController controller) {
         KEY.detachFromAllHosts(controller);
+    }
+
+    /** Sets the {@link Observer} for task-tied message events, replacing any previous one. */
+    public void setObserver(Observer observer) {
+        mObserver = observer;
+    }
+
+    /** Clears the {@link Observer} if it is {@code observer}, leaving a newer one in place. */
+    public void removeObserver(Observer observer) {
+        if (mObserver == observer) mObserver = null;
     }
 
     /**
@@ -168,6 +188,7 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
 
     @Override
     public void destroy() {
+        mObserver = null;
         detach(this);
         dismissActiveMessage(DismissReason.ACTIVITY_DESTROYED);
     }
@@ -285,9 +306,12 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
         if (!mWindowAndroid.isDestroyed()) {
             // NOTIFICATION_PERMISSION_REQUEST_COUNT is intentionally not incremented because it
             // tracks Chrome's startup promo budget; Actor tracks its own impression count.
+            // The message is dismissed before the prompt returns, so its task is captured here.
+            @ActorTaskId int taskId = mActiveMessageTaskId;
             mWindowAndroid.requestPermissions(
                     new String[] {Manifest.permission.POST_NOTIFICATIONS},
-                    ActorNotificationEnablingMessageController::onPermissionRequestResult);
+                    (permissions, grantResults) ->
+                            onPermissionRequestResult(taskId, permissions, grantResults));
         }
         return PrimaryActionClickBehavior.DISMISS_IMMEDIATELY;
     }
@@ -300,7 +324,8 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
         }
     }
 
-    private static void onPermissionRequestResult(String[] permissions, int[] grantResults) {
+    private void onPermissionRequestResult(
+            @ActorTaskId int taskId, String[] permissions, int[] grantResults) {
         if (permissions.length != 1
                 || grantResults.length != 1
                 || !Manifest.permission.POST_NOTIFICATIONS.equals(permissions[0])) {
@@ -312,5 +337,8 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
         NotificationProxyUtils.setNotificationEnabled(isGranted);
         NotificationPermissionChangeNotifier.notifyAppNotificationPermissionChanged(isGranted);
         ActorMetrics.recordNotificationOptInPermissionPromptResult(isGranted);
+        if (isGranted && taskId != ActorTaskId.INVALID_TASK_ID && mObserver != null) {
+            mObserver.onPermissionGrantedForTask(taskId);
+        }
     }
 }

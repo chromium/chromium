@@ -798,6 +798,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.Notification.PermissionGrantedDuringTask.Source"
+    enum="ActorNotificationPermissionGrantSource" expires_after="2027-12-21">
+  <owner>bbetini@google.com</owner>
+  <owner>ritikagup@google.com</owner>
+  <summary>
+    Recorded at most once per Actor task when the user grants notification
+    permission while that task is still active (before it completes), keyed by
+    where the grant came from. Currently only EnablingMessage is recorded, for a
+    grant from the OS permission prompt launched by the Actor notification
+    opt-in message shown for the task (Unknown is reserved so other sources can
+    be added; grants from other surfaces such as OS settings are not recorded).
+    Grants made after the task ended are not recorded. Note that this metric is
+    only recorded on Android T+ (API 33+).
+  </summary>
+</histogram>
+
 <histogram name="Actor.Notification.PermissionRequestCount.Startup"
     units="attempts" expires_after="2027-11-24">
   <owner>bbetini@google.com</owner>

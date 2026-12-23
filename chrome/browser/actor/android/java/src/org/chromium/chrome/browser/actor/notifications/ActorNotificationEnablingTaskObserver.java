@@ -11,6 +11,8 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
+import org.chromium.chrome.browser.actor.ActorMetrics;
+import org.chromium.chrome.browser.actor.ActorMetrics.ActorNotificationPermissionGrantSource;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskId;
 import org.chromium.chrome.browser.actor.ActorTaskState;
@@ -27,7 +29,9 @@ import java.util.Set;
  */
 @NullMarked
 public class ActorNotificationEnablingTaskObserver
-        implements ActorKeyedService.Observer, Destroyable {
+        implements ActorKeyedService.Observer,
+                ActorNotificationEnablingMessageController.Observer,
+                Destroyable {
     private final MonotonicObservableSupplier<Profile> mProfileSupplier;
     private final MonotonicObservableSupplier<TabModelSelector> mTabModelSelectorSupplier;
     private final ActorNotificationEnablingMessageController mMessageController;
@@ -51,6 +55,7 @@ public class ActorNotificationEnablingTaskObserver
         mProfileSupplier = profileSupplier;
         mTabModelSelectorSupplier = tabModelSelectorSupplier;
         mMessageController = messageController;
+        mMessageController.setObserver(this);
 
         mProfileSupplier.addSyncObserverAndCallIfNonNull(mProfileObserver);
     }
@@ -96,7 +101,17 @@ public class ActorNotificationEnablingTaskObserver
             mActorKeyedService.removeObserver(this);
             mActorKeyedService = null;
         }
+        mMessageController.removeObserver(this);
         mHandledTaskIds.clear();
+    }
+
+    @Override
+    public void onPermissionGrantedForTask(@ActorTaskId int taskId) {
+        // Tasks leave mHandledTaskIds when they complete, so a grant after the task ended is not
+        // counted. The message shows at most once per task, so a task has at most one such grant.
+        if (!mHandledTaskIds.contains(taskId)) return;
+        ActorMetrics.recordNotificationPermissionGrantedDuringTask(
+                ActorNotificationPermissionGrantSource.ENABLING_MESSAGE);
     }
 
     private boolean isTaskInCurrentWindow(ActorTask task) {

@@ -68,6 +68,8 @@ public class ActorMetrics implements ActorKeyedService.Observer {
             "Actor.Notification.OptInMessage.PermissionPromptResult";
     public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE_ELIGIBILITY =
             "Actor.Notification.OptInMessage.Eligibility";
+    public static final String ACTOR_NOTIFICATION_PERMISSION_GRANTED_DURING_TASK_SOURCE =
+            "Actor.Notification.PermissionGrantedDuringTask.Source";
     public static final String ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP =
             "Actor.Notification.PermissionRequestCount.Startup";
     public static final String ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP =
@@ -160,6 +162,23 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorNotificationOptInEligibility)
+
+    // LINT.IfChange(ActorNotificationPermissionGrantSource)
+
+    // These values are persisted to logs. Entries should not be renumbered and
+    // numeric values should never be reused.
+    @IntDef({
+        ActorNotificationPermissionGrantSource.UNKNOWN,
+        ActorNotificationPermissionGrantSource.ENABLING_MESSAGE,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface ActorNotificationPermissionGrantSource {
+        int UNKNOWN = 0;
+        int ENABLING_MESSAGE = 1;
+        int NUM_ENTRIES = 2;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorNotificationPermissionGrantSource)
 
     // LINT.IfChange(ActorNotificationPermissionState)
 
@@ -558,6 +577,18 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     public static void recordNotificationOptInPermissionPromptResult(boolean granted) {
         RecordHistogram.recordBooleanHistogram(
                 ACTOR_NOTIFICATION_OPT_IN_MESSAGE_PERMISSION_PROMPT_RESULT, granted);
+    }
+
+    /**
+     * Records the source of a notification permission grant made while the Actor task it is
+     * attributed to was still running.
+     */
+    public static void recordNotificationPermissionGrantedDuringTask(
+            @ActorNotificationPermissionGrantSource int source) {
+        RecordHistogram.recordEnumeratedHistogram(
+                ACTOR_NOTIFICATION_PERMISSION_GRANTED_DURING_TASK_SOURCE,
+                source,
+                ActorNotificationPermissionGrantSource.NUM_ENTRIES);
     }
 
     /**

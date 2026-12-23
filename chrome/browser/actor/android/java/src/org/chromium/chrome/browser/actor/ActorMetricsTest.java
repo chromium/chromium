@@ -38,6 +38,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.actor.ActorMetrics.ActorFetchConversationIdStatus;
+import org.chromium.chrome.browser.actor.ActorMetrics.ActorNotificationPermissionGrantSource;
 import org.chromium.chrome.browser.actor.ActorMetrics.ActorNotificationPermissionState;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -612,6 +613,25 @@ public class ActorMetricsTest {
                 ActorNotificationPermissionState.CHANNEL_DISABLED);
         ActorMetrics.recordNotificationPermissionState(
                 ActorNotificationPermissionState.OS_DISABLED);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testRecordNotificationPermissionGrantedDuringTask() {
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecords(
+                                ActorMetrics
+                                        .ACTOR_NOTIFICATION_PERMISSION_GRANTED_DURING_TASK_SOURCE,
+                                ActorNotificationPermissionGrantSource.UNKNOWN,
+                                ActorNotificationPermissionGrantSource.ENABLING_MESSAGE)
+                        .build();
+
+        ActorMetrics.recordNotificationPermissionGrantedDuringTask(
+                ActorNotificationPermissionGrantSource.UNKNOWN);
+        ActorMetrics.recordNotificationPermissionGrantedDuringTask(
+                ActorNotificationPermissionGrantSource.ENABLING_MESSAGE);
 
         watcher.assertExpected();
     }

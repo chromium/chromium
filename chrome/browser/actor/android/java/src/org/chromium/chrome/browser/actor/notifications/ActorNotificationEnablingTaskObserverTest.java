@@ -22,8 +22,11 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
+import org.chromium.chrome.browser.actor.ActorMetrics;
+import org.chromium.chrome.browser.actor.ActorMetrics.ActorNotificationPermissionGrantSource;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -136,5 +139,58 @@ public class ActorNotificationEnablingTaskObserverTest {
         mObserver.destroy();
 
         verify(mActorKeyedService).removeObserver(mObserver);
+    }
+
+    @Test
+    public void testConstructorAndDestroy_SetAndClearMessageObserver() {
+        verify(mMessageController).setObserver(mObserver);
+
+        mObserver.destroy();
+
+        verify(mMessageController).removeObserver(mObserver);
+    }
+
+    @Test
+    public void testPermissionGrantedDuringTask_RecordsEnablingMessageSource() {
+        mObserver.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        ActorMetrics.ACTOR_NOTIFICATION_PERMISSION_GRANTED_DURING_TASK_SOURCE,
+                        ActorNotificationPermissionGrantSource.ENABLING_MESSAGE);
+
+        mObserver.onPermissionGrantedForTask(TASK_ID);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testPermissionGrantedAfterTaskCompleted_DoesNotRecord() {
+        mObserver.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+        verify(mMessageController).maybeShowMessageForTask(TASK_ID);
+        mObserver.onTaskStateChanged(TASK_ID, ActorTaskState.FINISHED);
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                ActorMetrics
+                                        .ACTOR_NOTIFICATION_PERMISSION_GRANTED_DURING_TASK_SOURCE)
+                        .build();
+
+        mObserver.onPermissionGrantedForTask(TASK_ID);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testPermissionGrantedForUnhandledTask_DoesNotRecord() {
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                ActorMetrics
+                                        .ACTOR_NOTIFICATION_PERMISSION_GRANTED_DURING_TASK_SOURCE)
+                        .build();
+
+        mObserver.onPermissionGrantedForTask(TASK_ID);
+
+        watcher.assertExpected();
     }
 }

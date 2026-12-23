@@ -380,6 +380,15 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/actor/android/java/src/org/chromium/chrome/browser/actor/ActorMetrics.java:ActorNotificationOptInEligibility) -->
 
+<!-- LINT.IfChange(ActorNotificationPermissionGrantSource) -->
+
+<enum name="ActorNotificationPermissionGrantSource">
+  <int value="0" label="Unknown"/>
+  <int value="1" label="EnablingMessage"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/android/java/src/org/chromium/chrome/browser/actor/ActorMetrics.java:ActorNotificationPermissionGrantSource) -->
+
 <!-- LINT.IfChange(ActorNotificationPermissionState) -->
 
 <enum name="ActorNotificationPermissionState">
