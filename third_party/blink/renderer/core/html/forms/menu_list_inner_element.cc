@@ -45,11 +45,7 @@ const ComputedStyle* MenuListInnerElement::CustomStyleForLayoutObject(
   // https://issues.chromium.org/issues/379805732
   // https://issues.chromium.org/issues/515072442
   style_builder.SetTextOverflow(parent_style.TextOverflow());
-  if (!RuntimeEnabledFeatures::SelectRemoveOverflowHiddenEnabled()) {
-    style_builder.SetOverflowX(EOverflow::kHidden);
-    style_builder.SetOverflowY(EOverflow::kHidden);
-    style_builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
-  } else if (IsHorizontalWritingMode(style_builder.GetWritingMode())) {
+  if (IsHorizontalWritingMode(style_builder.GetWritingMode())) {
     style_builder.SetOverflowY(EOverflow::kVisible);
     style_builder.SetOverflowX(EOverflow::kClip);
   } else {
