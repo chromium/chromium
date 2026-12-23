@@ -50,6 +50,14 @@ std::string GetAgentHomepageManifestJson(const char* homepage_url_json) {
       base::StringPrintf(R"({"homepage_url": %s})", homepage_url_json).c_str());
 }
 
+// Returns MV3 manifest JSON with `default_flyout_json` as the
+// "agent.default_flyout" value.
+std::string GetAgentDefaultFlyoutManifestJson(const char* default_flyout_json) {
+  return GetManifestJson(
+      base::StringPrintf(R"({"default_flyout": %s})", default_flyout_json)
+          .c_str());
+}
+
 scoped_refptr<Extension> CreateUnpackedExtension(const base::FilePath& dir,
                                                  base::DictValue agent_dict,
                                                  std::u16string* error) {
@@ -62,10 +70,16 @@ scoped_refptr<Extension> CreateUnpackedExtension(const base::FilePath& dir,
                            Extension::NO_FLAGS, "", error);
 }
 
+constexpr char kTestExtensionId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
 }  // namespace
 
 // Loads manifests with the `kApiAgent` feature enabled.
 class AgentManifestTest : public ChromeManifestTest {
+ protected:
+  // ManifestTest:
+  std::string GetTestExtensionID() const override { return kTestExtensionId; }
+
  private:
   base::test::ScopedFeatureList feature_list_{extensions_features::kApiAgent};
 };
@@ -84,6 +98,7 @@ TEST_F(AgentManifestTest, NoAgentKey) {
   EXPECT_TRUE(extension->install_warnings().empty());
   EXPECT_FALSE(AgentInfo::IsAgent(*extension));
   EXPECT_TRUE(AgentInfo::GetHomepageURL(*extension).is_empty());
+  EXPECT_TRUE(AgentInfo::GetDefaultFlyoutURL(*extension).is_empty());
 }
 
 // Tests that an "agent" key that is not a dictionary fails the load.
@@ -105,6 +120,99 @@ TEST_F(AgentManifestTest, HomepageUrlOmitted) {
   EXPECT_TRUE(extension->install_warnings().empty());
   EXPECT_TRUE(AgentInfo::IsAgent(*extension));
   EXPECT_TRUE(AgentInfo::GetHomepageURL(*extension).is_empty());
+  EXPECT_TRUE(AgentInfo::GetDefaultFlyoutURL(*extension).is_empty());
+}
+
+// Tests that valid relative "agent.default_flyout" paths resolve against the
+// extension's resource URL.
+TEST_F(AgentManifestTest, DefaultFlyoutRelativePath) {
+  for (const char* path : {"flyout.html", "/ui/flyout.html?tab=1#top"}) {
+    SCOPED_TRACE(path);
+    scoped_refptr<Extension> extension = LoadAndExpectSuccess(
+        ManifestData::FromJSON(GetAgentDefaultFlyoutManifestJson(
+            base::StringPrintf(R"("%s")", path).c_str())),
+        mojom::ManifestLocation::kUnpacked);
+    ASSERT_TRUE(extension);
+    EXPECT_TRUE(extension->install_warnings().empty());
+    EXPECT_TRUE(AgentInfo::IsAgent(*extension));
+    EXPECT_EQ(extension->GetResourceURL(path),
+              AgentInfo::GetDefaultFlyoutURL(*extension));
+  }
+}
+
+// Tests that non-relative or invalid "agent.default_flyout" values fail load.
+TEST_F(AgentManifestTest, DefaultFlyoutInvalid) {
+  for (
+      const char* value : {
+          "123",
+          "true",
+          "null",
+          "[]",
+          "{}",
+          R"("")",
+          R"("/")",
+          R"("https://example.com/flyout.html")",
+          R"("http://example.com/flyout.html")",
+          R"("chrome://settings")",
+          "\"javascript:alert(1)\"",
+          R"("file:///etc/passwd")",
+          R"("data:text/html,hi")",
+          R"("//evil.com/flyout.html")",
+          R"("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/flyout.html")",
+          R"("filesystem:chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/temporary/flyout.html")",
+          R"("blob:chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/00000000-0000-0000-0000-000000000000")",
+      }) {
+    SCOPED_TRACE(value);
+    LoadAndExpectError(
+        ManifestData::FromJSON(GetAgentDefaultFlyoutManifestJson(value)),
+        u"Invalid value for 'agent.default_flyout'.",
+        mojom::ManifestLocation::kUnpacked);
+  }
+}
+
+// Tests that a relative "agent.default_flyout" pointing to an existing file on
+// disk passes validation.
+TEST_F(AgentManifestTest, ValidateDefaultFlyoutFileExists) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  ASSERT_TRUE(base::WriteFile(temp_dir.GetPath().AppendASCII("flyout.html"),
+                              "<html></html>"));
+
+  for (const char* path : {"flyout.html", "flyout.html?tab=1#top"}) {
+    SCOPED_TRACE(path);
+    std::u16string parse_error;
+    scoped_refptr<Extension> extension = CreateUnpackedExtension(
+        temp_dir.GetPath(), base::DictValue().Set("default_flyout", path),
+        &parse_error);
+    ASSERT_TRUE(extension) << parse_error;
+
+    std::string validate_error;
+    std::vector<InstallWarning> warnings;
+    EXPECT_TRUE(ManifestHandler::ValidateExtension(extension.get(),
+                                                   &validate_error, &warnings));
+    EXPECT_TRUE(validate_error.empty());
+    EXPECT_TRUE(warnings.empty());
+  }
+}
+
+// Tests that a relative "agent.default_flyout" pointing to a missing file fails
+// validation.
+TEST_F(AgentManifestTest, ValidateDefaultFlyoutFileMissing) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  std::u16string parse_error;
+  scoped_refptr<Extension> extension = CreateUnpackedExtension(
+      temp_dir.GetPath(),
+      base::DictValue().Set("default_flyout", "missing_flyout.html"),
+      &parse_error);
+  ASSERT_TRUE(extension) << parse_error;
+
+  std::string validate_error;
+  std::vector<InstallWarning> warnings;
+  EXPECT_FALSE(ManifestHandler::ValidateExtension(extension.get(),
+                                                  &validate_error, &warnings));
+  EXPECT_EQ("Agent default_flyout file path must exist.", validate_error);
 }
 
 // Tests that valid relative extension paths resolve against the extension's
@@ -143,21 +251,24 @@ TEST_F(AgentManifestTest, HomepageUrlHttpAndHttps) {
 
 // Tests that invalid "agent.homepage_url" values fail the load.
 TEST_F(AgentManifestTest, HomepageUrlInvalid) {
-  for (const char* value : {
-           "123",
-           "true",
-           "null",
-           "[]",
-           "{}",
-           R"("")",
-           R"("/")",
-           R"("chrome://settings")",
-           "\"javascript:alert(1)\"",
-           R"("file:///etc/passwd")",
-           R"("data:text/html,hi")",
-           R"("//evil.com/page")",
-           R"("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/page.html")",
-       }) {
+  for (
+      const char* value : {
+          "123",
+          "true",
+          "null",
+          "[]",
+          "{}",
+          R"("")",
+          R"("/")",
+          R"("chrome://settings")",
+          "\"javascript:alert(1)\"",
+          R"("file:///etc/passwd")",
+          R"("data:text/html,hi")",
+          R"("//evil.com/page")",
+          R"("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/page.html")",
+          R"("filesystem:chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/temporary/page.html")",
+          R"("blob:chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/00000000-0000-0000-0000-000000000000")",
+      }) {
     SCOPED_TRACE(value);
     LoadAndExpectError(
         ManifestData::FromJSON(GetAgentHomepageManifestJson(value)),
@@ -310,8 +421,8 @@ class AgentManifestFeatureTest : public base::test::WithFeatureOverride,
 //   info.
 TEST_P(AgentManifestFeatureTest, FeatureGating) {
   ScopedCurrentChannel stable(version_info::Channel::STABLE);
-  ManifestData manifest = ManifestData::FromJSON(
-      GetAgentHomepageManifestJson(R"("https://example.com/")"));
+  ManifestData manifest = ManifestData::FromJSON(GetManifestJson(
+      R"({"homepage_url": "https://example.com/", "default_flyout": "flyout.html"})"));
   if (IsParamFeatureEnabled()) {
     scoped_refptr<Extension> extension =
         LoadAndExpectSuccess(manifest, mojom::ManifestLocation::kUnpacked);
@@ -320,6 +431,8 @@ TEST_P(AgentManifestFeatureTest, FeatureGating) {
     EXPECT_TRUE(AgentInfo::IsAgent(*extension));
     EXPECT_EQ(GURL("https://example.com/"),
               AgentInfo::GetHomepageURL(*extension));
+    EXPECT_EQ(extension->GetResourceURL("flyout.html"),
+              AgentInfo::GetDefaultFlyoutURL(*extension));
     return;
   }
 
@@ -329,6 +442,7 @@ TEST_P(AgentManifestFeatureTest, FeatureGating) {
   ASSERT_TRUE(extension);
   EXPECT_FALSE(AgentInfo::IsAgent(*extension));
   EXPECT_TRUE(AgentInfo::GetHomepageURL(*extension).is_empty());
+  EXPECT_TRUE(AgentInfo::GetDefaultFlyoutURL(*extension).is_empty());
 }
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(AgentManifestFeatureTest);

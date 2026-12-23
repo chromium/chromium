@@ -23,18 +23,53 @@ namespace extensions {
 
 namespace {
 
+constexpr char kDefaultFlyoutKey[] = "default_flyout";
+
 constexpr char16_t kInvalidAgentHomepageURL[] =
     u"Invalid value for 'agent.homepage_url'.";
 constexpr char kAgentHomepageFileDoesNotExistError[] =
     "Agent homepage_url file path must exist.";
+constexpr char16_t kInvalidAgentDefaultFlyout[] =
+    u"Invalid value for 'agent.default_flyout'.";
+constexpr char kAgentDefaultFlyoutFileDoesNotExistError[] =
+    "Agent default_flyout file path must exist.";
+
+GURL ResolveExtensionResourcePath(const Extension& extension,
+                                  const std::string& path) {
+  GURL resource_url = extension.GetResourceURL(path);
+  // Reject same-origin non-extension URLs (such as `filesystem:` or `blob:`).
+  // `Extension::GetResourceURL()` already rejects empty paths and unsafe
+  // relative paths (including bare "/").
+  if (resource_url.is_valid() && resource_url.SchemeIs(kExtensionScheme)) {
+    return resource_url;
+  }
+  return GURL();
+}
+
+bool ValidateExtensionResourceExists(const Extension& extension,
+                                     const GURL& resource_url,
+                                     const char* missing_file_error,
+                                     std::string* error) {
+  if (!resource_url.is_valid() || !resource_url.SchemeIs(kExtensionScheme)) {
+    return true;
+  }
+  base::FilePath path_file =
+      file_util::ExtensionURLToAbsoluteFilePath(extension, resource_url);
+  if (path_file.empty() || !base::PathExists(path_file)) {
+    *error = missing_file_error;
+    return false;
+  }
+  return true;
+}
 
 }  // namespace
 
 // static
 const char* AgentInfo::kManifestDataKey = manifest_keys::kAgent;
 
-AgentInfo::AgentInfo(GURL homepage_url)
-    : homepage_url(std::move(homepage_url)) {}
+AgentInfo::AgentInfo(GURL homepage_url, GURL default_flyout_url)
+    : homepage_url(std::move(homepage_url)),
+      default_flyout_url(std::move(default_flyout_url)) {}
 
 AgentInfo::~AgentInfo() = default;
 
@@ -47,6 +82,12 @@ bool AgentInfo::IsAgent(const Extension& extension) {
 const GURL& AgentInfo::GetHomepageURL(const Extension& extension) {
   const AgentInfo* info = extension.GetManifestData<AgentInfo>();
   return info ? info->homepage_url : GURL::EmptyGURL();
+}
+
+// static
+const GURL& AgentInfo::GetDefaultFlyoutURL(const Extension& extension) {
+  const AgentInfo* info = extension.GetManifestData<AgentInfo>();
+  return info ? info->default_flyout_url : GURL::EmptyGURL();
 }
 
 AgentManifestHandler::AgentManifestHandler() = default;
@@ -77,22 +118,30 @@ bool AgentManifestHandler::Parse(Extension* extension, std::u16string* error) {
     if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
       homepage_url = std::move(url);
     } else {
-      GURL resource_url = extension->GetResourceURL(homepage_str);
-      // ExtensionURLToRelativeFilePath leaves a bare "/" intact on Windows
-      // where FilePath("/").IsAbsolute() is false, so also reject the root
-      // path explicitly.
-      if (resource_url.is_valid() && resource_url.path() != "/" &&
-          !file_util::ExtensionURLToRelativeFilePath(resource_url).empty()) {
-        homepage_url = std::move(resource_url);
-      } else {
+      homepage_url = ResolveExtensionResourcePath(*extension, homepage_str);
+      if (!homepage_url.is_valid()) {
         *error = kInvalidAgentHomepageURL;
         return false;
       }
     }
   }
 
-  extension->SetManifestData(
-      std::make_unique<AgentInfo>(std::move(homepage_url)));
+  GURL default_flyout_url;
+  if (const base::Value* value = agent_dict->Find(kDefaultFlyoutKey)) {
+    if (!value->is_string() || value->GetString().empty()) {
+      *error = kInvalidAgentDefaultFlyout;
+      return false;
+    }
+    default_flyout_url =
+        ResolveExtensionResourcePath(*extension, value->GetString());
+    if (!default_flyout_url.is_valid()) {
+      *error = kInvalidAgentDefaultFlyout;
+      return false;
+    }
+  }
+
+  extension->SetManifestData(std::make_unique<AgentInfo>(
+      std::move(homepage_url), std::move(default_flyout_url)));
   return true;
 }
 
@@ -100,17 +149,14 @@ bool AgentManifestHandler::Validate(
     const Extension& extension,
     std::string* error,
     std::vector<InstallWarning>* warnings) const {
-  const GURL& homepage_url = AgentInfo::GetHomepageURL(extension);
-  if (!homepage_url.is_valid() || !homepage_url.SchemeIs(kExtensionScheme)) {
-    return true;
-  }
-  base::FilePath path_file =
-      file_util::ExtensionURLToAbsoluteFilePath(extension, homepage_url);
-  if (path_file.empty() || !base::PathExists(path_file)) {
-    *error = kAgentHomepageFileDoesNotExistError;
+  if (!ValidateExtensionResourceExists(
+          extension, AgentInfo::GetHomepageURL(extension),
+          kAgentHomepageFileDoesNotExistError, error)) {
     return false;
   }
-  return true;
+  return ValidateExtensionResourceExists(
+      extension, AgentInfo::GetDefaultFlyoutURL(extension),
+      kAgentDefaultFlyoutFileDoesNotExistError, error);
 }
 
 base::span<const char* const> AgentManifestHandler::Keys() const {

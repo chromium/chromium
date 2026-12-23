@@ -20,7 +20,7 @@ namespace extensions {
 struct AgentInfo : public Extension::ManifestData {
   static const char* kManifestDataKey;
 
-  explicit AgentInfo(GURL homepage_url);
+  AgentInfo(GURL homepage_url, GURL default_flyout_url);
   ~AgentInfo() override;
 
   // Returns true when the extension declares the "agent" key.
@@ -32,7 +32,12 @@ struct AgentInfo : public Extension::ManifestData {
   // accepts either an http(s) URL or an extension-relative resource path.
   static const GURL& GetHomepageURL(const Extension& extension);
 
+  // Returns the resolved "agent.default_flyout" extension resource URL, or an
+  // empty GURL if omitted or if `extension` is not an agent.
+  static const GURL& GetDefaultFlyoutURL(const Extension& extension);
+
   GURL homepage_url;
+  GURL default_flyout_url;
 };
 
 // Parses the "agent" manifest key.
