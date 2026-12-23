@@ -247,21 +247,29 @@ TransitionUtils::CopyPassWithQuadFiltering(
 
   SharedQuadStateList::ConstIterator sqs_iter =
       source_pass.shared_quad_state_list.begin();
-  SharedQuadState* copy_shared_quad_state =
-      copy_pass->CreateAndAppendSharedQuadState();
-  *copy_shared_quad_state = **sqs_iter;
+  SharedQuadState* copy_shared_quad_state = nullptr;
 
   for (auto* quad : source_pass.quad_list) {
     while (quad->shared_quad_state != *sqs_iter) {
       ++sqs_iter;
       DCHECK(sqs_iter != source_pass.shared_quad_state_list.end());
-      copy_shared_quad_state = copy_pass->CreateAndAppendSharedQuadState();
-      *copy_shared_quad_state = **sqs_iter;
+      copy_shared_quad_state = nullptr;
     }
     DCHECK(quad->shared_quad_state == *sqs_iter);
 
-    if (filter_callback.Run(*quad, *copy_pass.get()))
+    if (filter_callback.Run(*quad, *copy_pass.get())) {
       continue;
+    }
+
+    // Lazily copy `**sqs_iter` only for unfiltered quads, and append a fresh
+    // copy if `filter_callback` appended a custom SharedQuadState so
+    // `CopyFromAndAppend*DrawQuad` (which uses `shared_quad_state_list.back()`)
+    // does not inherit the custom state.
+    if (!copy_shared_quad_state ||
+        copy_pass->shared_quad_state_list.back() != copy_shared_quad_state) {
+      copy_shared_quad_state = copy_pass->CreateAndAppendSharedQuadState();
+      *copy_shared_quad_state = **sqs_iter;
+    }
 
     if (quad->material == DrawQuad::Material::kCompositorRenderPass) {
       const auto* pass_quad = CompositorRenderPassDrawQuad::MaterialCast(quad);
