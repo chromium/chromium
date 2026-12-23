@@ -41,9 +41,6 @@ BASE_FEATURE(kAndroidSelectPasswordContextMenu,
 BASE_FEATURE(kApplyClientsideModelPredictionsForPasswordTypes,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kAutoApproveSharedPasswordUpdatesFromSameSender,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kAutofillPersonalizationAndTrustPasswordSurvey,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

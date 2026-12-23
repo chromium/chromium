@@ -40,10 +40,6 @@ BASE_DECLARE_FEATURE(kAndroidSelectPasswordContextMenu);
 // Enables using clientside form classifier predictions for password forms.
 BASE_DECLARE_FEATURE(kApplyClientsideModelPredictionsForPasswordTypes);
 
-// When enabled, updates to shared existing passwords from the same sender are
-// auto-approved.
-BASE_DECLARE_FEATURE(kAutoApproveSharedPasswordUpdatesFromSameSender);
-
 // If enabled, the user may be prompted a HaTS survey about the personalization
 // experience and the perceived trust they have in the features.
 BASE_DECLARE_FEATURE(kAutofillPersonalizationAndTrustPasswordSurvey);

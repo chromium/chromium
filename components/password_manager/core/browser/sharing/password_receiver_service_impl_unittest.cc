@@ -6,19 +6,16 @@
 
 #include <memory>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/affiliations/core/browser/fake_affiliation_service.h"
 #include "components/password_manager/core/browser/affiliation/mock_affiliated_match_helper.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
@@ -546,12 +543,7 @@ TEST_F(
 }
 
 TEST_F(PasswordReceiverServiceImplTest,
-       ShouldIgnorePasswordUpdatesFromSameSenderWhenAutoApproveDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      features::kAutoApproveSharedPasswordUpdatesFromSameSender);
-
-  base::HistogramTester histogram_tester;
+       ShouldIgnorePasswordUpdatesFromSameSender) {
   const std::u16string kNewPassword = u"new_password";
   PasswordForm existing_password = CreatePasswordForm();
   existing_password.type = PasswordForm::Type::kReceivedViaSharing;
@@ -581,44 +573,6 @@ TEST_F(PasswordReceiverServiceImplTest,
                               Property(&PasswordString::value, Eq(kPassword))),
                         Field(&PasswordForm::type,
                               PasswordForm::Type::kReceivedViaSharing))));
-}
-
-TEST_F(PasswordReceiverServiceImplTest,
-       ShouldAcceptPasswordUpdatesFromSameSenderWhenAutoApproveEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      features::kAutoApproveSharedPasswordUpdatesFromSameSender);
-
-  base::HistogramTester histogram_tester;
-  const std::u16string kNewPassword = u"new_password";
-  PasswordForm existing_password = CreatePasswordForm();
-  existing_password.type = PasswordForm::Type::kReceivedViaSharing;
-  existing_password.sender_email = u"user@example.com";
-  AddLoginAndWait(existing_password, expected_password_store_for_syncing());
-
-  // Simulate an incoming invitation for the same stored credentials with a
-  // different password from the same sender.
-  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
-      PasswordFormToIncomingSharingInvitation(existing_password);
-  invitation.mutable_sender_info()->mutable_user_display_info()->set_email(
-      base::UTF16ToUTF8(existing_password.sender_email));
-  SetPasswordValueInInvitation(kNewPassword, invitation);
-
-  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
-
-  RunUntilIdle();
-
-  // The password value should have been updated to kNewPassword.
-  ASSERT_TRUE(GetAllLoginsSync(&expected_password_store_for_syncing())
-                  .contains(GetInvitationOrigin(invitation)));
-  EXPECT_THAT(GetAllLoginsSync(&expected_password_store_for_syncing())
-                  .at(GetInvitationOrigin(invitation)),
-              ElementsAre(AllOf(
-                  Field(&PasswordForm::username_value, kUsername),
-                  Field(&PasswordForm::password_value,
-                        Property(&PasswordString::value, Eq(kNewPassword))),
-                  Field(&PasswordForm::type,
-                        PasswordForm::Type::kReceivedViaSharing))));
 }
 
 TEST_F(PasswordReceiverServiceImplTest, ShouldAddAllCredentialsInInvitation) {
@@ -1152,40 +1106,6 @@ TEST_F(PasswordReceiverServiceImplTest, DestroyedWhileAddLoginInFlight) {
   // Pump remaining tasks. The pending `AddLogin()` reply must safely cancel
   // instead of unwrapping a dangling task pointer or invoking a callback on
   // the destroyed service.
-  RunUntilIdle();
-}
-
-// Regression test for crbug.com/593455483 via the `UpdateLogin()` path when
-// auto-approving shared password updates from the same sender.
-TEST_F(PasswordReceiverServiceImplTest, DestroyedWhileUpdateLoginInFlight) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      features::kAutoApproveSharedPasswordUpdatesFromSameSender);
-
-  PasswordForm existing_password = CreatePasswordForm();
-  existing_password.type = PasswordForm::Type::kReceivedViaSharing;
-  existing_password.sender_email = kSenderEmail;
-  AddLoginAndWait(existing_password, expected_password_store_for_syncing());
-
-  sync_pb::IncomingPasswordSharingInvitationSpecifics invitation =
-      CreateIncomingSharingInvitation();
-  SetPasswordValueInInvitation(u"updated_password", invitation);
-
-  base::HistogramTester histogram_tester;
-  base::StatisticsRecorder::HistogramWaiter write_queued_waiter(
-      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult");
-
-  password_receiver_service()->ProcessIncomingSharingInvitation(invitation);
-  write_queued_waiter.Wait();
-
-  histogram_tester.ExpectUniqueSample(
-      "PasswordManager.ProcessIncomingPasswordSharingInvitationResult",
-      metrics_util::ProcessIncomingPasswordSharingInvitationResult::
-          kSharedCredentialsExistWithSameSenderAndDifferentPassword,
-      1);
-
-  DestroyServicesLikeProfileShutdown();
-
   RunUntilIdle();
 }
 

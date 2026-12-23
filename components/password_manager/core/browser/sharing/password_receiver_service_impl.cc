@@ -15,7 +15,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/affiliations/core/browser/match_type.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
@@ -290,25 +289,10 @@ void ProcessIncomingSharingInvitationTask::OnGetPasswordStoreResultsOrErrorFrom(
     return;
   }
 
-  ProcessIncomingPasswordSharingInvitationResult processing_result =
+  metrics_util::LogProcessIncomingPasswordSharingInvitationResult(
       GetProcessSharingInvitationResultForIgnoredInvitations(
           ToPasswordForm(*credential_with_same_username_it),
-          incoming_credentials_);
-  metrics_util::LogProcessIncomingPasswordSharingInvitationResult(
-      processing_result);
-
-  if (processing_result ==
-          ProcessIncomingPasswordSharingInvitationResult::
-              kSharedCredentialsExistWithSameSenderAndDifferentPassword &&
-      base::FeatureList::IsEnabled(
-          features::kAutoApproveSharedPasswordUpdatesFromSameSender)) {
-    password_store_->UpdateLogin(
-        password_manager::FromPasswordForm(std::move(incoming_credentials_)),
-        base::BindOnce(&ProcessIncomingSharingInvitationTask::
-                           OnPasswordStoreWriteCompleted,
-                       weak_ptr_factory_.GetWeakPtr()));
-    return;
-  }
+          incoming_credentials_));
   // Run the callback anyway to cleanup the processing task.
   std::move(done_processing_invitation_callback_).Run(this);
 }
