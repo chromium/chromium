@@ -174,6 +174,9 @@ void SliderThumbElement::SetPositionFromPoint(const PhysicalOffset& point) {
 }
 
 void SliderThumbElement::StartDragging() {
+  if (!isConnected()) {
+    return;
+  }
   if (LocalFrame* frame = GetDocument().GetFrame()) {
     // A press inside the selection arms a selection drag, which would
     // swallow the slider drag.

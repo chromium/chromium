@@ -384,11 +384,18 @@ void PointerEventManager::HandlePseudoElementRemoval(PseudoElement& pseudo) {
     }
   }
 
-  for (auto& entry : pending_pointer_capture_target_) {
-    if (entry.value && entry.value->IsPseudoElement() &&
-        pseudo.IsShadowIncludingInclusiveAncestorOf(*entry.value)) {
-      entry.value = parent;
+  if (parent && parent->isConnected()) {
+    for (auto& entry : pending_pointer_capture_target_) {
+      if (entry.value && entry.value->IsPseudoElement() &&
+          pseudo.IsShadowIncludingInclusiveAncestorOf(*entry.value)) {
+        entry.value = parent;
+      }
     }
+  } else {
+    pending_pointer_capture_target_.erase_if([&pseudo](const auto& entry) {
+      return entry.value && entry.value->IsPseudoElement() &&
+             pseudo.IsShadowIncludingInclusiveAncestorOf(*entry.value);
+    });
   }
 
   if (pointer_event_factory_) {
@@ -1623,6 +1630,9 @@ void PointerEventManager::ElementRemoved(Element* target) {
 
 bool PointerEventManager::SetPointerCapture(PointerId pointer_id,
                                             Element* target) {
+  if (!target || !target->isConnected()) {
+    return false;
+  }
   if (pointer_event_factory_->IsActiveButtonsState(pointer_id)) {
     pending_pointer_capture_target_.Set(pointer_id, target);
     return true;
@@ -1663,7 +1673,7 @@ void PointerEventManager::ReleasePointerCapture(PointerId pointer_id) {
 Element* PointerEventManager::GetMouseCaptureTarget() {
   const auto it =
       pending_pointer_capture_target_.find(PointerEventFactory::kMouseId);
-  if (it != pending_pointer_capture_target_.end()) {
+  if (it != pending_pointer_capture_target_.end() && it->value->isConnected()) {
     return it->value;
   }
   return nullptr;

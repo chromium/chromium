@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
@@ -1604,6 +1605,34 @@ TEST_F(PointerEventManagerTest,
       {}, {});
 
   EXPECT_EQ(GetDocument().title(), "null");
+}
+
+TEST_F(PointerEventManagerTest, SetPointerCaptureRejectsDisconnectedElement) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  resource.Complete(
+      "<body style='margin:0'><div style='width:100px;height:100px'></div>"
+      "</body>");
+  Compositor().BeginFrame();
+
+  GetEventHandler().HandleMousePressEvent(CreateTestMouseEvent(
+      WebInputEvent::Type::kMouseDown, gfx::PointF(50, 50)));
+
+  Element* disconnected = GetDocument().CreateRawElement(html_names::kDivTag);
+  ASSERT_FALSE(disconnected->isConnected());
+
+  GetEventHandler().SetPointerCapture(PointerEventFactory::kMouseId,
+                                      disconnected);
+  EXPECT_FALSE(GetEventHandler().HasPointerCapture(
+      PointerEventFactory::kMouseId, disconnected));
+
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(60, 60)),
+      {}, {});
+  GetEventHandler().HandleMouseReleaseEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseUp, gfx::PointF(60, 60)));
 }
 
 }  // namespace blink
