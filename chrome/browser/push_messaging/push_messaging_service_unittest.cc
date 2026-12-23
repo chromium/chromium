@@ -151,7 +151,8 @@ class PushMessagingServiceTest
     : public ::testing::Test,
       public push_messaging::AppIdentifierTestSupport {
  public:
-  PushMessagingServiceTest() = default;
+  explicit PushMessagingServiceTest(bool allow_silent_push = false)
+      : scoped_silent_push_command_line_(allow_silent_push) {}
   ~PushMessagingServiceTest() override = default;
 
   void SetUp() override {
@@ -430,6 +431,31 @@ class PushMessagingServiceTest
   }
 
  private:
+  // Configures `switches::kAllowSilentPush` before `task_environment_` starts
+  // ThreadPool workers and restores the process command line after
+  // `~BrowserTaskEnvironment()` joins them. Mutating `base::CommandLine` while
+  // background tasks are running (e.g. `SharedProtoDatabase::InitDatabase()`
+  // reading `HasSwitch()` via `base::SysInfo::IsLowEndDevice()`) is a TSan
+  // data race.
+  class ScopedSilentPushCommandLine {
+   public:
+    explicit ScopedSilentPushCommandLine(bool allow_silent_push) {
+      if (allow_silent_push) {
+        scoped_command_line_.emplace();
+        scoped_command_line_->GetProcessCommandLine()->AppendSwitch(
+            switches::kAllowSilentPush);
+      }
+    }
+
+    ScopedSilentPushCommandLine(const ScopedSilentPushCommandLine&) = delete;
+    ScopedSilentPushCommandLine& operator=(const ScopedSilentPushCommandLine&) =
+        delete;
+
+   private:
+    std::optional<base::test::ScopedCommandLine> scoped_command_line_;
+  };
+  ScopedSilentPushCommandLine scoped_silent_push_command_line_;
+
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 
@@ -825,20 +851,18 @@ TEST_F(PushMessagingServiceTest, StoredSubscriptionCountsBySubscriptionType) {
   histograms.ExpectUniqueSample(kStoredLegacyCountHistogram, 1, 1);
 }
 
-// TODO(crbug.com/599568565): Flaky under TSan due to ScopedCommandLine race.
-#if defined(THREAD_SANITIZER)
-#define MAYBE_RecordsDeliveryStatusBySubscriptionType \
-  DISABLED_RecordsDeliveryStatusBySubscriptionType
-#else
-#define MAYBE_RecordsDeliveryStatusBySubscriptionType \
-  RecordsDeliveryStatusBySubscriptionType
-#endif
-TEST_F(PushMessagingServiceTest,
-       MAYBE_RecordsDeliveryStatusBySubscriptionType) {
-  base::test::ScopedCommandLine scoped_command_line;
-  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
-      switches::kAllowSilentPush);
+// Enables `switches::kAllowSilentPush` before `BrowserTaskEnvironment` starts
+// ThreadPool workers so command-line mutation and restoration do not race with
+// background tasks under TSan.
+class PushMessagingServiceAllowSilentPushTest
+    : public PushMessagingServiceTest {
+ public:
+  PushMessagingServiceAllowSilentPushTest()
+      : PushMessagingServiceTest(/*allow_silent_push=*/true) {}
+};
 
+TEST_F(PushMessagingServiceAllowSilentPushTest,
+       RecordsDeliveryStatusBySubscriptionType) {
   PushMessagingServiceImpl* push_service = profile()->GetPushMessagingService();
   ASSERT_TRUE(push_service);
 
