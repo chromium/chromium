@@ -82,72 +82,80 @@ export function getHtml(this: SettingsAutofillAiAddOrEditDialogElement) {
                 this.getRequiredIndicator_(attributeInstanceItem)}
           </label>
 
-          <select id="month-select" class="md-select"
-              aria-label="${this.i18n(
-                  'autofillAiAccessibilityLabelMonthDropdown',
-                  attributeInstanceItem.type.typeNameAsString)}"
-              data-index="${index}" @change="${this.onMonthSelectChange_}">
-            <option value="">
-              $i18n{autofillAiMonthDropdownNoOptionSelected}
-            </option>
-            ${this.months_.map(month => html`
-              <option value="${month}"
-                  ?selected="${
-                      this.isMonthSelected_(attributeInstanceItem, month)}">
-                ${this.getMonthName_(month)}
-              </option>
-            `)}
-          </select>
-
-          <select id="day-select" class="md-select"
-              aria-label="${this.i18n(
-                  'autofillAiAccessibilityLabelDayDropdown',
-                  attributeInstanceItem.type.typeNameAsString)}"
-              data-index="${index}" @change="${this.onDaySelectChange_}">
-            <option value="">
-              $i18n{autofillAiDayDropdownNoOptionSelected}
-            </option>
-            ${this.days_.map(day => html`
-              <option value="${day}"
-                  ?selected="${
-                      this.isDaySelected_(attributeInstanceItem, day)}">
-                ${day}
-              </option>
-            `)}
-          </select>
-
-          <select id="year-select" class="md-select"
-              aria-label="${this.i18n(
-                  'autofillAiAccessibilityLabelYearDropdown',
-                  attributeInstanceItem.type.typeNameAsString)}"
-              data-index="${index}" @change="${this.onYearSelectChange_}">
-            <option value="">
-              $i18n{autofillAiYearDropdownNoOptionSelected}
-            </option>
-            ${this.isExistingYearOutOfBounds_(attributeInstanceItem) ? html`
-              <option value="${this.getExistingYear_(attributeInstanceItem)}"
-                  ?selected="${this.isYearSelected_(
-                      attributeInstanceItem,
-                      this.getExistingYear_(attributeInstanceItem))}">
-                ${this.getExistingYear_(attributeInstanceItem)}
-              </option>
+          ${this.dateFieldOrder_.map(part => html`
+            ${part === 'month' ? html`
+              <select id="month-select" class="md-select"
+                  aria-label="${this.i18n(
+                      'autofillAiAccessibilityLabelMonthDropdown',
+                      attributeInstanceItem.type.typeNameAsString)}"
+                  data-index="${index}" @change="${this.onMonthSelectChange_}">
+                <option value="">
+                  $i18n{autofillAiMonthDropdownNoOptionSelected}
+                </option>
+                ${this.months_.map(month => html`
+                  <option value="${month}"
+                      ?selected="${
+                          this.isMonthSelected_(attributeInstanceItem, month)}">
+                    ${this.getMonthName_(month)}
+                  </option>
+                `)}
+              </select>
             ` : ''}
-            <!-- TODO(crbug.com/403312087): Use an <hr> element instead. Resolve
-                 this TODO only when an <hr> element is also used for the
-                 country selector, for consistency. -->
-            <!-- This separator follows the same pattern as the one for
-                 the country selector. -->
-            <option value="SEPARATOR" disabled>
-              ------
-            </option>
-            ${this.years_.map(year => html`
-              <option value="${year}"
-                  ?selected="${
-                      this.isYearSelected_(attributeInstanceItem, year)}">
-                ${year}
-              </option>
-            `)}
-          </select>
+            ${part === 'day' ? html`
+              <select id="day-select" class="md-select"
+                  aria-label="${this.i18n(
+                      'autofillAiAccessibilityLabelDayDropdown',
+                      attributeInstanceItem.type.typeNameAsString)}"
+                  data-index="${index}" @change="${this.onDaySelectChange_}">
+                <option value="">
+                  $i18n{autofillAiDayDropdownNoOptionSelected}
+                </option>
+                ${this.days_.map(day => html`
+                  <option value="${day}"
+                      ?selected="${
+                          this.isDaySelected_(attributeInstanceItem, day)}">
+                    ${day}
+                  </option>
+                `)}
+              </select>
+            ` : ''}
+            ${part === 'year' ? html`
+              <select id="year-select" class="md-select"
+                  aria-label="${this.i18n(
+                      'autofillAiAccessibilityLabelYearDropdown',
+                      attributeInstanceItem.type.typeNameAsString)}"
+                  data-index="${index}" @change="${this.onYearSelectChange_}">
+                <option value="">
+                  $i18n{autofillAiYearDropdownNoOptionSelected}
+                </option>
+                ${this.isExistingYearOutOfBounds_(attributeInstanceItem) ?
+                    html`
+                  <option
+                      value="${this.getExistingYear_(attributeInstanceItem)}"
+                      ?selected="${this.isYearSelected_(
+                          attributeInstanceItem,
+                          this.getExistingYear_(attributeInstanceItem))}">
+                    ${this.getExistingYear_(attributeInstanceItem)}
+                  </option>
+                ` : ''}
+                <!-- TODO(crbug.com/403312087): Use an <hr> element instead.
+                     Resolve this TODO only when an <hr> element is also used
+                     for the country selector, for consistency. -->
+                <!-- This separator follows the same pattern as the one for
+                     the country selector. -->
+                <option value="SEPARATOR" disabled>
+                  ------
+                </option>
+                ${this.years_.map(year => html`
+                  <option value="${year}"
+                      ?selected="${
+                          this.isYearSelected_(attributeInstanceItem, year)}">
+                    ${year}
+                  </option>
+                `)}
+              </select>
+            ` : ''}
+          `)}
 
           <div id="date-validation-error" class="cr-form-field-label"
               ?hidden="${!this.isDateInvalid_(attributeInstanceItem)}">

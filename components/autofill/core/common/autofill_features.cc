@@ -230,6 +230,12 @@ BASE_FEATURE(kAutofillAiOnlineModelToggleNewTitle,
 // If enabled, AutofillAi supports order entities.
 BASE_FEATURE(kAutofillAiOrder, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch: When enabled, the Autofill AI add/edit dialog in Desktop
+// Settings orders date dropdowns (month, day, year) according to the UI locale
+// instead of hardcoding US month/day/year order.
+BASE_FEATURE(kAutofillAiOrderDateDropdownsByLocale,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When inference through the non-PI AutofillAi online model is run (implying
 // that AutofillAiUsePrivateAi is disabled) and this flag is enabled, an
 // additional inference request through the PI stack is run to compute shadow

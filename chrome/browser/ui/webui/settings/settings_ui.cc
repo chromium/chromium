@@ -526,6 +526,11 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
           autofill::features::kAutofillAiWalletPrivatePasses));
 
   html_source->AddBoolean(
+      "autofillAiOrderDateDropdownsByLocale",
+      base::FeatureList::IsEnabled(
+          autofill::features::kAutofillAiOrderDateDropdownsByLocale));
+
+  html_source->AddBoolean(
       "enableWalletDisclosureNoticePublicPass",
       base::FeatureList::IsEnabled(
           autofill::features::kAutofillEnableWalletDisclosureNoticePublicPass));

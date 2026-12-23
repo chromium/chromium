@@ -1304,6 +1304,87 @@ suite('AutofillAiAddOrEditDialogSelectElementUiTest', function() {
     });
   });
 
+  const dateOrderParams = [
+    {
+      locale: 'en-US',
+      expectedIds: ['month-select', 'day-select', 'year-select'],
+      title: 'DateSelectorOrder_EnUs',
+    },
+    {
+      locale: 'en-GB',
+      expectedIds: ['day-select', 'month-select', 'year-select'],
+      title: 'DateSelectorOrder_EnGb',
+    },
+    {
+      locale: 'ja',
+      expectedIds: ['year-select', 'month-select', 'day-select'],
+      title: 'DateSelectorOrder_Ja',
+    },
+    {
+      locale: 'zh-CN-u-ca-chinese',
+      expectedIds: ['year-select', 'month-select', 'day-select'],
+      title: 'DateSelectorOrder_ZhCnChineseCalendar',
+    },
+  ];
+
+  dateOrderParams.forEach((params) => {
+    test(params.title, async function() {
+      const originalLang = document.documentElement.lang;
+      document.documentElement.lang = params.locale;
+      try {
+        dialog.entityInstance = structuredClone(testEntityInstance);
+        document.body.appendChild(dialog);
+        await Promise.all([
+          entityDataManager.whenCalled('getAllAttributeTypesForEntityTypeName'),
+          entityDataManager.whenCalled(
+              'getRequiredAttributeTypesForEntityTypeName'),
+          entityDataManager.whenCalled('getAccountInfo'),
+        ]);
+        await microtasksFinished();
+
+        const selectIds =
+            Array
+                .from(dialog.shadowRoot.querySelectorAll<HTMLSelectElement>(
+                    '.date-field select'))
+                .map(select => select.id);
+        assertDeepEquals(params.expectedIds, selectIds);
+      } finally {
+        document.documentElement.lang = originalLang;
+      }
+    });
+  });
+
+  test('DateSelectorOrder_KillSwitchDisabled', async function() {
+    const originalLang = document.documentElement.lang;
+    const originalFlag =
+        loadTimeData.getBoolean('autofillAiOrderDateDropdownsByLocale');
+    document.documentElement.lang = 'en-GB';
+    loadTimeData.overrideValues({autofillAiOrderDateDropdownsByLocale: false});
+    try {
+      dialog.entityInstance = structuredClone(testEntityInstance);
+      document.body.appendChild(dialog);
+      await Promise.all([
+        entityDataManager.whenCalled('getAllAttributeTypesForEntityTypeName'),
+        entityDataManager.whenCalled(
+            'getRequiredAttributeTypesForEntityTypeName'),
+        entityDataManager.whenCalled('getAccountInfo'),
+      ]);
+      await microtasksFinished();
+
+      const selectIds =
+          Array
+              .from(dialog.shadowRoot.querySelectorAll<HTMLSelectElement>(
+                  '.date-field select'))
+              .map(select => select.id);
+      assertDeepEquals(
+          ['month-select', 'day-select', 'year-select'], selectIds);
+    } finally {
+      document.documentElement.lang = originalLang;
+      loadTimeData.overrideValues(
+          {autofillAiOrderDateDropdownsByLocale: originalFlag});
+    }
+  });
+
   test('EditEntityInstanceExistingYearOutOfBounds', async function() {
     // Set up the test.
     (testDateAttributeInstance.value as DateValue).year = '1800';

@@ -39,6 +39,37 @@ type DateValue = chrome.autofillPrivate.DateValue;
 type EntityInstance = chrome.autofillPrivate.EntityInstance;
 type EntityType = chrome.autofillPrivate.EntityType;
 type UpsertPassDetails = chrome.autofillPrivate.UpsertPassDetails;
+type DateFieldPart = 'month'|'day'|'year';
+
+const DEFAULT_DATE_FIELD_ORDER: readonly DateFieldPart[] =
+    ['month', 'day', 'year'];
+
+// Determines the display order of the month, day, and year dropdowns for
+// `locale`. Because `Intl.DateTimeFormat` has no API to query field ordering
+// directly, we format the current date via `formatToParts()` and inspect only
+// `part.type` (ignoring `part.value`). Uses the Gregorian calendar (`gregory`)
+// to match the dialog's dropdowns and avoid calendar-specific parts like
+// `relatedYear` replacing `year`.
+function getDateFieldOrder(locale: string): readonly DateFieldPart[] {
+  try {
+    // `formatToParts()` returns all tokens in the formatted string, including
+    // `literal` separators (e.g. `/`, `.`) and calendar-specific parts like
+    // `era`, so filter to the three date dropdown parts.
+    const parts =
+        new Intl.DateTimeFormat(locale || undefined, {calendar: 'gregory'})
+            .formatToParts()
+            .map(part => part.type)
+            .filter(
+                (type): type is DateFieldPart =>
+                    type === 'month' || type === 'day' || type === 'year');
+    // Ensure the result is a complete permutation of all three parts so the
+    // template never omits or duplicates a `<select>` element.
+    const uniqueParts = Array.from(new Set(parts));
+    return uniqueParts.length === 3 ? uniqueParts : DEFAULT_DATE_FIELD_ORDER;
+  } catch {
+    return DEFAULT_DATE_FIELD_ORDER;
+  }
+}
 
 export interface SettingsAutofillAiAddOrEditDialogElement {
   $: {
@@ -151,6 +182,8 @@ export class SettingsAutofillAiAddOrEditDialogElement extends
 
       years_: {type: Array},
 
+      dateFieldOrder_: {type: Array},
+
       /**
        * True while waiting for the backend to respond from Wallet API call.
        */
@@ -177,6 +210,8 @@ export class SettingsAutofillAiAddOrEditDialogElement extends
   protected accessor days_: string[] =
       Array.from({length: 31}, (_, i) => i + 1).map(String);
   protected accessor years_: string[];
+  protected accessor dateFieldOrder_: readonly DateFieldPart[] =
+      DEFAULT_DATE_FIELD_ORDER;
   private accessor userEmail_: string = '';
   protected accessor walletNoticeHtml_: TrustedHTML =
       window.trustedTypes!.emptyHTML;
@@ -221,6 +256,10 @@ export class SettingsAutofillAiAddOrEditDialogElement extends
   override async connectedCallback(): Promise<void> {
     super.connectedCallback();
     assert(this.entityInstance);
+    this.dateFieldOrder_ =
+        loadTimeData.getBoolean('autofillAiOrderDateDropdownsByLocale') ?
+        getDateFieldOrder(document.documentElement.lang) :
+        DEFAULT_DATE_FIELD_ORDER;
 
     this.countryList_ = await this.countryDetailManager_.getCountryList(
         /*forAccountStorage=*/ false);
