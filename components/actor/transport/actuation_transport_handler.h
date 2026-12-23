@@ -12,6 +12,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/transport/actuation_delegate.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
@@ -66,39 +67,53 @@ class ActuationTransportHandler : public stream_transport::TransportHandler {
   void HandlePauseTask(const std::string& request_id,
                        const std::string& task_id_str,
                        const proto::PauseTaskRequest& request);
-  void OnPauseTaskComplete(const std::string& request_id,
-                           const std::string& task_id_str,
-                           proto::PauseTaskResponse response);
+  void OnPauseTaskComplete(
+      const std::string& request_id,
+      const std::string& task_id_str,
+      TaskId task_id,
+      base::expected<proto::PauseTaskResponse, proto::TaskStopped> response);
 
   void HandleResumeTask(const std::string& request_id,
                         const std::string& task_id_str,
                         const proto::ResumeTaskRequest& request);
-  void OnResumeTaskComplete(const std::string& request_id,
-                            const std::string& task_id_str,
-                            proto::ResumeTaskResponse response);
+  void OnResumeTaskComplete(
+      const std::string& request_id,
+      const std::string& task_id_str,
+      TaskId task_id,
+      base::expected<proto::ResumeTaskResponse, proto::TaskStopped> response);
 
   void HandlePerformActions(const std::string& request_id,
                             const std::string& task_id_str,
                             const proto::PerformActionsRequest& request);
   void OnActComplete(const std::string& request_id,
                      const std::string& task_id_str,
-                     proto::PerformActionsResponse response);
+                     TaskId task_id,
+                     base::expected<proto::PerformActionsResponse,
+                                    proto::TaskStopped> response);
 
   void HandleResolveYield(const std::string& request_id,
                           const std::string& task_id_str,
                           const proto::ResolveYieldRequest& request);
-  void OnResolveYieldComplete(const std::string& request_id,
-                              const std::string& task_id_str,
-                              proto::ResolveYieldResponse response);
+  void OnResolveYieldComplete(
+      const std::string& request_id,
+      const std::string& task_id_str,
+      TaskId task_id,
+      base::expected<proto::ResolveYieldResponse, proto::TaskStopped> response);
 
   // Tells the server that the task is no longer running, in reply to
-  // `request_id`.
+  // `request_id`, and forgets `task_id_str` if it still maps to `task_id`.
   void SendTaskStopped(const std::string& request_id,
                        const std::string& task_id_str,
+                       TaskId task_id,
                        proto::TaskStopped task_stopped);
 
   void MaybeEraseStoppedTask(const std::string& task_id_str,
+                             TaskId task_id,
                              const proto::PerformActionsResponse& response);
+
+  // Forgets `task_id_str` if it still maps to `task_id`.
+  void EraseActiveTaskIfMatching(const std::string& task_id_str,
+                                 TaskId task_id);
 
   std::unique_ptr<ActuationDelegate> delegate_;
   // Maps server-owned task_id strings to Chrome-internal TaskIds for tasks

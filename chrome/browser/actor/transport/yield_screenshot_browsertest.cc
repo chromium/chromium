@@ -10,6 +10,7 @@
 #include "base/functional/callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -186,9 +187,12 @@ IN_PROC_BROWSER_TEST_F(YieldScreenshotBrowserTest,
 
   proto::PauseTaskRequest pause_request;
   pause_request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
-  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+  base::test::TestFuture<
+      base::expected<proto::PauseTaskResponse, proto::TaskStopped>>
+      pause_future;
   adapter_->PauseTask(task_id, pause_request, pause_future.GetCallback());
-  ExpectValidWebpYieldScreenshot(pause_future.Get());
+  ASSERT_TRUE(pause_future.Get().has_value());
+  ExpectValidWebpYieldScreenshot(pause_future.Get().value());
 }
 
 IN_PROC_BROWSER_TEST_F(YieldScreenshotBrowserTest,
@@ -226,9 +230,12 @@ IN_PROC_BROWSER_TEST_F(YieldScreenshotBrowserTest,
 
   proto::PauseTaskRequest pause_request;
   pause_request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
-  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+  base::test::TestFuture<
+      base::expected<proto::PauseTaskResponse, proto::TaskStopped>>
+      pause_future;
   adapter_->PauseTask(task_id, pause_request, pause_future.GetCallback());
-  ExpectValidWebpYieldScreenshot(pause_future.Get());
+  ASSERT_TRUE(pause_future.Get().has_value());
+  ExpectValidWebpYieldScreenshot(pause_future.Get().value());
 }
 
 }  // namespace

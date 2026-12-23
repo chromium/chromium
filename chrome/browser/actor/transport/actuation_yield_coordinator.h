@@ -18,7 +18,6 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/actor/core/task_id.h"
-#include "components/actor/transport/actuation_delegate.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
@@ -29,8 +28,9 @@ namespace actor {
 // resolutions back to the paused action.
 class ActuationYieldCoordinator {
  public:
-  using ActCallback = ActuationDelegate::ActCallback;
-  using ResolveYieldCallback = ActuationDelegate::ResolveYieldCallback;
+  using ActCallback = base::OnceCallback<void(proto::PerformActionsResponse)>;
+  using ResolveYieldCallback =
+      base::OnceCallback<void(proto::ResolveYieldResponse)>;
   using BuildResponseCallback = base::FunctionRef<proto::PerformActionsResponse(
       const proto::ObservationConfig*)>;
   using YieldEventCallback = base::RepeatingCallback<void(TaskId)>;

@@ -666,9 +666,15 @@ void ActorKeyedServiceAdapter::Act(TaskId task_id,
   const proto::ObservationConfig* observation_config =
       request.has_observation_config() ? &request.observation_config()
                                        : nullptr;
-  base::expected<ActuationYieldCoordinator::StartedAct, ActCallback> started =
-      yield_coordinator_.TryStartAct(task_id, observation_config,
-                                     std::move(callback));
+  base::expected<ActuationYieldCoordinator::StartedAct,
+                 ActuationYieldCoordinator::ActCallback>
+      started = yield_coordinator_.TryStartAct(
+          task_id, observation_config,
+          base::BindOnce(
+              [](ActCallback callback, proto::PerformActionsResponse response) {
+                std::move(callback).Run(std::move(response));
+              },
+              std::move(callback)));
   if (!started.has_value()) {
     proto::PerformActionsResponse response;
     response.set_status(proto::PerformActionsResponse::STATUS_ACTION_FAILED);
@@ -717,7 +723,14 @@ void ActorKeyedServiceAdapter::ResolveYield(
     TaskId task_id,
     const proto::ResolveYieldRequest& request,
     ResolveYieldCallback callback) {
-  yield_coordinator_.ResolveYield(task_id, request, std::move(callback));
+  yield_coordinator_.ResolveYield(
+      task_id, request,
+      base::BindOnce(
+          [](ResolveYieldCallback callback,
+             proto::ResolveYieldResponse response) {
+            std::move(callback).Run(std::move(response));
+          },
+          std::move(callback)));
 }
 
 // static

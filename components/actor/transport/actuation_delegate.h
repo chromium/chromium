@@ -6,6 +6,7 @@
 #define COMPONENTS_ACTOR_TRANSPORT_ACTUATION_DELEGATE_H_
 
 #include "base/functional/callback_forward.h"
+#include "base/types/expected.h"
 #include "components/actor/core/task_id.h"
 
 namespace actor {
@@ -22,6 +23,7 @@ class ResumeTaskResponse;
 class StartTaskRequest;
 class StartTaskResponse;
 class StopTaskRequest;
+class TaskStopped;
 }  // namespace proto
 
 // Delegate interface for executing actuation tasks and actions on the browser.
@@ -31,6 +33,9 @@ class StopTaskRequest;
 // progress, it must not leave behind a running task whose TaskId was never
 // reported through the StartTaskCallback, because the caller has no way to stop
 // it.
+//
+// PauseTask, ResumeTask, Act, and ResolveYield report a TaskStopped instead of
+// a response when the task is no longer running in the browser.
 class ActuationDelegate {
  public:
   virtual ~ActuationDelegate();
@@ -45,24 +50,26 @@ class ActuationDelegate {
                         const proto::StopTaskRequest& request,
                         StopTaskCallback callback) = 0;
 
-  using PauseTaskCallback = base::OnceCallback<void(proto::PauseTaskResponse)>;
+  using PauseTaskCallback = base::OnceCallback<void(
+      base::expected<proto::PauseTaskResponse, proto::TaskStopped>)>;
   virtual void PauseTask(TaskId task_id,
                          const proto::PauseTaskRequest& request,
                          PauseTaskCallback callback) = 0;
 
-  using ResumeTaskCallback =
-      base::OnceCallback<void(proto::ResumeTaskResponse)>;
+  using ResumeTaskCallback = base::OnceCallback<void(
+      base::expected<proto::ResumeTaskResponse, proto::TaskStopped>)>;
   virtual void ResumeTask(TaskId task_id,
                           const proto::ResumeTaskRequest& request,
                           ResumeTaskCallback callback) = 0;
 
-  using ActCallback = base::OnceCallback<void(proto::PerformActionsResponse)>;
+  using ActCallback = base::OnceCallback<void(
+      base::expected<proto::PerformActionsResponse, proto::TaskStopped>)>;
   virtual void Act(TaskId task_id,
                    const proto::PerformActionsRequest& request,
                    ActCallback callback) = 0;
 
-  using ResolveYieldCallback =
-      base::OnceCallback<void(proto::ResolveYieldResponse)>;
+  using ResolveYieldCallback = base::OnceCallback<void(
+      base::expected<proto::ResolveYieldResponse, proto::TaskStopped>)>;
   virtual void ResolveYield(TaskId task_id,
                             const proto::ResolveYieldRequest& request,
                             ResolveYieldCallback callback) = 0;

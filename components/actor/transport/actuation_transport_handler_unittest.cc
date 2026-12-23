@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
+#include "base/types/expected.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/actor/transport/actuation_delegate.h"
@@ -33,6 +34,12 @@ proto::PauseTaskResponse MakePauseTaskResponse(
   proto::PauseTaskResponse response;
   response.set_status(status);
   return response;
+}
+
+proto::TaskStopped MakeTaskStopped(proto::TaskStopped::Reason reason) {
+  proto::TaskStopped task_stopped;
+  task_stopped.set_reason(reason);
+  return task_stopped;
 }
 
 class FakeTransportSession : public stream_transport::TransportSession {
@@ -890,6 +897,162 @@ TEST_F(ActuationTransportHandlerTest, ActRejectsUnownedTask) {
   ASSERT_TRUE(upstream.has_task_stopped());
   EXPECT_EQ(upstream.task_stopped().reason(),
             proto::TaskStopped::TASK_NOT_FOUND);
+}
+
+TEST_F(ActuationTransportHandlerTest, ActSendsTaskStoppedFromDelegate) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.set_request_id("req_act");
+  downstream.mutable_perform_actions();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  delegate_->TakeActCallback().Run(
+      base::unexpected(MakeTaskStopped(proto::TaskStopped::STOPPED_BY_USER)));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].task_stopped().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActuationTransportHandlerTest, ActTaskStoppedKeepsRequestId) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.set_request_id("req_act");
+  downstream.mutable_perform_actions();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  delegate_->TakeActCallback().Run(
+      base::unexpected(MakeTaskStopped(proto::TaskStopped::STOPPED_BY_USER)));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].request_id(), "req_act");
+}
+
+TEST_F(ActuationTransportHandlerTest, TaskStoppedForgetsTheTask) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload act_msg;
+  act_msg.set_task_id("server-task-7");
+  act_msg.mutable_perform_actions();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      act_msg.SerializeAsString());
+  delegate_->TakeActCallback().Run(
+      base::unexpected(MakeTaskStopped(proto::TaskStopped::TAB_DETACHED)));
+
+  proto::ServerToBrowserPayload stop_msg;
+  stop_msg.set_task_id("server-task-7");
+  stop_msg.mutable_stop_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+
+  EXPECT_TRUE(delegate_->stopped_task_ids().empty());
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       StaleTaskStoppedDoesNotForgetRestartedTask) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload act_msg;
+  act_msg.set_task_id("server-task-7");
+  act_msg.mutable_perform_actions();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      act_msg.SerializeAsString());
+  ActuationDelegate::ActCallback stale_act_callback =
+      delegate_->TakeActCallback();
+  proto::ServerToBrowserPayload stop_msg;
+  stop_msg.set_task_id("server-task-7");
+  stop_msg.mutable_stop_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+  StartSessionTask(8, "server-task-7");
+
+  std::move(stale_act_callback)
+      .Run(base::unexpected(
+          MakeTaskStopped(proto::TaskStopped::STOPPED_BY_USER)));
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      act_msg.SerializeAsString());
+
+  EXPECT_EQ(delegate_->last_act_task_id(), TaskId(8));
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       StaleStoppedActResponseDoesNotForgetRestartedTask) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload act_msg;
+  act_msg.set_task_id("server-task-7");
+  act_msg.mutable_perform_actions();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      act_msg.SerializeAsString());
+  ActuationDelegate::ActCallback stale_act_callback =
+      delegate_->TakeActCallback();
+  proto::ServerToBrowserPayload stop_msg;
+  stop_msg.set_task_id("server-task-7");
+  stop_msg.mutable_stop_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      stop_msg.SerializeAsString());
+  StartSessionTask(8, "server-task-7");
+  proto::PerformActionsResponse stopped_response;
+  stopped_response.set_status(
+      proto::PerformActionsResponse::STATUS_TASK_CANCELLED);
+  stopped_response.set_action_status_code(
+      static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+
+  std::move(stale_act_callback).Run(std::move(stopped_response));
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      act_msg.SerializeAsString());
+
+  EXPECT_EQ(delegate_->last_act_task_id(), TaskId(8));
+}
+
+TEST_F(ActuationTransportHandlerTest, PauseTaskSendsTaskStoppedFromDelegate) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.mutable_pause_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  delegate_->TakePauseCallback().Run(base::unexpected(
+      MakeTaskStopped(proto::TaskStopped::USER_NAVIGATED_AWAY)));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].task_stopped().reason(),
+            proto::TaskStopped::USER_NAVIGATED_AWAY);
+}
+
+TEST_F(ActuationTransportHandlerTest, ResumeTaskSendsTaskStoppedFromDelegate) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.mutable_resume_task();
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  delegate_->TakeResumeCallback().Run(
+      base::unexpected(MakeTaskStopped(proto::TaskStopped::STOPPED_BY_USER)));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].task_stopped().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActuationTransportHandlerTest,
+       ResolveYieldSendsTaskStoppedFromDelegate) {
+  StartSessionTask(7, "server-task-7");
+  proto::ServerToBrowserPayload downstream;
+  downstream.set_task_id("server-task-7");
+  downstream.mutable_resolve_yield()->set_yield_id("yield-7");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      downstream.SerializeAsString());
+
+  delegate_->TakeResolveYieldCallback().Run(
+      base::unexpected(MakeTaskStopped(proto::TaskStopped::BROWSER_SHUTDOWN)));
+
+  ASSERT_EQ(session_.sent_messages().size(), 2u);
+  EXPECT_EQ(session_.sent_messages()[1].task_stopped().reason(),
+            proto::TaskStopped::BROWSER_SHUTDOWN);
 }
 
 TEST_F(ActuationTransportHandlerTest,

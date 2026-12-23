@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/types/expected.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
@@ -250,29 +251,37 @@ void ActuationTransportHandler::HandlePauseTask(
   if (pending_start_tasks_.contains(task_id_str)) {
     proto::PauseTaskResponse response;
     response.set_status(proto::PauseTaskResponse::STATUS_FAILED);
-    OnPauseTaskComplete(request_id, task_id_str, std::move(response));
+    OnPauseTaskComplete(request_id, task_id_str, TaskId(), std::move(response));
     return;
   }
 
   auto it = active_tasks_.find(task_id_str);
   if (it == active_tasks_.end()) {
-    SendTaskStopped(request_id, task_id_str, MakeTaskNotFoundStopReason());
+    SendTaskStopped(request_id, task_id_str, TaskId(),
+                    MakeTaskNotFoundStopReason());
     return;
   }
   delegate_->PauseTask(
       it->second, request,
       base::BindOnce(&ActuationTransportHandler::OnPauseTaskComplete,
-                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str));
+                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str,
+                     it->second));
 }
 
 void ActuationTransportHandler::OnPauseTaskComplete(
     const std::string& request_id,
     const std::string& task_id_str,
-    proto::PauseTaskResponse response) {
+    TaskId task_id,
+    base::expected<proto::PauseTaskResponse, proto::TaskStopped> response) {
+  if (!response.has_value()) {
+    SendTaskStopped(request_id, task_id_str, task_id,
+                    std::move(response.error()));
+    return;
+  }
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
-  *upstream.mutable_pause_task() = std::move(response);
+  *upstream.mutable_pause_task() = std::move(*response);
   std::ignore =
       SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
 }
@@ -284,29 +293,38 @@ void ActuationTransportHandler::HandleResumeTask(
   if (pending_start_tasks_.contains(task_id_str)) {
     proto::ResumeTaskResponse response;
     response.set_status(proto::ResumeTaskResponse::STATUS_FAILED);
-    OnResumeTaskComplete(request_id, task_id_str, std::move(response));
+    OnResumeTaskComplete(request_id, task_id_str, TaskId(),
+                         std::move(response));
     return;
   }
 
   auto it = active_tasks_.find(task_id_str);
   if (it == active_tasks_.end()) {
-    SendTaskStopped(request_id, task_id_str, MakeTaskNotFoundStopReason());
+    SendTaskStopped(request_id, task_id_str, TaskId(),
+                    MakeTaskNotFoundStopReason());
     return;
   }
   delegate_->ResumeTask(
       it->second, request,
       base::BindOnce(&ActuationTransportHandler::OnResumeTaskComplete,
-                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str));
+                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str,
+                     it->second));
 }
 
 void ActuationTransportHandler::OnResumeTaskComplete(
     const std::string& request_id,
     const std::string& task_id_str,
-    proto::ResumeTaskResponse response) {
+    TaskId task_id,
+    base::expected<proto::ResumeTaskResponse, proto::TaskStopped> response) {
+  if (!response.has_value()) {
+    SendTaskStopped(request_id, task_id_str, task_id,
+                    std::move(response.error()));
+    return;
+  }
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
-  *upstream.mutable_resume_task() = std::move(response);
+  *upstream.mutable_resume_task() = std::move(*response);
   std::ignore =
       SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
 }
@@ -321,30 +339,38 @@ void ActuationTransportHandler::HandlePerformActions(
     response.set_status(proto::PerformActionsResponse::STATUS_ACTION_FAILED);
     response.set_action_status_code(
         static_cast<int32_t>(mojom::ActionResultCode::kInvalidTaskStateForAct));
-    OnActComplete(request_id, task_id_str, std::move(response));
+    OnActComplete(request_id, task_id_str, TaskId(), std::move(response));
     return;
   }
 
   auto it = active_tasks_.find(task_id_str);
   if (it == active_tasks_.end()) {
-    SendTaskStopped(request_id, task_id_str, MakeTaskNotFoundStopReason());
+    SendTaskStopped(request_id, task_id_str, TaskId(),
+                    MakeTaskNotFoundStopReason());
     return;
   }
-  delegate_->Act(
-      it->second, request,
-      base::BindOnce(&ActuationTransportHandler::OnActComplete,
-                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str));
+  delegate_->Act(it->second, request,
+                 base::BindOnce(&ActuationTransportHandler::OnActComplete,
+                                weak_ptr_factory_.GetWeakPtr(), request_id,
+                                task_id_str, it->second));
 }
 
 void ActuationTransportHandler::OnActComplete(
     const std::string& request_id,
     const std::string& task_id_str,
-    proto::PerformActionsResponse response) {
-  MaybeEraseStoppedTask(task_id_str, response);
+    TaskId task_id,
+    base::expected<proto::PerformActionsResponse, proto::TaskStopped>
+        response) {
+  if (!response.has_value()) {
+    SendTaskStopped(request_id, task_id_str, task_id,
+                    std::move(response.error()));
+    return;
+  }
+  MaybeEraseStoppedTask(task_id_str, task_id, *response);
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
-  *upstream.mutable_perform_actions() = std::move(response);
+  *upstream.mutable_perform_actions() = std::move(*response);
   std::ignore =
       SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
 }
@@ -357,33 +383,42 @@ void ActuationTransportHandler::HandleResolveYield(
     proto::ResolveYieldResponse response;
     response.set_status(
         proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
-    OnResolveYieldComplete(request_id, task_id_str, std::move(response));
+    OnResolveYieldComplete(request_id, task_id_str, TaskId(),
+                           std::move(response));
     return;
   }
 
   auto it = active_tasks_.find(task_id_str);
   if (it == active_tasks_.end()) {
-    SendTaskStopped(request_id, task_id_str, MakeTaskNotFoundStopReason());
+    SendTaskStopped(request_id, task_id_str, TaskId(),
+                    MakeTaskNotFoundStopReason());
     return;
   }
   delegate_->ResolveYield(
       it->second, request,
       base::BindOnce(&ActuationTransportHandler::OnResolveYieldComplete,
-                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str));
+                     weak_ptr_factory_.GetWeakPtr(), request_id, task_id_str,
+                     it->second));
 }
 
 void ActuationTransportHandler::OnResolveYieldComplete(
     const std::string& request_id,
     const std::string& task_id_str,
-    proto::ResolveYieldResponse response) {
-  if (response.status() == proto::ResolveYieldResponse::STATUS_OK &&
-      response.has_perform_actions()) {
-    MaybeEraseStoppedTask(task_id_str, response.perform_actions());
+    TaskId task_id,
+    base::expected<proto::ResolveYieldResponse, proto::TaskStopped> response) {
+  if (!response.has_value()) {
+    SendTaskStopped(request_id, task_id_str, task_id,
+                    std::move(response.error()));
+    return;
+  }
+  if (response->status() == proto::ResolveYieldResponse::STATUS_OK &&
+      response->has_perform_actions()) {
+    MaybeEraseStoppedTask(task_id_str, task_id, response->perform_actions());
   }
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
-  *upstream.mutable_resolve_yield() = std::move(response);
+  *upstream.mutable_resolve_yield() = std::move(*response);
   std::ignore =
       SendUpstreamMessage(stream_transport::PayloadType::kActuation, upstream);
 }
@@ -391,7 +426,9 @@ void ActuationTransportHandler::OnResolveYieldComplete(
 void ActuationTransportHandler::SendTaskStopped(
     const std::string& request_id,
     const std::string& task_id_str,
+    TaskId task_id,
     proto::TaskStopped task_stopped) {
+  EraseActiveTaskIfMatching(task_id_str, task_id);
   proto::BrowserToServerPayload upstream;
   upstream.set_task_id(task_id_str);
   upstream.set_request_id(request_id);
@@ -402,6 +439,7 @@ void ActuationTransportHandler::SendTaskStopped(
 
 void ActuationTransportHandler::MaybeEraseStoppedTask(
     const std::string& task_id_str,
+    TaskId task_id,
     const proto::PerformActionsResponse& response) {
   if (response.status() != proto::PerformActionsResponse::STATUS_OK &&
       response.status() !=
@@ -409,7 +447,18 @@ void ActuationTransportHandler::MaybeEraseStoppedTask(
       response.status() !=
           proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT &&
       IsTaskStoppedResultCode(response.action_status_code())) {
-    active_tasks_.erase(task_id_str);
+    EraseActiveTaskIfMatching(task_id_str, task_id);
+  }
+}
+
+void ActuationTransportHandler::EraseActiveTaskIfMatching(
+    const std::string& task_id_str,
+    TaskId task_id) {
+  // The server may have stopped the task and started a new one with the same
+  // task_id since the request was sent.
+  if (auto it = active_tasks_.find(task_id_str);
+      it != active_tasks_.end() && it->second == task_id) {
+    active_tasks_.erase(it);
   }
 }
 
