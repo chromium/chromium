@@ -4,12 +4,13 @@
 
 #import "chrome/browser/ui/cocoa/share_menu_controller.h"
 
+#include <cstdint>
+
 #include "base/apple/foundation_util.h"
 #include "base/functional/bind.h"
 #include "base/mac/mac_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_macros.h"
-#include "base/run_loop.h"
 #include "base/strings/escape.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/threading/hang_watcher.h"
@@ -24,6 +25,7 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/omnibox/browser/location_bar_model.h"
+#include "content/public/browser/web_contents.h"
 #include "net/base/apple/url_conversions.h"
 #include "ui/base/accelerators/platform_accelerator_cocoa.h"
 #include "ui/base/base_window.h"
@@ -73,6 +75,15 @@ bool CanShare() {
   // The Reminders share extension reads title/URL from the currently active
   // activity.
   NSUserActivity* __strong _activity;
+
+  // The sharing service associated with the latest share request, used so a
+  // late delegate callback from an earlier service does not clear transition
+  // data belonging to a newer share.
+  NSSharingService* __weak _activeSharingService;
+
+  // Monotonically increasing ID for in-flight share requests so stale async
+  // snapshot callbacks are ignored if a newer share starts.
+  uint64_t _shareRequestId;
 }
 
 // NSMenuDelegate
@@ -172,14 +183,18 @@ bool CanShare() {
 - (void)sharingService:(NSSharingService*)service
          didShareItems:(NSArray*)items {
   UMA_HISTOGRAM_BOOLEAN("Mac.FileMenuNativeShare", true);
-  [self clearTransitionData];
+  if (service == _activeSharingService) {
+    [self clearTransitionData];
+  }
 }
 
 - (void)sharingService:(NSSharingService*)service
     didFailToShareItems:(NSArray*)items
                   error:(NSError*)error {
   UMA_HISTOGRAM_BOOLEAN("Mac.FileMenuNativeShare", false);
-  [self clearTransitionData];
+  if (service == _activeSharingService) {
+    [self clearTransitionData];
+  }
 }
 
 - (NSRect)sharingService:(NSSharingService*)service
@@ -202,18 +217,33 @@ bool CanShare() {
 
 // Private methods
 
+- (void)grabSnapshotForWindow:(NSWindow*)window
+                         rect:(const gfx::Rect&)rect
+                     callback:(base::OnceCallback<void(NSImage*)>)callback {
+  ui::GrabWindowSnapshot(
+      gfx::NativeWindow(window), rect,
+      base::BindOnce(
+          [](base::OnceCallback<void(NSImage*)> callback, gfx::Image image) {
+            std::move(callback).Run(image.IsEmpty() ? nil : image.ToNSImage());
+          },
+          std::move(callback)));
+}
+
 // Saves details required by delegate methods for the transition animation, and
-// calls the provided closure when done.
+// calls the provided closure when done (unless superseded by a newer request).
 - (void)saveTransitionDataFromBrowser:(BrowserWindowInterface*)browser
+                            requestId:(uint64_t)requestId
                          whenComplete:(base::OnceClosure)closure {
   _windowForShare = browser->GetWindow()->GetNativeWindow().GetNativeNSWindow();
   BrowserView* browserView = BrowserView::GetBrowserViewForBrowser(browser);
   if (!browserView) {
+    std::move(closure).Run();
     return;
   }
 
   views::View* contentsView = browserView->contents_container();
   if (!contentsView) {
+    std::move(closure).Run();
     return;
   }
 
@@ -224,23 +254,28 @@ bool CanShare() {
 
   gfx::Rect rectInWidget =
       browserView->ConvertRectToWidget(contentsView->bounds());
-  ui::GrabWindowSnapshot(gfx::NativeWindow(_windowForShare), rectInWidget,
-                         base::BindOnce(
-                             [](ShareMenuController* controller,
-                                base::OnceClosure closure, gfx::Image image) {
-                               if (!image.IsEmpty()) {
-                                 controller->_snapshotForShare =
-                                     image.ToNSImage();
-                               }
-                               std::move(closure).Run();
-                             },
-                             self, std::move(closure)));
+  [self
+      grabSnapshotForWindow:_windowForShare
+                       rect:rectInWidget
+                   callback:base::BindOnce(
+                                [](ShareMenuController* controller,
+                                   uint64_t requestId,
+                                   base::OnceClosure closure, NSImage* image) {
+                                  if (controller->_shareRequestId !=
+                                      requestId) {
+                                    return;
+                                  }
+                                  controller->_snapshotForShare = image;
+                                  std::move(closure).Run();
+                                },
+                                self, requestId, std::move(closure))];
 }
 
 - (void)clearTransitionData {
   _windowForShare = nil;
   _rectForShare = NSZeroRect;
   _snapshotForShare = nil;
+  _activeSharingService = nil;
   [_activity invalidate];
   _activity = nil;
 }
@@ -267,6 +302,10 @@ bool CanShare() {
   service.delegate = self;
   service.subject = title;
 
+  [self clearTransitionData];
+  _activeSharingService = service;
+  const uint64_t requestId = ++_shareRequestId;
+
   if ([service.name isEqual:kRemindersSharingServiceName]) {
     _activity = [[NSUserActivity alloc]
         initWithActivityType:NSUserActivityTypeBrowsingWeb];
@@ -277,14 +316,25 @@ bool CanShare() {
     _activity.title = title;
     [_activity becomeCurrent];
   }
-  base::RunLoop run_loop;
-  auto done = run_loop.QuitClosure();
   [self saveTransitionDataFromBrowser:browser
-                         whenComplete:base::BindOnce(^{
-                           [service performWithItems:@[ url ]];
-                           std::move(done).Run();
-                         })];
-  run_loop.Run();
+                            requestId:requestId
+                         whenComplete:base::BindOnce(
+                                          [](ShareMenuController* controller,
+                                             NSSharingService* service,
+                                             NSURL* url,
+                                             base::WeakPtr<content::WebContents>
+                                                 weakContents) {
+                                            if (!weakContents ||
+                                                !controller->_windowForShare ||
+                                                !controller->_windowForShare
+                                                     .visible) {
+                                              [controller clearTransitionData];
+                                              return;
+                                            }
+                                            [service performWithItems:@[ url ]];
+                                          },
+                                          self, service, url,
+                                          contents->GetWeakPtr())];
 }
 
 // Opens the "Sharing" subpane of the "Extensions" macOS preference pane.
