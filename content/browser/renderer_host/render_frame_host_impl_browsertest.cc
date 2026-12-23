@@ -13235,9 +13235,12 @@ IN_PROC_BROWSER_TEST_F(
       "a.com", "/connection_allowlist_response_origin.html"));
   ASSERT_TRUE(NavigateToURL(shell(), url));
 
-  RenderFrameHost* initiator_rfh = web_contents()->GetPrimaryMainFrame();
+  const url::Origin initiator_origin =
+      web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin();
   scoped_refptr<InitiatorNavigationState> initiator_state =
-      initiator_rfh->GetCurrentInitiatorNavigationState();
+      web_contents()
+          ->GetPrimaryMainFrame()
+          ->GetCurrentInitiatorNavigationState();
   ASSERT_TRUE(initiator_state);
 
   // Navigating to a non-allowlisted origin with `initiator_navigation_state`
@@ -13245,7 +13248,7 @@ IN_PROC_BROWSER_TEST_F(
   {
     GURL blocked_url(https_server()->GetURL("b.com", "/title2.html"));
     NavigationController::LoadURLParams params(blocked_url);
-    params.initiator_origin = initiator_rfh->GetLastCommittedOrigin();
+    params.initiator_origin = initiator_origin;
     params.initiator_navigation_state = initiator_state;
     params.is_renderer_initiated = true;
 
@@ -13263,7 +13266,7 @@ IN_PROC_BROWSER_TEST_F(
   {
     GURL allowed_url(https_server()->GetURL("a.com", "/title1.html"));
     NavigationController::LoadURLParams params(allowed_url);
-    params.initiator_origin = initiator_rfh->GetLastCommittedOrigin();
+    params.initiator_origin = initiator_origin;
     params.initiator_navigation_state = initiator_state;
     params.is_renderer_initiated = true;
 
