@@ -18,6 +18,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/trusted_vault/features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "crypto/process_bound_string.h"
 #include "device/fido/public/features.h"
@@ -30,21 +31,31 @@ namespace {
 class GpmPinServiceTest : public testing::Test {
  protected:
   base::test::ScopedFeatureList feature_list_{
-      device::kWebAuthnLocalGpmPasskeys};
+      {device::kWebAuthnLocalGpmPasskeys,
+       trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption}};
   content::BrowserTaskEnvironment task_environment_;
-  TestingProfile profile_;
 };
 
-TEST_F(GpmPinServiceTest, NullWhenFeatureDisabled) {
+TEST_F(GpmPinServiceTest, NullWhenLocalGpmPasskeysDisabled) {
   base::test::ScopedFeatureList disabled;
   disabled.InitAndDisableFeature(device::kWebAuthnLocalGpmPasskeys);
-  EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(&profile_));
+  TestingProfile profile;
+  EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(&profile));
+}
+
+TEST_F(GpmPinServiceTest, NullWhenSharedStorageDisabled) {
+  base::test::ScopedFeatureList disabled;
+  disabled.InitAndDisableFeature(
+      trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption);
+  TestingProfile profile;
+  EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(&profile));
 }
 
 TEST_F(GpmPinServiceTest, NullForOffTheRecordProfile) {
-  ASSERT_TRUE(GpmPinServiceFactory::GetForProfile(&profile_));
+  TestingProfile profile;
+  ASSERT_TRUE(GpmPinServiceFactory::GetForProfile(&profile));
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(
-      profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+      profile.GetPrimaryOTRProfile(/*create_if_needed=*/true)));
 }
 
 TEST_F(GpmPinServiceTest, NullForGuestProfile) {

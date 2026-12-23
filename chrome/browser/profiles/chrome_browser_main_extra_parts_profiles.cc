@@ -499,7 +499,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
 #include "chrome/browser/webauthn/gpm_pin_service_factory.h"
 #include "chrome/browser/webauthn/passkey_unlock_manager_factory.h"
-#include "device/fido/public/features.h"
 #endif
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
 #include "chrome/browser/policy/messaging_layer/util/manual_test_heartbeat_event_factory.h"
@@ -1608,9 +1607,7 @@ void ChromeBrowserMainExtraPartsProfiles::
   WebApkInstallServiceFactory::GetInstance();
 #endif
 #if !BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys)) {
-    webauthn::GpmPinServiceFactory::GetInstance();
-  }
+  webauthn::GpmPinServiceFactory::GetInstance();
   webauthn::ImmediateRequestRateLimiterFactory::GetInstance();
 #endif
   WebDataServiceFactory::GetInstance();

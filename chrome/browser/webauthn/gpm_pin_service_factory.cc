@@ -5,17 +5,16 @@
 #include "chrome/browser/webauthn/gpm_pin_service_factory.h"
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/webauthn/gpm/local_gpm_passkeys_util.h"
 #include "chrome/browser/webauthn/gpm_pin_service.h"
-#include "device/fido/public/features.h"
 
 namespace webauthn {
 
 // static
 GpmPinService* GpmPinServiceFactory::GetForProfile(Profile* profile) {
-  if (!base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys)) {
+  if (!IsLocalGpmPasskeysEnabled()) {
     return nullptr;
   }
   return static_cast<GpmPinService*>(
@@ -31,7 +30,6 @@ GpmPinServiceFactory* GpmPinServiceFactory::GetInstance() {
 GpmPinServiceFactory::GpmPinServiceFactory()
     : ProfileKeyedServiceFactory("GpmPinService",
                                  ProfileSelections::BuildForRegularProfile()) {
-  CHECK(base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys));
   DependsOn(IdentityManagerFactory::GetInstance());
 }
 
@@ -40,7 +38,7 @@ GpmPinServiceFactory::~GpmPinServiceFactory() = default;
 std::unique_ptr<KeyedService>
 GpmPinServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  CHECK(base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys));
+  CHECK(IsLocalGpmPasskeysEnabled());
   Profile* profile = Profile::FromBrowserContext(context);
   return std::make_unique<GpmPinService>(
       IdentityManagerFactory::GetForProfile(profile));

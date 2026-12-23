@@ -14,12 +14,10 @@ namespace webauthn {
 
 class GpmPinService;
 
-// Only registered when `device::kWebAuthnLocalGpmPasskeys` is enabled, so
-// `GetInstance()` and factories that depend on this one must check the flag.
 class GpmPinServiceFactory : public ProfileKeyedServiceFactory {
  public:
-  // Returns null if `device::kWebAuthnLocalGpmPasskeys` is disabled or
-  // `profile` is not a regular profile.
+  // Returns null if `IsLocalGpmPasskeysEnabled()` is false or `profile` is
+  // not a regular profile.
   static GpmPinService* GetForProfile(Profile* profile);
   static GpmPinServiceFactory* GetInstance();
 

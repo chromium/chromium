@@ -28,6 +28,7 @@
 #include "components/device_reauth/mock_device_authenticator.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/trusted_vault/features.h"
 #include "device/fido/public/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -158,7 +159,8 @@ class LocalChangePinControllerImplTest
   }
 
   base::test::ScopedFeatureList feature_list_{
-      device::kWebAuthnLocalGpmPasskeys};
+      {device::kWebAuthnLocalGpmPasskeys,
+       trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption}};
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
 };
