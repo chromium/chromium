@@ -48,7 +48,7 @@ class BiquadFilterHandler final : public AudioHandler {
   // set of frequencies (in Hz). The phase response is in radians.
   void GetFrequencyResponse(base::span<const float> frequency_hz,
                             base::span<float> mag_response,
-                            base::span<float> phase_response);
+                            base::span<float> phase_response) const;
   V8BiquadFilterType::Enum Type() const;
   void SetType(V8BiquadFilterType::Enum type);
 

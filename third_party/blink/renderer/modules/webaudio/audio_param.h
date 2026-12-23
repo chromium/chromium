@@ -115,7 +115,7 @@ class MODULES_EXPORT AudioParam final : public ScriptWrappable,
   BaseAudioContext* Context() const { return context_.Get(); }
 
  private:
-  void WarnIfOutsideRange(const String& param_methd, float value);
+  void WarnIfOutsideRange(const String& param_methd, float value) const;
 
   scoped_refptr<AudioParamHandler> handler_;
   Member<BaseAudioContext> context_;

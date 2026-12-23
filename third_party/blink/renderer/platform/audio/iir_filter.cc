@@ -121,7 +121,7 @@ void IIRFilter::Process(base::span<const float> source,
 
 void IIRFilter::GetFrequencyResponse(base::span<const float> frequency,
                                      base::span<float> mag_response,
-                                     base::span<float> phase_response) {
+                                     base::span<float> phase_response) const {
   DCHECK(!frequency.empty());
   DCHECK(!mag_response.empty());
   DCHECK(!phase_response.empty());

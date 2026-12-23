@@ -54,7 +54,7 @@ class MODULES_EXPORT AudioWorkletHandler final : public AudioHandler {
       base::expected<AudioWorkletProcessor*, AudioWorkletProcessorErrorDetails>
           result);
 
-  bool IsProcessorActive() { return is_processor_active_; }
+  bool IsProcessorActive() const { return is_processor_active_; }
   void MarkProcessorInactiveOnMainThread();
 
  private:

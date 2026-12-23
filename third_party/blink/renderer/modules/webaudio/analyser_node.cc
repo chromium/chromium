@@ -133,11 +133,12 @@ void AnalyserNode::getByteFrequencyData(NotShared<DOMUint8Array> array) {
                                             context()->currentTime());
 }
 
-void AnalyserNode::getFloatTimeDomainData(NotShared<DOMFloat32Array> array) {
+void AnalyserNode::getFloatTimeDomainData(
+    NotShared<DOMFloat32Array> array) const {
   GetAnalyserHandler().GetFloatTimeDomainData(array.Get());
 }
 
-void AnalyserNode::getByteTimeDomainData(NotShared<DOMUint8Array> array) {
+void AnalyserNode::getByteTimeDomainData(NotShared<DOMUint8Array> array) const {
   GetAnalyserHandler().GetByteTimeDomainData(array.Get());
 }
 

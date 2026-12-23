@@ -50,7 +50,7 @@ class PLATFORM_EXPORT ConeEffect final {
   // Returns scalar gain for the given source/listener positions/orientations
   double Gain(gfx::Point3F source_position,
               gfx::Vector3dF source_orientation,
-              gfx::Point3F listener_position);
+              gfx::Point3F listener_position) const;
 
   // Angles in degrees
   void SetInnerAngle(double inner_angle) { inner_angle_ = inner_angle; }

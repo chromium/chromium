@@ -175,7 +175,7 @@ void RealtimeAnalyser::GetByteFrequencyData(DOMUint8Array* destination_array,
 }
 
 void RealtimeAnalyser::GetFloatTimeDomainData(
-    DOMFloat32Array* destination_array) {
+    DOMFloat32Array* destination_array) const {
   DCHECK(IsMainThread());
   DCHECK(destination_array);
 
@@ -200,7 +200,8 @@ void RealtimeAnalyser::GetFloatTimeDomainData(
   }
 }
 
-void RealtimeAnalyser::GetByteTimeDomainData(DOMUint8Array* destination_array) {
+void RealtimeAnalyser::GetByteTimeDomainData(
+    DOMUint8Array* destination_array) const {
   DCHECK(IsMainThread());
   DCHECK(destination_array);
 

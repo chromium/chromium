@@ -671,7 +671,7 @@ void AudioBufferSourceHandler::SetBuffer(AudioBuffer* buffer,
   buffer_played_frames_ = 0;
 }
 
-unsigned AudioBufferSourceHandler::NumberOfChannels() {
+unsigned AudioBufferSourceHandler::NumberOfChannels() const {
   return Output(0).NumberOfChannels();
 }
 
@@ -908,7 +908,7 @@ double AudioBufferSourceHandler::ComputePlaybackRate() {
   return final_playback_rate;
 }
 
-double AudioBufferSourceHandler::GetMinPlaybackRate() {
+double AudioBufferSourceHandler::GetMinPlaybackRate() const {
   DCHECK(Context()->IsAudioThread());
   return min_playback_rate_;
 }

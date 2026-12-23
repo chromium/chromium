@@ -46,7 +46,7 @@ class MODULES_EXPORT ProcessorCreationParams final {
   ~ProcessorCreationParams() = default;
 
   const String& Name() const { return name_; }
-  MessagePortChannel PortChannel() { return message_port_channel_; }
+  MessagePortChannel PortChannel() const { return message_port_channel_; }
 
  private:
   const String name_;

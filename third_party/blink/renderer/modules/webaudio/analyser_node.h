@@ -60,8 +60,8 @@ class MODULES_EXPORT AnalyserNode final : public AudioNode {
   double smoothingTimeConstant() const;
   void getFloatFrequencyData(NotShared<DOMFloat32Array>);
   void getByteFrequencyData(NotShared<DOMUint8Array>);
-  void getFloatTimeDomainData(NotShared<DOMFloat32Array>);
-  void getByteTimeDomainData(NotShared<DOMUint8Array>);
+  void getFloatTimeDomainData(NotShared<DOMFloat32Array>) const;
+  void getByteTimeDomainData(NotShared<DOMUint8Array>) const;
 
   // InspectorHelperMixin
   void ReportDidCreate() final;

@@ -94,7 +94,8 @@ float AudioParam::value() const {
   return Handler().Value();
 }
 
-void AudioParam::WarnIfOutsideRange(const String& param_method, float value) {
+void AudioParam::WarnIfOutsideRange(const String& param_method,
+                                    float value) const {
   if (Context()->GetExecutionContext() &&
       (value < minValue() || value > maxValue())) {
     Context()->GetExecutionContext()->AddConsoleMessage(

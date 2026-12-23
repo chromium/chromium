@@ -47,7 +47,7 @@ class PLATFORM_EXPORT DistanceEffect final {
 
   // Returns scalar gain for the given distance the current distance model is
   // used
-  double Gain(double distance);
+  double Gain(double distance) const;
 
   ModelType Model() const { return model_; }
 
@@ -65,9 +65,9 @@ class PLATFORM_EXPORT DistanceEffect final {
   double RolloffFactor() const { return rolloff_factor_; }
 
  private:
-  double LinearGain(double distance);
-  double InverseGain(double distance);
-  double ExponentialGain(double distance);
+  double LinearGain(double distance) const;
+  double InverseGain(double distance) const;
+  double ExponentialGain(double distance) const;
 
   ModelType model_ = kModelInverse;
   double ref_distance_ = 1.0;

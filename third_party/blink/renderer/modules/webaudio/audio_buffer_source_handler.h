@@ -46,7 +46,7 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   // numberOfChannels() returns the number of output channels.  This value
   // equals the number of channels from the buffer.  If a new buffer is set with
   // a different number of channels, then this value will dynamically change.
-  unsigned NumberOfChannels();
+  unsigned NumberOfChannels() const;
 
   // Play-state
   void Start(double when, ExceptionState&);
@@ -155,7 +155,7 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   // conversion factor, and the value of playbackRate and detune AudioParams.
   double ComputePlaybackRate();
 
-  double GetMinPlaybackRate();
+  double GetMinPlaybackRate() const;
 
   // Sample data for the outputs of this node. The shared buffer can safely be
   // accessed from the audio thread.

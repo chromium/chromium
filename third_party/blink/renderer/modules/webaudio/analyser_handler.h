@@ -50,10 +50,10 @@ class AnalyserHandler final : public AudioHandler {
   void GetByteFrequencyData(DOMUint8Array* array, double current_time) {
     analyser_.GetByteFrequencyData(array, current_time);
   }
-  void GetFloatTimeDomainData(DOMFloat32Array* array) {
+  void GetFloatTimeDomainData(DOMFloat32Array* array) const {
     analyser_.GetFloatTimeDomainData(array);
   }
-  void GetByteTimeDomainData(DOMUint8Array* array) {
+  void GetByteTimeDomainData(DOMUint8Array* array) const {
     analyser_.GetByteTimeDomainData(array);
   }
 

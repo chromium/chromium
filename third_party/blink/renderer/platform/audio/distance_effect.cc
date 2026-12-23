@@ -36,7 +36,7 @@
 
 namespace blink {
 
-double DistanceEffect::Gain(double distance) {
+double DistanceEffect::Gain(double distance) const {
   switch (model_) {
     case kModelLinear:
       return LinearGain(distance);
@@ -48,7 +48,7 @@ double DistanceEffect::Gain(double distance) {
   NOTREACHED();
 }
 
-double DistanceEffect::LinearGain(double distance) {
+double DistanceEffect::LinearGain(double distance) const {
   // Clamp refDistance and distance according to the spec.
   double dref = std::min(ref_distance_, max_distance_);
   double dmax = std::max(ref_distance_, max_distance_);
@@ -64,7 +64,7 @@ double DistanceEffect::LinearGain(double distance) {
                     (dmax - dref));
 }
 
-double DistanceEffect::InverseGain(double distance) {
+double DistanceEffect::InverseGain(double distance) const {
   if (ref_distance_ == 0) {
     return 0;
   }
@@ -76,7 +76,7 @@ double DistanceEffect::InverseGain(double distance) {
                                               (distance - ref_distance_));
 }
 
-double DistanceEffect::ExponentialGain(double distance) {
+double DistanceEffect::ExponentialGain(double distance) const {
   if (ref_distance_ == 0) {
     return 0;
   }

@@ -259,7 +259,7 @@ void AudioDestinationUmaReporter::UpdateMetricNameForDualThreadMode() {
 }
 
 int AudioDestinationUmaReporter::PercentOfCallbackInterval(
-    base::TimeDelta duration) {
+    base::TimeDelta duration) const {
   return static_cast<int>(100 * (duration / expected_callback_interval_) /
                           kMetricsReportCycle);
 }

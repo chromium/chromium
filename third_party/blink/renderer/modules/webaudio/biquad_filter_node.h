@@ -66,7 +66,7 @@ class BiquadFilterNode final : public AudioNode {
   void getFrequencyResponse(NotShared<const DOMFloat32Array> frequency_hz,
                             NotShared<DOMFloat32Array> mag_response,
                             NotShared<DOMFloat32Array> phase_response,
-                            ExceptionState&);
+                            ExceptionState&) const;
 
   // InspectorHelperMixin
   void ReportDidCreate() final;

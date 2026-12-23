@@ -28,7 +28,7 @@ class PLATFORM_EXPORT IIRFilter final {
 
   void GetFrequencyResponse(base::span<const float> frequency,
                             base::span<float> mag_response,
-                            base::span<float> phase_response);
+                            base::span<float> phase_response) const;
 
   // Compute the tail time of the IIR filter
   double TailTime(double sample_rate,

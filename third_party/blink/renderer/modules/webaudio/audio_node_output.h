@@ -83,7 +83,9 @@ class MODULES_EXPORT AudioNodeOutput final {
   unsigned NumberOfChannels() const { return number_of_channels_; }
   bool IsChannelCountKnown() const { return NumberOfChannels() > 0; }
 
-  bool IsConnected() { return FanOutCount() > 0 || ParamFanOutCount() > 0; }
+  bool IsConnected() const {
+    return FanOutCount() > 0 || ParamFanOutCount() > 0;
+  }
 
   // Disable/Enable happens when there are still JavaScript references to a
   // node, but it has otherwise "finished" its work.  For example, when a note
@@ -122,13 +124,13 @@ class MODULES_EXPORT AudioNodeOutput final {
   // This method should not be called in audio thread rendering code, instead
   // renderingFanOutCount() should be used.
   // It must be called with the context's graph lock.
-  unsigned FanOutCount();
+  unsigned FanOutCount() const;
 
   // Similar to `FanOutCount()`, `ParamFanOutCount()` is the number of
   // AudioParams that this output is connected to.  This method MUST be
   // called from the main thread with the context graph lock.
   // For audio thread, use `RenderingParamFanOutCount()` instead.
-  unsigned ParamFanOutCount();
+  unsigned ParamFanOutCount() const;
 
   // Must be called with the context's graph lock.
   void DisconnectAllInputs();

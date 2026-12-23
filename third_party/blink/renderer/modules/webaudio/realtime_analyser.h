@@ -67,8 +67,8 @@ class RealtimeAnalyser final {
 
   void GetFloatFrequencyData(DOMFloat32Array*, double);
   void GetByteFrequencyData(DOMUint8Array*, double);
-  void GetFloatTimeDomainData(DOMFloat32Array*);
-  void GetByteTimeDomainData(DOMUint8Array*);
+  void GetFloatTimeDomainData(DOMFloat32Array*) const;
+  void GetByteTimeDomainData(DOMUint8Array*) const;
 
   // The audio thread writes input data here.
   void WriteInput(AudioBus*, uint32_t frames_to_process);

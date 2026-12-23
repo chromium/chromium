@@ -60,7 +60,9 @@ class CrossThreadAudioWorkletProcessorInfo {
   }
 
   const String& Name() const { return name_; }
-  Vector<CrossThreadAudioParamInfo> ParamInfoList() { return param_info_list_; }
+  Vector<CrossThreadAudioParamInfo> ParamInfoList() const {
+    return param_info_list_;
+  }
 
  private:
   const String name_;

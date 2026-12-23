@@ -396,7 +396,7 @@ void BiquadFilterHandler::CheckNumberOfChannelsForInput(AudioNodeInput* input) {
 void BiquadFilterHandler::GetFrequencyResponse(
     base::span<const float> frequency_hz,
     base::span<float> mag_response,
-    base::span<float> phase_response) {
+    base::span<float> phase_response) const {
   DCHECK(IsMainThread());
 
   // Compute the frequency response on a separate temporary coefficient set

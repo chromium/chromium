@@ -138,12 +138,12 @@ AudioBus* AudioNodeOutput::Bus() const {
   return is_in_place_ ? in_place_bus_.get() : internal_bus_.get();
 }
 
-unsigned AudioNodeOutput::FanOutCount() {
+unsigned AudioNodeOutput::FanOutCount() const {
   GetDeferredTaskHandler().AssertGraphOwner();
   return inputs_.size();
 }
 
-unsigned AudioNodeOutput::ParamFanOutCount() {
+unsigned AudioNodeOutput::ParamFanOutCount() const {
   GetDeferredTaskHandler().AssertGraphOwner();
   return params_.size();
 }

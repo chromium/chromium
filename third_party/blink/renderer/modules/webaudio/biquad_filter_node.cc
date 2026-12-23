@@ -185,7 +185,7 @@ void BiquadFilterNode::getFrequencyResponse(
     NotShared<const DOMFloat32Array> frequency_hz,
     NotShared<DOMFloat32Array> mag_response,
     NotShared<DOMFloat32Array> phase_response,
-    ExceptionState& exception_state) {
+    ExceptionState& exception_state) const {
   size_t frequency_hz_length = frequency_hz->length();
 
   if (mag_response->length() != frequency_hz_length) {

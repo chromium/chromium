@@ -62,7 +62,7 @@ class PLATFORM_EXPORT AudioDestinationUmaReporter final {
   // Calculates the percentage of `delta` relative to the expected callback
   // interval, scaled by `kMetricsReportCycle` for reporting.
   // Returns the percentage (0-100).
-  int PercentOfCallbackInterval(base::TimeDelta duration);
+  int PercentOfCallbackInterval(base::TimeDelta duration) const;
 
   int callback_count_ = 0;
   int fifo_underrun_count_ = 0;
