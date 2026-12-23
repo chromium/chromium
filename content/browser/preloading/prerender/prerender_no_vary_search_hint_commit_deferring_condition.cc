@@ -197,54 +197,51 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
   CHECK(prerender_host.were_headers_received());
 
   // Remove the observer from the prerender host.
-  const bool was_waiting_on_headers = MaybeStopWaitingOnHeaders();
-  CHECK(was_waiting_on_headers);
+  CHECK(MaybeStopWaitingOnHeaders());
 
   // Let the `prerender_host` know that this navigation is done waiting on the
   // associated prerender's headers.
-  if (was_waiting_on_headers) {
-    auto* navigation_request = NavigationRequest::From(&navigation_handle);
+  auto* navigation_request = NavigationRequest::From(&navigation_handle);
 
-    // Determine the finished reason.
-    using FinishedReason = PrerenderHost::WaitingForHeadersFinishedReason;
-    FinishedReason reason = FinishedReason::kUnknownFailure;
-    if (prerender_host.no_vary_search_parse_error().has_value()) {
-      using ParseError = network::mojom::NoVarySearchParseError;
-      switch (prerender_host.no_vary_search_parse_error().value()) {
-        case ParseError::kOk:
-          // kOk indicates there is no header. See the definition of this enum.
-          reason = FinishedReason::kNoVarySearchHeaderNotReceived;
-          break;
-        case ParseError::kDefaultValue:
-          // kDefaultValue indicates parsing is correct but led to default
-          // value.
-          reason = FinishedReason::kNoVarySearchHeaderReceivedButDefaultValue;
-          break;
-        case ParseError::kNotDictionary:
-        case ParseError::kUnknownDictionaryKey:
-        case ParseError::kNonBooleanKeyOrder:
-        case ParseError::kParamsNotStringList:
-        case ParseError::kExceptNotStringList:
-        case ParseError::kExceptWithoutTrueParams:
-          reason = FinishedReason::kNoVarySearchHeaderParseFailed;
-          break;
-      }
-    } else if (prerender_host.no_vary_search().has_value()) {
-      std::optional<UrlMatchType> match_type =
-          prerender_host.IsUrlMatch(GetNavigationHandle().GetURL());
-      if (match_type.has_value()) {
-        CHECK_EQ(match_type.value(), UrlMatchType::kNoVarySearch)
-            << "PrerenderNoVarySearchHintCommitDeferringCondition should be "
-            << "created only for UrlMatchType::kNoVarySearch.";
-        reason = FinishedReason::kNoVarySearchHeaderReceivedAndMatched;
-      } else {
-        reason = FinishedReason::kNoVarySearchHeaderReceivedButNotMatched;
-      }
-    } else if (navigation_request->DidEncounterError()) {
-      reason = FinishedReason::kPrerenderNavigationFailed;
+  // Determine the finished reason.
+  using FinishedReason = PrerenderHost::WaitingForHeadersFinishedReason;
+  FinishedReason reason = FinishedReason::kUnknownFailure;
+  if (prerender_host.no_vary_search_parse_error().has_value()) {
+    using ParseError = network::mojom::NoVarySearchParseError;
+    switch (prerender_host.no_vary_search_parse_error().value()) {
+      case ParseError::kOk:
+        // kOk indicates there is no header. See the definition of this enum.
+        reason = FinishedReason::kNoVarySearchHeaderNotReceived;
+        break;
+      case ParseError::kDefaultValue:
+        // kDefaultValue indicates parsing is correct but led to default
+        // value.
+        reason = FinishedReason::kNoVarySearchHeaderReceivedButDefaultValue;
+        break;
+      case ParseError::kNotDictionary:
+      case ParseError::kUnknownDictionaryKey:
+      case ParseError::kNonBooleanKeyOrder:
+      case ParseError::kParamsNotStringList:
+      case ParseError::kExceptNotStringList:
+      case ParseError::kExceptWithoutTrueParams:
+        reason = FinishedReason::kNoVarySearchHeaderParseFailed;
+        break;
     }
-    prerender_host.OnWaitingForHeadersFinished(reason);
+  } else if (prerender_host.no_vary_search().has_value()) {
+    std::optional<UrlMatchType> match_type =
+        prerender_host.IsUrlMatch(GetNavigationHandle().GetURL());
+    if (match_type.has_value()) {
+      CHECK_EQ(match_type.value(), UrlMatchType::kNoVarySearch)
+          << "PrerenderNoVarySearchHintCommitDeferringCondition should be "
+          << "created only for UrlMatchType::kNoVarySearch.";
+      reason = FinishedReason::kNoVarySearchHeaderReceivedAndMatched;
+    } else {
+      reason = FinishedReason::kNoVarySearchHeaderReceivedButNotMatched;
+    }
+  } else if (navigation_request->DidEncounterError()) {
+    reason = FinishedReason::kPrerenderNavigationFailed;
   }
+  prerender_host.OnWaitingForHeadersFinished(reason);
 
   // We don't need the timer anymore.
   block_until_head_timer_.reset();
@@ -261,22 +258,17 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
 void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
     PrerenderFinalStatus status) {
   // Stop observing the prerender host before running cleanup.
-  const bool was_waiting_on_headers = MaybeStopWaitingOnHeaders();
-  CHECK(was_waiting_on_headers);
+  CHECK(MaybeStopWaitingOnHeaders());
 
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   if (prerender_frame_tree_node) {
     PrerenderHost& prerender_host =
         PrerenderHost::GetFromFrameTreeNode(*prerender_frame_tree_node);
-
-    // We might need to hold more state to know.
-    if (was_waiting_on_headers) {
-      // Let the `prerender_host` know that this navigation is done waiting on
-      // the associated prerender's headers.
-      prerender_host.OnWaitingForHeadersFinished(
-          PrerenderHost::WaitingForHeadersFinishedReason::kHostDestroyed);
-    }
+    // Let the `prerender_host` know that this navigation is done waiting on
+    // the associated prerender's headers.
+    prerender_host.OnWaitingForHeadersFinished(
+        PrerenderHost::WaitingForHeadersFinishedReason::kHostDestroyed);
   }
 
   // We don't need the timer anymore.
