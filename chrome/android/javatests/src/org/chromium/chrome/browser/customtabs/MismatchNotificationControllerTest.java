@@ -4,10 +4,6 @@
 
 package org.chromium.chrome.browser.customtabs;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -28,6 +24,7 @@ import android.content.Context;
 import android.view.ViewGroup;
 
 import androidx.test.filters.MediumTest;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -43,6 +40,7 @@ import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -177,13 +175,11 @@ public class MismatchNotificationControllerTest {
                         mMismatchNotificationController.showSignedOutMessage(
                                 mActivityTestRule.getActivity(), this::onClose));
 
-        // Verify that the message is displayed
-        onView(withText(R.string.custom_tabs_signed_out_message_title))
-                .check(matches(isDisplayed()));
-        onView(withText(R.string.custom_tabs_signed_out_message_subtitle))
-                .check(matches(isDisplayed()));
-        onView(withText(R.string.custom_tabs_signed_out_message_button))
-                .check(matches(isDisplayed()));
+        // Verify that the message is displayed.
+        CustomTabActivity activity = mActivityTestRule.getActivity();
+        waitForView(activity, withText(R.string.custom_tabs_signed_out_message_title));
+        waitForView(activity, withText(R.string.custom_tabs_signed_out_message_subtitle));
+        waitForView(activity, withText(R.string.custom_tabs_signed_out_message_button));
     }
 
     @Test
@@ -209,7 +205,10 @@ public class MismatchNotificationControllerTest {
 
     private void startAndVerifySigninFlow() {
         // Click the primary button to initiate the sign-in flow.
-        waitForView(withText(R.string.custom_tabs_signed_out_message_button)).click();
+        waitForView(
+                        mActivityTestRule.getActivity(),
+                        withText(R.string.custom_tabs_signed_out_message_button))
+                .click();
 
         // Verify that the message was dismissed.
         waitForNoView(withText(R.string.custom_tabs_signed_out_message_subtitle));
@@ -257,8 +256,9 @@ public class MismatchNotificationControllerTest {
                                 mActivityTestRule.getActivity(), this::onClose));
 
         // Verify that the message is displayed.
-        onView(withText(R.string.custom_tabs_signed_out_message_subtitle))
-                .check(matches(isDisplayed()));
+        waitForView(
+                mActivityTestRule.getActivity(),
+                withText(R.string.custom_tabs_signed_out_message_subtitle));
 
         // Sign in.
         SigninTestUtil.signin(
@@ -277,14 +277,16 @@ public class MismatchNotificationControllerTest {
                                 mActivityTestRule.getActivity(), this::onClose));
 
         // Verify that the message is displayed.
-        onView(withText(R.string.custom_tabs_signed_out_message_subtitle))
-                .check(matches(isDisplayed()));
+        waitForView(
+                mActivityTestRule.getActivity(),
+                withText(R.string.custom_tabs_signed_out_message_subtitle));
 
         // Adding and removing a different account should not dismiss the message.
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT2);
         mSigninTestRule.removeAccount(TestAccounts.ACCOUNT2.getId());
-        onView(withText(R.string.custom_tabs_signed_out_message_subtitle))
-                .check(matches(isDisplayed()));
+        waitForView(
+                mActivityTestRule.getActivity(),
+                withText(R.string.custom_tabs_signed_out_message_subtitle));
 
         // Remove the account.
         mSigninTestRule.removeAccount(TestAccounts.ACCOUNT1.getId());
@@ -308,7 +310,7 @@ public class MismatchNotificationControllerTest {
         int titleRes = R.string.custom_tabs_signed_out_message_subtitle;
 
         // Verify that the message is displayed.
-        onView(withText(titleRes)).check(matches(isDisplayed()));
+        waitForView(mActivityTestRule.getActivity(), withText(titleRes));
 
         // Dismiss the message as if it were swiped away. A real Espresso swipe is flaky here: the
         // message banner ignores swipes until its enter animation has finished, which is not
@@ -353,11 +355,10 @@ public class MismatchNotificationControllerTest {
         int titleRes = R.string.custom_tabs_signed_out_message_subtitle;
 
         // Verify that the message is displayed.
-        onView(withText(titleRes)).check(matches(isDisplayed()));
+        waitForView(mActivityTestRule.getActivity(), withText(titleRes));
 
-        // Tab close button, and wait till the callback updates the result.
-        onView(withId(R.id.close_button)).perform(click());
-        mCloseCallbackHelper.waitForOnly();
+        // Tap close button, and wait until the activity finishes and the callback updates.
+        closeCctAndWaitForDismissal();
 
         assertEquals(
                 "Closing CCT should result in TIMED_OUT",
@@ -371,24 +372,24 @@ public class MismatchNotificationControllerTest {
         // Display a message UI of high priority that won't let the sign-in message be visible.
         ThreadUtils.runOnUiThreadBlocking(this::showHighPriorityMessage);
 
+        CustomTabActivity activity = mActivityTestRule.getActivity();
         int titleRes = R.string.account_selection_content_description;
-        onView(withText(titleRes)).check(matches(isDisplayed()));
+        waitForView(activity, withText(titleRes));
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mMismatchNotificationController.showSignedOutMessage(
-                                mActivityTestRule.getActivity(), this::onClose));
+                                activity, this::onClose));
 
         // Verify that the message is displayed but actually doesn't get visible.
         titleRes = R.string.custom_tabs_signed_out_message_subtitle;
-        onView(withText(titleRes)).check(matches(isDisplayed()));
+        waitForView(activity, withText(titleRes));
         assertFalse(
                 "Message should not be visible as it gets queued behind",
                 mMismatchNotificationController.wasShownForTesting());
 
         // Tap close button
-        onView(withId(R.id.close_button)).perform(click());
-        mCloseCallbackHelper.waitForOnly();
+        closeCctAndWaitForDismissal();
 
         assertEquals(
                 "Message that was never visible should result in UNKNOWN",
@@ -405,27 +406,34 @@ public class MismatchNotificationControllerTest {
                                 mActivityTestRule.getActivity(), this::onClose));
 
         // Verify that the message is displayed.
+        CustomTabActivity activity = mActivityTestRule.getActivity();
         int titleRes = R.string.custom_tabs_signed_out_message_subtitle;
-        onView(withText(titleRes)).check(matches(isDisplayed()));
+        waitForView(activity, withText(titleRes));
 
         // Display a message UI of high priority in succession, hiding the sign-in message.
         ThreadUtils.runOnUiThreadBlocking(this::showHighPriorityMessage);
 
         titleRes = R.string.account_selection_content_description;
-        onView(withText(titleRes)).check(matches(isDisplayed()));
+        waitForView(activity, withText(titleRes));
 
         // The sign-in message was visible momentarily but soon got hidden.
         // Should this be regarded as invisible, and result in UNKNOWN instead of TIMED_OUT?
         assertTrue("Message was visible.", mMismatchNotificationController.wasShownForTesting());
 
         // Tap close button
-        onView(withId(R.id.close_button)).perform(click());
-        mCloseCallbackHelper.waitForOnly();
+        closeCctAndWaitForDismissal();
 
         assertEquals(
                 "Message that was visible should result in TIMED_OUT",
                 CloseType.TIMED_OUT.getNumber(),
                 mCloseType);
+    }
+
+    private void closeCctAndWaitForDismissal() throws TimeoutException {
+        CustomTabActivity activity = mActivityTestRule.getActivity();
+        waitForView(activity, withId(R.id.close_button)).click();
+        ApplicationTestUtils.waitForActivityState(activity, Stage.DESTROYED);
+        mCloseCallbackHelper.waitForOnly();
     }
 
     private void onClose(int closeType) {
