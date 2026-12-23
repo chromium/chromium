@@ -117,6 +117,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeMetricsTest.java",
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModePrefsViewUnitTest.java",
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeServiceFactoryUnitTest.java",
+    "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeTabUtilsTest.java",
     "java/src/org/chromium/chrome/browser/reader_mode/ReaderModeToolbarButtonControllerTest.java",
     "java/src/org/chromium/chrome/browser/reader_mode/TabDistillabilityProviderTest.java",
   ]
@@ -150,6 +151,7 @@ robolectric_library("junit") {
     "//components/browser_ui/bottomsheet/android:manager_java",
     "//components/browser_ui/theme/android:java_resources",
     "//components/messages/android:java",
+    "//components/navigation_interception/android:navigation_interception_java",
     "//components/prefs/android:java",
     "//components/ukm/android:java",
     "//components/user_prefs/android:java",
