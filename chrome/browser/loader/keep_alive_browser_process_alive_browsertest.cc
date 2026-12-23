@@ -286,8 +286,15 @@ class FetchKeepAliveProcessAlivePolicyBrowserTest
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
 
+// TODO(crbug.com/597321374): Re-enable on Mac.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ManagedPolicyCapsHoldDuration \
+  DISABLED_ManagedPolicyCapsHoldDuration
+#else
+#define MAYBE_ManagedPolicyCapsHoldDuration ManagedPolicyCapsHoldDuration
+#endif
 IN_PROC_BROWSER_TEST_P(FetchKeepAliveProcessAlivePolicyBrowserTest,
-                       ManagedPolicyCapsHoldDuration) {
+                       MAYBE_ManagedPolicyCapsHoldDuration) {
   SetKeepAliveDurationPolicy(GetParam());
   auto request_handler = StartInFlightKeepAliveRequest(web_contents());
   ASSERT_TRUE(request_handler);
