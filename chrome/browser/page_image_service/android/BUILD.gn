@@ -12,6 +12,7 @@ source_set("android") {
   ]
 
   public_deps = [
+    ":jni_headers",
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/page_image_service",
@@ -19,7 +20,6 @@ source_set("android") {
   ]
 
   deps = [
-    ":jni_headers",
     "//chrome/browser/page_image_service",
     "//chrome/browser/signin",
   ]

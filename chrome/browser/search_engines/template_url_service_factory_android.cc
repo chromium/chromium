@@ -11,9 +11,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/search_engines/android/jni_headers/TemplateUrlServiceFactory_jni.h"
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_TemplateUrlServiceFactory_GetTemplateUrlService(JNIEnv* env,
-                                                    Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JTemplateUrlService>
+JNI_TemplateUrlServiceFactory_GetTemplateUrlService(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M163);
   return TemplateURLServiceFactory::GetForProfile(profile)->GetJavaObject();
 }

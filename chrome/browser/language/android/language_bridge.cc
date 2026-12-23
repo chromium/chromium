@@ -22,7 +22,7 @@ std::vector<base::i18n::LanguageTag> LanguageBridge::GetULPLanguagesFromDevice(
     std::string account_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> locales =
-      Java_LanguageBridge_getULPLanguagesFromDevice(env, account_name);
+      LanguageBridgeJni::getULPLanguagesFromDevice(env, account_name);
   std::vector<base::i18n::LanguageTag> tags;
   tags.reserve(locales.size());
   for (const std::string& locale : locales) {
@@ -38,7 +38,6 @@ std::vector<base::i18n::LanguageTag> LanguageBridge::GetULPLanguagesFromDevice(
 
 // Gets the ULP languages from the Android only preference.
 static std::vector<std::string> JNI_LanguageBridge_GetULPFromPreference(
-    JNIEnv* env,
     Profile* profile) {
   return base::ToVector(
       language::LanguagePrefs(profile->GetPrefs()).GetULPLanguages(),

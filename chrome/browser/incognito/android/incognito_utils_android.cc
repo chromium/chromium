@@ -20,13 +20,12 @@ namespace chrome::android {
 
 bool ShouldOpenIncognitoAsWindow() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_IncognitoUtils_shouldOpenIncognitoAsWindow(env);
+  return IncognitoUtilsJni::shouldOpenIncognitoAsWindow(env);
 }
 
 }  // namespace chrome::android
 
-static bool JNI_IncognitoUtils_GetIncognitoModeEnabled(JNIEnv* env,
-                                                       Profile* profile) {
+static bool JNI_IncognitoUtils_GetIncognitoModeEnabled(Profile* profile) {
   policy::IncognitoModeAvailability incognito_pref =
       IncognitoModePrefs::GetAvailability(profile);
   DCHECK(incognito_pref == policy::IncognitoModeAvailability::kEnabled ||
@@ -37,8 +36,7 @@ static bool JNI_IncognitoUtils_GetIncognitoModeEnabled(JNIEnv* env,
   return incognito_pref != policy::IncognitoModeAvailability::kDisabled;
 }
 
-static bool JNI_IncognitoUtils_GetIncognitoModeForced(JNIEnv* env,
-                                                      Profile* profile) {
+static bool JNI_IncognitoUtils_GetIncognitoModeForced(Profile* profile) {
   policy::IncognitoModeAvailability incognito_pref =
       IncognitoModePrefs::GetAvailability(profile);
   DCHECK(incognito_pref == policy::IncognitoModeAvailability::kEnabled ||
@@ -49,8 +47,7 @@ static bool JNI_IncognitoUtils_GetIncognitoModeForced(JNIEnv* env,
   return incognito_pref == policy::IncognitoModeAvailability::kForced;
 }
 
-static bool JNI_IncognitoUtils_GetIncognitoModeManaged(JNIEnv* env,
-                                                       Profile* profile) {
+static bool JNI_IncognitoUtils_GetIncognitoModeManaged(Profile* profile) {
   PrefService* prefs = profile->GetPrefs();
   return prefs->IsManagedPreference(
              policy::policy_prefs::kIncognitoModeAvailability) ||

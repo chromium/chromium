@@ -12,7 +12,7 @@
 #include "chrome/browser/search_engines/android/jni_headers/ExtensionControlHandler_jni.h"
 
 static jni_zero::JniUniquePtr<ExtensionControlHandler>
-JNI_ExtensionControlHandler_Init(JNIEnv* env, Profile* profile) {
+JNI_ExtensionControlHandler_Init(Profile* profile) {
   return jni_zero::MakeUnique<ExtensionControlHandler>(profile);
 }
 
@@ -21,8 +21,7 @@ ExtensionControlHandler::ExtensionControlHandler(Profile* profile)
 
 ExtensionControlHandler::~ExtensionControlHandler() = default;
 
-void ExtensionControlHandler::DisableExtension(JNIEnv* env,
-                                               std::string extension_id) {
+void ExtensionControlHandler::DisableExtension(std::string extension_id) {
   auto* extension_registrar = extensions::ExtensionRegistrar::Get(profile_);
   extension_registrar->DisableExtension(
       extension_id, {extensions::disable_reason::DISABLE_USER_ACTION});

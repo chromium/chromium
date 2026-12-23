@@ -34,7 +34,6 @@ void HandleImageUrlResponse(ScopedJavaGlobalRef<JCallback<JGURL>> callback,
 }  // namespace
 
 static jni_zero::JniUniquePtr<ImageServiceBridge> JNI_ImageServiceBridge_Init(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(!profile->IsOffTheRecord(), base::NotFatalUntil::M161);
   return jni_zero::MakeUnique<ImageServiceBridge>(
@@ -42,7 +41,6 @@ static jni_zero::JniUniquePtr<ImageServiceBridge> JNI_ImageServiceBridge_Init(
 }
 
 static std::string JNI_ImageServiceBridge_ClientIdToString(
-    JNIEnv* env,
     const int32_t client_id) {
   return page_image_service::ClientIdToString(
       static_cast<page_image_service::mojom::ClientId>(client_id));
@@ -54,16 +52,16 @@ ImageServiceBridge::ImageServiceBridge(
 
 ImageServiceBridge::~ImageServiceBridge() = default;
 
-void ImageServiceBridge::FetchImageUrlFor(JNIEnv* env,
-                                          const bool is_account_data,
-                                          const int32_t client_id,
-                                          const GURL& page_url,
-                                          JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<JCallback<JGURL>> callback(j_callback);
+void ImageServiceBridge::FetchImageUrlFor(
+    const bool is_account_data,
+    const int32_t client_id,
+    const GURL& page_url,
+    JavaRef<JCallback<JGURL>> j_callback) {
   FetchImageUrlForImpl(
       is_account_data,
       static_cast<page_image_service::mojom::ClientId>(client_id), page_url,
-      base::BindOnce(&HandleImageUrlResponse, callback));
+      base::BindOnce(&HandleImageUrlResponse,
+                     ScopedJavaGlobalRef<JCallback<JGURL>>(j_callback)));
 }
 
 void ImageServiceBridge::FetchImageUrlForImpl(

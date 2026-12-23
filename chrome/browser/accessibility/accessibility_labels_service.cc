@@ -355,7 +355,6 @@ bool AccessibilityLabelsService::GetAndroidEnabledStatus() {
 }
 
 static void JNI_ImageDescriptionsController_GetImageDescriptionsOnce(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);

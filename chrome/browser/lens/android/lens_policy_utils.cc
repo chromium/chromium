@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lens/android/lens_prefs.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -12,8 +10,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/LensPolicyUtils_jni.h"
 
-static bool JNI_LensPolicyUtils_GetLensCameraAssistedSearchEnabled(
-    JNIEnv* env) {
+static bool JNI_LensPolicyUtils_GetLensCameraAssistedSearchEnabled() {
   return g_browser_process->local_state()->GetBoolean(
       lens::kLensCameraAssistedSearchEnabled);
 }

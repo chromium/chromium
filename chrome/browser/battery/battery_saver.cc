@@ -36,8 +36,7 @@ bool IsBatterySaverEnabled() {
   }
 #if BUILDFLAG(IS_ANDROID)
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return battery::android::Java_BatterySaverOSSetting_isBatterySaverEnabled(
-      env);
+  return BatterySaverOSSettingJni::isBatterySaverEnabled(env);
 #else
   return false;
 #endif

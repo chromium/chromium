@@ -684,7 +684,7 @@ bool ChromeAutocompleteProviderClient::IsLensEnabled() const {
 #if BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(lens::features::kLensOverlayAndroid)) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_LensSupportStatusHelper_isLensSearchSupported(
+    return LensSupportStatusHelperJni::isLensSearchSupported(
         env, profile_->GetJavaObject(),
         profile_->IsPrimaryOTRProfileWithRegularParent());
   }

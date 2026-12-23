@@ -17,7 +17,6 @@
 #include "chrome/browser/renderer_host/android/chrome_navigation_ui_data_jni/ChromeNavigationUiData_jni.h"
 
 static int64_t JNI_ChromeNavigationUiData_Create(
-    JNIEnv* env,
     std::optional<int64_t> bookmark_id,
     std::optional<int64_t> twa_launch_token,
     bool force_no_https_upgrade,

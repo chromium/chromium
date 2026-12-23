@@ -32,7 +32,7 @@ constexpr base::TimeDelta kAppUpdateCheckInterval = base::Hours(1);
 const int kAppNotificationStatusBoundary = 3;
 
 void EmitAppNotificationStatusHistogram() {
-  auto status = Java_NotificationSystemStatusUtil_getAppNotificationStatus(
+  auto status = NotificationSystemStatusUtilJni::getAppNotificationStatus(
       jni_zero::AttachCurrentThread());
   UMA_HISTOGRAM_ENUMERATION("Android.AppNotificationStatus", status,
                             kAppNotificationStatusBoundary);
@@ -47,7 +47,7 @@ void EmitMultipleUserProfilesHistogram() {
 }
 
 void GetAppUpdateData() {
-  Java_AppUpdateInfoUtils_emitToHistogram(jni_zero::AttachCurrentThread());
+  AppUpdateInfoUtilsJni::emitToHistogram(jni_zero::AttachCurrentThread());
 }
 
 metrics::SystemProfileProto::OS::DarkModeState ToProtoDarkModeState(

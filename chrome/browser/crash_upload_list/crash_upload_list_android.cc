@@ -49,13 +49,13 @@ CrashUploadListAndroid::~CrashUploadListAndroid() = default;
 // static
 bool CrashUploadListAndroid::BrowserCrashMetricsInitialized() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MinidumpUploadServiceImpl_browserCrashMetricsInitialized(env);
+  return MinidumpUploadServiceImplJni::browserCrashMetricsInitialized(env);
 }
 
 // static
 bool CrashUploadListAndroid::DidBrowserCrashRecently() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MinidumpUploadServiceImpl_didBrowserCrashRecently(env);
+  return MinidumpUploadServiceImplJni::didBrowserCrashRecently(env);
 }
 
 std::vector<std::unique_ptr<UploadList::UploadInfo>>
@@ -72,7 +72,7 @@ CrashUploadListAndroid::LoadUploadList() {
 
 void CrashUploadListAndroid::RequestSingleUpload(const std::string& local_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MinidumpUploadServiceImpl_tryUploadCrashDumpWithLocalId(env, local_id);
+  MinidumpUploadServiceImplJni::tryUploadCrashDumpWithLocalId(env, local_id);
 }
 
 void CrashUploadListAndroid::LoadUnsuccessfulUploadList(

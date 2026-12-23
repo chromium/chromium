@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "content/public/browser/preloading_data.h"
 #include "content/public/browser/web_contents.h"
@@ -12,7 +10,6 @@
 #include "chrome/browser/preloading/android/jni_headers/PreloadingDataBridge_jni.h"
 
 static void JNI_PreloadingDataBridge_SetIsNavigationInDomainCallbackForCct(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   content::PreloadingData* preloading_data =
       content::PreloadingData::GetOrCreateForWebContents(web_contents);

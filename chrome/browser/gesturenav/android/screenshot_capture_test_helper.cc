@@ -11,7 +11,8 @@
 using jni_zero::JavaRef;
 
 namespace {
-jni_zero::ScopedJavaGlobalRef<jobject> java_handler_for_testing_;
+jni_zero::ScopedJavaGlobalRef<JScreenshotCaptureTestHelper>
+    java_handler_for_testing_;
 }
 
 namespace gesturenav {
@@ -21,9 +22,8 @@ void OnNavScreenshotAvailableForTesting(int nav_entry_index,
                                         bool requested,
                                         SkBitmap& out_override_bitmap) {
   jni_zero::ScopedJavaLocalRef<JBitmap> override_bitmap =
-      Java_ScreenshotCaptureTestHelper_onNavScreenshotAvailable(
-          jni_zero::AttachCurrentThread(), java_handler_for_testing_,
-          nav_entry_index,
+      java_handler_for_testing_->onNavScreenshotAvailable(
+          jni_zero::AttachCurrentThread(), nav_entry_index,
           bitmap.isNull() ? nullptr : gfx::ConvertToJavaBitmap(bitmap),
           requested);
   if (!override_bitmap.is_null()) {
@@ -38,9 +38,8 @@ void OnNavScreenshotAvailableForTesting(int nav_entry_index,
 // ----------------------------------------------------------------------------
 
 static void JNI_ScreenshotCaptureTestHelper_SetNavScreenshotCallbackForTesting(
-    JNIEnv* env,
-    JavaRef<jobject> jhandler) {
-  java_handler_for_testing_ = jni_zero::ScopedJavaGlobalRef<jobject>(jhandler);
+    JavaRef<JScreenshotCaptureTestHelper> jhandler) {
+  java_handler_for_testing_.Reset(jhandler);
   content::NavigationTransitionTestUtils::SetNavScreenshotCallbackForTesting(
       base::BindRepeating(OnNavScreenshotAvailableForTesting));
 }

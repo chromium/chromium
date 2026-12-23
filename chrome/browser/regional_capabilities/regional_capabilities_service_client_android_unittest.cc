@@ -30,31 +30,29 @@ class TestSupportAndroid {
  public:
   TestSupportAndroid() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> java_ref =
-        Java_RegionalCapabilitiesServiceTestUtil_Constructor(env);
-    java_test_util_ref_.Reset(env, java_ref);
+    java_test_util_ref_.Reset(env,
+                              RegionalCapabilitiesServiceTestUtilJni::New(env));
   }
 
   ~TestSupportAndroid() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_RegionalCapabilitiesServiceTestUtil_destroy(env, java_test_util_ref_);
+    java_test_util_ref_->destroy(env);
   }
 
   void ReturnDeviceCountry(const std::string& device_country) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_RegionalCapabilitiesServiceTestUtil_returnDeviceCountry(
-        env, java_test_util_ref_, device_country);
+    java_test_util_ref_->returnDeviceCountry(env, device_country);
   }
 
   void TriggerDeviceCountryFailure() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
-    Java_RegionalCapabilitiesServiceTestUtil_triggerDeviceCountryFailure(
-        env, java_test_util_ref_);
+    java_test_util_ref_->triggerDeviceCountryFailure(env);
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_test_util_ref_;
+  jni_zero::ScopedJavaGlobalRef<JRegionalCapabilitiesServiceTestUtil>
+      java_test_util_ref_;
 };
 
 TEST(RegionalCapabilitiesServiceClientAndroidTest, FetchCountryId_Sync) {

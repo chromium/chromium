@@ -18,8 +18,9 @@ source_set("persisted_state_db") {
     ]
   }
 
+  public_deps = [ "//base" ]
+
   deps = [
-    "//base",
     "//chrome/browser/profiles:profile",
     "//components/commerce/core:cart_db_content_proto",
     "//components/commerce/core:commerce_subscription_db_content_proto",

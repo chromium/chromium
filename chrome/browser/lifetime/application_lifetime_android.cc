@@ -35,7 +35,7 @@ void TerminateAndroid() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ApplicationLifetime_terminate(env, restart);
+  ApplicationLifetimeJni::terminate(env, restart);
 }
 
 }  // namespace chrome

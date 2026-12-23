@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <jni.h>
+#include <stdint.h>
 
 #include "base/android/jni_array.h"
 #include "chrome/browser/android/android_theme_resources.h"
@@ -25,18 +26,17 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/PageInfoAboutThisSiteController_jni.h"
 
-static bool JNI_PageInfoAboutThisSiteController_IsFeatureEnabled(JNIEnv* env) {
+static bool JNI_PageInfoAboutThisSiteController_IsFeatureEnabled() {
   return page_info::IsAboutThisSiteFeatureEnabled(
       g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 
-static int32_t JNI_PageInfoAboutThisSiteController_GetJavaDrawableIconId(
-    JNIEnv* env) {
+static int32_t JNI_PageInfoAboutThisSiteController_GetJavaDrawableIconId() {
   return ResourceMapper::MapToJavaDrawableId(
       IDR_ANDROID_ABOUT_THIS_SITE_LOGO_24DP);
 }
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_PageInfoAboutThisSiteController_GetSiteInfo(
     JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> j_browserContext,
@@ -66,7 +66,6 @@ JNI_PageInfoAboutThisSiteController_GetSiteInfo(
 }
 
 static void JNI_PageInfoAboutThisSiteController_OnAboutThisSiteRowClicked(
-    JNIEnv* env,
     bool j_withDescription) {
   page_info::AboutThisSiteService::OnAboutThisSiteRowClicked(j_withDescription);
 }

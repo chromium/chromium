@@ -26,11 +26,11 @@ namespace chrome_browser_prefs {
 
 void OnLocalStatePrefsLoaded() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_LocalStatePrefs_setNativePrefsLoaded(env);
+  LocalStatePrefsJni::setNativePrefsLoaded(env);
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject> JNI_LocalStatePrefs_GetPrefService(
-    JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JPrefService>
+JNI_LocalStatePrefs_GetPrefService() {
   return GetLocalState()->GetJavaObject();
 }
 

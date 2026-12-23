@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "chrome/browser/prefetch/pref_names.h"
 #include "chrome/browser/preloading/preloading_prefs.h"
@@ -15,20 +15,17 @@
 
 namespace prefetch {
 
-static int32_t JNI_PreloadPagesSettingsBridge_GetState(JNIEnv* env,
-                                                       Profile* profile) {
+static int32_t JNI_PreloadPagesSettingsBridge_GetState(Profile* profile) {
   return static_cast<int>(prefetch::GetPreloadPagesState(*profile->GetPrefs()));
 }
 
 static bool JNI_PreloadPagesSettingsBridge_IsNetworkPredictionManaged(
-    JNIEnv* env,
     Profile* profile) {
   return profile->GetPrefs()->IsManagedPreference(
       prefetch::prefs::kNetworkPredictionOptions);
 }
 
-static void JNI_PreloadPagesSettingsBridge_SetState(JNIEnv* env,
-                                                    Profile* profile,
+static void JNI_PreloadPagesSettingsBridge_SetState(Profile* profile,
                                                     int32_t state) {
   prefetch::SetPreloadPagesState(
       profile->GetPrefs(), static_cast<prefetch::PreloadPagesState>(state));

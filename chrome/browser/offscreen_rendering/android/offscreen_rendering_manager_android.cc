@@ -4,6 +4,8 @@
 
 #include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 
+#include <stdint.h>
+
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_jni.h"
@@ -18,7 +20,7 @@ namespace offscreen_rendering {
 void StartOffscreenRenderingForWebContents(content::WebContents* web_contents) {
   if (web_contents && jni_zero::GetVM() != nullptr &&
       web_contents->GetJavaWebContents()) {
-    Java_OffscreenRenderingManager_startOffscreenRenderingForWebContents(
+    OffscreenRenderingManagerJni::startOffscreenRenderingForWebContents(
         jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
   }
 }
@@ -26,7 +28,7 @@ void StartOffscreenRenderingForWebContents(content::WebContents* web_contents) {
 void StopOffscreenRenderingForWebContents(content::WebContents* web_contents) {
   if (web_contents && jni_zero::GetVM() != nullptr &&
       web_contents->GetJavaWebContents()) {
-    Java_OffscreenRenderingManager_stopOffscreenRenderingForWebContents(
+    OffscreenRenderingManagerJni::stopOffscreenRenderingForWebContents(
         jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
   }
 }
@@ -56,7 +58,6 @@ OffscreenRenderingManagerAndroid::~OffscreenRenderingManagerAndroid() {
 }
 
 void OffscreenRenderingManagerAndroid::StartOffscreenRendering(
-    JNIEnv* env,
     content::WebContents* web_contents,
     int width,
     int height) {
@@ -75,7 +76,6 @@ void OffscreenRenderingManagerAndroid::StartOffscreenRendering(
 }
 
 void OffscreenRenderingManagerAndroid::StopOffscreenRendering(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   CHECK(web_contents);
   frame_rate_throttler_.SetThrottled(web_contents, /*should_throttle=*/false);
@@ -92,8 +92,7 @@ void OffscreenRenderingManagerAndroid::StopOffscreenRendering(
 // JNI Bridge Functions
 static jni_zero::JniUniquePtr<
     offscreen_rendering::OffscreenRenderingManagerAndroid>
-JNI_OffscreenRenderingManager_Init(JNIEnv* env,
-                                   ui::WindowAndroid* window,
+JNI_OffscreenRenderingManager_Init(ui::WindowAndroid* window,
                                    int32_t width,
                                    int32_t height) {
   return jni_zero::MakeUnique<

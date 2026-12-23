@@ -38,7 +38,7 @@ void RegionalCapabilitiesServiceClientAndroid::FetchCountryId(
       std::make_unique<CountryIdCallback>(std::move(on_country_id_fetched));
   // The ownership of the callback on the heap is passed to Java. It will be
   // deleted by JNI_RegionalCapabilitiesService_ProcessDeviceCountryResponse.
-  Java_RegionalCapabilitiesServiceClientAndroid_requestDeviceCountry(
+  RegionalCapabilitiesServiceClientAndroidJni::requestDeviceCountry(
       jni_zero::AttachCurrentThread(),
       reinterpret_cast<intptr_t>(heap_callback.release()));
 }
@@ -62,7 +62,7 @@ JNI_RegionalCapabilitiesServiceClientAndroid_ProcessDeviceCountryResponse(
 
 Program RegionalCapabilitiesServiceClientAndroid::GetDeviceProgram() {
   return static_cast<Program>(
-      Java_RegionalCapabilitiesServiceClientAndroid_getDeviceProgramForNative(
+      RegionalCapabilitiesServiceClientAndroidJni::getDeviceProgramForNative(
           jni_zero::AttachCurrentThread()));
 }
 

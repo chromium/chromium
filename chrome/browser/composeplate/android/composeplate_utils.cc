@@ -14,8 +14,7 @@
 #include "chrome/browser/composeplate/android/jni_headers/ComposeplateUtils_jni.h"
 
 // static
-static bool JNI_ComposeplateUtils_IsAimEntrypointEligible(JNIEnv* env,
-                                                          Profile* profile) {
+static bool JNI_ComposeplateUtils_IsAimEntrypointEligible(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   AimEligibilityService* aim_service =
       AimEligibilityServiceFactory::GetForProfile(profile);
@@ -23,8 +22,7 @@ static bool JNI_ComposeplateUtils_IsAimEntrypointEligible(JNIEnv* env,
 }
 
 // static
-static bool JNI_ComposeplateUtils_IsEnabledByPolicy(JNIEnv* env,
-                                                    Profile* profile) {
+static bool JNI_ComposeplateUtils_IsEnabledByPolicy(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   // TODO(crbug.com/469142288): this should only disable sharing; for now the
   // resolution is that in M144 we disable all of the fusebox.

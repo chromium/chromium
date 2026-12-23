@@ -21,11 +21,11 @@ AnnouncementNotificationDelegateAndroid::
 void AnnouncementNotificationDelegateAndroid::ShowNotification() {
   auto* env = jni_zero::AttachCurrentThread();
   GURL url = AnnouncementNotificationService::GetAnnouncementURL();
-  Java_AnnouncementNotificationManager_showNotification(env, url.spec());
+  AnnouncementNotificationManagerJni::showNotification(env, url.spec());
 }
 
 bool AnnouncementNotificationDelegateAndroid::IsFirstRun() {
-  return Java_AnnouncementNotificationManager_isFirstRun(
+  return AnnouncementNotificationManagerJni::isFirstRun(
       jni_zero::AttachCurrentThread());
 }
 

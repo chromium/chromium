@@ -36,7 +36,6 @@
 #if BUILDFLAG(IS_ANDROID)
 static jni_zero::JniUniquePtr<AutocompleteSchemeClassifier>
 JNI_ChromeAutocompleteSchemeClassifier_CreateAutocompleteClassifier(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
 

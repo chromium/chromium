@@ -76,7 +76,7 @@ TEST_F(ExtensionControlHandlerAndroidTest, DisableExtension) {
 
   extensions::TestExtensionRegistryObserver unload_observer(registry,
                                                             kTestExtensionId);
-  handler()->DisableExtension(nullptr, kTestExtensionId);
+  handler()->DisableExtension(kTestExtensionId);
   unload_observer.WaitForExtensionUnloaded();
 
   EXPECT_FALSE(registry->enabled_extensions().Contains(kTestExtensionId));

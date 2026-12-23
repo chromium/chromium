@@ -12,7 +12,6 @@
 #include "chrome/browser/search_engines/android/jni_headers/AimEligibilityServiceFactory_jni.h"
 
 static bool JNI_AimEligibilityServiceFactory_IsAimStarterPackEnabled(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   return OmniboxFieldTrial::IsAimStarterPackEnabled(

@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 #define CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/memory/scoped_refptr.h"
@@ -46,13 +44,12 @@ class OffscreenRenderingManagerAndroid : public content::CompositorClient {
 
   // Starts offscreen rendering for the given WebContents by attaching its
   // layer to the offscreen compositor's root layer.
-  void StartOffscreenRendering(JNIEnv* env,
-                               content::WebContents* web_contents,
+  void StartOffscreenRendering(content::WebContents* web_contents,
                                int width,
                                int height);
 
   // Stops offscreen rendering for the given WebContents.
-  void StopOffscreenRendering(JNIEnv* env, content::WebContents* web_contents);
+  void StopOffscreenRendering(content::WebContents* web_contents);
 
   // content::CompositorClient implementation
   void UpdateLayerTreeHost() override {}

@@ -115,7 +115,7 @@ void SaveActivityTypeToLocalState(PrefService* local_state,
 MultipleUserProfilesState GetMultipleUserProfilesState() {
   static MultipleUserProfilesState multiple_user_profiles_state =
       static_cast<MultipleUserProfilesState>(
-          Java_ChromeSessionState_getMultipleUserProfilesState(
+          ChromeSessionStateJni::getMultipleUserProfilesState(
               jni_zero::AttachCurrentThread()));
   return multiple_user_profiles_state;
 }
@@ -123,20 +123,18 @@ MultipleUserProfilesState GetMultipleUserProfilesState() {
 }  // namespace android
 }  // namespace chrome
 
-static void JNI_ChromeSessionState_SetActivityType(JNIEnv* env, int32_t type) {
+static void JNI_ChromeSessionState_SetActivityType(int32_t type) {
   CHECK(g_browser_process, base::NotFatalUntil::M161);
   CHECK(g_browser_process->local_state(), base::NotFatalUntil::M161);
   chrome::android::SetActivityType(g_browser_process->local_state(),
                                    static_cast<ActivityType>(type));
 }
 
-static void JNI_ChromeSessionState_SetDarkModeState(JNIEnv* env,
-                                                    int32_t state) {
+static void JNI_ChromeSessionState_SetDarkModeState(int32_t state) {
   dark_mode_state = static_cast<DarkModeState>(state);
 }
 
 static void JNI_ChromeSessionState_SetIsInMultiWindowMode(
-    JNIEnv* env,
     bool j_is_in_multi_window_mode) {
   is_in_multi_window_mode = j_is_in_multi_window_mode;
 }

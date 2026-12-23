@@ -8,7 +8,6 @@
 #include "chrome/browser/serial/android/jni_headers/SerialBridge_jni.h"
 
 static bool JNI_SerialBridge_IsWebContentsConnectedToSerialPort(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
   return content::WebContents::FromJavaWebContents(java_web_contents)
       ->IsCapabilityActive(content::WebContentsCapabilityType::kSerial);

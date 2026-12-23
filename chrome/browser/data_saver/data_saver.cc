@@ -26,8 +26,7 @@ base::TimeTicks g_last_setting_check_time;
 
 bool IsDataSaverEnabledBlockingCall() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return datareduction::android::Java_DataSaverOSSetting_isDataSaverEnabled(
-      env);
+  return DataSaverOSSettingJni::isDataSaverEnabled(env);
 }
 #endif
 

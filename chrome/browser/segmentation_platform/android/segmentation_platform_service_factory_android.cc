@@ -11,9 +11,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/segmentation_platform/jni_headers/SegmentationPlatformServiceFactory_jni.h"
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_SegmentationPlatformServiceFactory_GetForProfile(JNIEnv* env,
-                                                     Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JSegmentationPlatformService>
+JNI_SegmentationPlatformServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M162);
   segmentation_platform::SegmentationPlatformService* service =
       segmentation_platform::SegmentationPlatformServiceFactory::GetForProfile(

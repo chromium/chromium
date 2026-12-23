@@ -13,9 +13,8 @@
 
 namespace regional_capabilities {
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JRegionalCapabilitiesService>
 JNI_RegionalCapabilitiesServiceFactory_GetRegionalCapabilitiesService(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M162);
   return RegionalCapabilitiesServiceFactory::GetForProfile(profile)

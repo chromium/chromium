@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_SEARCH_ENGINES_EXTENSION_CONTROL_HANDLER_ANDROID_H_
 #define CHROME_BROWSER_SEARCH_ENGINES_EXTENSION_CONTROL_HANDLER_ANDROID_H_
 
-#include <jni.h>
-
 #include <string>
 
 #include "base/memory/raw_ptr.h"
@@ -21,7 +19,7 @@ class ExtensionControlHandler {
 
   ~ExtensionControlHandler();
 
-  void DisableExtension(JNIEnv* env, std::string extension_id);
+  void DisableExtension(std::string extension_id);
 
  private:
   raw_ptr<Profile> profile_;

@@ -8,7 +8,6 @@
 #include "chrome/browser/usb/android/jni_headers/UsbBridge_jni.h"
 
 static bool JNI_UsbBridge_IsWebContentsConnectedToUsbDevice(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
   return content::WebContents::FromJavaWebContents(java_web_contents)
       ->IsCapabilityActive(content::WebContentsCapabilityType::kUSB);

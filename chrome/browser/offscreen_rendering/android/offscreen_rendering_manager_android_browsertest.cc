@@ -129,11 +129,11 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
       web_contents()->GetNativeView()->GetLayer()->parent();
 
   // 2. Start offscreen rendering -> Viz throttles BeginFrame to ~200ms cadence.
-  manager.StartOffscreenRendering(/*env=*/nullptr, web_contents(), 800, 600);
+  manager.StartOffscreenRendering(web_contents(), 800, 600);
   base::ScopedClosureRunner restore_layer(base::BindOnce(
       [](OffscreenRenderingManagerAndroid* mgr, content::WebContents* contents,
          scoped_refptr<cc::slim::Layer> parent) {
-        mgr->StopOffscreenRendering(/*env=*/nullptr, contents);
+        mgr->StopOffscreenRendering(contents);
         if (parent) {
           parent->AddChild(contents->GetNativeView()->GetLayer());
         }
