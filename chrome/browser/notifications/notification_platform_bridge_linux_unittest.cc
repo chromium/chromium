@@ -1252,7 +1252,7 @@ TEST_F(NotificationPlatformBridgeLinuxTest, ProgressPercentageAddedToSummary) {
 TEST_F(NotificationPlatformBridgeLinuxTest, NotificationListItemsInBody) {
   fake_notification_proxy_->SetNotifyCallback(base::BindLambdaForTesting(
       [](const NotificationRequest& request) -> uint32_t {
-        EXPECT_EQ("<b>abc</b> 123\n<b>def</b> 456", request.body);
+        EXPECT_EQ("<b>abc</b> 123\n<b>d&lt;e&gt;f</b> 4&amp;6", request.body);
         return 1;
       }));
 
@@ -1262,7 +1262,7 @@ TEST_F(NotificationPlatformBridgeLinuxTest, NotificationListItemsInBody) {
       NotificationBuilder("")
           .SetType(message_center::NOTIFICATION_TYPE_MULTIPLE)
           .SetItems(std::vector<message_center::NotificationItem>{
-              {u"abc", u"123"}, {u"def", u"456"}})
+              {u"abc", u"123"}, {u"d<e>f", u"4&6"}})
           .GetResult(),
       nullptr);
   content::RunAllTasksUntilIdle();
@@ -1637,10 +1637,7 @@ TEST_F(NotificationPlatformBridgeLinuxTest, NotificationImages) {
 TEST_F(NotificationPlatformBridgeLinuxTest, NotificationAttribution) {
   fake_notification_proxy_->SetNotifyCallback(base::BindLambdaForTesting(
       [](const NotificationRequest& request) -> uint32_t {
-        EXPECT_EQ(
-            "<a href=\"https://google.com/"
-            "search?q=test&amp;ie=UTF8\">google.com</a>\n\nBody text",
-            request.body);
+        EXPECT_EQ("google.com\n\nBody text", request.body);
         EXPECT_TRUE(request.kde_origin_name.empty());
         return 1;
       }));
@@ -2681,6 +2678,30 @@ TEST_F(NotificationPlatformBridgeLinuxTest, PortalVersionReadFailure) {
 
   // AddNotification should not be called if version read failed.
   EXPECT_EQ(0, fake_portal_notification_proxy_->add_notification_calls());
+}
+
+TEST_F(NotificationPlatformBridgeLinuxTest, PortalNotificationAttribution) {
+  fake_portal_notification_proxy_->SetPortalVersion(2);
+
+  bool add_notification_called = false;
+  fake_portal_notification_proxy_->SetAddNotificationCallback(
+      base::BindLambdaForTesting([&](const PortalNotificationRequest& request) {
+        add_notification_called = true;
+        EXPECT_EQ("google.com\n\nBody text", request.body);
+        EXPECT_EQ("google.com - Body text", request.markup_body);
+      }));
+
+  CreateNotificationBridgeLinux(
+      TestParams().SetFdoNameHasOwner(false).SetPortalNameHasOwner(true));
+  notification_bridge_linux_->Display(
+      NotificationHandler::Type::WEB_PERSISTENT, profile(),
+      NotificationBuilder("1")
+          .SetMessage(u"Body text")
+          .SetOriginUrl(GURL("https://google.com/search?q=test&ie=UTF8"))
+          .GetResult(),
+      nullptr);
+  content::RunAllTasksUntilIdle();
+  EXPECT_TRUE(add_notification_called);
 }
 
 TEST_F(NotificationPlatformBridgeLinuxTest, PortalFullSerialization) {

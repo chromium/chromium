@@ -134,7 +134,6 @@ const char kSignalNotificationReplied[] = "NotificationReplied";
 // Capabilities.
 const char kCapabilityActions[] = "actions";
 const char kCapabilityBody[] = "body";
-const char kCapabilityBodyHyperlinks[] = "body-hyperlinks";
 const char kCapabilityBodyImages[] = "body-images";
 const char kCapabilityBodyMarkup[] = "body-markup";
 const char kCapabilityInlineReply[] = "inline-reply";
@@ -1088,8 +1087,6 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
         base::UTF16ToUTF8(CreateNotificationTitle(*notification)));
 
     std::string context_display_text = CreateContextDisplayText(*notification);
-    bool linkify_context_if_possible =
-        notification->UseOriginAsContextMessage();
 
     const bool has_support_for_kde_origin_name =
         capabilities_.contains(kCapabilityXKdeOriginName);
@@ -1103,15 +1100,9 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
           EscapeUnsafeCharacters(&context_display_text);
         }
 
-        if (linkify_context_if_possible) {
-          if (capabilities_.contains(kCapabilityBodyHyperlinks)) {
-            body << "<a href=\""
-                 << base::EscapeForHTML(notification->origin_url().spec())
-                 << "\">" << context_display_text << "</a>\n\n";
-          } else {
-            body << context_display_text << "\n\n";
-          }
-        } else if (!context_display_text.empty()) {
+        // The context text is never wrapped in a link, so that every click
+        // on the notification is handled by the browser.
+        if (!context_display_text.empty()) {
           body << context_display_text << "\n\n";
         }
       }
@@ -1125,11 +1116,13 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
       }
       if (notification->type() == message_center::NOTIFICATION_TYPE_MULTIPLE) {
         for (const auto& item : notification->items()) {
-          const std::string item_title = base::UTF16ToUTF8(item.title());
-          const std::string item_message = base::UTF16ToUTF8(item.message());
+          std::string item_title = base::UTF16ToUTF8(item.title());
+          std::string item_message = base::UTF16ToUTF8(item.message());
           // TODO(peter): Figure out the right way to internationalize
           // this for RTL languages.
           if (body_markup) {
+            EscapeUnsafeCharacters(&item_title);
+            EscapeUnsafeCharacters(&item_message);
             body << "<b>" << item_title << "</b> " << item_message << "\n";
           } else {
             body << item_title << " - " << item_message << "\n";
@@ -1310,13 +1303,7 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
       if (!context_display_text.empty()) {
         std::string escaped_context = context_display_text;
         EscapeUnsafeCharacters(&escaped_context);
-        if (notification->UseOriginAsContextMessage()) {
-          markup_body << "<a href=\""
-                      << base::EscapeForHTML(notification->origin_url().spec())
-                      << "\">" << escaped_context << "</a>";
-        } else {
-          markup_body << escaped_context;
-        }
+        markup_body << escaped_context;
       }
       std::string escaped_message = message;
       EscapeUnsafeCharacters(&escaped_message);
