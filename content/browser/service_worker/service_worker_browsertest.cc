@@ -10268,11 +10268,44 @@ class ServiceWorkerSyntheticResponseBrowserTest
   std::unique_ptr<content::test::PrerenderTestHelper> prerender_helper_;
 };
 
+using ServiceWorkerSyntheticResponseNonDryRunBrowserTest =
+    ServiceWorkerSyntheticResponseBrowserTest;
+using ServiceWorkerSyntheticResponseDryRunBrowserTest =
+    ServiceWorkerSyntheticResponseBrowserTest;
+
 INSTANTIATE_TEST_SUITE_P(
     All,
     ServiceWorkerSyntheticResponseBrowserTest,
     testing::Combine(
         testing::Bool(),
+        testing::Values(
+            blink::features::ServiceWorkerSyntheticResponseProcessingMode::
+                kDefault,
+            blink::features::ServiceWorkerSyntheticResponseProcessingMode::
+                kBackgroundThread,
+            blink::features::ServiceWorkerSyntheticResponseProcessingMode::
+                kNetworkService),
+        testing::Bool()));
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ServiceWorkerSyntheticResponseNonDryRunBrowserTest,
+    testing::Combine(
+        testing::Values(false),
+        testing::Values(
+            blink::features::ServiceWorkerSyntheticResponseProcessingMode::
+                kDefault,
+            blink::features::ServiceWorkerSyntheticResponseProcessingMode::
+                kBackgroundThread,
+            blink::features::ServiceWorkerSyntheticResponseProcessingMode::
+                kNetworkService),
+        testing::Bool()));
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ServiceWorkerSyntheticResponseDryRunBrowserTest,
+    testing::Combine(
+        testing::Values(true),
         testing::Values(
             blink::features::ServiceWorkerSyntheticResponseProcessingMode::
                 kDefault,
@@ -10810,14 +10843,8 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
                      "responseStart) < 2000"));
 }
 
-IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
+IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseNonDryRunBrowserTest,
                        WriteToFallbackBodyFails) {
-  if (IsDryRunMode()) {
-    // This test is not for the dry-run mode. In the dry-run mode, the browser
-    // doesn't write the fallback body.
-    return;
-  }
-
   SetUpMockContentBrowserClient();
   // Navigate and store the response header.
   EXPECT_TRUE(NavigateToURL(
@@ -10854,14 +10881,10 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
   // The test passes if it doesn't crash.
 }
 
-IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest, Redirect) {
-  // TODO(crbug.com/450598950): Test is flaky only on the dry-run mode. With the
-  // dry-run mode, ServiceWorker doesn't handle actual network requests, so
-  // perhaps this is the issue in the navigation code?
-  if (IsDryRunMode()) {
-    return;
-  }
-
+// TODO(crbug.com/450598950): Test is flaky on dry-run mode; keep on the
+// non-dry-run fixture until the navigation issue is resolved.
+IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseNonDryRunBrowserTest,
+                       Redirect) {
   SetUpMockContentBrowserClient();
 
   // 1. Initial navigation to a URL that redirects.
@@ -10936,12 +10959,8 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest, Redirect) {
   }
 }
 
-IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
+IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseDryRunBrowserTest,
                        IncognitoDryRun) {
-  if (!IsDryRunMode()) {
-    return;
-  }
-
   SetUpMockContentBrowserClient();
   Shell* incognito_shell = CreateOffTheRecordBrowser();
   // For the fist navigation, it sends a network request. In the dry-run mode,
@@ -11048,11 +11067,8 @@ class MockContentBrowserClientWithInterceptor
   std::vector<std::unique_ptr<InterceptorURLLoader>> loaders_;
 };
 
-IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
+IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseNonDryRunBrowserTest,
                        InterceptedByEmbedder) {
-  if (IsDryRunMode()) {
-    return;
-  }
   SetUpMockContentBrowserClient();
   auto browser_client =
       std::make_unique<MockContentBrowserClientWithInterceptor>();
@@ -11070,7 +11086,8 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerSyntheticResponseBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "ServiceWorker.SyntheticResponse.Eligibility",
       static_cast<int>(ServiceWorkerMetrics::SyntheticResponseEligibility::
-                           kNotEligibleByIntercepted), 1);
+                           kNotEligibleByIntercepted),
+      1);
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
