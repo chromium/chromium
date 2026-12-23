@@ -325,18 +325,6 @@ extension ILType {
         .plain(.jsWebnnMojomOperandDescriptor),
         .either(.string, .undefined),
     ] => .jsWebnnMojomOperand)
-    fileprivate static let jsWebnnMojomOperandDescriptor: ILType = .object(
-        ofGroup: "webnn.mojom.OperandDescriptor",
-        withProperties: [
-            "dataType",
-            "shape",
-            "pendingPermutation",
-        ])
-    fileprivate static let jsWebnnMojomOperandDescriptorConstructor: ILType = .constructor([
-        .plain(.jsWebnnMojomDataType),
-        .plain(.jsUint32MojoArray),
-        .plain(.jsUint32MojoArray),
-    ] => .jsWebnnMojomOperandDescriptor)
     fileprivate static let jsWebnnMojomOperandId: ILType = .object(
         ofGroup: "webnn.mojom.OperandId",
         withProperties: [
@@ -1724,16 +1712,6 @@ extension ObjectGroup {
         ],
         methods: [:]
     )
-    fileprivate static let webnnMojomOperandDescriptor = ObjectGroup(
-        name: "webnn.mojom.OperandDescriptor",
-        instanceType: .jsWebnnMojomOperandDescriptor,
-        properties: [
-            "dataType": .jsWebnnMojomDataType,
-            "shape": .jsUint32MojoArray,
-            "pendingPermutation": .jsUint32MojoArray,
-        ],
-        methods: [:]
-    )
     fileprivate static let webnnMojomOperandId = ObjectGroup(
         name: "webnn.mojom.OperandId",
         instanceType: .jsWebnnMojomOperandId,
@@ -2745,14 +2723,14 @@ extension ObjectGroup {
 extension ILType {
     fileprivate static let jsWebnnMojomOperandMojoArray: ILType =
         .createJsArrayType(ofElementType: .jsWebnnMojomOperand)
-    fileprivate static let jsUint32MojoArray: ILType =
-        .createJsArrayType(ofElementType: .jsUint32)
     fileprivate static let jsWebnnMojomOperandIdMojoArray: ILType =
         .createJsArrayType(ofElementType: .jsWebnnMojomOperandId)
     fileprivate static let jsWebnnMojomOperationUnionMojoArray: ILType =
         .createJsArrayType(ofElementType: .jsWebnnMojomOperationUnion)
     fileprivate static let jsWebnnMojomRecurrentNetworkActivationMojoArray: ILType =
         .createJsArrayType(ofElementType: .jsWebnnMojomRecurrentNetworkActivation)
+    fileprivate static let jsUint32MojoArray: ILType =
+        .createJsArrayType(ofElementType: .jsUint32)
     fileprivate static let jsFloatMojoArray: ILType =
         .createJsArrayType(ofElementType: .float)
     fileprivate static let jsWebnnMojomRangeMojoArray: ILType =
@@ -2783,15 +2761,6 @@ private let MojoWebnnMojomOperandMojoArrayGenerator = CodeGenerator(
     var elements: [Variable] = [elem]
     b.createArray(with: elements)
 }
-private let MojoUint32MojoArrayGenerator = CodeGenerator(
-    "MojoUint32MojoArrayGenerator",
-    inputs: .one,
-    produces: [.jsUint32MojoArray]
-) { b, _ in
-    let elem = b.findOrGenerateType(.jsUint32)
-    var elements: [Variable] = [elem]
-    b.createArray(with: elements)
-}
 private let MojoWebnnMojomOperandIdMojoArrayGenerator = CodeGenerator(
     "MojoWebnnMojomOperandIdMojoArrayGenerator",
     inputs: .one,
@@ -2816,6 +2785,15 @@ private let MojoWebnnMojomRecurrentNetworkActivationMojoArrayGenerator = CodeGen
     produces: [.jsWebnnMojomRecurrentNetworkActivationMojoArray]
 ) { b, _ in
     let elem = b.findOrGenerateType(.jsWebnnMojomRecurrentNetworkActivation)
+    var elements: [Variable] = [elem]
+    b.createArray(with: elements)
+}
+private let MojoUint32MojoArrayGenerator = CodeGenerator(
+    "MojoUint32MojoArrayGenerator",
+    inputs: .one,
+    produces: [.jsUint32MojoArray]
+) { b, _ in
+    let elem = b.findOrGenerateType(.jsUint32)
     var elements: [Variable] = [elem]
     b.createArray(with: elements)
 }
@@ -2904,9 +2882,6 @@ extension ILType {
     fileprivate static let jsWebnnMojomCreateContextOptions_PowerPreference: ILType = .intEnumeration(
         ofName: "webnn.mojom.CreateContextOptions_PowerPreference",
         withValues: [0, 1, 2])
-    fileprivate static let jsWebnnMojomDataType: ILType = .intEnumeration(
-        ofName: "webnn.mojom.DataType",
-        withValues: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     fileprivate static let jsWebnnMojomOperand_Kind: ILType = .intEnumeration(
         ofName: "webnn.mojom.Operand_Kind",
         withValues: [0, 1, 2])
@@ -3354,7 +3329,6 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .mojoBaseMojomUnguessableToken,
     .webnnMojomGraphInfo,
     .webnnMojomOperand,
-    .webnnMojomOperandDescriptor,
     .webnnMojomOperandId,
     .webnnMojomArgMinMax,
     .webnnMojomBatchNormalization,
@@ -3462,7 +3436,6 @@ private let mojoBuiltins: [String: ILType] = [
     "mojoBase.mojom.UnguessableToken": .jsMojoBaseMojomUnguessableTokenConstructor,
     "webnn.mojom.GraphInfo": .jsWebnnMojomGraphInfoConstructor,
     "webnn.mojom.Operand": .jsWebnnMojomOperandConstructor,
-    "webnn.mojom.OperandDescriptor": .jsWebnnMojomOperandDescriptorConstructor,
     "webnn.mojom.OperandId": .jsWebnnMojomOperandIdConstructor,
     "webnn.mojom.ArgMinMax": .jsWebnnMojomArgMinMaxConstructor,
     "webnn.mojom.BatchNormalization": .jsWebnnMojomBatchNormalizationConstructor,
@@ -3648,10 +3621,10 @@ let mojoWebNNContextProviderProfile = Profile(
         (MojoMethodCallGenerator, 10000),
         (MojoPropertyRetrievalGenerator, 10000),
         (MojoWebnnMojomOperandMojoArrayGenerator, 1),
-        (MojoUint32MojoArrayGenerator, 1),
         (MojoWebnnMojomOperandIdMojoArrayGenerator, 1),
         (MojoWebnnMojomOperationUnionMojoArrayGenerator, 1),
         (MojoWebnnMojomRecurrentNetworkActivationMojoArrayGenerator, 1),
+        (MojoUint32MojoArrayGenerator, 1),
         (MojoFloatMojoArrayGenerator, 1),
         (MojoWebnnMojomRangeMojoArrayGenerator, 1),
         (MojoInt8MojoArrayGenerator, 1),
@@ -3667,7 +3640,6 @@ let mojoWebNNContextProviderProfile = Profile(
     additionalObjectGroups: mojoObjectGroups,
     additionalEnumerations: [
         .jsWebnnMojomCreateContextOptions_PowerPreference,
-        .jsWebnnMojomDataType,
         .jsWebnnMojomOperand_Kind,
         .jsWebnnMojomArgMinMax_Kind,
         .jsWebnnMojomConv2d_Kind,
