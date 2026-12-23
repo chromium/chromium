@@ -195,6 +195,9 @@ void ChromeNativeAppWindowViewsAuraAsh::InitializeWindow(
   // TODO(crbug.com/41478054): Determine if all non-resizable windows
   // should have this behavior, or just the feedback app.
   window_observation_.Observe(window);
+  if (ash::WindowState* window_state = ash::WindowState::Get(window)) {
+    window_state_observation_.Observe(window_state);
+  }
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -242,7 +245,6 @@ void ChromeNativeAppWindowViewsAuraAsh::OnBeforeWidgetInit(
 std::unique_ptr<views::FrameView>
 ChromeNativeAppWindowViewsAuraAsh::CreateStandardDesktopAppFrame() {
   auto frame_view = std::make_unique<ash::FrameViewAsh>(widget());
-  window_state_observation_.Observe(ash::WindowState::Get(GetNativeWindow()));
 
   frame_view->GetHeaderView()->set_context_menu_controller(this);
 
@@ -587,7 +589,6 @@ void ChromeNativeAppWindowViewsAuraAsh::OnWidgetActivationChanged(
 void ChromeNativeAppWindowViewsAuraAsh::OnPostWindowStateTypeChange(
     ash::WindowState* window_state,
     chromeos::WindowStateType old_type) {
-  CHECK(!IsFrameless(), base::NotFatalUntil::M162);
   CHECK_EQ(GetNativeWindow(), window_state->window(),
            base::NotFatalUntil::M162);
   if (window_state->IsFullscreen() != app_window()->IsFullscreen()) {

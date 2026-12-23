@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "ash/public/cpp/accelerators.h"
 #include "ash/public/cpp/split_view_test_api.h"
 #include "ash/public/cpp/tablet_mode.h"
 #include "ash/public/cpp/test/shell_test_api.h"
@@ -30,6 +31,7 @@
 #include "extensions/test/extension_test_message_listener.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/display/manager/display_manager.h"
@@ -573,4 +575,43 @@ IN_PROC_BROWSER_TEST_F(ChromeNativeAppWindowViewsAuraAshBrowserTest,
 
   extensions::AppWindowClient::Set(nullptr);
   extensions::AppWindowClient::Set(ChromeAppWindowClient::GetInstance());
+}
+
+// Regression test for crbug.com/514080673: a frameless always-on-top app window
+// must not stay on top while it is in OS fullscreen.
+IN_PROC_BROWSER_TEST_F(ChromeNativeAppWindowViewsAuraAshBrowserTest,
+                       FramelessNotAlwaysOnTopInOsFullscreen) {
+  const extensions::Extension* extension =
+      LoadAndLaunchPlatformApp("launch", "Launched");
+  extensions::AppWindow::CreateParams params;
+  params.frame = extensions::AppWindow::FRAME_NONE;
+  params.always_on_top = true;
+  extensions::AppWindow* app_window =
+      CreateAppWindowFromParams(browser()->GetProfile(), extension, params);
+  auto get_z_order = [&]() {
+    return app_window->GetBaseWindow()->GetZOrderLevel();
+  };
+  auto toggle_fullscreen = []() {
+    return ash::AcceleratorController::Get()->PerformActionIfEnabled(
+        ash::AcceleratorAction::kToggleFullscreen, ui::Accelerator());
+  };
+  ASSERT_EQ(ui::ZOrderLevel::kFloatingWindow, get_z_order());
+  ::wm::ActivateWindow(app_window->GetNativeWindow());
+
+  ASSERT_TRUE(toggle_fullscreen());
+  EXPECT_TRUE(app_window->IsOsFullscreen());
+  EXPECT_FALSE(
+      app_window->GetNativeWindow()->GetProperty(chromeos::kImmersiveIsActive));
+  EXPECT_EQ(ui::ZOrderLevel::kNormal, get_z_order());
+
+  // Setting always-on-top again has no effect until fullscreen ends.
+  app_window->SetAlwaysOnTop(false);
+  app_window->SetAlwaysOnTop(true);
+  EXPECT_EQ(ui::ZOrderLevel::kNormal, get_z_order());
+
+  ASSERT_TRUE(toggle_fullscreen());
+  EXPECT_FALSE(app_window->IsFullscreen());
+  EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow, get_z_order());
+
+  CloseAppWindow(app_window);
 }
