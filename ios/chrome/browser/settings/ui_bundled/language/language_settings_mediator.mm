@@ -10,7 +10,6 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/i18n/language_tag.h"
-#import "base/i18n/tag_converters.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
@@ -120,16 +119,15 @@
 
 - (NSArray<LanguageItem*>*)acceptLanguagesItems {
   // Create a map of supported language codes to supported languages.
-  std::vector<translate::TranslateLanguageInfo> supportedLanguages;
-  translate::TranslatePrefs::GetLanguageInfoList(
-      std::string(GetApplicationContext()
-                      ->GetApplicationLocaleStorage()
-                      ->GetTag()
-                      .tag_string()),
-      _translatePrefs->IsTranslateAllowedByPolicy(), &supportedLanguages);
-  std::map<std::string, translate::TranslateLanguageInfo> supportedLanguagesMap;
+  std::vector<translate::TranslateLanguageInfo> supportedLanguages =
+      translate::TranslatePrefs::GetLanguageInfoList(
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag(),
+          _translatePrefs->IsTranslateAllowedByPolicy());
+  std::map<base::i18n::LanguageTag, translate::TranslateLanguageInfo>
+      supportedLanguagesMap;
   for (const auto& supportedLanguage : supportedLanguages) {
-    supportedLanguagesMap[supportedLanguage.code] = supportedLanguage;
+    supportedLanguagesMap.insert_or_assign(supportedLanguage.code,
+                                           supportedLanguage);
   }
 
   // Get the accept languages.
@@ -139,9 +137,8 @@
   NSMutableArray<LanguageItem*>* acceptLanguages =
       [NSMutableArray arrayWithCapacity:languageTags.size()];
   for (const auto& languageTag : languageTags) {
-    std::string languageCode(languageTag.tag_string());
     // Ignore unsupported languages.
-    auto it = supportedLanguagesMap.find(languageCode);
+    auto it = supportedLanguagesMap.find(languageTag);
     if (it == supportedLanguagesMap.end()) {
       // languageCodes comes from a synced pref and may contain language codes
       // that are not supported on the platform, or on this device locale as
@@ -197,22 +194,16 @@
       _translatePrefs->GetLanguageList();
 
   // Get the supported languages.
-  std::vector<translate::TranslateLanguageInfo> languages;
-  translate::TranslatePrefs::GetLanguageInfoList(
-      std::string(GetApplicationContext()
-                      ->GetApplicationLocaleStorage()
-                      ->GetTag()
-                      .tag_string()),
-      _translatePrefs->IsTranslateAllowedByPolicy(), &languages);
+  std::vector<translate::TranslateLanguageInfo> languages =
+      translate::TranslatePrefs::GetLanguageInfoList(
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag(),
+          _translatePrefs->IsTranslateAllowedByPolicy());
 
   NSMutableArray<LanguageItem*>* supportedLanguages =
       [NSMutableArray arrayWithCapacity:languages.size()];
   for (const auto& language : languages) {
     // Ignore languages already in the accept languages list.
-    std::optional<base::i18n::LanguageTag> languageTag =
-        base::i18n::GetLanguageTagFromString(language.code);
-    if (languageTag &&
-        std::ranges::contains(acceptLanguageTags, *languageTag)) {
+    if (std::ranges::contains(acceptLanguageTags, language.code)) {
       continue;
     }
     LanguageItem* languageItem = [self languageItemFromLanguage:language];
@@ -306,9 +297,7 @@
 - (LanguageItem*)languageItemFromLanguage:
     (const translate::TranslateLanguageInfo&)language {
   LanguageItem* languageItem = [[LanguageItem alloc] init];
-  languageItem.languageTag =
-      base::i18n::GetLanguageTagFromString(language.code)
-          .value_or(base::i18n::GetKnownLanguageTag("und"));
+  languageItem.languageTag = language.code;
   languageItem.text = base::SysUTF8ToNSString(language.display_name);
   languageItem.leadingDetailText =
       base::SysUTF8ToNSString(language.native_display_name);

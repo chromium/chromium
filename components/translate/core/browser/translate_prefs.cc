@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/i18n/icu4c_tag_converter.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/language_tag_list_helper.h"
 #include "base/i18n/rtl.h"
@@ -486,43 +487,43 @@ void TranslatePrefs::SetLanguageOrder(
 }
 
 // static
-void TranslatePrefs::GetLanguageInfoList(
-    const std::string& app_locale,
-    bool translate_allowed,
-    std::vector<TranslateLanguageInfo>* language_list) {
-  DCHECK(language_list != nullptr);
-
-  if (app_locale.empty()) {
-    return;
+std::vector<TranslateLanguageInfo> TranslatePrefs::GetLanguageInfoList(
+    const LanguageTag& app_locale,
+    bool translate_allowed) {
+  if (app_locale.IsUndefined()) {
+    return {};
   }
 
-  language_list->clear();
-
-  // Collect the language codes from the supported accept-languages.
-  std::vector<std::string> language_codes =
-      l10n_util::GetAcceptLanguagesForLocale(app_locale);
+  // Collect the language tags from the supported accept-languages.
+  std::vector<LanguageTag> language_tags =
+      l10n_util::GetAcceptLanguageTagsForLocale(app_locale);
 
   // Collator used to sort display names in the given locale.
   UErrorCode error = U_ZERO_ERROR;
-  std::unique_ptr<icu::Collator> collator(
-      icu::Collator::createInstance(icu::Locale(app_locale.c_str()), error));
+  std::unique_ptr<icu::Collator> collator(icu::Collator::createInstance(
+      base::i18n::IcuLocaleConverter::GetInstance().FromLanguageTag(app_locale),
+      error));
   if (U_FAILURE(error)) {
     collator.reset();
   }
-  // Map of [display name -> language code].
-  std::map<std::u16string, std::string,
+  // Map of [display name -> language tag].
+  std::map<std::u16string, LanguageTag,
            l10n_util::StringComparator<std::u16string>>
       language_map(l10n_util::StringComparator<std::u16string>(collator.get()));
 
   // Build the list of display names and the language map.
-  for (std::string& code : language_codes) {
-    language_map[l10n_util::GetDisplayNameForLocale(code, app_locale, false)] =
-        std::move(code);
+  for (LanguageTag& tag : language_tags) {
+    language_map.insert_or_assign(
+        l10n_util::GetDisplayNameForLocale(tag, app_locale, false),
+        std::move(tag));
   }
 
   if (translate_allowed) {
     translate::TranslateDownloadManager::RequestLanguageList();
   }
+
+  std::vector<TranslateLanguageInfo> language_list;
+  language_list.reserve(language_map.size());
 
   // Build the language list from the language map.
   for (auto& entry : language_map) {
@@ -541,12 +542,13 @@ void TranslatePrefs::GetLanguageInfoList(
 
     // Extract the base language: if the base language can be translated, then
     // even the regional one should be marked as such.
-    LanguageTag translate_code = ToTranslateLanguageTag(language.code);
+    LanguageTag translate_code = ResolveLanguagTag(language.code);
     language.supports_translate =
         translate::TranslateDownloadManager::IsSupportedLanguage(
             translate_code.tag_string());
-    language_list->push_back(std::move(language));
+    language_list.push_back(std::move(language));
   }
+  return language_list;
 }
 
 void TranslatePrefs::GetTranslatableContentLanguages(

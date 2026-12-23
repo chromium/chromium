@@ -7,9 +7,9 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "components/translate/core/browser/translate_prefs.h"
 #include "ui/base/models/combobox_model.h"
 
 class Profile;
@@ -33,7 +33,9 @@ class LiveTranslateComboboxModel : public ui::ComboboxModel {
   void UpdateTargetLanguageIndex(int index);
 
  private:
-  std::vector<translate::TranslateLanguageInfo> languages_;
+  struct LanguageInfo;
+
+  std::vector<LanguageInfo> languages_;
 
   const raw_ptr<Profile> profile_;
 };

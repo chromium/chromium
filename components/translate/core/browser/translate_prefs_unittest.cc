@@ -95,9 +95,9 @@ class TranslatePrefsTest : public testing::Test {
 
   // Returns a vector of language codes from the elements of the given
   // |language_list|.
-  std::vector<std::string> ExtractLanguageCodes(
+  std::vector<base::i18n::LanguageTag> ExtractLanguageCodes(
       const std::vector<TranslateLanguageInfo>& language_list) const {
-    std::vector<std::string> output;
+    std::vector<base::i18n::LanguageTag> output;
     for (const auto& item : language_list) {
       output.push_back(item.code);
     }
@@ -117,7 +117,7 @@ class TranslatePrefsTest : public testing::Test {
 
   // Finds and returns the element in |language_list| that has the given code.
   TranslateLanguageInfo GetLanguageByCode(
-      const std::string& language_code,
+      const base::i18n::LanguageTag& language_code,
       const std::vector<TranslateLanguageInfo>& language_list) const {
     // Perform linear search as we don't care much about efficiency in test.
     // The size of the vector is ~150.
@@ -142,42 +142,40 @@ class TranslatePrefsTest : public testing::Test {
 // Test that GetLanguageInfoList() returns the correct list of languages based
 // on the given locale.
 TEST_F(TranslatePrefsTest, GetLanguageInfoListCorrectLocale) {
-  std::vector<TranslateLanguageInfo> language_list;
-
-  TranslatePrefs::GetLanguageInfoList("en-US", /*translate_allowed=*/true,
-                                      &language_list);
-  EXPECT_THAT(ExtractLanguageCodes(language_list),
-              UnorderedElementsAreArray(
-                  l10n_util::GetAcceptLanguagesForLocale("en-US")));
-
-  language_list.clear();
-  TranslatePrefs::GetLanguageInfoList("ja", /*translate_allowed=*/true,
-                                      &language_list);
+  std::vector<TranslateLanguageInfo> language_list =
+      TranslatePrefs::GetLanguageInfoList(
+          base::i18n::GetKnownLanguageTag("en-US"),
+          /*translate_allowed=*/true);
   EXPECT_THAT(
       ExtractLanguageCodes(language_list),
-      UnorderedElementsAreArray(l10n_util::GetAcceptLanguagesForLocale("ja")));
+      UnorderedElementsAreArray(
+          l10n_util::GetAcceptLanguageTagsForLocale(ParseTag("en-US"))));
 
-  language_list.clear();
-  TranslatePrefs::GetLanguageInfoList("es-AR", /*translate_allowed=*/true,
-                                      &language_list);
+  language_list = TranslatePrefs::GetLanguageInfoList(
+      base::i18n::GetKnownLanguageTag("ja"), /*translate_allowed=*/true);
   EXPECT_THAT(ExtractLanguageCodes(language_list),
               UnorderedElementsAreArray(
-                  l10n_util::GetAcceptLanguagesForLocale("es-AR")));
+                  l10n_util::GetAcceptLanguageTagsForLocale(ParseTag("ja"))));
+
+  language_list = TranslatePrefs::GetLanguageInfoList(
+      base::i18n::GetKnownLanguageTag("es-AR"), /*translate_allowed=*/true);
+  EXPECT_THAT(
+      ExtractLanguageCodes(language_list),
+      UnorderedElementsAreArray(
+          l10n_util::GetAcceptLanguageTagsForLocale(ParseTag("es-AR"))));
 }
 
 // Check the output of GetLanguageInfoList().
 TEST_F(TranslatePrefsTest, GetLanguageInfoListOutput) {
-  std::vector<TranslateLanguageInfo> language_list;
-
-  // Empty locale returns empty output.
-  TranslatePrefs::GetLanguageInfoList("", true /* translate_allowed */,
-                                      &language_list);
+  // Undetermined locale returns empty output.
+  std::vector<TranslateLanguageInfo> language_list =
+      TranslatePrefs::GetLanguageInfoList(
+          base::i18n::GetKnownLanguageTag("und"), /*translate_allowed=*/true);
   EXPECT_TRUE(language_list.empty());
 
   // Output is sorted.
-  language_list.clear();
-  TranslatePrefs::GetLanguageInfoList("en-US", true /* translate_allowed */,
-                                      &language_list);
+  language_list = TranslatePrefs::GetLanguageInfoList(
+      base::i18n::GetKnownLanguageTag("en-US"), /*translate_allowed=*/true);
   const std::vector<std::u16string> display_names =
       ExtractDisplayNames(language_list);
   std::vector<std::u16string> sorted(display_names);
@@ -187,30 +185,34 @@ TEST_F(TranslatePrefsTest, GetLanguageInfoListOutput) {
 }
 
 TEST_F(TranslatePrefsTest, GetLanguageInfoList) {
-  std::vector<TranslateLanguageInfo> language_list;
+  std::vector<TranslateLanguageInfo> language_list =
+      TranslatePrefs::GetLanguageInfoList(
+          base::i18n::GetKnownLanguageTag("en-US"), /*translate_allowed=*/true);
   TranslateLanguageInfo language;
 
-  TranslatePrefs::GetLanguageInfoList("en-US", true /* translate_allowed */,
-                                      &language_list);
-
-  language = GetLanguageByCode("en", language_list);
-  EXPECT_EQ("en", language.code);
+  language =
+      GetLanguageByCode(base::i18n::GetKnownLanguageTag("en"), language_list);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), language.code);
   EXPECT_TRUE(language.supports_translate);
 
-  language = GetLanguageByCode("en-US", language_list);
-  EXPECT_EQ("en-US", language.code);
+  language = GetLanguageByCode(base::i18n::GetKnownLanguageTag("en-US"),
+                               language_list);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en-US"), language.code);
   EXPECT_TRUE(language.supports_translate);
 
-  language = GetLanguageByCode("it", language_list);
-  EXPECT_EQ("it", language.code);
+  language =
+      GetLanguageByCode(base::i18n::GetKnownLanguageTag("it"), language_list);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("it"), language.code);
   EXPECT_TRUE(language.supports_translate);
 
-  language = GetLanguageByCode("it-IT", language_list);
-  EXPECT_EQ("it-IT", language.code);
+  language = GetLanguageByCode(base::i18n::GetKnownLanguageTag("it-IT"),
+                               language_list);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("it-IT"), language.code);
   EXPECT_TRUE(language.supports_translate);
 
-  language = GetLanguageByCode("zh-HK", language_list);
-  EXPECT_EQ("zh-HK", language.code);
+  language = GetLanguageByCode(base::i18n::GetKnownLanguageTag("zh-HK"),
+                               language_list);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-HK"), language.code);
   EXPECT_TRUE(language.supports_translate);
 }
 

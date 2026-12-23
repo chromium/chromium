@@ -308,15 +308,18 @@ static void JNI_TranslateBridge_GetChromeAcceptLanguages(
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       ChromeTranslateClient::CreateTranslatePrefs(profile->GetPrefs());
 
-  std::vector<translate::TranslateLanguageInfo> languages;
-  std::string app_locale = g_browser_process->GetApplicationLocale();
-  translate_prefs->GetLanguageInfoList(
-      app_locale, translate_prefs->IsTranslateAllowedByPolicy(), &languages);
+  base::i18n::LanguageTag app_locale =
+      base::i18n::GetLanguageTagFromString(
+          g_browser_process->GetApplicationLocale())
+          .value_or(base::i18n::GetKnownLanguageTag("und"));
+  std::vector<translate::TranslateLanguageInfo> languages =
+      translate::TranslatePrefs::GetLanguageInfoList(
+          app_locale, translate_prefs->IsTranslateAllowedByPolicy());
 
   for (const auto& info : languages) {
     Java_TranslateBridge_addNewLanguageItemToList(
-        env, list, info.code, info.display_name, info.native_display_name,
-        info.supports_translate);
+        env, list, std::string(info.code.tag_string()), info.display_name,
+        info.native_display_name, info.supports_translate);
   }
 }
 

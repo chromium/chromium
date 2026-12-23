@@ -213,14 +213,16 @@ LanguageSettingsPrivateGetLanguageListFunction::
 ExtensionFunction::ResponseAction
 LanguageSettingsPrivateGetLanguageListFunction::Run() {
   // Collect the language codes from the supported accept-languages.
-  const std::string app_locale =
-      ExtensionsBrowserClient::Get()->GetApplicationLocale();
+  const base::i18n::LanguageTag app_locale =
+      base::i18n::GetLanguageTagFromString(
+          ExtensionsBrowserClient::Get()->GetApplicationLocale())
+          .value_or(base::i18n::GetKnownLanguageTag("und"));
   const std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       CreateTranslatePrefsForBrowserContext(browser_context());
 
-  std::vector<translate::TranslateLanguageInfo> languages;
-  translate::TranslatePrefs::GetLanguageInfoList(
-      app_locale, translate_prefs->IsTranslateAllowedByPolicy(), &languages);
+  std::vector<translate::TranslateLanguageInfo> languages =
+      translate::TranslatePrefs::GetLanguageInfoList(
+          app_locale, translate_prefs->IsTranslateAllowedByPolicy());
 
   // Get the list of spell check languages and convert to a set.
   std::vector<std::string> spellcheck_languages =
@@ -237,21 +239,19 @@ LanguageSettingsPrivateGetLanguageListFunction::Run() {
   for (const auto& entry : languages) {
     language_settings_private::Language language;
 
-    language.code = entry.code;
+    language.code = std::string(entry.code.tag_string());
     language.display_name = entry.display_name;
     language.native_display_name = entry.native_display_name;
 
     // Set optional fields only if they differ from the default.
-    if (spellcheck_language_set.contains(entry.code)) {
+    if (spellcheck_language_set.contains(language.code)) {
       language.supports_spellcheck = true;
     }
     if (entry.supports_translate) {
       language.supports_translate = true;
     }
 
-    if (std::optional<base::i18n::LanguageTag> locale =
-            base::i18n::GetLanguageTagFromString(entry.code);
-        locale && l10n_util::IsUserFacingUILocale(*locale)) {
+    if (l10n_util::IsUserFacingUILocale(entry.code)) {
       language.supports_ui = true;
     }
 #if BUILDFLAG(IS_CHROMEOS)

@@ -14,6 +14,7 @@
 
 #include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -29,10 +30,6 @@ class PrefRegistrySyncable;
 
 namespace language {
 class LanguagePrefs;
-}
-
-namespace base::i18n {
-class LanguageTag;
 }
 
 namespace translate {
@@ -97,8 +94,8 @@ struct TranslateLanguageInfo {
   TranslateLanguageInfo& operator=(const TranslateLanguageInfo&);
   TranslateLanguageInfo& operator=(TranslateLanguageInfo&&) noexcept;
 
-  // This ISO code of the language.
-  std::string code;
+  // The BCP47 language tag of the language.
+  base::i18n::LanguageTag code = base::i18n::GetKnownLanguageTag("und");
   // The display name of the language in the current locale.
   std::string display_name;
   // The display name of the language in the language locale.
@@ -227,15 +224,13 @@ class TranslatePrefs {
   void SetLanguageOrder(const std::vector<std::string>& new_order);
 
   // Returns the list of TranslateLanguageInfo for all languages that are
-  // available in the given locale.
-  // The list returned in |languages| is sorted alphabetically based on the
-  // display names in the given locale.
+  // available in the given locale, sorted alphabetically based on the display
+  // names in the given locale.
   // May cause a supported language list fetch unless |translate_allowed| is
   // false.
-  static void GetLanguageInfoList(
-      const std::string& app_locale,
-      bool translate_allowed,
-      std::vector<TranslateLanguageInfo>* languages);
+  static std::vector<TranslateLanguageInfo> GetLanguageInfoList(
+      const base::i18n::LanguageTag& app_locale,
+      bool translate_allowed);
 
   // Returns a list of language codes representing content language set by the
   // user that are translatable for given app_language. The list returned in
