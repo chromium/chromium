@@ -226,8 +226,8 @@ class LensSearchController {
   bool IsOff();
 
   // Returns true if the overlay is in the process of closing. If true, Lens on
-  // this tab will soon be off.
-  bool IsClosing();
+  // this tab will soon be off. Virtual for testing.
+  virtual bool IsClosing();
 
   // Returns whether the handshake with the Lens backend is complete.
   bool IsHandshakeComplete();

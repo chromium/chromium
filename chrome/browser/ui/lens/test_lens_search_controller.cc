@@ -100,6 +100,9 @@ MockLensSearchController::MockLensSearchController(tabs::TabInterface* tab)
   ON_CALL(*this, IsActive()).WillByDefault([this]() {
     return LensSearchController::IsActive();
   });
+  ON_CALL(*this, IsClosing()).WillByDefault([this]() {
+    return LensSearchController::IsClosing();
+  });
   ON_CALL(*this, CloseLensSync(testing::_))
       .WillByDefault([this](lens::LensOverlayDismissalSource dismissal_source) {
         LensSearchController::CloseLensSync(dismissal_source);
