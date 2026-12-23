@@ -18,6 +18,7 @@
 #include <utility>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/numerics/checked_math.h"
@@ -47,6 +48,45 @@ std::optional<gfx::GpuMemoryBufferHandle> CreateHandle(
   if (handle.is_null() || handle.type != gfx::NATIVE_PIXMAP)
     return std::nullopt;
   return handle;
+}
+
+// Check each incoming multi-planar frame's plane count and sizes against the
+// configured V4L2 queue format to avoid queueing invalid buffer layouts.
+bool ValidateMultiPlanarDmabufHandle(
+    const Fourcc& fourcc,
+    const gfx::GpuMemoryBufferHandle& gmb_handle,
+    V4L2Queue& queue) {
+  if (!fourcc.IsMultiPlanar()) {
+    return true;
+  }
+
+  const std::optional<struct v4l2_format> format = queue.GetFormat().first;
+  if (!format) {
+    VLOGF(1) << "Cannot validate frame against the V4L2 queue";
+    return false;
+  }
+
+  const auto plane_fmts = base::span(format->fmt.pix_mp.plane_fmt);
+  const size_t num_planes = format->fmt.pix_mp.num_planes;
+  const auto& planes = gmb_handle.native_pixmap_handle().planes;
+  if (num_planes != GetNumPlanesOfV4L2PixFmt(fourcc.ToV4L2PixFmt()) ||
+      num_planes > plane_fmts.size() || planes.size() < num_planes) {
+    VLOGF(1) << "Cannot validate frame against the V4L2 queue";
+    return false;
+  }
+
+  for (size_t i = 0; i < num_planes; ++i) {
+    // Checks that the driver is configured with a sizeimage that is no larger
+    // than the size of the plane's region in the DMABUF.
+    if (planes[i].size < plane_fmts[i].sizeimage) {
+      VLOGF(1) << "Plane " << i << " is " << planes[i].size
+               << " bytes, smaller than the " << plane_fmts[i].sizeimage
+               << " bytes the queue was configured for";
+      return false;
+    }
+  }
+
+  return true;
 }
 
 bool FillV4L2BufferByGpuMemoryBufferHandle(
@@ -905,6 +945,12 @@ bool V4L2ImageProcessorBackend::EnqueueInputRecord(
         return false;
       }
 
+      if (!ValidateMultiPlanarDmabufHandle(input_config_.fourcc, *input_handle,
+                                           *input_queue_)) {
+        NotifyError();
+        return false;
+      }
+
       if (!FillV4L2BufferByGpuMemoryBufferHandle(input_config_.fourcc,
                                                  input_config_.size,
                                                  *input_handle, &buffer)) {
@@ -934,6 +980,7 @@ bool V4L2ImageProcessorBackend::EnqueueOutputRecord(
     V4L2WritableBufferRef buffer) {
   DVLOGF(4);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(output_queue_);
 
   job_record->output_buffer_id = buffer.BufferId();
 
@@ -944,6 +991,12 @@ bool V4L2ImageProcessorBackend::EnqueueOutputRecord(
       auto output_handle = CreateHandle(job_record->output_frame.get());
       if (!output_handle) {
         VLOGF(1) << "Failed to create native GpuMemoryBufferHandle";
+        NotifyError();
+        return false;
+      }
+
+      if (!ValidateMultiPlanarDmabufHandle(output_config_.fourcc,
+                                           *output_handle, *output_queue_)) {
         NotifyError();
         return false;
       }
