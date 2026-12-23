@@ -53,6 +53,13 @@
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"]
   },
+  "agent.headlessTabs": {
+    "noparent": true,
+    "dependencies": ["manifest:agent"],
+    "contexts": ["privileged_extension"],
+    // "desktop_android" is not supported (`chrome.driver` is desktop-only).
+    "platforms": ["chromeos", "linux", "mac", "win"]
+  },
   // TODO(crbug.com/593046030): Evaluate whether to disable legacy
   // `chrome.notifications` for extensions that declare the `"agent"` manifest
   // key (and coordinate with the notifications team on web notifications).

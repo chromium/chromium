@@ -12,6 +12,8 @@ source_set("agent") {
     "agent_action_api.h",
     "agent_api.cc",
     "agent_api.h",
+    "agent_headless_tabs_api.cc",
+    "agent_headless_tabs_api.h",
     "agent_notifications_api.cc",
     "agent_notifications_api.h",
     "agent_panes_api.cc",

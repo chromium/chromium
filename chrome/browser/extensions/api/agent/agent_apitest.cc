@@ -2866,4 +2866,39 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentPanesSubNamespaceAvailable) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+#if !BUILDFLAG(IS_ANDROID)
+// Tests that `chrome.agent.headlessTabs` is exposed alongside legacy flat
+// `chrome.agent` methods and its stubs reject with "Not implemented.".
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsSubNamespaceAvailable) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ(true,
+            ExecuteScriptInBackgroundPage(
+                extension->id(),
+                "chrome.test.sendScriptResult("
+                "typeof chrome.agent.setConversations === 'function' && "
+                "typeof chrome.agent.headlessTabs === 'object' && "
+                "typeof chrome.agent.headlessTabs.onCreated?.addListener === "
+                "'function' && "
+                "typeof chrome.agent.headlessTabs.onUpdated?.addListener === "
+                "'function' && "
+                "typeof chrome.agent.headlessTabs.onRemoved?.addListener === "
+                "'function');"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "headlessTabs.create", "'t1'"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "headlessTabs.close", "1"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "headlessTabs.adoptFromTab",
+                              "'t1', 1"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "headlessTabs.toTab", "1"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "headlessTabs.get", "1"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "headlessTabs.query", "'t1'"));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 }  // namespace extensions
