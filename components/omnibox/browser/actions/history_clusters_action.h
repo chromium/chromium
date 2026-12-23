@@ -38,12 +38,11 @@ bool IsNavigationIntent(int top_search_relevance,
 GURL GetFullJourneysUrlForQuery(const std::string& query);
 
 // Takeover action attached to HistoryClusterProvider and ShortcutsProvider
-// matches to open Journeys and record metrics.
+// matches to open Journeys.
 class HistoryClustersAction : public OmniboxAction {
  public:
   explicit HistoryClustersAction(const std::string& query);
 
-  void RecordActionShown(size_t position, bool executed) const override;
   void Execute(ExecutionContext& context) const override;
   OmniboxActionId ActionId() const override;
 

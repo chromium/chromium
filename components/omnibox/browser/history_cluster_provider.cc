@@ -53,8 +53,7 @@ void HistoryClusterProvider::CompleteHistoryClustersMatch(
 
   // It's fine to unconditionally attach this takeover action, as the action
   // itself checks the flag to redirect the user to either the Side Panel or
-  // the traditional History/Journeys WebUI. As a side effect, it will also
-  // record the action-centric metrics.
+  // the traditional History/Journeys WebUI.
   DCHECK(match->actions.empty());
   match->takeover_action =
       base::MakeRefCounted<history_clusters::HistoryClustersAction>(

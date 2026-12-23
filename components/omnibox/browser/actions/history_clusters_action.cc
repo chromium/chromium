@@ -8,12 +8,10 @@
 #include <string>
 #include <vector>
 
-#include "base/metrics/histogram_functions.h"
 #include "components/history_clusters/core/url_constants.h"
 #include "components/omnibox/browser/actions/omnibox_action.h"
 #include "components/omnibox/browser/actions/omnibox_action_concepts.h"
 #include "components/omnibox/browser/autocomplete_match.h"
-#include "components/omnibox/browser/autocomplete_result.h"
 #include "net/base/url_util.h"
 #include "url/gurl.h"
 
@@ -51,19 +49,6 @@ HistoryClustersAction::HistoryClustersAction(const std::string& query)
     : OmniboxAction(OmniboxAction::LabelStrings(),
                     GetFullJourneysUrlForQuery(query)),
       query_(query) {}
-
-void HistoryClustersAction::RecordActionShown(size_t position,
-                                              bool executed) const {
-  base::UmaHistogramExactLinear(
-      "Omnibox.ResumeJourneyShown", position,
-      AutocompleteResult::kMaxAutocompletePositionValue);
-
-  if (executed) {
-    base::UmaHistogramExactLinear(
-        "Omnibox.SuggestionUsed.ResumeJourney", position,
-        AutocompleteResult::kMaxAutocompletePositionValue);
-  }
-}
 
 void HistoryClustersAction::Execute(ExecutionContext& context) const {
   if (context.client_->OpenJourneys(query_)) {
