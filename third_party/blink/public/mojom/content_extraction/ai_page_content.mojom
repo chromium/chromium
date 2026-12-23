@@ -577,6 +577,9 @@ enum AIPageContentRedactionDecision {
   // Is a password-like input detected by heuristic redaction based on a
   // JavaScript-masked value (e.g. mostly bullet-like masking characters).
   kRedacted_CustomPassword_JS,
+  // Is a form control filled with a sensitive value (such as a password,
+  // payment instrument, or one-time code).
+  kRedacted_SensitiveValueFilled,
 };
 
 // Explicit `aria-autocomplete` attribute values for a form control.

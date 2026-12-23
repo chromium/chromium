@@ -4129,5 +4129,108 @@ TEST_P(PageContentProtoUtilAutofillRedactionTest,
   }
 }
 
+TEST_P(PageContentProtoUtilAutofillRedactionTest,
+       ConvertRedactedSensitiveValueFilledRefinesAutofillPaymentDecision) {
+  auto form_control_node =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kFormControl);
+  form_control_node->content_attributes->form_control_data =
+      blink::mojom::AIPageContentFormControlData::New();
+  form_control_node->content_attributes->form_control_data->form_control_type =
+      blink::mojom::FormControlType::kInputText;
+  form_control_node->content_attributes->redaction_decision = blink::mojom::
+      AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled;
+  auto child_text =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kText);
+  child_text->content_attributes->text_info =
+      blink::mojom::AIPageContentTextInfo::New();
+  child_text->content_attributes->text_info->text_content = "secret";
+  form_control_node->children_nodes.push_back(std::move(child_text));
+
+  AIPageContentResult page_content = ConvertFormControlDataWithAutofill(
+      std::move(form_control_node),
+      AutofillFieldRedactionReason::kShouldRedactForPayments);
+
+  ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 1);
+  const auto& node = page_content.proto.root_node().children_nodes(0);
+  const auto expected_decision =
+      ShouldEnableCreditCardRedaction()
+          ? proto::REDACTION_DECISION_REDACTED_IS_SENSITIVE_PAYMENT_FIELD
+          : proto::REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD;
+  EXPECT_EQ(node.content_attributes().redaction_decision(), expected_decision);
+  EXPECT_EQ(node.content_attributes().form_control_data().redaction_decision(),
+            expected_decision);
+  EXPECT_TRUE(
+      node.content_attributes().form_control_data().field_value().empty());
+  EXPECT_EQ(node.children_nodes_size(), 0);
+  if (ShouldEnableCreditCardRedaction()) {
+    EXPECT_THAT(page_content.visible_bounding_boxes_for_redaction,
+                testing::ElementsAre(gfx::Rect(1, 2, 3, 4)));
+  }
+}
+
+TEST_P(PageContentProtoUtilAutofillRedactionTest,
+       ConvertRedactedSensitiveValueFilledRefinesAutofillOtpDecision) {
+  auto form_control_node =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kFormControl);
+  form_control_node->content_attributes->form_control_data =
+      blink::mojom::AIPageContentFormControlData::New();
+  form_control_node->content_attributes->form_control_data->form_control_type =
+      blink::mojom::FormControlType::kInputText;
+  form_control_node->content_attributes->redaction_decision = blink::mojom::
+      AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled;
+
+  AIPageContentResult page_content = ConvertFormControlDataWithAutofill(
+      std::move(form_control_node),
+      AutofillFieldRedactionReason::kShouldRedactForOtp);
+
+  ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 1);
+  const auto& node = page_content.proto.root_node().children_nodes(0);
+  const auto expected_decision =
+      ShouldEnableOtpRedaction()
+          ? proto::REDACTION_DECISION_REDACTED_IS_OTP
+          : proto::REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD;
+  EXPECT_EQ(node.content_attributes().redaction_decision(), expected_decision);
+  EXPECT_EQ(node.content_attributes().form_control_data().redaction_decision(),
+            expected_decision);
+  if (ShouldEnableOtpRedaction()) {
+    EXPECT_THAT(page_content.visible_bounding_boxes_for_redaction,
+                testing::ElementsAre(gfx::Rect(1, 2, 3, 4)));
+  }
+}
+
+TEST_F(PageContentProtoUtilTest,
+       ConvertRedactedSensitiveValueFilledFallsBackWithoutAutofillMetadata) {
+  auto root_content = CreatePageContent();
+  auto form_control_node =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kFormControl);
+  form_control_node->content_attributes->form_control_data =
+      blink::mojom::AIPageContentFormControlData::New();
+  form_control_node->content_attributes->form_control_data->form_control_type =
+      blink::mojom::FormControlType::kInputText;
+  form_control_node->content_attributes->redaction_decision = blink::mojom::
+      AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled;
+  auto child_text =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kText);
+  child_text->content_attributes->text_info =
+      blink::mojom::AIPageContentTextInfo::New();
+  child_text->content_attributes->text_info->text_content = "secret";
+  form_control_node->children_nodes.push_back(std::move(child_text));
+  root_content->root_node->children_nodes.emplace_back(
+      std::move(form_control_node));
+
+  AIPageContentResult page_content;
+  ASSERT_TRUE(
+      ConvertAIPageContentToProto(root_content, page_content).has_value());
+  ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 1);
+  const auto& node = page_content.proto.root_node().children_nodes(0);
+  EXPECT_EQ(node.content_attributes().redaction_decision(),
+            proto::REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD);
+  EXPECT_EQ(node.content_attributes().form_control_data().redaction_decision(),
+            proto::REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD);
+  EXPECT_TRUE(
+      node.content_attributes().form_control_data().field_value().empty());
+  EXPECT_EQ(node.children_nodes_size(), 0);
+}
+
 }  // namespace
 }  // namespace optimization_guide

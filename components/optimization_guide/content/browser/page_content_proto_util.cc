@@ -4,6 +4,7 @@
 
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -766,12 +767,16 @@ optimization_guide::proto::RedactionDecision ConvertRedactionDecision(
           REDACTION_DECISION_UNREDACTED_EMPTY_PASSWORD;
     case blink::mojom::AIPageContentRedactionDecision::
         kRedacted_HasBeenPassword:
-      return optimization_guide::proto::
-          REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD;
     case blink::mojom::AIPageContentRedactionDecision::
         kRedacted_CustomPassword_CSS:
     case blink::mojom::AIPageContentRedactionDecision::
         kRedacted_CustomPassword_JS:
+    // TODO(crbug.com/597728139): Add a generic
+    // REDACTION_DECISION_REDACTED_SENSITIVE_VALUE_FILLED enum in google3
+    // common_data.proto and map kRedacted_SensitiveValueFilled to it instead
+    // of falling back to REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD.
+    case blink::mojom::AIPageContentRedactionDecision::
+        kRedacted_SensitiveValueFilled:
       return optimization_guide::proto::
           REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD;
   }
@@ -795,6 +800,7 @@ optimization_guide::proto::AriaAutocomplete ConvertAriaAutocomplete(
 
 void ConvertFormControlData(
     const blink::mojom::AIPageContentFormControlData& mojom_form_control_data,
+    blink::mojom::AIPageContentRedactionDecision mojom_redaction_decision,
     const std::optional<AutofillFieldMetadata>& autofill_metadata,
     optimization_guide::proto::ContentAttributes* proto_attributes) {
   optimization_guide::proto::FormControlData* proto_form_control_data =
@@ -841,13 +847,42 @@ void ConvertFormControlData(
     proto_form_control_data->add_coarse_autofill_field_type(
         autofill_metadata->coarse_field_type);
 
-    // If we do not currently have a redaction decision and Autofill provides
-    // one, use the Autofill decision when its feature gate is enabled.
-    //
-    // TODO(b/454611037): Handle <select> related data as well.
-    if (proto_attributes->redaction_decision() ==
-            proto::REDACTION_DECISION_NO_REDACTION_NECESSARY &&
-        IsAutofillRedactionReasonEnabled(autofill_metadata->redaction_reason)) {
+    // If the renderer already redacted a non-empty sensitive fill
+    // (`kRedacted_SensitiveValueFilled`), refine the proto decision with
+    // Autofill's payment/OTP classification when its feature gate is enabled so
+    // downstream consumers (e.g., MarkdownBuilder and screenshot redaction box
+    // collection) do not mislabel filled payment/OTP fields as passwords. When
+    // those Autofill feature gates are disabled, this intentionally leaves the
+    // decision at the `REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD` fallback
+    // so `ShouldRedactContent()` remains true until either those flags launch
+    // or a dedicated `REDACTION_DECISION_REDACTED_SENSITIVE_VALUE_FILLED` enum
+    // is added.
+    if (mojom_redaction_decision ==
+        blink::mojom::AIPageContentRedactionDecision::
+            kRedacted_SensitiveValueFilled) {
+      if (IsAutofillRedactionReasonEnabled(
+              autofill_metadata->redaction_reason)) {
+        switch (autofill_metadata->redaction_reason) {
+          case AutofillFieldRedactionReason::kNoRedactionNeeded:
+            break;
+          case AutofillFieldRedactionReason::kShouldRedactForPayments:
+            proto_attributes->set_redaction_decision(
+                proto::REDACTION_DECISION_REDACTED_IS_SENSITIVE_PAYMENT_FIELD);
+            break;
+          case AutofillFieldRedactionReason::kShouldRedactForOtp:
+            proto_attributes->set_redaction_decision(
+                proto::REDACTION_DECISION_REDACTED_IS_OTP);
+            break;
+        }
+      }
+    } else if (proto_attributes->redaction_decision() ==
+                   proto::REDACTION_DECISION_NO_REDACTION_NECESSARY &&
+               IsAutofillRedactionReasonEnabled(
+                   autofill_metadata->redaction_reason)) {
+      // If we do not currently have a redaction decision and Autofill provides
+      // one, use the Autofill decision when its feature gate is enabled.
+      //
+      // TODO(b/454611037): Handle <select> related data as well.
       proto::RedactionDecision autofill_redaction_decision =
           ConvertAutofillFieldRedactionReason(
               *proto_form_control_data, autofill_metadata->redaction_reason);
@@ -1046,6 +1081,7 @@ base::expected<void, AIPageContentError> ConvertAttributes(
     }
     ConvertFormControlData(
         *mojom_attributes.form_control_data,
+        mojom_attributes.redaction_decision,
         GetAutofillFieldData(source_frame_token, session, *proto_attributes),
         proto_attributes);
   } else if (mojom_attributes.table_data) {
@@ -1669,8 +1705,14 @@ class Converter {
         return;
       }
 
-      page_content_result_->visible_bounding_boxes_for_redaction.push_back(
-          mojom_attributes.geometry->visible_bounding_box);
+      const gfx::Rect& visible_box =
+          mojom_attributes.geometry->visible_bounding_box;
+      if (!std::ranges::contains(
+              page_content_result_->visible_bounding_boxes_for_redaction,
+              visible_box)) {
+        page_content_result_->visible_bounding_boxes_for_redaction.push_back(
+            visible_box);
+      }
     }
   }
 
@@ -1712,6 +1754,7 @@ class Converter {
           ConvertRedactionDecision(mojom_attributes.redaction_decision));
       ConvertFormControlData(
           *mojom_attributes.form_control_data,
+          mojom_attributes.redaction_decision,
           GetAutofillFieldData(frame_token, session_, proto_attributes),
           &proto_attributes);
       MaybeAddSensitivePaymentOrOtpData(mojom_attributes, proto_attributes);

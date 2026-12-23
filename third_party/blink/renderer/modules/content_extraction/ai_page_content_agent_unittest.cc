@@ -54,6 +54,7 @@
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/forms/internal_popup_menu.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_collection.h"
@@ -15049,6 +15050,149 @@ TEST_F(AIPageContentAgentTest, SelectionOffsetsWithWbrEndpoint) {
   ASSERT_TRUE(selection);
   EXPECT_EQ(selection->start_offset, 0);
   EXPECT_EQ(selection->end_offset, 1);
+}
+
+TEST_F(AIPageContentAgentTest, SensitiveValueFilledRedactsFormControls) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<body>"
+      "  <form>"
+      "    <input id='cc' type='text'>"
+      "    <input id='cvc' type='number' aria-valuetext='four-two-four'>"
+      "    <textarea id='note'></textarea>"
+      "    <select id='exp'>"
+      "      <option value='01'>Jan</option>"
+      "      <option value='12'>Dec</option>"
+      "    </select>"
+      "    <input id='pw' type='password'>"
+      "    <input id='cb' type='checkbox' checked>"
+      "    <input id='cb_empty' type='checkbox' value='' checked>"
+      "    <input id='plain' type='text' value='public'>"
+      "  </form>"
+      "</body>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  Document* document = helper_.LocalMainFrame()->GetFrame()->GetDocument();
+  auto* cc = To<HTMLInputElement>(document->getElementById(AtomicString("cc")));
+  cc->SetAutofillValue("4111111111111111", WebAutofillState::kAutofilled,
+                       IsSensitiveAutofillValue(true));
+
+  auto* cvc =
+      To<HTMLInputElement>(document->getElementById(AtomicString("cvc")));
+  cvc->SetAutofillValue("424", WebAutofillState::kAutofilled,
+                        IsSensitiveAutofillValue(true));
+
+  auto* note =
+      To<HTMLTextAreaElement>(document->getElementById(AtomicString("note")));
+  note->SetAutofillValue("secret note", WebAutofillState::kAutofilled,
+                         IsSensitiveAutofillValue(true));
+
+  auto* exp =
+      To<HTMLSelectElement>(document->getElementById(AtomicString("exp")));
+  exp->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                        IsSensitiveAutofillValue(true));
+
+  auto* pw = To<HTMLInputElement>(document->getElementById(AtomicString("pw")));
+  pw->SetAutofillValue("hunter2", WebAutofillState::kAutofilled,
+                       IsSensitiveAutofillValue(true));
+
+  auto* cb = To<HTMLInputElement>(document->getElementById(AtomicString("cb")));
+  cb->SetSensitiveValueFilled(true);
+
+  auto* cb_empty =
+      To<HTMLInputElement>(document->getElementById(AtomicString("cb_empty")));
+  cb_empty->SetSensitiveValueFilled(true);
+
+  document->UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  auto options = GetAIPageContentOptionsForTest();
+  options->include_passwords_for_redaction = false;
+  options->include_sensitive_payments_for_redaction = true;
+  GetAIPageContent(std::move(options));
+
+  const auto* cc_node = FindNodeBySelector("#cc");
+  ASSERT_TRUE(cc_node);
+  CheckFormControlNode(*cc_node, mojom::blink::FormControlType::kInputText);
+  EXPECT_EQ(
+      cc_node->content_attributes->redaction_decision,
+      mojom::AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled);
+  EXPECT_TRUE(
+      cc_node->content_attributes->form_control_data->field_value.IsNull());
+
+  const auto* cvc_node = FindNodeBySelector("#cvc");
+  ASSERT_TRUE(cvc_node);
+  CheckFormControlNode(*cvc_node, mojom::blink::FormControlType::kInputNumber);
+  EXPECT_EQ(
+      cvc_node->content_attributes->redaction_decision,
+      mojom::AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled);
+  EXPECT_TRUE(
+      cvc_node->content_attributes->form_control_data->field_value.IsNull());
+  ASSERT_TRUE(cvc_node->content_attributes->range_data);
+  EXPECT_FALSE(
+      cvc_node->content_attributes->range_data->current_value.has_value());
+
+  const auto* note_node = FindNodeBySelector("#note");
+  ASSERT_TRUE(note_node);
+  CheckFormControlNode(*note_node, mojom::blink::FormControlType::kTextArea);
+  EXPECT_EQ(
+      note_node->content_attributes->redaction_decision,
+      mojom::AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled);
+  EXPECT_TRUE(
+      note_node->content_attributes->form_control_data->field_value.IsNull());
+
+  const auto* exp_node = FindNodeBySelector("#exp");
+  ASSERT_TRUE(exp_node);
+  CheckFormControlNode(*exp_node, mojom::blink::FormControlType::kSelectOne);
+  EXPECT_EQ(
+      exp_node->content_attributes->redaction_decision,
+      mojom::AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled);
+  EXPECT_TRUE(
+      exp_node->content_attributes->form_control_data->select_options.empty());
+
+  // Native password precedence is preserved over sensitive_value_filled_.
+  const auto* pw_node = FindNodeBySelector("#pw");
+  ASSERT_TRUE(pw_node);
+  CheckFormControlNode(*pw_node, mojom::blink::FormControlType::kInputPassword);
+  EXPECT_EQ(pw_node->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kRedacted_HasBeenPassword);
+  EXPECT_TRUE(
+      pw_node->content_attributes->form_control_data->field_value.IsNull());
+
+  // Sensitive checkable inputs redact `is_checked`.
+  const auto* cb_node = FindNodeBySelector("#cb");
+  ASSERT_TRUE(cb_node);
+  CheckFormControlNode(*cb_node, mojom::blink::FormControlType::kInputCheckbox);
+  EXPECT_EQ(
+      cb_node->content_attributes->redaction_decision,
+      mojom::AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled);
+  EXPECT_FALSE(cb_node->content_attributes->form_control_data->is_checked);
+
+  // Checkable inputs with an explicit empty `value=""` attribute still redact
+  // `is_checked` even though `HTMLInputElement` subclasses
+  // `TextControlElement`.
+  const auto* cb_empty_node = FindNodeBySelector("#cb_empty");
+  ASSERT_TRUE(cb_empty_node);
+  CheckFormControlNode(*cb_empty_node,
+                       mojom::blink::FormControlType::kInputCheckbox);
+  EXPECT_EQ(
+      cb_empty_node->content_attributes->redaction_decision,
+      mojom::AIPageContentRedactionDecision::kRedacted_SensitiveValueFilled);
+  EXPECT_FALSE(
+      cb_empty_node->content_attributes->form_control_data->is_checked);
+
+  const auto* plain_node = FindNodeBySelector("#plain");
+  ASSERT_TRUE(plain_node);
+  CheckFormControlNode(*plain_node, mojom::blink::FormControlType::kInputText);
+  EXPECT_EQ(plain_node->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kNoRedactionNecessary);
+  EXPECT_EQ(plain_node->content_attributes->form_control_data->field_value,
+            "public");
+
+  // Even when `include_passwords_for_redaction` is false, enabling
+  // `include_sensitive_payments_for_redaction` collects bounding boxes for
+  // `kRedacted_SensitiveValueFilled` controls (cc, cvc, note, exp, cb,
+  // cb_empty).
+  EXPECT_EQ(Content()->visible_bounding_boxes_for_password_redaction.size(),
+            6u);
 }
 
 }  // namespace

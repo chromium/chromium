@@ -57,6 +57,7 @@
 #include "third_party/blink/renderer/core/html/custom/element_internals.h"
 #include "third_party/blink/renderer/core/html/custom_password_heuristics.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element_with_state.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_label_element.h"
@@ -1261,17 +1262,32 @@ bool ShouldRedactSubtree(
         kRedacted_CustomPassword_CSS:
     case mojom::blink::AIPageContentRedactionDecision::
         kRedacted_CustomPassword_JS:
+    case mojom::blink::AIPageContentRedactionDecision::
+        kRedacted_SensitiveValueFilled:
       return true;
   }
 }
 
 mojom::blink::AIPageContentRedactionDecision GetRedactionDecision(
     const LayoutObject& object) {
-  if (RuntimeEnabledFeatures::AIPageContentElementCSSRedactionEnabled()) {
-    if (const auto* element = GetElementFor(object);
-        element && element->HasBeenHeuristicCustomPasswordCSS()) {
+  const auto* element = GetElementFor(object);
+  if (!element) {
+    return mojom::blink::AIPageContentRedactionDecision::kNoRedactionNecessary;
+  }
+  if (RuntimeEnabledFeatures::AIPageContentElementCSSRedactionEnabled() &&
+      element->HasBeenHeuristicCustomPasswordCSS()) {
+    return mojom::blink::AIPageContentRedactionDecision::
+        kRedacted_CustomPassword_CSS;
+  }
+  if (const auto* form_control =
+          DynamicTo<HTMLFormControlElementWithState>(element);
+      form_control && form_control->SensitiveValueFilled()) {
+    const auto* text_control = DynamicTo<TextControlElement>(form_control);
+    const auto* input_element = DynamicTo<HTMLInputElement>(form_control);
+    if (!text_control || (input_element && input_element->IsCheckable()) ||
+        !text_control->Value().empty()) {
       return mojom::blink::AIPageContentRedactionDecision::
-          kRedacted_CustomPassword_CSS;
+          kRedacted_SensitiveValueFilled;
     }
   }
   return mojom::blink::AIPageContentRedactionDecision::kNoRedactionNecessary;
@@ -2483,7 +2499,6 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
         text_control_element->HasBeenHeuristicCustomPasswordCSS();
     const bool is_custom_password_js =
         text_control_element->HasBeenHeuristicCustomPasswordJS();
-    bool should_redact_value = false;
 
     if (is_native_password || is_custom_password_css || is_custom_password_js) {
       // Treat non-empty `SuggestedValue()` as non-empty so page-load autofilled
@@ -2508,7 +2523,6 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
           attributes.redaction_decision = mojom::blink::
               AIPageContentRedactionDecision::kRedacted_CustomPassword_JS;
         }
-        should_redact_value = true;
       }
     }
     // In Blink, `HTMLInputElement` subclasses `TextControlElement` for all
@@ -2517,7 +2531,8 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
     // when unchecked) rather than user-entered text or checked state.
     const bool is_checkable_input =
         input_element && input_element->IsCheckable();
-    if (!is_checkable_input && !should_redact_value) {
+    if (!is_checkable_input &&
+        !ShouldRedactSubtree(attributes.redaction_decision)) {
       String field_value = text_control_element->Value();
       // Surface human-readable `aria-valuetext` in `field_value` for native
       // range/number inputs while `range_data->current_value` holds the numeric
@@ -2568,7 +2583,9 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
   }
   if (const auto* html_input_element =
           DynamicTo<HTMLInputElement>(form_control_element)) {
-    form_control_data->is_checked = html_input_element->Checked();
+    if (!ShouldRedactSubtree(attributes.redaction_decision)) {
+      form_control_data->is_checked = html_input_element->Checked();
+    }
     form_control_data->has_datalist = html_input_element->DataList() != nullptr;
   }
   if (const auto* select_element =
@@ -4009,7 +4026,13 @@ void AIPageContentAgent::ContentBuilder::CollectGeometryForRedactedNodes(
     mojom::blink::AIPageContentRedactionDecision redaction_decision,
     VisualRectFlags visual_rect_flags,
     std::optional<gfx::Rect> visible_bounding_box) {
-  if (!options_->include_passwords_for_redaction) {
+  const bool should_collect =
+      options_->include_passwords_for_redaction ||
+      (redaction_decision == mojom::blink::AIPageContentRedactionDecision::
+                                 kRedacted_SensitiveValueFilled &&
+       (options_->include_sensitive_payments_for_redaction ||
+        options_->include_otps_for_redaction));
+  if (!should_collect) {
     return;
   }
 
