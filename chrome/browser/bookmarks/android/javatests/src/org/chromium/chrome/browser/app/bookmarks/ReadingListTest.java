@@ -49,7 +49,6 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.base.test.util.Restriction;
@@ -429,10 +428,14 @@ public class ReadingListTest {
     @Test
     @SmallTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(message = "crbug.com/383562582")
     public void testReadingListOpenInIncognitoTab() throws Exception {
         SigninPromoCoordinator.disablePromoForTesting();
-        addReadingListBookmark(TEST_PAGE_TITLE_GOOGLE, mTestUrlA);
+        GURL testUrl =
+                new GURL(
+                        mActivityTestRule
+                                .getTestServer()
+                                .getURL("/chrome/test/data/android/google.html"));
+        addReadingListBookmark(TEST_PAGE_TITLE_GOOGLE, testUrl);
 
         mActivityTestRule.loadUrlInNewTab(getOriginalNtpUrl(), /* incognito= */ true);
 
@@ -444,7 +447,7 @@ public class ReadingListTest {
         Assert.assertEquals(
                 "The 1st bookmark should be a reading list item.",
                 BookmarkType.READING_LIST,
-                getTestingDelegate().getBookmarkIdByPositionForTesting(1).getType());
+                getTestingDelegate().getBookmarkIdByPositionForTesting(0).getType());
         ThreadUtils.runOnUiThreadBlocking(() -> TouchCommon.singleClickView(readingListRow));
 
         ChromeTabbedActivity activity = BookmarkTestUtil.waitForTabbedActivity();
@@ -453,7 +456,7 @@ public class ReadingListTest {
                     Tab activityTab = activity.getActivityTab();
                     Criteria.checkThat(activityTab, Matchers.notNullValue());
                     Criteria.checkThat(activityTab.getUrl(), Matchers.notNullValue());
-                    Criteria.checkThat(activityTab.getUrl(), Matchers.is(mTestUrlA));
+                    Criteria.checkThat(activityTab.getUrl(), Matchers.is(testUrl));
                     Criteria.checkThat(activityTab.isIncognito(), Matchers.is(true));
                 });
         pressBack();
