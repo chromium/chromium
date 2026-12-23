@@ -226,8 +226,7 @@ void CrxUpdateService::Stop() {
   update_client_->Stop();
 }
 
-// Adds a component to be checked for upgrades. If the component exists it
-// it will be replaced.
+// Registers `component` for updates, replacing any entry with the same app ID.
 bool CrxUpdateService::RegisterComponent(
     const ComponentRegistration& component) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
