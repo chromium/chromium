@@ -1,5 +1,6 @@
 ${this.widgetPlatformEnabled_ ? html`
   <ntp-widget-platform id="widgetPlatform"
+      ?hidden="${!this.modulesShownToUser && !this.hasTrailingContent_}"
       .moduleInstances="${this.moduleInstances_}"
       .disabledModules="${this.disabledModules_}"
       .containerWidth="${this.containerWidth}"
@@ -8,10 +9,10 @@ ${this.widgetPlatformEnabled_ ? html`
       @dismiss-module-instance="${this.onDismissModuleInstance_}"
       @widget-order-changed="${this.onWidgetOrderChanged_}"
       @widget-resize-committed="${this.onWidgetResizeCommitted_}">
-    <slot id="trailingSlot"></slot>
+    <slot id="trailingSlot" @slotchange="${this.onTrailingSlotchange_}"></slot>
   </ntp-widget-platform>
 ` : html`
-  <div id="container">
+  <div id="container" ?hidden="${!this.modulesShownToUser}">
     ${this.moduleInstances_.map(item => html`
       <ntp-module-wrapper .module="${item}"
           ?hidden="${this.moduleDisabled_(item)}"

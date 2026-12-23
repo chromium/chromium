@@ -110,6 +110,11 @@ export class ModulesElement extends ModulesElementBase {
       /** Data about the most recent un-doable action. */
       undoData_: {type: Object},
       /**
+       * Whether an element is slotted after the widgets. The widget platform
+       * stays visible for it when no widget is shown.
+       */
+      hasTrailingContent_: {type: Boolean},
+      /**
        * The width of the element's container. If null, the window's width is
        * used for calculating the number of modules per row and their widths.
        */
@@ -129,6 +134,7 @@ export class ModulesElement extends ModulesElementBase {
   private accessor pendingAutoRemovedModules_: string[] = [];
   protected accessor undoData_: {message: string, undo?: () => void}|null =
       null;
+  protected accessor hasTrailingContent_: boolean = false;
 
   private maxColumnCount_: number =
       loadTimeData.getInteger('modulesMaxColumnCount');
@@ -852,6 +858,12 @@ export class ModulesElement extends ModulesElementBase {
 
     // Notify the user.
     this.$.undoToast.show();
+  }
+
+  protected onTrailingSlotchange_(e: Event) {
+    const slot = e.currentTarget as HTMLSlotElement;
+    this.hasTrailingContent_ =
+        slot.assignedElements({flatten: true}).length > 0;
   }
 
   protected onUndoButtonClick_() {
