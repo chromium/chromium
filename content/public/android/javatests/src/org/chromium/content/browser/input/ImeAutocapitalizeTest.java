@@ -8,7 +8,6 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.test.filters.SmallTest;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -30,11 +29,6 @@ public class ImeAutocapitalizeTest {
     @Before
     public void setUp() throws Exception {
         mRule.setUpForUrl(AUTOCAPITALIZE_HTML);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mRule.getActivity().finish();
     }
 
     @Test

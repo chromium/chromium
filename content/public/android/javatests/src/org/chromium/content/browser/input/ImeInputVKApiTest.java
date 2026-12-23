@@ -6,7 +6,6 @@ package org.chromium.content.browser.input;
 
 import androidx.test.filters.MediumTest;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -32,11 +31,6 @@ public class ImeInputVKApiTest {
     @Before
     public void setUp() throws Exception {
         mRule.setUpForUrl(ImeActivityTestRule.INPUT_VK_API_HTML);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mRule.getActivity().finish();
     }
 
     @Test

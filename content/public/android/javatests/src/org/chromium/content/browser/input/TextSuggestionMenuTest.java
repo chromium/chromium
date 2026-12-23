@@ -14,7 +14,6 @@ import android.widget.TextView;
 import androidx.test.filters.LargeTest;
 
 import org.hamcrest.Matchers;
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -51,11 +50,6 @@ public class TextSuggestionMenuTest {
     public void setUp() throws Throwable {
         mRule.setUpForUrl(ImeActivityTestRule.INPUT_FORM_HTML);
         mRule.fullyLoadUrl(URL);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mRule.getActivity().finish();
     }
 
     @Test

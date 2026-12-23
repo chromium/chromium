@@ -9,7 +9,6 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.test.filters.SmallTest;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -32,11 +31,6 @@ public class ImeInputModeTest {
     @Before
     public void setUp() throws Exception {
         mRule.setUpForUrl(ImeActivityTestRule.INPUT_MODE_HTML);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mRule.getActivity().finish();
     }
 
     @Test

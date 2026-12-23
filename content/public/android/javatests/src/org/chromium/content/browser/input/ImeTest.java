@@ -21,7 +21,6 @@ import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -65,11 +64,6 @@ public class ImeTest {
     @Before
     public void setUp() throws Exception {
         mRule.setUpForUrl(ImeActivityTestRule.INPUT_FORM_HTML);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mRule.getActivity().finish();
     }
 
     @Test

@@ -8,7 +8,6 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.test.filters.SmallTest;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -31,11 +30,6 @@ public class ImeInputActionTest {
     @Before
     public void setUp() throws Exception {
         mRule.setUpForUrl(ImeActivityTestRule.INPUT_ACTION_HTML);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        mRule.getActivity().finish();
     }
 
     private void checkInputAction(String elementId, int type, int textAction, int editorAction)

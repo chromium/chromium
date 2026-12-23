@@ -17,12 +17,14 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
 import androidx.annotation.RequiresApi;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.hamcrest.Matchers;
 import org.junit.Assert;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -31,6 +33,7 @@ import org.chromium.content.browser.ViewEventSinkImpl;
 import org.chromium.content.browser.selection.SelectionPopupControllerImpl;
 import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content_public.browser.ImeAdapter;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.RenderFrameHostTestExt;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -40,7 +43,6 @@ import org.chromium.content_public.browser.test.util.TestInputMethodManagerWrapp
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.content_shell_apk.ContentShellActivityTestRule;
 import org.chromium.ui.base.Clipboard;
-import org.chromium.ui.base.ime.TextInputType;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -123,10 +125,12 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
         mConnection = getInputConnection();
         mImeAdapter = getImeAdapter();
 
-        waitForKeyboardStates(1, 0, 1, new Integer[] {TextInputType.TEXT});
+        Assert.assertNotNull(mConnection);
+        Assert.assertNotNull(mConnectionFactory.getOutAttrs());
         Assert.assertEquals(0, mConnectionFactory.getOutAttrs().initialSelStart);
         Assert.assertEquals(0, mConnectionFactory.getOutAttrs().initialSelEnd);
 
+        waitForFocusedElement("input_text");
         waitForEventLogState("selectionchange");
         clearEventLogs();
 
@@ -134,7 +138,8 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
         resetAllStates();
     }
 
-    private void waitForContainerViewFocus() {
+    private void waitForContainerViewFocus() throws TimeoutException {
+        ApplicationTestUtils.waitForActivityState(getActivity(), Stage.RESUMED);
         CriteriaHelper.pollUiThread(
                 () -> {
                     View containerView = getContainerView();
@@ -143,6 +148,11 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
                     Criteria.checkThat(containerView.hasFocus(), Matchers.is(true));
                     Criteria.checkThat(containerView.hasWindowFocus(), Matchers.is(true));
                 });
+        WebContents webContents = getWebContents();
+        WebContentsUtils.waitForCopyableViewInWebContents(
+                webContents, WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        WebContentsUtils.waitForReadyForInput(
+                webContents, WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
 
     TestCallbackHelperContainer getTestCallBackHelperContainer() {
