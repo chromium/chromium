@@ -18,7 +18,6 @@
 #include "base/time/time.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service_mobile.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_id_from_account_info.h"
@@ -26,6 +25,7 @@
 #include "components/prefs/android/pref_service_android.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -34,7 +34,6 @@
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
 #include "content/public/browser/browsing_data_remover.h"
-#include "content/public/browser/storage_partition.h"
 #include "extensions/buildflags/buildflags.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_auth_util.h"
@@ -120,20 +119,18 @@ bool ShouldLoadPolicyForUser(const std::string& username) {
 SigninManagerAndroid::SigninManagerAndroid(
     Profile* profile,
     signin::IdentityManager* identity_manager,
+    SigninClient* signin_client,
+    policy::UserPolicySigninService* user_policy_signin_service,
     PrefService* local_state)
-    : profile_(profile),
-      identity_manager_(identity_manager),
+    : profile_(CHECK_DEREF(profile)),
+      identity_manager_(CHECK_DEREF(identity_manager)),
+      signin_client_(CHECK_DEREF(signin_client)),
+      user_policy_signin_service_(CHECK_DEREF(user_policy_signin_service)),
       local_state_(CHECK_DEREF(local_state)),
-      user_policy_signin_service_(
-          policy::UserPolicySigninServiceFactory::GetForProfile(profile_)),
       weak_factory_(this) {
-  CHECK(profile_, base::NotFatalUntil::M162);
-  CHECK(identity_manager_, base::NotFatalUntil::M162);
-  CHECK(user_policy_signin_service_, base::NotFatalUntil::M162);
-
   java_signin_manager_ = Java_SigninManagerImpl_create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
-      profile_->GetPrefs(), identity_manager_,
+      signin_client_->GetPrefs(), &identity_manager_.get(),
       identity_manager_->GetIdentityMutatorJavaObject());
 
   if (base::FeatureList::IsEnabled(
@@ -181,7 +178,7 @@ void SigninManagerAndroid::RegisterPolicyWithAccount(
   }
 
   bool user_accepted_account_management =
-      enterprise_util::UserAcceptedAccountManagement(profile_);
+      enterprise_util::UserAcceptedAccountManagement(&profile_.get());
   base::UmaHistogramBoolean(
       "Signin.Android.AccountManagementAcceptedBeforeUserPolicyFetch",
       user_accepted_account_management);
@@ -236,13 +233,10 @@ void SigninManagerAndroid::FetchPolicyBeforeSignIn(
     const CoreAccountInfo& account,
     base::OnceCallback<void()> policy_callback,
     const ManagementCredentials& credentials) {
-  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
-      profile_->GetDefaultStoragePartition()
-          ->GetURLLoaderFactoryForBrowserProcess();
   user_policy_signin_service_->FetchPolicyForSignedInUser(
       AccountIdFromAccountInfo(account), credentials.dm_token,
       credentials.client_id, credentials.user_affiliation_ids,
-      url_loader_factory,
+      signin_client_->GetURLLoaderFactory(),
       base::BindOnce([](base::OnceCallback<void()> callback,
                         bool success) { std::move(callback).Run(); },
                      std::move(policy_callback)));
@@ -251,13 +245,13 @@ void SigninManagerAndroid::FetchPolicyBeforeSignIn(
 void SigninManagerAndroid::WipeProfileData(
     JNIEnv* env,
     const base::RepeatingClosure& callback) {
-  WipeData(profile_, ClearedTypes::kAllData, callback);
+  WipeData(&profile_.get(), ClearedTypes::kAllData, callback);
 }
 
 void SigninManagerAndroid::WipeGoogleServiceWorkerCaches(
     JNIEnv* env,
     const base::RepeatingClosure& callback) {
-  WipeData(profile_, ClearedTypes::kGoogleServiceWorkerCaches, callback);
+  WipeData(&profile_.get(), ClearedTypes::kGoogleServiceWorkerCaches, callback);
 }
 
 void SigninManagerAndroid::SetUninstallAccountExtensionsOnSignout(
@@ -265,7 +259,7 @@ void SigninManagerAndroid::SetUninstallAccountExtensionsOnSignout(
     bool uninstall) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   extensions::AccountExtensionTracker* tracker =
-      extensions::AccountExtensionTracker::Get(profile_);
+      extensions::AccountExtensionTracker::Get(&profile_.get());
   if (tracker) {
     tracker->set_uninstall_account_extensions_on_signout(uninstall);
   }
@@ -275,7 +269,7 @@ void SigninManagerAndroid::SetUninstallAccountExtensionsOnSignout(
 bool SigninManagerAndroid::HasSignedInAccountExtensions(JNIEnv* env) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   extensions::AccountExtensionTracker* tracker =
-      extensions::AccountExtensionTracker::Get(profile_);
+      extensions::AccountExtensionTracker::Get(&profile_.get());
   return tracker && !tracker->GetSignedInAccountExtensions().empty();
 #else
   return false;
@@ -300,11 +294,11 @@ void SigninManagerAndroid::SetUserAcceptedAccountManagement(
     JNIEnv* env,
     bool accepted_account_management) {
   enterprise_util::SetUserAcceptedAccountManagement(
-      profile_, accepted_account_management);
+      &profile_.get(), accepted_account_management);
 }
 
 bool SigninManagerAndroid::GetUserAcceptedAccountManagement(JNIEnv* env) {
-  return enterprise_util::UserAcceptedAccountManagement(profile_);
+  return enterprise_util::UserAcceptedAccountManagement(&profile_.get());
 }
 
 signin::PrimaryAccountEligibility

@@ -6,8 +6,10 @@
 
 #include "base/no_destructor.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/android/signin_manager_android.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 
 SigninManagerAndroidFactory::SigninManagerAndroidFactory()
@@ -19,7 +21,9 @@ SigninManagerAndroidFactory::SigninManagerAndroidFactory()
               // Guest mode.
               .WithGuest(ProfileSelection::kOriginalOnly)
               .Build()) {
+  DependsOn(ChromeSigninClientFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
+  DependsOn(policy::UserPolicySigninServiceFactory::GetInstance());
 }
 
 SigninManagerAndroidFactory::~SigninManagerAndroidFactory() = default;
@@ -41,8 +45,10 @@ std::unique_ptr<KeyedService>
 SigninManagerAndroidFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   Profile* profile = Profile::FromBrowserContext(context);
-  auto* identity_manager = IdentityManagerFactory::GetForProfile(profile);
 
   return std::make_unique<SigninManagerAndroid>(
-      profile, identity_manager, g_browser_process->local_state());
+      profile, IdentityManagerFactory::GetForProfile(profile),
+      ChromeSigninClientFactory::GetForProfile(profile),
+      policy::UserPolicySigninServiceFactory::GetForProfile(profile),
+      g_browser_process->local_state());
 }

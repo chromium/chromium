@@ -21,6 +21,7 @@
 #include "chrome/browser/offline_pages/offline_page_model_factory.h"
 #include "chrome/browser/password_manager/factories/account_password_store_factory.h"
 #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
+#include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/testing_profile.h"
@@ -243,7 +244,10 @@ class SigninManagerAndroidEligibilityTest : public ::testing::Test {
     identity_test_env_adaptor_ =
         std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());
     signin_manager_ = std::make_unique<SigninManagerAndroid>(
-        profile_.get(), identity_test_env()->identity_manager(), &local_state_);
+        profile_.get(), identity_test_env()->identity_manager(),
+        identity_test_env()->signin_client(),
+        policy::UserPolicySigninServiceFactory::GetForProfile(profile_.get()),
+        &local_state_);
   }
 
   void TearDown() override {
