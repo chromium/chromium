@@ -25,7 +25,6 @@ using ControllerBridge =
 // Returns a bridge that owns `browser`'s new controller. `browser` outlives it:
 // `ChromeAndroidTask` removes the owning Java feature first.
 static int64_t JNI_BookmarkBarControllerFeature_CreateController(
-    JNIEnv* env,
     BrowserWindowInterface* browser) {
   CHECK(browser);
   mojo::internal::MojoJniBridgeBase* bridge = new ControllerBridge(
@@ -35,7 +34,6 @@ static int64_t JNI_BookmarkBarControllerFeature_CreateController(
 }
 
 static void JNI_BookmarkBarControllerFeature_DestroyController(
-    JNIEnv* env,
     int64_t controller_bridge) {
   std::unique_ptr<ControllerBridge> bridge(static_cast<ControllerBridge*>(
       reinterpret_cast<mojo::internal::MojoJniBridgeBase*>(controller_bridge)));

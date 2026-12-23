@@ -101,18 +101,18 @@ PartnerBookmarksReader::PartnerBookmarksReader(
 
 PartnerBookmarksReader::~PartnerBookmarksReader() = default;
 
-void PartnerBookmarksReader::PartnerBookmarksCreationComplete(JNIEnv* env) {
+void PartnerBookmarksReader::PartnerBookmarksCreationComplete() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   partner_bookmarks_shim_->SetPartnerBookmarksRoot(
       std::move(wip_partner_bookmarks_root_));
   wip_next_available_id_ = 0;
 }
 
-void PartnerBookmarksReader::Destroy(JNIEnv* env) {
+void PartnerBookmarksReader::Destroy() {
   delete this;
 }
 
-void PartnerBookmarksReader::Reset(JNIEnv* env) {
+void PartnerBookmarksReader::Reset() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   wip_partner_bookmarks_root_.reset();
   wip_next_available_id_ = 0;
@@ -124,11 +124,11 @@ int64_t PartnerBookmarksReader::AddPartnerBookmark(
     const std::u16string& title,
     bool is_folder,
     int64_t parent_id,
-    JavaRef<jbyteArray> favicon,
-    JavaRef<jbyteArray> touchicon,
+    JavaRef<JArray<int8_t>> favicon,
+    JavaRef<JArray<int8_t>> touchicon,
     bool fetch_uncached_favicons_from_server,
     int32_t desired_favicon_size_px,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JPartnerBookmarksReader_FetchFaviconCallback> j_callback) {
   if (!url.empty()) {
     CHECK(!is_folder, base::NotFatalUntil::M161);
   }
@@ -142,7 +142,8 @@ int64_t PartnerBookmarksReader::AddPartnerBookmark(
     // Handle favicon and touchicon
     if (profile_ != nullptr) {
       if (!favicon.is_null() || !touchicon.is_null()) {
-        JavaRef<jbyteArray> icon = (!touchicon.is_null()) ? touchicon : favicon;
+        JavaRef<JArray<int8_t>> icon =
+            (!touchicon.is_null()) ? touchicon : favicon;
         const favicon_base::IconType icon_type =
             touchicon ? favicon_base::IconType::kTouchIcon
                       : favicon_base::IconType::kFavicon;
@@ -154,13 +155,15 @@ int64_t PartnerBookmarksReader::AddPartnerBookmark(
       } else {
         // We should attempt to read the favicon from cache or retrieve it from
         // a server and cache it.
-        Java_FetchFaviconCallback_onFaviconFetch(env, j_callback);
+        j_callback->onFaviconFetch(env);
         GetFavicon(
             GURL(url), profile_, fetch_uncached_favicons_from_server,
             desired_favicon_size_px,
             base::BindOnce(&PartnerBookmarksReader::OnFaviconFetched,
                            base::Unretained(this),
-                           ScopedJavaGlobalRef<jobject>(env, j_callback)));
+                           ScopedJavaGlobalRef<
+                               JPartnerBookmarksReader_FetchFaviconCallback>(
+                               env, j_callback)));
       }
     }
 
@@ -331,11 +334,11 @@ void PartnerBookmarksReader::OnGetFaviconFromServerFinished(
                               std::move(callback));
 }
 
-void PartnerBookmarksReader::OnFaviconFetched(JavaRef<jobject> j_callback,
-                                              FaviconFetchResult result) {
+void PartnerBookmarksReader::OnFaviconFetched(
+    JavaRef<JPartnerBookmarksReader_FetchFaviconCallback> j_callback,
+    FaviconFetchResult result) {
   JNIEnv* env = AttachCurrentThread();
-  Java_FetchFaviconCallback_onFaviconFetched(env, j_callback,
-                                             static_cast<int>(result));
+  j_callback->onFaviconFetched(env, static_cast<int>(result));
 }
 
 // static
@@ -374,12 +377,11 @@ void PartnerBookmarksReader::PrepareAndSetFavicon(
 
 // ----------------------------------------------------------------
 
-static void JNI_PartnerBookmarksReader_DisablePartnerBookmarksEditing(
-    JNIEnv* env) {
+static void JNI_PartnerBookmarksReader_DisablePartnerBookmarksEditing() {
   PartnerBookmarksShim::DisablePartnerBookmarksEditing();
 }
 
-static int64_t JNI_PartnerBookmarksReader_Init(JNIEnv* env, Profile* profile) {
+static int64_t JNI_PartnerBookmarksReader_Init(Profile* profile) {
   PartnerBookmarksShim* partner_bookmarks_shim =
       PartnerBookmarksShim::BuildForBrowserContext(profile);
   if (!partner_bookmarks_shim) {

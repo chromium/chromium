@@ -11,6 +11,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/partnerbookmarks/jni_headers/PartnerBookmarksReader_shared_jni.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/favicon_base/favicon_types.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -35,20 +36,21 @@ class PartnerBookmarksReader {
 
   ~PartnerBookmarksReader();
 
-  void Destroy(JNIEnv* env);
-  void Reset(JNIEnv* env);
-  int64_t AddPartnerBookmark(JNIEnv* env,
-                             const std::u16string& url,
-                             const std::u16string& title,
-                             bool is_folder,
-                             int64_t parent_id,
-                             jni_zero::JavaRef<jbyteArray> favicon,
-                             jni_zero::JavaRef<jbyteArray> touchicon,
-                             bool fetch_uncached_favicons_from_server,
-                             int32_t desired_favicon_size_px,
-                             // Callback<FaviconFetchResult>
-                             jni_zero::JavaRef<jobject> j_callback);
-  void PartnerBookmarksCreationComplete(JNIEnv* env);
+  void Destroy();
+  void Reset();
+  int64_t AddPartnerBookmark(
+      JNIEnv* env,
+      const std::u16string& url,
+      const std::u16string& title,
+      bool is_folder,
+      int64_t parent_id,
+      jni_zero::JavaRef<JArray<int8_t>> favicon,
+      jni_zero::JavaRef<JArray<int8_t>> touchicon,
+      bool fetch_uncached_favicons_from_server,
+      int32_t desired_favicon_size_px,
+      jni_zero::JavaRef<JPartnerBookmarksReader_FetchFaviconCallback>
+          j_callback);
+  void PartnerBookmarksCreationComplete();
 
   static std::unique_ptr<bookmarks::BookmarkNode>
   CreatePartnerBookmarksRootForTesting();
@@ -112,8 +114,10 @@ class PartnerBookmarksReader {
       int desired_favicon_size_px,
       FaviconFetchedCallback callback,
       favicon_base::GoogleFaviconServerRequestStatus status);
-  void OnFaviconFetched(jni_zero::JavaRef<jobject> j_callback,
-                        FaviconFetchResult result);
+  void OnFaviconFetched(
+      jni_zero::JavaRef<JPartnerBookmarksReader_FetchFaviconCallback>
+          j_callback,
+      FaviconFetchResult result);
   // Putting in class in order to set the friend class access for
   // base::ScopedAllowBaseSyncPrimitives.
   static void PrepareAndSetFavicon(const SkBitmap& icon_bitmap,

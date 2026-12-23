@@ -206,8 +206,7 @@ class BookmarkBridgeTest : public testing::Test {
         dual_reading_list_model_.get(), partner_bookmarks_shim_,
         identity_test_environment_->identity_manager());
 
-    bookmark_bridge_->LoadEmptyPartnerBookmarkShimForTesting(
-        AttachCurrentThread());
+    bookmark_bridge_->LoadEmptyPartnerBookmarkShimForTesting();
     partner_bookmarks_shim_->SetPartnerBookmarksRoot(
         PartnerBookmarksReader::CreatePartnerBookmarksRootForTesting());
   }

@@ -8,6 +8,7 @@ import("//third_party/jni_zero/jni_zero.gni")
 source_set("android") {
   sources = [ "bookmark_bridge.h" ]
   public_deps = [
+    ":jni_headers",
     "//base",
     "//chrome/browser/partnerbookmarks:android",
     "//chrome/browser/profiles:profile",
@@ -27,7 +28,6 @@ source_set("impl") {
   sources = [ "bookmark_bridge.cc" ]
   deps = [
     ":android",
-    ":jni_headers",
     "//chrome/browser/bookmarks",
     "//chrome/browser/commerce",
     "//chrome/browser/profiles",
