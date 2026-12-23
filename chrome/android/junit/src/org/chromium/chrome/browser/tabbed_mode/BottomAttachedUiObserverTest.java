@@ -56,6 +56,7 @@ import java.util.Set;
 public class BottomAttachedUiObserverTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    private static final int TOP_CONTROLS_HEIGHT = 100;
     private static final int BOTTOM_CONTROLS_HEIGHT = 100;
     private static final int BOTTOM_CONTROLS_MIN_HEIGHT_MULTIPLE_LAYER = 80;
     private static final int BOTTOM_CHIN_HEIGHT = 60;
@@ -79,6 +80,12 @@ public class BottomAttachedUiObserverTest {
                     .setInsets(
                             WindowInsetsCompat.Type.navigationBars(),
                             Insets.of(0, 0, /* right= */ 100, /* bottom= */ 0))
+                    .build();
+    private static final WindowInsetsCompat LEFT_SIDE_NAV_BAR_INSETS =
+            new WindowInsetsCompat.Builder()
+                    .setInsets(
+                            WindowInsetsCompat.Type.navigationBars(),
+                            Insets.of(/* left= */ 100, 0, 0, /* bottom= */ 0))
                     .build();
     private BottomAttachedUiObserver mBottomAttachedUiObserver;
     private TestBottomUiObserver mColorChangeObserver;
@@ -780,6 +787,146 @@ public class BottomAttachedUiObserverTest {
         mBottomAttachedUiObserver.onKeyboardAccessoryVisualStateChanged(
                 /* visible= */ false, KEYBOARD_ACCESSORY_COLOR);
         mColorChangeObserver.assertState(null, false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.MATCH_SIDE_NAVBAR_TO_BROWSER_CONTROLS)
+    public void testSideNavbar_MatchesBrowserControlsWhenTopAndBottomVisible() {
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(LEFT_SIDE_NAV_BAR_INSETS);
+        mBottomAttachedUiObserver.onInsetChanged();
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+
+        // Only top controls visible -> no color emitted.
+        mBottomAttachedUiObserver.onTopControlsHeightChanged(
+                TOP_CONTROLS_HEIGHT, /* topControlsMinHeight= */ 0);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+
+        // Top controls + bottom chin only -> still no color emitted.
+        when(mBottomControlsStacker.hasVisibleLayersOtherThan(
+                        eq(BottomControlsStacker.LayerType.BOTTOM_CHIN)))
+                .thenReturn(false);
+        mBottomAttachedUiObserver.onBottomControlsBackgroundColorChanged(BROWSER_CONTROLS_COLOR);
+        mBottomAttachedUiObserver.onBottomControlsHeightChanged(
+                BOTTOM_CHIN_HEIGHT, /* bottomControlsMinHeight= */ 0);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+
+        // Both top and non-bottom-chin bottom controls visible -> matches browser controls color.
+        when(mBottomControlsStacker.hasVisibleLayersOtherThan(
+                        eq(BottomControlsStacker.LayerType.BOTTOM_CHIN)))
+                .thenReturn(true);
+        mBottomAttachedUiObserver.onBottomControlsHeightChanged(
+                BOTTOM_CONTROLS_HEIGHT, /* bottomControlsMinHeight= */ 0);
+        mColorChangeObserver.assertState(
+                BROWSER_CONTROLS_COLOR, /* expectedForceShowDivider= */ false);
+
+        // Right-side navbar also matches browser controls color.
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(SIDE_NAV_BAR_INSETS);
+        mBottomAttachedUiObserver.onInsetChanged();
+        mColorChangeObserver.assertState(
+                BROWSER_CONTROLS_COLOR, /* expectedForceShowDivider= */ false);
+
+        // Scroll both top and bottom controls off screen -> reverts to null with animation.
+        mBottomAttachedUiObserver.onControlsOffsetChanged(
+                /* topOffset= */ -TOP_CONTROLS_HEIGHT,
+                /* topControlsMinHeightOffset= */ 0,
+                /* topControlsMinHeightChanged= */ false,
+                /* bottomOffset= */ BOTTOM_CONTROLS_HEIGHT,
+                /* bottomControlsMinHeightOffset= */ 0,
+                /* bottomControlsMinHeightChanged= */ false,
+                /* requestNewFrame= */ false,
+                /* isVisibilityForced= */ false);
+        mColorChangeObserver
+                .assertState(/* expectedColor= */ null, /* expectedForceShowDivider= */ false)
+                .assertDisabledAnimation(/* expectedDisabledAnimation= */ false);
+
+        // Scroll both bars partway back on screen -> matches browser controls color again.
+        mBottomAttachedUiObserver.onControlsOffsetChanged(
+                /* topOffset= */ -TOP_CONTROLS_HEIGHT / 2,
+                /* topControlsMinHeightOffset= */ 0,
+                /* topControlsMinHeightChanged= */ false,
+                /* bottomOffset= */ BOTTOM_CONTROLS_HEIGHT / 2,
+                /* bottomControlsMinHeightOffset= */ 0,
+                /* bottomControlsMinHeightChanged= */ false,
+                /* requestNewFrame= */ false,
+                /* isVisibilityForced= */ false);
+        mColorChangeObserver.assertState(
+                BROWSER_CONTROLS_COLOR, /* expectedForceShowDivider= */ false);
+
+        // Scroll only top controls off while bottom controls stay visible -> reverts to null.
+        mBottomAttachedUiObserver.onControlsOffsetChanged(
+                /* topOffset= */ -TOP_CONTROLS_HEIGHT,
+                /* topControlsMinHeightOffset= */ 0,
+                /* topControlsMinHeightChanged= */ false,
+                /* bottomOffset= */ 0,
+                /* bottomControlsMinHeightOffset= */ 0,
+                /* bottomControlsMinHeightChanged= */ false,
+                /* requestNewFrame= */ false,
+                /* isVisibilityForced= */ false);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+
+        // Scroll only bottom controls off while top controls stay visible -> stays null.
+        mBottomAttachedUiObserver.onControlsOffsetChanged(
+                /* topOffset= */ 0,
+                /* topControlsMinHeightOffset= */ 0,
+                /* topControlsMinHeightChanged= */ false,
+                /* bottomOffset= */ BOTTOM_CONTROLS_HEIGHT,
+                /* bottomControlsMinHeightOffset= */ 0,
+                /* bottomControlsMinHeightChanged= */ false,
+                /* requestNewFrame= */ false,
+                /* isVisibilityForced= */ false);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+
+        // Both visible again, then hide top controls (e.g. bottom omnibox) -> reverts to null.
+        mBottomAttachedUiObserver.onControlsOffsetChanged(
+                /* topOffset= */ 0,
+                /* topControlsMinHeightOffset= */ 0,
+                /* topControlsMinHeightChanged= */ false,
+                /* bottomOffset= */ 0,
+                /* bottomControlsMinHeightOffset= */ 0,
+                /* bottomControlsMinHeightChanged= */ false,
+                /* requestNewFrame= */ false,
+                /* isVisibilityForced= */ false);
+        mColorChangeObserver.assertState(
+                BROWSER_CONTROLS_COLOR, /* expectedForceShowDivider= */ false);
+        mBottomAttachedUiObserver.onTopControlsHeightChanged(
+                /* topControlsHeight= */ 0, /* topControlsMinHeight= */ 0);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.MATCH_SIDE_NAVBAR_TO_BROWSER_CONTROLS)
+    public void testSideNavbar_FeatureDisabled_DoesNotMatchBrowserControls() {
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(LEFT_SIDE_NAV_BAR_INSETS);
+        mBottomAttachedUiObserver.onInsetChanged();
+
+        when(mBottomControlsStacker.hasVisibleLayersOtherThan(
+                        eq(BottomControlsStacker.LayerType.BOTTOM_CHIN)))
+                .thenReturn(true);
+        mBottomAttachedUiObserver.onTopControlsHeightChanged(
+                TOP_CONTROLS_HEIGHT, /* topControlsMinHeight= */ 0);
+        mBottomAttachedUiObserver.onBottomControlsBackgroundColorChanged(BROWSER_CONTROLS_COLOR);
+        mBottomAttachedUiObserver.onBottomControlsHeightChanged(
+                BOTTOM_CONTROLS_HEIGHT, /* bottomControlsMinHeight= */ 0);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.MATCH_SIDE_NAVBAR_TO_BROWSER_CONTROLS)
+    public void testSideNavbar_IgnoresNonBrowserControlBottomUi() {
+        when(mInsetObserver.getLastRawWindowInsets()).thenReturn(LEFT_SIDE_NAV_BAR_INSETS);
+        mBottomAttachedUiObserver.onInsetChanged();
+
+        mBottomAttachedUiObserver.onKeyboardAccessoryVisualStateChanged(
+                /* visible= */ true, KEYBOARD_ACCESSORY_COLOR);
+        mColorChangeObserver.assertState(
+                /* expectedColor= */ null, /* expectedForceShowDivider= */ false);
     }
 
     @Test

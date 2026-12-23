@@ -686,6 +686,8 @@ public abstract class ChromeFeatureList {
     public static final String LOOKALIKE_NAVIGATION_URL_SUGGESTIONS_UI =
             "LookalikeUrlNavigationSuggestionsUI";
     public static final String LOW_END_MEMORY_EXPERIMENT = BaseFeatures.LOW_END_MEMORY_EXPERIMENT;
+    public static final String MATCH_SIDE_NAVBAR_TO_BROWSER_CONTROLS =
+            "MatchSideNavbarToBrowserControls";
     public static final String MAYLAUNCHURL_USES_SEPARATE_STORAGE_PARTITION =
             "MayLaunchUrlUsesSeparateStoragePartition";
     public static final String MEDIA_CAPTURE_DEFER_BRING_TAB_TO_FRONT =
@@ -1271,6 +1273,8 @@ public abstract class ChromeFeatureList {
                     LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2,
                     /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
+    public static final CachedFlag sMatchSideNavbarToBrowserControls =
+            newCachedFlag(MATCH_SIDE_NAVBAR_TO_BROWSER_CONTROLS, /* defaultValue= */ false);
     public static final CachedFlag sMigrateManagementToWebUIOnMobile =
             newCachedFlag(
                     MIGRATE_MANAGEMENT_TO_WEBUI_ON_MOBILE,
@@ -1518,6 +1522,7 @@ public abstract class ChromeFeatureList {
                     sLensSendRawFileMediaTypes,
                     sLoadAllTabsAtStartup,
                     sLockTopControlsOnLargeTabletsV2,
+                    sMatchSideNavbarToBrowserControls,
                     sMigrateManagementToWebUIOnMobile,
                     sMoveToFrontInLaunchIntentDispatcher,
                     sNewTabPageCustomizationThemeSync,

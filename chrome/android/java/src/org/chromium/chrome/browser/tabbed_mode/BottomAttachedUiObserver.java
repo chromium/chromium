@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.content.Context;
 
 import androidx.annotation.ColorInt;
+import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Callback;
@@ -79,6 +80,7 @@ public class BottomAttachedUiObserver
     }
 
     private boolean mBottomNavbarPresent;
+    private boolean mSideNavbarPresent;
     private final Context mContext;
     private final ObserverList<Observer> mObservers;
     private @Nullable @ColorInt Integer mBottomAttachedColor;
@@ -90,6 +92,8 @@ public class BottomAttachedUiObserver
     private @SheetState int mBottomSheetState;
 
     private final BrowserControlsStateProvider mBrowserControlsStateProvider;
+    private int mTopControlsHeight;
+    private boolean mTopControlsVisible;
     private int mBottomControlsHeight;
     private int mBottomControlsMinHeight;
     private @Nullable @ColorInt Integer mBottomControlsColor;
@@ -159,6 +163,9 @@ public class BottomAttachedUiObserver
 
         mBrowserControlsStateProvider = browserControlsStateProvider;
         mBrowserControlsStateProvider.addObserver(this);
+        mTopControlsHeight = mBrowserControlsStateProvider.getTopControlsHeight();
+        mTopControlsVisible =
+                isTopControlsVisible(mBrowserControlsStateProvider.getTopControlOffset());
         mBottomControlsStacker = bottomControlsStacker;
         mBottomSheetController = bottomSheetController;
         mBottomSheetController.addObserver(this);
@@ -267,10 +274,18 @@ public class BottomAttachedUiObserver
     }
 
     private void updateBottomAttachedColor() {
-
         @ColorInt
-        @Nullable Integer bottomAttachedColor =
-                mBottomNavbarPresent ? calculateBottomAttachedColor() : null;
+        @Nullable Integer bottomAttachedColor = null;
+        if (mBottomNavbarPresent) {
+            bottomAttachedColor = calculateBottomAttachedColor();
+        } else if (mSideNavbarPresent
+                && ChromeFeatureList.sMatchSideNavbarToBrowserControls.isEnabled()
+                && mTopControlsVisible
+                && shouldMatchBottomControlsColor()) {
+            // Color the side navbar to match browser controls when both top and bottom bars are
+            // showing.
+            bottomAttachedColor = mBottomControlsColor;
+        }
         boolean shouldShowDivider = mBottomNavbarPresent && shouldShowDivider();
         if (mBottomAttachedColor == null
                 && bottomAttachedColor == null
@@ -332,6 +347,14 @@ public class BottomAttachedUiObserver
 
     /** In certain cases, the animation should be disabled for better visual polish. */
     private boolean shouldDisableAnimation() {
+        // Side navbars are not directly covered by bottom-anchored UI, so allow smooth color
+        // transitions (e.g. when browser controls scroll off).
+        if (mSideNavbarPresent
+                && !mBottomNavbarPresent
+                && ChromeFeatureList.sMatchSideNavbarToBrowserControls.isEnabled()) {
+            return false;
+        }
+
         // The accessory sheet shows after the keyboard has already covered over the bottom UI -
         // animation here would look odd since the previous color is outdated.
         if (mAccessorySheetVisible) {
@@ -477,6 +500,7 @@ public class BottomAttachedUiObserver
             boolean bottomControlsMinHeightChanged,
             boolean requestNewFrame,
             boolean isVisibilityForced) {
+        updateTopControlsVisible(isTopControlsVisible(topOffset));
         boolean hasOtherVisibleBottomControls = areNonBottomChinBottomControlsVisible();
 
         if (!hasOtherVisibleBottomControls) {
@@ -491,6 +515,21 @@ public class BottomAttachedUiObserver
         boolean useBrowserControlsColor = hasScrollablePortion || hasFixedBrowserControlsAttached;
 
         updateUseBottomControlsColor(useBrowserControlsColor);
+    }
+
+    @Override
+    public void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {
+        mTopControlsHeight = topControlsHeight;
+        updateTopControlsVisible(
+                isTopControlsVisible(mBrowserControlsStateProvider.getTopControlOffset()));
+    }
+
+    /**
+     * Returns whether any part of the top browser controls is visible. {@code topOffset ==
+     * -mTopControlsHeight} means the top controls are fully scrolled offscreen.
+     */
+    private boolean isTopControlsVisible(int topOffset) {
+        return mTopControlsHeight > 0 && topOffset > -mTopControlsHeight;
     }
 
     @Override
@@ -509,6 +548,12 @@ public class BottomAttachedUiObserver
     @Override
     public void onBottomControlsBackgroundColorChanged(@ColorInt int color) {
         mBottomControlsColor = color;
+        updateBottomAttachedColor();
+    }
+
+    private void updateTopControlsVisible(boolean topControlsVisible) {
+        if (topControlsVisible == mTopControlsVisible) return;
+        mTopControlsVisible = topControlsVisible;
         updateBottomAttachedColor();
     }
 
@@ -615,10 +660,13 @@ public class BottomAttachedUiObserver
     private void checkIfBottomNavbarIsPresent() {
         WindowInsetsCompat windowInsets = mInsetObserver.getLastRawWindowInsets();
         if (windowInsets != null) {
-            boolean bottomNavbarPresent =
-                    windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom > 0;
-            if (mBottomNavbarPresent != bottomNavbarPresent) {
+            Insets navInsets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+            boolean bottomNavbarPresent = navInsets.bottom > 0;
+            boolean sideNavbarPresent = navInsets.left > 0 || navInsets.right > 0;
+            if (mBottomNavbarPresent != bottomNavbarPresent
+                    || mSideNavbarPresent != sideNavbarPresent) {
                 mBottomNavbarPresent = bottomNavbarPresent;
+                mSideNavbarPresent = sideNavbarPresent;
                 updateBottomAttachedColor();
             }
         }

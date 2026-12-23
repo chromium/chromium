@@ -468,6 +468,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kLongScreenshotsLenientMemoryCheck,
     &kLongScreenshotsNoMemoryCheck,
     &kLongScreenshotsNumViewports,
+    &kMatchSideNavbarToBrowserControls,
     &kMayLaunchUrlUsesSeparateStoragePartition,
     &kMediaCaptureDeferBringTabToFront,
     &kMediaCaptureNotificationRefreshMediaTypes,
@@ -985,6 +986,7 @@ BASE_FEATURE(kLockTopControlsOnLargeTabletsV2, base::FEATURE_ENABLED_BY_DEFAULT)
 BASE_FEATURE(kLongScreenshotsLenientMemoryCheck, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kLongScreenshotsNoMemoryCheck, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kLongScreenshotsNumViewports, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kMatchSideNavbarToBrowserControls, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables an experimental feature which forces mayLaunchUrl to use a different
 // storage partition. This may reduce performance. This should not be enabled by
 // default.

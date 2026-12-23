@@ -6094,6 +6094,11 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(chrome::android::kHighPrioritySiteNotifications)},
 
     // Android Edge to edge
+    {"match-side-navbar-to-browser-controls",
+     flag_descriptions::kMatchSideNavbarToBrowserControlsName,
+     flag_descriptions::kMatchSideNavbarToBrowserControlsDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kMatchSideNavbarToBrowserControls)},
     {"show-bottom-chin-on-small-tablets",
      flag_descriptions::kShowBottomChinOnSmallTabletsName,
      flag_descriptions::kShowBottomChinOnSmallTabletsDescription, kOsAndroid,

@@ -6366,6 +6366,12 @@ inline constexpr char kMakeIdentityManagerSourceOfAccountsPart3Description[] =
     "in Chrome on Android, as opposed to AccountManagerFacade. Requires "
     "#make-identity-manager-source-of-accounts-part2.";
 
+inline constexpr char kMatchSideNavbarToBrowserControlsName[] =
+    "Match Side Navbar to Browser Controls";
+inline constexpr char kMatchSideNavbarToBrowserControlsDescription[] =
+    "When enabled, colors the side navigation bar inset to match the bottom "
+    "browser controls when both top and bottom browser controls are visible.";
+
 inline constexpr char kMediaCodecBlockModelName[] = "MediaCodec Block Model";
 inline constexpr char kMediaCodecBlockModelDescription[] =
     "Enables Block Model for MediaCodec on Android.";

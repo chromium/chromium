@@ -253,6 +253,7 @@ BASE_DECLARE_FEATURE(kLockTopControlsOnLargeTabletsV2);
 BASE_DECLARE_FEATURE(kLongScreenshotsLenientMemoryCheck);
 BASE_DECLARE_FEATURE(kLongScreenshotsNoMemoryCheck);
 BASE_DECLARE_FEATURE(kLongScreenshotsNumViewports);
+BASE_DECLARE_FEATURE(kMatchSideNavbarToBrowserControls);
 BASE_DECLARE_FEATURE(kMayLaunchUrlUsesSeparateStoragePartition);
 BASE_DECLARE_FEATURE(kMediaCaptureDeferBringTabToFront);
 BASE_DECLARE_FEATURE(kMediaCaptureNotificationRefreshMediaTypes);

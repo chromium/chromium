@@ -6818,6 +6818,15 @@
     "expiry_milestone": 160
   },
   {
+    "name": "match-side-navbar-to-browser-controls",
+    "owners": [
+      "eleanorlee@google.com",
+      "clhager@google.com",
+      "clank-app-team@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "mbi-mode",
     "owners": [ "dom@chromium.org", "blink-isolation-dev@chromium.org" ],
     "expiry_milestone": 120

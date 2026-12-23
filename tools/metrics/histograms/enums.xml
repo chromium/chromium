@@ -8337,6 +8337,7 @@ from previous Chrome versions.
   <int value="-1987939098"
       label="AutofillEnablePasswordInfoBarAccountIndicationFooter:enabled"/>
   <int value="-1987283524" label="OmniboxExpandedStateShape:disabled"/>
+  <int value="-1986628432" label="MatchSideNavbarToBrowserControls:enabled"/>
   <int value="-1986313133" label="InstantHotspotRebrand:enabled"/>
   <int value="-1986196882" label="CrosPrivacyHubAppPermissionsV2:enabled"/>
   <int value="-1985818724" label="LauncherLocalImageSearchConfidence:disabled"/>
@@ -9730,6 +9731,7 @@ from previous Chrome versions.
   <int value="-1576533886" label="AutofillAiServerModel:enabled"/>
   <int value="-1576489697" label="AndroidTabDeclutter:enabled"/>
   <int value="-1576408607" label="ChromeTipsInMainMenu:enabled"/>
+  <int value="-1576057355" label="MatchSideNavbarToBrowserControls:disabled"/>
   <int value="-1575868447" label="RemoveNtpFakebox:enabled"/>
   <int value="-1575772949" label="DesktopPWAsLinkCapturing:disabled"/>
   <int value="-1575554415" label="AndroidPaymentAppsFilter:enabled"/>
