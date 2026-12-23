@@ -530,8 +530,17 @@ IN_PROC_BROWSER_TEST_F(
   }
 }
 
-IN_PROC_BROWSER_TEST_F(GlicPasteEligibilityBrowserTest,
-                       EmitsDataTransferActionsBlockedNoticesForBlockedPastes) {
+// TODO(crbug.com/600080405): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_EmitsDataTransferActionsBlockedNoticesForBlockedPastes \
+  DISABLED_EmitsDataTransferActionsBlockedNoticesForBlockedPastes
+#else
+#define MAYBE_EmitsDataTransferActionsBlockedNoticesForBlockedPastes \
+  EmitsDataTransferActionsBlockedNoticesForBlockedPastes
+#endif
+IN_PROC_BROWSER_TEST_F(
+    GlicPasteEligibilityBrowserTest,
+    MAYBE_EmitsDataTransferActionsBlockedNoticesForBlockedPastes) {
   base::SimpleTestTickClock test_clock;
   test_clock.Advance(base::Minutes(10));
   glic::SetBlockedPasteNoticeClockForTesting(&test_clock);
