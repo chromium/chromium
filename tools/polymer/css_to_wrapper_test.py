@@ -302,20 +302,13 @@ class CssToWrapperTest(unittest.TestCase):
         ]
       )
 
-    # Polymer style with --scheme=repo_paths must fail.
-    with self.assertRaises(AssertionError):
-      css_to_wrapper.main(
-        [
-          '--in_folder',
-          os.path.join(_HERE_DIR, 'tests'),
-          '--out_folder',
-          out_dir,
-          '--in_files',
-          'css_to_wrapper/foo_style.css',
-          '--scheme',
-          'repo_paths',
-        ]
-      )
+  def testCssToWrapperPolymerSchemeRepoPaths(self):
+    self._run_test(
+      'css_to_wrapper/foo_style.css',
+      'css_to_wrapper/foo_style.css.ts',
+      'css_to_wrapper/expected/foo_style_repo_paths.css.ts',
+      scheme='repo_paths',
+    )
 
 
 if __name__ == '__main__':

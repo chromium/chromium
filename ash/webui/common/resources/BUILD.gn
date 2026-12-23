@@ -272,6 +272,10 @@ webui_ts_library("build_ts") {
   in_files =
       ts_files_ts + web_component_files_ts + mojo_files_ts + generated_files_ts
   composite = true
+  metadata = {
+    webui_import_map_entries =
+        [ "ash/webui/common/resources/|//resources/ash/common/" ]
+  }
   deps = [
     "//ash/webui/common/resources/cr_elements:build_ts",
     "//third_party/cros-components:cros_components_ts",

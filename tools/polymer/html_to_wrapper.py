@@ -40,7 +40,7 @@ export function getTemplate() {
 }"""
 
 # Template for Polymer web component HTML templates.
-_POLYMER_ELEMENT_TEMPLATE = """import {html} from '%(resources_prefix)spolymer/v3_0/polymer/polymer_bundled.min.js';
+_POLYMER_ELEMENT_TEMPLATE = """import {html} from '%(polymer_prefix)spolymer/polymer_bundled.min.js';
 export function getTemplate() {
   return html`<!--_html_template_start_-->%(content)s<!--_html_template_end_-->`;
 }"""
@@ -54,8 +54,8 @@ export function getHtml(this: %(class_name)s) {
 }"""
 
 # Template for Polymer icon HTML files.
-_POLYMER_ICONS_TEMPLATE = """import '%(resources_prefix)spolymer/v3_0/iron-iconset-svg/iron-iconset-svg.js';
-import {html} from '%(resources_prefix)spolymer/v3_0/polymer/polymer_bundled.min.js';
+_POLYMER_ICONS_TEMPLATE = """import '%(polymer_prefix)siron-iconset-svg/iron-iconset-svg.js';
+import {html} from '%(polymer_prefix)spolymer/polymer_bundled.min.js';
 
 const template = html`%(content)s`;
 document.head.appendChild(template.content);
@@ -75,7 +75,10 @@ for (const iconset of iconsets) {
 
 # Tokens used to detect whether the underlying custom element is based on
 # Polymer or Lit.
-POLYMER_TOKEN = '//resources/polymer/v3_0/polymer/polymer_bundled.min.js'
+POLYMER_TOKENS = (
+  '//resources/polymer/v3_0/polymer/polymer_bundled.min.js',
+  'third_party/polymer/v3_0/polymer/polymer_bundled.min.js',
+)
 LIT_TOKENS = (
   '//resources/lit/v3_0/lit.rollup.js',
   'third_party/lit/v3_0/lit.rollup.js',
@@ -95,7 +98,7 @@ def detect_template_type(definition_file):
   with io.open(definition_file, encoding='utf-8', mode='r') as f:
     content = f.read()
 
-    if POLYMER_TOKEN in content:
+    if any(token in content for token in POLYMER_TOKENS):
       return 'polymer'
     elif any(token in content for token in LIT_TOKENS):
       return 'lit'
@@ -199,12 +202,15 @@ def main(argv):
 
   if args.scheme == 'repo_paths':
     lit_url = 'third_party/lit/v3_0/lit.rollup.js'
+    polymer_prefix = 'third_party/polymer/v3_0/'
     resources_prefix = 'ui/webui/resources/'
   elif args.scheme == 'chrome':
     lit_url = 'chrome://resources/lit/v3_0/lit.rollup.js'
+    polymer_prefix = 'chrome://resources/polymer/v3_0/'
     resources_prefix = 'chrome://resources/'
   else:
     lit_url = '//resources/lit/v3_0/lit.rollup.js'
+    polymer_prefix = '//resources/polymer/v3_0/'
     resources_prefix = '//resources/'
 
   # Wrap the input files (minified or not) with an enclosing .ts file.
@@ -248,15 +254,10 @@ def main(argv):
     with io.open(effective_in_file, encoding='utf-8', mode='r') as f:
       html_content = f.read()
 
-      if args.scheme == 'repo_paths':
-        assert template_type not in ['polymer', 'polymer_icons'], (
-          f"Polymer template '{template_type}' is not supported with "
-          "--scheme=repo_paths"
-        )
-
       substitutions = {
         'content': html_content,
         'lit_url': lit_url,
+        'polymer_prefix': polymer_prefix,
         'resources_prefix': resources_prefix,
       }
 

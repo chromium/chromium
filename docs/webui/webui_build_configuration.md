@@ -109,8 +109,8 @@ scheme: One of ['chrome', 'relative', 'repo_paths']. Defaults to 'relative'
         'chrome') for css_to_wrapper(). Specifies whether dependencies of the
         generated wrapper file should be imported with "chrome://resources",
         scheme-relative "//resources", or repository-relative
-        ("ui/webui/resources/" / "third_party/lit/v3_0/lit.rollup.js") paths.
-        'repo_paths' is not supported for Polymer templates/styles.
+        ("ui/webui/resources/" / "third_party/lit/v3_0/lit.rollup.js" /
+        "third_party/polymer/v3_0/") paths.
 ```
 
 #### **Example**

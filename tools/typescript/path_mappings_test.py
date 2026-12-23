@@ -125,6 +125,10 @@ class PathMappingsTest(unittest.TestCase):
       ['./../../../../../tests/third_party/polymer/v3_0/components-chromium/*'],
       actual['//resources/polymer/v3_0/*'],
     )
+    self.assertNotIn(
+      'third_party/polymer/v3_0/polymer/polymer_bundled.min.js', actual
+    )
+    self.assertNotIn('third_party/polymer/v3_0/*', actual)
 
   def testChromeOsAshUntrusted(self):
     self._additional_flags = [
@@ -163,6 +167,74 @@ class PathMappingsTest(unittest.TestCase):
     self.assertEqual(
       ['./../../../../../tests/third_party/polymer/v3_0/components-chromium/*'],
       actual['//resources/polymer/v3_0/*'],
+    )
+    self.assertNotIn(
+      'third_party/polymer/v3_0/polymer/polymer_bundled.min.js', actual
+    )
+    self.assertNotIn('third_party/polymer/v3_0/*', actual)
+
+  def testChromeOsAshRepoPaths(self):
+    self._out_folder = tempfile.mkdtemp(dir=_CWD)
+    gen_dir = os.path.join(
+      self._out_folder, 'chrome', 'browser', 'resources', 'ash', 'foo'
+    )
+    path_mappings.main(
+      [
+        '--root_gen_dir',
+        os.path.relpath(self._out_folder, gen_dir),
+        '--root_src_dir',
+        os.path.relpath(os.path.join(_HERE_DIR, 'tests'), gen_dir),
+        '--gen_dir',
+        os.path.relpath(gen_dir, _CWD),
+        '--raw_deps',
+        '//ash/webui/common/resources:build_ts',
+        '//ash/webui/common/resources/cr_elements:build_ts',
+        '//third_party/polymer/v3_0:library',
+        '//ui/webui/resources/js:build_ts',
+        '--platform',
+        'chromeos_ash',
+        '--import_urls_type',
+        'repo_paths',
+        '--output_suffix',
+        'test_mappings',
+        '--pretty_print',
+      ]
+    )
+    output_file = os.path.join(gen_dir, 'path_mappings_test_mappings.json')
+    with open(output_file, 'r', encoding='utf-8') as f:
+      actual = json.load(f)
+
+    self.assertEqual(
+      ['./../../../../../ash/webui/common/resources/preprocessed/*'],
+      actual['ash/webui/common/resources/*'],
+    )
+    self.assertEqual(
+      [
+        './../../../../../ash/webui/common/resources/preprocessed/cr_elements/*'
+      ],
+      actual['ash/webui/common/resources/cr_elements/*'],
+    )
+    self.assertEqual(
+      [
+        './../../../../../../tests/third_party/polymer/v3_0/'
+        'components-chromium/polymer/polymer.d.ts'
+      ],
+      actual['third_party/polymer/v3_0/polymer/polymer_bundled.min.js'],
+    )
+    self.assertEqual(
+      [
+        './../../../../../../tests/third_party/polymer/v3_0/'
+        'components-chromium/*'
+      ],
+      actual['third_party/polymer/v3_0/*'],
+    )
+    self.assertEqual(
+      ['./../../../../../ui/webui/resources/tsc/js/*'],
+      actual['ui/webui/resources/js/*'],
+    )
+    self.assertFalse(
+      any(k.startswith(('chrome://', '//')) for k in actual),
+      f'Unexpected URL mappings in repo_paths mode: {list(actual.keys())}',
     )
 
   def testMojoManifests(self):

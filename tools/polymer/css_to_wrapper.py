@@ -30,7 +30,7 @@ _INCLUDE_REGEX = '#include='
 _SCHEME_REGEX = '#scheme='
 _TYPE_REGEX = '#type='
 
-_POLYMER_STYLE_TEMPLATE = """import {html} from \'%(scheme)s//resources/polymer/v3_0/polymer/polymer_bundled.min.js\';
+_POLYMER_STYLE_TEMPLATE = """import {html} from \'%(polymer_url)s\';
 %(imports)s
 
 const styleMod = document.createElement(\'dom-module\');
@@ -305,18 +305,18 @@ def main(argv):
         "--scheme=repo_paths is set"
       )
     effective_scheme = args.scheme or metadata['scheme']
-    scheme = None
+    polymer_url = None
     lit_url = None
     if effective_scheme in ['default', 'chrome']:
-      scheme = 'chrome:'
+      polymer_url = (
+        'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js'
+      )
       lit_url = 'chrome://resources/lit/v3_0/lit.rollup.js'
     elif effective_scheme == 'relative':
-      scheme = ''
+      polymer_url = '//resources/polymer/v3_0/polymer/polymer_bundled.min.js'
       lit_url = '//resources/lit/v3_0/lit.rollup.js'
     elif effective_scheme == 'repo_paths':
-      assert metadata['type'] != 'style', (
-        "Polymer style wrappers are not supported with scheme 'repo_paths'"
-      )
+      polymer_url = 'third_party/polymer/v3_0/polymer/polymer_bundled.min.js'
       lit_url = 'third_party/lit/v3_0/lit.rollup.js'
 
     substitutions = None
@@ -331,7 +331,7 @@ def main(argv):
         'content': content,
         'include': include,
         'id': metadata['id'],
-        'scheme': scheme,
+        'polymer_url': polymer_url,
       }
     elif metadata['type'] == 'style-lit':
       substitutions = {

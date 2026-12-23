@@ -14,7 +14,8 @@ def AddedPolymerImportsCheck(input_api, output_api, file_filter=lambda f: True):
       input_api.re,
       line_number,
       line,
-      r"(\/\/resources\/polymer\/v3_0\/polymer\/polymer_bundled\.min\.js)",
+      r"((?:\/\/resources|third_party)\/polymer\/v3_0\/"
+      r"polymer\/polymer_bundled\.min\.js)",
       "Polymer is deprecated, new elements should be added in Lit instead",
     )
 

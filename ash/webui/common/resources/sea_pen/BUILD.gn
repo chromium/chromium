@@ -105,4 +105,5 @@ build_webui("build_ts") {
   import_urls_type = "trusted"
   generate_grdp = true
   grd_resource_path_prefix = "ash/common/sea_pen"
+  import_map_serve_prefix = "//resources/${grd_resource_path_prefix}/"
 }

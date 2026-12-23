@@ -92,6 +92,11 @@ const noRestrictedImportsPaths = [
     message: 'Use PolymerElement instead.',
   },
   {
+    name: 'third_party/polymer/v3_0/polymer/polymer_bundled.min.js',
+    importNames: ['Polymer'],
+    message: 'Use PolymerElement instead.',
+  },
+  {
     name: 'chrome://webui-test/chai.js',
     message: 'Use chrome://webui-test/chai_assert.js instead.',
   },

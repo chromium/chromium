@@ -111,7 +111,9 @@ template("bundle_js") {
       }
       external_paths += [
         "//resources/ash/common/|$ash_resources_path",
+        "ash/webui/common/resources/|$ash_resources_path",
         "//resources/polymer/v3_0/|$polymer_path",
+        "third_party/polymer/v3_0/|$polymer_path",
       ]
     }
 

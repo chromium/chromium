@@ -248,23 +248,63 @@ class HtmlToWrapperTest(unittest.TestCase):
       scheme='repo_paths',
     )
 
-  def testHtmlToWrapperPolymerSchemeRepoPathsFails(self):
+  def testHtmlToWrapperPolymerSchemeRepoPaths(self):
+    self._run_test(
+      'html_to_wrapper/foo.html',
+      'html_to_wrapper/foo.html.ts',
+      'html_to_wrapper/expected/foo_repo_paths.html.ts',
+      template='polymer',
+      scheme='repo_paths',
+    )
+
+  def testHtmlToWrapperIconsPolymerSchemeRepoPaths(self):
+    self._run_test(
+      'html_to_wrapper/icons.html',
+      'html_to_wrapper/icons.html.ts',
+      'html_to_wrapper/expected/icons_repo_paths.html.ts',
+      template='polymer',
+      scheme='repo_paths',
+    )
+
+  def testHtmlToWrapperPolymerElement_DetectRepoPaths(self):
     self._out_folder = tempfile.mkdtemp(dir=_HERE_DIR)
-    with self.assertRaises(AssertionError):
-      html_to_wrapper.main(
-        [
-          '--in_folder',
-          os.path.join(_HERE_DIR, 'tests'),
-          '--out_folder',
-          self._out_folder,
-          '--in_files',
-          'html_to_wrapper/foo.html',
-          '--template',
-          'polymer',
-          '--scheme',
-          'repo_paths',
-        ]
+    in_dir = os.path.join(self._out_folder, 'in')
+    out_dir = os.path.join(self._out_folder, 'out')
+    os.makedirs(in_dir)
+    os.makedirs(out_dir)
+    with open(os.path.join(in_dir, 'baz.ts'), 'w', encoding='utf-8') as f:
+      f.write(
+        "import {PolymerElement} from "
+        "'third_party/polymer/v3_0/polymer/polymer_bundled.min.js';\n"
+        'export class BazElement extends PolymerElement {}\n'
       )
+    with open(os.path.join(in_dir, 'baz.html'), 'w', encoding='utf-8') as f:
+      f.write('<div>Hello</div>\n')
+
+    html_to_wrapper.main(
+      [
+        '--in_folder',
+        in_dir,
+        '--out_folder',
+        out_dir,
+        '--in_files',
+        'baz.html',
+        '--template',
+        'detect',
+        '--scheme',
+        'repo_paths',
+      ]
+    )
+    actual = self._read_out_file(os.path.join('out', 'baz.html.ts'))
+    expected = (
+      "import {html} from "
+      "'third_party/polymer/v3_0/polymer/polymer_bundled.min.js';\n"
+      'export function getTemplate() {\n'
+      '  return html`<!--_html_template_start_--><div>Hello</div>\n'
+      '<!--_html_template_end_-->`;\n'
+      '}'
+    )
+    self.assertMultiLineEqual(expected, actual)
 
   def testHtmlToWrapperLitElement_DetectRepoPaths(self):
     self._out_folder = tempfile.mkdtemp(dir=_HERE_DIR)

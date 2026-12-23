@@ -111,7 +111,11 @@ def _add_ash_mappings(path_mappings, root_gen_dir, root_src_dir):
     (
       '//resources/ash/common/*',
       f'{root_gen_dir}/ash/webui/common/resources/preprocessed/*',
-    )
+    ),
+    (
+      'ash/webui/common/resources/*',
+      f'{root_gen_dir}/ash/webui/common/resources/preprocessed/*',
+    ),
   ]
 
   # Calculate mappings for ash/webui/common/resources/ sub-folders that have a
@@ -132,7 +136,11 @@ def _add_ash_mappings(path_mappings, root_gen_dir, root_src_dir):
       (
         f'//resources/ash/common/{c}/*',
         f'{root_gen_dir}/ash/webui/common/resources/preprocessed/{c}/*',
-      )
+      ),
+      (
+        f'ash/webui/common/resources/{c}/*',
+        f'{root_gen_dir}/ash/webui/common/resources/preprocessed/{c}/*',
+      ),
     ]
 
   path_mappings['//third_party/cros-components:cros_components_ts'] = [
@@ -154,16 +162,16 @@ def _add_ash_mappings(path_mappings, root_gen_dir, root_src_dir):
       f'{root_src_dir}/third_party/material_web_components/lit_exports.d.ts',
     )
   ]
+  polymer_d_ts = (
+    f'{root_src_dir}/third_party/polymer/v3_0/components-chromium/'
+    'polymer/polymer.d.ts'
+  )
+  polymer_dir = f'{root_src_dir}/third_party/polymer/v3_0/components-chromium/*'
   path_mappings['//third_party/polymer/v3_0:library'] = [
-    (
-      '//resources/polymer/v3_0/polymer/polymer_bundled.min.js',
-      f'{root_src_dir}/third_party/polymer/v3_0/components-chromium/'
-      'polymer/polymer.d.ts',
-    ),
-    (
-      '//resources/polymer/v3_0/*',
-      f'{root_src_dir}/third_party/polymer/v3_0/components-chromium/*',
-    ),
+    ('//resources/polymer/v3_0/polymer/polymer_bundled.min.js', polymer_d_ts),
+    ('third_party/polymer/v3_0/polymer/polymer_bundled.min.js', polymer_d_ts),
+    ('//resources/polymer/v3_0/*', polymer_dir),
+    ('third_party/polymer/v3_0/*', polymer_dir),
   ]
 
 

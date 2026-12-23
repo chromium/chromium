@@ -77,4 +77,5 @@ build_webui("build") {
   import_urls_type = "relative"
   generate_grdp = true
   grd_resource_path_prefix = "ash/common/cellular_setup"
+  import_map_serve_prefix = "//resources/${grd_resource_path_prefix}/"
 }

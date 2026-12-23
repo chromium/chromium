@@ -97,6 +97,10 @@ ts_library("library") {
 
   tsconfig_base = "tsconfig_base.json"
   composite = true
+  metadata = {
+    webui_import_map_entries =
+        [ "third_party/polymer/v3_0/|//resources/polymer/v3_0/" ]
+  }
   definitions = [
     "components-chromium/polymer/interfaces.d.ts",
     "components-chromium/polymer/lib/elements/array-selector.d.ts",
