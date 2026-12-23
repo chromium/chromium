@@ -2798,4 +2798,32 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceAvailable) {
             CallAgentFunction(extension->id(), "action.clearBadge", ""));
 }
 
+// Tests that `chrome.agent.notifications` is exposed alongside legacy flat
+// `chrome.agent` methods and its stubs reject with "Not implemented.".
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentNotificationsSubNamespaceAvailable) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ(
+      true,
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          "chrome.test.sendScriptResult("
+          "typeof chrome.agent.setConversations === 'function' && "
+          "typeof chrome.agent.notifications === 'object' && "
+          "typeof chrome.agent.notifications.onClicked?.addListener === "
+          "'function' && "
+          "typeof chrome.agent.notifications.onDismissed?.addListener === "
+          "'function');"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "notifications.deliver",
+                              "{title: 'Done', type: 'done'}"));
+  EXPECT_EQ(
+      "Not implemented.",
+      CallAgentFunction(extension->id(), "notifications.getDelivered", ""));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "notifications.removeDelivered",
+                              "['n1']"));
+}
+
 }  // namespace extensions

@@ -2105,6 +2105,9 @@ enum HistogramValue {
   AGENT_ACTION_SETFLYOUT = 2040,
   AGENT_ACTION_SETBADGE = 2041,
   AGENT_ACTION_CLEARBADGE = 2042,
+  AGENT_NOTIFICATIONS_DELIVER = 2043,
+  AGENT_NOTIFICATIONS_GETDELIVERED = 2044,
+  AGENT_NOTIFICATIONS_REMOVEDELIVERED = 2045,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

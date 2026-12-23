@@ -53,6 +53,14 @@
     "dependencies": ["manifest:agent"],
     "contexts": ["privileged_extension"]
   },
+  // TODO(crbug.com/593046030): Evaluate whether to disable legacy
+  // `chrome.notifications` for extensions that declare the `"agent"` manifest
+  // key (and coordinate with the notifications team on web notifications).
+  "agent.notifications": {
+    "noparent": true,
+    "dependencies": ["manifest:agent"],
+    "contexts": ["privileged_extension"]
+  },
   "agentProvider": {
     "dependencies": ["permission:agentProvider"],
     "contexts": ["privileged_extension"]

@@ -3006,6 +3006,9 @@ Called by update_extension_histograms.py.-->
   <int value="2040" label="AGENT_ACTION_SETFLYOUT"/>
   <int value="2041" label="AGENT_ACTION_SETBADGE"/>
   <int value="2042" label="AGENT_ACTION_CLEARBADGE"/>
+  <int value="2043" label="AGENT_NOTIFICATIONS_DELIVER"/>
+  <int value="2044" label="AGENT_NOTIFICATIONS_GETDELIVERED"/>
+  <int value="2045" label="AGENT_NOTIFICATIONS_REMOVEDELIVERED"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->
