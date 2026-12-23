@@ -67,15 +67,11 @@ source_set("notifications") {
   if (is_android) {
     public += [
       "notification_channels_provider_android.h",
-      "notification_platform_bridge_android.h",
-      "notification_trigger_scheduler_android.h",
       "scheduler/display_agent_android.h",
       "scheduler/finds_agent_android.h",
       "scheduler/notification_background_task_scheduler_android.h",
       "scheduler/tips_agent_android.h",
     ]
-
-    public_deps += [ ":jni_headers" ]
 
     deps += [
       "//components/content_settings/core/common",
@@ -224,17 +220,20 @@ source_set("impl") {
     sources += [
       "notification_channels_provider_android.cc",
       "notification_platform_bridge_android.cc",
+      "notification_platform_bridge_android.h",
       "notification_suspender_android.cc",
       "notification_trigger_scheduler_android.cc",
+      "notification_trigger_scheduler_android.h",
       "scheduler/display_agent_android.cc",
       "scheduler/finds_agent_android.cc",
       "scheduler/notification_background_task_scheduler_android.cc",
       "scheduler/tips_agent_android.cc",
     ]
 
+    public_deps += [ "//chrome/android:chrome_jni_headers" ]
+
     deps += [
       ":jni_headers",
-      "//chrome/android:chrome_jni_headers",
       "//chrome/browser/android:shortcut_helper",
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/notifications/chime/android",

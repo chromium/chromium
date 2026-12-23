@@ -16,8 +16,9 @@ namespace safe_browsing {
 void SetAdvancedProtectionStateForTesting(
     bool is_advanced_protection_requested_by_os) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AdvancedProtectionStatusManagerTestUtil_setOsAdvancedProtectionStateForTesting(
-      env, is_advanced_protection_requested_by_os);
+  AdvancedProtectionStatusManagerTestUtilJni::
+      setOsAdvancedProtectionStateForTesting(
+          env, is_advanced_protection_requested_by_os);
 }
 
 }  // namespace safe_browsing

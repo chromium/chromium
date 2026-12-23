@@ -64,8 +64,10 @@ source_set("test_support") {
 
   sources = [ "test/scoped_fake_attestation_token_generator.cc" ]
 
-  public_deps = [ "//base" ]
-  deps = [ ":jni_headers" ]
+  public_deps = [
+    ":jni_headers",
+    "//base",
+  ]
 }
 
 source_set("unit_tests") {

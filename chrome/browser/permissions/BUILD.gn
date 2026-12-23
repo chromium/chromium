@@ -161,8 +161,9 @@ source_set("permissions") {
       "quiet_permission_prompt_model_android.h",
     ]
 
+    public_deps += [ "//chrome/android:chrome_jni_headers" ]
+
     deps += [
-      "//chrome/android:chrome_jni_headers",
       "//chrome/browser/android:resource_mapper",
       "//chrome/browser/android:tabs_public",
       "//components/messages/android",

@@ -105,8 +105,8 @@ class HttpsUpgradesAndroidBrowserTest : public AndroidBrowserTest {
     TabModel* tab_model = TabModelList::GetTabModelForWebContents(web_contents);
     ASSERT_TRUE(tab_model);
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    chrome::android::Java_OmniboxTestUtils_loadUrlFromOmnibox(
-        env, tab_model->GetJavaObject(), url);
+    OmniboxTestUtilsJni::loadUrlFromOmnibox(env, tab_model->GetJavaObject(),
+                                            url);
   }
 
  private:

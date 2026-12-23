@@ -26,7 +26,6 @@
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/models/image_model.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
@@ -193,8 +192,7 @@ TEST_F(NotificationPlatformBridgeAndroidTest,
   EXPECT_EQ(handler_->last_action_index(), 0);
 
   // User dismissal routes OnClose to the handler.
-  bridge_.OnNotificationClosed(jni_zero::AttachCurrentThread(), kNotificationId,
-                               java_device_connection_type,
+  bridge_.OnNotificationClosed(kNotificationId, java_device_connection_type,
                                /*origin=*/"", profile_id,
                                /*incognito=*/false, /*by_user=*/true);
   EXPECT_EQ(handler_->close_count(), 1);

@@ -7,6 +7,7 @@
 
 #include "base/lazy_instance.h"
 #include "base/time/time.h"
+#include "chrome/android/chrome_jni_headers/NotificationTriggerScheduler_shared_jni.h"
 #include "chrome/browser/notifications/notification_trigger_scheduler.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -28,7 +29,8 @@ class NotificationTriggerSchedulerAndroid
  private:
   friend class NotificationTriggerScheduler;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_notification_trigger_scheduler_;
+  jni_zero::ScopedJavaGlobalRef<JNotificationTriggerScheduler>
+      java_notification_trigger_scheduler_;
 };
 
 #endif  // CHROME_BROWSER_NOTIFICATIONS_NOTIFICATION_TRIGGER_SCHEDULER_ANDROID_H_

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "chrome/browser/enterprise/connectors/device_trust/attestation/android/jni_headers/AttestationTokenGenerator_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace enterprise_connectors {
@@ -32,7 +33,8 @@ class ScopedFakeAttestationTokenGenerator {
   ~ScopedFakeAttestationTokenGenerator();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> previous_delegate_;
+  jni_zero::ScopedJavaGlobalRef<JAttestationTokenGeneratorDelegate>
+      previous_delegate_;
 };
 
 }  // namespace enterprise_connectors

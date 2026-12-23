@@ -13,8 +13,8 @@
 #include <string>
 
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/NotificationPlatformBridge_shared_jni.h"
 #include "chrome/browser/notifications/displayed_notifications_dispatch_callback.h"
-#include "chrome/browser/notifications/jni_headers/ActionInfo_shared_jni.h"
 #include "chrome/browser/notifications/notification_common.h"
 #include "chrome/browser/notifications/notification_platform_bridge.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -59,13 +59,11 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
   // Called by the Java implementation when the query of WebAPK's package name
   // is done.
   void StoreCachedWebApkPackageForNotificationId(
-      JNIEnv* env,
       const std::string& notification_id,
       const std::string& webapk_package);
 
   // Called by the Java implementation when the notification has been closed.
-  void OnNotificationClosed(JNIEnv* env,
-                            const std::string& notification_id,
+  void OnNotificationClosed(const std::string& notification_id,
                             int32_t java_notification_type,
                             const std::string& origin,
                             const std::string& profile_id,
@@ -74,8 +72,7 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
 
   // Called by the Java implementation when the user commits to unsubscribing
   // from notification from this origin.
-  void OnNotificationDisablePermission(JNIEnv* env,
-                                       const std::string& otification_id,
+  void OnNotificationDisablePermission(const std::string& notification_id,
                                        int32_t java_notification_type,
                                        const std::string& origin,
                                        const std::string& profile_id,
@@ -85,37 +82,31 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
   // Called by Java tests for testing both suspicious and non-suspicious
   // notification behaviour when showing warnings for suspicious notifications
   // is enabled.
-  void SetIsSuspiciousParameterForTesting(
-      JNIEnv* env,
-      bool is_suspicious);
+  void SetIsSuspiciousParameterForTesting(bool is_suspicious);
 
   // Called by the Java implementation when the user decides they want to report
   // their notification contents as safe to the server.
-  void OnReportNotificationAsSafe(JNIEnv* env,
-                                  const std::string& notification_id,
+  void OnReportNotificationAsSafe(const std::string& notification_id,
                                   const std::string& origin,
                                   const std::string& profile_id,
                                   bool incognito);
 
   // Called by the Java implementation when the user decides they want to report
   // their warned notification contents as spam to the server.
-  void OnReportWarnedNotificationAsSpam(JNIEnv* env,
-                                        const std::string& notification_id,
+  void OnReportWarnedNotificationAsSpam(const std::string& notification_id,
                                         const std::string& origin,
                                         const std::string& profile_id,
                                         bool incognito);
 
   // Called by the Java implementation when the user decides they want to report
   // their unwarned notification contents as spam to the server.
-  void OnReportUnwarnedNotificationAsSpam(JNIEnv* env,
-                                          const std::string& notification_id,
+  void OnReportUnwarnedNotificationAsSpam(const std::string& notification_id,
                                           const std::string& origin,
                                           const std::string& profile_id,
                                           bool incognito);
 
   void OnNotificationShowOriginalNotification(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> java_object,
+      jni_zero::JavaRef<JNotificationPlatformBridge> java_object,
       const std::string& origin,
       const std::string& profile_id,
       bool incognito);
@@ -124,8 +115,7 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
 
   // Called by the Java implementation when the user decides they no longer want
   // to receive warnings for suspicious notifications that come from `origin`.
-  void OnNotificationAlwaysAllowFromOrigin(JNIEnv* env,
-                                           const std::string& notification_id,
+  void OnNotificationAlwaysAllowFromOrigin(const std::string& notification_id,
                                            const std::string& origin,
                                            const std::string& profile_id,
                                            bool incognito);
@@ -187,7 +177,7 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
   std::map<std::string, RegeneratedNotificationInfo>
       regenerated_notification_infos_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JNotificationPlatformBridge> java_object_;
 
   // When `should_use_test_is_suspicious_value_` is true, use the
   // `test_is_suspicious_value_` value to tell the front end whether to display

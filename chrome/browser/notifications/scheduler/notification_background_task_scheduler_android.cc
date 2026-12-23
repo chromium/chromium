@@ -18,7 +18,6 @@
 
 // static
 static void JNI_NotificationSchedulerTask_OnStartTask(
-    JNIEnv* env,
     jni_zero::JavaRef<JCallback<JBoolean>> j_callback) {
   ProfileKey* profile_key = ::android::GetLastUsedRegularProfileKey();
   auto* service = NotificationScheduleServiceFactory::GetForKey(profile_key);
@@ -30,7 +29,7 @@ static void JNI_NotificationSchedulerTask_OnStartTask(
 }
 
 // static
-static bool JNI_NotificationSchedulerTask_OnStopTask(JNIEnv* env) {
+static bool JNI_NotificationSchedulerTask_OnStopTask() {
   ProfileKey* profile_key = ::android::GetLastUsedRegularProfileKey();
   auto* service = NotificationScheduleServiceFactory::GetForKey(profile_key);
   auto* handler = service->GetBackgroundTaskSchedulerHandler();
@@ -48,14 +47,14 @@ void NotificationBackgroundTaskSchedulerAndroid::Schedule(
     base::TimeDelta window_start,
     base::TimeDelta window_end) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NotificationSchedulerTask_schedule(
+  NotificationSchedulerTaskJni::schedule(
       env, base::saturated_cast<int64_t>(window_start.InMilliseconds()),
       base::saturated_cast<int64_t>(window_end.InMilliseconds()));
 }
 
 void NotificationBackgroundTaskSchedulerAndroid::Cancel() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NotificationSchedulerTask_cancel(env);
+  NotificationSchedulerTaskJni::cancel(env);
 }
 
 DEFINE_JNI(NotificationSchedulerTask)

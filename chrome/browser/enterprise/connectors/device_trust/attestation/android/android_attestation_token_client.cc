@@ -41,11 +41,11 @@ std::optional<std::vector<uint8_t>> GenerateTokenTask(
                                                 base::BlockingType::MAY_BLOCK);
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jbyteArray> j_content_binding =
+  ScopedJavaLocalRef<JArray<int8_t>> j_content_binding =
       base::android::ToJavaByteArray(env, content_binding_hash);
 
-  ScopedJavaLocalRef<jobject> j_result =
-      Java_AttestationTokenGenerator_generateToken(env, j_content_binding);
+  ScopedJavaLocalRef<JAttestationTokenResult> j_result =
+      AttestationTokenGeneratorJni::generateToken(env, j_content_binding);
 
   if (!j_result) {
     LOG_POLICY(ERROR, DEVICE_TRUST)
@@ -53,12 +53,10 @@ std::optional<std::vector<uint8_t>> GenerateTokenTask(
     return std::nullopt;
   }
 
-  std::optional<std::vector<uint8_t>> token =
-      Java_AttestationTokenResult_getToken(env, j_result);
+  std::optional<std::vector<uint8_t>> token = j_result->getToken(env);
 
   if (!token || token->empty()) {
-    std::optional<std::string> error_message =
-        Java_AttestationTokenResult_getErrorMessage(env, j_result);
+    std::optional<std::string> error_message = j_result->getErrorMessage(env);
 
     if (error_message) {
       LOG_POLICY(ERROR, DEVICE_TRUST)
@@ -77,7 +75,7 @@ void PreWarmCacheTask() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AttestationTokenGenerator_preWarmCache(env);
+  AttestationTokenGeneratorJni::preWarmCache(env);
 }
 
 }  // namespace

@@ -69,8 +69,7 @@ ContentAnalysisDialogDelegateAndroid::~ContentAnalysisDialogDelegateAndroid() {
   if (java_bridge_) {
     // Releases the Java side's native callbacks before dismissing the dialog,
     // so no callback reaches `this` during destruction.
-    Java_ContentAnalysisDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                             java_bridge_);
+    java_bridge_->destroy(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -103,13 +102,13 @@ void ContentAnalysisDialogDelegateAndroid::CreateAndShowJavaDialog(
   if (!window || !window->GetModalDialogManagerBridge()) {
     return;
   }
-  jni_zero::ScopedJavaLocalRef<jobject> context = window->GetContext();
+  jni_zero::ScopedJavaLocalRef<JContext> context = window->GetContext();
   if (!context) {
     return;
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_bridge_ = Java_ContentAnalysisDialogBridge_Constructor(
+  java_bridge_ = ContentAnalysisDialogBridgeJni::New(
       env, window->GetJavaObject(), context,
       base::BindOnce(&ContentAnalysisDialogDelegateAndroid::OnDismissed,
                      weak_ptr_factory_.GetWeakPtr()),
@@ -129,10 +128,9 @@ void ContentAnalysisDialogDelegateAndroid::CreateAndShowJavaDialog(
     // Restore the text the user typed in a previous Java dialog. This goes
     // through Java's `TextWatcher`, which re-pushes the length label and
     // buttons for the restored text.
-    Java_ContentAnalysisDialogBridge_setJustificationText(env, java_bridge_,
-                                                          justification_);
+    java_bridge_->setJustificationText(env, justification_);
   }
-  Java_ContentAnalysisDialogBridge_show(env, java_bridge_);
+  java_bridge_->show(env);
 }
 
 bool ContentAnalysisDialogDelegateAndroid::IsDialogShowing() const {
@@ -275,9 +273,8 @@ ContentAnalysisDialogDelegateAndroid::GetDialogButtons() const {
 void ContentAnalysisDialogDelegateAndroid::Layout() {
   CHECK(java_bridge_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContentAnalysisDialogBridge_setTitle(env, java_bridge_,
-                                            GetDialogTitle());
-  Java_ContentAnalysisDialogBridge_setState(env, java_bridge_, dialog_state());
+  java_bridge_->setTitle(env, GetDialogTitle());
+  java_bridge_->setState(env, dialog_state());
 
   message_link_urls_.clear();
   std::vector<int32_t> link_starts;
@@ -299,8 +296,8 @@ void ContentAnalysisDialogDelegateAndroid::Layout() {
     }
   }
 
-  Java_ContentAnalysisDialogBridge_setMessage(
-      env, java_bridge_, GetAndroidDialogMessage(), link_starts, link_ends);
+  java_bridge_->setMessage(env, GetAndroidDialogMessage(), link_starts,
+                           link_ends);
 
   switch (dialog_state()) {
     case State::PENDING:
@@ -309,34 +306,30 @@ void ContentAnalysisDialogDelegateAndroid::Layout() {
     case State::FAILURE:
     case State::FORCE_SAVE_TO_CLOUD:
       if (has_learn_more_url()) {
-        Java_ContentAnalysisDialogBridge_setLearnMoreLink(
-            env, java_bridge_,
-            l10n_util::GetStringUTF16(
-                IDS_DEEP_SCANNING_DIALOG_CUSTOM_MESSAGE_LEARN_MORE_LINK));
+        java_bridge_->setLearnMoreLink(
+            env, l10n_util::GetStringUTF16(
+                     IDS_DEEP_SCANNING_DIALOG_CUSTOM_MESSAGE_LEARN_MORE_LINK));
       }
       break;
     case State::WARNING:
       if (has_learn_more_url()) {
-        Java_ContentAnalysisDialogBridge_setLearnMoreLink(
-            env, java_bridge_,
-            l10n_util::GetStringUTF16(
-                IDS_DEEP_SCANNING_DIALOG_CUSTOM_MESSAGE_LEARN_MORE_LINK));
+        java_bridge_->setLearnMoreLink(
+            env, l10n_util::GetStringUTF16(
+                     IDS_DEEP_SCANNING_DIALOG_CUSTOM_MESSAGE_LEARN_MORE_LINK));
       }
       if (ShouldShowJustification()) {
-        Java_ContentAnalysisDialogBridge_setJustification(
-            env, java_bridge_, delegate_base()->GetBypassJustificationLabel());
-        Java_ContentAnalysisDialogBridge_setJustificationLength(
-            env, java_bridge_,
-            GetBypassJustificationLengthLabel(justification_.size()),
+        java_bridge_->setJustification(
+            env, delegate_base()->GetBypassJustificationLabel());
+        java_bridge_->setJustificationLength(
+            env, GetBypassJustificationLengthLabel(justification_.size()),
             IsBypassJustificationLengthValid(justification_.size()));
       }
       break;
   }
 
   const DialogButtons buttons = GetDialogButtons();
-  Java_ContentAnalysisDialogBridge_setButtons(
-      env, java_bridge_, buttons.cancel_text, buttons.accept_text,
-      buttons.accept_enabled);
+  java_bridge_->setButtons(env, buttons.cancel_text, buttons.accept_text,
+                           buttons.accept_enabled);
 }
 
 void ContentAnalysisDialogDelegateAndroid::CancelDialogForTesting() {
@@ -349,8 +342,7 @@ void ContentAnalysisDialogDelegateAndroid::CancelDialogForTesting() {
   }
   // Dismissing the Java dialog synchronously calls `OnDismissed()`, which may
   // delete `this`, so nothing should be done after.
-  Java_ContentAnalysisDialogBridge_dismiss(jni_zero::AttachCurrentThread(),
-                                           java_bridge_);
+  java_bridge_->dismiss(jni_zero::AttachCurrentThread());
 }
 
 void ContentAnalysisDialogDelegateAndroid::AcceptDialogForTesting() {
@@ -364,8 +356,8 @@ void ContentAnalysisDialogDelegateAndroid::AcceptDialogForTesting() {
   }
   // Accepting the Java dialog synchronously calls `OnDismissed()`, which may
   // delete `this`, so nothing should be done after.
-  Java_ContentAnalysisDialogBridge_acceptForTesting(  // IN-TEST
-      jni_zero::AttachCurrentThread(), java_bridge_);
+  java_bridge_->acceptForTesting(  // IN-TEST
+      jni_zero::AttachCurrentThread());
 }
 
 void ContentAnalysisDialogDelegateAndroid::
@@ -377,8 +369,7 @@ void ContentAnalysisDialogDelegateAndroid::
     justification_ = text;
     return;
   }
-  Java_ContentAnalysisDialogBridge_setJustificationText(
-      jni_zero::AttachCurrentThread(), java_bridge_, text);
+  java_bridge_->setJustificationText(jni_zero::AttachCurrentThread(), text);
 }
 
 std::optional<std::u16string>
@@ -479,13 +470,11 @@ void ContentAnalysisDialogDelegateAndroid::OnJustificationChanged(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContentAnalysisDialogBridge_setJustificationLength(
-      env, java_bridge_,
-      GetBypassJustificationLengthLabel(justification_.size()),
+  java_bridge_->setJustificationLength(
+      env, GetBypassJustificationLengthLabel(justification_.size()),
       IsBypassJustificationLengthValid(justification_.size()));
-  Java_ContentAnalysisDialogBridge_setAcceptButtonEnabled(
-      env, java_bridge_,
-      IsBypassJustificationLengthValid(justification_.size()));
+  java_bridge_->setAcceptButtonEnabled(
+      env, IsBypassJustificationLengthValid(justification_.size()));
 }
 
 void ContentAnalysisDialogDelegateAndroid::OnMessageLinkClicked(int32_t index) {

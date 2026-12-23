@@ -17,7 +17,7 @@ FindsAgentAndroid::~FindsAgentAndroid() = default;
 
 void FindsAgentAndroid::OpenNotificationUrl(const GURL& url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FindsAgent_openNotificationUrl(env, url);
+  FindsAgentJni::openNotificationUrl(env, url);
 }
 
 DEFINE_JNI(FindsAgent)

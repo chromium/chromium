@@ -25,7 +25,7 @@ ScopedFakeAttestationTokenGenerator::ScopedFakeAttestationTokenGenerator(
     std::optional<std::string> error_message,
     bool return_null_result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_token;
+  ScopedJavaLocalRef<JArray<int8_t>> j_token;
   if (token) {
     j_token = base::android::ToJavaByteArray(env, *token);
   }
@@ -34,16 +34,15 @@ ScopedFakeAttestationTokenGenerator::ScopedFakeAttestationTokenGenerator(
     j_error_message =
         base::android::ConvertUTF8ToJavaString(env, *error_message);
   }
-  ScopedJavaLocalRef<jobject> fake_delegate =
-      Java_AttestationTokenGenerator_createFakeDelegateForTesting(
+  ScopedJavaLocalRef<JAttestationTokenGeneratorDelegate> fake_delegate =
+      AttestationTokenGeneratorJni::createFakeDelegateForTesting(
           env, j_token, j_error_message, return_null_result);
   previous_delegate_.Reset(
-      Java_AttestationTokenGenerator_swapDelegateForTesting(env,
-                                                            fake_delegate));
+      AttestationTokenGeneratorJni::swapDelegateForTesting(env, fake_delegate));
 }
 
 ScopedFakeAttestationTokenGenerator::~ScopedFakeAttestationTokenGenerator() {
-  Java_AttestationTokenGenerator_swapDelegateForTesting(
+  AttestationTokenGeneratorJni::swapDelegateForTesting(
       jni_zero::AttachCurrentThread(), previous_delegate_);
 }
 

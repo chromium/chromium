@@ -25,20 +25,18 @@ namespace {
 void OnRulesetPublished(
     std::unique_ptr<subresource_filter::testing::TestRulesetCreator> creator,
     subresource_filter::RulesetService* service,
-    jni_zero::ScopedJavaGlobalRef<jobject> publisher) {
+    jni_zero::ScopedJavaGlobalRef<JTestRulesetPublisher> publisher) {
   // Ensure the callback does not retain |publisher| by resetting it.
   service->SetRulesetPublishedCallbackForTesting(base::RepeatingClosure());
   creator.reset();
-  Java_TestRulesetPublisher_onRulesetPublished(jni_zero::AttachCurrentThread(),
-                                               publisher);
+  publisher->onRulesetPublished(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace
 
 static void
 JNI_TestRulesetPublisher_CreateAndPublishRulesetDisallowingSuffixForTesting(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> publisher_param,
+    jni_zero::JavaRef<JTestRulesetPublisher> publisher_param,
     const std::string& suffix) {
   subresource_filter::testing::TestRulesetPair test_ruleset_pair;
   auto creator =
@@ -51,12 +49,11 @@ JNI_TestRulesetPublisher_CreateAndPublishRulesetDisallowingSuffixForTesting(
       base::NumberToString(base::Hash(suffix));
   unindexed_ruleset_info.ruleset_path = test_ruleset_pair.unindexed.path;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> publisher;
-  publisher.Reset(env, publisher_param);
   auto* ruleset_service =
       g_browser_process->subresource_filter_ruleset_service();
   ruleset_service->SetRulesetPublishedCallbackForTesting(base::BindOnce(
-      &OnRulesetPublished, std::move(creator), ruleset_service, publisher));
+      &OnRulesetPublished, std::move(creator), ruleset_service,
+      jni_zero::ScopedJavaGlobalRef<JTestRulesetPublisher>(publisher_param)));
   ruleset_service->IndexAndStoreAndPublishRulesetIfNeeded(
       unindexed_ruleset_info);
 

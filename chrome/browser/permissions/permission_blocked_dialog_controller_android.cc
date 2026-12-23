@@ -41,13 +41,13 @@ void PermissionBlockedDialogController::ShowDialog(
   prompt_model_ = GetQuietPermissionPromptModel(
       quiet_ui_reason, delegate_->GetContentSettingsType());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PermissionBlockedDialog_show(
-      env, GetOrCreateJavaObject(), prompt_model_.title,
-      prompt_model_.description, prompt_model_.primary_button_label,
-      prompt_model_.secondary_button_label, prompt_model_.learn_more_text);
+  java_object_->show(env, prompt_model_.title, prompt_model_.description,
+                     prompt_model_.primary_button_label,
+                     prompt_model_.secondary_button_label,
+                     prompt_model_.learn_more_text);
 }
 
-void PermissionBlockedDialogController::OnPrimaryButtonClicked(JNIEnv* env) {
+void PermissionBlockedDialogController::OnPrimaryButtonClicked() {
   switch (prompt_model_.primary_button_behavior) {
     case PrimaryButtonBehavior::kAllowForThisSite:
       delegate_->OnAllowForThisSite();
@@ -62,7 +62,8 @@ void PermissionBlockedDialogController::OnNegativeButtonClicked(JNIEnv* env) {
   switch (prompt_model_.secondary_button_behavior) {
     case SecondaryButtonBehavior::kShowSettings:
       delegate_->OnOpenedSettings();
-      Java_PermissionBlockedDialog_showSettings(env, GetOrCreateJavaObject(), static_cast<int>(delegate_->GetContentSettingsType()));
+      GetOrCreateJavaObject()->showSettings(
+          env, static_cast<int>(delegate_->GetContentSettingsType()));
       return;
     case SecondaryButtonBehavior::kAllowForThisSite:
       delegate_->OnAllowForThisSite();
@@ -70,19 +71,18 @@ void PermissionBlockedDialogController::OnNegativeButtonClicked(JNIEnv* env) {
   }
 }
 
-void PermissionBlockedDialogController::OnLearnMoreClicked(JNIEnv* env) {
+void PermissionBlockedDialogController::OnLearnMoreClicked() {
   delegate_->OnLearnMoreClicked();
 }
 
-void PermissionBlockedDialogController::OnDialogDismissed(JNIEnv* env) {
+void PermissionBlockedDialogController::OnDialogDismissed() {
   java_object_.Reset();
   delegate_->OnDialogDismissed();
 }
 
 void PermissionBlockedDialogController::DismissDialog() {
   if (java_object_) {
-    Java_PermissionBlockedDialog_dismissDialog(jni_zero::AttachCurrentThread(),
-                                               java_object_);
+    java_object_->dismissDialog(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -95,13 +95,13 @@ void PermissionBlockedDialogController::ShowPageInfo() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PermissionBlockedDialog_showPageInfo(
+  PermissionBlockedDialogJni::showPageInfo(
       env, web_contents_->GetNativeView()->GetWindowAndroid()->GetJavaObject(),
       web_contents_->GetJavaWebContents(),
       static_cast<int>(delegate_->GetContentSettingsType()));
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::JavaRef<JPermissionBlockedDialog>
 PermissionBlockedDialogController::GetOrCreateJavaObject() {
   if (java_object_) {
     return java_object_;
@@ -114,7 +114,7 @@ PermissionBlockedDialogController::GetOrCreateJavaObject() {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
-  return java_object_ = Java_PermissionBlockedDialog_create(
+  return java_object_ = PermissionBlockedDialogJni::create(
              env, jni_zero::MakeRaw(this),
              view_android->GetWindowAndroid()->GetJavaObject());
 }

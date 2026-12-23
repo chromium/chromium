@@ -716,7 +716,7 @@ void PushMessagingServiceImpl::DidHandleMessage(
     message_callback_for_testing_.Run();
 
 #if BUILDFLAG(IS_ANDROID)
-  chrome::android::Java_PushMessagingServiceObserver_onMessageHandled(
+  PushMessagingServiceObserverJni::onMessageHandled(
       jni_zero::AttachCurrentThread());
 #endif
 

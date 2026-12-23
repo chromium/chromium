@@ -142,7 +142,10 @@ source_set("enterprise") {
       "reporting/reporting_delegate_factory_android.h",
       "util/management_acceptance_observer_android.h",
     ]
-    public_deps += [ "//ui/android" ]
+    public_deps += [
+      "//chrome/browser/enterprise/connectors/analysis/android:jni_headers",
+      "//ui/android",
+    ]
   } else {
     public_deps += [
       "//chrome/browser/enterprise/connectors/device_trust/signals/decorators/common",

@@ -15,7 +15,7 @@ namespace safe_browsing {
 AdvancedProtectionStatusManagerAndroid::
     AdvancedProtectionStatusManagerAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_manager_ = Java_AdvancedProtectionStatusManagerAndroidBridge_create(
+  java_manager_ = AdvancedProtectionStatusManagerAndroidBridgeJni::create(
       env, reinterpret_cast<intptr_t>(this));
   UpdateState();
 }
@@ -23,14 +23,14 @@ AdvancedProtectionStatusManagerAndroid::
 AdvancedProtectionStatusManagerAndroid::
     ~AdvancedProtectionStatusManagerAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AdvancedProtectionStatusManagerAndroidBridge_destroy(env, java_manager_);
+  java_manager_->destroy(env);
 }
 
 // static
 bool AdvancedProtectionStatusManagerAndroid::QueryIsUnderAdvancedProtection() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AdvancedProtectionStatusManagerAndroidBridge_isUnderAdvancedProtection(
-      env);
+  return AdvancedProtectionStatusManagerAndroidBridgeJni::
+      isUnderAdvancedProtection(env);
 }
 
 bool AdvancedProtectionStatusManagerAndroid::IsUnderAdvancedProtection() const {
@@ -48,7 +48,7 @@ void AdvancedProtectionStatusManagerAndroid::
 }
 
 void AdvancedProtectionStatusManagerAndroid::
-    OnAdvancedProtectionOsSettingChanged(JNIEnv* env) {
+    OnAdvancedProtectionOsSettingChanged() {
   bool was_under_advanced_protection = is_under_advanced_protection_;
   UpdateState();
   if (was_under_advanced_protection == is_under_advanced_protection_) {

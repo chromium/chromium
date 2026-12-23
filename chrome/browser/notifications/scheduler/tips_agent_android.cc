@@ -363,11 +363,10 @@ TipsAgentAndroid::~TipsAgentAndroid() = default;
 void TipsAgentAndroid::ShowTipsPromo(
     tips::TipsNotificationsFeatureType feature_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TipsAgent_showTipsPromo(env, static_cast<int32_t>(feature_type));
+  TipsAgentJni::showTipsPromo(env, static_cast<int32_t>(feature_type));
 }
 
 static void JNI_TipsSchedulerBridge_MaybeScheduleNotification(
-    JNIEnv* env,
     Profile* profile,
     std::map<std::string, float> custom_signals) {
   if (!profile) {
@@ -390,13 +389,11 @@ static void JNI_TipsSchedulerBridge_MaybeScheduleNotification(
           profile, std::move(custom_signals), base::Unretained(service)));
 }
 
-static bool JNI_TipsSchedulerBridge_HasRemainingTips(JNIEnv* env,
-                                                     Profile* profile) {
+static bool JNI_TipsSchedulerBridge_HasRemainingTips(Profile* profile) {
   return !profile || TipsAgentAndroid::HasRemainingTips(profile);
 }
 
 static void JNI_TipsSchedulerBridge_RemovePendingNotifications(
-    JNIEnv* env,
     Profile* profile) {
   if (!profile) {
     return;

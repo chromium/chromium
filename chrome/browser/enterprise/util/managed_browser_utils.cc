@@ -57,8 +57,6 @@
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)
-#include <jni.h>
-
 #include "base/android/jni_string.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
@@ -507,28 +505,24 @@ bool IsKnownConsumerDomain(const std::string& email_domain) {
 #if BUILDFLAG(IS_ANDROID)
 
 // static
-static bool JNI_ManagedBrowserUtils_IsBrowserManaged(JNIEnv* env,
-                                                     Profile* profile) {
+static bool JNI_ManagedBrowserUtils_IsBrowserManaged(Profile* profile) {
   return policy::ManagementServiceFactory::GetForProfile(profile)
       ->IsBrowserManaged();
 }
 
 // static
-static bool JNI_ManagedBrowserUtils_IsProfileManaged(JNIEnv* env,
-                                                     Profile* profile) {
+static bool JNI_ManagedBrowserUtils_IsProfileManaged(Profile* profile) {
   return policy::ManagementServiceFactory::GetForProfile(profile)
       ->IsAccountManaged();
 }
 
 // static
-static std::u16string JNI_ManagedBrowserUtils_GetTitle(JNIEnv* env,
-                                                       Profile* profile) {
+static std::u16string JNI_ManagedBrowserUtils_GetTitle(Profile* profile) {
   return GetManagementPageSubtitle(profile);
 }
 
 // static
 static bool JNI_ManagedBrowserUtils_IsProfileReportingEnabled(
-    JNIEnv* env,
     Profile* profile) {
   return profile->GetPrefs()->GetBoolean(
       enterprise_reporting::kCloudProfileReportingEnabled);
@@ -536,7 +530,6 @@ static bool JNI_ManagedBrowserUtils_IsProfileReportingEnabled(
 
 // static
 static bool JNI_ManagedBrowserUtils_IsOnSecurityEventEnterpriseConnectorEnabled(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
 
@@ -552,7 +545,6 @@ static bool JNI_ManagedBrowserUtils_IsOnSecurityEventEnterpriseConnectorEnabled(
 
 // static
 static bool JNI_ManagedBrowserUtils_IsEnterpriseRealTimeUrlCheckModeEnabled(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
 
@@ -570,14 +562,12 @@ static bool JNI_ManagedBrowserUtils_IsEnterpriseRealTimeUrlCheckModeEnabled(
 // static
 static bool
 JNI_ManagedBrowserUtils_IsOnFileDownloadedEnterpriseConnectorEnabled(
-    JNIEnv* env,
     Profile* profile) {
   return IsAnalysisConnectorEnabled(
       profile, enterprise_connectors::AnalysisConnector::FILE_DOWNLOADED);
 }
 
 static bool JNI_ManagedBrowserUtils_IsOnBulkDataEntryEnterpriseConnectorEnabled(
-    JNIEnv* env,
     Profile* profile) {
   return IsAnalysisConnectorEnabled(
       profile, enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY);
@@ -585,7 +575,6 @@ static bool JNI_ManagedBrowserUtils_IsOnBulkDataEntryEnterpriseConnectorEnabled(
 
 // static
 static void JNI_ManagedBrowserUtils_SetUserAcceptedAccountManagement(
-    JNIEnv* env,
     Profile* profile,
     const GaiaId& gaia_id,
     bool accepted) {
@@ -594,7 +583,6 @@ static void JNI_ManagedBrowserUtils_SetUserAcceptedAccountManagement(
 
 // static
 static bool JNI_ManagedBrowserUtils_HasUserAcceptedAccountManagement(
-    JNIEnv* env,
     Profile* profile,
     const GaiaId& gaia_id) {
   return UserAcceptedAccountManagementAndroid(profile, gaia_id);

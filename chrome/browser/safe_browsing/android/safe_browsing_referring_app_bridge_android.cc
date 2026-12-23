@@ -39,18 +39,17 @@ internal::ReferringAppInfo GetReferringAppInfo(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> j_info =
-      Java_SafeBrowsingReferringAppBridge_getReferringAppInfo(
+  ScopedJavaLocalRef<JSafeBrowsingReferringAppBridge_ReferringAppInfo> j_info =
+      SafeBrowsingReferringAppBridgeJni::getReferringAppInfo(
           env, window_android, get_webapk_info);
-  info.referring_app_source =
-      IntToReferringAppSource(Java_ReferringAppInfo_getSource(env, j_info));
-  info.referring_app_name = Java_ReferringAppInfo_getName(env, j_info);
-  info.target_url = GURL(Java_ReferringAppInfo_getTargetUrl(env, j_info));
+  info.referring_app_source = IntToReferringAppSource(j_info->getSource(env));
+  info.referring_app_name = j_info->getName(env);
+  info.target_url = GURL(j_info->getTargetUrl(env));
   if (get_webapk_info) {
     info.referring_webapk_start_url =
-        GURL(Java_ReferringAppInfo_getReferringWebApkStartUrl(env, j_info));
+        GURL(j_info->getReferringWebApkStartUrl(env));
     info.referring_webapk_manifest_id =
-        GURL(Java_ReferringAppInfo_getReferringWebApkManifestId(env, j_info));
+        GURL(j_info->getReferringWebApkManifestId(env));
   }
 
   base::TimeDelta duration = base::TimeTicks::Now() - start_time;

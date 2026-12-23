@@ -142,8 +142,9 @@ class ContentAnalysisDialogAndroidBrowserTest
     return !dialog->java_bridge_for_testing().is_null();
   }
 
-  static bool IsJavaDialog(ContentAnalysisDialogDelegateAndroid* dialog,
-                           jni_zero::JavaRef<jobject> java_dialog) {
+  static bool IsJavaDialog(
+      ContentAnalysisDialogDelegateAndroid* dialog,
+      jni_zero::JavaRef<JContentAnalysisDialogBridge> java_dialog) {
     return jni_zero::AttachCurrentThread()->IsSameObject(
         dialog->java_bridge_for_testing().obj(), java_dialog.obj());
   }
@@ -208,7 +209,7 @@ IN_PROC_BROWSER_TEST_F(ContentAnalysisDialogAndroidBrowserTest,
   ContentAnalysisDialogDelegateAndroid* dialog = ShowDialog(contents);
   ASSERT_TRUE(controller_);
   ASSERT_TRUE(HasJavaDialog(dialog));
-  jni_zero::ScopedJavaGlobalRef<jobject> first_java_dialog(
+  jni_zero::ScopedJavaGlobalRef<JContentAnalysisDialogBridge> first_java_dialog(
       dialog->java_bridge_for_testing());
 
   // A navigation that starts but never commits dismisses the Java dialog,

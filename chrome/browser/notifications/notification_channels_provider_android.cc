@@ -110,21 +110,18 @@ class NotificationChannelsBridgeImpl
                                     const base::Time& timestamp,
                                     bool enabled) override {
     JNIEnv* env = AttachCurrentThread();
-    ScopedJavaLocalRef<jobject> jchannel =
-        Java_NotificationSettingsBridge_createChannel(
+    ScopedJavaLocalRef<JNotificationSettingsBridge_SiteChannel> jchannel =
+        NotificationSettingsBridgeJni::createChannel(
             env, origin, timestamp.ToInternalValue(), enabled);
     return NotificationChannel(
-        Java_SiteChannel_getId(env, jchannel),
-        Java_SiteChannel_getOrigin(env, jchannel),
-        base::Time::FromInternalValue(
-            Java_SiteChannel_getTimestamp(env, jchannel)),
-        static_cast<NotificationChannelStatus>(
-            Java_SiteChannel_getStatus(env, jchannel)));
+        jchannel->getId(env), jchannel->getOrigin(env),
+        base::Time::FromInternalValue(jchannel->getTimestamp(env)),
+        static_cast<NotificationChannelStatus>(jchannel->getStatus(env)));
   }
 
   void DeleteChannel(const std::string& origin) override {
     JNIEnv* env = AttachCurrentThread();
-    Java_NotificationSettingsBridge_deleteChannel(env, origin);
+    NotificationSettingsBridgeJni::deleteChannel(env, origin);
   }
 
   void GetChannels(NotificationChannelsProviderAndroid::GetChannelsCallback
@@ -137,7 +134,7 @@ class NotificationChannelsBridgeImpl
     intptr_t callback_id = reinterpret_cast<intptr_t>(
         new NotificationChannelsProviderAndroid::GetChannelsCallback(
             std::move(cb)));
-    Java_NotificationSettingsBridge_getSiteChannels(env, callback_id);
+    NotificationSettingsBridgeJni::getSiteChannels(env, callback_id);
   }
 
  private:
@@ -207,15 +204,13 @@ class ChannelsRuleIterator : public content_settings::RuleIterator {
 static void JNI_NotificationSettingsBridge_OnGetSiteChannelsDone(
     JNIEnv* env,
     int64_t callback_id,
-    JavaRef<jobjectArray> j_channels) {
+    JavaRef<JArray<JNotificationSettingsBridge_SiteChannel>> j_channels) {
   std::vector<NotificationChannel> channels;
   for (auto jchannel : j_channels.CreateView(env)) {
-    channels.emplace_back(Java_SiteChannel_getId(env, jchannel),
-                          Java_SiteChannel_getOrigin(env, jchannel),
-                          base::Time::FromInternalValue(
-                              Java_SiteChannel_getTimestamp(env, jchannel)),
-                          static_cast<NotificationChannelStatus>(
-                              Java_SiteChannel_getStatus(env, jchannel)));
+    channels.emplace_back(
+        jchannel->getId(env), jchannel->getOrigin(env),
+        base::Time::FromInternalValue(jchannel->getTimestamp(env)),
+        static_cast<NotificationChannelStatus>(jchannel->getStatus(env)));
   }
 
   // Convert java long long int to c++ pointer, take ownership.

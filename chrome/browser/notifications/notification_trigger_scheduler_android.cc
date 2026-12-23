@@ -13,7 +13,7 @@
 using content::BrowserThread;
 
 // static
-static void JNI_NotificationTriggerScheduler_TriggerNotifications(JNIEnv* env) {
+static void JNI_NotificationTriggerScheduler_TriggerNotifications() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   NotificationTriggerScheduler::TriggerNotifications();
 }
@@ -23,7 +23,7 @@ NotificationTriggerSchedulerAndroid::NotificationTriggerSchedulerAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   java_notification_trigger_scheduler_.Reset(
-      Java_NotificationTriggerScheduler_getInstance(env));
+      NotificationTriggerSchedulerJni::getInstance(env));
 }
 
 NotificationTriggerSchedulerAndroid::~NotificationTriggerSchedulerAndroid() =

@@ -56,23 +56,21 @@ ToJniTrait<JMagicStackEntry, MenuNotificationEntry>::Convert(
 }  // namespace jni_zero
 
 static std::optional<MenuNotificationEntry>
-JNI_MagicStackBridge_GetModuleToShow(JNIEnv* env, Profile* profile) {
+JNI_MagicStackBridge_GetModuleToShow(Profile* profile) {
   SafetyHubMenuNotificationService* service =
       SafetyHubMenuNotificationServiceFactory::GetForProfile(profile);
   CHECK(service);
   return service->GetNotificationToShow();
 }
 
-static void JNI_MagicStackBridge_DismissActiveModule(JNIEnv* env,
-                                                     Profile* profile) {
+static void JNI_MagicStackBridge_DismissActiveModule(Profile* profile) {
   SafetyHubMenuNotificationService* service =
       SafetyHubMenuNotificationServiceFactory::GetForProfile(profile);
   CHECK(service);
   service->DismissActiveNotification();
 }
 
-static void JNI_MagicStackBridge_DismissSafeBrowsingModule(JNIEnv* env,
-                                                           Profile* profile) {
+static void JNI_MagicStackBridge_DismissSafeBrowsingModule(Profile* profile) {
   SafetyHubMenuNotificationService* service =
       SafetyHubMenuNotificationServiceFactory::GetForProfile(profile);
   CHECK(service);
@@ -81,7 +79,6 @@ static void JNI_MagicStackBridge_DismissSafeBrowsingModule(JNIEnv* env,
 }
 
 static void JNI_MagicStackBridge_DismissCompromisedPasswordsModule(
-    JNIEnv* env,
     Profile* profile) {
   SafetyHubMenuNotificationService* service =
       SafetyHubMenuNotificationServiceFactory::GetForProfile(profile);

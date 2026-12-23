@@ -731,7 +731,7 @@ static_library("advanced_protection") {
       "advanced_protection/advanced_protection_status_manager_android.cc",
       "advanced_protection/advanced_protection_status_manager_android.h",
     ]
-    deps += [ "android:jni_headers" ]
+    public_deps = [ "android:jni_headers" ]
   } else {
     sources += [
       "advanced_protection/advanced_protection_status_manager_desktop.cc",

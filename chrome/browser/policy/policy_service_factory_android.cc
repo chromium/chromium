@@ -15,16 +15,15 @@
 namespace policy {
 namespace android {
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_PolicyServiceFactory_GetGlobalPolicyService(JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JPolicyService>
+JNI_PolicyServiceFactory_GetGlobalPolicyService() {
   return g_browser_process->policy_service()
       ->GetPolicyServiceAndroid()
       ->GetJavaObject();
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_PolicyServiceFactory_GetProfilePolicyService(JNIEnv* env,
-                                                 Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JPolicyService>
+JNI_PolicyServiceFactory_GetProfilePolicyService(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M162);
   return profile->GetProfilePolicyConnector()
       ->policy_service()

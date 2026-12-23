@@ -12,13 +12,11 @@
 #include "chrome/browser/ssl/android/jni_headers/HttpsUpgradesInterceptor_jni.h"
 
 static void JNI_HttpsUpgradesInterceptor_SetHttpsPortForTesting(  // IN-TEST
-    JNIEnv* env,
     int32_t port) {
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(port);  // IN-TEST
 }
 
 static void JNI_HttpsUpgradesInterceptor_SetHttpPortForTesting(  // IN-TEST
-    JNIEnv* env,
     int32_t port) {
   HttpsUpgradesInterceptor::SetHttpPortForTesting(port);  // IN-TEST
 }

@@ -115,8 +115,8 @@ void InvokeJavaReadTokens(const std::string& url,
       std::move(callback));
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PlatformAuthEntraTokensReader_readTokens(env, url,
-                                                std::move(bridge_callback));
+  PlatformAuthEntraTokensReaderJni::readTokens(env, url,
+                                               std::move(bridge_callback));
 }
 
 }  // namespace

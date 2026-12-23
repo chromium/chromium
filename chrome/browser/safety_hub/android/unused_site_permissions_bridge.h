@@ -16,10 +16,11 @@
 class Profile;
 
 // JNI helper methods to enable unit testing.
-PermissionsData FromJavaPermissionsData(JNIEnv* env,
-                                        jni_zero::JavaRef<jobject> jobject);
+PermissionsData FromJavaPermissionsData(
+    JNIEnv* env,
+    jni_zero::JavaRef<JPermissionsData> j_object);
 
-jni_zero::ScopedJavaLocalRef<jobject> ToJavaPermissionsData(
+jni_zero::ScopedJavaLocalRef<JPermissionsData> ToJavaPermissionsData(
     JNIEnv* env,
     const PermissionsData& obj);
 

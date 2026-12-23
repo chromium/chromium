@@ -14,12 +14,12 @@ namespace safe_browsing {
 
 void ShowSafeBrowsingSettings(ui::WindowAndroid* window,
                               SettingsAccessPoint access_point) {
-  Java_SafeBrowsingSettingsNavigation_showSafeBrowsingSettings(
+  SafeBrowsingSettingsNavigationJni::showSafeBrowsingSettings(
       jni_zero::AttachCurrentThread(), window, static_cast<int>(access_point));
 }
 
 void ShowAdvancedProtectionSettings(ui::WindowAndroid* window) {
-  Java_SafeBrowsingSettingsNavigation_showAdvancedProtectionSettings(
+  SafeBrowsingSettingsNavigationJni::showAdvancedProtectionSettings(
       jni_zero::AttachCurrentThread(), window);
 }
 

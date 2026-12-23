@@ -14,7 +14,6 @@
 using jni_zero::JavaRef;
 
 static int32_t JNI_HttpsFirstModeBridge_GetCurrentSetting(
-    JNIEnv* env,
     JavaRef<JProfile> j_profile) {
   HttpsFirstModeService* hfm_service =
       HttpsFirstModeServiceFactory::GetForProfile(
@@ -22,8 +21,7 @@ static int32_t JNI_HttpsFirstModeBridge_GetCurrentSetting(
   return static_cast<int32_t>(hfm_service->GetCurrentSetting());
 }
 
-static void JNI_HttpsFirstModeBridge_UpdatePrefs(JNIEnv* env,
-                                                 JavaRef<JProfile> j_profile,
+static void JNI_HttpsFirstModeBridge_UpdatePrefs(JavaRef<JProfile> j_profile,
                                                  int32_t setting) {
   HttpsFirstModeService* hfm_service =
       HttpsFirstModeServiceFactory::GetForProfile(
@@ -33,8 +31,7 @@ static void JNI_HttpsFirstModeBridge_UpdatePrefs(JNIEnv* env,
   return;
 }
 
-static bool JNI_HttpsFirstModeBridge_IsManaged(JNIEnv* env,
-                                               JavaRef<JProfile> j_profile) {
+static bool JNI_HttpsFirstModeBridge_IsManaged(JavaRef<JProfile> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->IsManagedPreference(prefs::kHttpsOnlyModeEnabled);
 }

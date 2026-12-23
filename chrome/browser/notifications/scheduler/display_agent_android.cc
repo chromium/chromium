@@ -34,8 +34,7 @@ notifications::UserActionHandler* GetUserActionHandler() {
 }  // namespace
 
 // static
-static void JNI_DisplayAgent_OnUserAction(JNIEnv* env,
-                                          int32_t j_client_type,
+static void JNI_DisplayAgent_OnUserAction(int32_t j_client_type,
                                           int32_t j_action_type,
                                           const std::string& guid,
                                           int32_t j_button_type,
@@ -74,26 +73,26 @@ void DisplayAgentAndroid::ShowNotification(
 
   // Wrap button info. Retrieving class name in run time must be guarded with
   // test.
-  auto java_notification_data = Java_DisplayAgent_buildNotificationData(
+  auto java_notification_data = DisplayAgentJni::buildNotificationData(
       env, notification_data->title, notification_data->message);
 
   for (const auto& icon : notification_data->icons) {
-    Java_DisplayAgent_addIcon(
+    DisplayAgentJni::addIcon(
         env, java_notification_data, static_cast<int>(icon.first /*IconType*/),
         icon.second.bitmap, static_cast<int32_t>(icon.second.resource_id));
   }
 
   for (size_t i = 0; i < notification_data->buttons.size(); ++i) {
     const auto& button = notification_data->buttons[i];
-    Java_DisplayAgent_addButton(env, java_notification_data, button.text,
-                                static_cast<int>(button.type), button.id);
+    DisplayAgentJni::addButton(env, java_notification_data, button.text,
+                               static_cast<int>(button.type), button.id);
   }
 
-  auto java_system_data = Java_DisplayAgent_buildSystemData(
+  auto java_system_data = DisplayAgentJni::buildSystemData(
       env, static_cast<int>(system_data->type), system_data->guid);
 
-  Java_DisplayAgent_showNotification(env, java_notification_data,
-                                     java_system_data);
+  DisplayAgentJni::showNotification(env, java_notification_data,
+                                    java_system_data);
 }
 
 DEFINE_JNI(DisplayAgent)

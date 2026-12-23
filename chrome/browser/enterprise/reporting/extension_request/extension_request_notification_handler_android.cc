@@ -71,7 +71,7 @@ void ExtensionRequestNotificationHandler::LaunchWebStoreUrls(
     const std::vector<std::string>& extension_ids) {
   CHECK(profile);
   CHECK(profile->IsRegularProfile());
-  Java_ExtensionRequestNotificationHelper_launchWebStoreUrls(
+  ExtensionRequestNotificationHelperJni::launchWebStoreUrls(
       jni_zero::AttachCurrentThread(), profile, extension_ids);
 }
 

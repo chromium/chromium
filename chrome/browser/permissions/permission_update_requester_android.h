@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "chrome/android/chrome_jni_headers/PermissionUpdateRequester_shared_jni.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -37,12 +38,12 @@ class PermissionUpdateRequester {
   PermissionUpdateRequester& operator=(const PermissionUpdateRequester&) =
       delete;
 
-  void OnPermissionResult(JNIEnv* env, bool all_permissions_granted);
+  void OnPermissionResult(bool all_permissions_granted);
 
   void RequestPermissions();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JPermissionUpdateRequester> java_object_;
   std::vector<ContentSettingsType> content_settings_types_;
   base::OnceCallback<void(bool)> callback_;
 };

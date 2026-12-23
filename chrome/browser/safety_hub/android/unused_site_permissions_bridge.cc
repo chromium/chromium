@@ -29,19 +29,20 @@
 #include "chrome/browser/safety_hub/android/jni_headers/PermissionsData_jni.h"
 #include "chrome/browser/safety_hub/android/jni_headers/UnusedSitePermissionsBridge_jni.h"
 
-PermissionsData FromJavaPermissionsData(JNIEnv* env,
-                                        jni_zero::JavaRef<jobject> jobject) {
+PermissionsData FromJavaPermissionsData(
+    JNIEnv* env,
+    jni_zero::JavaRef<JPermissionsData> j_object) {
   PermissionsData permissions_data;
 
-  permissions_data.primary_pattern = ContentSettingsPattern::FromString(
-      Java_PermissionsData_getOrigin(env, jobject));
+  permissions_data.primary_pattern =
+      ContentSettingsPattern::FromString(j_object->getOrigin(env));
   CHECK(permissions_data.primary_pattern.IsValid());
 
   int error_code = 0;
   std::string error_message;
   std::unique_ptr<base::Value> permission_map =
       JSONStringValueDeserializer(
-          Java_PermissionsData_getSerializedRevokedPermissionsMap(env, jobject))
+          j_object->getSerializedRevokedPermissionsMap(env))
           .Deserialize(&error_code, &error_message);
   CHECK_EQ(error_code, 0) << error_message;
   for (auto&& [permission_type, value] : permission_map->GetDict()) {
@@ -52,20 +53,20 @@ PermissionsData FromJavaPermissionsData(JNIEnv* env,
   }
 
   const base::Time expiration = base::Time::FromDeltaSinceWindowsEpoch(
-      base::Microseconds(Java_PermissionsData_getExpiration(env, jobject)));
+      base::Microseconds(j_object->getExpiration(env)));
   const base::TimeDelta lifetime =
-      base::Microseconds(Java_PermissionsData_getLifetime(env, jobject));
+      base::Microseconds(j_object->getLifetime(env));
   permissions_data.constraints =
       content_settings::ContentSettingConstraints(expiration - lifetime);
   permissions_data.constraints.set_lifetime(lifetime);
 
-  permissions_data.revocation_type = static_cast<PermissionsRevocationType>(
-      Java_PermissionsData_getRevocationType(env, jobject));
+  permissions_data.revocation_type =
+      static_cast<PermissionsRevocationType>(j_object->getRevocationType(env));
 
   return permissions_data;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> ToJavaPermissionsData(
+jni_zero::ScopedJavaLocalRef<JPermissionsData> ToJavaPermissionsData(
     JNIEnv* env,
     const PermissionsData& obj) {
   std::vector<int32_t> permissions;
@@ -87,7 +88,7 @@ jni_zero::ScopedJavaLocalRef<jobject> ToJavaPermissionsData(
   std::string serialized_permission_map;
   JSONStringValueSerializer(&serialized_permission_map)
       .Serialize(permission_map);
-  return Java_PermissionsData_create(
+  return PermissionsDataJni::create(
       env, origin.Serialize(), permissions,
       obj.constraints.expiration().ToDeltaSinceWindowsEpoch().InMicroseconds(),
       obj.constraints.lifetime().InMicroseconds(),

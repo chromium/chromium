@@ -71,16 +71,6 @@ enum NotificationActionType {
   TEXT
 };
 
-static ScopedJavaLocalRef<jobject>
-JNI_NotificationPlatformBridge_ConvertToJavaBitmap(JNIEnv* env,
-                                                   const gfx::Image& icon) {
-  SkBitmap skbitmap = icon.AsBitmap();
-  ScopedJavaLocalRef<jobject> j_bitmap;
-  if (!skbitmap.drawsNothing())
-    j_bitmap = gfx::ConvertToJavaBitmap(skbitmap);
-  return j_bitmap;
-}
-
 NotificationActionType GetNotificationActionType(
     message_center::ButtonInfo button) {
   return button.placeholder ? NotificationActionType::TEXT
@@ -110,8 +100,8 @@ constexpr NotificationHandler::Type JavaToNotificationType(
 // Called by the Java side when a notification event has been received, but the
 // NotificationBridge has not been initialized yet. Enforce initialization of
 // the class.
-static void JNI_NotificationPlatformBridge_InitializeNotificationPlatformBridge(
-    JNIEnv* env) {
+static void
+JNI_NotificationPlatformBridge_InitializeNotificationPlatformBridge() {
   g_browser_process->notification_platform_bridge();
 }
 
@@ -128,12 +118,12 @@ bool NotificationPlatformBridge::CanHandleType(
 }
 
 NotificationPlatformBridgeAndroid::NotificationPlatformBridgeAndroid() {
-  java_object_.Reset(Java_NotificationPlatformBridge_create(
+  java_object_.Reset(NotificationPlatformBridgeJni::create(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 }
 
 NotificationPlatformBridgeAndroid::~NotificationPlatformBridgeAndroid() {
-  Java_NotificationPlatformBridge_destroy(AttachCurrentThread(), java_object_);
+  java_object_->destroy(AttachCurrentThread());
 }
 
 void NotificationPlatformBridgeAndroid::OnNotificationClicked(
@@ -175,7 +165,6 @@ void NotificationPlatformBridgeAndroid::OnNotificationClicked(
 
 void NotificationPlatformBridgeAndroid::
     StoreCachedWebApkPackageForNotificationId(
-        JNIEnv* env,
         const std::string& notification_id,
         const std::string& webapk_package) {
   const auto iterator = regenerated_notification_infos_.find(notification_id);
@@ -188,7 +177,6 @@ void NotificationPlatformBridgeAndroid::
 }
 
 void NotificationPlatformBridgeAndroid::OnNotificationClosed(
-    JNIEnv* env,
     const std::string& notification_id,
     int32_t java_notification_type,
     const std::string& origin,
@@ -217,7 +205,6 @@ void NotificationPlatformBridgeAndroid::OnNotificationClosed(
 }
 
 void NotificationPlatformBridgeAndroid::OnNotificationDisablePermission(
-    JNIEnv* env,
     const std::string& notification_id,
     int32_t java_notification_type,
     const std::string& origin,
@@ -241,14 +228,12 @@ void NotificationPlatformBridgeAndroid::OnNotificationDisablePermission(
 }
 
 void NotificationPlatformBridgeAndroid::SetIsSuspiciousParameterForTesting(
-    JNIEnv* env,
     bool is_suspicious) {
   should_use_test_is_suspicious_value_ = true;
   test_is_suspicious_value_ = is_suspicious;
 }
 
 void NotificationPlatformBridgeAndroid::OnReportNotificationAsSafe(
-    JNIEnv* env,
     const std::string& notification_id,
     const std::string& origin,
     const std::string& profile_id,
@@ -267,7 +252,6 @@ void NotificationPlatformBridgeAndroid::OnReportNotificationAsSafe(
 }
 
 void NotificationPlatformBridgeAndroid::OnReportWarnedNotificationAsSpam(
-    JNIEnv* env,
     const std::string& notification_id,
     const std::string& origin,
     const std::string& profile_id,
@@ -286,7 +270,6 @@ void NotificationPlatformBridgeAndroid::OnReportWarnedNotificationAsSpam(
 }
 
 void NotificationPlatformBridgeAndroid::OnReportUnwarnedNotificationAsSpam(
-    JNIEnv* env,
     const std::string& notification_id,
     const std::string& origin,
     const std::string& profile_id,
@@ -305,8 +288,7 @@ void NotificationPlatformBridgeAndroid::OnReportUnwarnedNotificationAsSpam(
 }
 
 void NotificationPlatformBridgeAndroid::OnNotificationShowOriginalNotification(
-    JNIEnv* env,
-    JavaRef<jobject> java_object,
+    JavaRef<JNotificationPlatformBridge> java_object,
     const std::string& origin,
     const std::string& profile_id,
     bool incognito) {
@@ -324,7 +306,6 @@ void NotificationPlatformBridgeAndroid::OnNotificationShowOriginalNotification(
 }
 
 void NotificationPlatformBridgeAndroid::OnNotificationAlwaysAllowFromOrigin(
-    JNIEnv* env,
     const std::string& notification_id,
     const std::string& origin,
     const std::string& profile_id,
@@ -372,7 +353,7 @@ void NotificationPlatformBridgeAndroid::Display(
     skip_ua_buttons = true;
   }
 
-  ScopedJavaLocalRef<jobject> android_profile = profile->GetJavaObject();
+  ScopedJavaLocalRef<JProfile> android_profile = profile->GetJavaObject();
 
   SkBitmap image_bitmap = notification.image().AsBitmap();
 
@@ -386,12 +367,11 @@ void NotificationPlatformBridgeAndroid::Display(
 
   int32_t j_notification_type = NotificationTypeToJava(notification_type);
 
-  Java_NotificationPlatformBridge_displayNotification(
-      env, java_object_, notification.id(), j_notification_type,
-      origin_url.spec(), scope_url.spec(), GetProfileId(profile),
-      android_profile, notification.title(), notification.message(),
-      image_bitmap, *notification_icon_bitmap, badge_bitmap,
-      notification.vibration_pattern(),
+  java_object_->displayNotification(
+      env, notification.id(), j_notification_type, origin_url.spec(),
+      scope_url.spec(), GetProfileId(profile), android_profile,
+      notification.title(), notification.message(), image_bitmap,
+      *notification_icon_bitmap, badge_bitmap, notification.vibration_pattern(),
       notification.timestamp().InMillisecondsSinceUnixEpoch(),
       notification.renotify(), notification.silent(), notification.buttons(),
       should_use_test_is_suspicious_value_
@@ -427,9 +407,8 @@ void NotificationPlatformBridgeAndroid::Close(
 
   regenerated_notification_infos_.erase(iterator);
 
-  Java_NotificationPlatformBridge_closeNotification(
-      env, java_object_, notification_id, scope_url_spec,
-      has_queried_webapk_package, webapk_package);
+  java_object_->closeNotification(env, notification_id, scope_url_spec,
+                                  has_queried_webapk_package, webapk_package);
 }
 
 void NotificationPlatformBridgeAndroid::DisplayServiceShutDown(
@@ -465,8 +444,7 @@ void NotificationPlatformBridgeAndroid::OnNotificationProcessed(
     const std::string& notification_id) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   JNIEnv* env = AttachCurrentThread();
-  Java_NotificationPlatformBridge_onNotificationProcessed(env, java_object_,
-                                                          notification_id);
+  java_object_->onNotificationProcessed(env, notification_id);
 }
 
 void NotificationPlatformBridgeAndroid::AlwaysAllowNotifications(
@@ -565,9 +543,9 @@ ToJniTrait<JActionInfo, message_center::ButtonInfo>::Convert(
   if (button.placeholder) {
     placeholder = *button.placeholder;
   }
-  ScopedJavaLocalRef<jobject> icon =
-      JNI_NotificationPlatformBridge_ConvertToJavaBitmap(env, button.icon);
-  return Java_ActionInfo_createActionInfo(env, title, icon, type, placeholder);
+  return ActionInfoJni::createActionInfo(
+      env, title, ToJniType<JBitmap>(button.icon.AsBitmap()), type,
+      placeholder);
 }
 
 }  // namespace jni_zero

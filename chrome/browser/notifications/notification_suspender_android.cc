@@ -29,9 +29,9 @@ using jni_zero::JavaRef;
 namespace {
 
 SkBitmap ExtractImage(JNIEnv* env,
-                      JavaRef<jobjectArray> j_resources,
+                      JavaRef<JArray<JBitmap>> j_resources,
                       int index) {
-  auto j_image = j_resources.GetAs<JBitmap>(env, index);
+  auto j_image = j_resources.Get(env, index);
   return j_image.is_null()
              ? SkBitmap()
              : CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_image));
@@ -39,7 +39,7 @@ SkBitmap ExtractImage(JNIEnv* env,
 
 std::vector<blink::NotificationResources> ParseResources(
     JNIEnv* env,
-    JavaRef<jobjectArray> j_resources) {
+    JavaRef<JArray<JBitmap>> j_resources) {
   // Resources is an array of bitmaps with the following order:
   // [icon, badge, image, icon, badge, image, ...]
   int resource_count = env->GetArrayLength(j_resources.obj());
@@ -75,7 +75,7 @@ static void JNI_NotificationSuspender_StoreNotificationResources(
     Profile* profile,
     JavaRef<JArray<jstring>> j_notification_ids,
     JavaRef<JArray<jstring>> j_origins,
-    JavaRef<jobjectArray> j_resources) {
+    JavaRef<JArray<JBitmap>> j_resources) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(profile, base::NotFatalUntil::M161);
 
@@ -112,7 +112,6 @@ static void JNI_NotificationSuspender_StoreNotificationResources(
 
 // ReDisplays all notifications with stored resources for all |j_origins|.
 static void JNI_NotificationSuspender_ReDisplayNotifications(
-    JNIEnv* env,
     Profile* profile,
     const std::vector<std::string>& origin_strings) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);

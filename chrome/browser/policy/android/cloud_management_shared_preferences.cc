@@ -15,17 +15,17 @@ namespace android {
 
 void SaveDmTokenInSharedPreferences(const std::string& dm_token) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CloudManagementSharedPreferences_saveDmToken(env, dm_token);
+  CloudManagementSharedPreferencesJni::saveDmToken(env, dm_token);
 }
 
 void DeleteDmTokenFromSharedPreferences() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CloudManagementSharedPreferences_deleteDmToken(env);
+  CloudManagementSharedPreferencesJni::deleteDmToken(env);
 }
 
 std::string ReadDmTokenFromSharedPreferences() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_CloudManagementSharedPreferences_readDmToken(env);
+  return CloudManagementSharedPreferencesJni::readDmToken(env);
 }
 
 }  // namespace android

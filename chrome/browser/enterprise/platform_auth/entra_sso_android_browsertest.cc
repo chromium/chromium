@@ -69,15 +69,13 @@ class JavaTokensReaderResultScopedOverride {
       enterprise_auth::EntraProviderAndroid::Status result_code,
       const std::string& result) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    enterprise_auth::
-        Java_PlatformAuthEntraTokensReader_setResultOverrideForTesting(
-            env, static_cast<int>(result_code), result);
+    PlatformAuthEntraTokensReaderJni::setResultOverrideForTesting(
+        env, static_cast<int>(result_code), result);
   }
 
   ~JavaTokensReaderResultScopedOverride() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    enterprise_auth::
-        Java_PlatformAuthEntraTokensReader_resetResultOverrideForTesting(env);
+    PlatformAuthEntraTokensReaderJni::resetResultOverrideForTesting(env);
   }
 };
 

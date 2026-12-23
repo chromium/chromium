@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_SAFE_BROWSING_ADVANCED_PROTECTION_ADVANCED_PROTECTION_STATUS_MANAGER_ANDROID_H_
 
 #include "chrome/browser/safe_browsing/advanced_protection/advanced_protection_status_manager.h"
+#include "chrome/browser/safe_browsing/android/jni_headers/AdvancedProtectionStatusManagerAndroidBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace safe_browsing {
@@ -28,12 +29,13 @@ class AdvancedProtectionStatusManagerAndroid
   bool IsUnderAdvancedProtection() const override;
   void SetAdvancedProtectionStatusForTesting(bool enrolled) override;
 
-  void OnAdvancedProtectionOsSettingChanged(JNIEnv* env);
+  void OnAdvancedProtectionOsSettingChanged();
 
  private:
   void UpdateState();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_manager_;
+  jni_zero::ScopedJavaGlobalRef<JAdvancedProtectionStatusManagerAndroidBridge>
+      java_manager_;
   bool is_under_advanced_protection_ = false;
 };
 

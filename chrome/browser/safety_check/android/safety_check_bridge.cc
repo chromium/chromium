@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -16,7 +16,6 @@
 #include "chrome/browser/safety_check/android/jni_headers/SafetyCheckBridge_jni.h"
 
 static bool JNI_SafetyCheckBridge_UserSignedIn(
-    JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> jhandle) {
   return password_manager::LeakDetectionCheckImpl::HasAccountForRequest(
       IdentityManagerFactory::GetForProfile(Profile::FromBrowserContext(
@@ -24,7 +23,6 @@ static bool JNI_SafetyCheckBridge_UserSignedIn(
 }
 
 static int32_t JNI_SafetyCheckBridge_CheckSafeBrowsing(
-    JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> jhandle) {
   return static_cast<int>(
       safety_check::CheckSafeBrowsing(user_prefs::UserPrefs::Get(
