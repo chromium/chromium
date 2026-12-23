@@ -2737,6 +2737,32 @@ public class BottomSheetLayoutTest {
         verify(mInsetObserver, never()).isKeyboardInOverlayMode();
     }
 
+    @Test
+    public void testSetBottomMargin_DeduplicatesContainerLayoutRequests() {
+        mController.runSheetInitializerForTesting();
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        TestSheetContent content = new TestSheetContent(mActivity);
+        content.mPeekHeight = 100;
+        content.mHasCustomScrimLifecycle = true;
+        assertTrue(mController.requestShowContent(content, /* animate= */ false));
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+
+        mController.setBottomControlsOffset(0);
+        assertFalse(mSheetContainer.isLayoutRequested());
+        assertFalse(mController.getBottomSheetForTesting().getView().isLayoutRequested());
+
+        mController.setBottomControlsOffset(40);
+        assertTrue(mSheetContainer.isLayoutRequested());
+        layoutOuterRoot(CONTAINER_WIDTH, CONTAINER_HEIGHT);
+        assertFalse(mSheetContainer.isLayoutRequested());
+
+        // Repeated identical margin updates do not dirty mSheetContainer.
+        mController.getBottomSheetForTesting().setBottomMargin(40);
+        assertFalse(mSheetContainer.isLayoutRequested());
+        assertFalse(mController.getBottomSheetForTesting().getView().isLayoutRequested());
+    }
+
     private static WindowInsetsAnimationCompat createImeAnimation() {
         return new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.ime(), null, 200);
     }

@@ -40,6 +40,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.Px;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -67,6 +68,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.HeightMode;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
@@ -3586,7 +3588,8 @@ public class BottomSheetCoordinatorUnitTest {
         mBottomSheet.setEdgeToEdgeBottomInsetSupplierForTesting(() -> 0);
         ViewUtils.requestLayout(
                 mSheetContainer,
-                "BottomSheetCoordinatorUnitTest.testWrapContentMeasure_DoesNotSubtractStatusBarFromContentHeight");
+                "BottomSheetCoordinatorUnitTest."
+                        + "testWrapContentMeasure_DoesNotSubtractStatusBarFromContentHeight");
         measureAndLayoutContainer(1080, 800);
 
         assertEquals(0, mBottomSheet.getContentBottomPadding());
@@ -3743,7 +3746,8 @@ public class BottomSheetCoordinatorUnitTest {
         mBottomSheet.setEdgeToEdgeBottomInsetSupplierForTesting(() -> 148);
         ViewUtils.requestLayout(
                 mSheetContainer,
-                "BottomSheetCoordinatorUnitTest.testContentPaddingBottomExcludesVirtualKeyboardAndStatusBar");
+                "BottomSheetCoordinatorUnitTest."
+                        + "testContentPaddingBottomExcludesVirtualKeyboardAndStatusBar");
         measureAndLayoutContainer(1080, 800);
 
         // Effective bottom inset is exactly the 48px system bar inset (148 - 100), not inflated
@@ -4018,7 +4022,7 @@ public class BottomSheetCoordinatorUnitTest {
         int contentTop = setUpAttachedContainerHalfSheet(/* rootPaddingTop= */ 0);
 
         // Omit a follow-up layout pass so containerLoc[1] - decorLoc[1] stays at contentTop and
-        // Math.max(containerLoc[1] - decorLoc[1], mTopInset) picks the pending mTopInset floor.
+        // BottomSheetMediator.getProjectedContainerHeight() applies the pending mTopMargin floor.
         mBottomSheet.onTopInsetChanged(contentTop + 100);
 
         int expected = Math.round(0.7f * (2000 - contentTop - 100 - 800));
@@ -4137,6 +4141,63 @@ public class BottomSheetCoordinatorUnitTest {
         assertEquals(
                 R.drawable.bottom_sheet_background_square,
                 Shadows.shadowOf(background.getBackground()).getCreatedFromResId());
+    }
+
+    @Test
+    public void testShowContent_AppliesDelegateMarginBeforeOnSheetContentChangedAndNotifiesAfter() {
+        when(mSheetContent.getContentView()).thenReturn(new View(mActivity));
+        setupBottomSheetStrings(android.R.string.ok, android.R.string.ok);
+
+        List<String> events = new ArrayList<>();
+        BottomSheetMediator.SheetContainerDelegate delegate =
+                new BottomSheetMediator.SheetContainerDelegate() {
+                    @Override
+                    public void setContainerMargins(@Px int topMargin, @Px int bottomMargin) {
+                        var params = (MarginLayoutParams) mSheetContainer.getLayoutParams();
+                        params.topMargin = topMargin;
+                        params.bottomMargin = bottomMargin;
+                        mSheetContainer.setLayoutParams(params);
+                        events.add("delegate:" + topMargin + "," + bottomMargin);
+                    }
+
+                    @Override
+                    public void setContainerClipToPadding(boolean clipToPadding) {}
+
+                    @Override
+                    public void setAncestorsUnclipped(boolean unclipped) {}
+
+                    @Override
+                    public void setContainerTranslationY(float translationY) {}
+                };
+        mBottomSheet.getMediatorForTesting().setSheetContainerDelegate(delegate);
+        mBottomSheet.addObserver(
+                new BottomSheetObserver() {
+                    @Override
+                    public void onSheetContentChanged(@Nullable BottomSheetContent newContent) {
+                        assertEquals(
+                                40,
+                                ((MarginLayoutParams) mSheetContainer.getLayoutParams())
+                                        .bottomMargin);
+                        assertEquals(40, mBottomSheet.getContainerBottomMargin());
+                        events.add("onSheetContentChanged");
+                    }
+
+                    @Override
+                    public void onContainerBottomMarginChanged(@Px int bottomMargin) {
+                        events.add("onContainerBottomMarginChanged:" + bottomMargin);
+                    }
+                });
+
+        mBottomSheet.setBottomMargin(40);
+        mBottomSheet.showContent(mSheetContent);
+
+        assertEquals(
+                List.of(
+                        "delegate:0,40",
+                        "onContainerBottomMarginChanged:40",
+                        "delegate:0,40",
+                        "onSheetContentChanged"),
+                events);
     }
 
     private int setUpAttachedContainerHalfSheet(int rootPaddingTop) {

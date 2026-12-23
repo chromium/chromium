@@ -17,7 +17,6 @@ import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.View.OnLayoutChangeListener;
 import android.view.ViewGroup;
-import android.view.ViewGroup.MarginLayoutParams;
 import android.view.Window;
 
 import androidx.annotation.ColorInt;
@@ -29,7 +28,6 @@ import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Log;
 import org.chromium.base.MathUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
@@ -66,8 +64,6 @@ import java.util.function.Supplier;
 @NullMarked
 class BottomSheetCoordinator
         implements BottomSheetSwipeDetector.SwipeableBottomSheet, View.OnLayoutChangeListener {
-    private static final String TAG = "BottomSheet";
-
     /** The desired height of a content that has just been shown or whose height was invalidated. */
     private static final float HEIGHT_UNSPECIFIED = -1.0f;
 
@@ -150,12 +146,6 @@ class BottomSheetCoordinator
 
     private @Nullable WindowInsetsAnimationListener mWindowInsetsAnimationListener;
     private @Nullable OnLayoutChangeListener mContainerLayoutChangeListener;
-
-    /** The last recorded app header height, in px. */
-    private int mAppHeaderHeight;
-
-    /** The last recorded top inset, in px. */
-    private @Px int mTopInset;
 
     private @ColorInt int mSheetBgColor;
     private boolean mIsRelayingOutContainer;
@@ -1118,7 +1108,7 @@ class BottomSheetCoordinator
     private void updateSheetLayoutMode(@SheetLayoutMode int mode) {
         mMediator.setSheetLayoutMode(mode);
         boolean isPopup = mode == SheetLayoutMode.DESKTOP_POPUP;
-        mMediator.updateContainerBottomMargin();
+        mMediator.updateContainerMargins();
         mMediator.updateCloseButton(isPopup, getCurrentSheetContent());
     }
 
@@ -1473,51 +1463,12 @@ class BottomSheetCoordinator
         }
     }
 
-    /**
-     * Updates the sheet container's top margin to avoid drawing the sheet into the app header.
-     *
-     * @param appHeaderHeight The app header height.
-     */
     void onAppHeaderHeightChanged(int appHeaderHeight) {
-        assert mSheetContainer != null : "Sheet container should not be null.";
-        var params = (MarginLayoutParams) mSheetContainer.getLayoutParams();
-        if (params.topMargin != Math.max(mAppHeaderHeight, mTopInset)) {
-            // Log to track cases where the top margin was updated by some other source.
-            Log.i(
-                    TAG,
-                    "Current top margin="
-                            + params.topMargin
-                            + ", previous app header height="
-                            + mAppHeaderHeight
-                            + ", new app header height="
-                            + appHeaderHeight
-                            + ", top inset="
-                            + mTopInset);
-        }
-        mAppHeaderHeight = appHeaderHeight;
-        updateSheetContainerTopMargin();
+        mMediator.setAppHeaderHeight(appHeaderHeight);
     }
 
-    /**
-     * Updates the sheet container's top margin to avoid drawing the sheet into the status bar when
-     * drawing edge-to-edge on top.
-     *
-     * @param topInset The top inset in px.
-     */
     void onTopInsetChanged(@Px int topInset) {
-        mTopInset = topInset;
-        updateSheetContainerTopMargin();
-    }
-
-    private void updateSheetContainerTopMargin() {
-        assert mSheetContainer != null : "Sheet container should not be null.";
-        var params = (MarginLayoutParams) mSheetContainer.getLayoutParams();
-        int targetTopMargin = Math.max(mAppHeaderHeight, mTopInset);
-        if (targetTopMargin != params.topMargin) {
-            params.topMargin = targetTopMargin;
-            mSheetContainer.setLayoutParams(params);
-            mMediator.resetImeTransition();
-        }
+        mMediator.setTopInset(topInset);
     }
 
     @Px
@@ -1693,10 +1644,10 @@ class BottomSheetCoordinator
             int[] decorLoc = new int[2];
             mSheetContainer.getLocationInWindow(containerLoc);
             decorView.getLocationInWindow(decorLoc);
-            topInset = Math.max(containerLoc[1] - decorLoc[1], mTopInset);
+            topInset = containerLoc[1] - decorLoc[1];
         }
 
         return mMediator.getProjectedContentHeightForIme(
-                insets, decorHeight, topInset, mAppHeaderHeight, getHandlebarHeight());
+                insets, decorHeight, topInset, getHandlebarHeight());
     }
 }

@@ -42,8 +42,14 @@ class BottomSheetContainerDelegate implements BottomSheetMediator.SheetContainer
     }
 
     @Override
-    public void setContainerBottomMargin(@Px int bottomMargin) {
+    public void setContainerMargins(@Px int topMargin, @Px int bottomMargin) {
         MarginLayoutParams layoutParams = (MarginLayoutParams) mSheetContainer.getLayoutParams();
+        if (BottomSheetFeatureMap.sBottomSheetDeduplicateContainerLayoutParams.isEnabled()
+                && layoutParams.topMargin == topMargin
+                && layoutParams.bottomMargin == bottomMargin) {
+            return;
+        }
+        layoutParams.topMargin = topMargin;
         layoutParams.bottomMargin = bottomMargin;
         mSheetContainer.setLayoutParams(layoutParams);
     }

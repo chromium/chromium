@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.MathUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 
 /** Unit tests for {@link BottomSheetContainerDelegate}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -50,12 +51,49 @@ public class BottomSheetContainerDelegateUnitTest {
     }
 
     @Test
-    public void testSetContainerBottomMargin() {
-        mDelegate.setContainerBottomMargin(48);
-        assertEquals(48, ((MarginLayoutParams) mSheetContainer.getLayoutParams()).bottomMargin);
+    public void testSetContainerMargins() {
+        mDelegate.setContainerMargins(16, 48);
+        MarginLayoutParams params = (MarginLayoutParams) mSheetContainer.getLayoutParams();
+        assertEquals(16, params.topMargin);
+        assertEquals(48, params.bottomMargin);
 
-        mDelegate.setContainerBottomMargin(0);
-        assertEquals(0, ((MarginLayoutParams) mSheetContainer.getLayoutParams()).bottomMargin);
+        mDelegate.setContainerMargins(0, 0);
+        params = (MarginLayoutParams) mSheetContainer.getLayoutParams();
+        assertEquals(0, params.topMargin);
+        assertEquals(0, params.bottomMargin);
+    }
+
+    @Test
+    public void testSetContainerMargins_DeduplicatesNoOpAndRepeatedCalls() {
+        int[] setLayoutParamsCount = new int[1];
+        BottomSheetContainerDelegate delegate = createTrackedDelegate(setLayoutParamsCount);
+        delegate.setContainerMargins(0, 0);
+        assertEquals(0, setLayoutParamsCount[0]);
+
+        delegate.setContainerMargins(16, 48);
+        assertEquals(1, setLayoutParamsCount[0]);
+
+        delegate.setContainerMargins(16, 48);
+        assertEquals(1, setLayoutParamsCount[0]);
+
+        delegate.setContainerMargins(0, 0);
+        assertEquals(2, setLayoutParamsCount[0]);
+    }
+
+    @Test
+    @DisableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_DEDUPLICATE_CONTAINER_LAYOUT_PARAMS)
+    public void testSetContainerMargins_DeduplicationDisabled_AlwaysCallsSetLayoutParams() {
+        int[] setLayoutParamsCount = new int[1];
+        BottomSheetContainerDelegate delegate = createTrackedDelegate(setLayoutParamsCount);
+
+        delegate.setContainerMargins(0, 0);
+        assertEquals(1, setLayoutParamsCount[0]);
+
+        delegate.setContainerMargins(16, 48);
+        assertEquals(2, setLayoutParamsCount[0]);
+
+        delegate.setContainerMargins(16, 48);
+        assertEquals(3, setLayoutParamsCount[0]);
     }
 
     @Test
@@ -150,7 +188,7 @@ public class BottomSheetContainerDelegateUnitTest {
 
         // Re-setting the same container is a no-op; subsequent updates target newContainer.
         mDelegate.setSheetContainerForTesting(newContainer);
-        mDelegate.setContainerBottomMargin(24);
+        mDelegate.setContainerMargins(0, 24);
         mDelegate.setAncestorsUnclipped(true);
         assertEquals(24, ((MarginLayoutParams) newContainer.getLayoutParams()).bottomMargin);
         assertEquals(0, ((MarginLayoutParams) mSheetContainer.getLayoutParams()).bottomMargin);
@@ -170,5 +208,21 @@ public class BottomSheetContainerDelegateUnitTest {
         mDelegate.setContainerTranslationY(80f);
         mDelegate.setSheetContainerForTesting(new FrameLayout(mContext));
         assertEquals(0f, mSheetContainer.getTranslationY(), MathUtils.EPSILON);
+    }
+
+    private BottomSheetContainerDelegate createTrackedDelegate(int[] setLayoutParamsCount) {
+        FrameLayout trackedContainer =
+                new FrameLayout(mContext) {
+                    @Override
+                    public void setLayoutParams(ViewGroup.LayoutParams params) {
+                        setLayoutParamsCount[0]++;
+                        super.setLayoutParams(params);
+                    }
+                };
+        trackedContainer.setLayoutParams(
+                new MarginLayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setLayoutParamsCount[0] = 0;
+        return new BottomSheetContainerDelegate(trackedContainer);
     }
 }

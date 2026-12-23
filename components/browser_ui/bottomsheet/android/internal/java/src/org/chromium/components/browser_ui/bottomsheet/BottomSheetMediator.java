@@ -74,11 +74,12 @@ class BottomSheetMediator implements TouchHandler {
     /** Applies layout and clipping updates to the bottom sheet's host container and ancestors. */
     interface SheetContainerDelegate {
         /**
-         * Sets the bottom margin on the sheet container.
+         * Sets the top and bottom margins on the sheet container.
          *
+         * @param topMargin The top margin in pixels.
          * @param bottomMargin The bottom margin in pixels.
          */
-        void setContainerBottomMargin(@Px int bottomMargin);
+        void setContainerMargins(@Px int topMargin, @Px int bottomMargin);
 
         /**
          * Sets whether the sheet container clips its children to padding. Implementations also
@@ -153,6 +154,10 @@ class BottomSheetMediator implements TouchHandler {
     private boolean mIsTouchEnabled = true;
     private @Nullable Supplier<Boolean> mIsHidingSupplier;
     private boolean mIsLargeFormFactor;
+
+    private @Px int mAppHeaderHeight;
+    private @Px int mTopInset;
+    private @Px int mTopMargin;
     private @Px int mRequestedBottomMargin;
     private @Px int mBottomMargin;
     private @Nullable SheetContainerDelegate mSheetContainerDelegate;
@@ -588,6 +593,26 @@ class BottomSheetMediator implements TouchHandler {
     }
 
     /**
+     * Sets the app header height in pixels and updates the sheet container margins.
+     *
+     * @param appHeaderHeight The app header height in pixels.
+     */
+    void setAppHeaderHeight(@Px int appHeaderHeight) {
+        mAppHeaderHeight = appHeaderHeight;
+        updateContainerMargins();
+    }
+
+    /**
+     * Sets the top inset in pixels and updates the sheet container margins.
+     *
+     * @param topInset The top inset in pixels.
+     */
+    void setTopInset(@Px int topInset) {
+        mTopInset = topInset;
+        updateContainerMargins();
+    }
+
+    /**
      * Sets the requested bottom margin of the sheet container in pixels and updates the effective
      * bottom margin.
      *
@@ -595,7 +620,7 @@ class BottomSheetMediator implements TouchHandler {
      */
     void setBottomMargin(@Px int bottomMargin) {
         mRequestedBottomMargin = bottomMargin;
-        updateContainerBottomMargin();
+        updateContainerMargins();
     }
 
     /**
@@ -607,28 +632,34 @@ class BottomSheetMediator implements TouchHandler {
     }
 
     /**
-     * Recomputes the effective bottom margin of the sheet container, applies it via the registered
-     * container delegate, and notifies observers if the effective margin changed.
+     * Recomputes the effective top and bottom margins of the sheet container, applies them via the
+     * registered container delegate, and notifies observers if the effective bottom margin changed.
      *
-     * <p>Callers must invoke this after the requested margin, large-form-factor flag, or sheet
-     * content changes (e.g. via {@link #setBottomMargin} or layout mode updates).
+     * <p>Callers must invoke this after the app header height, top inset, requested bottom margin,
+     * large-form-factor flag, or sheet content changes (e.g. via {@link #setBottomMargin} or layout
+     * mode updates).
      */
-    void updateContainerBottomMargin() {
+    void updateContainerMargins() {
+        @Px int targetTopMargin = Math.max(mAppHeaderHeight, mTopInset);
+        boolean topMarginChanged = mTopMargin != targetTopMargin;
+        mTopMargin = targetTopMargin;
+
         // Enforce the baseline visual requirements for large form factor devices: ensure the sheet
         // physically floats above the logical bottom by attaching a rigid bottom margin offset.
         @Px
         int effectiveBottomMargin =
                 mRequestedBottomMargin + (isLargeFormFactorUiEnabled() ? mDesktopBottomMargin : 0);
 
-        // TODO(crbug.com/521433079): Should early return if this doesn't change. Leaving for now to
-        // ensure we don't introduce subtle client regressions.
         @Px int previousBottomMargin = mBottomMargin;
         boolean bottomMarginChanged = previousBottomMargin != effectiveBottomMargin;
         mBottomMargin = effectiveBottomMargin;
         if (mSheetContainerDelegate != null) {
-            mSheetContainerDelegate.setContainerBottomMargin(mBottomMargin);
+            mSheetContainerDelegate.setContainerMargins(mTopMargin, mBottomMargin);
         }
 
+        if (topMarginChanged) {
+            resetImeTransition();
+        }
         if (!bottomMarginChanged) return;
         if (mImeTransition != null && mImeTransition.mAnimation != null) {
             // During a closing IME animation on a web page with BottomSheetAsBrowserControls,
@@ -1931,15 +1962,11 @@ class BottomSheetMediator implements TouchHandler {
      * @param insets The {@link WindowInsetsCompat} containing target insets.
      * @param decorHeight The total height of the decor view in pixels.
      * @param topInset The top inset in pixels.
-     * @param appHeaderHeight The app header height in pixels.
      * @return The projected container height in pixels.
      */
     @Px
     int getProjectedContainerHeight(
-            @Nullable WindowInsetsCompat insets,
-            @Px int decorHeight,
-            @Px int topInset,
-            @Px int appHeaderHeight) {
+            @Nullable WindowInsetsCompat insets, @Px int decorHeight, @Px int topInset) {
         @Px
         int targetImeInsetPx =
                 insets != null ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
@@ -1969,7 +1996,7 @@ class BottomSheetMediator implements TouchHandler {
         return Math.max(
                 0,
                 decorHeight
-                        - Math.max(topInset, appHeaderHeight)
+                        - Math.max(topInset, mTopMargin)
                         - rootBottomPadding
                         - containerBottomMargin);
     }
@@ -2023,7 +2050,6 @@ class BottomSheetMediator implements TouchHandler {
      * @param insets The {@link WindowInsetsCompat} containing target insets.
      * @param decorHeight The total height of the decor view in pixels.
      * @param topInset The top inset in pixels.
-     * @param appHeaderHeight The app header height in pixels.
      * @param handlebarHeight The handlebar height in pixels.
      * @return The projected content container height in pixels, or 0 if inactive/hidden.
      */
@@ -2032,15 +2058,13 @@ class BottomSheetMediator implements TouchHandler {
             @Nullable WindowInsetsCompat insets,
             @Px int decorHeight,
             @Px int topInset,
-            @Px int appHeaderHeight,
             @Px int handlebarHeight) {
         if (mSheetContent == null) {
             return 0;
         }
 
         @Px
-        int projectedContainerHeight =
-                getProjectedContainerHeight(insets, decorHeight, topInset, appHeaderHeight);
+        int projectedContainerHeight = getProjectedContainerHeight(insets, decorHeight, topInset);
         if (projectedContainerHeight <= 0) {
             return 0;
         }

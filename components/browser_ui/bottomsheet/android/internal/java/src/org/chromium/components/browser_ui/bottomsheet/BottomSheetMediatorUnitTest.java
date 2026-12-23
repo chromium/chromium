@@ -1438,8 +1438,8 @@ public class BottomSheetMediatorUnitTest {
         TestSheetContainerDelegate delegate =
                 new TestSheetContainerDelegate() {
                     @Override
-                    public void setContainerBottomMargin(int bottomMargin) {
-                        super.setContainerBottomMargin(bottomMargin);
+                    public void setContainerMargins(int topMargin, int bottomMargin) {
+                        super.setContainerMargins(topMargin, bottomMargin);
                         try {
                             verify(mObserver, never()).onContainerBottomMarginChanged(anyInt());
                             delegateCalledBeforeObserver.set(true);
@@ -1453,7 +1453,7 @@ public class BottomSheetMediatorUnitTest {
         mMediator.setBottomMargin(24);
         assertEquals(24, mMediator.getContainerBottomMargin());
         assertEquals(24, delegate.mBottomMargin);
-        assertEquals(1, delegate.mBottomMarginCallCount);
+        assertEquals(1, delegate.mMarginCallCount);
         assertTrue(delegateCalledBeforeObserver.get());
         verify(mObserver, times(1)).onContainerBottomMarginChanged(24);
 
@@ -1461,7 +1461,7 @@ public class BottomSheetMediatorUnitTest {
         // but does not trigger redundant observer notification.
         mMediator.setBottomMargin(24);
         assertEquals(24, delegate.mBottomMargin);
-        assertEquals(2, delegate.mBottomMarginCallCount);
+        assertEquals(2, delegate.mMarginCallCount);
         verify(mObserver, times(1)).onContainerBottomMarginChanged(24);
     }
 
@@ -1482,14 +1482,14 @@ public class BottomSheetMediatorUnitTest {
         mMediator.setIsLargeFormFactor(true);
         when(mContent.supportsLargeFormFactor()).thenReturn(false);
         mMediator.setSheetContent(mContent);
-        mMediator.updateContainerBottomMargin();
+        mMediator.updateContainerMargins();
         assertEquals(10, mMediator.getContainerBottomMargin());
         verify(mObserver, times(1)).onContainerBottomMarginChanged(10);
 
         // 3. Switch to content with supportsLargeFormFactor() == true -> 10 + desktopBottomMargin,
         // notifies.
         when(mContent.supportsLargeFormFactor()).thenReturn(true);
-        mMediator.updateContainerBottomMargin();
+        mMediator.updateContainerMargins();
         assertEquals(10 + desktopBottomMargin, mMediator.getContainerBottomMargin());
         verify(mObserver, times(1)).onContainerBottomMarginChanged(10 + desktopBottomMargin);
 
@@ -1501,20 +1501,20 @@ public class BottomSheetMediatorUnitTest {
         // 5. Switch to content with supportsLargeFormFactor() == false -> drops back to 20,
         // notifies 20.
         when(mContent.supportsLargeFormFactor()).thenReturn(false);
-        mMediator.updateContainerBottomMargin();
+        mMediator.updateContainerMargins();
         assertEquals(20, mMediator.getContainerBottomMargin());
         verify(mObserver, times(1)).onContainerBottomMarginChanged(20);
 
         // 6. Switch back to supportsLargeFormFactor() == true -> 20 + desktopBottomMargin.
         when(mContent.supportsLargeFormFactor()).thenReturn(true);
-        mMediator.updateContainerBottomMargin();
+        mMediator.updateContainerMargins();
         assertEquals(20 + desktopBottomMargin, mMediator.getContainerBottomMargin());
         verify(mObserver, times(2)).onContainerBottomMarginChanged(20 + desktopBottomMargin);
 
-        // 7. Clear sheet content (null) + updateContainerBottomMargin() -> drops back to 20,
+        // 7. Clear sheet content (null) + updateContainerMargins() -> drops back to 20,
         // notifies 20.
         mMediator.setSheetContent(null);
-        mMediator.updateContainerBottomMargin();
+        mMediator.updateContainerMargins();
         assertEquals(20, mMediator.getContainerBottomMargin());
         verify(mObserver, times(2)).onContainerBottomMarginChanged(20);
     }
@@ -1711,6 +1711,32 @@ public class BottomSheetMediatorUnitTest {
         assertFalse(mModel.get(BottomSheetProperties.TOP_CORNERS_ROUNDED));
     }
 
+    @Test
+    @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION)
+    public void testUpdateContainerMargins_TopMarginAndImeReset() {
+        mMediator.setSheetContent(mContent);
+        WindowInsetsAnimationCompat.BoundsCompat bounds =
+                new WindowInsetsAnimationCompat.BoundsCompat(Insets.NONE, Insets.of(0, 0, 0, 800));
+        WindowInsetsCompat openTarget = buildImeInsets(800);
+        startImeOpenForTest(bounds, openTarget);
+        assertTrue(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(600f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+
+        mMediator.setAppHeaderHeight(40);
+        assertEquals(40, mContainerDelegate.mTopMargin);
+        assertFalse(mContainerDelegate.mAncestorsUnclipped);
+        assertEquals(0f, mContainerDelegate.mTranslationY, MathUtils.EPSILON);
+
+        mMediator.setTopInset(64);
+        assertEquals(64, mContainerDelegate.mTopMargin);
+
+        mMediator.setAppHeaderHeight(80);
+        assertEquals(80, mContainerDelegate.mTopMargin);
+
+        mMediator.setAppHeaderHeight(0);
+        assertEquals(64, mContainerDelegate.mTopMargin);
+    }
+
     private WindowInsetsAnimationCompat startImeOpenForTest(
             WindowInsetsAnimationCompat.BoundsCompat bounds, WindowInsetsCompat openTarget) {
         mMediator.setSheetContainerDimensions(500, 2000);
@@ -1734,16 +1760,18 @@ public class BottomSheetMediatorUnitTest {
 
     private static class TestSheetContainerDelegate
             implements BottomSheetMediator.SheetContainerDelegate {
+        int mTopMargin = -1;
         int mBottomMargin = -1;
-        int mBottomMarginCallCount;
+        int mMarginCallCount;
         boolean mClipToPadding = true;
         boolean mAncestorsUnclipped;
         float mTranslationY;
 
         @Override
-        public void setContainerBottomMargin(int bottomMargin) {
+        public void setContainerMargins(int topMargin, int bottomMargin) {
+            mTopMargin = topMargin;
             mBottomMargin = bottomMargin;
-            mBottomMarginCallCount++;
+            mMarginCallCount++;
         }
 
         @Override
