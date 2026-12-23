@@ -76,6 +76,11 @@ export class ModuleHeaderElement extends ModuleHeaderElementBase {
       menuItems: {type: Array},
       hideCustomize: {type: Boolean},
       resizeState_: {type: Object, state: true},
+      hasTitleActions_: {
+        type: Boolean,
+        reflect: true,
+        attribute: 'has-title-actions',
+      },
     };
   }
 
@@ -84,6 +89,7 @@ export class ModuleHeaderElement extends ModuleHeaderElementBase {
   accessor moreActionsText: string = '';
   accessor hideCustomize: boolean = false;
   protected accessor resizeState_: WidgetResizeMenuState|null = null;
+  protected accessor hasTitleActions_: boolean = false;
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
 
@@ -174,6 +180,22 @@ export class ModuleHeaderElement extends ModuleHeaderElementBase {
     e.stopPropagation();
     const target = e.key === 'Home' ? items[0]! : items[items.length - 1]!;
     target.focus();
+  }
+
+  // Updated imperatively on open-changed to avoid an unnecessary Lit re-render
+  // of the header whenever the menu opens or closes.
+  protected onActionMenuOpenChanged_(e: CustomEvent<{value: boolean}>) {
+    // Ignore the initial open-changed fired synchronously while stamping
+    // <cr-action-menu> before this.$ is ready (#menuButton starts collapsed).
+    if (!this.hasUpdated) {
+      return;
+    }
+    this.$.menuButton.setAttribute('aria-expanded', String(e.detail.value));
+  }
+
+  protected onTitleActionsSlotchange_(e: Event) {
+    const slot = e.target as HTMLSlotElement;
+    this.hasTitleActions_ = slot.assignedElements({flatten: true}).length > 0;
   }
 
   protected async onMenuButtonClick_(e: Event) {

@@ -86,6 +86,20 @@
   margin-inline: 0 -6px;
 }
 
+/* Hidden at rest until the card is hovered, focused via keyboard, or opened;
+ * see --ntp-widget-chrome-opacity in module_wrapper.css. Headers with
+ * slotted title actions keep it visible to avoid an empty trailing gap. */
+:host-context([widget-platform-enabled]) #menuButton {
+  opacity: var(--ntp-widget-chrome-opacity, 1);
+  transition: opacity 140ms ease;
+}
+
+:host-context([widget-platform-enabled]) #menuButton:focus-visible,
+:host-context([widget-platform-enabled]) #menuButton[aria-expanded='true'],
+:host([widget-platform-enabled][has-title-actions]) #menuButton {
+  opacity: 1;
+}
+
 #actionMenu {
   --cr-menu-shadow: var(--ntp-menu-shadow);
 }
@@ -253,12 +267,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :host-context([widget-platform-enabled]) #menuButton,
   .size-option {
     transition: none;
   }
 }
 
 @container style(--cr-animations-disabled: 1) {
+  :host-context([widget-platform-enabled]) #menuButton,
   .size-option {
     transition: none;
   }

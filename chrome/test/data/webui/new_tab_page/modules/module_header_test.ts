@@ -68,6 +68,41 @@ suite('ModuleHeaderV2', () => {
     assertTrue(moduleHeader.$.actionMenu.open);
   });
 
+  test('menu button exposes popup and expanded state', async () => {
+    const menuButton = moduleHeader.$.menuButton;
+    assertEquals('menu', menuButton.getAttribute('aria-haspopup'));
+    assertEquals('false', menuButton.getAttribute('aria-expanded'));
+
+    menuButton.click();
+    await microtasksFinished();
+    assertTrue(moduleHeader.$.actionMenu.open);
+    assertEquals('true', menuButton.getAttribute('aria-expanded'));
+
+    moduleHeader.$.actionMenu.close();
+    await microtasksFinished();
+    assertEquals('false', menuButton.getAttribute('aria-expanded'));
+
+    menuButton.click();
+    await microtasksFinished();
+    assertEquals('true', menuButton.getAttribute('aria-expanded'));
+
+    moduleHeader.$.actionMenu.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    await microtasksFinished();
+    assertFalse(moduleHeader.$.actionMenu.open);
+    assertEquals('false', menuButton.getAttribute('aria-expanded'));
+  });
+
+  test(
+      'menu button ignores widget chrome opacity when widget platform is ' +
+          'disabled',
+      async () => {
+        moduleHeader.style.setProperty('--ntp-widget-chrome-opacity', '0');
+        await microtasksFinished();
+
+        assertEquals('1', getComputedStyle(moduleHeader.$.menuButton).opacity);
+      });
+
   test('menu items are displayed', async () => {
     // Act.
     moduleHeader.menuItems = [
@@ -400,6 +435,50 @@ suite('ModuleHeaderV2', () => {
           assertTrue(disableEvent.composed);
           assertFalse(moduleHeader.$.actionMenu.open);
           assertEquals(0, hostClicks);
+        });
+
+    test('menu button follows widget chrome opacity unless open', async () => {
+      const menuButton = moduleHeader.$.menuButton;
+      menuButton.style.transition = 'none';
+      assertEquals('1', getComputedStyle(menuButton).opacity);
+
+      moduleHeader.style.setProperty('--ntp-widget-chrome-opacity', '0');
+      assertEquals('0', getComputedStyle(menuButton).opacity);
+
+      menuButton.click();
+      await microtasksFinished();
+      assertTrue(moduleHeader.$.actionMenu.open);
+      assertEquals('true', menuButton.getAttribute('aria-expanded'));
+      assertEquals('1', getComputedStyle(menuButton).opacity);
+
+      moduleHeader.$.actionMenu.close();
+      await microtasksFinished();
+      assertEquals('false', menuButton.getAttribute('aria-expanded'));
+      // close() restores focus to the menu button; blur it to check the
+      // resting state.
+      menuButton.blur();
+      assertEquals('0', getComputedStyle(menuButton).opacity);
+    });
+
+    test(
+        'menu button stays visible when title actions are slotted',
+        async () => {
+          const menuButton = moduleHeader.$.menuButton;
+          menuButton.style.transition = 'none';
+          moduleHeader.style.setProperty('--ntp-widget-chrome-opacity', '0');
+          assertEquals('0', getComputedStyle(menuButton).opacity);
+
+          const action = document.createElement('button');
+          action.setAttribute('slot', 'title-actions');
+          moduleHeader.appendChild(action);
+          await microtasksFinished();
+          assertTrue(moduleHeader.hasAttribute('has-title-actions'));
+          assertEquals('1', getComputedStyle(menuButton).opacity);
+
+          action.remove();
+          await microtasksFinished();
+          assertFalse(moduleHeader.hasAttribute('has-title-actions'));
+          assertEquals('0', getComputedStyle(menuButton).opacity);
         });
 
     test('styles remove action with error color token', async () => {

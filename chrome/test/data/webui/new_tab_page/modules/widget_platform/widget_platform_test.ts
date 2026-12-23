@@ -2522,6 +2522,66 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
   });
 
   test(
+      'controls header menu button visibility via card chrome opacity',
+      async () => {
+        const prevWidgetPlatformEnabled =
+            loadTimeData.valueExists('widgetPlatformEnabled') ?
+            loadTimeData.getBoolean('widgetPlatformEnabled') :
+            false;
+        loadTimeData.overrideValues({widgetPlatformEnabled: true});
+        try {
+          const grid = await createGrid(['a', 'b'], 1280);
+          const cardA = getCard(grid, 'a');
+          assertTrue(cardA.hasAttribute('widget-platform-enabled'));
+          const header = document.createElement('ntp-module-header');
+          header.headerText = 'Calendar';
+          cardA.module!.element.append(header);
+          await microtasksFinished();
+
+          const getChromeOpacity = () => {
+            return getComputedStyle(cardA)
+                .getPropertyValue('--ntp-widget-chrome-opacity')
+                .trim();
+          };
+          // Touch devices keep card chrome visible at rest.
+          const restOpacity =
+              window.matchMedia('(hover: none)').matches ? '1' : '0';
+          const menuButton = header.$.menuButton;
+          menuButton.style.transition = 'none';
+          assertEquals(restOpacity, getChromeOpacity());
+          assertEquals(restOpacity, getComputedStyle(menuButton).opacity);
+
+          // Opening the menu reveals the button even when card chrome is
+          // hidden; closing it returns the button to its resting opacity.
+          menuButton.click();
+          await microtasksFinished();
+          assertEquals('true', menuButton.getAttribute('aria-expanded'));
+          assertEquals('1', getComputedStyle(menuButton).opacity);
+
+          header.$.actionMenu.close();
+          await microtasksFinished();
+          menuButton.blur();
+          assertEquals('false', menuButton.getAttribute('aria-expanded'));
+          assertEquals(restOpacity, getComputedStyle(menuButton).opacity);
+
+          for (const attribute of ['resizing', 'drag-floating']) {
+            cardA.setAttribute(attribute, '');
+            assertEquals(
+                '0', getChromeOpacity(),
+                `Expected hidden card chrome while ${attribute}`);
+            assertEquals(
+                '0', getComputedStyle(menuButton).opacity,
+                `Expected hidden menu button while ${attribute}`);
+            cardA.removeAttribute(attribute);
+            assertEquals(restOpacity, getChromeOpacity());
+          }
+        } finally {
+          loadTimeData.overrideValues(
+              {widgetPlatformEnabled: prevWidgetPlatformEnabled});
+        }
+      });
+
+  test(
       'does not prevent native dragstart on links or module content',
       async () => {
         const prevWidgetPlatformEnabled =

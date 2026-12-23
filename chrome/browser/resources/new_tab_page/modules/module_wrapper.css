@@ -19,6 +19,7 @@
 
 :host([widget-platform-enabled]) {
   --ntp-focus-shadow: inset 0 0 0 2px var(--color-new-tab-page-focus-ring);
+  --ntp-widget-chrome-opacity: 0;
   --resize-active-cursor: nwse-resize;
   grid-column: span var(--widget-col-span, 1);
   grid-row: span var(--widget-row-span, 1);
@@ -29,6 +30,19 @@
 
 :host-context([dir='rtl']):host([widget-platform-enabled]) {
   --resize-active-cursor: nesw-resize;
+}
+
+/* Reveals card chrome (the module header menu button and resize handle) on
+ * card hover. Focus visibility is handled directly on each control via
+ * :focus-visible so closing the menu after a mouse click does not leave chrome
+ * stuck visible. */
+:host([widget-platform-enabled]:hover) {
+  --ntp-widget-chrome-opacity: 1;
+}
+
+:host([widget-platform-enabled][resizing]),
+:host([widget-platform-enabled][drag-floating]) {
+  --ntp-widget-chrome-opacity: 0;
 }
 
 :host([widget-platform-enabled][resizing]) {
@@ -162,8 +176,8 @@
   width: 6px;
 }
 
-:host([widget-platform-enabled]:hover) #resizeHandle {
-  opacity: 0.55;
+:host([widget-platform-enabled]) #resizeHandle {
+  opacity: calc(0.55 * var(--ntp-widget-chrome-opacity, 0));
 }
 
 :host([widget-platform-enabled][resizing]) #resizeHandle,
@@ -226,6 +240,13 @@
  * default, text, and interactive cursors while idle. */
 :host([widget-platform-enabled]) #slot {
   cursor: var(--ntp-widget-content-cursor, inherit);
+}
+
+/* Touch devices cannot hover, so keep card chrome visible at rest. */
+@media (hover: none) {
+  :host([widget-platform-enabled]) {
+    --ntp-widget-chrome-opacity: 1;
+  }
 }
 
 @media (forced-colors: active) {
