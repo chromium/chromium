@@ -67,8 +67,8 @@ class UnscopedExtensionProviderDelegateImpl
   // Returns true if an extension is enabled.
   bool IsEnabledExtension(const std::string& extension_id);
 
-  // Clears the current list of cached matches and suggestion group information.
-  void ClearSuggestions();
+  // Clears the current suggestion group information.
+  void ClearSuggestionGroups();
 
   void OnActionExecuted(const std::string& extension_id,
                         const std::string& action_name,
@@ -82,10 +82,6 @@ class UnscopedExtensionProviderDelegateImpl
   // The first relevance score to assign to the suggestions for the current
   // request for suggestions.
   int first_suggestion_relevance_ = 0;
-
-  // Current list of matches received from the extensions. Used to update the
-  // list of matches in the provider.
-  std::vector<AutocompleteMatch> extension_suggest_matches_;
 
   // Next group available to be given to a set of extension suggestions.
   // Possible groups are defined in `kReservedGroupIdMap`.

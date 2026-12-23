@@ -311,6 +311,14 @@ TEST_F(UnscopedExtensionProviderDelegateImplTest,
   EXPECT_TRUE(provider_->done());
   EXPECT_EQ(2, provider_update_count_);
 
+  ASSERT_EQ(2u, provider_->matches()->size());
+  EXPECT_EQ(u"one", provider_->matches()->at(0).fill_into_edit);
+  EXPECT_EQ(omnibox::GROUP_UNSCOPED_EXTENSION_1,
+            provider_->matches()->at(0).suggestion_group_id);
+  EXPECT_EQ(u"two", provider_->matches()->at(1).fill_into_edit);
+  EXPECT_EQ(omnibox::GROUP_UNSCOPED_EXTENSION_2,
+            provider_->matches()->at(1).suggestion_group_id);
+
   const omnibox::GroupConfigMap& groups = provider_->suggestion_groups_map();
   ASSERT_TRUE(groups.contains(omnibox::GROUP_UNSCOPED_EXTENSION_1));
   ASSERT_TRUE(groups.contains(omnibox::GROUP_UNSCOPED_EXTENSION_2));
@@ -327,8 +335,12 @@ TEST_F(UnscopedExtensionProviderDelegateImplTest,
 TEST_F(UnscopedExtensionProviderDelegateImplTest,
        CapsSuggestionsAtMaxPerExtension) {
   EnableExtension(kExtensionId);
+  EnableExtension(kSecondExtensionId, "Second Extension");
+  RegisterExtensionTemplateUrl(
+      kSecondExtensionId, "Second Extension", "ext2",
+      "https://second.example.com/search?q={searchTerms}");
   delegate_->Start(MakeInput(u"query"), /*minimal_changes=*/false,
-                   {kExtensionId});
+                   {kExtensionId, kSecondExtensionId});
   std::vector<ExtensionSuggestion> suggestions;
   for (int i = 0; i < 6; ++i) {
     suggestions.push_back(MakeSuggestion("item " + base::NumberToString(i),
@@ -340,6 +352,17 @@ TEST_F(UnscopedExtensionProviderDelegateImplTest,
   ASSERT_EQ(4u, provider_->matches()->size());
   EXPECT_EQ(u"item 0", provider_->matches()->at(0).fill_into_edit);
   EXPECT_EQ(u"item 3", provider_->matches()->at(3).fill_into_edit);
+
+  // A second extension's suggestions are still appended after the first hits
+  // the per-extension cap.
+  std::vector<ExtensionSuggestion> second;
+  second.push_back(MakeSuggestion("second ext", "second desc"));
+  delegate_->OnOmniboxSuggestionsReady(second, /*request_id=*/0,
+                                       kSecondExtensionId);
+
+  ASSERT_EQ(5u, provider_->matches()->size());
+  EXPECT_EQ(u"second ext", provider_->matches()->at(4).fill_into_edit);
+  EXPECT_EQ(kExpectedTypedRelevance - 4, provider_->matches()->at(4).relevance);
 }
 
 TEST_F(UnscopedExtensionProviderDelegateImplTest,

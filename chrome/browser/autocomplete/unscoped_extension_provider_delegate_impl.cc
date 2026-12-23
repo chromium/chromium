@@ -4,6 +4,7 @@
 
 #include "chrome/browser/autocomplete/unscoped_extension_provider_delegate_impl.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -68,7 +69,6 @@ void UnscopedExtensionProviderDelegateImpl::Start(
     const AutocompleteInput& input,
     bool minimal_changes,
     std::set<std::string> unscoped_mode_extension_ids) {
-  CHECK(extension_suggest_matches_.empty());
   CHECK(extension_id_to_group_id_map_.empty());
   first_suggestion_relevance_ =
       input.IsZeroSuggest() ? omnibox::kUnscopedExtensionZeroSuggestRelevance
@@ -89,7 +89,7 @@ void UnscopedExtensionProviderDelegateImpl::Start(
 void UnscopedExtensionProviderDelegateImpl::Stop(bool clear_cached_results) {
   current_request_id_++;
   if (clear_cached_results) {
-    ClearSuggestions();
+    ClearSuggestionGroups();
   }
   provider_->set_done(true);
 }
@@ -144,20 +144,16 @@ void UnscopedExtensionProviderDelegateImpl::OnOmniboxSuggestionsReady(
   group.set_header_text(base::UTF16ToUTF8(template_url->keyword()));
   provider_->AddToSuggestionGroupsMap(current_group_id, std::move(group));
 
-  for (const auto& suggestion : suggestions) {
-    CHECK_GE(first_suggestion_relevance_, 0);
-    extension_suggest_matches_.push_back(CreateAutocompleteMatch(
-        suggestion, first_suggestion_relevance_--, extension_id));
-  }
-
   ACMatches* matches = provider_->matches();
-  // If the number of suggestions already sent from the extension is greater
-  // than the allowed limit, only show the first `kMaxSuggestionsPerExtension`
-  // suggestions .
-  matches->insert(matches->end(), extension_suggest_matches_.begin(),
-                  extension_suggest_matches_.begin() +
-                      std::min(extension_suggest_matches_.size(),
-                               kMaxSuggestionsPerExtension));
+  // Only show the first `kMaxSuggestionsPerExtension` suggestions per
+  // extension.
+  const size_t num_matches =
+      std::min(suggestions.size(), kMaxSuggestionsPerExtension);
+  for (size_t i = 0; i < num_matches; ++i) {
+    CHECK_GE(first_suggestion_relevance_, 0);
+    matches->push_back(CreateAutocompleteMatch(
+        suggestions[i], first_suggestion_relevance_--, extension_id));
+  }
   // The only case where done can be be true is when all extensions have
   // returned suggestions.
   if (next_available_group_index_ == kReservedGroupIdMap.size() ||
@@ -166,7 +162,8 @@ void UnscopedExtensionProviderDelegateImpl::OnOmniboxSuggestionsReady(
               .size() == 1) {
     provider_->set_done(true);
   }
-  provider_->NotifyListeners(!extension_suggest_matches_.empty());
+  // `suggestions` is guaranteed non-empty by the early return above.
+  provider_->NotifyListeners(/*updated_matches=*/true);
 }
 
 void UnscopedExtensionProviderDelegateImpl::OnOmniboxInputEntered() {
@@ -192,7 +189,6 @@ UnscopedExtensionProviderDelegateImpl::CreateAutocompleteMatch(
   match.fill_into_edit = trimmed_suggestion_content;
   match.contents = AutocompleteInput::SanitizeString(
       base::UTF8ToUTF16(suggestion.description));
-  match.contents_class.emplace_back(0, ACMatchClassification::DIM);
   match.transition = ui::PAGE_TRANSITION_GENERATED;
 
   TemplateURLService* turl_service = provider_->GetTemplateURLService();
@@ -241,8 +237,7 @@ UnscopedExtensionProviderDelegateImpl::CreateAutocompleteMatch(
   return match;
 }
 
-void UnscopedExtensionProviderDelegateImpl::ClearSuggestions() {
-  extension_suggest_matches_.clear();
+void UnscopedExtensionProviderDelegateImpl::ClearSuggestionGroups() {
   extension_id_to_group_id_map_.clear();
   next_available_group_index_ = 0;
   next_available_section_index_ = 0;
