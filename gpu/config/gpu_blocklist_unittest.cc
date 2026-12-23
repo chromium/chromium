@@ -4,6 +4,9 @@
 
 #include "gpu/config/gpu_blocklist.h"
 
+#include <cstdint>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include "build/build_config.h"
@@ -234,6 +237,113 @@ TEST_F(GpuBlocklistTest, NeedsMoreInfoOnMac) {
   EXPECT_FALSE(needs_more_info());
 }
 #endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_ANDROID)
+// Entry 191 relies on nested ANGLE/Vulkan GL_RENDERER string unwrapping to
+// distinguish PowerVR GLES from Chrome ANGLE/Vulkan and Android's system
+// ANGLE/Vulkan driver; test the exact matching and exception behavior here.
+TEST_F(GpuBlocklistTest, DisableWebGLOnImaginationGLES) {
+  auto list = GpuBlocklist::Create();
+  auto is_webgl_blocked = [&](const GPUInfo& info,
+                              const std::vector<uint32_t>& ignored = {}) {
+    std::set<int> features =
+        list->MakeDecision(GpuControlList::kOsAndroid, "16.0", info, ignored);
+    return std::pair<bool, bool>{
+        features.contains(GPU_FEATURE_TYPE_ACCELERATED_WEBGL),
+        features.contains(GPU_FEATURE_TYPE_ACCELERATED_WEBGL2)};
+  };
+
+  // Chrome ANGLE-on-GLES over Imagination's PowerVR GLES driver (e.g. Pixel
+  // 10).
+  {
+    GPUInfo info;
+    info.in_process_gpu = false;
+    info.gl_vendor = "Google Inc. (Imagination Technologies)";
+    info.gl_renderer =
+        "ANGLE (Imagination Technologies, PowerVR D-Series DXT-48-1536, "
+        "OpenGL ES 3.2 build 25.3@6908880)";
+    info.gl_version = "OpenGL ES 3.0.0 (ANGLE 2.1.0)";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(true, true));
+
+    // Ignoring entry 191 re-enables WebGL while keeping other entries (e.g.
+    // entry 189 disabling Skia Graphite on PowerVR) active.
+    EXPECT_EQ(is_webgl_blocked(info, {191}), std::pair(false, false));
+    std::set<int> features_with_ignore =
+        list->MakeDecision(GpuControlList::kOsAndroid, "16.0", info, {191});
+    EXPECT_TRUE(features_with_ignore.contains(GPU_FEATURE_TYPE_SKIA_GRAPHITE));
+  }
+
+  // Native Imagination GLES driver without ANGLE wrapper.
+  {
+    GPUInfo info;
+    info.in_process_gpu = false;
+    info.gl_vendor = "Imagination Technologies";
+    info.gl_renderer = "PowerVR D-Series DXT-48-1536";
+    info.gl_version = "OpenGL ES 3.2 build 25.3@6908880";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(true, true));
+  }
+
+  // When gl_renderer is empty, the ANGLE Vulkan exception must not match
+  // prematurely; WebGL stays blocked and needs_more_info() is signaled.
+  {
+    GPUInfo info;
+    info.in_process_gpu = false;
+    info.gl_vendor = "Imagination Technologies";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(true, true));
+    EXPECT_TRUE(list->needs_more_info());
+  }
+
+  // Chrome directly using ANGLE's Vulkan backend on Imagination GPU.
+  {
+    GPUInfo info;
+    info.in_process_gpu = false;
+    info.gl_vendor = "Google Inc. (Imagination Technologies)";
+    info.gl_renderer =
+        "ANGLE (Imagination Technologies, Vulkan 1.4.317 (PowerVR D-Series "
+        "DXT-48-1536 (0x71061212)), PowerVR D-Series Vulkan Driver-1.662.3024)";
+    info.gl_version = "OpenGL ES 3.0.0 (ANGLE 2.1.0)";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(false, false));
+
+    // Still allowed via ANGLE Vulkan exception even if gl_vendor is unwrapped.
+    info.gl_vendor = "Imagination Technologies";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(false, false));
+  }
+
+  // System GLES driver is ANGLE's Vulkan backend (e.g. Pixel 11), wrapped by
+  // Chrome's ANGLE-on-GLES backend.
+  {
+    GPUInfo info;
+    info.in_process_gpu = false;
+    info.gl_vendor = "Google Inc. (Google Inc. (Imagination Technologies))";
+    info.gl_renderer =
+        "ANGLE (Google Inc. (Imagination Technologies), "
+        "ANGLE (Imagination Technologies Vulkan 1.4.317 (PowerVR C-Series "
+        "CXTP-48-1536 MC1 (0x70061042)) PowerVR C-Series Vulkan "
+        "Driver-1.662.3024), OpenGL ES 3.2.0 (ANGLE 2.1.0))";
+    info.gl_version = "OpenGL ES 3.0.0 (ANGLE 2.1.0)";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(false, false));
+
+    // Still allowed via nested ANGLE Vulkan renderer exception even if the
+    // system ANGLE vendor omits the "Google Inc." prefix.
+    info.gl_renderer =
+        "ANGLE (Imagination Technologies, "
+        "ANGLE (Imagination Technologies Vulkan 1.4.317 (PowerVR C-Series "
+        "CXTP-48-1536 MC1 (0x70061042)) PowerVR C-Series Vulkan "
+        "Driver-1.662.3024), OpenGL ES 3.2.0 (ANGLE 2.1.0))";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(false, false));
+  }
+
+  // Non-Imagination Android GPU (e.g. Pixel 9 Mali) is unaffected.
+  {
+    GPUInfo info;
+    info.in_process_gpu = false;
+    info.gl_vendor = "Google Inc. (ARM)";
+    info.gl_renderer = "ANGLE (ARM, Mali-G715, OpenGL ES 3.2 v1.r51p0)";
+    info.gl_version = "OpenGL ES 3.0.0 (ANGLE 2.1.0)";
+    EXPECT_EQ(is_webgl_blocked(info), std::pair(false, false));
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // Test for invariant "Assume the newly last added entry has the largest ID".
 // See GpuControlList::GpuControlList.

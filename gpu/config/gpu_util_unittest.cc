@@ -444,6 +444,19 @@ TEST(GpuUtilTest, BlockWebGLOnGpuBlocklistOnlyDisablesMatchingGpus) {
   }
 }
 
+TEST(GpuUtilTest, IgnoredGpuBlocklistEntriesDoNotAffectDriverBugList) {
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  // See gpu/config/gpu_driver_bug_list.json, test_group 1, entry 215.
+  command_line.AppendSwitchASCII(switches::kGpuDriverBugListTestGroup, "1");
+  GpuPreferences gpu_preferences;
+  gpu_preferences.ignored_gpu_blocklist_entries = {215};
+  GPUInfo gpu_info;
+  GpuFeatureInfo gpu_feature_info =
+      ComputeGpuFeatureInfo(gpu_info, gpu_preferences, &command_line, nullptr);
+  EXPECT_TRUE(gpu_feature_info.IsWorkaroundEnabled(
+      USE_GPU_DRIVER_WORKAROUND_FOR_TESTING));
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST(GpuUtilTest, InitializeGLThreadSafeDisablesVulkanWithoutWebViewSwitch) {
   base::ScopedClosureRunner reset_angle_vulkan(base::BindOnce(
@@ -482,6 +495,44 @@ TEST(GpuUtilTest, InitializeGLThreadSafeDisablesVulkanWithoutWebViewSwitch) {
     EXPECT_NE(nullptr, InitializeGLThreadSafe(&command_line, GpuPreferences(),
                                               &gpu_info, &gpu_feature_info));
     EXPECT_FALSE(gl::IsANGLEVulkanDisabled());
+  }
+}
+
+// Verifies ComputeGpuFeatureInfo() wires gpu_preferences'
+// ignored_gpu_blocklist_entries through to GetWebGL{,2}FeatureStatus() for
+// entry 191 (complementing GpuBlocklistTest.DisableWebGLOnImaginationGLES,
+// which exercises GpuBlocklist::MakeDecision() directly).
+TEST(GpuUtilTest, IgnorePowerVRWebGLBlocklistEntry) {
+  GPUInfo gpu_info;
+  gpu_info.in_process_gpu = false;
+  gpu_info.gl_vendor = "Google Inc. (Imagination Technologies)";
+  gpu_info.gl_renderer =
+      "ANGLE (Imagination Technologies, PowerVR D-Series DXT-48-1536, "
+      "OpenGL ES 3.2 build 25.3@6908880)";
+  gpu_info.gl_version = "OpenGL ES 3.0.0 (ANGLE 2.1.0)";
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+
+  {
+    GpuFeatureInfo gpu_feature_info = ComputeGpuFeatureInfo(
+        gpu_info, GpuPreferences(), &command_line, nullptr);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusBlocklisted);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+        kGpuFeatureStatusBlocklisted);
+  }
+  {
+    GpuPreferences gpu_preferences;
+    gpu_preferences.ignored_gpu_blocklist_entries = {191};
+    GpuFeatureInfo gpu_feature_info = ComputeGpuFeatureInfo(
+        gpu_info, gpu_preferences, &command_line, nullptr);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusEnabled);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+        kGpuFeatureStatusEnabled);
   }
 }
 #endif  // BUILDFLAG(IS_ANDROID)

@@ -751,8 +751,7 @@ GpuFeatureInfo ComputeGpuFeatureInfo(const GPUInfo& gpu_info,
       target_test_group = ::features::kGPUDriverBugListTestGroupId.Get();
     }
     enabled_driver_bug_workarounds = list->MakeDecision(
-        GpuControlList::kOsAny, std::string(), gpu_info, target_test_group,
-        gpu_preferences.ignored_gpu_blocklist_entries);
+        GpuControlList::kOsAny, std::string(), gpu_info, target_test_group, {});
 #if BUILDFLAG(IS_ANDROID)
     // On Android Desktop, site isolation is active. enable
     // enable_webgl_timer_query_extensions.

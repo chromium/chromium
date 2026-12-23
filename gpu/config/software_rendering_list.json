@@ -1547,6 +1547,24 @@
       "features": [
         "accelerated_gl"
       ]
+    },
+    {
+      "id": 191,
+      "cr_bugs": [595285892],
+      "description": "Disable WebGL on Imagination's PowerVR OpenGL ES driver",
+      "os": {
+        "type": "android"
+      },
+      "gl_vendor": "Imagination.*",
+      "exceptions": [
+        {
+          "gl_renderer": "ANGLE \\(.*Vulkan.*\\)"
+        }
+      ],
+      "features": [
+        "accelerated_webgl",
+        "accelerated_webgl2"
+      ]
     }
   ]
 }

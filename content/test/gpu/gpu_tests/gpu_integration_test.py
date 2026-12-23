@@ -74,6 +74,7 @@ _ARGS_TO_CONSOLIDATE = frozenset(
     '--disable-features',
     '--enable-dawn-features',
     '--disable-dawn-features',
+    '--ignore-gpu-blocklist',
   ]
 )
 
@@ -430,6 +431,12 @@ class GpuIntegrationTest(
       # TODO(crbug.com/550607402): Remove this once the investigation ends.
       '--disable-dump-without-crashing-on-angle-portability-messages',
     ]
+    if cls._IsAndroidTarget():
+      # Re-enable WebGL on Imagination's PowerVR GLES driver for Android GPU
+      # test bots (e.g. Pixel 10). Only added on Android so desktop (especially
+      # Windows Debug, where --ignore-gpu-blocklist implies --disable-breakpad)
+      # is unaffected. See crbug.com/595285892.
+      default_args.append(cba.IGNORE_POWERVR_WEBGL_BLOCKLIST)
     if cls._SuiteSupportsParallelTests():
       # When running tests in parallel, windows can be treated as occluded if a
       # newly opened window fully covers a previous one, which can cause issues
@@ -450,6 +457,19 @@ class GpuIntegrationTest(
       default_args.append('--disable-metal-shader-cache')
 
     return default_args + additional_args
+
+  @classmethod
+  def _IsAndroidTarget(cls) -> bool:
+    platform = getattr(cls, 'platform', None)
+    if platform is not None:
+      return platform.GetOSName() == 'android'
+    finder_options = (
+      getattr(cls, '_finder_options', None) or cls._original_finder_options
+    )
+    if not finder_options:
+      return False
+    browser_type = getattr(finder_options, 'browser_type', None)
+    return isinstance(browser_type, str) and browser_type.startswith('android-')
 
   @classmethod
   def CustomizeBrowserArgs(
@@ -550,6 +570,20 @@ class GpuIntegrationTest(
 
     # Append the new arguments.
     browser_options.AppendExtraBrowserArgs(browser_args)
+
+    # Bare --ignore-gpu-blocklist (or --ignore-gpu-blocklist= with an empty
+    # value) ignores the entire blocklist and takes precedence over any
+    # targeted --ignore-gpu-blocklist=<ids> flag. Handle this before
+    # consolidation so an empty-value flag is not dropped during consolidation.
+    if (
+      '--ignore-gpu-blocklist' in browser_options.extra_browser_args
+      or '--ignore-gpu-blocklist=' in browser_options.extra_browser_args
+    ):
+      for arg in list(browser_options.extra_browser_args):
+        if arg.startswith('--ignore-gpu-blocklist='):
+          browser_options.RemoveExtraBrowserArg(arg)
+      browser_options.AppendExtraBrowserArgs(['--ignore-gpu-blocklist'])
+
     # Consolidate the args that need to be passed in once with comma-separated
     # values as opposed to being passed in multiple times.
     for arg in _ARGS_TO_CONSOLIDATE:

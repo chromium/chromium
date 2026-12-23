@@ -1080,6 +1080,97 @@ class PreemptArgsUnittest(unittest.TestCase):
       self.assertEqual(options.extra_browser_args, set(['--another-arg']))
 
 
+class IgnoreGpuBlocklistArgsUnittest(unittest.TestCase):
+  def _SetUpTestClass(
+    self,
+    initial_args: list[str] | None = None,
+    browser_type: str | None = 'android-chromium',
+    platform: Any = None,
+  ) -> Type[gpu_integration_test.GpuIntegrationTest]:
+    for attr in (
+      '_finder_options',
+      '_original_finder_options',
+      'platform',
+      '_last_launched_browser_info',
+    ):
+      had_own_attr = attr in GpuTestClass.__dict__
+      orig_val = GpuTestClass.__dict__.get(attr)
+
+      def _Restore(
+        name: str = attr, had: bool = had_own_attr, val: Any = orig_val
+      ) -> None:
+        if had:
+          setattr(GpuTestClass, name, val)
+        elif name in GpuTestClass.__dict__:
+          delattr(GpuTestClass, name)
+
+      self.addCleanup(_Restore)
+
+    options = fakes.CreateBrowserFinderOptions(browser_type=browser_type)
+    if initial_args:
+      options.browser_options.AppendExtraBrowserArgs(initial_args)
+    GpuTestClass._finder_options = options
+    GpuTestClass._original_finder_options = options
+    GpuTestClass.platform = platform
+    return GpuTestClass
+
+  def testOmittedOnNonAndroidPlatform(self):
+    for browser_type in (None, 'release', 'debug', 'cros-chrome'):
+      with self.subTest(browser_type=browser_type):
+        cls = self._SetUpTestClass(browser_type=browser_type, platform=None)
+        args = cls._GenerateAndSanitizeBrowserArgs([])
+        self.assertNotIn(cba.IGNORE_POWERVR_WEBGL_BLOCKLIST, args)
+
+    cls = self._SetUpTestClass(
+      browser_type='android-chromium',
+      platform=fakes.FakePlatform('linux', 'ubuntu'),
+    )
+    args = cls._GenerateAndSanitizeBrowserArgs([])
+    self.assertNotIn(cba.IGNORE_POWERVR_WEBGL_BLOCKLIST, args)
+
+  def testIncludedOnAndroidTarget(self):
+    # Before platform is initialized, determined from browser_type.
+    cls = self._SetUpTestClass(browser_type='android-chromium', platform=None)
+    args = cls._GenerateAndSanitizeBrowserArgs([])
+    self.assertIn(cba.IGNORE_POWERVR_WEBGL_BLOCKLIST, args)
+
+    # Once platform is initialized, determined from platform.GetOSName().
+    cls = self._SetUpTestClass(
+      browser_type=None,
+      platform=fakes.FakePlatform('android', 'android-16'),
+    )
+    args = cls._GenerateAndSanitizeBrowserArgs([])
+    self.assertIn(cba.IGNORE_POWERVR_WEBGL_BLOCKLIST, args)
+
+  def testBareIgnoreGpuBlocklistTakesPrecedence(self):
+    for flag in ('--ignore-gpu-blocklist', '--ignore-gpu-blocklist='):
+      with self.subTest(flag=flag):
+        cls = self._SetUpTestClass(
+          initial_args=[flag], browser_type='android-chromium', platform=None
+        )
+        cls.CustomizeBrowserArgs([])
+        extra_args = cls._finder_options.browser_options.extra_browser_args
+        self.assertIn('--ignore-gpu-blocklist', extra_args)
+        self.assertFalse(
+          any(arg.startswith('--ignore-gpu-blocklist=') for arg in extra_args)
+        )
+
+  def testTargetedIgnoreGpuBlocklistConsolidatesIds(self):
+    cls = self._SetUpTestClass(
+      initial_args=['--ignore-gpu-blocklist=42'],
+      browser_type='android-chromium',
+      platform=None,
+    )
+    cls.CustomizeBrowserArgs([])
+    extra_args = cls._finder_options.browser_options.extra_browser_args
+    matching = [
+      arg for arg in extra_args if arg.startswith('--ignore-gpu-blocklist=')
+    ]
+    self.assertEqual(len(matching), 1)
+    ids = set(matching[0].split('=', 1)[1].split(','))
+    self.assertEqual(ids, {'42', '191'})
+
+
 class GetGPUInfoErrorStringUnittest(unittest.TestCase):
   def testMinimalInformation(self):
     """Tests error string generation w/ the minimum possible information."""
