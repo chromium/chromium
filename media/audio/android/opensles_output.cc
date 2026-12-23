@@ -440,46 +440,35 @@ void OpenSLESOutputStream::CacheHardwareLatencyIfNeeded() {
 }
 
 void OpenSLESOutputStream::SetHardwareLatency(base::TimeDelta latency) {
-  hardware_latency_ = std::max(base::TimeDelta(), latency);
   hardware_latency_frames_ =
       base::saturated_cast<int>(AudioTimestampHelper::TimeToFrames(
-          hardware_latency_, samples_per_second_));
-}
-
-base::TimeDelta OpenSLESOutputStream::AdjustPositionForHardwareLatency(
-    base::TimeDelta position) const {
-  if (position <= hardware_latency_)
-    return base::Milliseconds(0);
-
-  return position - hardware_latency_;
+          std::max(base::TimeDelta(), latency), samples_per_second_));
 }
 
 int OpenSLESOutputStream::CalculateDelayFrames(base::TimeDelta position) const {
   // Given the position of the playback head, compute the approximate number of
-  // frames that have been queued to the buffer but not yet played out.
-  // Note that the value returned by GetFramesToTarget() is negative because
-  // more frames have been added to |delay_calculator_| than have been played
-  // out and thus the target timestamp is earlier than the current timestamp of
-  // |delay_calculator_|.
-  base::TimeDelta target_position = AdjustPositionForHardwareLatency(position);
-  // AudioTimestampHelper requires target >= base_timestamp. On some Android
-  // devices, GetPosition() may jitter or report non-monotonic values, or
-  // latency adjustment may clamp to zero below the base timestamp.
+  // frames that have been queued to the OpenSLES buffer queue but not yet
+  // played out. Note that GetFramesToTarget() is negative because more frames
+  // have been added to `delay_calculator_` than have been played out and thus
+  // the target timestamp is earlier than the current timestamp of
+  // `delay_calculator_`.
+  base::TimeDelta target_position = position;
+  // AudioTimestampHelper requires `target >= base_timestamp`. On some Android
+  // devices, GetPosition() may jitter or report non-monotonic values.
   if (delay_calculator_.base_timestamp().has_value() &&
       target_position < *delay_calculator_.base_timestamp()) {
     target_position = *delay_calculator_.base_timestamp();
   }
-  const int delay_frames =
-      -delay_calculator_.GetFramesToTarget(target_position);
 
-  // Clamp `delay_frames` to valid bounds `[0, max_delay_frames]` to guard
-  // against clock skew or underflow. Include `hardware_latency_frames_` in the
-  // upper bound so HAL output latency (from `kUseAudioLatencyFromHAL`) is not
-  // clamped away when it exceeds the OpenSLES buffer queue capacity.
+  // Clamp the OpenSLES buffer-queue estimate independently to
+  // `[0, max_buffer_frames]` to guard tightly against clock skew, then add
+  // `hardware_latency_frames_` so downstream HAL latency is reported
+  // immediately from Start() without loosening the queue clamp.
   const int max_buffer_frames = kMaxNumOfBuffersInQueue * audio_bus_->frames();
-  const int max_delay_frames =
-      base::ClampAdd(max_buffer_frames, hardware_latency_frames_);
-  return std::clamp(delay_frames, 0, max_delay_frames);
+  const int queued_frames = static_cast<int>(
+      std::clamp<int64_t>(-delay_calculator_.GetFramesToTarget(target_position),
+                          0, max_buffer_frames));
+  return base::ClampAdd(queued_frames, hardware_latency_frames_);
 }
 
 }  // namespace media

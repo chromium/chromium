@@ -156,17 +156,16 @@ TEST_F(OpenSLESOutputStreamTest,
   stream_->Start(&callback_);
   EXPECT_EQ(enqueued_buffers_, 1);
 
-  // While playback has not advanced past base_timestamp + hardware_latency_
-  // (140ms), AdjustPositionForHardwareLatency(position) < 100ms is clamped to
-  // base_timestamp (100ms) without crashing. At position = 100ms, the 1 buffer
-  // (480 frames = 10ms) queued during Start() remains unplayed.
-  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(100)), kFramesPerBuffer);
+  // Immediately after Start() (position == 100ms), 1 buffer (10ms) is queued in
+  // OpenSLES and 40ms of downstream HAL latency applies, so the full 50ms
+  // (2400 frames) is reported without a startup ramp.
+  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(100)),
+            kFramesPerBuffer + kHardwareLatencyFrames);
 
   // Advance 5 callbacks (50ms = 2400 frames filled, total queued = 60ms) while
   // GetPosition() advances by 50ms to 150ms (1 buffer of 10ms unconsumed in
-  // the OpenSLES queue). In steady state (position > 140ms), the reported
-  // delay must include both the 1 queued buffer (10ms) and the full 40ms of
-  // hardware_latency_ (total 50ms = 2400 frames).
+  // the OpenSLES queue). The reported delay continues to include both the 1
+  // queued buffer (10ms) and the full 40ms of hardware latency.
   EXPECT_CALL(callback_, OnMoreData(_, _, AudioGlitchInfo(), NotNull()))
       .Times(5)
       .WillRepeatedly(ZeroAudioBusAndReturnFrames);
@@ -178,15 +177,18 @@ TEST_F(OpenSLESOutputStreamTest,
             kFramesPerBuffer + kHardwareLatencyFrames);
 
   // Repeat when hardware latency exceeds initial position (position_in_ms_ =
-  // 20ms with 40ms latency). Positions <= 60ms clamp to base_timestamp (20ms),
-  // and steady-state positions (> 60ms) preserve the full 40ms hardware
-  // latency.
+  // 20ms with 40ms latency). Both immediately at Start() and in steady state,
+  // the full 40ms hardware latency is preserved.
   stream_->Stop();
   SetHardwareLatency(base::Milliseconds(40));
   position_in_ms_ = 20;
   stream_->Start(&callback_);
-  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(20)), kFramesPerBuffer);
-  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(35)), kFramesPerBuffer);
+  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(20)),
+            kFramesPerBuffer + kHardwareLatencyFrames);
+  // If GetPosition() advances to 35ms while only 10ms was written, the queue
+  // portion clamps to 0 while the 40ms downstream HAL latency still applies.
+  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(35)),
+            kHardwareLatencyFrames);
 
   EXPECT_CALL(callback_, OnMoreData(_, _, AudioGlitchInfo(), NotNull()))
       .Times(5)
@@ -198,8 +200,7 @@ TEST_F(OpenSLESOutputStreamTest,
   EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(70)),
             kFramesPerBuffer + kHardwareLatencyFrames);
 
-  // Negative hardware latency must be sanitized to zero so it neither shifts
-  // target positions forward nor shrinks max_delay_frames.
+  // Negative hardware latency must be sanitized to zero.
   stream_->Stop();
   SetHardwareLatency(base::Milliseconds(-50));
   position_in_ms_ = 0;
@@ -208,7 +209,7 @@ TEST_F(OpenSLESOutputStreamTest,
 }
 
 TEST_F(OpenSLESOutputStreamTest,
-       IncludesHardwareLatencyExceedingBufferQueueCapacity) {
+       IncludesHardwareLatencyImmediatelyAndClampsQueueIndependently) {
   // Simulate an Android TV device with a deep-buffer HAL (e.g. Dolby MS12)
   // reporting 350ms of hardware output latency (16,800 frames at 48kHz), which
   // is much larger than the 2-buffer OpenSLES queue capacity (960 frames =
@@ -219,42 +220,49 @@ TEST_F(OpenSLESOutputStreamTest,
   position_in_ms_ = 0;
   stream_->Start(&callback_);
 
-  // Enqueue 35 buffers (350ms) as each 10ms buffer is consumed into the HAL
-  // pipeline (total 36 buffers = 360ms written, GetPosition() = 350ms).
+  // Right after Start() at position 0ms, 1 buffer (10ms) is in the OpenSLES
+  // queue plus 350ms of HAL latency (total 360ms = 17,280 frames).
+  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(0)),
+            kFramesPerBuffer + kHalLatencyFrames);
+
+  // When the first 10ms buffer is consumed into the HAL (position = 10ms), the
+  // very first OnMoreData() callback must already observe the full 350ms HAL
+  // latency without under-reporting during the first 350ms of playback.
+  position_in_ms_ = 10;
+  base::TimeDelta first_reported_delay;
+  EXPECT_CALL(callback_, OnMoreData(_, _, AudioGlitchInfo(), NotNull()))
+      .WillOnce(DoAll(SaveArg<0>(&first_reported_delay),
+                      ZeroAudioBusAndReturnFrames));
+  TriggerBufferQueueCallback();
+  EXPECT_EQ(first_reported_delay, kHalLatency);
+  EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(10)),
+            kFramesPerBuffer + kHalLatencyFrames);
+
+  // Continue through 35 more callbacks (to position = 360ms) and verify steady
+  // state reports the same delay.
   EXPECT_CALL(callback_, OnMoreData(_, _, AudioGlitchInfo(), NotNull()))
       .Times(35)
       .WillRepeatedly(ZeroAudioBusAndReturnFrames);
-  for (int i = 1; i <= 35; ++i) {
+  for (int i = 2; i <= 36; ++i) {
     position_in_ms_ = i * 10;
     TriggerBufferQueueCallback();
   }
-
-  // When the 36th buffer is consumed from the OpenSLES queue (position =
-  // 360ms), 360ms has been written prior to OnMoreData and
-  // AdjustPositionForHardwareLatency(360ms) = 10ms, so 350ms (16,800 frames)
-  // remains in the HAL pipeline at OnMoreData, and 360ms (17,280 frames =
-  // kFramesPerBuffer + kHalLatencyFrames) once the callback enqueues the new
-  // buffer. Verify that CalculateDelayFrames does not clamp this down to 20ms
-  // (960 frames).
-  position_in_ms_ = 360;
-  base::TimeDelta reported_delay;
-  EXPECT_CALL(callback_, OnMoreData(_, _, AudioGlitchInfo(), NotNull()))
-      .WillOnce(
-          DoAll(SaveArg<0>(&reported_delay), ZeroAudioBusAndReturnFrames));
-  TriggerBufferQueueCallback();
-  EXPECT_EQ(reported_delay, kHalLatency);
   EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(360)),
             kFramesPerBuffer + kHalLatencyFrames);
 
-  // Enqueue two more buffers without GetPosition() advancing (total 3 buffers
-  // queued above position, exceeding kMaxNumOfBuffersInQueue = 2). The delay
-  // must clamp to kMaxNumOfBuffersInQueue * kFramesPerBuffer +
-  // kHalLatencyFrames (370ms = 17,760 frames).
+  // Enqueue 5 more buffers while GetPosition() stalls at 360ms (total 6
+  // unconsumed buffers = 2880 frames in delay_calculator_, well above
+  // kMaxNumOfBuffersInQueue = 2 buffers = 960 frames, though still smaller than
+  // kHalLatencyFrames). Because the queue portion is clamped independently to
+  // [0, 2 * kFramesPerBuffer] before adding kHalLatencyFrames, the bad queue
+  // estimate is clamped immediately at 2 buffers (960 + 16,800 = 17,760 frames)
+  // rather than drifting up by 6 buffers (2880 + 16,800 = 19,680 frames).
   EXPECT_CALL(callback_, OnMoreData(_, _, AudioGlitchInfo(), NotNull()))
-      .Times(2)
+      .Times(5)
       .WillRepeatedly(ZeroAudioBusAndReturnFrames);
-  TriggerBufferQueueCallback();
-  TriggerBufferQueueCallback();
+  for (int i = 0; i < 5; ++i) {
+    TriggerBufferQueueCallback();
+  }
   EXPECT_EQ(CalculateDelayFrames(base::Milliseconds(360)),
             OpenSLESOutputStream::kMaxNumOfBuffersInQueue * kFramesPerBuffer +
                 kHalLatencyFrames);
