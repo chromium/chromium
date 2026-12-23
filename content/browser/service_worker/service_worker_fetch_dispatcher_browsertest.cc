@@ -268,6 +268,11 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherBrowserTest, FetchEvent) {
   EXPECT_FALSE(version->HasNoWork());
   EXPECT_EQ(kNetworkCompleted, fetch_result);
 
+  // Shorten the worker idle delay so WaitForNoWork() finishes immediately
+  // after `dispatcher.reset()` instead of waiting 30s for the default idle
+  // timer (`kServiceWorkerDefaultIdleDelayInSeconds`).
+  version->endpoint()->SetIdleDelay(base::Seconds(0));
+
   // Destruction of FetchDispatcher must not prevent FinishRequest() from being
   // called.
   dispatcher.reset();
