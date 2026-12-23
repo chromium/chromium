@@ -57,11 +57,9 @@ void OnGetAllRequestsDone(
         j_callback_obj,
     std::vector<std::unique_ptr<SavePageRequest>> all_requests) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // CreateJavaSavePageRequests() returns an untyped jobjectArray.
   base::android::RunObjectCallbackAndroid(
       j_callback_obj, offline_pages::android::CreateJavaSavePageRequests(
-                          env, std::move(all_requests))
-                          .As<JArray<JSavePageRequest>>());
+                          env, std::move(all_requests)));
 }
 
 void OnGetAllPagesDone(
@@ -78,7 +76,7 @@ void OnGetVisualsDoneExtractThumbnail(
     const ScopedJavaGlobalRef<JCallback<JArray<int8_t>>>& j_callback_obj,
     std::unique_ptr<OfflinePageVisuals> visuals) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_bytes =
+  ScopedJavaLocalRef<JArray<int8_t>> j_bytes =
       base::android::ToJavaByteArray(env, visuals->thumbnail);
   base::android::RunObjectCallbackAndroid(j_callback_obj, j_bytes);
 }
@@ -172,7 +170,6 @@ class NetworkConnectionObserver
 }  // namespace
 
 static void JNI_OfflineTestUtil_GetRequestsInQueue(
-    JNIEnv* env,
     JavaRef<JCallback<JArray<JSavePageRequest>>> j_callback_obj) {
   ScopedJavaGlobalRef<JCallback<JArray<JSavePageRequest>>> j_callback_ref(
       j_callback_obj);
@@ -190,21 +187,19 @@ static void JNI_OfflineTestUtil_GetRequestsInQueue(
 }
 
 static void JNI_OfflineTestUtil_GetAllPages(
-    JNIEnv* env,
     JavaRef<JList<JOfflinePageItem>> j_result_obj,
     JavaRef<JCallback<JList<JOfflinePageItem>>> j_callback_obj) {
   DCHECK(j_result_obj);
   DCHECK(j_callback_obj);
 
-  ScopedJavaGlobalRef<JList<JOfflinePageItem>> j_result_ref(env, j_result_obj);
+  ScopedJavaGlobalRef<JList<JOfflinePageItem>> j_result_ref(j_result_obj);
   ScopedJavaGlobalRef<JCallback<JList<JOfflinePageItem>>> j_callback_ref(
-      env, j_callback_obj);
+      j_callback_obj);
   GetOfflinePageModel()->GetAllPages(base::BindOnce(
       &OnGetAllPagesDone, std::move(j_result_ref), std::move(j_callback_ref)));
 }
 
 static void JNI_OfflineTestUtil_GetRawThumbnail(
-    JNIEnv* env,
     int64_t j_offline_id,
     JavaRef<JCallback<JArray<int8_t>>> j_callback_obj) {
   DCHECK(j_offline_id);
@@ -216,8 +211,7 @@ static void JNI_OfflineTestUtil_GetRawThumbnail(
           ScopedJavaGlobalRef<JCallback<JArray<int8_t>>>(j_callback_obj)));
 }
 
-static JNI_EXPORT void JNI_OfflineTestUtil_StartRequestCoordinatorProcessing(
-    JNIEnv* env) {
+static JNI_EXPORT void JNI_OfflineTestUtil_StartRequestCoordinatorProcessing() {
   GetRequestCoordinator()->StartImmediateProcessing(base::DoNothing());
 }
 

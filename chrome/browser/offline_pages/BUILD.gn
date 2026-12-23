@@ -120,8 +120,8 @@ source_set("impl") {
       "android/request_coordinator_factory.cc",
     ]
 
+    public_deps += [ "//chrome/android:chrome_jni_headers" ]
     deps += [
-      "//chrome/android:chrome_jni_headers",
       "//chrome/browser:browser_process",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/android/locale",

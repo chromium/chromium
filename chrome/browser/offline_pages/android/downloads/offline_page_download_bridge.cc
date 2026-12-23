@@ -131,7 +131,7 @@ void DownloadUIAdapterDelegate::OpenItem(
     int64_t offline_id,
     const offline_items_collection::OpenParams& open_params) {
   JNIEnv* env = AttachCurrentThread();
-  Java_OfflinePageDownloadBridge_openItem(
+  OfflinePageDownloadBridgeJni::openItem(
       env, item.url.spec(), offline_id,
       static_cast<int>(open_params.launch_location), profile_,
       open_params.open_in_incognito,
@@ -355,7 +355,7 @@ void OfflinePageDownloadBridge::EnsureInitialized(ProfileKey* profile_key) {
 // static
 void OfflinePageDownloadBridge::ShowDownloadingToast() {
   JNIEnv* env = AttachCurrentThread();
-  Java_OfflinePageDownloadBridge_showDownloadingToast(env);
+  OfflinePageDownloadBridgeJni::showDownloadingToast(env);
 }
 
 }  // namespace android

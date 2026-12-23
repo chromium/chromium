@@ -9,6 +9,7 @@
 
 #include <memory>
 
+#include "chrome/android/chrome_jni_headers/BackgroundSchedulerBridge_shared_jni.h"
 #include "components/offline_pages/core/background/scheduler.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -30,7 +31,7 @@ class BackgroundSchedulerBridge : public Scheduler {
   const DeviceConditions& GetCurrentDeviceConditions() override;
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> CreateTriggerConditions(
+  jni_zero::ScopedJavaLocalRef<JTriggerConditions> CreateTriggerConditions(
       JNIEnv* env,
       bool require_power_connected,
       int minimum_battery_percentage,

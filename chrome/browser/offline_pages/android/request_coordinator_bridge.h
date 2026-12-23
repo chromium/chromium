@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "chrome/android/chrome_jni_headers/SavePageRequest_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace offline_pages {
@@ -16,7 +17,8 @@ class SavePageRequest;
 
 namespace android {
 
-jni_zero::ScopedJavaLocalRef<jobjectArray> CreateJavaSavePageRequests(
+jni_zero::ScopedJavaLocalRef<JArray<JSavePageRequest>>
+CreateJavaSavePageRequests(
     JNIEnv* env,
     const std::vector<std::unique_ptr<SavePageRequest>>& requests);
 

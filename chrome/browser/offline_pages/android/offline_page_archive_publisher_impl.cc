@@ -144,7 +144,7 @@ void OfflinePageArchivePublisherImpl::UnpublishArchives(
 bool OfflinePageArchivePublisherImpl::Delegate::IsDownloadManagerInstalled() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bool is_installed =
-      Java_OfflinePageArchivePublisherBridge_isAndroidDownloadManagerInstalled(
+      OfflinePageArchivePublisherBridgeJni::isAndroidDownloadManagerInstalled(
           env);
   return is_installed;
 }
@@ -156,9 +156,10 @@ OfflinePageArchivePublisherImpl::Delegate::AddCompletedDownload(
 
   if (ShouldUseDownloadsCollection()) {
     base::FilePath new_file_path = base::FilePath(
-        Java_OfflinePageArchivePublisherBridge_publishArchiveToDownloadsCollection(
-            env,
-            android::OfflinePageBridge::ConvertToJavaOfflinePage(env, page)));
+        OfflinePageArchivePublisherBridgeJni::
+            publishArchiveToDownloadsCollection(
+                env, android::OfflinePageBridge::ConvertToJavaOfflinePage(
+                         env, page)));
 
     if (new_file_path.empty())
       return PublishArchiveResult::Failure(SavePageResult::FILE_MOVE_FAILED);
@@ -178,7 +179,7 @@ OfflinePageArchivePublisherImpl::Delegate::AddCompletedDownload(
   std::string uri = page.url.spec();
 
   int64_t download_id =
-      Java_OfflinePageArchivePublisherBridge_addCompletedDownload(
+      OfflinePageArchivePublisherBridgeJni::addCompletedDownload(
           env, page_title, description, path, page.file_size, uri,
           std::string());
   CHECK_NE(download_id, kArchivePublishedWithoutDownloadId,
@@ -194,10 +195,10 @@ int OfflinePageArchivePublisherImpl::Delegate::Remove(
     const std::vector<int64_t>& android_download_manager_ids) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Build a JNI array with our ID data.
-  ScopedJavaLocalRef<jlongArray> j_ids =
+  ScopedJavaLocalRef<JArray<int64_t>> j_ids =
       base::android::ToJavaLongArray(env, android_download_manager_ids);
 
-  return Java_OfflinePageArchivePublisherBridge_remove(env, j_ids);
+  return OfflinePageArchivePublisherBridgeJni::remove(env, j_ids);
 }
 
 base::WeakPtr<OfflinePageArchivePublisher>

@@ -29,13 +29,11 @@ namespace android {
 
 // JNI call to start request processing in scheduled mode.
 static bool JNI_BackgroundSchedulerBridge_StartScheduledProcessing(
-    JNIEnv* env,
     const bool j_power_connected,
     const int32_t j_battery_percentage,
     const int32_t j_net_connection_type,
     JavaRef<JCallback<JBoolean>> j_callback_obj) {
-  ScopedJavaGlobalRef<JCallback<JBoolean>> j_callback_ref;
-  j_callback_ref.Reset(env, j_callback_obj);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> j_callback_ref(j_callback_obj);
 
   Profile* profile = ProfileManager::GetLastUsedProfile();
   if (!profile) {
@@ -62,7 +60,7 @@ static bool JNI_BackgroundSchedulerBridge_StartScheduledProcessing(
 }
 
 // JNI call to stop request processing in scheduled mode.
-static void JNI_BackgroundSchedulerBridge_StopScheduledProcessing(JNIEnv* env) {
+static void JNI_BackgroundSchedulerBridge_StopScheduledProcessing() {
   Profile* profile = ProfileManager::GetLastUsedProfile();
   if (!profile) {
     return;
@@ -83,36 +81,37 @@ BackgroundSchedulerBridge::~BackgroundSchedulerBridge() = default;
 void BackgroundSchedulerBridge::Schedule(
     const TriggerConditions& trigger_conditions) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_conditions =
+  ScopedJavaLocalRef<JTriggerConditions> j_conditions =
       CreateTriggerConditions(env, trigger_conditions.require_power_connected,
                               trigger_conditions.minimum_battery_percentage,
                               trigger_conditions.require_unmetered_network);
-  Java_BackgroundSchedulerBridge_schedule(env, j_conditions);
+  BackgroundSchedulerBridgeJni::schedule(env, j_conditions);
 }
 
 void BackgroundSchedulerBridge::BackupSchedule(
     const TriggerConditions& trigger_conditions,
     int64_t delay_in_seconds) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_conditions =
+  ScopedJavaLocalRef<JTriggerConditions> j_conditions =
       CreateTriggerConditions(env, trigger_conditions.require_power_connected,
                               trigger_conditions.minimum_battery_percentage,
                               trigger_conditions.require_unmetered_network);
-  Java_BackgroundSchedulerBridge_backupSchedule(env, j_conditions,
-                                                delay_in_seconds);
+  BackgroundSchedulerBridgeJni::backupSchedule(env, j_conditions,
+                                               delay_in_seconds);
 }
 
 void BackgroundSchedulerBridge::Unschedule() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BackgroundSchedulerBridge_unschedule(env);
+  BackgroundSchedulerBridgeJni::unschedule(env);
 }
 
-ScopedJavaLocalRef<jobject> BackgroundSchedulerBridge::CreateTriggerConditions(
+ScopedJavaLocalRef<JTriggerConditions>
+BackgroundSchedulerBridge::CreateTriggerConditions(
     JNIEnv* env,
     bool require_power_connected,
     int minimum_battery_percentage,
     bool require_unmetered_network) const {
-  return Java_BackgroundSchedulerBridge_createTriggerConditions(
+  return BackgroundSchedulerBridgeJni::createTriggerConditions(
       env, require_power_connected, minimum_battery_percentage,
       require_unmetered_network);
 }
@@ -121,9 +120,9 @@ const DeviceConditions&
 BackgroundSchedulerBridge::GetCurrentDeviceConditions() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Call the JNI methods to get the device conditions we need.
-  bool jpower = Java_BackgroundSchedulerBridge_getPowerConditions(env);
-  int32_t jbattery = Java_BackgroundSchedulerBridge_getBatteryConditions(env);
-  int32_t jnetwork = Java_BackgroundSchedulerBridge_getNetworkConditions(env);
+  bool jpower = BackgroundSchedulerBridgeJni::getPowerConditions(env);
+  int32_t jbattery = BackgroundSchedulerBridgeJni::getBatteryConditions(env);
+  int32_t jnetwork = BackgroundSchedulerBridgeJni::getNetworkConditions(env);
 
   // Cast the java types back to the types we use.
   bool power = static_cast<bool>(jpower);

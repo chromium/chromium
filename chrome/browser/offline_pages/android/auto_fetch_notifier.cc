@@ -21,8 +21,7 @@ namespace offline_pages {
 // Java -> C++
 //
 
-static void JNI_AutoFetchNotifier_CancelInProgress(JNIEnv* env,
-                                                   Profile* profile) {
+static void JNI_AutoFetchNotifier_CancelInProgress(Profile* profile) {
   OfflinePageAutoFetcherService* service =
       OfflinePageAutoFetcherServiceFactory::GetForBrowserContext(profile);
   CHECK(service, base::NotFatalUntil::M161);
@@ -36,27 +35,27 @@ static void JNI_AutoFetchNotifier_CancelInProgress(JNIEnv* env,
 void ShowAutoFetchInProgressNotification(Profile* profile,
                                          int in_progress_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutoFetchNotifier_showInProgressNotification(env, profile,
-                                                    in_progress_count);
+  AutoFetchNotifierJni::showInProgressNotification(env, profile,
+                                                   in_progress_count);
 }
 
 void UpdateAutoFetchInProgressNotificationCountIfShowing(
     Profile* profile,
     int in_progress_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutoFetchNotifier_updateInProgressNotificationCountIfShowing(
+  AutoFetchNotifierJni::updateInProgressNotificationCountIfShowing(
       env, profile, in_progress_count);
 }
 
 bool AutoFetchInProgressNotificationCanceled(Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AutoFetchNotifier_autoFetchInProgressNotificationCanceled(
-      env, profile);
+  return AutoFetchNotifierJni::autoFetchInProgressNotificationCanceled(env,
+                                                                       profile);
 }
 
 void AutoFetchCancellationComplete() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutoFetchNotifier_cancellationComplete(env);
+  AutoFetchNotifierJni::cancellationComplete(env);
 }
 
 void ShowAutoFetchCompleteNotification(Profile* profile,
@@ -66,9 +65,9 @@ void ShowAutoFetchCompleteNotification(Profile* profile,
                                        int android_tab_id,
                                        int64_t offline_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutoFetchNotifier_showCompleteNotification(env, profile, pageTitle,
-                                                  original_url, final_url,
-                                                  android_tab_id, offline_id);
+  AutoFetchNotifierJni::showCompleteNotification(env, profile, pageTitle,
+                                                 original_url, final_url,
+                                                 android_tab_id, offline_id);
 }
 
 }  // namespace offline_pages
