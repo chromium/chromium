@@ -168,10 +168,6 @@ int GetMaxTemporalLayerVendorLimit(
     VideoCodec codec,
     const gpu::GpuDriverBugWorkarounds& workarounds);
 
-// Enumeration of HMFT without specifying LUID.
-std::vector<Microsoft::WRL::ComPtr<IMFActivate>>
-EnumerateHardwareEncodersLegacy(VideoCodec codec);
-
 // Adapter-based enumeration of HMFT. The adapter with lower index is enumerated
 // first.
 std::vector<Microsoft::WRL::ComPtr<IMFActivate>> EnumerateHardwareEncoders(

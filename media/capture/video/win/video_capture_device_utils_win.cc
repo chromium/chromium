@@ -4,12 +4,13 @@
 
 #include "media/capture/video/win/video_capture_device_utils_win.h"
 
+#include <windows.h>
+
 #include <cmath>
 #include <iostream>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
-#include "base/win/win_util.h"
 
 namespace media {
 
@@ -154,25 +155,12 @@ int GetCameraRotation(VideoFacingMode facing) {
 }
 
 bool IsAutoRotationEnabled() {
-  typedef BOOL(WINAPI * GetAutoRotationState)(PAR_STATE state);
-  static const auto get_rotation_state = reinterpret_cast<GetAutoRotationState>(
-      base::win::GetUser32FunctionPointer("GetAutoRotationState"));
-
-  if (get_rotation_state) {
-    AR_STATE auto_rotation_state;
-    UNSAFE_TODO(::ZeroMemory(&auto_rotation_state, sizeof(AR_STATE)));
-
-    if (get_rotation_state(&auto_rotation_state)) {
-      // AR_ENABLED is defined as '0x0', while AR_STATE enumeration is defined
-      // as bitwise. See the example codes in
-      // https://msdn.microsoft.com/en-us/library/windows/desktop/dn629263(v=vs.85).aspx.
-      if (auto_rotation_state == AR_ENABLED) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  AR_STATE auto_rotation_state = AR_ENABLED;
+  // AR_ENABLED is defined as '0x0', while AR_STATE enumeration is defined
+  // as bitwise. See the example codes in
+  // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getautorotationstate.
+  return ::GetAutoRotationState(&auto_rotation_state) &&
+         auto_rotation_state == AR_ENABLED;
 }
 
 bool IsInternalCamera(VideoFacingMode facing) {
