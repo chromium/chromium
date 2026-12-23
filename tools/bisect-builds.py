@@ -1487,15 +1487,14 @@ class AndroidBuildMixin:
     else:
       logging.warning("No APK(s) found.")
 
-  def _swap_webview_apk_filename(self):
+  def _other_webview_apk_filename(self):
     if self.binary_name == 'SystemWebViewGoogle.apk':
-      self.binary_name = 'SystemWebView.apk'
-    elif self.binary_name == 'SystemWebView.apk':
-      self.binary_name = 'SystemWebViewGoogle.apk'
-    else:
-      raise BisectException(
-        f'{self.binary_name} is not a known WebView APK filename.'
-      )
+      return 'SystemWebView.apk'
+    if self.binary_name == 'SystemWebView.apk':
+      return 'SystemWebViewGoogle.apk'
+    raise BisectException(
+      f'{self.binary_name} is not a known WebView APK filename.'
+    )
 
   def _install_trichrome_revision(self, tempdir):
     trichrome_library_path = glob.glob(
@@ -1528,31 +1527,35 @@ class AndroidBuildMixin:
     apk_path = glob.glob(self._get_extract_binary_glob(tempdir))
     if len(apk_path) == 0:
       if self.apk == 'webview':
-        self._swap_webview_apk_filename()
-        logging.warning('Retrying with %s', self.binary_name)
-        apk_path = glob.glob(self._get_extract_binary_glob(tempdir))
+        fallback_binary_name = self._other_webview_apk_filename()
+        logging.warning('Retrying with %s', fallback_binary_name)
+        apk_path = glob.glob(
+          self._get_extract_binary_glob(tempdir, fallback_binary_name)
+        )
         if len(apk_path) == 0:
           self._show_available_apks(tempdir)
           raise BisectException(
-            f'Cannot find {self.binary_name} from {tempdir}'
+            f'Cannot find {fallback_binary_name} from {tempdir}'
           )
+        self.binary_name = fallback_binary_name
       else:
         self._show_available_apks(tempdir)
         raise BisectException(f'Cannot find {self.binary_name} from {tempdir}')
     try:
       InstallOnAndroid(self.device, apk_path[0])
     except Exception as e:
+      if self.apk != 'webview':
+        raise
+      fallback_binary_name = self._other_webview_apk_filename()
+      apk_path = glob.glob(
+        self._get_extract_binary_glob(tempdir, fallback_binary_name)
+      )
+      if len(apk_path) == 0:
+        raise
       logging.warning('Failed to install %s due to %s', self.binary_name, e)
-      if self.apk == 'webview':
-        self._swap_webview_apk_filename()
-        logging.warning('Retrying with %s', self.binary_name)
-        apk_path = glob.glob(self._get_extract_binary_glob(tempdir))
-        if len(apk_path) == 0:
-          self._show_available_apks(tempdir)
-          raise BisectException(
-            f'Cannot find {self.binary_name} from {tempdir}'
-          )
-        InstallOnAndroid(self.device, apk_path[0])
+      logging.warning('Retrying with %s', fallback_binary_name)
+      InstallOnAndroid(self.device, apk_path[0])
+      self.binary_name = fallback_binary_name
 
   def _launch_revision(self, tempdir, executables, args=()):
     if args:

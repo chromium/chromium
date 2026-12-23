@@ -1500,6 +1500,86 @@ class AndroidSnapshotBuildTest(AndroidBuildTest):
       logs.output,
     )
 
+  @patch('bisect-builds.UnzipFilenameToDir')
+  @patch('bisect-builds.InstallOnAndroid', side_effect=Exception('disk full'))
+  @patch('glob.glob', side_effect=[['SystemWebViewGoogle.apk'], []])
+  def test_webview_install_error_is_reported(
+    self, mock_glob, mock_InstallOnAndroid, mock_unzip
+  ):
+    options = bisect_builds.ParseCommandLine(
+      ['-a', 'android-arm', '-g', '1313161', '-b', '1313210', '--apk=webview']
+    )
+    build = bisect_builds.create_archive_build(options)
+    with self.assertRaisesRegex(Exception, 'disk full'):
+      build._install_revision('webview.zip', 'temp-dir')
+    self.assertEqual(build.binary_name, 'SystemWebViewGoogle.apk')
+
+  @patch('bisect-builds.UnzipFilenameToDir')
+  @patch(
+    'bisect-builds.InstallOnAndroid',
+    side_effect=[Exception('not a provider'), None],
+  )
+  @patch(
+    'glob.glob',
+    side_effect=[['SystemWebViewGoogle.apk'], ['SystemWebView.apk']],
+  )
+  def test_webview_retries_other_apk_after_install_error(
+    self, mock_glob, mock_InstallOnAndroid, mock_unzip
+  ):
+    options = bisect_builds.ParseCommandLine(
+      ['-a', 'android-arm', '-g', '1313161', '-b', '1313210', '--apk=webview']
+    )
+    build = bisect_builds.create_archive_build(options)
+    with self.assertLogs() as logs:
+      build._install_revision('webview.zip', 'temp-dir')
+    self.assertEqual(build.binary_name, 'SystemWebView.apk')
+    self.assertEqual(
+      mock_InstallOnAndroid.call_args_list,
+      [
+        call(self.device, 'SystemWebViewGoogle.apk'),
+        call(self.device, 'SystemWebView.apk'),
+      ],
+    )
+    self.assertIn(
+      'WARNING:root:Failed to install SystemWebViewGoogle.apk due to '
+      'not a provider',
+      logs.output,
+    )
+    self.assertIn('WARNING:root:Retrying with SystemWebView.apk', logs.output)
+
+  @patch('bisect-builds.UnzipFilenameToDir')
+  @patch('bisect-builds.InstallOnAndroid', side_effect=Exception('disk full'))
+  @patch(
+    'glob.glob',
+    side_effect=[['SystemWebViewGoogle.apk'], ['SystemWebView.apk']],
+  )
+  def test_webview_keeps_binary_name_when_retry_also_fails(
+    self, mock_glob, mock_InstallOnAndroid, mock_unzip
+  ):
+    options = bisect_builds.ParseCommandLine(
+      ['-a', 'android-arm', '-g', '1313161', '-b', '1313210', '--apk=webview']
+    )
+    build = bisect_builds.create_archive_build(options)
+    with self.assertLogs():
+      with self.assertRaisesRegex(Exception, 'disk full'):
+        build._install_revision('webview.zip', 'temp-dir')
+    self.assertEqual(build.binary_name, 'SystemWebViewGoogle.apk')
+
+  @patch('bisect-builds.UnzipFilenameToDir')
+  @patch('bisect-builds.LaunchOnAndroid')
+  @patch('bisect-builds.InstallOnAndroid', side_effect=Exception('disk full'))
+  @patch('glob.glob', return_value=['Monochrome.apk'])
+  def test_chrome_is_not_launched_after_install_error(
+    self, mock_glob, mock_InstallOnAndroid, mock_LaunchOnAndroid, mock_unzip
+  ):
+    options = bisect_builds.ParseCommandLine(
+      ['-a', 'android-arm', '-g', '1313161', '-b', '1313210', '--apk=chrome']
+    )
+    build = bisect_builds.create_archive_build(options)
+    with self.assertRaisesRegex(Exception, 'disk full'):
+      build.run_revision('chrome.zip', 'temp-dir')
+    mock_LaunchOnAndroid.assert_not_called()
+
 
 class AndroidArm64HighReleaseBuildTest(AndroidBuildTest):
   def setUp(self):
