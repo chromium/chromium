@@ -3873,7 +3873,7 @@ deps = {
 
   'src/components/test/data/autofill/heuristics-json/internal': {
       'url': Var('chrome_git') + '/chrome/test/autofill/structured_forms.git' + '@' +
-        '795c65d3178b9b5842226db82dd62eaa8a217e8b',
+        'cefa6f9b589b8b7fad1bfc7594290de480ac20d3',
       'condition': 'checkout_chromium_autofill_test_dependencies',
   },
 
