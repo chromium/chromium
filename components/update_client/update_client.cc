@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 #include <queue>
+#include <ranges>
 #include <set>
 #include <string>
 #include <utility>
@@ -214,8 +215,9 @@ bool UpdateClientImpl::HasConflictingTask(
       return true;
     }
   }
-  for (auto it = task_queue_.begin(); it != queued_end; ++it) {
-    if ((*it)->IsForeground() && HasOverlappingId((*it)->ids(), ids)) {
+  for (const auto& task :
+       std::ranges::subrange(task_queue_.begin(), queued_end)) {
+    if (task->IsForeground() && HasOverlappingId(task->ids(), ids)) {
       return true;
     }
   }

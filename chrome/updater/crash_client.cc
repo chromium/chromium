@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/environment.h"
 #include "base/files/file_path.h"
@@ -112,8 +113,9 @@ bool CrashClient::InitializeCrashReporting(UpdaterScope updater_scope) {
     // looping clients.
     std::ranges::sort(reports_completed, std::greater<>{},
                       &crashpad::CrashReportDatabase::Report::creation_time);
-    for (size_t i = 0; i < std::min(reports_completed.size(), size_t{5}); ++i) {
-      const auto& report = reports_completed.at(i);
+    for (const auto& report :
+         base::span(reports_completed)
+             .first(std::min<size_t>(reports_completed.size(), 5u))) {
       VLOG(1) << "Crash since last run: ID \"" << report.id << "\", created at "
               << report.creation_time << ", " << report.upload_attempts
               << " upload attempts, file path \"" << report.file_path

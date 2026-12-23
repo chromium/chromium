@@ -6,7 +6,6 @@
 
 #include <stddef.h>
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -62,8 +61,9 @@ void AutoRunOnOsUpgradeTask::Run(base::OnceClosure callback) {
 
 void AutoRunOnOsUpgradeTask::RunOnOsUpgradeForApps(
     const std::vector<std::string>& app_ids) {
-  std::ranges::for_each(
-      app_ids, [&](const auto& app_id) { RunOnOsUpgradeForApp(app_id); });
+  for (const std::string& app_id : app_ids) {
+    RunOnOsUpgradeForApp(app_id);
+  }
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -91,20 +91,19 @@ std::string GetOSUpgradeVersionsString(
 
 size_t AutoRunOnOsUpgradeTask::RunOnOsUpgradeForApp(const std::string& app_id) {
   size_t number_of_successful_tasks = 0;
-  std::ranges::for_each(
-      AppCommandRunner::LoadAutoRunOnOsUpgradeAppCommands(
-          scope_, base::SysUTF8ToWide(app_id)),
-      [&](const auto& app_command_runner) {
-        base::Process process;
-        if (FAILED(app_command_runner->Run(
-                {base::SysUTF8ToWide(os_upgrade_string_)}, process))) {
-          return;
-        }
+  for (const scoped_refptr<AppCommandRunner>& app_command_runner :
+       AppCommandRunner::LoadAutoRunOnOsUpgradeAppCommands(
+           scope_, base::SysUTF8ToWide(app_id))) {
+    base::Process process;
+    if (FAILED(app_command_runner->Run(
+            {base::SysUTF8ToWide(os_upgrade_string_)}, process))) {
+      continue;
+    }
 
-        VLOG(1) << "Successfully launched OS upgrade task with PID: "
-                << process.Pid() << ": " << os_upgrade_string_;
-        ++number_of_successful_tasks;
-      });
+    VLOG(1) << "Successfully launched OS upgrade task with PID: "
+            << process.Pid() << ": " << os_upgrade_string_;
+    ++number_of_successful_tasks;
+  }
 
   return number_of_successful_tasks;
 }

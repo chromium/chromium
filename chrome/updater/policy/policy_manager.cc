@@ -6,10 +6,10 @@
 
 #include <stddef.h>
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_set.h"
@@ -73,8 +73,7 @@ PolicyManager::PolicyManager(base::DictValue policies)
     : policies_(std::move(policies)) {
   static constexpr size_t kInstallAppPrefixLength =
       std::string_view(kInstallAppPrefix).length();
-  std::ranges::for_each(policies_, [&](const auto& policy) {
-    const std::string policy_name = policy.first;
+  for (const auto [policy_name, policy_value] : policies_) {
     VLOG_IF(1, policy_name != base::ToLowerASCII(policy_name))
         << "Policy [" << policy_name
         << "] is ignored because it's not all lower-case.";
@@ -83,18 +82,18 @@ PolicyManager::PolicyManager(base::DictValue policies)
                           base::CompareCase::INSENSITIVE_ASCII) ||
         base::StartsWith(policy_name, kInstallAppsDefault,
                          base::CompareCase::INSENSITIVE_ASCII) ||
-        !policy.second.is_int()) {
-      return;
+        !policy_value.is_int()) {
+      continue;
     }
 
-    if (policy.second.GetInt() != (IsSystemInstall()
-                                       ? kPolicyForceInstallMachine
-                                       : kPolicyForceInstallUser)) {
-      return;
+    if (policy_value.GetInt() != (IsSystemInstall()
+                                      ? kPolicyForceInstallMachine
+                                      : kPolicyForceInstallUser)) {
+      continue;
     }
 
     force_install_apps_.push_back(policy_name.substr(kInstallAppPrefixLength));
-  });
+  }
 }
 
 PolicyManager::~PolicyManager() = default;
@@ -226,16 +225,15 @@ std::optional<std::vector<std::string>> PolicyManager::GetAppsWithPolicy()
       kRollbackToTargetVersion,  kMajorVersionRolloutPrefix,
       kMinorVersionRolloutPrefix};
   std::vector<std::string> apps_with_policy;
-  std::ranges::for_each(policies_, [&](const auto& policy) {
-    const std::string policy_name = policy.first;
-    std::ranges::for_each(kAppPolicyPrefixes, [&](const auto& prefix) {
+  for (const auto [policy_name, _] : policies_) {
+    for (const char* prefix : kAppPolicyPrefixes) {
       if (base::StartsWith(policy_name, base::ToLowerASCII(prefix)) &&
           !prefixed_policy_names.contains(policy_name)) {
         apps_with_policy.push_back(
             policy_name.substr(std::string_view(prefix).length()));
       }
-    });
-  });
+    }
+  }
 
   return apps_with_policy;
 }

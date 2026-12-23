@@ -4,7 +4,6 @@
 
 #include "chrome/updater/test/unit_test_util.h"
 
-#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -12,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -605,10 +605,8 @@ void ExpectTagArgsEqual(const updater::tagging::TagArgs& actual,
   EXPECT_EQ(actual.usage_stats_enable, expected.usage_stats_enable);
 
   EXPECT_EQ(actual.apps.size(), expected.apps.size());
-  for (size_t i = 0; i < expected.apps.size(); ++i) {
-    const updater::tagging::AppArgs& app_actual = actual.apps[i];
-    const updater::tagging::AppArgs& app_expected = expected.apps[i];
-
+  for (auto [app_actual, app_expected] :
+       std::views::zip(actual.apps, expected.apps)) {
     EXPECT_EQ(app_actual.app_id, app_expected.app_id);
     EXPECT_EQ(app_actual.app_name, app_expected.app_name);
     EXPECT_EQ(app_actual.needs_admin, app_expected.needs_admin);

@@ -356,15 +356,10 @@ void VerifyEntries(size_t added,
       span_new_entries.subspan(first_free, changed_entries.size()));
   const std::vector<uint32_t> free_entries = base::ToVector(
       span_new_entries.subspan(first_free + changed_entries.size()));
-  for (size_t i = 0; i < same_entries.size(); ++i) {
-    EXPECT_EQ(old_entries[i], same_entries[i]);
-  }
-  for (size_t i = 0; i < diff_entries.size(); ++i) {
-    EXPECT_EQ(changed_entries[i], diff_entries[i]);
-  }
-  for (size_t i = 0; i < free_entries.size(); ++i) {
-    EXPECT_EQ(free_entries[i], kFatFreeSector);
-  }
+  EXPECT_THAT(same_entries, ::testing::ElementsAreArray(
+                                base::span(old_entries).first(first_free)));
+  EXPECT_EQ(changed_entries, diff_entries);
+  EXPECT_THAT(free_entries, ::testing::Each(kFatFreeSector));
 }
 
 struct CertificateTagMsiEnsureFreeDifatEntryTestCase {

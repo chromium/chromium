@@ -10,7 +10,6 @@
 #include <shlobj.h>
 #include <stddef.h>
 
-#include <algorithm>
 #include <array>
 #include <optional>
 #include <string>
@@ -823,24 +822,24 @@ INSTANTIATE_TEST_SUITE_P(
         }}));
 
 TEST_P(LoadAutoRunOnOsUpgradeAppCommandsTest, TestCases) {
-  std::ranges::for_each(GetParam(), [&](const auto& app_command) {
+  for (const EachAppCommand& app_command : GetParam()) {
     test::CreateAppCommandOSUpgradeRegistry(
         GetUpdaterScopeForTesting(), kAppId1, app_command.command_id,
         base::StrCat({cmd_exe_command_line_.GetCommandLineString(), L" ",
                       base::JoinString(app_command.input, L" ")}));
-  });
+  }
 
   const std::vector<scoped_refptr<AppCommandRunner>> app_command_runners =
       AppCommandRunner::LoadAutoRunOnOsUpgradeAppCommands(
           GetUpdaterScopeForTesting(), kAppId1);
 
   ASSERT_EQ(std::size(app_command_runners), std::size(GetParam()));
-  std::ranges::for_each(
-      app_command_runners, [&](const auto& app_command_runner) {
-        base::Process process;
-        EXPECT_HRESULT_SUCCEEDED(app_command_runner->Run({}, process));
-        EXPECT_TRUE(process.WaitForExit(/*exit_code=*/nullptr));
-      });
+  for (const scoped_refptr<AppCommandRunner>& app_command_runner :
+       app_command_runners) {
+    base::Process process;
+    EXPECT_HRESULT_SUCCEEDED(app_command_runner->Run({}, process));
+    EXPECT_TRUE(process.WaitForExit(/*exit_code=*/nullptr));
+  }
 }
 
 struct AppCommandOutputTestCase {

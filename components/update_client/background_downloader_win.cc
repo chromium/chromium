@@ -379,9 +379,9 @@ bool JobFileUrlEqualPredicate(Microsoft::WRL::ComPtr<IBackgroundCopyJob> job,
     return false;
   }
 
-  for (size_t i = 0; i != files.size(); ++i) {
+  for (const auto& file : files) {
     base::win::ScopedCoMem<wchar_t> remote_name;
-    if (SUCCEEDED(files[i]->GetRemoteName(&remote_name)) &&
+    if (SUCCEEDED(file->GetRemoteName(&remote_name)) &&
         url == GURL(base::SysWideToUTF8(remote_name.get()))) {
       return true;
     }

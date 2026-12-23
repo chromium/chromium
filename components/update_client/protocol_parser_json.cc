@@ -6,7 +6,6 @@
 
 #include <stdint.h>
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -247,9 +246,9 @@ bool ParseApp(const base::Value& node_value,
 
   if (result->status == "ok") {
     if (const base::ListValue* data_node = node.FindList("data")) {
-      std::ranges::for_each(*data_node, [&result](const base::Value& data) {
+      for (const base::Value& data : *data_node) {
         ParseData(data, result);
-      });
+      }
     }
     return ParseUpdateCheck(node.Find("updatecheck"), result, error);
   }

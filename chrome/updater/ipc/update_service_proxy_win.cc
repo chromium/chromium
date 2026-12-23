@@ -6,7 +6,6 @@
 
 #include <windows.h>
 
-#include <stddef.h>
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
@@ -317,8 +316,8 @@ class UpdaterAppStatesCallback
       return E_INVALIDARG;
     }
 
-    for (size_t i = 0; i < lock_scope->size(); ++i) {
-      Microsoft::WRL::ComPtr<IDispatch> dispatch(lock_scope->at(i));
+    for (IDispatch* dispatch_ptr : *lock_scope) {
+      Microsoft::WRL::ComPtr<IDispatch> dispatch(dispatch_ptr);
       if (!dispatch) {
         return E_INVALIDARG;
       }

@@ -4,12 +4,12 @@
 
 #include "components/update_client/update_engine.h"
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -212,12 +212,10 @@ void UpdateEngine::StartOperation(
     return;
   }
 
-  for (size_t i = 0; i != update_context->ids.size(); ++i) {
-    const auto& id = update_context->ids[i];
-
+  for (auto [id, crx_component] :
+       std::views::zip(update_context->ids, crx_components)) {
     CHECK_EQ(update_context->components[id]->state(), ComponentState::kNew);
 
-    const auto crx_component = crx_components[i];
     if (crx_component && (id == GetCrxComponentID(*crx_component))) {
       // This component can be checked for updates.
       auto& component = update_context->components[id];

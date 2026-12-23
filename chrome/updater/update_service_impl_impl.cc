@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -1417,7 +1418,9 @@ void UpdateServiceImplImpl::CancelInstalls(const std::string& app_id) {
     return;
   }
   auto [first, last] = cancellation_callbacks_.equal_range(app_id);
-  std::ranges::for_each(first, last, [](const auto& i) { i.second.Run(); });
+  for (const auto& [_, callback] : std::ranges::subrange(first, last)) {
+    callback.Run();
+  }
 }
 
 void UpdateServiceImplImpl::RunInstaller(

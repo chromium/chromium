@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -1474,9 +1475,9 @@ TEST_F(UpdateClientTest, TwoCrxUpdateNoUpdate) {
       {-1, -1},     {-1, -1},     {-1, -1},     {-1, -1}, {507, 1015},
       {1015, 1015}, {1015, 1015}, {1015, 1015}, {-1, -1}};
   EXPECT_EQ(items.size(), progress_bytes.size());
-  for (size_t i{0}; i != items.size(); ++i) {
-    EXPECT_EQ(items[i].downloaded_bytes, std::get<0>(progress_bytes[i]));
-    EXPECT_EQ(items[i].total_bytes, std::get<1>(progress_bytes[i]));
+  for (auto [item, progress] : std::views::zip(items, progress_bytes)) {
+    EXPECT_EQ(item.downloaded_bytes, std::get<0>(progress));
+    EXPECT_EQ(item.total_bytes, std::get<1>(progress));
   }
 }
 
@@ -2428,8 +2429,8 @@ TEST_F(UpdateClientTest, OneCrxDiffUpdate) {
 
     std::vector samples = {-1, -1, -1, -1, -1, -1, -1, 50, 100, 100};
     EXPECT_EQ(items.size(), samples.size());
-    for (size_t i = 0; i != items.size(); ++i) {
-      EXPECT_EQ(items[i].install_progress, samples[i]);
+    for (auto [item, sample] : std::views::zip(items, samples)) {
+      EXPECT_EQ(item.install_progress, sample);
     }
   }
 
@@ -2471,8 +2472,8 @@ TEST_F(UpdateClientTest, OneCrxDiffUpdate) {
 
     std::vector<int> samples = {-1, -1, -1, -1, -1, -1, -1, 50, 100, 100};
     EXPECT_EQ(items.size(), samples.size());
-    for (size_t i = 0; i != items.size(); ++i) {
-      EXPECT_EQ(items[i].install_progress, samples[i]);
+    for (auto [item, sample] : std::views::zip(items, samples)) {
+      EXPECT_EQ(item.install_progress, sample);
     }
   }
 }
@@ -4614,8 +4615,8 @@ TEST_F(UpdateClientTest, DiskFullDiff) {
 
     std::vector samples = {-1, -1, -1, -1, -1, -1, -1, 50, 100, 100};
     EXPECT_EQ(items.size(), samples.size());
-    for (size_t i = 0; i != items.size(); ++i) {
-      EXPECT_EQ(items[i].install_progress, samples[i]);
+    for (auto [item, sample] : std::views::zip(items, samples)) {
+      EXPECT_EQ(item.install_progress, sample);
     }
   }
 
@@ -7136,8 +7137,8 @@ TEST_F(UpdateClientTest, OneCrxCachedUpdate) {
 
     std::vector samples = {-1, -1, -1, -1, -1, -1, 25, 25};
     EXPECT_EQ(items.size(), samples.size());
-    for (size_t i = 0; i != items.size(); ++i) {
-      EXPECT_EQ(items[i].install_progress, samples[i]);
+    for (auto [item, sample] : std::views::zip(items, samples)) {
+      EXPECT_EQ(item.install_progress, sample);
     }
   }
 
@@ -7173,8 +7174,8 @@ TEST_F(UpdateClientTest, OneCrxCachedUpdate) {
 
     std::vector samples = {-1, -1, -1, -1, 50, 100, 100};
     EXPECT_EQ(items.size(), samples.size());
-    for (size_t i = 0; i != items.size(); ++i) {
-      EXPECT_EQ(items[i].install_progress, samples[i]);
+    for (auto [item, sample] : std::views::zip(items, samples)) {
+      EXPECT_EQ(item.install_progress, sample);
     }
   }
 }

@@ -381,15 +381,13 @@ std::set<std::string> PolicyService::GetAppsWithPolicy() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::set<std::string> apps_with_policy;
 
-  std::ranges::for_each(
-      policy_managers_->managers(),
-      [&apps_with_policy](
-          const scoped_refptr<PolicyManagerInterface>& manager) {
-        auto apps = manager->GetAppsWithPolicy();
-        if (apps) {
-          apps_with_policy.insert(apps->begin(), apps->end());
-        }
-      });
+  for (const scoped_refptr<PolicyManagerInterface>& manager :
+       policy_managers_->managers()) {
+    auto apps = manager->GetAppsWithPolicy();
+    if (apps) {
+      apps_with_policy.insert(apps->begin(), apps->end());
+    }
+  }
 
   return apps_with_policy;
 }

@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -215,8 +216,8 @@ void UpdateCheckerImpl::CheckForUpdatesHelper(
 
     std::vector<std::string> cached_hashes;
     auto [first, last] = cache_contents.equal_range(app_id);
-    for (auto i = first; i != last; ++i) {
-      cached_hashes.push_back(i->second);
+    for (const auto& [_, hash] : std::ranges::subrange(first, last)) {
+      cached_hashes.push_back(hash);
     }
 
     apps.push_back(MakeProtocolApp(

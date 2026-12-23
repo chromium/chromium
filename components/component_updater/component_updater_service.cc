@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -878,8 +879,8 @@ void CrxUpdateService::RunReadyCallbacks(const std::string& id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<base::OnceClosure> callbacks;
   auto [first, last] = ready_callbacks_.equal_range(id);
-  for (auto it = first; it != last; ++it) {
-    callbacks.push_back(std::move(it->second));
+  for (auto& [_, callback] : std::ranges::subrange(first, last)) {
+    callbacks.push_back(std::move(callback));
   }
   ready_callbacks_.erase(first, last);
   for (base::OnceClosure& callback : callbacks) {

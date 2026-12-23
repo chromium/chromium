@@ -601,8 +601,7 @@ std::vector<std::string> PersistedData::GetAppIds() const {
     return {};
   }
   std::vector<std::string> app_ids;
-  for (auto it = apps->begin(); it != apps->end(); ++it) {
-    const auto& app_id = it->first;
+  for (const auto [app_id, _] : *apps) {
     const auto pv = GetProductVersion(app_id);
     if (pv.IsValid()) {
       app_ids.push_back(app_id);

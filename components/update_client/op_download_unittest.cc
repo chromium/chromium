@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -127,9 +128,9 @@ class FakeFactory : public CrxDownloaderFactory {
     EXPECT_EQ(allow_updates_on_metered_connection,
               expected_allow_updates_on_metered_connection_);
     scoped_refptr<CrxDownloader> downloader;
-    for (auto it = steps_.rbegin(); it != steps_.rend(); ++it) {
+    for (const FakeDownloadStep& step : std::views::reverse(steps_)) {
       downloader = base::MakeRefCounted<FakeDownloader>(
-          std::move(downloader), dest_, *it, cancelled_mode_,
+          std::move(downloader), dest_, step, cancelled_mode_,
           &*recorded_expected_size_);
     }
     return downloader;
