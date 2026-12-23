@@ -32,6 +32,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -131,6 +132,18 @@ class ResponseFuture : public base::test::TestFuture<Response> {
         base::test::TestFuture<Response>::GetCallback());
   }
 };
+
+// A TestFuture for an ActuationDelegate callback that may receive a
+// TaskStopped.
+template <typename Response>
+using TaskStoppedFuture =
+    base::test::TestFuture<base::expected<Response, proto::TaskStopped>>;
+
+proto::PerformActionsRequest MakeLongWaitRequest() {
+  proto::PerformActionsRequest request;
+  request.add_actions()->mutable_wait()->set_wait_time_ms(60000);
+  return request;
+}
 
 }  // namespace
 
@@ -1855,6 +1868,447 @@ TEST_F(ActorKeyedServiceAdapterTest, ActAppliesObservationConfig) {
             (std::vector<std::string>{"true", "false", "false"}));
 }
 
+TEST_F(ActorKeyedServiceAdapterTest,
+       ActInterruptedByUserStopReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, ActAfterIdleUserStopReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ResumeTaskAfterUserStopWhilePausedReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  ResponseFuture<proto::PauseTaskResponse> pause_future;
+  adapter_.PauseTask(task_id, proto::PauseTaskRequest(),
+                     pause_future.GetCallback());
+  ASSERT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  TaskStoppedFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, proto::ResumeTaskRequest(),
+                      resume_future.GetCallback());
+
+  ASSERT_FALSE(resume_future.Get().has_value());
+  EXPECT_EQ(resume_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ResolveYieldAfterUserStopDuringYieldReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  const std::string yield_id =
+      StartActAndBeginYield(task_id, /*wait_time_ms=*/60000);
+  ASSERT_FALSE(yield_id.empty());
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(yield_id);
+  TaskStoppedFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, resolve_request, resolve_future.GetCallback());
+
+  ASSERT_FALSE(resolve_future.Get().has_value());
+  EXPECT_EQ(resolve_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ActAfterUserNavigatedAwayReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::USER_NAVIGATED_AWAY);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, TaskStoppedIsReportedOnce) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  TaskStoppedFuture<proto::PerformActionsResponse> first_act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), first_act_future.GetCallback());
+  ASSERT_FALSE(first_act_future.Get().has_value());
+
+  TaskStoppedFuture<proto::PerformActionsResponse> second_act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), second_act_future.GetCallback());
+
+  EXPECT_TRUE(second_act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, ServerStopIsNotReportedAsTaskStopped) {
+  TaskId task_id = StartTask();
+  base::test::TestFuture<bool> stop_future;
+  adapter_.StopTask(task_id, proto::StopTaskRequest(),
+                    stop_future.GetCallback());
+  ASSERT_TRUE(stop_future.Get());
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  EXPECT_TRUE(act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, InterruptedActTaskStoppedIsReportedOnce) {
+  TaskId task_id = StartTask();
+  TaskStoppedFuture<proto::PerformActionsResponse> first_act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), first_act_future.GetCallback());
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  ASSERT_FALSE(first_act_future.Get().has_value());
+
+  TaskStoppedFuture<proto::PerformActionsResponse> second_act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), second_act_future.GetCallback());
+
+  EXPECT_TRUE(second_act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ServerStopDuringActIsNotReportedAsTaskStopped) {
+  TaskId task_id = StartTask();
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  base::test::TestFuture<bool> stop_future;
+  adapter_.StopTask(task_id, proto::StopTaskRequest(),
+                    stop_future.GetCallback());
+
+  EXPECT_TRUE(act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ResumeTaskInterruptedByObserverStopReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  ResponseFuture<proto::PauseTaskResponse> pause_future;
+  adapter_.PauseTask(task_id, proto::PauseTaskRequest(),
+                     pause_future.GetCallback());
+  ASSERT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  base::CallbackListSubscription subscription =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& task) {
+            if (task.id() == task_id && !task.IsCompleted() &&
+                task.GetState() != ActorTask::State::kPausedByActor &&
+                task.GetState() != ActorTask::State::kPausedByUser) {
+              actor_service_->StopTask(
+                  task_id, ActorTask::StoppedReason::kStoppedByUser);
+            }
+          }));
+
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);
+  TaskStoppedFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, resume_request, resume_future.GetCallback());
+
+  ASSERT_FALSE(resume_future.Get().has_value());
+  EXPECT_EQ(resume_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, PauseTaskAfterUserStopReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  TaskStoppedFuture<proto::PauseTaskResponse> pause_future;
+  adapter_.PauseTask(task_id, proto::PauseTaskRequest(),
+                     pause_future.GetCallback());
+
+  ASSERT_FALSE(pause_future.Get().has_value());
+  EXPECT_EQ(pause_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, OldestStopIsDroppedPastCap) {
+  std::vector<TaskId> task_ids;
+  for (int i = 0; i < 65; ++i) {
+    task_ids.push_back(StartTask());
+  }
+  for (TaskId task_id : task_ids) {
+    actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  }
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_ids.front(), MakeLongWaitRequest(),
+               act_future.GetCallback());
+
+  EXPECT_TRUE(act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, NewestStopIsKeptPastCap) {
+  std::vector<TaskId> task_ids;
+  for (int i = 0; i < 65; ++i) {
+    task_ids.push_back(StartTask());
+  }
+  for (TaskId task_id : task_ids) {
+    actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  }
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_ids.back(), MakeLongWaitRequest(),
+               act_future.GetCallback());
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, SecondOldestStopIsKeptPastCap) {
+  std::vector<TaskId> task_ids;
+  for (int i = 0; i < 65; ++i) {
+    task_ids.push_back(StartTask());
+  }
+  for (TaskId task_id : task_ids) {
+    actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  }
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_ids[1], MakeLongWaitRequest(), act_future.GetCallback());
+
+  EXPECT_FALSE(act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       PauseTaskDestroyingAdapterInObserverDoesNotInvokeCallback) {
+  auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+      actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+      flow_recorder_.GetSink());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  ephemeral_adapter->StartTask(proto::StartTaskRequest(),
+                               start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  base::CallbackListSubscription sub =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& task) {
+            if (task.id() == task_id && task.IsPaused()) {
+              ephemeral_adapter.reset();
+            }
+          }));
+
+  bool callback_invoked = false;
+  ephemeral_adapter->PauseTask(
+      task_id, proto::PauseTaskRequest(),
+      base::BindLambdaForTesting(
+          [&](base::expected<proto::PauseTaskResponse, proto::TaskStopped>) {
+            callback_invoked = true;
+          }));
+
+  EXPECT_FALSE(callback_invoked);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ResolveYieldStoppedInFlightReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  const std::string yield_id =
+      StartActAndBeginYield(task_id, /*wait_time_ms=*/60000);
+  ASSERT_FALSE(yield_id.empty());
+
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(yield_id);
+  TaskStoppedFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, resolve_request, resolve_future.GetCallback());
+  ASSERT_FALSE(resolve_future.IsReady());
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+
+  ASSERT_FALSE(resolve_future.Get().has_value());
+  EXPECT_EQ(resolve_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, ServerStopClearsRecordedBrowserStop) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  base::test::TestFuture<bool> stop_future;
+  adapter_.StopTask(task_id, proto::StopTaskRequest(),
+                    stop_future.GetCallback());
+  ASSERT_FALSE(stop_future.Get());
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  EXPECT_TRUE(act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ActAfterBrowserShutdownReturnsBrowserShutdownTaskStopped) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kShutdown);
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::BROWSER_SHUTDOWN);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ActAfterUnmappedStopReasonReturnsUnspecifiedTaskStopped) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kModelError);
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::REASON_UNSPECIFIED);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ExternalTaskStopIsNotReportedAsTaskStopped) {
+  TaskId external_task_id =
+      actor_service_->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kGlic),
+                                 &enterprise_policy_checker_);
+  actor_service_->StopTask(external_task_id,
+                           ActorTask::StoppedReason::kStoppedByUser);
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(external_task_id, MakeLongWaitRequest(),
+               act_future.GetCallback());
+
+  EXPECT_TRUE(act_future.Get().has_value());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ExternalTaskStopsDoNotEvictAdapterStoppedTask) {
+  TaskId task_id = StartTask();
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+  for (int i = 0; i < 64; ++i) {
+    TaskId external_task_id = actor_service_->CreateTask(
+        TaskSourceInfo(TaskSourceInfo::Client::kGlic),
+        &enterprise_policy_checker_);
+    actor_service_->StopTask(external_task_id,
+                             ActorTask::StoppedReason::kStoppedByUser);
+  }
+
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::STOPPED_BY_USER);
+}
+
+class ActorKeyedServiceAdapterReturnsBeforeStateChangeTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  ActorKeyedServiceAdapterReturnsBeforeStateChangeTest()
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            MakeEnabledFeatures()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeEnabledFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures({kGlicPerformActionsReturnsBeforeStateChange,
+                               browser_actuator::kBrowserActuatorFlowLogging},
+                              {});
+    return features;
+  }
+};
+
+TEST_F(ActorKeyedServiceAdapterReturnsBeforeStateChangeTest,
+       ActInterruptedByUserNavigatedAwayBeforeStateChangeReturnsTaskStopped) {
+  TaskId task_id = StartTask();
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::USER_NAVIGATED_AWAY);
+}
+
+TEST_F(ActorKeyedServiceAdapterReturnsBeforeStateChangeTest,
+       ActInterruptedByUserNavigatedAwayBeforeStateChangeSkipsObservations) {
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(start_request, start_future.GetCallback());
+  ASSERT_EQ(std::get<1>(start_future.Get()).status(),
+            proto::StartTaskResponse::STATUS_OK);
+  TaskId task_id = std::get<0>(start_future.Get());
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+  ASSERT_TRUE(act_future.IsReady());
+
+  EXPECT_TRUE(recorder.GetEntries("TabObservationController").empty());
+}
+
+TEST_F(
+    ActorKeyedServiceAdapterReturnsBeforeStateChangeTest,
+    ActInterruptedByUserNavigatedAwayBeforeStateChangeDoesNotRecordDuplicateStop) {
+  TaskId task_id = StartTask();
+  TaskStoppedFuture<proto::PerformActionsResponse> first_act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), first_act_future.GetCallback());
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+  ASSERT_FALSE(first_act_future.Get().has_value());
+
+  TaskStoppedFuture<proto::PerformActionsResponse> second_act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), second_act_future.GetCallback());
+
+  EXPECT_TRUE(second_act_future.Get().has_value());
+}
+
+TEST_F(
+    ActorKeyedServiceAdapterReturnsBeforeStateChangeTest,
+    ActInterruptedByUserNavigatedAwayBeforeStateChangeSkipsFlowFailureStaging) {
+  TaskId task_id = StartTask();
+  bool observed_completed = false;
+  bool has_pending_failure = false;
+  base::CallbackListSubscription sub =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& task) {
+            if (task.id() == task_id && task.IsCompleted()) {
+              observed_completed = true;
+              has_pending_failure =
+                  task.flow_logger() &&
+                  task.flow_logger()->pending_failure().has_value();
+            }
+          }));
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, MakeLongWaitRequest(), act_future.GetCallback());
+
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+  ASSERT_TRUE(observed_completed);
+
+  EXPECT_FALSE(has_pending_failure);
+}
+
 class ActorKeyedServiceAdapterYieldInvalidationTest
     : public ActorKeyedServiceAdapterTest,
       public testing::WithParamInterface<bool> {
@@ -1883,11 +2337,12 @@ TEST_P(ActorKeyedServiceAdapterYieldInvalidationTest,
 
   proto::ResolveYieldRequest resolve_request;
   resolve_request.set_yield_id(yield_id);
-  ResponseFuture<proto::ResolveYieldResponse> resolve_future;
+  TaskStoppedFuture<proto::ResolveYieldResponse> resolve_future;
   adapter_.ResolveYield(task_id, resolve_request, resolve_future.GetCallback());
   ASSERT_TRUE(resolve_future.IsReady());
-  EXPECT_EQ(resolve_future.Get().status(),
-            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  ASSERT_FALSE(resolve_future.Get().has_value());
+  EXPECT_EQ(resolve_future.Get().error().reason(),
+            proto::TaskStopped::TAB_DETACHED);
   EXPECT_EQ(resolve_count, 0);
 }
 
@@ -2798,7 +3253,7 @@ TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
   request.add_actions()->mutable_wait()->set_wait_time_ms(5000);
   request.mutable_observation_config()->set_level(
       proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
-  ResponseFuture<proto::PerformActionsResponse> act_future;
+  TaskStoppedFuture<proto::PerformActionsResponse> act_future;
   adapter_.Act(task_id, request, act_future.GetCallback());
 
   EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION),
@@ -2821,7 +3276,9 @@ TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
   // A subsequent task failure must not inherit a stale error from the paused
   // act.
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
-  ASSERT_TRUE(act_future.Wait());
+  ASSERT_FALSE(act_future.Get().has_value());
+  EXPECT_EQ(act_future.Get().error().reason(),
+            proto::TaskStopped::CHROME_FAILURE);
   ASSERT_EQ(flow_recorder_.batches().size(), 2u);
   EXPECT_THAT(
       flow_recorder_.flow(1).steps(),
@@ -2914,10 +3371,14 @@ TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
 
   proto::PauseTaskRequest pause_request;
   pause_request.set_reason(proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
-  ResponseFuture<proto::PauseTaskResponse> pause_future;
-  ephemeral_adapter->PauseTask(task_id, pause_request,
-                               pause_future.GetCallback());
-  EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  bool pause_called = false;
+  ephemeral_adapter->PauseTask(
+      task_id, pause_request,
+      base::BindLambdaForTesting(
+          [&](base::expected<proto::PauseTaskResponse, proto::TaskStopped>) {
+            pause_called = true;
+          }));
+  EXPECT_FALSE(pause_called);
   EXPECT_EQ(ephemeral_adapter, nullptr);
   subscription = {};
 
@@ -3542,6 +4003,97 @@ TEST_F(
                         HasActionResultCode(mojom::ActionResultCode::kOk))));
 }
 
+// Stopping a task while ResumeTask is collecting observations returns
+// TaskStopped instead of a ResumeTaskResponse.
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ResumeTaskStoppedDuringObservationCollectionReturnsTaskStopped) {
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  ActorSurface* surface = headless.actor_surface_handle().Get();
+  ASSERT_TRUE(surface);
+  content::WebContents* wc = surface->GetWebContents();
+  ASSERT_TRUE(wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://example.com/"));
+  FakeResumeAIPageContentAgent page_content_agent(wc->GetPrimaryMainFrame());
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(start_request, start_future.GetCallback());
+  ASSERT_EQ(std::get<1>(start_future.Get()).status(),
+            proto::StartTaskResponse::STATUS_OK);
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  TaskStoppedFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, resume_request, resume_future.GetCallback());
+  page_content_agent.WaitForRequest();
+
+  // Stop the task while the first APC request is in flight, then reply so
+  // observation collection continues.
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+  page_content_agent.RespondWithValidContent();
+
+  // Screenshot capture is unavailable on TestWebContents, so
+  // TabObservationController schedules one 5-second retry. When it fires,
+  // GetActorTask() is null so observation collection finishes immediately and
+  // OnObservationsCollectedForResume() runs.
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  ASSERT_FALSE(resume_future.Get().has_value());
+  EXPECT_EQ(resume_future.Get().error().reason(),
+            proto::TaskStopped::USER_NAVIGATED_AWAY);
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ResumeTaskReturnsFailedWhenTaskStoppedAlreadyConsumedDuringObservation) {
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  ActorSurface* surface = headless.actor_surface_handle().Get();
+  ASSERT_TRUE(surface);
+  content::WebContents* wc = surface->GetWebContents();
+  ASSERT_TRUE(wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://example.com/"));
+  FakeResumeAIPageContentAgent page_content_agent(wc->GetPrimaryMainFrame());
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(start_request, start_future.GetCallback());
+  ASSERT_EQ(std::get<1>(start_future.Get()).status(),
+            proto::StartTaskResponse::STATUS_OK);
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  TaskStoppedFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, resume_request, resume_future.GetCallback());
+  page_content_agent.WaitForRequest();
+
+  actor_service_->StopTask(task_id,
+                           ActorTask::StoppedReason::kUserNavigatedAway);
+  TaskStoppedFuture<proto::PauseTaskResponse> pause_future;
+  adapter_.PauseTask(task_id, proto::PauseTaskRequest(),
+                     pause_future.GetCallback());
+  ASSERT_FALSE(pause_future.Get().has_value());
+  page_content_agent.RespondWithValidContent();
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  ASSERT_TRUE(resume_future.Get().has_value());
+  EXPECT_EQ(resume_future.Get().value().status(),
+            proto::ResumeTaskResponse::STATUS_FAILED);
+}
+
 TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
        ResumeWithFullObservationAndApcStagesNoFailureForMissingScreenshot) {
   ScopedHeadlessActorSurface headless =
@@ -4068,11 +4620,11 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
 }
 
 TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
-       FinishesPendingCaptureAsNotEligibleWhenTaskCompletesInFlight) {
+       ReturnsTaskStoppedWhenTaskCompletesDuringPendingCapture) {
   TaskId task_id = StartTaskWithHeadlessSurface();
   proto::PauseTaskRequest request;
   request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
-  ResponseFuture<proto::PauseTaskResponse> future;
+  TaskStoppedFuture<proto::PauseTaskResponse> future;
   yield_adapter_->PauseTask(task_id, request, future.GetCallback());
   ASSERT_TRUE(pending_fetch_callback_);
 
@@ -4081,13 +4633,31 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
   EXPECT_CALL(tab_context_service_, UploadPageContext).Times(0);
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTabDetached);
 
-  EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
-  EXPECT_EQ(future.Get().yield_screenshot().status(),
-            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
-  EXPECT_FALSE(future.Get().yield_screenshot().has_tab_context_item());
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error().reason(), proto::TaskStopped::TAB_DETACHED);
 
   // Late fetch completion after task completion is ignored.
   std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       FinishesPendingCaptureAsNotEligibleWhenStoppedByServer) {
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  ResponseFuture<proto::PauseTaskResponse> future;
+  yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+  ASSERT_TRUE(pending_fetch_callback_);
+
+  base::test::TestFuture<bool> stop_future;
+  yield_adapter_->StopTask(task_id, proto::StopTaskRequest(),
+                           stop_future.GetCallback());
+  ASSERT_TRUE(stop_future.Get());
+  std::move(pending_fetch_callback_).Run(MakeScreenshotFetchResult({'a'}));
+
+  EXPECT_FALSE(upload_callback_);
+  EXPECT_EQ(future.Get().yield_screenshot().status(),
+            proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
 }
 
 TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
@@ -4144,20 +4714,21 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
   TaskId task_id = StartTaskWithHeadlessSurface();
   proto::PauseTaskRequest request;
   request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
-  proto::YieldScreenshot::Status observed_status =
-      proto::YieldScreenshot::STATUS_UNSPECIFIED;
+  std::optional<proto::TaskStopped::Reason> observed_reason;
   yield_adapter_->PauseTask(
       task_id, request,
       base::BindLambdaForTesting(
           [&](base::expected<proto::PauseTaskResponse, proto::TaskStopped>
                   response) {
-            observed_status = response.value().yield_screenshot().status();
+            if (!response.has_value()) {
+              observed_reason = response.error().reason();
+            }
             yield_adapter_.reset();
           }));
   ASSERT_TRUE(pending_fetch_callback_);
 
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTabDetached);
-  EXPECT_EQ(observed_status, proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+  EXPECT_EQ(observed_reason, proto::TaskStopped::TAB_DETACHED);
   EXPECT_EQ(yield_adapter_, nullptr);
 }
 
@@ -4360,7 +4931,7 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
 }
 
 TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
-       PauseTaskReportsNotEligibleWhenObserverStopsOrResumesTaskDuringPause) {
+       PauseTaskReturnsTaskStoppedOnObserverStopAndNotEligibleOnResume) {
   // Stopping the task synchronously during `Pause()` destroys the headless
   // surface `WebContents`; capture must not start or dereference it.
   {
@@ -4377,11 +4948,10 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
 
     proto::PauseTaskRequest request;
     request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
-    ResponseFuture<proto::PauseTaskResponse> future;
+    TaskStoppedFuture<proto::PauseTaskResponse> future;
     yield_adapter_->PauseTask(task_id, request, future.GetCallback());
-    EXPECT_EQ(future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
-    EXPECT_EQ(future.Get().yield_screenshot().status(),
-              proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
+    ASSERT_FALSE(future.Get().has_value());
+    EXPECT_EQ(future.Get().error().reason(), proto::TaskStopped::TAB_DETACHED);
     EXPECT_FALSE(pending_fetch_callback_);
   }
 
@@ -4410,6 +4980,29 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
               proto::YieldScreenshot::STATUS_NOT_ELIGIBLE);
     EXPECT_FALSE(pending_fetch_callback_);
   }
+}
+
+TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
+       PauseTaskObserverStopDoesNotRecordYieldScreenshotStatus) {
+  base::HistogramTester histogram_tester;
+  TaskId task_id = StartTaskWithHeadlessSurface();
+  base::CallbackListSubscription sub =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([this, task_id](ActorTask& task) {
+            if (task.id() == task_id &&
+                task.GetState() == ActorTask::State::kPausedByActor) {
+              actor_service_->StopTask(task_id,
+                                       ActorTask::StoppedReason::kTabDetached);
+            }
+          }));
+
+  proto::PauseTaskRequest request;
+  request.set_reason(proto::PauseTaskRequest::YIELD_TO_USER);
+  TaskStoppedFuture<proto::PauseTaskResponse> future;
+  yield_adapter_->PauseTask(task_id, request, future.GetCallback());
+  ASSERT_FALSE(future.Get().has_value());
+
+  histogram_tester.ExpectTotalCount("Actor.YieldScreenshot.Status", 0);
 }
 
 class ActorKeyedServiceAdapterUserConfirmationTest

@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_TRANSPORT_ACTOR_KEYED_SERVICE_ADAPTER_H_
 #define CHROME_BROWSER_ACTOR_TRANSPORT_ACTOR_KEYED_SERVICE_ADAPTER_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -13,6 +14,7 @@
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/lru_cache.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -25,12 +27,10 @@
 #include "chrome/browser/actor/transport/yield_screenshot_capturer.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/transport/actuation_delegate.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace actor {
-
-namespace proto {
-class ObservationConfig;
-}  // namespace proto
 
 class ActorKeyedService;
 class ActorTask;
@@ -91,6 +91,9 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
       std::unique_ptr<TabContextItemUploader> tab_context_item_uploader,
       YieldScreenshotCapturer::FetchScreenshotCallback fetch_screenshot);
 
+  // Maximum number of unreported browser-initiated stops kept at once.
+  static constexpr size_t kMaxStoppedTasks = 64;
+
   static optimization_guide::proto::Actions BuildActionsProto(
       TaskId task_id,
       const proto::PerformActionsRequest& request);
@@ -136,6 +139,22 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   void OnYieldResolved(TaskId task_id);
   void OnYieldCancelled(TaskId task_id);
 
+  // Returns the TaskStopped to report if the browser stopped `task_id` since
+  // the server last heard about it, and forgets the stop.
+  std::optional<proto::TaskStopped> TakeTaskStopped(TaskId task_id);
+
+  // Runs `callback` with `response`, or with a TaskStopped if the browser
+  // stopped `task_id`.
+  void OnActResponse(TaskId task_id,
+                     ActCallback callback,
+                     proto::PerformActionsResponse response);
+
+  // Runs `callback` with `response`, or with a TaskStopped if the browser
+  // stopped `task_id`.
+  void OnResolveYieldResponse(TaskId task_id,
+                              ResolveYieldCallback callback,
+                              proto::ResolveYieldResponse response);
+
   // ActorKeyedService and EnterprisePolicyChecker outlive this adapter.
   raw_ptr<ActorKeyedService> actor_service_;
   raw_ptr<const EnterprisePolicyChecker> enterprise_policy_checker_;
@@ -174,6 +193,13 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   // cancel stale pause captures if the task completes or resumes.
   base::flat_map<TaskId, YieldScreenshotCapturer::RequestId>
       pending_pause_yield_screenshots_;
+  // Tasks started by this adapter that the server has not stopped.
+  absl::flat_hash_set<TaskId> started_task_ids_;
+  // Tasks started by this adapter that the browser stopped, mapped to why,
+  // until the stop is reported to the server. The oldest stop is dropped once
+  // `kMaxStoppedTasks` are kept.
+  base::LRUCache<TaskId, proto::TaskStopped::Reason> stopped_tasks_{
+      kMaxStoppedTasks};
   base::CallbackListSubscription task_state_changed_subscription_;
   base::WeakPtrFactory<ActorKeyedServiceAdapter> weak_ptr_factory_{this};
 };
