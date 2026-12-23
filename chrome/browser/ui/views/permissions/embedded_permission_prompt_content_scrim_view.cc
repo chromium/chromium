@@ -71,7 +71,10 @@ gfx::Rect EmbeddedPermissionPromptContentScrimView::GetScrimBounds(
   }
   return bounds;
 }
-// LINT.ThenChange(//chrome/browser/permissions/chrome_permissions_client.cc:PrivilegedPepcSurfaces)
+// LINT.ThenChange()
+// Intentionally empty: this block only labels the scrim bounds logic that must
+// be checked/implemented when changing `IsPrivilegedInternalWebUIForUIRouting`
+// in `chrome_permissions_client.cc`, without triggering on edits here.
 
 // Only require web contents instance to be passed in and not widget instance
 // (for window sizing) since web contents knows which widget it belongs to.
