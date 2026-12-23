@@ -47,7 +47,14 @@
       }
     });
     dp.Network.onSignedExchangeReceived(({params}) => {
-      const request = this._currentRequestById.get(params.requestId);
+      // Prefetches do not populate devtools_navigation_token, so
+      // SignedExchangePrefetchHandler emits an empty requestId. Fall back to
+      // matching the outer request URL, mirroring DevTools' NetworkManager.
+      const request = params.requestId ?
+          this._currentRequestById.get(params.requestId) :
+          this._requests.findLast(r => r.url ===
+                                          params.info.outerResponse?.url &&
+                                      !r.signedExchangeInfo);
       if (!request) {
         return;
       }
@@ -132,6 +139,16 @@
       });
     }
     return this._session.evaluateAsync(addIframeInPage, url);
+  }
+
+  // Adds a <link rel="prefetch"> for `url` to the page.
+  addPrefetch(url) {
+    return this._session.evaluate(url => {
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.href = url;
+      document.body.appendChild(link);
+    }, url);
   }
 
   requests() {

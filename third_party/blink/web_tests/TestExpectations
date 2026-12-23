@@ -5105,7 +5105,6 @@ crbug.com/818650 [ Linux ] wpt_internal/speech/scripted/speechrecognition-restar
 
 # Prefetching Signed Exchange DevTools tests are flaky.
 crbug.com/41393762 http/tests/devtools/sxg/sxg-prefetch-fail.js [ Failure Pass ]
-crbug.com/41393762 http/tests/devtools/sxg/sxg-prefetch.js [ Failure Pass ]
 
 # Prefetching inspector protocol test is flaky
 crbug.com/40854799 http/tests/inspector-protocol/prefetch/request-will-be-sent.https.js [ Failure Pass ]
