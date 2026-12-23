@@ -139,12 +139,14 @@ void AppearanceSection::RegisterSearchItems() {
 #if BUILDFLAG(IS_LINUX)
 void AppearanceSection::UpdateColorSchemeModeItem() {
   const PrefService* prefs = profile_->GetPrefs();
+  // LINT.IfChange(ShowColorSchemeMode)
   const auto system_theme =
       static_cast<ui::SystemTheme>(prefs->GetInteger(prefs::kSystemTheme));
-  // Mirrors showColorSchemeMode_() in appearance_page.ts.
+  // Mirrors showColorSchemeMode_() in appearance_page_v2.ts.
   const bool shown = !prefs->GetString(prefs::kCurrentThemeID).empty() ||
                      (system_theme != ui::SystemTheme::kGtk &&
                       system_theme != ui::SystemTheme::kQt);
+  // LINT.ThenChange(//chrome/browser/resources/settings/appearance_page/appearance_page_v2.ts:ShowColorSchemeMode)
   if (shown == color_scheme_mode_shown_) {
     return;
   }

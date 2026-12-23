@@ -118,10 +118,12 @@ export class SettingsStartupUrlsPageElement extends
   /**
    * @return Whether "Add new page" and "Use current pages" are allowed.
    */
+  // LINT.IfChange(ShouldAllowUrlsEdit)
   protected shouldAllowUrlsEdit_(): boolean {
     return this.startupUrlsPref_?.enforcement !==
         chrome.settingsPrivate.Enforcement.ENFORCED;
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/on_startup_section.cc:ShowStartupUrlActions)
 }
 
 declare global {

@@ -100,6 +100,7 @@ export class SettingsOnStartupPageElement extends
    * @return Whether the "open specific pages" or "continue and open specific
    *     pages" is selected.
    */
+  // LINT.IfChange(ShowStartupUrls)
   protected showStartupUrls_(): boolean {
     if (!this.restoreOnStartupPref_) {
       return false;
@@ -108,6 +109,7 @@ export class SettingsOnStartupPageElement extends
     return value === PrefValues.OPEN_SPECIFIC ||
         value === PrefValues.CONTINUE_AND_OPEN_SPECIFIC;
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/on_startup_section.cc:ShowStartupUrlActions)
 
   /**
    * Determine whether to show "continue and open specific pages" option.

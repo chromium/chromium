@@ -665,10 +665,12 @@ export class SettingsContactInfoPageElement extends
     return this.i18n(messageKey, fullLabel);
   }
 
+  // LINT.IfChange(ShowGmailOtpFillingToggle)
   private computeShowGmailOtpFillingToggle_(): boolean {
     return !!this.accountInfo_ &&
         loadTimeData.getBoolean('autofillGmailOtpFillingEnabled');
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/autofill_section.cc:ShowGmailOtpFillingToggle)
 
   private getRecordTypeSuffix_(
       recordType: chrome.autofillPrivate.AddressRecordType): string {

@@ -378,12 +378,14 @@ export class SettingsAppearancePageV2Element extends
   }
 
   /** @return Whether to show the color scheme mode toggle. */
+  // LINT.IfChange(ShowColorSchemeMode)
   protected showColorSchemeMode_(): boolean {
     const themeId = this.themeIdPref_?.value;
     return !!themeId ||
         this.systemTheme_ !== SystemTheme.GTK &&
         this.systemTheme_ !== SystemTheme.QT;
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/appearance_section.cc:ShowColorSchemeMode)
   // </if>
 
   // <if expr="not is_linux">

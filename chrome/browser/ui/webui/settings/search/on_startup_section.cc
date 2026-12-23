@@ -71,6 +71,7 @@ void OnStartupSection::RegisterSearchItems(Profile* profile) {
 
 void OnStartupSection::UpdateStartupUrlActionItems() {
   const PrefService* prefs = pref_change_registrar_.prefs();
+  // LINT.IfChange(ShowStartupUrlActions)
   const int restore_on_startup = prefs->GetInteger(prefs::kRestoreOnStartup);
   // Mirrors showStartupUrls_() in on_startup_page.ts and
   // shouldAllowUrlsEdit_() in startup_urls_page.ts.
@@ -79,6 +80,9 @@ void OnStartupSection::UpdateStartupUrlActionItems() {
        restore_on_startup == SessionStartupPref::kPrefValueLastAndURLs) &&
       CHECK_DEREF(prefs->FindPreference(prefs::kURLsToRestoreOnStartup))
           .IsUserModifiable();
+  // LINT.ThenChange(
+  //     //chrome/browser/resources/settings/on_startup_page/on_startup_page.ts:ShowStartupUrls|
+  //     //chrome/browser/resources/settings/on_startup_page/startup_urls_page.ts:ShouldAllowUrlsEdit)
   if (shown == startup_url_actions_shown_) {
     return;
   }

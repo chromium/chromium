@@ -214,8 +214,12 @@ void AutofillSection::UpdateGmailOtpFillingItem() {
   signin::IdentityManager* identity_manager =
       identity_manager_observation_.GetSource();
   CHECK(identity_manager);
+  // LINT.IfChange(ShowGmailOtpFillingToggle)
+  // Feature-flag gate ("autofillGmailOtpFillingEnabled") is checked in
+  // RegisterSearchItems() before observing IdentityManager.
   const bool shown =
       identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  // LINT.ThenChange(//chrome/browser/resources/settings/autofill_page/contact_info/contact_info_page.ts:ShowGmailOtpFillingToggle)
   if (shown == gmail_otp_filling_shown_) {
     return;
   }
