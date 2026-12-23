@@ -151,6 +151,26 @@ class InterfaceUse:
   def js_passes_pending_associated_remote(self):
     return PendingEndpoint.ASSOCIATED_REMOTE in self.js_sent_endpoints
 
+  # Whether the browser passes a `pending_receiver` of the interface.
+  @property
+  def browser_passes_pending_receiver(self):
+    return PendingEndpoint.RECEIVER in self.browser_sent_endpoints
+
+  # Whether the browser passes a `pending_associated_receiver` of the
+  # interface.
+  @property
+  def browser_passes_pending_associated_receiver(self):
+    return PendingEndpoint.ASSOCIATED_RECEIVER in self.browser_sent_endpoints
+
+  # Whether the browser passes a `pending_receiver` or a
+  # `pending_associated_receiver` of the interface.
+  @property
+  def browser_passes_any_pending_receiver(self):
+    return (
+      self.browser_passes_pending_receiver
+      or self.browser_passes_pending_associated_receiver
+    )
+
 
 @dataclasses.dataclass(frozen=True)
 class ReplyStep:
@@ -228,7 +248,9 @@ class Generator(generator.Generator):
       "module": self.module,
       "mojo_scripts_page_path": self._GetMojoScriptsPagePath(),
       "primary": self.primary_interface,
-      # `InterfaceUse`s of the interfaces that JS calls / implements.
+      # `InterfaceUse`s of all interfaces, and of the ones that JS calls /
+      # implements.
+      "interface_uses": list(self.interfaces_uses.values()),
       "js_called_interfaces_uses": [
         use for use in self.interfaces_uses.values() if use.js_calls
       ],

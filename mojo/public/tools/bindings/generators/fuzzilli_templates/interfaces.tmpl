@@ -1,19 +1,23 @@
 {%- import "macros.tmpl" as macros -%}
 
 extension ILType {
-{%- for use in js_called_interfaces_uses %}
-{%- set remote = use.interface %}
-    // {{remote.name}}
-    fileprivate static let {{remote|format_il_type}}: ILType = .object(
-        ofGroup: "{{remote|fully_qualified_name}}Remote",
+{%- for use in interface_uses %}
+{%- set interface = use.interface %}
+    // {{interface.name}}
+    {%- if use.js_calls %}
+    fileprivate static let {{interface|format_il_type}}: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}Remote",
         withProperties: ["$"],
         withMethods: [
-            {%- for method in remote.methods %}
+            {%- for method in interface.methods %}
             "{{method.name}}",
             {%- endfor %}
         ])
-    fileprivate static let js{{remote|format_unique_name}}RemoteWrapper: ILType = .object(
-        ofGroup: "{{remote|fully_qualified_name}}RemoteWrapper",
+    {%- endif %}
+    {%- if use.js_calls or use.js_passes_pending_remote or
+           use.js_passes_pending_associated_remote %}
+    fileprivate static let js{{interface|format_unique_name}}RemoteWrapper: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}RemoteWrapper",
         withMethods: [
           "close",
           "isBound",
@@ -24,36 +28,45 @@ extension ILType {
           "associateAndPassReceiver",
           {%- endif %}
         ])
-
-    {#- Avoid duplicate definitions #}
-    {%- if not use.js_implements %}
-        {%- if use.has_pending_receiver %}
-    fileprivate static let js{{remote|format_unique_name}}PendingReceiver: ILType = .object(
-        ofGroup: "{{remote|fully_qualified_name}}PendingReceiver")
-        {%- endif %}
-        {%- if use.has_pending_associated_receiver %}
-    fileprivate static let js{{remote|format_unique_name}}PendingAssociatedReceiver: ILType = .object(
-        ofGroup: "{{remote|fully_qualified_name}}PendingAssociatedReceiver")
-        {%- endif %}
     {%- endif %}
-{% endfor -%}
-{%- for use in js_implemented_interfaces_uses %}
-{%- set receiver = use.interface %}
-    // {{receiver.name}}
-    fileprivate static let js{{receiver|format_unique_name}}CallbackRouter: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}CallbackRouter",
+    {%- if use.js_passes_pending_remote %}
+    fileprivate static let js{{interface|format_unique_name}}PendingRemote: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}PendingRemote",
+        withProperties: ["$"])
+    {%- endif %}
+    {%- if use.js_passes_pending_associated_remote %}
+    fileprivate static let js{{interface|format_unique_name}}PendingAssociatedRemote: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}PendingAssociatedRemote",
+        withProperties: ["$"])
+    {%- endif %}
+    {%- if use.has_pending_receiver %}
+    fileprivate static let js{{interface|format_unique_name}}PendingReceiver: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}PendingReceiver"
+        {%- if use.browser_passes_pending_receiver %},
+        withProperties: ["handle"]
+        {%- endif %})
+    {%- endif %}
+    {%- if use.has_pending_associated_receiver %}
+    fileprivate static let js{{interface|format_unique_name}}PendingAssociatedReceiver: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}PendingAssociatedReceiver"
+        {%- if use.browser_passes_pending_associated_receiver %},
+        withProperties: ["handle"]
+        {%- endif %})
+    {%- endif %}
+    {%- if use.js_implements %}
+    fileprivate static let js{{interface|format_unique_name}}CallbackRouter: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}CallbackRouter",
         withProperties: [
             "$",
-            {%- for method in receiver.methods %}
+            {%- for method in interface.methods %}
             "{{method.name}}",
             {%- endfor %}
         ])
-    fileprivate static let js{{receiver|format_unique_name}}CallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}CallbackRouterReceiverHelper",
+    fileprivate static let js{{interface|format_unique_name}}CallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}CallbackRouterReceiverHelper",
         withMethods: [
           "close",
-          {%- if use.has_pending_receiver or
-                 use.has_pending_associated_receiver %}
+          {%- if use.browser_passes_any_pending_receiver %}
           "bindHandle",
           {%- endif %}
           {%- if use.js_passes_pending_remote %}
@@ -63,74 +76,31 @@ extension ILType {
           "associateAndPassRemote",
           {%- endif %}
         ])
-    {%- if use.has_pending_receiver or
-           use.has_pending_associated_receiver %}
-    fileprivate static let js{{receiver|format_unique_name}}ReceiverEndpoint: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}ReceiverEndpoint")
-    {%- endif %}
-    {%- if use.has_pending_receiver %}
-    fileprivate static let js{{receiver|format_unique_name}}PendingReceiver: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}PendingReceiver"
-        {%- if use.has_pending_receiver or
-               use.has_pending_associated_receiver %},
-        withProperties: ["handle"]
-        {%- endif %})
-    {%- endif %}
-    {%- if use.js_passes_pending_remote %}
-    fileprivate static let js{{receiver|format_unique_name}}PendingRemote: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}PendingRemote",
-        withProperties: ["$"])
-    {%- endif %}
-    {%- if use.has_pending_associated_receiver %}
-    fileprivate static let js{{receiver|format_unique_name}}PendingAssociatedReceiver: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}PendingAssociatedReceiver"
-        {%- if use.has_pending_receiver or
-               use.has_pending_associated_receiver %},
-        withProperties: ["handle"]
-        {%- endif %})
-    {%- endif %}
-    {%- if use.js_passes_pending_associated_remote %}
-    fileprivate static let js{{receiver|format_unique_name}}PendingAssociatedRemote: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}PendingAssociatedRemote",
-        withProperties: ["$"])
-    {%- endif %}
-    {#- Avoid duplicate definitions #}
-    {%- if not use.js_calls %}
-        {%- if use.js_passes_pending_remote or
-               use.js_passes_pending_associated_remote %}
-    fileprivate static let js{{receiver|format_unique_name}}RemoteWrapper: ILType = .object(
-        ofGroup: "{{receiver|fully_qualified_name}}RemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
-          {%- if use.js_passes_pending_receiver %}
-          "bindNewPipeAndPassReceiver",
-          {%- endif %}
-          {%- if use.js_passes_pending_associated_receiver %}
-          "associateAndPassReceiver",
-          {%- endif %}
-        ])
+        {%- if use.browser_passes_any_pending_receiver %}
+    fileprivate static let js{{interface|format_unique_name}}ReceiverEndpoint: ILType = .object(
+        ofGroup: "{{interface|fully_qualified_name}}ReceiverEndpoint")
         {%- endif %}
-    {%- endif %}
-    {%- for method in receiver.methods %}
+        {%- for method in interface.methods %}
     fileprivate static let js{{method|callback_receiver_name}}: ILType = .object(
         ofGroup: "{{method|callback_receiver_name}}",
         withMethods: ["addListener"])
-    {%- endfor %}
+        {%- endfor %}
+    {%- endif %}
 {% endfor -%}
 }
 
 extension ObjectGroup {
-{%- for use in js_called_interfaces_uses %}
-{%- set remote = use.interface %}
-    // {{remote.name}}
-    fileprivate static let {{remote|format_unique_name|to_camel(True)}}Remote = ObjectGroup(
-        name: "{{remote|fully_qualified_name}}Remote",
-        instanceType: .{{remote|format_il_type}},
-        properties: ["$": .js{{remote|format_unique_name}}RemoteWrapper],
-        {%- if remote.methods %}
+{%- for use in interface_uses %}
+{%- set interface = use.interface %}
+    // {{interface.name}}
+    {%- if use.js_calls %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}Remote = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}Remote",
+        instanceType: .{{interface|format_il_type}},
+        properties: ["$": .js{{interface|format_unique_name}}RemoteWrapper],
+        {%- if interface.methods %}
         methods: [
-        {%- for method in remote.methods %}
+        {%- for method in interface.methods %}
             "{{method.name}}": [
             {%- for parameter in method.parameters %}
                 {{ macros.to_fuzzilli_parameter(parameter) }},
@@ -150,79 +120,107 @@ extension ObjectGroup {
         {%- else %}
         methods: [:]
         {%- endif %}
-    )
-
-    fileprivate static let {{remote|format_unique_name|to_camel(True)}}RemoteWrapper = ObjectGroup(
-        name: "{{remote|fully_qualified_name}}RemoteWrapper",
-        instanceType: .js{{remote|format_unique_name}}RemoteWrapper,
+    ){{ "\n" }}
+    {%- endif %}
+    {%- if use.js_calls or use.js_passes_pending_remote or
+           use.js_passes_pending_associated_remote %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}RemoteWrapper = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}RemoteWrapper",
+        instanceType: .js{{interface|format_unique_name}}RemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
             {%- if use.js_passes_pending_receiver %}
-            "bindNewPipeAndPassReceiver": [] => .js{{remote|format_unique_name}}PendingReceiver,
+            "bindNewPipeAndPassReceiver": [] => .js{{interface|format_unique_name}}PendingReceiver,
             {%- endif %}
             {%- if use.js_passes_pending_associated_receiver %}
-            "associateAndPassReceiver": [] => .js{{remote|format_unique_name}}PendingAssociatedReceiver,
+            {#- TODO(crbug.com/532195391): Investigate associateAndPassReceiver impact on correctness #}
+            "associateAndPassReceiver": [] => .js{{interface|format_unique_name}}PendingAssociatedReceiver,
             {%- endif %}
         ])
-
-    {#- Avoid duplicate definitions #}
-    {%- if not use.js_implements %}
-        {%- if use.has_pending_receiver %}
-    fileprivate static let {{remote|format_unique_name|to_camel(True)}}PendingReceiver = ObjectGroup(
-        name: "{{remote|fully_qualified_name}}PendingReceiver",
-        instanceType: .js{{remote|format_unique_name}}PendingReceiver,
-        properties: [:],
-        methods: [:]
-    )
-        {%- endif %}
-        {%- if use.has_pending_associated_receiver %}
-    fileprivate static let {{remote|format_unique_name|to_camel(True)}}PendingAssociatedReceiver = ObjectGroup(
-        name: "{{remote|fully_qualified_name}}PendingAssociatedReceiver",
-        instanceType: .js{{remote|format_unique_name}}PendingAssociatedReceiver,
-        properties: [:],
-        methods: [:]
-    )
-        {%- endif %}
     {%- endif %}
-{% endfor -%}
-{%- for use in js_implemented_interfaces_uses %}
-{%- set receiver = use.interface %}
-    // {{receiver.name}}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}CallbackRouter = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}CallbackRouter",
-        instanceType: .js{{receiver|format_unique_name}}CallbackRouter,
+    {%- if use.js_passes_pending_remote %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}PendingRemote = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}PendingRemote",
+        instanceType: .js{{interface|format_unique_name}}PendingRemote,
+        properties: ["$": .js{{interface|format_unique_name}}RemoteWrapper],
+        methods: [:]
+    )
+    {%- endif %}
+    {%- if use.js_passes_pending_associated_remote %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}PendingAssociatedRemote = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}PendingAssociatedRemote",
+        instanceType: .js{{interface|format_unique_name}}PendingAssociatedRemote,
+        properties: ["$": .js{{interface|format_unique_name}}RemoteWrapper],
+        methods: [:]
+    )
+    {%- endif %}
+    {%- if use.has_pending_receiver %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}PendingReceiver = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}PendingReceiver",
+        instanceType: .js{{interface|format_unique_name}}PendingReceiver,
+        {%- if use.browser_passes_pending_receiver %}
+        properties: ["handle": .js{{interface|format_unique_name}}ReceiverEndpoint],
+        {%- else %}
+        properties: [:],
+        {%- endif %}
+        methods: [:]
+    )
+    {%- endif %}
+    {%- if use.has_pending_associated_receiver %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}PendingAssociatedReceiver = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}PendingAssociatedReceiver",
+        instanceType: .js{{interface|format_unique_name}}PendingAssociatedReceiver,
+        {%- if use.browser_passes_pending_associated_receiver %}
+        properties: ["handle": .js{{interface|format_unique_name}}ReceiverEndpoint],
+        {%- else %}
+        properties: [:],
+        {%- endif %}
+        methods: [:]
+    )
+    {%- endif %}
+    {%- if use.js_implements %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}CallbackRouter = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}CallbackRouter",
+        instanceType: .js{{interface|format_unique_name}}CallbackRouter,
         properties: [
-            "$": .js{{receiver|format_unique_name}}CallbackRouterReceiverHelper,
-            {%- for method in receiver.methods %}
+            "$": .js{{interface|format_unique_name}}CallbackRouterReceiverHelper,
+            {%- for method in interface.methods %}
             "{{method.name}}": .js{{method|callback_receiver_name}},
             {%- endfor %}
         ],
         methods: [:]
     )
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}CallbackRouterReceiverHelper = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}CallbackRouterReceiverHelper",
-        instanceType: .js{{receiver|format_unique_name}}CallbackRouterReceiverHelper,
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}CallbackRouterReceiverHelper = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}CallbackRouterReceiverHelper",
+        instanceType: .js{{interface|format_unique_name}}CallbackRouterReceiverHelper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
-            {%- if use.has_pending_receiver or
-                   use.has_pending_associated_receiver %}
-            "bindHandle": [.plain(.js{{receiver|format_unique_name}}ReceiverEndpoint)] => .undefined,
+            {%- if use.browser_passes_any_pending_receiver %}
+            "bindHandle": [.plain(.js{{interface|format_unique_name}}ReceiverEndpoint)] => .undefined,
             {%- endif %}
             {%- if use.js_passes_pending_remote %}
                 {%- if use.js_calls %}
-            "bindNewPipeAndPassRemote": [] => .{{receiver|format_il_type}},
+            "bindNewPipeAndPassRemote": [] => .{{interface|format_il_type}},
                 {%- else %}
-            "bindNewPipeAndPassRemote": [] => .js{{receiver|format_unique_name}}PendingRemote,
+            "bindNewPipeAndPassRemote": [] => .js{{interface|format_unique_name}}PendingRemote,
                 {%- endif %}
             {%- endif %}
             {%- if use.js_passes_pending_associated_remote %}
-            "associateAndPassRemote": [] => .js{{receiver|format_unique_name}}PendingAssociatedRemote,
+            "associateAndPassRemote": [] => .js{{interface|format_unique_name}}PendingAssociatedRemote,
             {%- endif %}
         ])
-    {%- for method in receiver.methods %}
+        {%- if use.browser_passes_any_pending_receiver %}
+    fileprivate static let {{interface|format_unique_name|to_camel(True)}}ReceiverEndpoint = ObjectGroup(
+        name: "{{interface|fully_qualified_name}}ReceiverEndpoint",
+        instanceType: .js{{interface|format_unique_name}}ReceiverEndpoint,
+        properties: [:],
+        methods: [:]
+    )
+        {%- endif %}
+        {%- for method in interface.methods %}
 
     fileprivate static let {{method|callback_receiver_name|to_camel(True)}} = ObjectGroup(
         name: "{{method|callback_receiver_name}}",
@@ -240,78 +238,7 @@ extension ObjectGroup {
                         ] => .undefined))
             ] => .integer,
         ])
-    {%- endfor %}
-    {%- if use.has_pending_receiver or
-           use.has_pending_associated_receiver %}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}ReceiverEndpoint = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}ReceiverEndpoint",
-        instanceType: .js{{receiver|format_unique_name}}ReceiverEndpoint,
-        properties: [:],
-        methods: [:]
-    )
-    {%- endif %}
-    {%- if use.has_pending_receiver %}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}PendingReceiver = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}PendingReceiver",
-        instanceType: .js{{receiver|format_unique_name}}PendingReceiver,
-        {%- if use.has_pending_receiver or
-               use.has_pending_associated_receiver %}
-        properties: ["handle": .js{{receiver|format_unique_name}}ReceiverEndpoint],
-        {%- else %}
-        properties: [:],
-        {%- endif %}
-        methods: [:]
-    )
-    {%- endif %}
-    {%- if use.js_passes_pending_remote %}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}PendingRemote = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}PendingRemote",
-        instanceType: .js{{receiver|format_unique_name}}PendingRemote,
-        properties: ["$": .js{{receiver|format_unique_name}}RemoteWrapper],
-        methods: [:]
-    )
-    {%- endif %}
-    {%- if use.has_pending_associated_receiver %}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}PendingAssociatedReceiver = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}PendingAssociatedReceiver",
-        instanceType: .js{{receiver|format_unique_name}}PendingAssociatedReceiver,
-        {%- if use.has_pending_receiver or
-               use.has_pending_associated_receiver %}
-        properties: ["handle": .js{{receiver|format_unique_name}}ReceiverEndpoint],
-        {%- else %}
-        properties: [:],
-        {%- endif %}
-        methods: [:]
-    )
-    {%- endif %}
-    {%- if use.js_passes_pending_associated_remote %}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}PendingAssociatedRemote = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}PendingAssociatedRemote",
-        instanceType: .js{{receiver|format_unique_name}}PendingAssociatedRemote,
-        properties: ["$": .js{{receiver|format_unique_name}}RemoteWrapper],
-        methods: [:]
-    )
-    {%- endif %}
-    {#- Avoid duplicate definitions #}
-    {%- if not use.js_calls %}
-        {%- if use.js_passes_pending_remote or
-               use.js_passes_pending_associated_remote %}
-    fileprivate static let {{receiver|format_unique_name|to_camel(True)}}RemoteWrapper = ObjectGroup(
-        name: "{{receiver|fully_qualified_name}}RemoteWrapper",
-        instanceType: .js{{receiver|format_unique_name}}RemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-            {%- if use.js_passes_pending_receiver %}
-            "bindNewPipeAndPassReceiver": [] => .js{{receiver|format_unique_name}}PendingReceiver,
-            {%- endif %}
-            {%- if use.js_passes_pending_associated_receiver %}
-            {#- TODO(crbug.com/532195391): Investigate associateAndPassReceiver impact on correctness #}
-            "associateAndPassReceiver": [] => .js{{receiver|format_unique_name}}PendingAssociatedReceiver,
-            {%- endif %}
-        ])
-        {%- endif %}
+        {%- endfor %}
     {%- endif %}
 {% endfor -%}
 }

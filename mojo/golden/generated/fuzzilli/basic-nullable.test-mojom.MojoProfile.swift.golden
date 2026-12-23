@@ -34,6 +34,15 @@ extension ILType {
         ])
 
     // Observer
+    fileprivate static let jsGoldenObserverRemoteWrapper: ILType = .object(
+        ofGroup: "golden.ObserverRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenObserverPendingAssociatedRemote: ILType = .object(
+        ofGroup: "golden.ObserverPendingAssociatedRemote",
+        withProperties: ["$"])
     fileprivate static let jsGoldenObserverCallbackRouter: ILType = .object(
         ofGroup: "golden.ObserverCallbackRouter",
         withProperties: [
@@ -47,15 +56,6 @@ extension ILType {
         withMethods: [
           "close",
           "associateAndPassRemote",
-        ])
-    fileprivate static let jsGoldenObserverPendingAssociatedRemote: ILType = .object(
-        ofGroup: "golden.ObserverPendingAssociatedRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenObserverRemoteWrapper: ILType = .object(
-        ofGroup: "golden.ObserverRemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
         ])
     fileprivate static let jsGoldenObserverSendDelegateCallbackReceiver: ILType = .object(
         ofGroup: "GoldenObserverSendDelegateCallbackReceiver",
@@ -110,6 +110,20 @@ extension ObjectGroup {
         ])
 
     // Observer
+    fileprivate static let goldenObserverRemoteWrapper = ObjectGroup(
+        name: "golden.ObserverRemoteWrapper",
+        instanceType: .jsGoldenObserverRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenObserverPendingAssociatedRemote = ObjectGroup(
+        name: "golden.ObserverPendingAssociatedRemote",
+        instanceType: .jsGoldenObserverPendingAssociatedRemote,
+        properties: ["$": .jsGoldenObserverRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenObserverCallbackRouter = ObjectGroup(
         name: "golden.ObserverCallbackRouter",
         instanceType: .jsGoldenObserverCallbackRouter,
@@ -169,20 +183,6 @@ extension ObjectGroup {
                         [
                         ] => .undefined))
             ] => .integer,
-        ])
-    fileprivate static let goldenObserverPendingAssociatedRemote = ObjectGroup(
-        name: "golden.ObserverPendingAssociatedRemote",
-        instanceType: .jsGoldenObserverPendingAssociatedRemote,
-        properties: ["$": .jsGoldenObserverRemoteWrapper],
-        methods: [:]
-    )
-    fileprivate static let goldenObserverRemoteWrapper = ObjectGroup(
-        name: "golden.ObserverRemoteWrapper",
-        instanceType: .jsGoldenObserverRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
         ])
 }
 

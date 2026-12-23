@@ -29,6 +29,9 @@ extension ILType {
             "returnMixedAssociated",
             "passImplementedRemotes",
             "returnImplementedReceivers",
+            "passBothEnds",
+            "passMixedReceiver",
+            "returnMixedReceiver",
         ])
     fileprivate static let jsGoldenPrimaryRemoteWrapper: ILType = .object(
         ofGroup: "golden.PrimaryRemoteWrapper",
@@ -36,6 +39,44 @@ extension ILType {
           "close",
           "isBound",
         ])
+
+    // RemoteFromJs
+    fileprivate static let jsGoldenRemoteFromJsRemoteWrapper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsPendingRemote: ILType = .object(
+        ofGroup: "golden.RemoteFromJsPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenRemoteFromJsCallbackRouter: ILType = .object(
+        ofGroup: "golden.RemoteFromJsCallbackRouter",
+        withProperties: [
+            "$",
+            "passRemote",
+            "passReceiver",
+            "returnRemote",
+            "returnReceiver",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsPassRemoteCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenRemoteFromJsPassRemoteCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenRemoteFromJsPassReceiverCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenRemoteFromJsPassReceiverCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenRemoteFromJsReturnRemoteCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenRemoteFromJsReturnRemoteCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenRemoteFromJsReturnReceiverCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenRemoteFromJsReturnReceiverCallbackReceiver",
+        withMethods: ["addListener"])
 
     // RemoteFromBrowserViaRemoteFromJs
     fileprivate static let jsGoldenRemoteFromBrowserViaRemoteFromJsRemote: ILType = .object(
@@ -48,6 +89,46 @@ extension ILType {
         withMethods: [
           "close",
           "isBound",
+        ])
+
+    // ReceiverFromBrowserViaRemoteFromJs
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsPendingReceiver: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsPendingReceiver",
+        withProperties: ["handle"])
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsCallbackRouter: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindHandle",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsReceiverEndpoint: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsReceiverEndpoint")
+
+    // RemoteFromJsViaRemoteFromJs
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsRemoteWrapper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromJsRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsPendingRemote: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromJsPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsCallbackRouter: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromJsCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromJsCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
         ])
 
     // ReceiverFromJsViaRemoteFromJs
@@ -86,6 +167,28 @@ extension ILType {
     fileprivate static let jsGoldenReceiverFromJsPendingReceiver: ILType = .object(
         ofGroup: "golden.ReceiverFromJsPendingReceiver")
 
+    // RemoteFromJsViaReceiverFromJs
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsRemoteWrapper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromJsRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromJsPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsCallbackRouter: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromJsCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromJsCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
+        ])
+
     // ReceiverFromJsViaReceiverFromJs
     fileprivate static let jsGoldenReceiverFromJsViaReceiverFromJsRemote: ILType = .object(
         ofGroup: "golden.ReceiverFromJsViaReceiverFromJsRemote",
@@ -115,6 +218,24 @@ extension ILType {
           "isBound",
         ])
 
+    // ReceiverFromBrowserViaReceiverFromJs
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsPendingReceiver: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsPendingReceiver",
+        withProperties: ["handle"])
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsCallbackRouter: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindHandle",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsReceiverEndpoint: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsReceiverEndpoint")
+
     // RemoteFromBrowser
     fileprivate static let jsGoldenRemoteFromBrowserRemote: ILType = .object(
         ofGroup: "golden.RemoteFromBrowserRemote",
@@ -130,6 +251,28 @@ extension ILType {
         withMethods: [
           "close",
           "isBound",
+        ])
+
+    // RemoteFromJsViaRemoteFromBrowser
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserCallbackRouter: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
         ])
 
     // ReceiverFromJsViaRemoteFromBrowser
@@ -161,6 +304,58 @@ extension ILType {
           "isBound",
         ])
 
+    // ReceiverFromBrowserViaRemoteFromBrowser
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserPendingReceiver: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserPendingReceiver",
+        withProperties: ["handle"])
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserCallbackRouter: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindHandle",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserReceiverEndpoint: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserReceiverEndpoint")
+
+    // ReceiverFromBrowser
+    fileprivate static let jsGoldenReceiverFromBrowserPendingReceiver: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserPendingReceiver",
+        withProperties: ["handle"])
+    fileprivate static let jsGoldenReceiverFromBrowserCallbackRouter: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserCallbackRouter",
+        withProperties: [
+            "$",
+            "passRemote",
+            "passReceiver",
+            "returnRemote",
+            "returnReceiver",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindHandle",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserReceiverEndpoint: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserReceiverEndpoint")
+    fileprivate static let jsGoldenReceiverFromBrowserPassRemoteCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenReceiverFromBrowserPassRemoteCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenReceiverFromBrowserPassReceiverCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenReceiverFromBrowserPassReceiverCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenReceiverFromBrowserReturnRemoteCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenReceiverFromBrowserReturnRemoteCallbackReceiver",
+        withMethods: ["addListener"])
+    fileprivate static let jsGoldenReceiverFromBrowserReturnReceiverCallbackReceiver: ILType = .object(
+        ofGroup: "GoldenReceiverFromBrowserReturnReceiverCallbackReceiver",
+        withMethods: ["addListener"])
+
     // RemoteFromBrowserViaReceiverFromBrowser
     fileprivate static let jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemote: ILType = .object(
         ofGroup: "golden.RemoteFromBrowserViaReceiverFromBrowserRemote",
@@ -172,6 +367,46 @@ extension ILType {
         withMethods: [
           "close",
           "isBound",
+        ])
+
+    // ReceiverFromBrowserViaReceiverFromBrowser
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserPendingReceiver: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserPendingReceiver",
+        withProperties: ["handle"])
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserCallbackRouter: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindHandle",
+        ])
+    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserReceiverEndpoint: ILType = .object(
+        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserReceiverEndpoint")
+
+    // RemoteFromJsViaReceiverFromBrowser
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserPendingRemote: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserCallbackRouter: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
         ])
 
     // ReceiverFromJsViaReceiverFromBrowser
@@ -202,6 +437,24 @@ extension ILType {
           "close",
           "isBound",
         ])
+    fileprivate static let jsGoldenMixedRemotePendingRemote: ILType = .object(
+        ofGroup: "golden.MixedRemotePendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenMixedRemotePendingAssociatedRemote: ILType = .object(
+        ofGroup: "golden.MixedRemotePendingAssociatedRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenMixedRemoteCallbackRouter: ILType = .object(
+        ofGroup: "golden.MixedRemoteCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenMixedRemoteCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.MixedRemoteCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
+          "associateAndPassRemote",
+        ])
 
     // MixedAssociatedRemote
     fileprivate static let jsGoldenMixedAssociatedRemoteRemote: ILType = .object(
@@ -215,260 +468,9 @@ extension ILType {
           "close",
           "isBound",
         ])
-
-    // RemoteFromJs
-    fileprivate static let jsGoldenRemoteFromJsCallbackRouter: ILType = .object(
-        ofGroup: "golden.RemoteFromJsCallbackRouter",
-        withProperties: [
-            "$",
-            "passRemote",
-            "passReceiver",
-            "returnRemote",
-            "returnReceiver",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindNewPipeAndPassRemote",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsPendingRemote: ILType = .object(
-        ofGroup: "golden.RemoteFromJsPendingRemote",
+    fileprivate static let jsGoldenMixedAssociatedRemotePendingRemote: ILType = .object(
+        ofGroup: "golden.MixedAssociatedRemotePendingRemote",
         withProperties: ["$"])
-    fileprivate static let jsGoldenRemoteFromJsRemoteWrapper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsRemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsPassRemoteCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenRemoteFromJsPassRemoteCallbackReceiver",
-        withMethods: ["addListener"])
-    fileprivate static let jsGoldenRemoteFromJsPassReceiverCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenRemoteFromJsPassReceiverCallbackReceiver",
-        withMethods: ["addListener"])
-    fileprivate static let jsGoldenRemoteFromJsReturnRemoteCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenRemoteFromJsReturnRemoteCallbackReceiver",
-        withMethods: ["addListener"])
-    fileprivate static let jsGoldenRemoteFromJsReturnReceiverCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenRemoteFromJsReturnReceiverCallbackReceiver",
-        withMethods: ["addListener"])
-
-    // ReceiverFromBrowserViaRemoteFromJs
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsCallbackRouter: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindHandle",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsReceiverEndpoint: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsReceiverEndpoint")
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromJsPendingReceiver: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromJsPendingReceiver",
-        withProperties: ["handle"])
-
-    // RemoteFromJsViaRemoteFromJs
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsCallbackRouter: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromJsCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromJsCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindNewPipeAndPassRemote",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsPendingRemote: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromJsPendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromJsRemoteWrapper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromJsRemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
-        ])
-
-    // RemoteFromJsViaReceiverFromJs
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsCallbackRouter: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromJsCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromJsCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindNewPipeAndPassRemote",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromJsPendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromJsRemoteWrapper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromJsRemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
-        ])
-
-    // ReceiverFromBrowserViaReceiverFromJs
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsCallbackRouter: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindHandle",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsReceiverEndpoint: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsReceiverEndpoint")
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromJsPendingReceiver: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromJsPendingReceiver",
-        withProperties: ["handle"])
-
-    // RemoteFromJsViaRemoteFromBrowser
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserCallbackRouter: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindNewPipeAndPassRemote",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserPendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaRemoteFromBrowserRemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
-        ])
-
-    // ReceiverFromBrowserViaRemoteFromBrowser
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserCallbackRouter: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindHandle",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserReceiverEndpoint: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserReceiverEndpoint")
-    fileprivate static let jsGoldenReceiverFromBrowserViaRemoteFromBrowserPendingReceiver: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaRemoteFromBrowserPendingReceiver",
-        withProperties: ["handle"])
-
-    // ReceiverFromBrowser
-    fileprivate static let jsGoldenReceiverFromBrowserCallbackRouter: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserCallbackRouter",
-        withProperties: [
-            "$",
-            "passRemote",
-            "passReceiver",
-            "returnRemote",
-            "returnReceiver",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindHandle",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserReceiverEndpoint: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserReceiverEndpoint")
-    fileprivate static let jsGoldenReceiverFromBrowserPendingReceiver: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserPendingReceiver",
-        withProperties: ["handle"])
-    fileprivate static let jsGoldenReceiverFromBrowserPassRemoteCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenReceiverFromBrowserPassRemoteCallbackReceiver",
-        withMethods: ["addListener"])
-    fileprivate static let jsGoldenReceiverFromBrowserPassReceiverCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenReceiverFromBrowserPassReceiverCallbackReceiver",
-        withMethods: ["addListener"])
-    fileprivate static let jsGoldenReceiverFromBrowserReturnRemoteCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenReceiverFromBrowserReturnRemoteCallbackReceiver",
-        withMethods: ["addListener"])
-    fileprivate static let jsGoldenReceiverFromBrowserReturnReceiverCallbackReceiver: ILType = .object(
-        ofGroup: "GoldenReceiverFromBrowserReturnReceiverCallbackReceiver",
-        withMethods: ["addListener"])
-
-    // ReceiverFromBrowserViaReceiverFromBrowser
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserCallbackRouter: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindHandle",
-        ])
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserReceiverEndpoint: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserReceiverEndpoint")
-    fileprivate static let jsGoldenReceiverFromBrowserViaReceiverFromBrowserPendingReceiver: ILType = .object(
-        ofGroup: "golden.ReceiverFromBrowserViaReceiverFromBrowserPendingReceiver",
-        withProperties: ["handle"])
-
-    // RemoteFromJsViaReceiverFromBrowser
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserCallbackRouter: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindNewPipeAndPassRemote",
-        ])
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserPendingRemote: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserPendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper: ILType = .object(
-        ofGroup: "golden.RemoteFromJsViaReceiverFromBrowserRemoteWrapper",
-        withMethods: [
-          "close",
-          "isBound",
-        ])
-
-    // MixedRemote
-    fileprivate static let jsGoldenMixedRemoteCallbackRouter: ILType = .object(
-        ofGroup: "golden.MixedRemoteCallbackRouter",
-        withProperties: [
-            "$",
-        ])
-    fileprivate static let jsGoldenMixedRemoteCallbackRouterReceiverHelper: ILType = .object(
-        ofGroup: "golden.MixedRemoteCallbackRouterReceiverHelper",
-        withMethods: [
-          "close",
-          "bindNewPipeAndPassRemote",
-          "associateAndPassRemote",
-        ])
-    fileprivate static let jsGoldenMixedRemotePendingRemote: ILType = .object(
-        ofGroup: "golden.MixedRemotePendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenMixedRemotePendingAssociatedRemote: ILType = .object(
-        ofGroup: "golden.MixedRemotePendingAssociatedRemote",
-        withProperties: ["$"])
-
-    // MixedAssociatedRemote
     fileprivate static let jsGoldenMixedAssociatedRemoteCallbackRouter: ILType = .object(
         ofGroup: "golden.MixedAssociatedRemoteCallbackRouter",
         withProperties: [
@@ -480,11 +482,20 @@ extension ILType {
           "close",
           "bindNewPipeAndPassRemote",
         ])
-    fileprivate static let jsGoldenMixedAssociatedRemotePendingRemote: ILType = .object(
-        ofGroup: "golden.MixedAssociatedRemotePendingRemote",
-        withProperties: ["$"])
 
     // JsRemoteBrowserReceiver
+    fileprivate static let jsGoldenJsRemoteBrowserReceiverRemoteWrapper: ILType = .object(
+        ofGroup: "golden.JsRemoteBrowserReceiverRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+        ])
+    fileprivate static let jsGoldenJsRemoteBrowserReceiverPendingRemote: ILType = .object(
+        ofGroup: "golden.JsRemoteBrowserReceiverPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenJsRemoteBrowserReceiverPendingReceiver: ILType = .object(
+        ofGroup: "golden.JsRemoteBrowserReceiverPendingReceiver",
+        withProperties: ["handle"])
     fileprivate static let jsGoldenJsRemoteBrowserReceiverCallbackRouter: ILType = .object(
         ofGroup: "golden.JsRemoteBrowserReceiverCallbackRouter",
         withProperties: [
@@ -499,20 +510,20 @@ extension ILType {
         ])
     fileprivate static let jsGoldenJsRemoteBrowserReceiverReceiverEndpoint: ILType = .object(
         ofGroup: "golden.JsRemoteBrowserReceiverReceiverEndpoint")
-    fileprivate static let jsGoldenJsRemoteBrowserReceiverPendingReceiver: ILType = .object(
-        ofGroup: "golden.JsRemoteBrowserReceiverPendingReceiver",
-        withProperties: ["handle"])
-    fileprivate static let jsGoldenJsRemoteBrowserReceiverPendingRemote: ILType = .object(
-        ofGroup: "golden.JsRemoteBrowserReceiverPendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenJsRemoteBrowserReceiverRemoteWrapper: ILType = .object(
-        ofGroup: "golden.JsRemoteBrowserReceiverRemoteWrapper",
+
+    // JsRemoteBrowserAssociatedReceiver
+    fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverRemoteWrapper: ILType = .object(
+        ofGroup: "golden.JsRemoteBrowserAssociatedReceiverRemoteWrapper",
         withMethods: [
           "close",
           "isBound",
         ])
-
-    // JsRemoteBrowserAssociatedReceiver
+    fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverPendingRemote: ILType = .object(
+        ofGroup: "golden.JsRemoteBrowserAssociatedReceiverPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver: ILType = .object(
+        ofGroup: "golden.JsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver",
+        withProperties: ["handle"])
     fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverCallbackRouter: ILType = .object(
         ofGroup: "golden.JsRemoteBrowserAssociatedReceiverCallbackRouter",
         withProperties: [
@@ -527,18 +538,68 @@ extension ILType {
         ])
     fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverReceiverEndpoint: ILType = .object(
         ofGroup: "golden.JsRemoteBrowserAssociatedReceiverReceiverEndpoint")
-    fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverPendingRemote: ILType = .object(
-        ofGroup: "golden.JsRemoteBrowserAssociatedReceiverPendingRemote",
-        withProperties: ["$"])
-    fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver: ILType = .object(
-        ofGroup: "golden.JsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver",
-        withProperties: ["handle"])
-    fileprivate static let jsGoldenJsRemoteBrowserAssociatedReceiverRemoteWrapper: ILType = .object(
-        ofGroup: "golden.JsRemoteBrowserAssociatedReceiverRemoteWrapper",
+
+    // JsRemoteJsReceiver
+    fileprivate static let jsGoldenJsRemoteJsReceiverRemote: ILType = .object(
+        ofGroup: "golden.JsRemoteJsReceiverRemote",
+        withProperties: ["$"],
+        withMethods: [
+        ])
+    fileprivate static let jsGoldenJsRemoteJsReceiverRemoteWrapper: ILType = .object(
+        ofGroup: "golden.JsRemoteJsReceiverRemoteWrapper",
         withMethods: [
           "close",
           "isBound",
+          "bindNewPipeAndPassReceiver",
         ])
+    fileprivate static let jsGoldenJsRemoteJsReceiverPendingRemote: ILType = .object(
+        ofGroup: "golden.JsRemoteJsReceiverPendingRemote",
+        withProperties: ["$"])
+    fileprivate static let jsGoldenJsRemoteJsReceiverPendingReceiver: ILType = .object(
+        ofGroup: "golden.JsRemoteJsReceiverPendingReceiver")
+    fileprivate static let jsGoldenJsRemoteJsReceiverCallbackRouter: ILType = .object(
+        ofGroup: "golden.JsRemoteJsReceiverCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenJsRemoteJsReceiverCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.JsRemoteJsReceiverCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindNewPipeAndPassRemote",
+        ])
+
+    // JsReceiverBrowserAssociatedReceiver
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverRemote: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverRemote",
+        withProperties: ["$"],
+        withMethods: [
+        ])
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverRemoteWrapper: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverRemoteWrapper",
+        withMethods: [
+          "close",
+          "isBound",
+          "bindNewPipeAndPassReceiver",
+        ])
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverPendingReceiver: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverPendingReceiver")
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver",
+        withProperties: ["handle"])
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverCallbackRouter: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverCallbackRouter",
+        withProperties: [
+            "$",
+        ])
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper",
+        withMethods: [
+          "close",
+          "bindHandle",
+        ])
+    fileprivate static let jsGoldenJsReceiverBrowserAssociatedReceiverReceiverEndpoint: ILType = .object(
+        ofGroup: "golden.JsReceiverBrowserAssociatedReceiverReceiverEndpoint")
 }
 
 extension ObjectGroup {
@@ -575,6 +636,15 @@ extension ObjectGroup {
             ] => .undefined,
             "returnImplementedReceivers": [
             ] => .jsPromise(resolvingTo: .jsGoldenPrimary_ReturnImplementedReceivers_ResponseParams),
+            "passBothEnds": [
+                .plain(.jsGoldenJsRemoteJsReceiverRemote),
+                .plain(.jsGoldenJsRemoteJsReceiverPendingReceiver),
+            ] => .undefined,
+            "passMixedReceiver": [
+                .plain(.jsGoldenJsReceiverBrowserAssociatedReceiverPendingReceiver),
+            ] => .undefined,
+            "returnMixedReceiver": [
+            ] => .jsPromise(resolvingTo: .jsGoldenPrimary_ReturnMixedReceiver_ResponseParams),
         ]
     )
 
@@ -587,268 +657,21 @@ extension ObjectGroup {
             "isBound": [] => .boolean,
         ])
 
-    // RemoteFromBrowserViaRemoteFromJs
-    fileprivate static let goldenRemoteFromBrowserViaRemoteFromJsRemote = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaRemoteFromJsRemote",
-        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromJsRemote,
-        properties: ["$": .jsGoldenRemoteFromBrowserViaRemoteFromJsRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenRemoteFromBrowserViaRemoteFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaRemoteFromJsRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromJsRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
-    // ReceiverFromJsViaRemoteFromJs
-    fileprivate static let goldenReceiverFromJsViaRemoteFromJsRemote = ObjectGroup(
-        name: "golden.ReceiverFromJsViaRemoteFromJsRemote",
-        instanceType: .jsGoldenReceiverFromJsViaRemoteFromJsRemote,
-        properties: ["$": .jsGoldenReceiverFromJsViaRemoteFromJsRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenReceiverFromJsViaRemoteFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.ReceiverFromJsViaRemoteFromJsRemoteWrapper",
-        instanceType: .jsGoldenReceiverFromJsViaRemoteFromJsRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaRemoteFromJsPendingReceiver,
-        ])
-    fileprivate static let goldenReceiverFromJsViaRemoteFromJsPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromJsViaRemoteFromJsPendingReceiver",
-        instanceType: .jsGoldenReceiverFromJsViaRemoteFromJsPendingReceiver,
-        properties: [:],
-        methods: [:]
-    )
-
-    // ReceiverFromJs
-    fileprivate static let goldenReceiverFromJsRemote = ObjectGroup(
-        name: "golden.ReceiverFromJsRemote",
-        instanceType: .jsGoldenReceiverFromJsRemote,
-        properties: ["$": .jsGoldenReceiverFromJsRemoteWrapper],
-        methods: [
-            "passRemote": [
-                .plain(.jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote),
-            ] => .undefined,
-            "passReceiver": [
-                .plain(.jsGoldenReceiverFromJsViaReceiverFromJsPendingReceiver),
-            ] => .undefined,
-            "returnRemote": [
-            ] => .jsPromise(resolvingTo: .jsGoldenReceiverFromJs_ReturnRemote_ResponseParams),
-            "returnReceiver": [
-            ] => .jsPromise(resolvingTo: .jsGoldenReceiverFromJs_ReturnReceiver_ResponseParams),
-        ]
-    )
-
-    fileprivate static let goldenReceiverFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.ReceiverFromJsRemoteWrapper",
-        instanceType: .jsGoldenReceiverFromJsRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsPendingReceiver,
-        ])
-    fileprivate static let goldenReceiverFromJsPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromJsPendingReceiver",
-        instanceType: .jsGoldenReceiverFromJsPendingReceiver,
-        properties: [:],
-        methods: [:]
-    )
-
-    // ReceiverFromJsViaReceiverFromJs
-    fileprivate static let goldenReceiverFromJsViaReceiverFromJsRemote = ObjectGroup(
-        name: "golden.ReceiverFromJsViaReceiverFromJsRemote",
-        instanceType: .jsGoldenReceiverFromJsViaReceiverFromJsRemote,
-        properties: ["$": .jsGoldenReceiverFromJsViaReceiverFromJsRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenReceiverFromJsViaReceiverFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.ReceiverFromJsViaReceiverFromJsRemoteWrapper",
-        instanceType: .jsGoldenReceiverFromJsViaReceiverFromJsRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaReceiverFromJsPendingReceiver,
-        ])
-    fileprivate static let goldenReceiverFromJsViaReceiverFromJsPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromJsViaReceiverFromJsPendingReceiver",
-        instanceType: .jsGoldenReceiverFromJsViaReceiverFromJsPendingReceiver,
-        properties: [:],
-        methods: [:]
-    )
-
-    // RemoteFromBrowserViaReceiverFromJs
-    fileprivate static let goldenRemoteFromBrowserViaReceiverFromJsRemote = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaReceiverFromJsRemote",
-        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromJsRemote,
-        properties: ["$": .jsGoldenRemoteFromBrowserViaReceiverFromJsRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenRemoteFromBrowserViaReceiverFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaReceiverFromJsRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromJsRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
-    // RemoteFromBrowser
-    fileprivate static let goldenRemoteFromBrowserRemote = ObjectGroup(
-        name: "golden.RemoteFromBrowserRemote",
-        instanceType: .jsGoldenRemoteFromBrowserRemote,
-        properties: ["$": .jsGoldenRemoteFromBrowserRemoteWrapper],
-        methods: [
-            "passRemote": [
-                .plain(.jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote),
-            ] => .undefined,
-            "passReceiver": [
-                .plain(.jsGoldenReceiverFromJsViaRemoteFromBrowserPendingReceiver),
-            ] => .undefined,
-            "returnRemote": [
-            ] => .jsPromise(resolvingTo: .jsGoldenRemoteFromBrowser_ReturnRemote_ResponseParams),
-            "returnReceiver": [
-            ] => .jsPromise(resolvingTo: .jsGoldenRemoteFromBrowser_ReturnReceiver_ResponseParams),
-        ]
-    )
-
-    fileprivate static let goldenRemoteFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromBrowserRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
-    // ReceiverFromJsViaRemoteFromBrowser
-    fileprivate static let goldenReceiverFromJsViaRemoteFromBrowserRemote = ObjectGroup(
-        name: "golden.ReceiverFromJsViaRemoteFromBrowserRemote",
-        instanceType: .jsGoldenReceiverFromJsViaRemoteFromBrowserRemote,
-        properties: ["$": .jsGoldenReceiverFromJsViaRemoteFromBrowserRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenReceiverFromJsViaRemoteFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.ReceiverFromJsViaRemoteFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenReceiverFromJsViaRemoteFromBrowserRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaRemoteFromBrowserPendingReceiver,
-        ])
-    fileprivate static let goldenReceiverFromJsViaRemoteFromBrowserPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromJsViaRemoteFromBrowserPendingReceiver",
-        instanceType: .jsGoldenReceiverFromJsViaRemoteFromBrowserPendingReceiver,
-        properties: [:],
-        methods: [:]
-    )
-
-    // RemoteFromBrowserViaRemoteFromBrowser
-    fileprivate static let goldenRemoteFromBrowserViaRemoteFromBrowserRemote = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaRemoteFromBrowserRemote",
-        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemote,
-        properties: ["$": .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenRemoteFromBrowserViaRemoteFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaRemoteFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
-    // RemoteFromBrowserViaReceiverFromBrowser
-    fileprivate static let goldenRemoteFromBrowserViaReceiverFromBrowserRemote = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaReceiverFromBrowserRemote",
-        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemote,
-        properties: ["$": .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenRemoteFromBrowserViaReceiverFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromBrowserViaReceiverFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
-    // ReceiverFromJsViaReceiverFromBrowser
-    fileprivate static let goldenReceiverFromJsViaReceiverFromBrowserRemote = ObjectGroup(
-        name: "golden.ReceiverFromJsViaReceiverFromBrowserRemote",
-        instanceType: .jsGoldenReceiverFromJsViaReceiverFromBrowserRemote,
-        properties: ["$": .jsGoldenReceiverFromJsViaReceiverFromBrowserRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenReceiverFromJsViaReceiverFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.ReceiverFromJsViaReceiverFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenReceiverFromJsViaReceiverFromBrowserRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaReceiverFromBrowserPendingReceiver,
-        ])
-    fileprivate static let goldenReceiverFromJsViaReceiverFromBrowserPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromJsViaReceiverFromBrowserPendingReceiver",
-        instanceType: .jsGoldenReceiverFromJsViaReceiverFromBrowserPendingReceiver,
-        properties: [:],
-        methods: [:]
-    )
-
-    // MixedRemote
-    fileprivate static let goldenMixedRemoteRemote = ObjectGroup(
-        name: "golden.MixedRemoteRemote",
-        instanceType: .jsGoldenMixedRemoteRemote,
-        properties: ["$": .jsGoldenMixedRemoteRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenMixedRemoteRemoteWrapper = ObjectGroup(
-        name: "golden.MixedRemoteRemoteWrapper",
-        instanceType: .jsGoldenMixedRemoteRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
-    // MixedAssociatedRemote
-    fileprivate static let goldenMixedAssociatedRemoteRemote = ObjectGroup(
-        name: "golden.MixedAssociatedRemoteRemote",
-        instanceType: .jsGoldenMixedAssociatedRemoteRemote,
-        properties: ["$": .jsGoldenMixedAssociatedRemoteRemoteWrapper],
-        methods: [:]
-    )
-
-    fileprivate static let goldenMixedAssociatedRemoteRemoteWrapper = ObjectGroup(
-        name: "golden.MixedAssociatedRemoteRemoteWrapper",
-        instanceType: .jsGoldenMixedAssociatedRemoteRemoteWrapper,
-        properties: [:],
-        methods: [
-            "close": [] => .undefined,
-            "isBound": [] => .boolean,
-        ])
-
     // RemoteFromJs
+    fileprivate static let goldenRemoteFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromJsRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromJsRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenRemoteFromJsPendingRemote = ObjectGroup(
+        name: "golden.RemoteFromJsPendingRemote",
+        instanceType: .jsGoldenRemoteFromJsPendingRemote,
+        properties: ["$": .jsGoldenRemoteFromJsRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenRemoteFromJsCallbackRouter = ObjectGroup(
         name: "golden.RemoteFromJsCallbackRouter",
         instanceType: .jsGoldenRemoteFromJsCallbackRouter,
@@ -923,15 +746,18 @@ extension ObjectGroup {
                         ] => .undefined))
             ] => .integer,
         ])
-    fileprivate static let goldenRemoteFromJsPendingRemote = ObjectGroup(
-        name: "golden.RemoteFromJsPendingRemote",
-        instanceType: .jsGoldenRemoteFromJsPendingRemote,
-        properties: ["$": .jsGoldenRemoteFromJsRemoteWrapper],
+
+    // RemoteFromBrowserViaRemoteFromJs
+    fileprivate static let goldenRemoteFromBrowserViaRemoteFromJsRemote = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaRemoteFromJsRemote",
+        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromJsRemote,
+        properties: ["$": .jsGoldenRemoteFromBrowserViaRemoteFromJsRemoteWrapper],
         methods: [:]
     )
-    fileprivate static let goldenRemoteFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromJsRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromJsRemoteWrapper,
+
+    fileprivate static let goldenRemoteFromBrowserViaRemoteFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaRemoteFromJsRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromJsRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
@@ -939,6 +765,12 @@ extension ObjectGroup {
         ])
 
     // ReceiverFromBrowserViaRemoteFromJs
+    fileprivate static let goldenReceiverFromBrowserViaRemoteFromJsPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromBrowserViaRemoteFromJsPendingReceiver",
+        instanceType: .jsGoldenReceiverFromBrowserViaRemoteFromJsPendingReceiver,
+        properties: ["handle": .jsGoldenReceiverFromBrowserViaRemoteFromJsReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenReceiverFromBrowserViaRemoteFromJsCallbackRouter = ObjectGroup(
         name: "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouter",
         instanceType: .jsGoldenReceiverFromBrowserViaRemoteFromJsCallbackRouter,
@@ -961,14 +793,22 @@ extension ObjectGroup {
         properties: [:],
         methods: [:]
     )
-    fileprivate static let goldenReceiverFromBrowserViaRemoteFromJsPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromBrowserViaRemoteFromJsPendingReceiver",
-        instanceType: .jsGoldenReceiverFromBrowserViaRemoteFromJsPendingReceiver,
-        properties: ["handle": .jsGoldenReceiverFromBrowserViaRemoteFromJsReceiverEndpoint],
-        methods: [:]
-    )
 
     // RemoteFromJsViaRemoteFromJs
+    fileprivate static let goldenRemoteFromJsViaRemoteFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromJsViaRemoteFromJsRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromJsViaRemoteFromJsRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenRemoteFromJsViaRemoteFromJsPendingRemote = ObjectGroup(
+        name: "golden.RemoteFromJsViaRemoteFromJsPendingRemote",
+        instanceType: .jsGoldenRemoteFromJsViaRemoteFromJsPendingRemote,
+        properties: ["$": .jsGoldenRemoteFromJsViaRemoteFromJsRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenRemoteFromJsViaRemoteFromJsCallbackRouter = ObjectGroup(
         name: "golden.RemoteFromJsViaRemoteFromJsCallbackRouter",
         instanceType: .jsGoldenRemoteFromJsViaRemoteFromJsCallbackRouter,
@@ -985,22 +825,81 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "bindNewPipeAndPassRemote": [] => .jsGoldenRemoteFromJsViaRemoteFromJsPendingRemote,
         ])
-    fileprivate static let goldenRemoteFromJsViaRemoteFromJsPendingRemote = ObjectGroup(
-        name: "golden.RemoteFromJsViaRemoteFromJsPendingRemote",
-        instanceType: .jsGoldenRemoteFromJsViaRemoteFromJsPendingRemote,
-        properties: ["$": .jsGoldenRemoteFromJsViaRemoteFromJsRemoteWrapper],
+
+    // ReceiverFromJsViaRemoteFromJs
+    fileprivate static let goldenReceiverFromJsViaRemoteFromJsRemote = ObjectGroup(
+        name: "golden.ReceiverFromJsViaRemoteFromJsRemote",
+        instanceType: .jsGoldenReceiverFromJsViaRemoteFromJsRemote,
+        properties: ["$": .jsGoldenReceiverFromJsViaRemoteFromJsRemoteWrapper],
         methods: [:]
     )
-    fileprivate static let goldenRemoteFromJsViaRemoteFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromJsViaRemoteFromJsRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromJsViaRemoteFromJsRemoteWrapper,
+
+    fileprivate static let goldenReceiverFromJsViaRemoteFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.ReceiverFromJsViaRemoteFromJsRemoteWrapper",
+        instanceType: .jsGoldenReceiverFromJsViaRemoteFromJsRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaRemoteFromJsPendingReceiver,
+        ])
+    fileprivate static let goldenReceiverFromJsViaRemoteFromJsPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromJsViaRemoteFromJsPendingReceiver",
+        instanceType: .jsGoldenReceiverFromJsViaRemoteFromJsPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+
+    // ReceiverFromJs
+    fileprivate static let goldenReceiverFromJsRemote = ObjectGroup(
+        name: "golden.ReceiverFromJsRemote",
+        instanceType: .jsGoldenReceiverFromJsRemote,
+        properties: ["$": .jsGoldenReceiverFromJsRemoteWrapper],
+        methods: [
+            "passRemote": [
+                .plain(.jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote),
+            ] => .undefined,
+            "passReceiver": [
+                .plain(.jsGoldenReceiverFromJsViaReceiverFromJsPendingReceiver),
+            ] => .undefined,
+            "returnRemote": [
+            ] => .jsPromise(resolvingTo: .jsGoldenReceiverFromJs_ReturnRemote_ResponseParams),
+            "returnReceiver": [
+            ] => .jsPromise(resolvingTo: .jsGoldenReceiverFromJs_ReturnReceiver_ResponseParams),
+        ]
+    )
+
+    fileprivate static let goldenReceiverFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.ReceiverFromJsRemoteWrapper",
+        instanceType: .jsGoldenReceiverFromJsRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsPendingReceiver,
+        ])
+    fileprivate static let goldenReceiverFromJsPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromJsPendingReceiver",
+        instanceType: .jsGoldenReceiverFromJsPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+
+    // RemoteFromJsViaReceiverFromJs
+    fileprivate static let goldenRemoteFromJsViaReceiverFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromJsViaReceiverFromJsRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromJsViaReceiverFromJsRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
         ])
-
-    // RemoteFromJsViaReceiverFromJs
+    fileprivate static let goldenRemoteFromJsViaReceiverFromJsPendingRemote = ObjectGroup(
+        name: "golden.RemoteFromJsViaReceiverFromJsPendingRemote",
+        instanceType: .jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote,
+        properties: ["$": .jsGoldenRemoteFromJsViaReceiverFromJsRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenRemoteFromJsViaReceiverFromJsCallbackRouter = ObjectGroup(
         name: "golden.RemoteFromJsViaReceiverFromJsCallbackRouter",
         instanceType: .jsGoldenRemoteFromJsViaReceiverFromJsCallbackRouter,
@@ -1017,15 +916,42 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "bindNewPipeAndPassRemote": [] => .jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote,
         ])
-    fileprivate static let goldenRemoteFromJsViaReceiverFromJsPendingRemote = ObjectGroup(
-        name: "golden.RemoteFromJsViaReceiverFromJsPendingRemote",
-        instanceType: .jsGoldenRemoteFromJsViaReceiverFromJsPendingRemote,
-        properties: ["$": .jsGoldenRemoteFromJsViaReceiverFromJsRemoteWrapper],
+
+    // ReceiverFromJsViaReceiverFromJs
+    fileprivate static let goldenReceiverFromJsViaReceiverFromJsRemote = ObjectGroup(
+        name: "golden.ReceiverFromJsViaReceiverFromJsRemote",
+        instanceType: .jsGoldenReceiverFromJsViaReceiverFromJsRemote,
+        properties: ["$": .jsGoldenReceiverFromJsViaReceiverFromJsRemoteWrapper],
         methods: [:]
     )
-    fileprivate static let goldenRemoteFromJsViaReceiverFromJsRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromJsViaReceiverFromJsRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromJsViaReceiverFromJsRemoteWrapper,
+
+    fileprivate static let goldenReceiverFromJsViaReceiverFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.ReceiverFromJsViaReceiverFromJsRemoteWrapper",
+        instanceType: .jsGoldenReceiverFromJsViaReceiverFromJsRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaReceiverFromJsPendingReceiver,
+        ])
+    fileprivate static let goldenReceiverFromJsViaReceiverFromJsPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromJsViaReceiverFromJsPendingReceiver",
+        instanceType: .jsGoldenReceiverFromJsViaReceiverFromJsPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+
+    // RemoteFromBrowserViaReceiverFromJs
+    fileprivate static let goldenRemoteFromBrowserViaReceiverFromJsRemote = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaReceiverFromJsRemote",
+        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromJsRemote,
+        properties: ["$": .jsGoldenRemoteFromBrowserViaReceiverFromJsRemoteWrapper],
+        methods: [:]
+    )
+
+    fileprivate static let goldenRemoteFromBrowserViaReceiverFromJsRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaReceiverFromJsRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromJsRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
@@ -1033,6 +959,12 @@ extension ObjectGroup {
         ])
 
     // ReceiverFromBrowserViaReceiverFromJs
+    fileprivate static let goldenReceiverFromBrowserViaReceiverFromJsPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromBrowserViaReceiverFromJsPendingReceiver",
+        instanceType: .jsGoldenReceiverFromBrowserViaReceiverFromJsPendingReceiver,
+        properties: ["handle": .jsGoldenReceiverFromBrowserViaReceiverFromJsReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenReceiverFromBrowserViaReceiverFromJsCallbackRouter = ObjectGroup(
         name: "golden.ReceiverFromBrowserViaReceiverFromJsCallbackRouter",
         instanceType: .jsGoldenReceiverFromBrowserViaReceiverFromJsCallbackRouter,
@@ -1055,14 +987,50 @@ extension ObjectGroup {
         properties: [:],
         methods: [:]
     )
-    fileprivate static let goldenReceiverFromBrowserViaReceiverFromJsPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromBrowserViaReceiverFromJsPendingReceiver",
-        instanceType: .jsGoldenReceiverFromBrowserViaReceiverFromJsPendingReceiver,
-        properties: ["handle": .jsGoldenReceiverFromBrowserViaReceiverFromJsReceiverEndpoint],
-        methods: [:]
+
+    // RemoteFromBrowser
+    fileprivate static let goldenRemoteFromBrowserRemote = ObjectGroup(
+        name: "golden.RemoteFromBrowserRemote",
+        instanceType: .jsGoldenRemoteFromBrowserRemote,
+        properties: ["$": .jsGoldenRemoteFromBrowserRemoteWrapper],
+        methods: [
+            "passRemote": [
+                .plain(.jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote),
+            ] => .undefined,
+            "passReceiver": [
+                .plain(.jsGoldenReceiverFromJsViaRemoteFromBrowserPendingReceiver),
+            ] => .undefined,
+            "returnRemote": [
+            ] => .jsPromise(resolvingTo: .jsGoldenRemoteFromBrowser_ReturnRemote_ResponseParams),
+            "returnReceiver": [
+            ] => .jsPromise(resolvingTo: .jsGoldenRemoteFromBrowser_ReturnReceiver_ResponseParams),
+        ]
     )
 
+    fileprivate static let goldenRemoteFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromBrowserRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+
     // RemoteFromJsViaRemoteFromBrowser
+    fileprivate static let goldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromJsViaRemoteFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenRemoteFromJsViaRemoteFromBrowserPendingRemote = ObjectGroup(
+        name: "golden.RemoteFromJsViaRemoteFromBrowserPendingRemote",
+        instanceType: .jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote,
+        properties: ["$": .jsGoldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenRemoteFromJsViaRemoteFromBrowserCallbackRouter = ObjectGroup(
         name: "golden.RemoteFromJsViaRemoteFromBrowserCallbackRouter",
         instanceType: .jsGoldenRemoteFromJsViaRemoteFromBrowserCallbackRouter,
@@ -1079,15 +1047,42 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "bindNewPipeAndPassRemote": [] => .jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote,
         ])
-    fileprivate static let goldenRemoteFromJsViaRemoteFromBrowserPendingRemote = ObjectGroup(
-        name: "golden.RemoteFromJsViaRemoteFromBrowserPendingRemote",
-        instanceType: .jsGoldenRemoteFromJsViaRemoteFromBrowserPendingRemote,
-        properties: ["$": .jsGoldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper],
+
+    // ReceiverFromJsViaRemoteFromBrowser
+    fileprivate static let goldenReceiverFromJsViaRemoteFromBrowserRemote = ObjectGroup(
+        name: "golden.ReceiverFromJsViaRemoteFromBrowserRemote",
+        instanceType: .jsGoldenReceiverFromJsViaRemoteFromBrowserRemote,
+        properties: ["$": .jsGoldenReceiverFromJsViaRemoteFromBrowserRemoteWrapper],
         methods: [:]
     )
-    fileprivate static let goldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromJsViaRemoteFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromJsViaRemoteFromBrowserRemoteWrapper,
+
+    fileprivate static let goldenReceiverFromJsViaRemoteFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.ReceiverFromJsViaRemoteFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenReceiverFromJsViaRemoteFromBrowserRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaRemoteFromBrowserPendingReceiver,
+        ])
+    fileprivate static let goldenReceiverFromJsViaRemoteFromBrowserPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromJsViaRemoteFromBrowserPendingReceiver",
+        instanceType: .jsGoldenReceiverFromJsViaRemoteFromBrowserPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+
+    // RemoteFromBrowserViaRemoteFromBrowser
+    fileprivate static let goldenRemoteFromBrowserViaRemoteFromBrowserRemote = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaRemoteFromBrowserRemote",
+        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemote,
+        properties: ["$": .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemoteWrapper],
+        methods: [:]
+    )
+
+    fileprivate static let goldenRemoteFromBrowserViaRemoteFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaRemoteFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromBrowserViaRemoteFromBrowserRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
@@ -1095,6 +1090,12 @@ extension ObjectGroup {
         ])
 
     // ReceiverFromBrowserViaRemoteFromBrowser
+    fileprivate static let goldenReceiverFromBrowserViaRemoteFromBrowserPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromBrowserViaRemoteFromBrowserPendingReceiver",
+        instanceType: .jsGoldenReceiverFromBrowserViaRemoteFromBrowserPendingReceiver,
+        properties: ["handle": .jsGoldenReceiverFromBrowserViaRemoteFromBrowserReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenReceiverFromBrowserViaRemoteFromBrowserCallbackRouter = ObjectGroup(
         name: "golden.ReceiverFromBrowserViaRemoteFromBrowserCallbackRouter",
         instanceType: .jsGoldenReceiverFromBrowserViaRemoteFromBrowserCallbackRouter,
@@ -1117,14 +1118,14 @@ extension ObjectGroup {
         properties: [:],
         methods: [:]
     )
-    fileprivate static let goldenReceiverFromBrowserViaRemoteFromBrowserPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromBrowserViaRemoteFromBrowserPendingReceiver",
-        instanceType: .jsGoldenReceiverFromBrowserViaRemoteFromBrowserPendingReceiver,
-        properties: ["handle": .jsGoldenReceiverFromBrowserViaRemoteFromBrowserReceiverEndpoint],
-        methods: [:]
-    )
 
     // ReceiverFromBrowser
+    fileprivate static let goldenReceiverFromBrowserPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromBrowserPendingReceiver",
+        instanceType: .jsGoldenReceiverFromBrowserPendingReceiver,
+        properties: ["handle": .jsGoldenReceiverFromBrowserReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenReceiverFromBrowserCallbackRouter = ObjectGroup(
         name: "golden.ReceiverFromBrowserCallbackRouter",
         instanceType: .jsGoldenReceiverFromBrowserCallbackRouter,
@@ -1145,6 +1146,12 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "bindHandle": [.plain(.jsGoldenReceiverFromBrowserReceiverEndpoint)] => .undefined,
         ])
+    fileprivate static let goldenReceiverFromBrowserReceiverEndpoint = ObjectGroup(
+        name: "golden.ReceiverFromBrowserReceiverEndpoint",
+        instanceType: .jsGoldenReceiverFromBrowserReceiverEndpoint,
+        properties: [:],
+        methods: [:]
+    )
 
     fileprivate static let goldenReceiverFromBrowserPassRemoteCallbackReceiver = ObjectGroup(
         name: "GoldenReceiverFromBrowserPassRemoteCallbackReceiver",
@@ -1199,20 +1206,31 @@ extension ObjectGroup {
                         ] => .undefined))
             ] => .integer,
         ])
-    fileprivate static let goldenReceiverFromBrowserReceiverEndpoint = ObjectGroup(
-        name: "golden.ReceiverFromBrowserReceiverEndpoint",
-        instanceType: .jsGoldenReceiverFromBrowserReceiverEndpoint,
-        properties: [:],
-        methods: [:]
-    )
-    fileprivate static let goldenReceiverFromBrowserPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromBrowserPendingReceiver",
-        instanceType: .jsGoldenReceiverFromBrowserPendingReceiver,
-        properties: ["handle": .jsGoldenReceiverFromBrowserReceiverEndpoint],
+
+    // RemoteFromBrowserViaReceiverFromBrowser
+    fileprivate static let goldenRemoteFromBrowserViaReceiverFromBrowserRemote = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaReceiverFromBrowserRemote",
+        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemote,
+        properties: ["$": .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemoteWrapper],
         methods: [:]
     )
 
+    fileprivate static let goldenRemoteFromBrowserViaReceiverFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromBrowserViaReceiverFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromBrowserViaReceiverFromBrowserRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+
     // ReceiverFromBrowserViaReceiverFromBrowser
+    fileprivate static let goldenReceiverFromBrowserViaReceiverFromBrowserPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromBrowserViaReceiverFromBrowserPendingReceiver",
+        instanceType: .jsGoldenReceiverFromBrowserViaReceiverFromBrowserPendingReceiver,
+        properties: ["handle": .jsGoldenReceiverFromBrowserViaReceiverFromBrowserReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenReceiverFromBrowserViaReceiverFromBrowserCallbackRouter = ObjectGroup(
         name: "golden.ReceiverFromBrowserViaReceiverFromBrowserCallbackRouter",
         instanceType: .jsGoldenReceiverFromBrowserViaReceiverFromBrowserCallbackRouter,
@@ -1235,14 +1253,22 @@ extension ObjectGroup {
         properties: [:],
         methods: [:]
     )
-    fileprivate static let goldenReceiverFromBrowserViaReceiverFromBrowserPendingReceiver = ObjectGroup(
-        name: "golden.ReceiverFromBrowserViaReceiverFromBrowserPendingReceiver",
-        instanceType: .jsGoldenReceiverFromBrowserViaReceiverFromBrowserPendingReceiver,
-        properties: ["handle": .jsGoldenReceiverFromBrowserViaReceiverFromBrowserReceiverEndpoint],
-        methods: [:]
-    )
 
     // RemoteFromJsViaReceiverFromBrowser
+    fileprivate static let goldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.RemoteFromJsViaReceiverFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenRemoteFromJsViaReceiverFromBrowserPendingRemote = ObjectGroup(
+        name: "golden.RemoteFromJsViaReceiverFromBrowserPendingRemote",
+        instanceType: .jsGoldenRemoteFromJsViaReceiverFromBrowserPendingRemote,
+        properties: ["$": .jsGoldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenRemoteFromJsViaReceiverFromBrowserCallbackRouter = ObjectGroup(
         name: "golden.RemoteFromJsViaReceiverFromBrowserCallbackRouter",
         instanceType: .jsGoldenRemoteFromJsViaReceiverFromBrowserCallbackRouter,
@@ -1259,22 +1285,59 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "bindNewPipeAndPassRemote": [] => .jsGoldenRemoteFromJsViaReceiverFromBrowserPendingRemote,
         ])
-    fileprivate static let goldenRemoteFromJsViaReceiverFromBrowserPendingRemote = ObjectGroup(
-        name: "golden.RemoteFromJsViaReceiverFromBrowserPendingRemote",
-        instanceType: .jsGoldenRemoteFromJsViaReceiverFromBrowserPendingRemote,
-        properties: ["$": .jsGoldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper],
+
+    // ReceiverFromJsViaReceiverFromBrowser
+    fileprivate static let goldenReceiverFromJsViaReceiverFromBrowserRemote = ObjectGroup(
+        name: "golden.ReceiverFromJsViaReceiverFromBrowserRemote",
+        instanceType: .jsGoldenReceiverFromJsViaReceiverFromBrowserRemote,
+        properties: ["$": .jsGoldenReceiverFromJsViaReceiverFromBrowserRemoteWrapper],
         methods: [:]
     )
-    fileprivate static let goldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper = ObjectGroup(
-        name: "golden.RemoteFromJsViaReceiverFromBrowserRemoteWrapper",
-        instanceType: .jsGoldenRemoteFromJsViaReceiverFromBrowserRemoteWrapper,
+
+    fileprivate static let goldenReceiverFromJsViaReceiverFromBrowserRemoteWrapper = ObjectGroup(
+        name: "golden.ReceiverFromJsViaReceiverFromBrowserRemoteWrapper",
+        instanceType: .jsGoldenReceiverFromJsViaReceiverFromBrowserRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenReceiverFromJsViaReceiverFromBrowserPendingReceiver,
+        ])
+    fileprivate static let goldenReceiverFromJsViaReceiverFromBrowserPendingReceiver = ObjectGroup(
+        name: "golden.ReceiverFromJsViaReceiverFromBrowserPendingReceiver",
+        instanceType: .jsGoldenReceiverFromJsViaReceiverFromBrowserPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+
+    // MixedRemote
+    fileprivate static let goldenMixedRemoteRemote = ObjectGroup(
+        name: "golden.MixedRemoteRemote",
+        instanceType: .jsGoldenMixedRemoteRemote,
+        properties: ["$": .jsGoldenMixedRemoteRemoteWrapper],
+        methods: [:]
+    )
+
+    fileprivate static let goldenMixedRemoteRemoteWrapper = ObjectGroup(
+        name: "golden.MixedRemoteRemoteWrapper",
+        instanceType: .jsGoldenMixedRemoteRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
         ])
-
-    // MixedRemote
+    fileprivate static let goldenMixedRemotePendingRemote = ObjectGroup(
+        name: "golden.MixedRemotePendingRemote",
+        instanceType: .jsGoldenMixedRemotePendingRemote,
+        properties: ["$": .jsGoldenMixedRemoteRemoteWrapper],
+        methods: [:]
+    )
+    fileprivate static let goldenMixedRemotePendingAssociatedRemote = ObjectGroup(
+        name: "golden.MixedRemotePendingAssociatedRemote",
+        instanceType: .jsGoldenMixedRemotePendingAssociatedRemote,
+        properties: ["$": .jsGoldenMixedRemoteRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenMixedRemoteCallbackRouter = ObjectGroup(
         name: "golden.MixedRemoteCallbackRouter",
         instanceType: .jsGoldenMixedRemoteCallbackRouter,
@@ -1292,20 +1355,29 @@ extension ObjectGroup {
             "bindNewPipeAndPassRemote": [] => .jsGoldenMixedRemoteRemote,
             "associateAndPassRemote": [] => .jsGoldenMixedRemotePendingAssociatedRemote,
         ])
-    fileprivate static let goldenMixedRemotePendingRemote = ObjectGroup(
-        name: "golden.MixedRemotePendingRemote",
-        instanceType: .jsGoldenMixedRemotePendingRemote,
-        properties: ["$": .jsGoldenMixedRemoteRemoteWrapper],
-        methods: [:]
-    )
-    fileprivate static let goldenMixedRemotePendingAssociatedRemote = ObjectGroup(
-        name: "golden.MixedRemotePendingAssociatedRemote",
-        instanceType: .jsGoldenMixedRemotePendingAssociatedRemote,
-        properties: ["$": .jsGoldenMixedRemoteRemoteWrapper],
+
+    // MixedAssociatedRemote
+    fileprivate static let goldenMixedAssociatedRemoteRemote = ObjectGroup(
+        name: "golden.MixedAssociatedRemoteRemote",
+        instanceType: .jsGoldenMixedAssociatedRemoteRemote,
+        properties: ["$": .jsGoldenMixedAssociatedRemoteRemoteWrapper],
         methods: [:]
     )
 
-    // MixedAssociatedRemote
+    fileprivate static let goldenMixedAssociatedRemoteRemoteWrapper = ObjectGroup(
+        name: "golden.MixedAssociatedRemoteRemoteWrapper",
+        instanceType: .jsGoldenMixedAssociatedRemoteRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenMixedAssociatedRemotePendingRemote = ObjectGroup(
+        name: "golden.MixedAssociatedRemotePendingRemote",
+        instanceType: .jsGoldenMixedAssociatedRemotePendingRemote,
+        properties: ["$": .jsGoldenMixedAssociatedRemoteRemoteWrapper],
+        methods: [:]
+    )
     fileprivate static let goldenMixedAssociatedRemoteCallbackRouter = ObjectGroup(
         name: "golden.MixedAssociatedRemoteCallbackRouter",
         instanceType: .jsGoldenMixedAssociatedRemoteCallbackRouter,
@@ -1322,14 +1394,28 @@ extension ObjectGroup {
             "close": [] => .undefined,
             "bindNewPipeAndPassRemote": [] => .jsGoldenMixedAssociatedRemoteRemote,
         ])
-    fileprivate static let goldenMixedAssociatedRemotePendingRemote = ObjectGroup(
-        name: "golden.MixedAssociatedRemotePendingRemote",
-        instanceType: .jsGoldenMixedAssociatedRemotePendingRemote,
-        properties: ["$": .jsGoldenMixedAssociatedRemoteRemoteWrapper],
-        methods: [:]
-    )
 
     // JsRemoteBrowserReceiver
+    fileprivate static let goldenJsRemoteBrowserReceiverRemoteWrapper = ObjectGroup(
+        name: "golden.JsRemoteBrowserReceiverRemoteWrapper",
+        instanceType: .jsGoldenJsRemoteBrowserReceiverRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+        ])
+    fileprivate static let goldenJsRemoteBrowserReceiverPendingRemote = ObjectGroup(
+        name: "golden.JsRemoteBrowserReceiverPendingRemote",
+        instanceType: .jsGoldenJsRemoteBrowserReceiverPendingRemote,
+        properties: ["$": .jsGoldenJsRemoteBrowserReceiverRemoteWrapper],
+        methods: [:]
+    )
+    fileprivate static let goldenJsRemoteBrowserReceiverPendingReceiver = ObjectGroup(
+        name: "golden.JsRemoteBrowserReceiverPendingReceiver",
+        instanceType: .jsGoldenJsRemoteBrowserReceiverPendingReceiver,
+        properties: ["handle": .jsGoldenJsRemoteBrowserReceiverReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenJsRemoteBrowserReceiverCallbackRouter = ObjectGroup(
         name: "golden.JsRemoteBrowserReceiverCallbackRouter",
         instanceType: .jsGoldenJsRemoteBrowserReceiverCallbackRouter,
@@ -1353,28 +1439,28 @@ extension ObjectGroup {
         properties: [:],
         methods: [:]
     )
-    fileprivate static let goldenJsRemoteBrowserReceiverPendingReceiver = ObjectGroup(
-        name: "golden.JsRemoteBrowserReceiverPendingReceiver",
-        instanceType: .jsGoldenJsRemoteBrowserReceiverPendingReceiver,
-        properties: ["handle": .jsGoldenJsRemoteBrowserReceiverReceiverEndpoint],
-        methods: [:]
-    )
-    fileprivate static let goldenJsRemoteBrowserReceiverPendingRemote = ObjectGroup(
-        name: "golden.JsRemoteBrowserReceiverPendingRemote",
-        instanceType: .jsGoldenJsRemoteBrowserReceiverPendingRemote,
-        properties: ["$": .jsGoldenJsRemoteBrowserReceiverRemoteWrapper],
-        methods: [:]
-    )
-    fileprivate static let goldenJsRemoteBrowserReceiverRemoteWrapper = ObjectGroup(
-        name: "golden.JsRemoteBrowserReceiverRemoteWrapper",
-        instanceType: .jsGoldenJsRemoteBrowserReceiverRemoteWrapper,
+
+    // JsRemoteBrowserAssociatedReceiver
+    fileprivate static let goldenJsRemoteBrowserAssociatedReceiverRemoteWrapper = ObjectGroup(
+        name: "golden.JsRemoteBrowserAssociatedReceiverRemoteWrapper",
+        instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
         ])
-
-    // JsRemoteBrowserAssociatedReceiver
+    fileprivate static let goldenJsRemoteBrowserAssociatedReceiverPendingRemote = ObjectGroup(
+        name: "golden.JsRemoteBrowserAssociatedReceiverPendingRemote",
+        instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverPendingRemote,
+        properties: ["$": .jsGoldenJsRemoteBrowserAssociatedReceiverRemoteWrapper],
+        methods: [:]
+    )
+    fileprivate static let goldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver = ObjectGroup(
+        name: "golden.JsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver",
+        instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver,
+        properties: ["handle": .jsGoldenJsRemoteBrowserAssociatedReceiverReceiverEndpoint],
+        methods: [:]
+    )
     fileprivate static let goldenJsRemoteBrowserAssociatedReceiverCallbackRouter = ObjectGroup(
         name: "golden.JsRemoteBrowserAssociatedReceiverCallbackRouter",
         instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverCallbackRouter,
@@ -1398,26 +1484,104 @@ extension ObjectGroup {
         properties: [:],
         methods: [:]
     )
-    fileprivate static let goldenJsRemoteBrowserAssociatedReceiverPendingRemote = ObjectGroup(
-        name: "golden.JsRemoteBrowserAssociatedReceiverPendingRemote",
-        instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverPendingRemote,
-        properties: ["$": .jsGoldenJsRemoteBrowserAssociatedReceiverRemoteWrapper],
+
+    // JsRemoteJsReceiver
+    fileprivate static let goldenJsRemoteJsReceiverRemote = ObjectGroup(
+        name: "golden.JsRemoteJsReceiverRemote",
+        instanceType: .jsGoldenJsRemoteJsReceiverRemote,
+        properties: ["$": .jsGoldenJsRemoteJsReceiverRemoteWrapper],
         methods: [:]
     )
-    fileprivate static let goldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver = ObjectGroup(
-        name: "golden.JsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver",
-        instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver,
-        properties: ["handle": .jsGoldenJsRemoteBrowserAssociatedReceiverReceiverEndpoint],
-        methods: [:]
-    )
-    fileprivate static let goldenJsRemoteBrowserAssociatedReceiverRemoteWrapper = ObjectGroup(
-        name: "golden.JsRemoteBrowserAssociatedReceiverRemoteWrapper",
-        instanceType: .jsGoldenJsRemoteBrowserAssociatedReceiverRemoteWrapper,
+
+    fileprivate static let goldenJsRemoteJsReceiverRemoteWrapper = ObjectGroup(
+        name: "golden.JsRemoteJsReceiverRemoteWrapper",
+        instanceType: .jsGoldenJsRemoteJsReceiverRemoteWrapper,
         properties: [:],
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenJsRemoteJsReceiverPendingReceiver,
         ])
+    fileprivate static let goldenJsRemoteJsReceiverPendingRemote = ObjectGroup(
+        name: "golden.JsRemoteJsReceiverPendingRemote",
+        instanceType: .jsGoldenJsRemoteJsReceiverPendingRemote,
+        properties: ["$": .jsGoldenJsRemoteJsReceiverRemoteWrapper],
+        methods: [:]
+    )
+    fileprivate static let goldenJsRemoteJsReceiverPendingReceiver = ObjectGroup(
+        name: "golden.JsRemoteJsReceiverPendingReceiver",
+        instanceType: .jsGoldenJsRemoteJsReceiverPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+    fileprivate static let goldenJsRemoteJsReceiverCallbackRouter = ObjectGroup(
+        name: "golden.JsRemoteJsReceiverCallbackRouter",
+        instanceType: .jsGoldenJsRemoteJsReceiverCallbackRouter,
+        properties: [
+            "$": .jsGoldenJsRemoteJsReceiverCallbackRouterReceiverHelper,
+        ],
+        methods: [:]
+    )
+    fileprivate static let goldenJsRemoteJsReceiverCallbackRouterReceiverHelper = ObjectGroup(
+        name: "golden.JsRemoteJsReceiverCallbackRouterReceiverHelper",
+        instanceType: .jsGoldenJsRemoteJsReceiverCallbackRouterReceiverHelper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "bindNewPipeAndPassRemote": [] => .jsGoldenJsRemoteJsReceiverRemote,
+        ])
+
+    // JsReceiverBrowserAssociatedReceiver
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverRemote = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverRemote",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverRemote,
+        properties: ["$": .jsGoldenJsReceiverBrowserAssociatedReceiverRemoteWrapper],
+        methods: [:]
+    )
+
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverRemoteWrapper = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverRemoteWrapper",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverRemoteWrapper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "isBound": [] => .boolean,
+            "bindNewPipeAndPassReceiver": [] => .jsGoldenJsReceiverBrowserAssociatedReceiverPendingReceiver,
+        ])
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverPendingReceiver = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverPendingReceiver",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverPendingReceiver,
+        properties: [:],
+        methods: [:]
+    )
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver,
+        properties: ["handle": .jsGoldenJsReceiverBrowserAssociatedReceiverReceiverEndpoint],
+        methods: [:]
+    )
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverCallbackRouter = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverCallbackRouter",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverCallbackRouter,
+        properties: [
+            "$": .jsGoldenJsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper,
+        ],
+        methods: [:]
+    )
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper,
+        properties: [:],
+        methods: [
+            "close": [] => .undefined,
+            "bindHandle": [.plain(.jsGoldenJsReceiverBrowserAssociatedReceiverReceiverEndpoint)] => .undefined,
+        ])
+    fileprivate static let goldenJsReceiverBrowserAssociatedReceiverReceiverEndpoint = ObjectGroup(
+        name: "golden.JsReceiverBrowserAssociatedReceiverReceiverEndpoint",
+        instanceType: .jsGoldenJsReceiverBrowserAssociatedReceiverReceiverEndpoint,
+        properties: [:],
+        methods: [:]
+    )
 }
 
 ///
@@ -1490,6 +1654,11 @@ extension ILType {
         withProperties: [
             "receiver",
             "crossReceiver",
+        ])
+    fileprivate static let jsGoldenPrimary_ReturnMixedReceiver_ResponseParams: ILType = .object(
+        ofGroup: "golden.Primary_ReturnMixedReceiver_ResponseParams",
+        withProperties: [
+            "associatedReceiver",
         ])
 }
 
@@ -1597,6 +1766,14 @@ extension ObjectGroup {
         properties: [
             "receiver": .jsGoldenJsRemoteBrowserReceiverPendingReceiver,
             "crossReceiver": .jsGoldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver,
+        ],
+        methods: [:]
+    )
+    fileprivate static let goldenPrimaryReturnMixedReceiverResponseParams = ObjectGroup(
+        name: "golden.Primary_ReturnMixedReceiver_ResponseParams",
+        instanceType: .jsGoldenPrimary_ReturnMixedReceiver_ResponseParams,
+        properties: [
+            "associatedReceiver": .jsGoldenJsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver,
         ],
         methods: [:]
     )
@@ -1909,6 +2086,28 @@ private let MojoReplyChain7Generator = CodeGenerator(
         b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
     remote = awaitRemoteChain(b, "returnMixedAssociated", on: remote, at: ["associatedRemote"])
 }
+/// Chain8:
+///   Primary.passBothEnds(JsRemoteJsReceiver receiver)
+private let MojoReplyChain8Generator = CodeGenerator(
+    "MojoReplyChain8Generator", inContext: .single(.async)
+) { b in
+    var remote = b.callFunction(
+        b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
+    remote = passReceiver(
+        b, "passBothEnds", on: remote, at: 1,
+        constructor: "golden.JsRemoteJsReceiverRemote", bind: "bindNewPipeAndPassReceiver")
+}
+/// Chain9:
+///   Primary.passMixedReceiver(JsReceiverBrowserAssociatedReceiver receiver)
+private let MojoReplyChain9Generator = CodeGenerator(
+    "MojoReplyChain9Generator", inContext: .single(.async)
+) { b in
+    var remote = b.callFunction(
+        b.createNamedVariable(forBuiltin: "getOrCreatePrimaryRemote"), withArgs: [])
+    remote = passReceiver(
+        b, "passMixedReceiver", on: remote, at: 0,
+        constructor: "golden.JsReceiverBrowserAssociatedReceiverRemote", bind: "bindNewPipeAndPassReceiver")
+}
 
 /// Every ObjectGroup registered by this profile. Also used by `isTargetObject`
 /// to decide which variables the Mojo generators operate on.
@@ -1944,6 +2143,10 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenMixedRemoteRemoteWrapper,
     .goldenMixedAssociatedRemoteRemote,
     .goldenMixedAssociatedRemoteRemoteWrapper,
+    .goldenJsRemoteJsReceiverRemote,
+    .goldenJsRemoteJsReceiverRemoteWrapper,
+    .goldenJsReceiverBrowserAssociatedReceiverRemote,
+    .goldenJsReceiverBrowserAssociatedReceiverRemoteWrapper,
     .goldenRemoteFromJsCallbackRouter,
     .goldenRemoteFromJsCallbackRouterReceiverHelper,
     .goldenRemoteFromJsPendingRemote,
@@ -2011,6 +2214,16 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenJsRemoteBrowserAssociatedReceiverPendingRemote,
     .goldenJsRemoteBrowserAssociatedReceiverPendingAssociatedReceiver,
     .goldenJsRemoteBrowserAssociatedReceiverRemoteWrapper,
+    .goldenJsRemoteJsReceiverCallbackRouter,
+    .goldenJsRemoteJsReceiverCallbackRouterReceiverHelper,
+    .goldenJsRemoteJsReceiverReceiverEndpoint,
+    .goldenJsRemoteJsReceiverPendingReceiver,
+    .goldenJsRemoteJsReceiverPendingRemote,
+    .goldenJsReceiverBrowserAssociatedReceiverCallbackRouter,
+    .goldenJsReceiverBrowserAssociatedReceiverCallbackRouterReceiverHelper,
+    .goldenJsReceiverBrowserAssociatedReceiverReceiverEndpoint,
+    .goldenJsReceiverBrowserAssociatedReceiverPendingReceiver,
+    .goldenJsReceiverBrowserAssociatedReceiverPendingAssociatedReceiver,
     .goldenRemoteFromJsReturnRemoteResponseParams,
     .goldenRemoteFromJsReturnReceiverResponseParams,
     .goldenReceiverFromJsReturnRemoteResponseParams,
@@ -2024,6 +2237,7 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenPrimaryReturnMixedResponseParams,
     .goldenPrimaryReturnMixedAssociatedResponseParams,
     .goldenPrimaryReturnImplementedReceiversResponseParams,
+    .goldenPrimaryReturnMixedReceiverResponseParams,
 ] + commonMojoObjectGroups
 
 private let mojoBuiltins: [String: ILType] = [
@@ -2046,6 +2260,10 @@ private let mojoBuiltins: [String: ILType] = [
        .constructor([] => .jsGoldenReceiverFromJsViaRemoteFromBrowserRemote),
     "golden.ReceiverFromJsViaReceiverFromBrowserRemote":
        .constructor([] => .jsGoldenReceiverFromJsViaReceiverFromBrowserRemote),
+    "golden.JsRemoteJsReceiverRemote":
+       .constructor([] => .jsGoldenJsRemoteJsReceiverRemote),
+    "golden.JsReceiverBrowserAssociatedReceiverRemote":
+       .constructor([] => .jsGoldenJsReceiverBrowserAssociatedReceiverRemote),
     "golden.RemoteFromJsCallbackRouter":
        .constructor([] => .jsGoldenRemoteFromJsCallbackRouter),
     "golden.ReceiverFromBrowserViaRemoteFromJsCallbackRouter":
@@ -2074,6 +2292,10 @@ private let mojoBuiltins: [String: ILType] = [
        .constructor([] => .jsGoldenJsRemoteBrowserReceiverCallbackRouter),
     "golden.JsRemoteBrowserAssociatedReceiverCallbackRouter":
        .constructor([] => .jsGoldenJsRemoteBrowserAssociatedReceiverCallbackRouter),
+    "golden.JsRemoteJsReceiverCallbackRouter":
+       .constructor([] => .jsGoldenJsRemoteJsReceiverCallbackRouter),
+    "golden.JsReceiverBrowserAssociatedReceiverCallbackRouter":
+       .constructor([] => .jsGoldenJsReceiverBrowserAssociatedReceiverCallbackRouter),
 ]
 
 private let keepGenerators = [
@@ -2165,13 +2387,15 @@ let mojoPrimaryProfile = Profile(
         (MojoPropertyRetrievalGenerator, 10000),
         (MojoGoldenRemoteFromJsRouterListenerGenerator, 2500),
         (MojoGoldenReceiverFromBrowserRouterListenerGenerator, 2500),
-        (MojoReplyChain1Generator, 714),
-        (MojoReplyChain2Generator, 714),
-        (MojoReplyChain3Generator, 714),
-        (MojoReplyChain4Generator, 714),
-        (MojoReplyChain5Generator, 714),
-        (MojoReplyChain6Generator, 714),
-        (MojoReplyChain7Generator, 714),
+        (MojoReplyChain1Generator, 555),
+        (MojoReplyChain2Generator, 555),
+        (MojoReplyChain3Generator, 555),
+        (MojoReplyChain4Generator, 555),
+        (MojoReplyChain5Generator, 555),
+        (MojoReplyChain6Generator, 555),
+        (MojoReplyChain7Generator, 555),
+        (MojoReplyChain8Generator, 555),
+        (MojoReplyChain9Generator, 555),
     ] + commonMojoCodeGenerators,
     additionalProgramTemplates: WeightedList([]),
     disabledCodeGenerators: mojoDisabledGenerators,
