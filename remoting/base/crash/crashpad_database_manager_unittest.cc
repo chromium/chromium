@@ -4,20 +4,31 @@
 
 #include "remoting/base/crash/crashpad_database_manager.h"
 
+#include <stddef.h>
+
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
+
+#include "remoting/base/crash/crashpad_database_platform.h"
+#include "remoting/base/crash/crashpad_database_posix.h"
 #endif  // BUILDFLAG(IS_LINUX)
 
 namespace remoting {
@@ -211,6 +222,8 @@ TEST_F(CrashpadDatabaseManagerTest,
       temp_dir_.GetPath().Append(FILE_PATH_LITERAL("nonexistent_crash_db"));
 
   EXPECT_FALSE(manager.InitializeCrashpadDatabaseWithoutCreating(db_path));
+  ASSERT_EQ(logger_.logged_errors().size(), 1u);
+  EXPECT_THAT(logger_.logged_errors()[0], testing::HasSubstr("does not exist"));
   EXPECT_FALSE(base::PathExists(db_path));
   EXPECT_FALSE(IsInitializedCrashpadDatabase(base::FilePath()));
   EXPECT_FALSE(IsInitializedCrashpadDatabase(db_path));
@@ -221,7 +234,23 @@ TEST_F(CrashpadDatabaseManagerTest,
       temp_dir_.GetPath().Append(FILE_PATH_LITERAL("empty_dir"));
   ASSERT_TRUE(base::CreateDirectory(empty_dir));
   EXPECT_FALSE(IsInitializedCrashpadDatabase(empty_dir));
+  const size_t errors_before_empty_dir = logger_.logged_errors().size();
   EXPECT_FALSE(manager.InitializeCrashpadDatabaseWithoutCreating(empty_dir));
+  ASSERT_EQ(logger_.logged_errors().size(), errors_before_empty_dir + 1u);
+  bool empty_dir_trusted = true;
+#if BUILDFLAG(IS_LINUX)
+  if (geteuid() == 0 &&
+      !HasTrustedCrashpadDatabaseAncestors(empty_dir, geteuid())) {
+    empty_dir_trusted = false;
+  }
+#endif
+  if (empty_dir_trusted) {
+    EXPECT_THAT(logger_.logged_errors().back(),
+                testing::HasSubstr("not initialized"));
+  } else {
+    EXPECT_THAT(logger_.logged_errors().back(),
+                testing::HasSubstr("untrusted"));
+  }
   EXPECT_TRUE(base::IsDirectoryEmpty(empty_dir));
 
   ASSERT_NE(crashpad::CrashReportDatabase::Initialize(db_path), nullptr);
@@ -360,6 +389,158 @@ TEST_F(CrashpadDatabaseManagerTest, HasTrustedCrashpadDatabaseAncestors) {
   ASSERT_EQ(chmod(world_writable.value().c_str(), 0777), 0);
   EXPECT_FALSE(HasTrustedCrashpadDatabaseAncestorsForTesting(
       world_writable.Append("crashpad"), geteuid(), prefix));
+}
+
+TEST_F(CrashpadDatabaseManagerTest, IsSingleThreadedChecksProcessThreads) {
+  // `remoting_unittests` runs an IPC thread in `run_all_unittests.cc`, so the
+  // live OS thread-count query must succeed with at least 2 threads and report
+  // multi-threaded.
+  EXPECT_THAT(internal::GetCurrentProcessThreadCount(),
+              testing::Optional(testing::Ge(2u)));
+  EXPECT_FALSE(IsSingleThreadedForTesting());
+}
+
+namespace {
+
+struct SingleThreadCountCase {
+  const char* name;
+  std::optional<size_t> thread_count;
+  bool expected;
+};
+
+class IsSingleThreadCountTest
+    : public testing::TestWithParam<SingleThreadCountCase> {};
+
+TEST_P(IsSingleThreadCountTest, MatchesExpected) {
+  const SingleThreadCountCase& test_case = GetParam();
+  EXPECT_EQ(IsSingleThreadCountForTesting(test_case.thread_count),
+            test_case.expected);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    IsSingleThreadCountTest,
+    testing::Values(SingleThreadCountCase{"Unavailable", std::nullopt, false},
+                    SingleThreadCountCase{"ZeroThreads", 0u, false},
+                    SingleThreadCountCase{"SingleThread", 1u, true},
+                    SingleThreadCountCase{"MultiThread", 2u, false}),
+    [](const testing::TestParamInfo<SingleThreadCountCase>& info) {
+      return info.param.name;
+    });
+
+struct ProcTaskLinkCountCase {
+  const char* name;
+  nlink_t link_count;
+  std::optional<size_t> expected;
+};
+
+class ProcTaskLinkCountTest
+    : public testing::TestWithParam<ProcTaskLinkCountCase> {};
+
+TEST_P(ProcTaskLinkCountTest, ConvertsLinkCount) {
+  const ProcTaskLinkCountCase& test_case = GetParam();
+  EXPECT_EQ(internal::ThreadCountFromProcTaskLinkCountForTesting(
+                test_case.link_count),
+            test_case.expected);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ProcTaskLinkCountTest,
+    testing::Values(ProcTaskLinkCountCase{"ZeroLinks", 0, std::nullopt},
+                    ProcTaskLinkCountCase{"OneLink", 1, std::nullopt},
+                    ProcTaskLinkCountCase{"TwoLinksZeroThreads", 2, 0u},
+                    ProcTaskLinkCountCase{"ThreeLinksOneThread", 3, 1u},
+                    ProcTaskLinkCountCase{"FiveLinksThreeThreads", 5, 3u}),
+    [](const testing::TestParamInfo<ProcTaskLinkCountCase>& info) {
+      return info.param.name;
+    });
+
+}  // namespace
+#endif  // BUILDFLAG(IS_LINUX)
+
+TEST_F(CrashpadDatabaseManagerTest,
+       InspectionGuardRemainsLiveUntilInspectionCompletes) {
+  const base::FilePath empty_dir =
+      temp_dir_.GetPath().Append(FILE_PATH_LITERAL("empty_dir"));
+  ASSERT_TRUE(base::CreateDirectory(empty_dir));
+
+  // Failed preparation must short-circuit before layout validation.
+  {
+    CrashpadDatabaseManager manager(logger_);
+    EXPECT_FALSE(
+        manager.InspectPreparedCrashpadDatabase(empty_dir, std::nullopt));
+    EXPECT_TRUE(logger_.logged_errors().empty());
+  }
+
+  // On an uninitialized directory, the guard must still be live when the layout
+  // error is logged, and must be released when inspection returns.
+  {
+    bool guard_released = false;
+    bool guard_released_during_error = true;
+    class ObservingLogger : public CrashpadDatabaseManager::Logger {
+     public:
+      ObservingLogger(raw_ref<const bool> guard_released,
+                      raw_ref<bool> guard_released_during_error)
+          : guard_released_(guard_released),
+            guard_released_during_error_(guard_released_during_error) {}
+      void Log(std::string_view) const override {}
+      void LogError(std::string_view) const override {
+        *guard_released_during_error_ = *guard_released_;
+      }
+
+     private:
+      const raw_ref<const bool> guard_released_;
+      const raw_ref<bool> guard_released_during_error_;
+    };
+    ObservingLogger observing_logger{
+        raw_ref<const bool>(guard_released),
+        raw_ref<bool>(guard_released_during_error)};
+    CrashpadDatabaseManager manager(observing_logger);
+    base::ScopedClosureRunner sentinel(
+        base::BindOnce([](bool* released) { *released = true; },
+                       base::Unretained(&guard_released)));
+    EXPECT_FALSE(manager.InspectPreparedCrashpadDatabase(empty_dir,
+                                                         std::move(sentinel)));
+    EXPECT_FALSE(guard_released_during_error);
+    EXPECT_TRUE(guard_released);
+  }
+
+  // On an initialized database, verify `manager` does not retain the guard
+  // past return and drops the database handle after report loading completes.
+  {
+    const base::FilePath db_path =
+        temp_dir_.GetPath().Append(FILE_PATH_LITERAL("valid_db"));
+    ASSERT_NE(crashpad::CrashReportDatabase::Initialize(db_path), nullptr);
+    bool guard_released = false;
+    CrashpadDatabaseManager manager(logger_);
+    base::ScopedClosureRunner sentinel(
+        base::BindOnce([](bool* released) { *released = true; },
+                       base::Unretained(&guard_released)));
+    EXPECT_TRUE(
+        manager.InspectPreparedCrashpadDatabase(db_path, std::move(sentinel)));
+    EXPECT_TRUE(guard_released);
+    EXPECT_FALSE(manager.EnableReportUploads());
+  }
+}
+
+#if BUILDFLAG(IS_LINUX)
+TEST_F(CrashpadDatabaseManagerTest,
+       PrepareDatabaseForInspectionBindsGuardOnPosix) {
+  const base::FilePath existing_dir =
+      temp_dir_.GetPath().Append(FILE_PATH_LITERAL("existing_dir"));
+  ASSERT_TRUE(base::CreateDirectory(existing_dir));
+  std::optional<base::ScopedClosureRunner> guard =
+      internal::PrepareDatabaseForInspection(existing_dir, logger_);
+  if (geteuid() == 0 &&
+      !HasTrustedCrashpadDatabaseAncestors(existing_dir, geteuid())) {
+    EXPECT_FALSE(guard.has_value());
+    return;
+  }
+  ASSERT_TRUE(guard.has_value());
+  // On POSIX, the inspection guard must bind the `ScopedEffectiveCredentials`
+  // cleanup closure rather than returning an empty `ScopedClosureRunner`.
+  EXPECT_TRUE(static_cast<bool>(*guard));
 }
 #endif  // BUILDFLAG(IS_LINUX)
 

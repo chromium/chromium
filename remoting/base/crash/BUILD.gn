@@ -16,7 +16,21 @@ if (is_linux || is_win) {
     sources = [
       "crashpad_database_manager.cc",
       "crashpad_database_manager.h",
+      "crashpad_database_platform.h",
     ]
+    if (is_linux) {
+      sources += [
+        "crashpad_database_linux.cc",
+        "crashpad_database_posix.cc",
+        "crashpad_database_posix.h",
+      ]
+    }
+    if (is_win) {
+      sources += [
+        "crashpad_database_win.cc",
+        "crashpad_database_win.h",
+      ]
+    }
     deps = [
       "//base",
       "//remoting/base:os_utils",

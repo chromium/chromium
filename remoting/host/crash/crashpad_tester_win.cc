@@ -34,6 +34,7 @@
 #include "build/build_config.h"
 #include "remoting/base/branding.h"
 #include "remoting/base/crash/crashpad_database_manager.h"
+#include "remoting/base/crash/crashpad_database_win.h"
 #include "remoting/base/crash/crashpad_win.h"
 #include "remoting/base/scoped_sc_handle_win.h"
 

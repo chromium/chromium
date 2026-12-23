@@ -36,6 +36,7 @@
 #include "base/win/wrapped_window_proc.h"
 #include "build/build_config.h"
 #include "remoting/base/crash/crashpad_database_manager.h"
+#include "remoting/base/crash/crashpad_database_win.h"
 #include "remoting/base/logging.h"
 #include "remoting/base/version.h"
 #include "third_party/crashpad/crashpad/client/crashpad_client.h"

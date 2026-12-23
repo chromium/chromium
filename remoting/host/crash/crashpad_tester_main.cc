@@ -32,6 +32,8 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#include "remoting/base/crash/crashpad_database_posix.h"
 #endif
 
 namespace remoting {

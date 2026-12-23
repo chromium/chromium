@@ -50,7 +50,7 @@
 #include "build/build_config.h"
 #include "remoting/base/branding.h"
 #include "remoting/base/crash/crash_reporting_crashpad.h"
-#include "remoting/base/crash/crashpad_database_manager.h"
+#include "remoting/base/crash/crashpad_database_win.h"
 #include "remoting/base/crash/test/crashpad_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"

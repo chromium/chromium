@@ -4,51 +4,31 @@
 
 #include "remoting/base/crash/crashpad_database_manager.h"
 
-#include <stdlib.h>
+#include <stddef.h>
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/check.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/logging.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
-#include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
-#include "remoting/base/branding.h"
+#include "remoting/base/crash/crashpad_database_platform.h"
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
 #include "third_party/crashpad/crashpad/client/settings.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/base_paths.h"
-#include "base/strings/utf_string_conversions.h"
-#include "base/win/access_token.h"
-#include "base/win/sid.h"
-#else
-#include <sys/stat.h>
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_LINUX)
-#include <grp.h>
-#include <sys/types.h>
-#include <unistd.h>
-
-#include "base/environment.h"
-#include "remoting/base/file_path_util_linux.h"
-#endif  // BUILDFLAG(IS_LINUX)
-
 namespace remoting {
 namespace {
-
-#if !BUILDFLAG(IS_LINUX)
-const base::FilePath::CharType kChromotingCrashpadDatabasePath[] =
-    FILE_PATH_LITERAL("crashpad");
-#endif
 
 // Maximum number of crash reports to log. Reports are sorted by timestamp so
 // the most recent N reports will be logged.
@@ -61,12 +41,6 @@ const size_t kMaxReportsToRetain = 20;
 
 // Maximum number of days to keep reports around in the local database.
 const size_t kMaxReportAgeDays = 7;
-
-#if BUILDFLAG(IS_LINUX)
-inline base::FilePath GetUnifiedCrashpadDatabasePath() {
-  return GetVarLibDir().Append("crashpad");
-}
-#endif  // BUILDFLAG(IS_LINUX)
 
 // Formats a `base::Time` as a UTC string ("YYYY-MM-DD HH:MM:SS UTC").
 // We intentionally avoid `base::TimeFormatHTTP()` (and `//base:i18n` in
@@ -83,117 +57,6 @@ std::string FormatTime(base::Time time) {
 
 }  // namespace
 
-#if BUILDFLAG(IS_WIN)
-bool IsCurrentProcessLocalSystem() {
-  auto token = base::win::AccessToken::FromCurrentProcess();
-  return token.has_value() &&
-         token->User() == base::win::Sid(base::win::WellKnownSid::kLocalSystem);
-}
-
-bool IsCurrentProcessLocalService() {
-  auto token = base::win::AccessToken::FromCurrentProcess();
-  return token.has_value() &&
-         token->User() ==
-             base::win::Sid(base::win::WellKnownSid::kLocalService);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_LINUX)
-// static
-std::optional<ScopedEffectiveCredentials> ScopedEffectiveCredentials::SwitchTo(
-    uid_t uid,
-    gid_t gid) {
-  const uid_t orig_euid = geteuid();
-  if (orig_euid != 0) {
-    return ScopedEffectiveCredentials();
-  }
-  const gid_t orig_egid = getegid();
-  if (uid == 0 && gid == orig_egid) {
-    return ScopedEffectiveCredentials();
-  }
-
-  struct stat task_stat = {};
-  if (stat("/proc/self/task", &task_stat) != 0) {
-    PLOG(ERROR) << "Failed to stat /proc/self/task";
-    return std::nullopt;
-  }
-  // `/proc/self/task` contains `.`, `..`, and one directory per thread, so
-  // `st_nlink == 3` verifies that the process is single-threaded before
-  // mutating process-wide credentials.
-  if (task_stat.st_nlink != 3) {
-    LOG(ERROR) << "Refusing to switch process-wide credentials in a "
-                  "multi-threaded process";
-    return std::nullopt;
-  }
-
-  const int ngroups = getgroups(0, nullptr);
-  if (ngroups < 0) {
-    PLOG(ERROR) << "Failed to query supplementary groups";
-    return std::nullopt;
-  }
-  std::vector<gid_t> orig_groups(static_cast<size_t>(ngroups));
-  if (ngroups > 0) {
-    const int actual = getgroups(ngroups, orig_groups.data());
-    if (actual < 0) {
-      PLOG(ERROR) << "Failed to read supplementary groups";
-      return std::nullopt;
-    }
-    orig_groups.resize(static_cast<size_t>(actual));
-  }
-
-  if (setgroups(0, nullptr) != 0) {
-    PLOG(ERROR) << "Failed to clear supplementary groups";
-    return std::nullopt;
-  }
-  if (setegid(gid) != 0) {
-    PLOG(ERROR) << "Failed to set effective GID to " << gid;
-    PCHECK(setgroups(orig_groups.size(),
-                     orig_groups.empty() ? nullptr : orig_groups.data()) == 0);
-    return std::nullopt;
-  }
-  if (uid != 0 && seteuid(uid) != 0) {
-    PLOG(ERROR) << "Failed to set effective UID to " << uid;
-    PCHECK(setegid(orig_egid) == 0);
-    PCHECK(setgroups(orig_groups.size(),
-                     orig_groups.empty() ? nullptr : orig_groups.data()) == 0);
-    return std::nullopt;
-  }
-
-  return ScopedEffectiveCredentials(orig_euid, orig_egid,
-                                    std::move(orig_groups));
-}
-
-ScopedEffectiveCredentials::ScopedEffectiveCredentials() = default;
-
-ScopedEffectiveCredentials::ScopedEffectiveCredentials(
-    uid_t orig_euid,
-    gid_t orig_egid,
-    std::vector<gid_t> orig_groups)
-    : active_(true),
-      orig_euid_(orig_euid),
-      orig_egid_(orig_egid),
-      orig_groups_(std::move(orig_groups)) {}
-
-ScopedEffectiveCredentials::ScopedEffectiveCredentials(
-    ScopedEffectiveCredentials&& other) noexcept
-    : active_(std::exchange(other.active_, false)),
-      orig_euid_(other.orig_euid_),
-      orig_egid_(other.orig_egid_),
-      orig_groups_(std::move(other.orig_groups_)) {}
-
-ScopedEffectiveCredentials::~ScopedEffectiveCredentials() {
-  if (!active_) {
-    return;
-  }
-  if (geteuid() != orig_euid_) {
-    PCHECK(seteuid(orig_euid_) == 0);
-  }
-  PCHECK(setegid(orig_egid_) == 0);
-  PCHECK(setgroups(orig_groups_.size(),
-                   orig_groups_.empty() ? nullptr : orig_groups_.data()) == 0);
-}
-#endif  // BUILDFLAG(IS_LINUX)
-
 base::FilePath NormalizeCrashpadDatabasePath(const base::FilePath& path) {
   base::FilePath normalized = path.StripTrailingSeparators();
   while (normalized.BaseName().value() == base::FilePath::kCurrentDirectory &&
@@ -203,213 +66,14 @@ base::FilePath NormalizeCrashpadDatabasePath(const base::FilePath& path) {
   return normalized;
 }
 
-namespace {
-
-#if BUILDFLAG(IS_LINUX)
-bool HasTrustedCrashpadDatabaseAncestorsImpl(
-    const base::FilePath& database_path,
-    uid_t target_uid,
-    const base::FilePath& root_prefix) {
-  if (database_path.empty() || database_path.ReferencesParent() ||
-      root_prefix.empty() || root_prefix.ReferencesParent()) {
-    return false;
-  }
-
-  base::FilePath normalized = NormalizeCrashpadDatabasePath(database_path);
-  if (!normalized.IsAbsolute()) {
-    base::FilePath cwd;
-    if (!base::GetCurrentDirectory(&cwd)) {
-      return false;
-    }
-    normalized = NormalizeCrashpadDatabasePath(cwd.Append(normalized));
-  }
-  const base::FilePath normalized_prefix =
-      NormalizeCrashpadDatabasePath(root_prefix);
-  if (!normalized.IsAbsolute() || normalized.ReferencesParent() ||
-      !normalized_prefix.IsAbsolute() || normalized_prefix.ReferencesParent()) {
-    return false;
-  }
-
-  const std::vector<base::FilePath::StringType> components =
-      normalized.GetComponents();
-  const std::vector<base::FilePath::StringType> prefix_components =
-      normalized_prefix.GetComponents();
-  if (components.empty() || components[0] != FILE_PATH_LITERAL("/") ||
-      prefix_components.empty() ||
-      components.size() < prefix_components.size() ||
-      !std::equal(prefix_components.begin(), prefix_components.end(),
-                  components.begin())) {
-    return false;
-  }
-
-  base::FilePath current = normalized_prefix;
-  for (size_t i = prefix_components.size() - 1; i + 1 < components.size();
-       ++i) {
-    if (i >= prefix_components.size()) {
-      if (components[i] == FILE_PATH_LITERAL(".")) {
-        continue;
-      }
-      current = current.Append(components[i]);
-    }
-    struct stat st = {};
-    if (lstat(current.value().c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
-      return false;
-    }
-    if (st.st_uid == 0) {
-      if ((st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
-        return false;
-      }
-    } else if (target_uid != 0 && st.st_uid == target_uid) {
-      if ((st.st_mode & S_IWOTH) != 0) {
-        return false;
-      }
-    } else {
-      return false;
-    }
-  }
-
-  return true;
-}
-#endif  // BUILDFLAG(IS_LINUX)
-
-}  // namespace
-
-#if BUILDFLAG(IS_LINUX)
-bool HasTrustedCrashpadDatabaseAncestors(const base::FilePath& database_path,
-                                         uid_t target_uid) {
-  return HasTrustedCrashpadDatabaseAncestorsImpl(
-      database_path, target_uid, base::FilePath(FILE_PATH_LITERAL("/")));
-}
-
-bool HasTrustedCrashpadDatabaseAncestorsForTesting(
-    const base::FilePath& database_path,
-    uid_t target_uid,
-    const base::FilePath& root_prefix) {
-  return HasTrustedCrashpadDatabaseAncestorsImpl(database_path, target_uid,
-                                                 root_prefix);
-}
-#endif  // BUILDFLAG(IS_LINUX)
-
-bool IsInitializedCrashpadDatabase(const base::FilePath& database_path) {
-  if (database_path.empty()) {
-    return false;
-  }
-  const base::FilePath normalized_path =
-      NormalizeCrashpadDatabasePath(database_path);
-#if BUILDFLAG(IS_WIN)
-  return base::DirectoryExists(normalized_path) &&
-         base::DirectoryExists(normalized_path.Append(L"reports")) &&
-         base::DirectoryExists(normalized_path.Append(L"attachments"));
-#else
-  struct stat root_st = {};
-  if (lstat(normalized_path.value().c_str(), &root_st) != 0 ||
-      !S_ISDIR(root_st.st_mode)) {
-    return false;
-  }
-  const mode_t forbidden_mode =
-      root_st.st_uid == 0 ? (S_IWGRP | S_IWOTH) : S_IWOTH;
-  if ((root_st.st_mode & forbidden_mode) != 0) {
-    return false;
-  }
-  const auto is_matching_subdir = [&root_st,
-                                   forbidden_mode](const base::FilePath& path) {
-    struct stat st = {};
-    return lstat(path.value().c_str(), &st) == 0 && S_ISDIR(st.st_mode) &&
-           st.st_uid == root_st.st_uid && (st.st_mode & forbidden_mode) == 0;
-  };
-  return is_matching_subdir(normalized_path.Append("new")) &&
-         is_matching_subdir(normalized_path.Append("pending")) &&
-         is_matching_subdir(normalized_path.Append("completed")) &&
-         is_matching_subdir(normalized_path.Append("attachments"));
-#endif
-}
-
-namespace {
-
-base::FilePath ResolveCrashpadDatabasePath(
-    [[maybe_unused]] bool allow_create_temp_dir) {
-#if BUILDFLAG(IS_WIN)
-  if (IsCurrentProcessLocalSystem()) {
-    // Place the LocalSystem Crashpad database under DIR_ASSETS (inside
-    // Program Files, where all ancestor directories are system/admin-owned)
-    // rather than GetConfigDir() (%ProgramData%\...), where intermediate
-    // directories may be pre-created by unprivileged users and converted into
-    // junctions (see crbug.com/501808060) that remoting_crashpad_handler.exe
-    // does not validate against.
-    base::FilePath path;
-    base::PathService::Get(base::BasePathKey::DIR_ASSETS, &path);
-    return path.empty() ? base::FilePath()
-                        : path.Append(kChromotingCrashpadDatabasePath);
-  }
-  base::FilePath user_data_dir = GetPerUserDataDir();
-  return user_data_dir.empty()
-             ? base::FilePath()
-             : user_data_dir.Append(kChromotingCrashpadDatabasePath);
-#elif BUILDFLAG(IS_LINUX)
-  if (getuid() == 0) {
-    // Used by the daemon process or the elevated start-host process.
-    return GetUnifiedCrashpadDatabasePath();
-  }
-  // 4-tier cascading resolution for non-root processes (e.g. single-process
-  // ME2ME host, IT2ME Native Messaging Host).
-  std::optional<std::string> xdg_runtime_dir =
-      base::Environment::Create()->GetVar("XDG_RUNTIME_DIR");
-  if (!xdg_runtime_dir.has_value() || xdg_runtime_dir->empty()) {
-    // $XDG_RUNTIME_DIR may not be available yet on the desktop process (since
-    // it is loaded from systemd in DesktopProcessMain()), but for modern
-    // Linux systems using systemd, it is always /run/user/<uid>.
-    // TODO: crbug.com/475611769 - Make DesktopProcessMain() execve() itself
-    // so that the environment variable is available here.
-    xdg_runtime_dir = base::StringPrintf("/run/user/%u", getuid());
-  }
-  base::FilePath xdg_runtime_dir_path(*xdg_runtime_dir);
-  if (base::DirectoryExists(xdg_runtime_dir_path)) {
-    return xdg_runtime_dir_path.Append("crd_crashpad");
-  }
-
-  base::FilePath config_dir = GetConfigDir();
-  if (!config_dir.empty()) {
-    return config_dir.Append("crashpad");
-  }
-
-  if (!allow_create_temp_dir) {
-    return base::FilePath();
-  }
-
-  // Fallback to a unique secure temporary directory if XDG_RUNTIME_DIR is
-  // missing. This is critical to support the early start-host flow before the
-  // user has logged in. Note: Utilizing a dynamic temporary directory per
-  // process session breaks crash report persistence across process restarts,
-  // preventing uploads of previous unhandled crashes. This is an accepted
-  // trade-off to eliminate multi-user collision DoS risks and ensure absolute
-  // protection against CWE-377 pre-creation symlink traversal attacks in
-  // shared /tmp.
-  base::FilePath temp_dir;
-  if (base::GetTempDir(&temp_dir)) {
-    base::FilePath unique_temp_dir;
-    if (base::CreateTemporaryDirInDir(
-            temp_dir, /*prefix=*/FILE_PATH_LITERAL("crd_crashpad."),
-            &unique_temp_dir)) {
-      return unique_temp_dir;
-    }
-  }
-
-  return base::FilePath();
-#else
-  return GetConfigDir().Append(kChromotingCrashpadDatabasePath);
-#endif
-}
-
-}  // namespace
-
 base::FilePath GetCrashpadDatabasePath() {
   static const base::NoDestructor<base::FilePath> database_path(
-      ResolveCrashpadDatabasePath(/*allow_create_temp_dir=*/true));
+      internal::ResolveCrashpadDatabasePath(/*allow_create_temp_dir=*/true));
   return *database_path;
 }
 
 base::FilePath GetCrashpadDatabasePathWithoutCreating() {
-  return ResolveCrashpadDatabasePath(/*allow_create_temp_dir=*/false);
+  return internal::ResolveCrashpadDatabasePath(/*allow_create_temp_dir=*/false);
 }
 
 bool IsValidCrashpadUploadUrlOverride(std::string_view url) {
@@ -492,13 +156,8 @@ bool CrashpadDatabaseManager::InitializeCrashpadDatabase(
       database_path.empty() ? GetCrashpadDatabasePath() : database_path;
   base::File::Error error;
   if (!base::CreateDirectoryAndGetError(target_database_path, &error)) {
-#if BUILDFLAG(IS_WIN)
     logger_->LogError("Unable to get directory for crash database: " +
-                      base::WideToUTF8(target_database_path.value()));
-#else
-    logger_->LogError("Unable to get directory for crash database: " +
-                      target_database_path.value());
-#endif
+                      target_database_path.AsUTF8Unsafe());
     logger_->LogError("File Error: " + base::File::ErrorToString(error));
     return false;
   }
@@ -530,38 +189,18 @@ bool CrashpadDatabaseManager::InitializeCrashpadDatabaseWithoutCreating(
   }
   target_database_path = NormalizeCrashpadDatabasePath(target_database_path);
 
-#if BUILDFLAG(IS_LINUX)
-  struct stat st = {};
-  if (lstat(target_database_path.value().c_str(), &st) != 0 ||
-      !S_ISDIR(st.st_mode)) {
-    logger_->LogError("Crash database directory does not exist: " +
-                      target_database_path.AsUTF8Unsafe());
+  std::optional<base::ScopedClosureRunner> inspection_guard =
+      internal::PrepareDatabaseForInspection(target_database_path, *logger_);
+  return InspectPreparedCrashpadDatabase(target_database_path,
+                                         std::move(inspection_guard));
+}
+
+bool CrashpadDatabaseManager::InspectPreparedCrashpadDatabase(
+    const base::FilePath& target_database_path,
+    std::optional<base::ScopedClosureRunner> inspection_guard) {
+  if (!inspection_guard.has_value()) {
     return false;
   }
-  if (geteuid() == 0) {
-    if (!HasTrustedCrashpadDatabaseAncestors(target_database_path, st.st_uid) ||
-        (st.st_uid == 0 && (st.st_mode & (S_IWGRP | S_IWOTH)) != 0)) {
-      logger_->LogError(
-          "Refusing to inspect crash database with untrusted "
-          "path or permissions as root: " +
-          target_database_path.AsUTF8Unsafe());
-      return false;
-    }
-  }
-  std::optional<ScopedEffectiveCredentials> creds =
-      ScopedEffectiveCredentials::SwitchTo(st.st_uid, st.st_gid);
-  if (!creds.has_value()) {
-    logger_->LogError("Unable to adopt owner credentials for crash database: " +
-                      target_database_path.AsUTF8Unsafe());
-    return false;
-  }
-#else
-  if (!base::DirectoryExists(target_database_path)) {
-    logger_->LogError("Crash database directory does not exist: " +
-                      target_database_path.AsUTF8Unsafe());
-    return false;
-  }
-#endif
 
   // Crashpad's InitializeWithoutCreating() only skips creating the root
   // directory and still creates internal subdirectories (reports/attachments on
@@ -570,7 +209,7 @@ bool CrashpadDatabaseManager::InitializeCrashpadDatabaseWithoutCreating(
   // directories in uninitialized locations. Note that on POSIX, Crashpad's
   // GetCompletedReports()/GetPendingReports() still creates transient
   // per-report `<uuid>.lock` files (and may clean corrupt metadata), which is
-  // why `ScopedEffectiveCredentials` switches to the database owner above.
+  // why `inspection_guard` holds the database owner's credentials here.
   if (!IsInitializedCrashpadDatabase(target_database_path)) {
     logger_->LogError("Crash database directory is not initialized: " +
                       target_database_path.AsUTF8Unsafe());
@@ -586,10 +225,11 @@ bool CrashpadDatabaseManager::InitializeCrashpadDatabaseWithoutCreating(
   }
 
   const bool loaded = LoadCompletedReports() && LoadPendingReports();
-  // Release the Crashpad database handle before `ScopedEffectiveCredentials`
-  // restores root privileges so mutating methods cannot later operate on a
-  // user-owned database as root.
+  // Release the Crashpad database handle before `inspection_guard` restores
+  // root privileges so mutating methods cannot later operate on a user-owned
+  // database as root.
   database_.reset();
+  inspection_guard.reset();
   if (!loaded) {
     Reset();
     return false;
@@ -689,11 +329,7 @@ void CrashpadDatabaseManager::LogCrashReportInfo(
   } else {
     logger_->Log("  Crash id: " + id + " (http://go/crash/" + id + ")");
   }
-#if BUILDFLAG(IS_WIN)
-  logger_->Log("    path: " + base::WideToUTF8(report.file_path.value()));
-#else
-  logger_->Log("    path: " + report.file_path.value());
-#endif
+  logger_->Log("    path: " + report.file_path.AsUTF8Unsafe());
   logger_->Log("    uuid: " + report.uuid.ToString());
   logger_->Log("    created: " +
                FormatTime(base::Time::FromTimeT(report.creation_time)));

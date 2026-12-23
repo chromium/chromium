@@ -37,6 +37,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "remoting/base/crash/crashpad_database_manager.h"
+#include "remoting/base/crash/crashpad_database_posix.h"
 #include "remoting/base/crash/crashpad_linux.h"
 #include "remoting/base/file_path_util_linux.h"
 #include "remoting/base/loggable.h"
