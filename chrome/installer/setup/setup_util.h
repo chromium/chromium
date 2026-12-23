@@ -124,10 +124,11 @@ std::optional<std::string> DecodeDMTokenSwitchValue(
 std::optional<std::string> DecodeNonceSwitchValue(
     const std::string& encoded_nonce);
 
-// Saves a DM token to a global location on the machine accessible to all
-// install modes of the browser (i.e., stable and all three side-by-side modes).
-// Returns false if no non-empty cloud management enrollment token is set,
-// unless `token` is `kInvalidDMToken`.
+// Saves `token` to the app-neutral and (best-effort) browser-specific
+// registry locations. Returns false if `token` is blank or exceeds
+// `kMaxDMTokenLength`, if `token` is `kInvalidDMToken` with no existing
+// DM token, or for any other token if it normalizes to `kInvalidDMToken`,
+// no enrollment token is set, or a DM token already exists.
 bool StoreDMToken(const std::string& token);
 
 // Deletes any existing DMToken from the global location on the machine.

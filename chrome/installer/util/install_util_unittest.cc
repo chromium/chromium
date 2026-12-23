@@ -10,15 +10,20 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
+#include "base/test/test_reg_util_win.h"
 #include "base/version.h"
+#include "base/win/registry.h"
 #include "build/branding_buildflags.h"
 #include "chrome/install_static/install_details.h"
 #include "chrome/install_static/install_modes.h"
@@ -184,4 +189,50 @@ TEST(InstallUtilTest, GetLatestInstalledComponentDir) {
 
   EXPECT_EQ(v2, InstallUtil::GetLatestInstalledComponentDir(temp_dir.GetPath(),
                                                             crx_id));
+}
+
+TEST(InstallUtilTest, GetCloudManagementDmToken) {
+  install_static::ScopedInstallDetails scoped_install_details(
+      /*system_level=*/true);
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+
+  auto write_token = [](InstallUtil::BrowserLocation location,
+                        std::string_view value, DWORD type = REG_BINARY) {
+    auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+        InstallUtil::ReadOnly(false), location);
+    ASSERT_TRUE(key.Valid());
+    ASSERT_EQ(ERROR_SUCCESS,
+              key.WriteValue(name.c_str(), value.data(),
+                             base::checked_cast<DWORD>(value.size()), type));
+  };
+
+  EXPECT_TRUE(InstallUtil::GetCloudManagementDmToken().empty());
+
+  // Falls back to legacy browser location when app-neutral is absent.
+  write_token(InstallUtil::BrowserLocation(true), "legacy-token");
+  EXPECT_EQ(InstallUtil::GetCloudManagementDmToken(), "legacy-token");
+
+  // Falls back to legacy when app-neutral is non-REG_BINARY or blank after
+  // interleaved whitespace/NUL trimming.
+  write_token(InstallUtil::BrowserLocation(false), "non-binary", REG_SZ);
+  EXPECT_EQ(InstallUtil::GetCloudManagementDmToken(), "legacy-token");
+  write_token(InstallUtil::BrowserLocation(false),
+              base::MakeStringViewWithNulChars("  \0  "));
+  EXPECT_EQ(InstallUtil::GetCloudManagementDmToken(), "legacy-token");
+
+  // Prefers app-neutral when non-empty and normalizes leading whitespace and
+  // trailing NUL/whitespace while preserving embedded NULs and invalid token.
+  write_token(InstallUtil::BrowserLocation(false),
+              base::MakeStringViewWithNulChars("  primary\0  \0"));
+  EXPECT_EQ(InstallUtil::GetCloudManagementDmToken(), "primary");
+
+  static constexpr std::string_view kEmbeddedNul =
+      base::MakeStringViewWithNulChars("tokens are \0 binary data");
+  write_token(InstallUtil::BrowserLocation(false), kEmbeddedNul);
+  EXPECT_EQ(InstallUtil::GetCloudManagementDmToken(), kEmbeddedNul);
+
+  write_token(InstallUtil::BrowserLocation(false), "INVALID_DM_TOKEN");
+  EXPECT_EQ(InstallUtil::GetCloudManagementDmToken(), "INVALID_DM_TOKEN");
 }

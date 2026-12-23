@@ -16,6 +16,8 @@
 #include <limits>
 #include <set>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -579,10 +581,31 @@ bool StoreDMToken(const std::string& token) {
     return false;
   }
 
-  if (token != kInvalidDMToken &&
-      InstallUtil::GetCloudManagementEnrollmentToken().empty()) {
-    LOG(ERROR) << "Cannot store DMToken without an enrollment token";
+  const std::string_view normalized =
+      InstallUtil::NormalizeCloudManagementDmToken(token);
+  if (normalized.empty()) {
+    LOG(ERROR) << "Cannot store blank DMToken";
     return false;
+  }
+
+  if (token == kInvalidDMToken) {
+    if (InstallUtil::GetCloudManagementDmToken().empty()) {
+      LOG(ERROR) << "Cannot store invalid DMToken without an existing DMToken";
+      return false;
+    }
+  } else {
+    if (normalized == kInvalidDMToken) {
+      LOG(ERROR) << "Cannot store padded invalid DMToken";
+      return false;
+    }
+    if (InstallUtil::GetCloudManagementEnrollmentToken().empty()) {
+      LOG(ERROR) << "Cannot store DMToken without an enrollment token";
+      return false;
+    }
+    if (!InstallUtil::GetCloudManagementDmToken().empty()) {
+      LOG(ERROR) << "Cannot overwrite an existing DMToken";
+      return false;
+    }
   }
 
   // Write the token both to the app-neutral and browser-specific locations.

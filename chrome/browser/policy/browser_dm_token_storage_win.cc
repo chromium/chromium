@@ -17,10 +17,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
-#include <tuple>
-#include <utility>
-#include <vector>
 
 #include "base/base64.h"
 #include "base/enterprise_util.h"
@@ -31,7 +27,6 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
-#include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
@@ -209,48 +204,7 @@ std::string GetDMToken() {
   if (IsFakeDmserverEnabled()) {
     return ReadDMTokenFromUserDataDir();
   }
-
-  // At the time of writing (January 2018), the DM token is about 200 bytes
-  // long. The initial size of the buffer should be enough to cover most
-  // realistic future size-increase scenarios, although we still make an effort
-  // to support somewhat larger token sizes just to be safe.
-  constexpr size_t kInitialDMTokenSize = 512;
-
-  base::win::RegKey key;
-  std::wstring dm_token_value_name;
-  std::vector<char> raw_value(kInitialDMTokenSize);
-
-  // Prefer the app-neutral location over the browser's to match Google Update's
-  // behavior.
-  for (const auto& location : {InstallUtil::BrowserLocation(false),
-                               InstallUtil::BrowserLocation(true)}) {
-    std::tie(key, dm_token_value_name) =
-        InstallUtil::GetCloudManagementDmTokenLocation(
-            InstallUtil::ReadOnly(true), location);
-    if (!key.Valid()) {
-      continue;
-    }
-
-    DWORD dtype = REG_NONE;
-    DWORD size = static_cast<DWORD>(raw_value.size());
-    auto result = key.ReadValue(dm_token_value_name.c_str(), raw_value.data(),
-                                &size, &dtype);
-    if (result == ERROR_MORE_DATA && size <= installer::kMaxDMTokenLength) {
-      raw_value.resize(size);
-      result = key.ReadValue(dm_token_value_name.c_str(), raw_value.data(),
-                             &size, &dtype);
-    }
-    if (result != ERROR_SUCCESS || dtype != REG_BINARY || size == 0) {
-      continue;
-    }
-
-    CHECK_LE(size, installer::kMaxDMTokenLength, base::NotFatalUntil::M162);
-    return std::string(base::TrimWhitespaceASCII(
-        std::string_view(raw_value.data(), size), base::TRIM_ALL));
-  }
-
-  DVLOG(1) << "Failed to get DMToken from Registry.";
-  return std::string();
+  return InstallUtil::GetCloudManagementDmToken();
 }
 
 void RecordEnterpriseHistograms() {

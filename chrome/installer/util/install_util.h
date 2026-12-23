@@ -141,6 +141,18 @@ class InstallUtil {
   GetCloudManagementDmTokenLocation(ReadOnly read_only,
                                     BrowserLocation browser_location);
 
+  // Trims leading ASCII whitespace and trailing NULs or ASCII whitespace
+  // from a cloud management DM token, preserving embedded NUL bytes.
+  static std::string_view NormalizeCloudManagementDmToken(
+      std::string_view token);
+
+  // Returns the cloud management DM token from the app-neutral registry
+  // location, else the legacy browser-specific location. Normalizes via
+  // NormalizeCloudManagementDmToken() and returns an empty string if neither
+  // location holds a non-empty REG_BINARY value up to
+  // installer::kMaxDMTokenLength bytes.
+  static std::string GetCloudManagementDmToken();
+
   // Returns the registry key and value names from/to which the device trust
   // signing key and trust level may be read/written. |read_only| indicates
   // whether they key is opened for reading the value or writing it. The

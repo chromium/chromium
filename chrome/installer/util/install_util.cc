@@ -11,25 +11,34 @@
 
 #include <shellapi.h>
 #include <shlobj.h>
+#include <stddef.h>
 
 #include <algorithm>
+#include <initializer_list>
 #include <iterator>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/system/sys_info.h"
 #include "base/values.h"
+#include "base/win/registry.h"
 #include "base/win/shlwapi.h"
 #include "base/win/shortcut.h"
 #include "base/win/win_util.h"
@@ -498,6 +507,48 @@ InstallUtil::GetCloudManagementDmTokenLocation(
   }
 
   return {std::move(key), value_name};
+}
+
+// static
+std::string_view InstallUtil::NormalizeCloudManagementDmToken(
+    std::string_view token) {
+  return base::TrimString(base::TrimWhitespaceASCII(token, base::TRIM_LEADING),
+                          base::MakeStringViewWithNulChars(" \t\n\r\f\v\0"),
+                          base::TRIM_TRAILING);
+}
+
+// static
+std::string InstallUtil::GetCloudManagementDmToken() {
+  std::vector<char> raw_value(installer::kMaxDMTokenLength);
+
+  // Prefer the app-neutral location over the browser's to match Google
+  // Update's behavior.
+  for (const BrowserLocation location :
+       {BrowserLocation(false), BrowserLocation(true)}) {
+    auto [key, dm_token_value_name] =
+        GetCloudManagementDmTokenLocation(ReadOnly(true), location);
+    if (!key.Valid()) {
+      continue;
+    }
+
+    DWORD dtype = REG_NONE;
+    DWORD size = base::checked_cast<DWORD>(raw_value.size());
+    LONG result = key.ReadValue(dm_token_value_name.c_str(), raw_value.data(),
+                                &size, &dtype);
+    if (result != ERROR_SUCCESS || dtype != REG_BINARY || size == 0) {
+      continue;
+    }
+
+    CHECK_LE(size, raw_value.size());
+    const std::string_view token_view = NormalizeCloudManagementDmToken(
+        base::as_string_view(base::span(raw_value).first(size)));
+    if (!token_view.empty()) {
+      return std::string(token_view);
+    }
+  }
+
+  DVLOG(1) << "Failed to get DMToken from Registry.";
+  return std::string();
 }
 
 // static

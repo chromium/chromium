@@ -1214,8 +1214,7 @@ bool HandleNonInstallCmdLineOptions(installer::ModifyParams& modify_params,
         estimated_size);
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   } else if (cmd_line.HasSwitch(installer::switches::kStoreDMToken)) {
-    // Write the specified token to the registry, overwriting any already
-    // existing value.
+    // Write the token to the registry if permitted.
     std::wstring token_switch_value =
         cmd_line.GetSwitchValueNative(installer::switches::kStoreDMToken);
     auto token = installer::DecodeDMTokenSwitchValue(token_switch_value);

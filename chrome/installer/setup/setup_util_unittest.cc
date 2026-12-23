@@ -9,11 +9,13 @@
 #include <shlobj.h>
 
 #include <algorithm>
+#include <initializer_list>
 #include <ios>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "base/base64.h"
 #include "base/command_line.h"
@@ -22,11 +24,13 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/process/kill.h"
 #include "base/process/launch.h"
 #include "base/process/process_handle.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
@@ -450,6 +454,29 @@ void SetEnrollmentToken(const wchar_t* enrollment_token) {
             key.WriteValue(value_name.c_str(), enrollment_token));
 }
 
+void ExpectDMTokenInLocation(InstallUtil::BrowserLocation browser_location,
+                             std::string_view expected) {
+  auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+      InstallUtil::ReadOnly(true), browser_location);
+  ASSERT_TRUE(key.Valid());
+
+  DWORD size = base::checked_cast<DWORD>(expected.size());
+  auto raw_value = base::HeapArray<char>::Uninit(size);
+  DWORD dtype = REG_NONE;
+  ASSERT_EQ(ERROR_SUCCESS,
+            key.ReadValue(name.c_str(), raw_value.data(), &size, &dtype));
+  EXPECT_EQ(REG_BINARY, dtype);
+  ASSERT_EQ(expected.size(), size);
+  EXPECT_EQ(expected, base::as_string_view(raw_value.first(size)));
+}
+
+void ExpectDMTokenEquals(std::string_view expected) {
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDMTokenInLocation(InstallUtil::BrowserLocation(false), expected));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDMTokenInLocation(InstallUtil::BrowserLocation(true), expected));
+}
+
 }  // namespace
 
 TEST(SetupUtilTest, StoreDMTokenToRegistrySuccess) {
@@ -526,31 +553,133 @@ TEST(SetupUtilTest, StoreDMTokenToRegistryShouldFailWhenEnrollmentTokenEmpty) {
   }
 }
 
-TEST(SetupUtilTest,
-     StoreDMTokenToRegistryAllowsInvalidDMTokenWithoutEnrollmentToken) {
-  install_static::ScopedInstallDetails scoped_install_details(true);
+TEST(SetupUtilTest, StoreInvalidDMTokenToRegistryRequiresExistingDMToken) {
+  install_static::ScopedInstallDetails scoped_install_details(
+      /*system_level=*/true);
+
+  {
+    registry_util::RegistryOverrideManager registry_override_manager;
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+
+    // Rejected when no DM token exists (with or without an enrollment token or
+    // unrelated registry values).
+    EXPECT_FALSE(
+        installer::StoreDMToken(std::string(installer::kInvalidDMToken)));
+    ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
+    EXPECT_FALSE(
+        installer::StoreDMToken(std::string(installer::kInvalidDMToken)));
+    EXPECT_FALSE(installer::StoreDMToken(""));
+    EXPECT_FALSE(installer::StoreDMToken(
+        std::string(base::MakeStringViewWithNulChars("   \0"))));
+    EXPECT_FALSE(installer::StoreDMToken(
+        base::StrCat({installer::kInvalidDMToken, " "})));
+    EXPECT_FALSE(installer::StoreDMToken(base::StrCat(
+        {installer::kInvalidDMToken, base::MakeStringViewWithNulChars("\0")})));
+    auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+        InstallUtil::ReadOnly(false), InstallUtil::BrowserLocation(false));
+    ASSERT_TRUE(key.Valid());
+    ASSERT_EQ(ERROR_SUCCESS,
+              key.WriteValue(L"unrelated_value", L"unrelated_data"));
+    EXPECT_FALSE(
+        installer::StoreDMToken(std::string(installer::kInvalidDMToken)));
+    EXPECT_FALSE(key.HasValue(name.c_str()));
+  }
+
+  // Allowed without an enrollment token if an existing DM token is present in
+  // either registry location.
+  for (const InstallUtil::BrowserLocation existing_location :
+       {InstallUtil::BrowserLocation(false),
+        InstallUtil::BrowserLocation(true)}) {
+    registry_util::RegistryOverrideManager registry_override_manager;
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+    {
+      auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+          InstallUtil::ReadOnly(false), existing_location);
+      ASSERT_TRUE(key.Valid());
+      static constexpr std::string_view kExistingToken = "existing-dm-token";
+      ASSERT_EQ(ERROR_SUCCESS,
+                key.WriteValue(name.c_str(), kExistingToken.data(),
+                               base::checked_cast<DWORD>(kExistingToken.size()),
+                               REG_BINARY));
+    }
+    EXPECT_TRUE(
+        installer::StoreDMToken(std::string(installer::kInvalidDMToken)));
+    ASSERT_NO_FATAL_FAILURE(ExpectDMTokenEquals(installer::kInvalidDMToken));
+  }
+}
+
+TEST(SetupUtilTest, StoreDMTokenToRegistryCannotOverwriteExistingToken) {
+  install_static::ScopedInstallDetails scoped_install_details(
+      /*system_level=*/true);
   registry_util::RegistryOverrideManager registry_override_manager;
   ASSERT_NO_FATAL_FAILURE(
       registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
 
+  ASSERT_TRUE(installer::StoreDMToken("tenant-a-dm-token"));
+  EXPECT_FALSE(installer::StoreDMToken("tenant-b-dm-token"));
+  ASSERT_NO_FATAL_FAILURE(ExpectDMTokenEquals("tenant-a-dm-token"));
+
+  // Unenrollment via `kInvalidDMToken` is allowed, and cannot then be
+  // overwritten with a new token.
   EXPECT_TRUE(installer::StoreDMToken(std::string(installer::kInvalidDMToken)));
+  ASSERT_NO_FATAL_FAILURE(ExpectDMTokenEquals(installer::kInvalidDMToken));
+  EXPECT_FALSE(installer::StoreDMToken("tenant-b-dm-token"));
+  ASSERT_NO_FATAL_FAILURE(ExpectDMTokenEquals(installer::kInvalidDMToken));
+}
 
-  for (const auto& is_browser_location : {InstallUtil::BrowserLocation(false),
-                                          InstallUtil::BrowserLocation(true)}) {
+TEST(SetupUtilTest, StoreDMTokenToRegistryCannotOverwriteBrowserLocationToken) {
+  install_static::ScopedInstallDetails scoped_install_details(
+      /*system_level=*/true);
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
+
+  {
     auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
-        InstallUtil::ReadOnly(true), is_browser_location);
+        InstallUtil::ReadOnly(false), InstallUtil::BrowserLocation(true));
     ASSERT_TRUE(key.Valid());
-
-    DWORD size = static_cast<DWORD>(installer::kInvalidDMToken.size());
-    auto raw_value = base::HeapArray<char>::Uninit(size);
-    DWORD dtype = REG_NONE;
+    static constexpr std::string_view kExistingToken = "tenant-a-dm-token";
     ASSERT_EQ(ERROR_SUCCESS,
-              key.ReadValue(name.c_str(), raw_value.data(), &size, &dtype));
-    EXPECT_EQ(REG_BINARY, dtype);
-    ASSERT_EQ(installer::kInvalidDMToken.size(), size);
-    EXPECT_EQ(installer::kInvalidDMToken,
-              std::string_view(raw_value.data(), size));
+              key.WriteValue(name.c_str(), kExistingToken.data(),
+                             base::checked_cast<DWORD>(kExistingToken.size()),
+                             REG_BINARY));
   }
+
+  EXPECT_FALSE(installer::StoreDMToken("tenant-b-dm-token"));
+  auto [app_neutral_key, app_neutral_name] =
+      InstallUtil::GetCloudManagementDmTokenLocation(
+          InstallUtil::ReadOnly(true), InstallUtil::BrowserLocation(false));
+  EXPECT_FALSE(app_neutral_key.Valid());
+  ASSERT_NO_FATAL_FAILURE(ExpectDMTokenInLocation(
+      InstallUtil::BrowserLocation(true), "tenant-a-dm-token"));
+}
+
+TEST(SetupUtilTest, StoreDMTokenToRegistryAllowsOverwritingBlankToken) {
+  install_static::ScopedInstallDetails scoped_install_details(
+      /*system_level=*/true);
+  registry_util::RegistryOverrideManager registry_override_manager;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_manager.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  ASSERT_NO_FATAL_FAILURE(SetEnrollmentToken(L"fake-enrollment-token"));
+
+  {
+    auto [key, name] = InstallUtil::GetCloudManagementDmTokenLocation(
+        InstallUtil::ReadOnly(false), InstallUtil::BrowserLocation(false));
+    ASSERT_TRUE(key.Valid());
+    static constexpr std::string_view kBlankToken =
+        base::MakeStringViewWithNulChars("   \0");
+    ASSERT_EQ(ERROR_SUCCESS,
+              key.WriteValue(name.c_str(), kBlankToken.data(),
+                             base::checked_cast<DWORD>(kBlankToken.size()),
+                             REG_BINARY));
+  }
+
+  EXPECT_TRUE(installer::StoreDMToken("valid-dm-token"));
+  ASSERT_NO_FATAL_FAILURE(ExpectDMTokenEquals("valid-dm-token"));
 }
 
 TEST(SetupUtilTest, StoreDMTokenToRegistryShouldFailWhenDMTokenTooLarge) {
