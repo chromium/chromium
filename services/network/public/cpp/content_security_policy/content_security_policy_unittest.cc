@@ -1863,7 +1863,7 @@ TEST(ContentSecurityPolicy, IsValidRequiredCSPAttr) {
     // blocked by our validation mechanism anyway.
     csp[0]->header->header_value = test.csp;
     std::string out;
-    EXPECT_EQ(test.expected, IsValidRequiredCSPAttr(csp, nullptr, out));
+    EXPECT_EQ(test.expected, IsValidRequiredCSPAttr(csp, nullptr, {}, out));
     EXPECT_EQ(test.expected_error, out);
   }
 }
@@ -1913,7 +1913,7 @@ TEST(ContentSecurityPolicy, Subsumes) {
     std::vector<mojom::ContentSecurityPolicyPtr> returned_csp;
     AddContentSecurityPolicyFromHeaders(
         *returned_csp_headers, GURL("https://example.com/"), &returned_csp);
-    EXPECT_EQ(test.expected, Subsumes(*required_csp[0], returned_csp))
+    EXPECT_EQ(test.expected, Subsumes(*required_csp[0], returned_csp, {}))
         << test.name;
   }
 }
@@ -1923,10 +1923,6 @@ TEST(ContentSecurityPolicy, Subsumes) {
 // ContentSecurityPolicy::directives (they have dedicated fields), so they
 // need dedicated coverage on top of the source-list-focused tests above.
 TEST(ContentSecurityPolicy, TrustedTypesConservativeNormalizedExactEquality) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      network::features::kCSPEmbeddedEnforcementTrustedTypes);
-
   struct TestCase {
     std::string name;
     std::string required;
@@ -2202,21 +2198,19 @@ TEST(ContentSecurityPolicy, TrustedTypesConservativeNormalizedExactEquality) {
     ASSERT_EQ(1u, required_csp.size());
     std::vector<mojom::ContentSecurityPolicyPtr> returned_csp =
         ParseCSP(test.returned_enforced, test.returned_report_only);
-    EXPECT_EQ(test.expected, Subsumes(*required_csp[0], returned_csp));
+    EXPECT_EQ(test.expected, Subsumes(*required_csp[0], returned_csp,
+                                      {.require_trusted_types_for = true,
+                                       .trusted_types = true}));
   }
 }
 
-// When kCSPEmbeddedEnforcementTrustedTypes is disabled (the default),
-// Subsumes() must preserve the pre-Trusted-Types behavior exactly:
-// source-list subsumption stays active, but 'require-trusted-types-for' and
-// 'trusted-types' are skipped entirely. In particular, a required policy
-// consisting solely of Trusted Types directives has an empty `directives`
-// map and so takes the legacy empty-directives fast path.
-TEST(ContentSecurityPolicy, TrustedTypesIgnoredWhenFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      network::features::kCSPEmbeddedEnforcementTrustedTypes);
-
+// Without Trusted Types checks, `Subsumes()` must preserve the
+// pre-Trusted-Types behavior exactly: source-list subsumption stays active,
+// but 'require-trusted-types-for' and 'trusted-types' are skipped entirely. In
+// particular, a required policy consisting solely of Trusted Types directives
+// has an empty `directives` map and so takes the legacy empty-directives fast
+// path.
+TEST(ContentSecurityPolicy, TrustedTypesIgnoredWithoutChecks) {
   struct TestCase {
     std::string name;
     std::string required;
@@ -2264,18 +2258,20 @@ TEST(ContentSecurityPolicy, TrustedTypesIgnoredWhenFeatureDisabled) {
     ASSERT_EQ(1u, required_csp.size());
     std::vector<mojom::ContentSecurityPolicyPtr> returned_csp =
         ParseCSP(test.returned);
-    EXPECT_EQ(test.expected, Subsumes(*required_csp[0], returned_csp));
+    EXPECT_EQ(test.expected, Subsumes(*required_csp[0], returned_csp, {}));
   }
 }
 
 // A required CSP that consists solely of Trusted Types directives has an
 // empty `directives` map (since those directives are stored in dedicated
 // fields), so IsValidRequiredCSPAttr must not treat it as imposing no
-// restriction.
+// restriction when its Trusted Types directives are checked.
 TEST(ContentSecurityPolicy, IsValidRequiredCSPAttrTrustedTypesOnly) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      network::features::kCSPEmbeddedEnforcementTrustedTypes);
+  constexpr CSPTrustedTypesSubsumption kBoth{.require_trusted_types_for = true,
+                                             .trusted_types = true};
+  constexpr char kParentNotSubsumedError[] =
+      "The csp attribute Content-Security-Policy is not subsumed by the "
+      "frame's parent csp attribute Content-Security-Policy.";
 
   std::vector<mojom::ContentSecurityPolicyPtr> parent_required_csp =
       ParseCSP("require-trusted-types-for 'script'");
@@ -2293,9 +2289,12 @@ TEST(ContentSecurityPolicy, IsValidRequiredCSPAttrTrustedTypesOnly) {
   for (const auto& test : cases) {
     SCOPED_TRACE(test.csp);
     std::vector<mojom::ContentSecurityPolicyPtr> csp = ParseCSP(test.csp);
+    ASSERT_EQ(1u, csp.size());
     std::string out;
-    EXPECT_EQ(test.expected,
-              IsValidRequiredCSPAttr(csp, parent_required_csp[0].get(), out));
+    EXPECT_EQ(
+        test.expected,
+        IsValidRequiredCSPAttr(csp, parent_required_csp[0].get(), kBoth, out));
+    EXPECT_EQ(test.expected ? "" : kParentNotSubsumedError, out);
   }
 
   // The same condition applies when the parent required CSP instead consists
@@ -2314,34 +2313,123 @@ TEST(ContentSecurityPolicy, IsValidRequiredCSPAttrTrustedTypesOnly) {
   for (const auto& test : trusted_types_cases) {
     SCOPED_TRACE(test.csp);
     std::vector<mojom::ContentSecurityPolicyPtr> csp = ParseCSP(test.csp);
+    ASSERT_EQ(1u, csp.size());
     std::string out;
-    EXPECT_EQ(test.expected, IsValidRequiredCSPAttr(
-                                 csp, parent_required_csp_tt[0].get(), out));
+    EXPECT_EQ(test.expected,
+              IsValidRequiredCSPAttr(csp, parent_required_csp_tt[0].get(),
+                                     kBoth, out));
+    EXPECT_EQ(test.expected ? "" : kParentNotSubsumedError, out);
   }
 }
 
-// Mirrors IsValidRequiredCSPAttrTrustedTypesOnly above, but with the feature
-// disabled (the default). A required policy consisting solely of Trusted
-// Types directives takes the legacy empty-directives fast path and so
-// imposes no restriction, unlike when the feature is enabled.
+// `CSPTrustedTypesSubsumption` controls each Trusted Types directive
+// independently.
+TEST(ContentSecurityPolicy, SubsumesWithExplicitTrustedTypesSubsumption) {
+  constexpr CSPTrustedTypesSubsumption kNone{};
+  constexpr CSPTrustedTypesSubsumption kRequireOnly{.require_trusted_types_for =
+                                                        true};
+  constexpr CSPTrustedTypesSubsumption kPoliciesOnly{.trusted_types = true};
+  constexpr CSPTrustedTypesSubsumption kBoth{.require_trusted_types_for = true,
+                                             .trusted_types = true};
+
+  constexpr char kBothRequired[] =
+      "require-trusted-types-for 'script'; trusted-types foo";
+  const struct {
+    const char* name;
+    const char* required;
+    const char* returned;
+    CSPTrustedTypesSubsumption checks;
+    bool expected;
+  } cases[] = {
+      {"neither: empty returned allowed", kBothRequired, nullptr, kNone, true},
+      {"require-only: empty returned fails",
+       "require-trusted-types-for 'script'", nullptr, kRequireOnly, false},
+      {"require-only: missing require fails", kBothRequired,
+       "trusted-types foo", kRequireOnly, false},
+      {"require-only: ignores trusted-types mismatch", kBothRequired,
+       "require-trusted-types-for 'script'; trusted-types bar", kRequireOnly,
+       true},
+      {"policies-only: empty returned fails", "trusted-types foo", nullptr,
+       kPoliciesOnly, false},
+      {"policies-only: missing trusted-types fails", kBothRequired,
+       "require-trusted-types-for 'script'", kPoliciesOnly, false},
+      {"policies-only: ignores require omission", kBothRequired,
+       "trusted-types foo", kPoliciesOnly, true},
+      {"both: missing require fails", kBothRequired, "trusted-types foo", kBoth,
+       false},
+      {"both: missing trusted-types fails", kBothRequired,
+       "require-trusted-types-for 'script'", kBoth, false},
+      {"both: matching succeeds", kBothRequired, kBothRequired, kBoth, true},
+  };
+
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.name);
+    std::vector<mojom::ContentSecurityPolicyPtr> required_csp =
+        ParseCSP(test.required);
+    ASSERT_EQ(1u, required_csp.size());
+    std::vector<mojom::ContentSecurityPolicyPtr> returned_csp =
+        test.returned ? ParseCSP(test.returned)
+                      : std::vector<mojom::ContentSecurityPolicyPtr>();
+    EXPECT_EQ(test.expected,
+              Subsumes(*required_csp[0], returned_csp, test.checks));
+  }
+}
+
+// `CSPTrustedTypesSubsumption` controls which parent Trusted Types directives a
+// child `csp` attribute must preserve.
 TEST(ContentSecurityPolicy,
-     IsValidRequiredCSPAttrTrustedTypesOnlyFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      network::features::kCSPEmbeddedEnforcementTrustedTypes);
+     IsValidRequiredCSPAttrWithExplicitTrustedTypesSubsumption) {
+  constexpr CSPTrustedTypesSubsumption kNone{};
+  constexpr CSPTrustedTypesSubsumption kRequireOnly{.require_trusted_types_for =
+                                                        true};
+  constexpr CSPTrustedTypesSubsumption kPoliciesOnly{.trusted_types = true};
+  constexpr CSPTrustedTypesSubsumption kBoth{.require_trusted_types_for = true,
+                                             .trusted_types = true};
+  constexpr char kParentNotSubsumedError[] =
+      "The csp attribute Content-Security-Policy is not subsumed by the "
+      "frame's parent csp attribute Content-Security-Policy.";
 
-  std::vector<mojom::ContentSecurityPolicyPtr> parent_required_csp =
-      ParseCSP("require-trusted-types-for 'script'");
-  ASSERT_EQ(1u, parent_required_csp.size());
-  ASSERT_TRUE(parent_required_csp[0]->directives.empty());
+  std::vector<mojom::ContentSecurityPolicyPtr> parent_csp =
+      ParseCSP("require-trusted-types-for 'script'; trusted-types foo");
+  ASSERT_EQ(1u, parent_csp.size());
 
-  // A csp attribute that doesn't declare 'require-trusted-types-for' is
-  // still considered valid, since the legacy empty-directives fast path is
-  // taken regardless of what the csp attribute does.
-  std::vector<mojom::ContentSecurityPolicyPtr> csp =
-      ParseCSP("script-src 'none'");
-  std::string out;
-  EXPECT_TRUE(IsValidRequiredCSPAttr(csp, parent_required_csp[0].get(), out));
+  const struct {
+    const char* name;
+    const char* child_csp;
+    CSPTrustedTypesSubsumption checks;
+    bool expected;
+    const char* expected_error;
+  } cases[] = {
+      {"neither: may drop both", "script-src 'none'", kNone, true, ""},
+      {"require-only: dropping require fails", "trusted-types foo",
+       kRequireOnly, false, kParentNotSubsumedError},
+      {"require-only: changing trusted-types allowed",
+       "require-trusted-types-for 'script'; trusted-types bar", kRequireOnly,
+       true, ""},
+      {"policies-only: dropping trusted-types fails",
+       "require-trusted-types-for 'script'", kPoliciesOnly, false,
+       kParentNotSubsumedError},
+      {"policies-only: omitting require allowed", "trusted-types foo",
+       kPoliciesOnly, true, ""},
+      {"both: dropping trusted-types fails",
+       "require-trusted-types-for 'script'", kBoth, false,
+       kParentNotSubsumedError},
+      {"both: preserving both succeeds",
+       "require-trusted-types-for 'script'; trusted-types foo", kBoth, true,
+       ""},
+  };
+
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.name);
+    std::vector<mojom::ContentSecurityPolicyPtr> child_csp =
+        ParseCSP(test.child_csp);
+    ASSERT_EQ(1u, child_csp.size());
+    std::string error_message;
+    EXPECT_EQ(test.expected,
+              IsValidRequiredCSPAttr(child_csp, parent_csp[0].get(),
+                                     test.checks, error_message));
+    EXPECT_EQ(test.expected_error, error_message);
+  }
 }
 
 TEST(ContentSecurityPolicy, SubsumesBasedOnCSPSourcesOnly) {
@@ -2403,13 +2491,13 @@ TEST(ContentSecurityPolicy, SubsumesBasedOnCSPSourcesOnly) {
   for (const auto& test : cases) {
     std::vector<mojom::ContentSecurityPolicyPtr> policies_b =
         ParseCSP(test.policies);
-    EXPECT_EQ(Subsumes(*policy_a[0], policies_b), test.expected)
+    EXPECT_EQ(Subsumes(*policy_a[0], policies_b, {}), test.expected)
         << csp_a << " should " << (test.expected ? "" : "not ") << "subsume "
         << test.policies;
 
     if (!policies_b.empty()) {
       // Check if first policy of `listB` subsumes `A`.
-      EXPECT_EQ(Subsumes(*policies_b[0], policy_a),
+      EXPECT_EQ(Subsumes(*policies_b[0], policy_a, {}),
                 test.expected_first_policy_opposite)
           << csp_a << " should "
           << (test.expected_first_policy_opposite ? "" : "not ") << "subsume "
@@ -2498,7 +2586,7 @@ TEST(ContentSecurityPolicy, SubsumesIfNoneIsPresent) {
         ParseCSP(test.policy_a);
     std::vector<mojom::ContentSecurityPolicyPtr> policies_b =
         ParseCSP(test.policies_b);
-    EXPECT_EQ(Subsumes(*policy_a[0], policies_b), test.expected)
+    EXPECT_EQ(Subsumes(*policy_a[0], policies_b, {}), test.expected)
         << test.policy_a << " should " << (test.expected ? "" : "not ")
         << "subsume " << test.policies_b;
   }

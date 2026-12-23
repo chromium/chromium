@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_utf8_adaptor.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8.h"
 
@@ -44,6 +45,13 @@ namespace blink {
 namespace {
 
 constexpr char kDefaultTrialName[] = "UNKNOWN";
+constexpr char kCSPEmbeddedEnforcementTrustedTypesTrialName[] =
+    "CSPEmbeddedEnforcementTrustedTypes";
+
+bool TrialDisallowsMetaTokens(const StringView& trial_name) {
+  // The browser checks only the `Origin-Trial` response header for this trial.
+  return trial_name == kCSPEmbeddedEnforcementTrustedTypesTrialName;
+}
 
 bool IsWhitespace(UChar chr) {
   return (chr == ' ') || (chr == '\t');
@@ -149,7 +157,7 @@ OriginTrialStatus MergeOriginTrialStatus(OriginTrialStatus s1,
     return Status::kOSNotSupported;
   }
 
-  // kTrialNotAllowed status comes from `CanEnableTrialFromName` check.
+  // A trial can be disallowed by configuration or token delivery checks.
   if (s1 == Status::kTrialNotAllowed || s2 == Status::kTrialNotAllowed) {
     return Status::kTrialNotAllowed;
   }
@@ -304,7 +312,7 @@ OriginTrialContext::GetEnabledNavigationFeatures() const {
   return result->empty() ? nullptr : std::move(result);
 }
 
-void OriginTrialContext::AddToken(const String& token) {
+void OriginTrialContext::AddTokenFromMeta(const String& token) {
   AddTokenInternal(token, GetCurrentOriginInfo(), nullptr);
 }
 
@@ -329,7 +337,8 @@ void OriginTrialContext::AddTokenInternal(
   if (token.empty())
     return;
 
-  bool enabled = EnableTrialFromToken(token, origin, script_origins);
+  bool enabled =
+      EnableTrialFromToken(token, origin, script_origins, TokenSource::kMeta);
   if (enabled) {
     // Only install pending features if the provided token is valid.
     // Otherwise, there was no change to the list of enabled features.
@@ -344,8 +353,10 @@ void OriginTrialContext::AddTokens(const Vector<String>& tokens) {
   OriginInfo origin_info = GetCurrentOriginInfo();
   for (const String& token : tokens) {
     if (!token.empty()) {
-      if (EnableTrialFromToken(token, origin_info))
+      if (EnableTrialFromToken(token, origin_info, /*script_origins=*/nullptr,
+                               TokenSource::kOther)) {
         found_valid = true;
+      }
     }
   }
   if (found_valid) {
@@ -484,7 +495,8 @@ void OriginTrialContext::AddForceEnabledTrials(
   for (const auto& trial_name : trial_names) {
     DCHECK(origin_trials::IsTrialValid(trial_name.Utf8()));
     is_valid |=
-        EnableTrialFromName(trial_name, /*expiry_time=*/base::Time::Max())
+        EnableTrialFromName(trial_name, /*expiry_time=*/base::Time::Max(),
+                            TokenSource::kOther)
             .status == OriginTrialStatus::kEnabled;
   }
 
@@ -495,7 +507,13 @@ void OriginTrialContext::AddForceEnabledTrials(
   }
 }
 
-bool OriginTrialContext::CanEnableTrialFromName(const StringView& trial_name) {
+bool OriginTrialContext::CanEnableTrialFromName(const StringView& trial_name,
+                                                TokenSource token_source) {
+  if (token_source == TokenSource::kMeta &&
+      TrialDisallowsMetaTokens(trial_name)) {
+    return false;
+  }
+
   if (trial_name == "FencedFrames")
     return base::FeatureList::IsEnabled(features::kFencedFrames);
 
@@ -537,6 +555,11 @@ bool OriginTrialContext::CanEnableTrialFromName(const StringView& trial_name) {
         blink::features::kConnectionAllowlistEmbeddedEnforcement);
   }
 
+  if (trial_name == kCSPEmbeddedEnforcementTrustedTypesTrialName) {
+    return base::FeatureList::IsEnabled(
+        blink::features::kCSPEmbeddedEnforcementTrustedTypesOriginTrial);
+  }
+
   // The browser process rejects RTCLoggingDispatcher messages as bad messages
   // when kRTCDiagnosticLogging is disabled (e.g., it is disabled by default on
   // Android), so the trial must not expose the API in that case.
@@ -555,8 +578,9 @@ bool OriginTrialContext::CanEnableTrialFromName(const StringView& trial_name) {
 
 OriginTrialFeaturesEnabled OriginTrialContext::EnableTrialFromName(
     const String& trial_name,
-    base::Time expiry_time) {
-  if (!CanEnableTrialFromName(trial_name)) {
+    base::Time expiry_time,
+    TokenSource token_source) {
+  if (!CanEnableTrialFromName(trial_name, token_source)) {
     DVLOG(1) << "EnableTrialFromName: cannot enable trial " << trial_name;
     return {OriginTrialStatus::kTrialNotAllowed,
             Vector<mojom::blink::OriginTrialFeature>()};
@@ -597,15 +621,11 @@ OriginTrialFeaturesEnabled OriginTrialContext::EnableTrialFromName(
   return {status, std::move(origin_trial_features)};
 }
 
-bool OriginTrialContext::EnableTrialFromToken(const String& token,
-                                              const OriginInfo origin_info) {
-  return EnableTrialFromToken(token, origin_info, nullptr);
-}
-
 bool OriginTrialContext::EnableTrialFromToken(
     const String& token,
     const OriginInfo origin_info,
-    const Vector<OriginInfo>* script_origins) {
+    const Vector<OriginInfo>* script_origins,
+    TokenSource token_source) {
   DCHECK(!token.empty());
   OriginTrialStatus trial_status = OriginTrialStatus::kValidTokenNotProvided;
   StringUtf8Adaptor token_string(token);
@@ -633,8 +653,10 @@ bool OriginTrialContext::EnableTrialFromToken(
   if (token_result.Status() == OriginTrialTokenStatus::kSuccess) {
     String trial_name =
         String::FromUtf8(token_result.ParsedToken()->feature_name());
+    const bool meta_disallowed = token_source == TokenSource::kMeta &&
+                                 TrialDisallowsMetaTokens(trial_name);
     OriginTrialFeaturesEnabled result = EnableTrialFromName(
-        trial_name, token_result.ParsedToken()->expiry_time());
+        trial_name, token_result.ParsedToken()->expiry_time(), token_source);
     trial_status = result.status;
     // Go through the features and map them to the token that enabled them.
     for (mojom::blink::OriginTrialFeature const& feature : result.features) {
@@ -653,9 +675,12 @@ bool OriginTrialContext::EnableTrialFromToken(
 
     // The browser will make its own decision on whether to enable any features
     // based on this token, so now that it's been confirmed that it is valid,
-    // we should send it even if it didn't enable any features in Blink.
-    SendTokenToBrowser(origin_info, *token_result.ParsedToken(), token,
-                       script_origins);
+    // we should send it even if it didn't enable any features in Blink. The
+    // exception is a `<meta>` token for a trial that only accepts headers.
+    if (!meta_disallowed) {
+      SendTokenToBrowser(origin_info, *token_result.ParsedToken(), token,
+                         script_origins);
+    }
   }
 
   CacheToken(token, token_result, trial_status);

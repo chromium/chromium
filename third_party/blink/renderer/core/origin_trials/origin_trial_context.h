@@ -122,14 +122,16 @@ class CORE_EXPORT OriginTrialContext final
       ExecutionContext*,
       const Vector<mojom::blink::OriginTrialFeature>*);
 
-  void AddToken(const String& token);
+  // Add a token delivered via a `<meta>` tag.
+  void AddTokenFromMeta(const String& token);
   // Add a token injected from external script. The token may be a third-party
   // token, which will be validated against the given origin(s) of the injecting
   // script. This should only be called with at least one valid external origin,
-  // otherwise use AddToken().
+  // otherwise use AddTokenFromMeta().
   void AddTokenFromExternalScript(
       const String& token,
       const Vector<scoped_refptr<SecurityOrigin>>& external_origins);
+  // Add tokens delivered via an `Origin-Trial` response header.
   void AddTokens(const Vector<String>& tokens);
 
   void ActivateWorkerInheritedFeatures(
@@ -204,6 +206,15 @@ class CORE_EXPORT OriginTrialContext final
     bool is_secure;
   };
 
+  // How a trial reached this context.
+  enum class TokenSource {
+    // A `<meta>` tag, including one inserted by an external script.
+    kMeta,
+    // Any other source, such as an `Origin-Trial` response header or a
+    // force-enabled trial.
+    kOther,
+  };
+
   // Handle token from document origin or third party origins, initialize
   // features if the token is valid.
   void AddTokenInternal(const String& token,
@@ -211,26 +222,26 @@ class CORE_EXPORT OriginTrialContext final
                         const Vector<OriginInfo>* script_origins);
 
   // If this returns false, the trial cannot be enabled (e.g. due to it is
-  // invalid in the browser's present configuration).
-  bool CanEnableTrialFromName(const StringView& trial_name);
+  // invalid in the browser's present configuration, or it disallows tokens
+  // from `token_source`).
+  bool CanEnableTrialFromName(const StringView& trial_name,
+                              TokenSource token_source);
 
   // Enable features by trial name. Returns a OriginTrialFeaturesEnabled struct
   // containing whether one or more trials were enabled, and a Vector of the
   // OriginTrialFeatures representing those trials.
   OriginTrialFeaturesEnabled EnableTrialFromName(const String& trial_name,
-                                                 base::Time expiry_time);
+                                                 base::Time expiry_time,
+                                                 TokenSource token_source);
 
   // Validate the trial token. If valid, the trial named in the token is
   // added to the list of enabled trials. Returns true or false to indicate if
-  // the token is valid.
-  bool EnableTrialFromToken(const String& token, const OriginInfo origin_info);
-
-  // Validate the trial token injected by external script from script_origins.
-  // If is_third_party flag is set on the token, script_origins will be used for
-  // validation. Otherwise it's the same as above.
+  // the token is valid. If the `is_third_party` flag is set on the token,
+  // `script_origins` will be used for validation.
   bool EnableTrialFromToken(const String& token,
                             const OriginInfo origin_info,
-                            const Vector<OriginInfo>* script_origins);
+                            const Vector<OriginInfo>* script_origins,
+                            TokenSource token_source);
 
   // Installs a series of OriginTrialFeatures. The return value indicates
   // whether binding features were added, signalling that V8 has to proceed

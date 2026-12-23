@@ -1660,6 +1660,7 @@ bool TrustedTypesNormalizedExactMatch(const mojom::CSPTrustedTypes& required,
 bool IsValidRequiredCSPAttr(
     const std::vector<mojom::ContentSecurityPolicyPtr>& policy,
     const mojom::ContentSecurityPolicy* context,
+    CSPTrustedTypesSubsumption trusted_types_checks,
     std::string& error_message) {
   DCHECK(policy.size() == 1);
   if (!policy[0])
@@ -1676,7 +1677,7 @@ bool IsValidRequiredCSPAttr(
     return false;
   }
 
-  if (context && !Subsumes(*context, policy)) {
+  if (context && !Subsumes(*context, policy, trusted_types_checks)) {
     error_message =
         "The csp attribute Content-Security-Policy is not subsumed by the "
         "frame's parent csp attribute Content-Security-Policy.";
@@ -1687,50 +1688,38 @@ bool IsValidRequiredCSPAttr(
 }
 
 bool Subsumes(const mojom::ContentSecurityPolicy& policy_a,
-              const std::vector<mojom::ContentSecurityPolicyPtr>& policies_b) {
+              const std::vector<mojom::ContentSecurityPolicyPtr>& policies_b,
+              CSPTrustedTypesSubsumption trusted_types_checks) {
   if (policy_a.header->type == mojom::ContentSecurityPolicyType::kReport)
     return true;
 
-  // Trusted Types directives ('require-trusted-types-for' and
-  // 'trusted-types') use dedicated fields rather than `directives`, so
-  // handling them requires dedicated checks below, gated behind this feature.
-  // See https://github.com/w3c/webappsec-csp/issues/628 and
-  // https://github.com/w3c/webappsec-cspee/pull/36. When disabled, CSP:EE
-  // subsumption preserves the legacy source-list-only behavior exactly.
-  const bool check_trusted_types = base::FeatureList::IsEnabled(
-      network::features::kCSPEmbeddedEnforcementTrustedTypes);
+  // Trusted Types restrictions live outside the source-list `directives`.
+  const bool requires_trusted_types_for_script =
+      trusted_types_checks.require_trusted_types_for &&
+      policy_a.require_trusted_types_for ==
+          mojom::CSPRequireTrustedTypesFor::Script;
+  const bool restricts_trusted_types_policies =
+      trusted_types_checks.trusted_types && policy_a.trusted_types;
 
-  // `directives` contains only source-list directives, so include the
-  // Trusted Types fields in the empty-policy check too, when they're
-  // considered.
-  bool policy_a_has_trusted_types_restriction =
-      check_trusted_types &&
-      (policy_a.trusted_types || policy_a.require_trusted_types_for !=
-                                     mojom::CSPRequireTrustedTypesFor::None);
-
-  if (policy_a.directives.empty() && !policy_a_has_trusted_types_restriction) {
+  if (policy_a.directives.empty() && !requires_trusted_types_for_script &&
+      !restricts_trusted_types_policies) {
     return true;
   }
 
   if (policies_b.empty())
     return false;
 
-  if (check_trusted_types) {
-    // Apply Trusted Types intersection and subsumption.
-    // https://github.com/w3c/webappsec-cspee/pull/36
-    if (policy_a.require_trusted_types_for ==
-            mojom::CSPRequireTrustedTypesFor::Script &&
-        CombinedRequireTrustedTypesFor(policies_b) !=
-            mojom::CSPRequireTrustedTypesFor::Script) {
-      return false;
-    }
+  if (requires_trusted_types_for_script &&
+      CombinedRequireTrustedTypesFor(policies_b) !=
+          mojom::CSPRequireTrustedTypesFor::Script) {
+    return false;
+  }
 
-    if (policy_a.trusted_types) {
-      mojom::CSPTrustedTypesPtr combined = CombinedTrustedTypes(policies_b);
-      if (!combined || !TrustedTypesNormalizedExactMatch(
-                           *policy_a.trusted_types, *combined)) {
-        return false;
-      }
+  if (restricts_trusted_types_policies) {
+    mojom::CSPTrustedTypesPtr combined = CombinedTrustedTypes(policies_b);
+    if (!combined ||
+        !TrustedTypesNormalizedExactMatch(*policy_a.trusted_types, *combined)) {
+      return false;
     }
   }
 

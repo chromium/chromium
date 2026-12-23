@@ -100,6 +100,7 @@
 #include "content/browser/renderer_host/navigator.h"
 #include "content/browser/renderer_host/navigator_delegate.h"
 #include "content/browser/renderer_host/page_delegate.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_csp_context.h"
 #include "content/browser/renderer_host/render_frame_host_delegate.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -221,6 +222,7 @@
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "third_party/blink/public/common/client_hints/client_hints.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/frame/fenced_frame_sandbox_flags.h"
 #include "third_party/blink/public/common/frame/frame_owner_element_type.h"
 #include "third_party/blink/public/common/navigation/navigation_params.h"
@@ -3528,6 +3530,8 @@ void NavigationRequest::ResetForCrossDocumentRestart() {
   navigation_handle_timing_ = NavigationHandleTiming();
 
   policy_container_builder_->ResetForCrossDocumentRestart();
+  required_csp_.reset();
+  required_csp_trusted_types_checks_ = {};
   CHECK(!network_restrictions_storage_partition_);
   network_restrictions_id_ = network::GetNoOpNetworkRestrictionsId();
   commit_params_->soft_navigation_heuristics_task_id = std::nullopt;
@@ -3621,6 +3625,28 @@ void NavigationRequest::SetRequiredCSP(
 
 network::mojom::ContentSecurityPolicyPtr NavigationRequest::TakeRequiredCSP() {
   return std::move(required_csp_);
+}
+
+bool NavigationRequest::HasCSPTrustedTypesOriginTrial() {
+  // Synchronous about:blank commits reach this before `READY_TO_COMMIT`, so
+  // these early returns must stay above the CHECKs below.
+  if (DidEncounterError() || !GetURL().SchemeIsHTTPOrHTTPS() ||
+      !base::FeatureList::IsEnabled(
+          blink::features::kCSPEmbeddedEnforcementTrustedTypesOriginTrial)) {
+    return false;
+  }
+  CHECK_GE(state_, READY_TO_COMMIT);
+  CHECK(policy_container_builder_);
+  // Only the `Origin-Trial` response header enrolls a document in this trial;
+  // tokens delivered via `<meta>` are not supported.
+  const net::HttpResponseHeaders* headers = GetResponseHeaders();
+  const url::Origin& origin = commit_params().origin_to_commit;
+  // The token validator checks the origin, not the document's ancestors.
+  return headers && !origin.opaque() &&
+         GetPolicyContainerPolicies().is_web_secure_context &&
+         blink::TrialTokenValidator().RequestEnablesFeature(
+             origin.GetURL(), headers, "CSPEmbeddedEnforcementTrustedTypes",
+             base::Time::Now());
 }
 
 std::optional<network::ConnectionAllowlist>
@@ -8613,6 +8639,11 @@ void NavigationRequest::SetupCSPEmbeddedEnforcement() {
   if (IsInMainFrame()) {
     return;
   }
+  // Same-document navigations don't load a new document, so there is nothing
+  // to check against the embedder's `csp` attribute.
+  if (IsSameDocument()) {
+    return;
+  }
   // TODO(https://crbug.com/11129645): MHTML iframe not supported yet.
   if (IsForMhtmlSubframe()) {
     return;
@@ -8636,21 +8667,48 @@ void NavigationRequest::SetupCSPEmbeddedEnforcement() {
         false);
   }
 
+  RenderFrameHostImpl* parent = GetParentFrame();
   const network::mojom::ContentSecurityPolicy* parent_required_csp =
-      frame_tree_node()->parent()->required_csp();
+      parent->required_csp();
+  const DocumentAssociatedData& parent_document =
+      parent->document_associated_data();
+  const bool force_enable_trusted_types = base::FeatureList::IsEnabled(
+      network::features::kCSPEmbeddedEnforcementTrustedTypes);
+  const bool trusted_types_trial_available = base::FeatureList::IsEnabled(
+      blink::features::kCSPEmbeddedEnforcementTrustedTypesOriginTrial);
+  const bool may_author_new_trusted_types_checks =
+      force_enable_trusted_types ||
+      (trusted_types_trial_available &&
+       parent_document.has_csp_trusted_types_origin_trial());
+  const network::CSPTrustedTypesSubsumption inherited_trusted_types_checks =
+      force_enable_trusted_types || trusted_types_trial_available
+          ? parent_document.required_csp_trusted_types_checks()
+          : network::CSPTrustedTypesSubsumption{};
 
   std::vector<network::mojom::ContentSecurityPolicyPtr> frame_csp;
   frame_csp.push_back(std::move(frame_csp_attribute));
   std::string error_message;
   if (network::IsValidRequiredCSPAttr(frame_csp, parent_required_csp,
+                                      inherited_trusted_types_checks,
                                       error_message)) {
-    // If |frame_csp| is valid then it is not null.
+    if (may_author_new_trusted_types_checks) {
+      required_csp_trusted_types_checks_ = {
+          .require_trusted_types_for =
+              frame_csp[0]->require_trusted_types_for ==
+              network::mojom::CSPRequireTrustedTypesFor::Script,
+          .trusted_types = !!frame_csp[0]->trusted_types,
+      };
+    } else {
+      // An unenrolled embedder may carry forward the checks already authorized
+      // by an ancestor, but cannot activate checks for a new directive.
+      required_csp_trusted_types_checks_ = inherited_trusted_types_checks;
+    }
     SetRequiredCSP(std::move(frame_csp[0]));
     return;
   }
 
   if (frame_csp[0]) {
-    GetParentFrame()->AddMessageToConsole(
+    parent->AddMessageToConsole(
         blink::mojom::ConsoleMessageLevel::kError,
         base::StringPrintf("The frame 'csp' attribute ('%s') is invalid and "
                            "will be discarded: %s",
@@ -8659,6 +8717,7 @@ void NavigationRequest::SetupCSPEmbeddedEnforcement() {
   }
 
   if (parent_required_csp) {
+    required_csp_trusted_types_checks_ = inherited_trusted_types_checks;
     SetRequiredCSP(parent_required_csp->Clone());
   }
   // TODO(antoniosartori): Consider instead blocking the navigation here,
@@ -8681,11 +8740,8 @@ NavigationRequest::CheckCSPEmbeddedEnforcement() {
     return CSPEmbeddedEnforcementResult::ALLOW_RESPONSE;
   }
 
-  if (base::FeatureList::IsEnabled(
-          network::features::kCSPEmbeddedEnforcementTrustedTypes) &&
-      (required_csp_->trusted_types ||
-       required_csp_->require_trusted_types_for ==
-           network::mojom::CSPRequireTrustedTypesFor::Script)) {
+  if (required_csp_trusted_types_checks_.trusted_types ||
+      required_csp_trusted_types_checks_.require_trusted_types_for) {
     // Attribute usage to the embedder, even if the frame is later blocked.
     GetContentClient()->browser()->LogWebFeatureForCurrentPage(
         GetParentFrame(),
@@ -8741,7 +8797,8 @@ NavigationRequest::CheckCSPEmbeddedEnforcement() {
   }
 
   if (network::Subsumes(*required_csp_,
-                        response()->parsed_headers->content_security_policy)) {
+                        response()->parsed_headers->content_security_policy,
+                        required_csp_trusted_types_checks_)) {
     base::UmaHistogramEnumeration(
         "Navigation.CSPEmbeddedEnforcement.Outcome",
         NavigationCSPEmbeddedEnforcementOutcome::kAllowSubsumes);
@@ -8751,9 +8808,7 @@ NavigationRequest::CheckCSPEmbeddedEnforcement() {
   base::UmaHistogramEnumeration(
       "Navigation.CSPEmbeddedEnforcement.Outcome",
       NavigationCSPEmbeddedEnforcementOutcome::kBlock);
-  if (base::FeatureList::IsEnabled(
-          network::features::kCSPEmbeddedEnforcementTrustedTypes) &&
-      required_csp_->trusted_types) {
+  if (required_csp_trusted_types_checks_.trusted_types) {
     AddDeferredConsoleMessage(
         blink::mojom::ConsoleMessageLevel::kError,
         base::StringPrintf(

@@ -78,6 +78,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/constants.h"
+#include "services/network/public/cpp/content_security_policy/content_security_policy.h"
 #include "services/network/public/cpp/content_security_policy/csp_context.h"
 #include "services/network/public/mojom/blocked_by_response_reason.mojom-shared.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
@@ -1021,6 +1022,16 @@ class CONTENT_EXPORT NavigationRequest
 
   void SetRequiredCSP(network::mojom::ContentSecurityPolicyPtr csp);
   network::mojom::ContentSecurityPolicyPtr TakeRequiredCSP();
+  network::CSPTrustedTypesSubsumption required_csp_trusted_types_checks()
+      const {
+    return required_csp_trusted_types_checks_;
+  }
+
+  // Validates enrollment using only the final response headers and committing
+  // origin. Returns false for error pages, non-HTTP(S) URLs, or when the trial
+  // is disabled; otherwise must be called at or after `READY_TO_COMMIT` and
+  // before `TakePolicyContainerHost()`.
+  bool HasCSPTrustedTypesOriginTrial();
 
   // Moves out the required Connection-Allowlist computed for this navigation
   // (Connection-Allowlist embedded enforcement). Stored on the
@@ -3432,7 +3443,11 @@ class CONTENT_EXPORT NavigationRequest
 
   // Holds the required CSP for this navigation. This will be moved into
   // the RenderFrameHost at DidCommitNavigation time.
+  // TODO(crbug.com/600036589): Bundle the policy and its Trusted Types checks
+  // into one struct, and store it together on `DocumentAssociatedData` at
+  // commit.
   network::mojom::ContentSecurityPolicyPtr required_csp_;
+  network::CSPTrustedTypesSubsumption required_csp_trusted_types_checks_;
 
   // Connection-Allowlist embedded enforcement state. `required_connection_-
   // allowlist_` is the allowlist the embedder requires of this frame, computed

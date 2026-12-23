@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/files/scoped_temp_dir.h"
@@ -90,6 +91,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/navigation/navigation_policy.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_read_context.h"
@@ -4839,6 +4841,19 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
 
 using CSPEmbeddedEnforcementBrowserTest = NavigationRequestBrowserTest;
 
+namespace {
+
+class CSPEmbeddedEnforcementUseCounterBrowserClient
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  MOCK_METHOD(void,
+              LogWebFeatureForCurrentPage,
+              (RenderFrameHost*, blink::mojom::WebFeature),
+              (override));
+};
+
+}  // namespace
+
 class CSPEmbeddedEnforcementConsoleBrowserTest
     : public CSPEmbeddedEnforcementBrowserTest,
       public ::testing::WithParamInterface<bool> {
@@ -4955,15 +4970,7 @@ class CSPEmbeddedEnforcementUseCounterBrowserTest
 
 IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementUseCounterBrowserTest,
                        CountsEmbedderRequirements) {
-  class UseCounterBrowserClient
-      : public ContentBrowserTestContentBrowserClient {
-   public:
-    MOCK_METHOD(void,
-                LogWebFeatureForCurrentPage,
-                (RenderFrameHost*, blink::mojom::WebFeature),
-                (override));
-  };
-  testing::NiceMock<UseCounterBrowserClient> client;
+  testing::NiceMock<CSPEmbeddedEnforcementUseCounterBrowserClient> client;
   struct TestCase {
     const char* required_csp;
     const char* returned_csp;
@@ -5025,6 +5032,388 @@ IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementUseCounterBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          CSPEmbeddedEnforcementUseCounterBrowserTest,
+                         ::testing::Bool());
+
+class CSPEmbeddedEnforcementOriginTrialBrowserTestBase
+    : public CSPEmbeddedEnforcementBrowserTest {
+ public:
+  explicit CSPEmbeddedEnforcementOriginTrialBrowserTestBase(
+      bool trial_enabled) {
+    feature_list_.InitWithFeatureStates(
+        {{network::features::kCSPEmbeddedEnforcementTrustedTypes, false},
+         {blink::features::kCSPEmbeddedEnforcementTrustedTypesOriginTrial,
+          trial_enabled}});
+  }
+  CSPEmbeddedEnforcementOriginTrialBrowserTestBase(
+      const CSPEmbeddedEnforcementOriginTrialBrowserTestBase&) = delete;
+  CSPEmbeddedEnforcementOriginTrialBrowserTestBase& operator=(
+      const CSPEmbeddedEnforcementOriginTrialBrowserTestBase&) = delete;
+  ~CSPEmbeddedEnforcementOriginTrialBrowserTestBase() override = default;
+
+ protected:
+  void SetUpOnMainThread() override {
+    CSPEmbeddedEnforcementBrowserTest::SetUpOnMainThread();
+    interceptor_ = std::make_unique<URLLoaderInterceptor>(
+        base::BindRepeating(&InterceptRequest));
+  }
+
+  void TearDownOnMainThread() override {
+    interceptor_.reset();
+    CSPEmbeddedEnforcementBrowserTest::TearDownOnMainThread();
+  }
+
+ private:
+  static bool InterceptRequest(URLLoaderInterceptor::RequestParams* params) {
+    // Generated with tools/origin_trials/generate_token.py for https://a.test
+    // and https://b.test, CSPEmbeddedEnforcementTrustedTypes,
+    // --expire-timestamp=2000000000.
+    constexpr char kEmbedderToken[] =
+        "A351+I3TpEaSy5nFGxxr/"
+        "jEarQrpy4I9EBbdSgugyIalNyTWxe2dNIN66jZXdLhk9leoWlf"
+        "vMjNT5O33AG4yJAMAAABneyJvcmlnaW4iOiAiaHR0cHM6Ly9hLnRlc3Q6NDQzIiwgImZlY"
+        "X"
+        "R1cmUiOiAiQ1NQRW1iZWRkZWRFbmZvcmNlbWVudFRydXN0ZWRUeXBlcyIsICJleHBpcnki"
+        "Oi"
+        "AyMDAwMDAwMDAwfQ==";
+    constexpr char kFrameToken[] =
+        "A2WPE1q4Tov6rKsLnpVT/A509Zm7fuP4hnv0q9zEQF0ybtNmgf9Wvnblm1OvxG/"
+        "8C30BpCT"
+        "CUE51R+"
+        "nzH9PHxQEAAABneyJvcmlnaW4iOiAiaHR0cHM6Ly9iLnRlc3Q6NDQzIiwgImZlYX"
+        "R1cmUiOiAiQ1NQRW1iZWRkZWRFbmZvcmNlbWVudFRydXN0ZWRUeXBlcyIsICJleHBpcnki"
+        "Oi"
+        "AyMDAwMDAwMDAwfQ==";
+    const GURL& url = params->url_request.url;
+    const std::string_view host = url.host();
+    if (!url.SchemeIs(url::kHttpsScheme) ||
+        (host != "a.test" && host != "b.test" && host != "c.test")) {
+      return false;
+    }
+
+    std::string headers = "HTTP/1.1 200 OK\nContent-Type: text/html\n";
+    std::string body = "<!doctype html>";
+    const std::string_view path = url.path();
+    if (path == "/embedder") {
+      headers += base::StrCat({"Origin-Trial: ", kEmbedderToken, "\n"});
+    } else if (path == "/sandboxed-embedder") {
+      headers +=
+          base::StrCat({"Origin-Trial: ", kEmbedderToken,
+                        "\nContent-Security-Policy: sandbox allow-scripts\n"});
+    } else if (path == "/wrong-origin" || path == "/child-token") {
+      headers += base::StrCat({"Origin-Trial: ", kFrameToken, "\n"});
+    } else if (path == "/meta-token") {
+      body += base::StrCat({"<meta http-equiv=\"origin-trial\" content=\"",
+                            kEmbedderToken, "\">"});
+    } else if (path == "/matching") {
+      headers += "Content-Security-Policy: trusted-types foo\n";
+    } else if (path == "/matching-child-token") {
+      headers +=
+          base::StrCat({"Origin-Trial: ", kFrameToken,
+                        "\nContent-Security-Policy: trusted-types foo\n"});
+    } else if (path == "/allow-csp-from") {
+      headers += "Allow-CSP-From: *\n";
+    } else if (path == "/matching-require-script") {
+      headers +=
+          "Content-Security-Policy: require-trusted-types-for 'script'\n";
+    } else if (path != "/plain") {
+      return false;
+    }
+    body += "<body></body>";
+    URLLoaderInterceptor::WriteResponse(headers, body, params->client.get(),
+                                        /*ssl_info=*/std::nullopt, url);
+    return true;
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<URLLoaderInterceptor> interceptor_;
+};
+
+// The param is whether the origin trial is enabled.
+class CSPEmbeddedEnforcementOriginTrialBrowserTest
+    : public ::testing::WithParamInterface<bool>,
+      public CSPEmbeddedEnforcementOriginTrialBrowserTestBase {
+ public:
+  CSPEmbeddedEnforcementOriginTrialBrowserTest()
+      : CSPEmbeddedEnforcementOriginTrialBrowserTestBase(GetParam()) {}
+};
+
+// Always enables the origin trial, so that tests reach the enrollment checks
+// that follow the feature check.
+class CSPEmbeddedEnforcementOriginTrialEnabledBrowserTest
+    : public CSPEmbeddedEnforcementOriginTrialBrowserTestBase {
+ public:
+  CSPEmbeddedEnforcementOriginTrialEnabledBrowserTest()
+      : CSPEmbeddedEnforcementOriginTrialBrowserTestBase(
+            /*trial_enabled=*/true) {}
+
+ protected:
+  // Checks that `embedder`, although it serves a valid token, is not enrolled:
+  // a child frame with a `trusted-types` csp attribute loads without the
+  // Trusted Types checks, and the trial use counter is not recorded.
+  void ExpectTrustedTypesTrialNotEnrolled(RenderFrameHost* embedder) {
+    testing::NiceMock<CSPEmbeddedEnforcementUseCounterBrowserClient> client;
+    constexpr auto feature =
+        blink::mojom::WebFeature::kCSPEmbeddedEnforcementTrustedTypes;
+    EXPECT_CALL(client, LogWebFeatureForCurrentPage(testing::_, testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(client, LogWebFeatureForCurrentPage(testing::_, feature))
+        .Times(0);
+
+    const GURL frame_url("https://b.test/plain");
+    TestNavigationManager frame_navigation(contents(), frame_url);
+    ASSERT_TRUE(ExecJs(embedder, JsReplace(R"(
+      const iframe = document.createElement('iframe');
+      iframe.csp = 'trusted-types foo';
+      iframe.src = $1;
+      document.body.appendChild(iframe);
+    )",
+                                           frame_url)));
+    ASSERT_TRUE(frame_navigation.WaitForNavigationFinished());
+    EXPECT_TRUE(frame_navigation.was_successful());
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementOriginTrialBrowserTest,
+                       EmbeddingDocumentResponseHeader) {
+  testing::NiceMock<CSPEmbeddedEnforcementUseCounterBrowserClient> client;
+  const struct {
+    std::string_view embedder_path;
+    std::string_view frame_path;
+    bool enrolled;
+    bool allowed_with_trial;
+  } cases[] = {
+      {"/embedder", "/matching", true, true},
+      {"/embedder", "/plain", true, false},
+      {"/plain", "/plain", false, true},
+      {"/plain", "/child-token", false, true},
+      {"/wrong-origin", "/plain", false, true},
+      {"/meta-token", "/plain", false, true},
+  };
+
+  int case_index = 0;
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.embedder_path);
+    SCOPED_TRACE(test.frame_path);
+    ASSERT_TRUE(NavigateToURL(
+        shell(), GURL(base::StrCat({"https://a.test", test.embedder_path, "?",
+                                    base::NumberToString(case_index++)}))));
+    RenderFrameHost* embedder = contents()->GetPrimaryMainFrame();
+    const bool trial_enabled = GetParam() && test.enrolled;
+    constexpr auto feature =
+        blink::mojom::WebFeature::kCSPEmbeddedEnforcementTrustedTypes;
+    EXPECT_CALL(client, LogWebFeatureForCurrentPage(testing::_, testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(client, LogWebFeatureForCurrentPage(testing::_, feature))
+        .Times(0);
+    if (trial_enabled) {
+      EXPECT_CALL(client, LogWebFeatureForCurrentPage(embedder, feature))
+          .Times(1);
+    }
+
+    const GURL frame_url(base::StrCat({"https://b.test", test.frame_path}));
+    TestNavigationManager observer(contents(), frame_url);
+    WebContentsConsoleObserver console_observer(contents());
+    console_observer.SetPattern("Refused to display *");
+    ASSERT_TRUE(ExecJs(embedder, JsReplace(R"(
+      const iframe = document.createElement('iframe');
+      iframe.csp = 'trusted-types foo';
+      iframe.src = $1;
+      document.body.appendChild(iframe);
+    )",
+                                           frame_url)));
+    ASSERT_TRUE(observer.WaitForNavigationFinished());
+    const bool expect_allow = !trial_enabled || test.allowed_with_trial;
+    EXPECT_EQ(expect_allow, observer.was_successful());
+    if (expect_allow) {
+      // Round-trip to the child frame, which receives any console message for
+      // its navigation, so a pending message arrives before the check.
+      ASSERT_TRUE(ExecJs(ChildFrameAt(embedder, 0), ""));
+      EXPECT_THAT(console_observer.messages(), testing::IsEmpty());
+    } else {
+      ASSERT_TRUE(console_observer.Wait());
+      EXPECT_THAT(console_observer.GetMessageAt(0),
+                  testing::HasSubstr("exact match"));
+    }
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(&client));
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(CSPEmbeddedEnforcementOriginTrialEnabledBrowserTest,
+                       InsecureAncestorPreventsEnrollment) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("c.test", "/empty.html")));
+  const GURL embedder_url("https://a.test/embedder");
+  TestNavigationManager embedder_navigation(contents(), embedder_url);
+  ASSERT_TRUE(ExecJs(shell(), JsReplace(R"(
+    const iframe = document.createElement('iframe');
+    iframe.src = $1;
+    document.body.appendChild(iframe);
+  )",
+                                        embedder_url)));
+  ASSERT_TRUE(embedder_navigation.WaitForNavigationFinished());
+  ASSERT_TRUE(embedder_navigation.was_successful());
+  ASSERT_TRUE(WaitForLoadStop(contents()));
+  RenderFrameHost* embedder =
+      ChildFrameAt(contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(embedder);
+  ASSERT_EQ(false, EvalJs(embedder, "window.isSecureContext"));
+
+  ExpectTrustedTypesTrialNotEnrolled(embedder);
+}
+
+IN_PROC_BROWSER_TEST_F(CSPEmbeddedEnforcementOriginTrialEnabledBrowserTest,
+                       SandboxedEmbedderPreventsEnrollment) {
+  ASSERT_TRUE(
+      NavigateToURL(shell(), GURL("https://a.test/sandboxed-embedder")));
+  RenderFrameHost* embedder = contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(embedder->GetLastCommittedOrigin().opaque());
+  ASSERT_EQ(true, EvalJs(embedder, "window.isSecureContext"));
+
+  ExpectTrustedTypesTrialNotEnrolled(embedder);
+}
+
+// Covers how the enrollment of a top-level document (A) and of its child (B)
+// determines the Trusted Types checks that apply to a grandchild (C). Only
+// `/embedder` on a.test and `/matching-child-token` on b.test are enrolled.
+IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementOriginTrialBrowserTest,
+                       NestedEmbedderEnrollment) {
+  const struct {
+    std::string_view a_path;
+    const char* csp_on_b;
+    std::string_view b_path;
+    const char* csp_on_c;
+    std::string_view c_path;
+    bool allowed_with_trial;
+    bool allowed_without_trial;
+  } cases[] = {
+      // A's enrollment doesn't let an unenrolled B author a new check.
+      {"/embedder", "", "/plain", "trusted-types foo", "/plain", true, true},
+      // C satisfying the inherited check is allowed.
+      {"/embedder", "trusted-types foo", "/matching", "", "/matching", true,
+       true},
+      // Without a `csp` attribute, C still inherits B's check.
+      {"/embedder", "trusted-types foo", "/matching", "", "/plain", false,
+       true},
+      {"/embedder", "require-trusted-types-for 'script'",
+       "/matching-require-script", "", "/plain", false, true},
+      // An unenrolled B can't replace or drop the inherited check. A discarded
+      // `script-src 'none'` isn't enforced on C.
+      {"/embedder", "trusted-types foo", "/matching", "trusted-types bar",
+       "/plain", false, true},
+      {"/embedder", "trusted-types foo", "/matching", "trusted-types bar",
+       "/matching", true, true},
+      {"/embedder", "trusted-types foo", "/matching", "script-src 'none'",
+       "/matching", true, false},
+      {"/embedder", "require-trusted-types-for 'script'",
+       "/matching-require-script", "trusted-types foo", "/matching", false,
+       true},
+      // An unenrolled B may add source-list directives alongside the inherited
+      // check.
+      {"/embedder", "trusted-types foo", "/matching",
+       "trusted-types foo; script-src 'none'", "/matching", false, false},
+      // An unenrolled B adding a Trusted Types directive keeps the inherited
+      // check without enforcing the addition, and doesn't affect a C accepting
+      // the policy via Allow-CSP-From.
+      {"/embedder", "trusted-types foo", "/matching",
+       "trusted-types foo; require-trusted-types-for 'script'", "/plain", false,
+       true},
+      {"/embedder", "trusted-types foo", "/matching",
+       "trusted-types foo; require-trusted-types-for 'script'", "/matching",
+       true, true},
+      {"/embedder", "require-trusted-types-for 'script'",
+       "/matching-require-script",
+       "require-trusted-types-for 'script'; trusted-types foo",
+       "/matching-require-script", true, true},
+      {"/embedder", "trusted-types foo", "/matching",
+       "trusted-types foo; require-trusted-types-for 'script'",
+       "/allow-csp-from", true, true},
+      // An enrolled B can author a new check.
+      {"/embedder", "trusted-types foo", "/matching-child-token",
+       "trusted-types foo; require-trusted-types-for 'script'", "/matching",
+       false, true},
+      {"/plain", "trusted-types foo", "/matching-child-token",
+       "trusted-types bar", "/matching", false, true},
+      // An enrolled B still can't replace the inherited check.
+      {"/embedder", "trusted-types foo", "/matching-child-token",
+       "trusted-types bar", "/matching", true, true},
+      // An enrolled B without a `csp` attribute only propagates A's checks.
+      {"/plain", "trusted-types foo", "/matching-child-token", "", "/plain",
+       true, true},
+      {"/embedder", "trusted-types foo", "/matching-child-token", "", "/plain",
+       false, true},
+      // An unenrolled B can't narrow the inherited policy names.
+      {"/embedder", "trusted-types foo bar", "/allow-csp-from",
+       "trusted-types foo", "/matching", false, true},
+  };
+
+  constexpr char kAddFrame[] = R"(
+    {
+      const iframe = document.createElement('iframe');
+      if ($1)
+        iframe.csp = $1;
+      iframe.src = $2;
+      document.body.appendChild(iframe);
+    }
+  )";
+  int case_index = 0;
+  for (const auto& test : cases) {
+    SCOPED_TRACE(testing::Message()
+                 << test.a_path << " [" << test.csp_on_b << "] " << test.b_path
+                 << " [" << test.csp_on_c << "] " << test.c_path);
+    ASSERT_TRUE(NavigateToURL(
+        shell(), GURL(base::StrCat({"https://a.test", test.a_path, "?",
+                                    base::NumberToString(case_index++)}))));
+    const GURL b_url(base::StrCat({"https://b.test", test.b_path}));
+    TestNavigationManager b_navigation(contents(), b_url);
+    ASSERT_TRUE(ExecJs(shell(), JsReplace(kAddFrame, test.csp_on_b, b_url)));
+    ASSERT_TRUE(b_navigation.WaitForNavigationFinished());
+    ASSERT_TRUE(b_navigation.was_successful());
+    ASSERT_TRUE(WaitForLoadStop(contents()));
+    RenderFrameHost* child = ChildFrameAt(contents()->GetPrimaryMainFrame(), 0);
+    ASSERT_TRUE(child);
+
+    const GURL c_url(base::StrCat({"https://c.test", test.c_path}));
+    TestNavigationManager c_navigation(contents(), c_url);
+    ASSERT_TRUE(ExecJs(child, JsReplace(kAddFrame, test.csp_on_c, c_url)));
+    ASSERT_TRUE(c_navigation.WaitForNavigationFinished());
+    EXPECT_EQ(GetParam() ? test.allowed_with_trial : test.allowed_without_trial,
+              c_navigation.was_successful());
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementOriginTrialBrowserTest,
+                       EnrollmentFollowsTheDocument) {
+  ASSERT_TRUE(NavigateToURL(shell(), GURL("https://a.test/embedder")));
+  const struct {
+    const char* embedder_url;
+    bool same_document;
+    bool expect_trial_enabled;
+  } cases[] = {
+      {"https://a.test/embedder#same-document", true, GetParam()},
+      {"https://a.test/plain", false, false},
+  };
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.embedder_url);
+    const GURL embedder_url(test.embedder_url);
+    NavigationHandleObserver embedder_navigation(contents(), embedder_url);
+    ASSERT_TRUE(NavigateToURL(shell(), embedder_url));
+    ASSERT_EQ(test.same_document, embedder_navigation.is_same_document());
+    const GURL frame_url("https://b.test/plain");
+    TestNavigationManager observer(contents(), frame_url);
+    ASSERT_TRUE(ExecJs(shell(), JsReplace(R"(
+      const iframe = document.createElement('iframe');
+      iframe.csp = "require-trusted-types-for 'script'";
+      iframe.src = $1;
+      document.body.appendChild(iframe);
+    )",
+                                          frame_url)));
+    ASSERT_TRUE(observer.WaitForNavigationFinished());
+    EXPECT_EQ(!test.expect_trial_enabled, observer.was_successful());
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CSPEmbeddedEnforcementOriginTrialBrowserTest,
                          ::testing::Bool());
 
 IN_PROC_BROWSER_TEST_F(CSPEmbeddedEnforcementBrowserTest,

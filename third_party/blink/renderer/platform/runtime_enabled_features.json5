@@ -1775,6 +1775,19 @@
       public: true,
     },
     {
+      // The browser validates this trial from the embedding document's
+      // Origin-Trial response header. Tokens delivered via <meta> are not
+      // supported and are reported as kTrialNotAllowed. The base feature is
+      // only a kill switch; renderer runtime state does not enable embedded
+      // enforcement.
+      // Tracking: https://chromestatus.com/feature/5199775795380224
+      name: "CSPEmbeddedEnforcementTrustedTypes",
+      origin_trial_feature_name: "CSPEmbeddedEnforcementTrustedTypes",
+      base_feature: "CSPEmbeddedEnforcementTrustedTypesOriginTrial",
+      base_feature_status: "enabled",
+      copied_from_base_feature_if: "overridden",
+    },
+    {
       // When enabled, allowlisting script urls and scripts used in eval via
       // hashes will be supported in script-src. This is a no-op if the
       // network::features::kCSPScriptSrcHashesInV1 flag is off, since it

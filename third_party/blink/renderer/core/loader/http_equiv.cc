@@ -140,7 +140,7 @@ void HttpEquiv::ProcessHttpEquivOriginTrial(LocalDOMWindow* window,
   }
 
   // Process token as usual, without an external script origin.
-  window->GetOriginTrialContext()->AddToken(content);
+  window->GetOriginTrialContext()->AddTokenFromMeta(content);
 }
 
 void HttpEquiv::ProcessHttpEquivRefresh(LocalDOMWindow* window,

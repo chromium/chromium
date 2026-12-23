@@ -17890,9 +17890,13 @@ void RenderFrameHostImpl::TakeNewDocumentPropertiesFromNavigation(
       navigation_request->coop_status()
           .soap_by_default_virtual_browsing_context_group();
 
-  // Store the required CSP (it will be used by the AncestorThrottle if
-  // this frame embeds a subframe when that subframe navigates).
+  // Store the required CSP and its authorized Trusted Types checks so they can
+  // be inherited when this document embeds a subframe.
   required_csp_ = navigation_request->TakeRequiredCSP();
+  document_associated_data_->set_required_csp_trusted_types_checks(
+      navigation_request->required_csp_trusted_types_checks());
+  document_associated_data_->set_has_csp_trusted_types_origin_trial(
+      navigation_request->HasCSPTrustedTypesOriginTrial());
 
   // Store the required Connection-Allowlist (used when this frame embeds a
   // subframe, to propagate the requirement during that subframe's navigation).

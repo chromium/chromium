@@ -5,7 +5,9 @@
 #ifndef SERVICES_NETWORK_PUBLIC_CPP_CONTENT_SECURITY_POLICY_CONTENT_SECURITY_POLICY_H_
 #define SERVICES_NETWORK_PUBLIC_CPP_CONTENT_SECURITY_POLICY_CONTENT_SECURITY_POLICY_H_
 
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/component_export.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
@@ -130,28 +132,34 @@ bool ShouldUpgradeInsecureRequest(
 COMPONENT_EXPORT(NETWORK_CPP_WEB_PLATFORM)
 void UpgradeInsecureRequest(GURL* url);
 
+// Selects which Trusted Types directives in the required policy participate in
+// subsumption. Source-list checks are independent of these settings.
+struct CSPTrustedTypesSubsumption {
+  bool require_trusted_types_for = false;
+  bool trusted_types = false;
+};
+
 // Checks whether |policy| is a valid required CSP attribute according to
 // https://w3c.github.io/webappsec-cspee/#iframe-csp-valid-attribute-value.
 // |policy| must be a vector containing exactly one entry.
-// The context can be null.
+// The context can be null. `trusted_types_checks` is forwarded to `Subsumes()`
+// when checking `policy` against `context`.
 COMPONENT_EXPORT(NETWORK_CPP_WEB_PLATFORM)
 bool IsValidRequiredCSPAttr(
     const std::vector<mojom::ContentSecurityPolicyPtr>& policy,
     const mojom::ContentSecurityPolicy* context,
+    CSPTrustedTypesSubsumption trusted_types_checks,
     std::string& error_message);
 
 // Checks whether |policy_a| subsumes the policy list |policies_b| according to
 // the algorithm https://w3c.github.io/webappsec-cspee/#subsume-policy-list.
 //
-// When network::features::kCSPEmbeddedEnforcementTrustedTypes is enabled,
-// this also checks the 'require-trusted-types-for' and 'trusted-types'
-// directives. See https://github.com/w3c/webappsec-csp/issues/628 and
-// https://github.com/w3c/webappsec-cspee/pull/36. When the feature is
-// disabled, Trusted Types directives are ignored, preserving the legacy
-// source-list-only subsumption behavior.
+// `trusted_types_checks` selects which Trusted Types directives of `policy_a`
+// are checked. See https://github.com/w3c/webappsec-cspee/pull/36.
 COMPONENT_EXPORT(NETWORK_CPP_WEB_PLATFORM)
 bool Subsumes(const mojom::ContentSecurityPolicy& policy_a,
-              const std::vector<mojom::ContentSecurityPolicyPtr>& policies_b);
+              const std::vector<mojom::ContentSecurityPolicyPtr>& policies_b,
+              CSPTrustedTypesSubsumption trusted_types_checks);
 
 COMPONENT_EXPORT(NETWORK_CPP_WEB_PLATFORM)
 std::string ToString(mojom::CSPDirectiveName name);

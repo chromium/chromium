@@ -211,13 +211,9 @@ BASE_DECLARE_FEATURE(kCSPScriptSrcV2);
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE(kCSPScriptSrcHashesInV1);
 
-// When enabled, CSP:EE subsumption (network::Subsumes()) includes the
-// 'require-trusted-types-for' and 'trusted-types' directives, in addition to
-// the existing source-list directives. See
-// https://github.com/w3c/webappsec-csp/issues/628 and
-// https://github.com/w3c/webappsec-cspee/pull/36. When disabled, Trusted
-// Types directives are ignored by CSP:EE subsumption, preserving the
-// source-list-only behavior.
+// When enabled, `content::NavigationRequest` enables the Trusted Types checks
+// of CSP embedded enforcement for all embedders, regardless of origin trial
+// enrollment. See https://github.com/w3c/webappsec-cspee/pull/36.
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE(kCSPEmbeddedEnforcementTrustedTypes);
 
