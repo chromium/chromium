@@ -565,10 +565,8 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
   dict.Set("composeboxFileMaxSize",
            contextual_tasks::kContextualTasksNextboxMaxFileSize.Get());
   dict.Set("composeboxShowTypedSuggest", false);
-  dict.Set("composeboxShowZps",
-           contextual_tasks::GetIsContextualTasksSuggestionsEnabled());
-  dict.Set("composeboxShowImageSuggest",
-           contextual_tasks::GetIsContextualTasksSuggestionsEnabled());
+  dict.Set("composeboxShowZps", true);
+  dict.Set("composeboxShowImageSuggest", true);
   dict.Set("composeboxShowContextMenu",
            contextual_tasks::GetIsContextualTasksNextboxContextMenuEnabled());
   dict.Set("composeboxShowContextMenuDescription", false);

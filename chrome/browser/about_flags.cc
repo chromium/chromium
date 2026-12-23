@@ -11784,14 +11784,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(
          contextual_tasks::kContextualTasksContextMultiTurnTabRelevance)},
 
-    {"contextual-tasks-suggestions-enabled",
-     contextual_tasks::flag_descriptions::
-         kContextualTasksSuggestionsEnabledName,
-     contextual_tasks::flag_descriptions::
-         kContextualTasksSuggestionsEnabledDescription,
-     kOsDesktop | kOsAndroid,
-     FEATURE_VALUE_TYPE(contextual_tasks::kContextualTasksSuggestionsEnabled)},
-
     {"enable-contextual-tasks-pin-button-in-toolbar",
      contextual_tasks::flag_descriptions::
          kEnableContextualTasksPinButtonInToolbarName,

@@ -135,9 +135,6 @@ class ContextualTasksOmniboxClient : public ContextualOmniboxClient {
     return metrics::OmniboxEventProto::CO_BROWSING_COMPOSEBOX;
   }
 
-  std::optional<lens::proto::LensOverlaySuggestInputs>
-  GetLensOverlaySuggestInputs() const override;
-
   void OnAutocompleteAccept(
       const GURL& destination_url,
       TemplateURLRef::PostContent* post_content,
@@ -155,15 +152,6 @@ class ContextualTasksOmniboxClient : public ContextualOmniboxClient {
   raw_ptr<ContextualTasksComposeboxHandler> composebox_handler_;
   raw_ptr<ContextualSearchboxHandler> contextual_searchbox_handler_;
 };
-
-std::optional<lens::proto::LensOverlaySuggestInputs>
-ContextualTasksOmniboxClient::GetLensOverlaySuggestInputs() const {
-  if (!contextual_tasks::GetIsContextualTasksSuggestionsEnabled()) {
-    return std::nullopt;
-  }
-
-  return ContextualOmniboxClient::GetLensOverlaySuggestInputs();
-}
 
 void ContextualTasksOmniboxClient::OnAutocompleteAccept(
     const GURL& destination_url,

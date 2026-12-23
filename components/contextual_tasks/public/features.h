@@ -60,9 +60,6 @@ BASE_DECLARE_FEATURE(kContextualTasksForceEntryPointEligibility);
 // Enables context menu settings for contextual tasks.
 BASE_DECLARE_FEATURE(kContextualTasksContextMenu);
 
-// Enables context menu settings for contextual tasks.
-BASE_DECLARE_FEATURE(kContextualTasksSuggestionsEnabled);
-
 // Force the application locale to US and the gl query parameter to us.
 BASE_DECLARE_FEATURE(kContextualTasksForceCountryCodeUS);
 
@@ -647,9 +644,6 @@ GetForcedEmbeddedPageParams();
 // Returns the domains for the sign in page.
 extern std::vector<std::string> GetContextualTasksSignInDomains();
 
-// Whether the suggestions are enabled for Nextbox.
-extern bool GetIsContextualTasksSuggestionsEnabled();
-
 // Returns the timeout for smart tab sharing tab selection.
 extern base::TimeDelta GetSmartTabSharingTabSelectionTimeout();
 
@@ -860,8 +854,6 @@ extern const char kContextualTasksContextMultiTurnTabRelevanceName[];
 extern const char kContextualTasksContextMultiTurnTabRelevanceDescription[];
 extern const char kContextualTasksSearchQueryName[];
 extern const char kContextualTasksSearchQueryDescription[];
-extern const char kContextualTasksSuggestionsEnabledName[];
-extern const char kContextualTasksSuggestionsEnabledDescription[];
 extern const char kContextualTasksBackButtonExpandsSidePanelName[];
 extern const char kContextualTasksBackButtonExpandsSidePanelDescription[];
 extern const char kContextualTasksCookiePrefetchName[];

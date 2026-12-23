@@ -356,10 +356,6 @@ BASE_FEATURE(kContextualTasksContextLogging, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables context menu settings for contextual tasks.
 BASE_FEATURE(kContextualTasksContextMenu, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enables suggestions for contextual tasks.
-BASE_FEATURE(kContextualTasksSuggestionsEnabled,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kContextualTasksShowOnboardingTooltip,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -1347,10 +1343,6 @@ const base::FeatureParam<int> kContextualTasksNextboxMaxFileSize{
     &kContextualTasksContextMenu, "ContextualTasksNextboxMaxFileSize",
     100 * 1024 * 1024};
 
-bool GetIsContextualTasksSuggestionsEnabled() {
-  return base::FeatureList::IsEnabled(kContextualTasksSuggestionsEnabled);
-}
-
 base::TimeDelta GetSmartTabSharingTabSelectionTimeout() {
   if (kSmartTabSharingTabSelectionTimeout.Get().is_positive()) {
     return kSmartTabSharingTabSelectionTimeout.Get();
@@ -1571,11 +1563,6 @@ const char kContextualTasksContextLibraryName[] =
     "Contextual Tasks Context Library";
 const char kContextualTasksContextLibraryDescription[] =
     "Enables integration with the server side context library.";
-
-const char kContextualTasksSuggestionsEnabledName[] =
-    "Contextual Tasks Suggestions Enabled";
-const char kContextualTasksSuggestionsEnabledDescription[] =
-    "Enables suggestions for contextual tasks.";
 
 const char kContextualTasksBackButtonExpandsSidePanelName[] =
     "Contextual Tasks Back Button Expands Side Panel";
