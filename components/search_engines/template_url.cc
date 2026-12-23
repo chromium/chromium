@@ -1966,6 +1966,8 @@ bool TemplateURL::IsBetterThanConflictingEngine(
         // The integral value of the type enum is used to sort next.
         // This makes extension-controlled engines win.
         engine->type(),
+        // Favor agent extensions over non-agent omnibox extensions.
+        engine->is_agent_extension(),
         // For engines with associated extensions; more recently installed
         // extensions win.
         engine->extension_info_ ? engine->extension_info_->install_time

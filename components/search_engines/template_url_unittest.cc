@@ -4567,11 +4567,85 @@ TEST_F(TemplateURLTest, ExtensionAskType) {
   const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
   TemplateURL non_ask_turl(data, TemplateURL::OMNIBOX_API_EXTENSION, "ext_id",
                            install_time, false, /*is_agent_extension=*/false);
+  EXPECT_FALSE(non_ask_turl.is_agent_extension());
   EXPECT_FALSE(non_ask_turl.is_ask_type());
   EXPECT_EQ(non_ask_turl.GetFullName(), u"Agent");
 
   TemplateURL ask_turl(data, TemplateURL::OMNIBOX_API_EXTENSION, "ext_id",
                        install_time, false, /*is_agent_extension=*/true);
+  EXPECT_TRUE(ask_turl.is_agent_extension());
   EXPECT_TRUE(ask_turl.is_ask_type());
   EXPECT_EQ(ask_turl.GetFullName(), u"Ask Agent");
+}
+
+TEST_F(TemplateURLTest, IsBetterThanConflictingEngine_AgentExtension) {
+  auto make_extension = [](const std::u16string& keyword, const std::string& id,
+                           base::Time install_time, bool is_agent_extension) {
+    TemplateURLData data;
+    data.SetShortName(u"Extension");
+    data.SetKeyword(keyword);
+    data.SetURL("chrome-extension://" + id + "/?q={searchTerms}");
+    return TemplateURL(data, TemplateURL::OMNIBOX_API_EXTENSION, id,
+                       install_time, /*wants_to_be_default_engine=*/false,
+                       is_agent_extension);
+  };
+
+  const base::Time older_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  const base::Time newer_time = base::Time::FromSecondsSinceUnixEpoch(200);
+
+  // Agent extension explicitly outranks a newer non-agent omnibox extension.
+  TemplateURL older_agent =
+      make_extension(u"@agent", "ext_agent_old", older_time, true);
+  TemplateURL newer_non_agent =
+      make_extension(u"@agent", "ext_non_agent_new", newer_time, false);
+  EXPECT_TRUE(older_agent.IsBetterThanConflictingEngine(&newer_non_agent));
+  EXPECT_FALSE(newer_non_agent.IsBetterThanConflictingEngine(&older_agent));
+
+  // Two agent extensions break ties by install_time (newer wins).
+  TemplateURL newer_agent =
+      make_extension(u"@agent", "ext_agent_new", newer_time, true);
+  EXPECT_TRUE(newer_agent.IsBetterThanConflictingEngine(&older_agent));
+  EXPECT_FALSE(older_agent.IsBetterThanConflictingEngine(&newer_agent));
+
+  // Starter packs (even when deactivated) outrank agent extensions.
+  TemplateURLData starter_pack_data;
+  starter_pack_data.SetShortName(u"Tabs");
+  starter_pack_data.SetKeyword(u"@tabs");
+  starter_pack_data.SetURL("chrome://tabs/?q={searchTerms}");
+  starter_pack_data.starter_pack_id =
+      static_cast<int>(template_url_starter_pack_data::StarterPackId::kTabs);
+  starter_pack_data.is_active = TemplateURLData::ActiveStatus::kFalse;
+  TemplateURL inactive_starter_pack(starter_pack_data);
+  TemplateURL tabs_agent =
+      make_extension(u"@tabs", "ext_tabs_agent", newer_time, true);
+  EXPECT_TRUE(inactive_starter_pack.IsBetterThanConflictingEngine(&tabs_agent));
+  EXPECT_FALSE(
+      tabs_agent.IsBetterThanConflictingEngine(&inactive_starter_pack));
+
+  // `@`-prefixed policy site search and search aggregator engines outrank
+  // agent extensions.
+  for (PolicyOrigin origin :
+       {PolicyOrigin::kSiteSearch, PolicyOrigin::kSearchAggregator}) {
+    TemplateURLData policy_data;
+    policy_data.SetShortName(u"Corp");
+    policy_data.SetKeyword(u"@corp");
+    policy_data.SetURL("https://corp.example.com/?q={searchTerms}");
+    policy_data.policy_origin = origin;
+    policy_data.featured_by_policy = true;
+    TemplateURL policy_engine(policy_data);
+    TemplateURL corp_agent =
+        make_extension(u"@corp", "ext_corp_agent", newer_time, true);
+    EXPECT_TRUE(policy_engine.IsBetterThanConflictingEngine(&corp_agent));
+    EXPECT_FALSE(corp_agent.IsBetterThanConflictingEngine(&policy_engine));
+  }
+
+  // Agent extension outranks a user-edited custom NORMAL engine.
+  TemplateURLData user_data;
+  user_data.SetShortName(u"Custom");
+  user_data.SetKeyword(u"@agent");
+  user_data.SetURL("https://custom.example.com/?q={searchTerms}");
+  user_data.safe_for_autoreplace = false;
+  TemplateURL user_engine(user_data);
+  EXPECT_TRUE(older_agent.IsBetterThanConflictingEngine(&user_engine));
+  EXPECT_FALSE(user_engine.IsBetterThanConflictingEngine(&older_agent));
 }
