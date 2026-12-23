@@ -17,12 +17,7 @@ def _EnsureRepoRootInSysPath(input_api):
 
 
 def CheckPythonTests(input_api, output_api):
-    if not (
-        input_api.HasAffectedFiles(extensions='.py')
-        or input_api.HasAffectedFiles(
-            path='multi-agent-engineering-workflow/tests'
-        )
-    ):
+    if not input_api.HasAffectedFiles(extensions='.py'):
         return []
     _EnsureRepoRootInSysPath(input_api)
     from agents import presubmit_support
@@ -43,4 +38,4 @@ def CheckSkills(input_api, output_api):
     _EnsureRepoRootInSysPath(input_api)
     from agents.presubmit_support import CheckSkillPresubmit
 
-    return CheckSkillPresubmit(input_api, output_api, check_personas=True)
+    return CheckSkillPresubmit(input_api, output_api)

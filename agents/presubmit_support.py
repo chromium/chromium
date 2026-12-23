@@ -27,12 +27,6 @@ def get_agents_python_path_entries() -> list[pathlib.Path]:
             / 'scripts'
         ),
         (CHROMIUM_SRC_DIR / 'agents' / 'skills' / 'gold-triage' / 'scripts'),
-        (
-            CHROMIUM_SRC_DIR
-            / 'agents'
-            / 'skills'
-            / 'multi-agent-engineering-workflow'
-        ),
         # Python code under //agents uses (or should use) fully qualified
         # imports relative to the Chromium src directory wherever possible.
         CHROMIUM_SRC_DIR,
@@ -132,8 +126,8 @@ def CheckSkillMarkdownLinks(input_api, output_api):
     return results
 
 
-def CheckSkillJsonFiles(input_api, output_api, check_personas=False):
-    """Enforces syntax and basic structural checks on JSON files."""
+def CheckSkillJsonFiles(input_api, output_api):
+    """Enforces syntax checks on JSON files."""
     results = []
     skill_dir = input_api.PresubmitLocalPath()
 
@@ -172,28 +166,7 @@ def CheckSkillJsonFiles(input_api, output_api, check_personas=False):
             continue
 
         try:
-            data = json.loads(content)
-            if check_personas and 'personas' in pathlib.Path(json_path).parts:
-                rel_path = os.path.relpath(json_path, skill_dir)
-                if not isinstance(data, dict):
-                    msg = f'Persona JSON {rel_path} must be a dictionary'
-                    if is_modified:
-                        results.append(output_api.PresubmitError(msg))
-                    else:
-                        results.append(output_api.PresubmitPromptWarning(msg))
-                    continue
-
-                required_keys = {'role', 'mandate', 'checklist'}
-                missing = required_keys - data.keys()
-                if missing:
-                    msg = (
-                        f"Persona JSON {rel_path} is missing required keys:"
-                        f" {', '.join(sorted(missing))}"
-                    )
-                    if is_modified:
-                        results.append(output_api.PresubmitError(msg))
-                    else:
-                        results.append(output_api.PresubmitPromptWarning(msg))
+            json.loads(content)
         except ValueError as e:
             rel_path = os.path.relpath(json_path, skill_dir)
             msg = f'Invalid JSON in {rel_path}: {e}'
@@ -204,15 +177,11 @@ def CheckSkillJsonFiles(input_api, output_api, check_personas=False):
     return results
 
 
-def CheckSkillPresubmit(input_api, output_api, check_personas=False):
+def CheckSkillPresubmit(input_api, output_api):
     """Common entrance point for skill PRESUBMIT scripts."""
     results = []
     results.extend(CheckSkillMarkdownLinks(input_api, output_api))
-    results.extend(
-        CheckSkillJsonFiles(
-            input_api, output_api, check_personas=check_personas
-        )
-    )
+    results.extend(CheckSkillJsonFiles(input_api, output_api))
     return results
 
 
