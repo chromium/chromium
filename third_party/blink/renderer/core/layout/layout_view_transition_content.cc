@@ -83,10 +83,8 @@ void LayoutViewTransitionContent::PaintReplaced(
       gfx::Size(pixel_snapped_rect.width(), pixel_snapped_rect.height()));
   layer_->SetIsDrawable(true);
 
-  if (propagate_max_extent_rect_) {
-    layer_->SetMaxExtentsRectInOriginatingLayerSpace(
-        propagate_max_extent_rect_ ? captured_rect_ : gfx::RectF());
-  }
+  layer_->SetMaxExtentsRectInOriginatingLayerSpace(
+      propagate_max_extent_rect_ ? captured_rect_ : gfx::RectF());
 
   // The content may contain cross-origin frames or plugins, so it must not be
   // painted under SVG reference filters, including filters applied to the view
