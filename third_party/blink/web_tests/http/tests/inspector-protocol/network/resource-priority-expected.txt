@@ -1,0 +1,40 @@
+Tests resource priorities.
+sendSyncScriptRequest
+Request: empty.js?sync priority: High
+sendAsyncScriptRequest
+Request: empty.js?async priority: Low
+sendModuleScriptRequest
+Request: resource-priority-module1.js priority: High
+Request: resource-priority-module2.js priority: High
+sendScriptRequestPrecededByImage
+Request: empty.js?blocking&sendScriptRequestPrecededByImage priority: High
+Request: abe.png?precedingScript priority: Medium
+Request: empty.js?precededByImage priority: Medium
+sendScriptRequestPrecededByPreloadedImage
+Request: abe.png?preloaded priority: Low
+Request: test.css?precededByPreloadedImage priority: VeryHigh
+sendStyleRequestPrecededByImage
+Request: empty.js?blocking&sendStyleRequestPrecededByImage priority: High
+Request: abe.png?precedingStyle priority: Medium
+Request: test.css?precededByImage priority: Medium
+sendStyleRequestPrecededByPreloadedImage
+Request: abe.png?preloaded priority: Low
+Request: empty.js?precededByPreloadedImage priority: High
+sendXHRSync
+Request: empty.html?xhr-sync priority: VeryHigh
+sendXHRAsync
+Request: empty.html?xhr-async priority: High
+sendImageRequest
+Request: abe.png?image priority: Low
+sendStyleRequest
+Request: test.css?style priority: VeryHigh
+createIFrame
+Request: empty.html?iframe priority: VeryHigh
+sendScriptsFromDocumentWriteAfterImage
+Request: empty.js?blocking&sendScriptsFromDocumentWriteAfterImage priority: High
+Request: abe.png?precedingDocWrite priority: Medium
+Request: resource-priority-docwrite.js priority: Medium
+Request: empty.js?docWritten-1 priority: High
+Request: empty.js?docWritten-2 priority: High
+Request: empty.js?docWritten-3 priority: High
+
