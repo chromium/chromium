@@ -46,6 +46,8 @@ constexpr char kMergeableDictPref2[] = "mergeable.dict.pref2";
 constexpr char kCustomMergePref[] = "custom.merge.pref";
 constexpr char kAlwaysSyncingPriorityPrefName[] =
     "always.syncing.priority.pref";
+constexpr char kAlwaysSyncingAccountOnlyPriorityPrefName[] =
+    "always.syncing.account_only.priority.pref";
 constexpr char kAccountScopedPref[] = "account_scoped.pref";
 #if BUILDFLAG(IS_CHROMEOS)
 constexpr char kOsPrefName[] = "os.pref";
@@ -96,6 +98,10 @@ const TestSyncablePrefsDatabase::PrefsMap kSyncablePrefsDatabase = {
      {0, syncer::PRIORITY_PREFERENCES,
       PrefSensitivity::kExemptFromUserControlWhileSignedIn,
       MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},
+    {kAlwaysSyncingAccountOnlyPriorityPrefName,
+     {0, syncer::PRIORITY_PREFERENCES,
+      PrefSensitivity::kExemptFromUserControlWhileSignedIn,
+      MergeBehavior::kNone, WriteBehavior::kWriteToAccountOnly}},
     {kAccountScopedPref,
      {0, syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
       WriteBehavior::kWriteToAccountOnly}},
@@ -3505,6 +3511,135 @@ TEST_F(DualLayerUserPrefStoreTest, ShouldObserverUserToggleChange) {
                              "account value"));
 
   store()->RemoveObserver(&observer);
+}
+
+TEST_F(DualLayerUserPrefStoreTest,
+       ShouldWriteAllowlistedPrefOnSetValueIfUserToggleIsOff) {
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+
+  store()->SetValue(kPriorityPrefName, base::Value("syncing_when_enabled"), 0);
+  store()->SetValue(kAlwaysSyncingPriorityPrefName,
+                    base::Value("always_syncing"), 0);
+
+  EXPECT_TRUE(ValueInStoreIs(*local_store(), kPriorityPrefName,
+                             "syncing_when_enabled"));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*account_store(), kPriorityPrefName));
+  EXPECT_TRUE(ValueInStoreIs(*local_store(), kAlwaysSyncingPriorityPrefName,
+                             "always_syncing"));
+  EXPECT_TRUE(ValueInStoreIs(*account_store(), kAlwaysSyncingPriorityPrefName,
+                             "always_syncing"));
+}
+
+TEST_F(DualLayerUserPrefStoreTest,
+       ShouldWriteAllowlistedPrefOnSetValueSilentlyIfUserToggleIsOff) {
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+
+  store()->SetValueSilently(kPriorityPrefName,
+                            base::Value("syncing_when_enabled"), 0);
+  store()->SetValueSilently(kAlwaysSyncingPriorityPrefName,
+                            base::Value("always_syncing"), 0);
+
+  EXPECT_TRUE(ValueInStoreIs(*local_store(), kPriorityPrefName,
+                             "syncing_when_enabled"));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*account_store(), kPriorityPrefName));
+  EXPECT_TRUE(ValueInStoreIs(*local_store(), kAlwaysSyncingPriorityPrefName,
+                             "always_syncing"));
+  EXPECT_TRUE(ValueInStoreIs(*account_store(), kAlwaysSyncingPriorityPrefName,
+                             "always_syncing"));
+}
+
+TEST_F(DualLayerUserPrefStoreTest,
+       ShouldWriteAllowlistedPrefOnReportValueChangedIfUserToggleIsOff) {
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+  // The prefs only exist in the local store.
+  local_store()->SetValueSilently(kPriorityPrefName, base::Value("old_value"),
+                                  0);
+  local_store()->SetValueSilently(kAlwaysSyncingPriorityPrefName,
+                                  base::Value("old_value"), 0);
+
+  base::Value* value = nullptr;
+  ASSERT_TRUE(store()->GetMutableValue(kPriorityPrefName, &value));
+  *value = base::Value("syncing_when_enabled");
+  store()->ReportValueChanged(kPriorityPrefName, 0);
+  ASSERT_TRUE(store()->GetMutableValue(kAlwaysSyncingPriorityPrefName, &value));
+  *value = base::Value("always_syncing");
+  store()->ReportValueChanged(kAlwaysSyncingPriorityPrefName, 0);
+
+  EXPECT_TRUE(ValueInStoreIs(*local_store(), kPriorityPrefName,
+                             "syncing_when_enabled"));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*account_store(), kPriorityPrefName));
+  EXPECT_TRUE(ValueInStoreIs(*local_store(), kAlwaysSyncingPriorityPrefName,
+                             "always_syncing"));
+  EXPECT_TRUE(ValueInStoreIs(*account_store(), kAlwaysSyncingPriorityPrefName,
+                             "always_syncing"));
+}
+
+TEST_F(DualLayerUserPrefStoreTest,
+       ShouldNotWriteAllowlistedPrefToAccountStoreWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kSyncWriteAlwaysSyncingPriorityPrefsWhenActive);
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+
+  store()->SetValue(kAlwaysSyncingPriorityPrefName, base::Value("value"), 0);
+  EXPECT_TRUE(
+      ValueInStoreIs(*local_store(), kAlwaysSyncingPriorityPrefName, "value"));
+  EXPECT_TRUE(
+      ValueInStoreIsAbsent(*account_store(), kAlwaysSyncingPriorityPrefName));
+
+  store()->SetValue(kAlwaysSyncingAccountOnlyPriorityPrefName,
+                    base::Value("value"), 0);
+  EXPECT_TRUE(ValueInStoreIsAbsent(*local_store(),
+                                   kAlwaysSyncingAccountOnlyPriorityPrefName));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*account_store(),
+                                   kAlwaysSyncingAccountOnlyPriorityPrefName));
+}
+
+TEST_F(DualLayerUserPrefStoreTest,
+       ShouldWriteAllowlistedAccountOnlyPrefOnSetValueIfUserToggleIsOff) {
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+
+  store()->SetValue(kAlwaysSyncingAccountOnlyPriorityPrefName,
+                    base::Value("always_syncing"), 0);
+
+  EXPECT_TRUE(ValueInStoreIs(*account_store(),
+                             kAlwaysSyncingAccountOnlyPriorityPrefName,
+                             "always_syncing"));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*local_store(),
+                                   kAlwaysSyncingAccountOnlyPriorityPrefName));
+}
+
+TEST_F(
+    DualLayerUserPrefStoreTest,
+    ShouldWriteAllowlistedAccountOnlyPrefOnSetValueSilentlyIfUserToggleIsOff) {
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+
+  store()->SetValueSilently(kAlwaysSyncingAccountOnlyPriorityPrefName,
+                            base::Value("always_syncing"), 0);
+
+  EXPECT_TRUE(ValueInStoreIs(*account_store(),
+                             kAlwaysSyncingAccountOnlyPriorityPrefName,
+                             "always_syncing"));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*local_store(),
+                                   kAlwaysSyncingAccountOnlyPriorityPrefName));
+}
+
+TEST_F(DualLayerUserPrefStoreTestForTypes,
+       ShouldNotWriteAllowlistedPrefToAccountStoreWhenTypeInactive) {
+  store()->SetUserSelectedTypesForTest(syncer::UserSelectableTypeSet());
+
+  store()->SetValue(kAlwaysSyncingPriorityPrefName, base::Value("value"), 0);
+  EXPECT_TRUE(
+      ValueInStoreIs(*local_store(), kAlwaysSyncingPriorityPrefName, "value"));
+  EXPECT_TRUE(
+      ValueInStoreIsAbsent(*account_store(), kAlwaysSyncingPriorityPrefName));
+
+  store()->SetValue(kAlwaysSyncingAccountOnlyPriorityPrefName,
+                    base::Value("value"), 0);
+  EXPECT_TRUE(ValueInStoreIsAbsent(*local_store(),
+                                   kAlwaysSyncingAccountOnlyPriorityPrefName));
+  EXPECT_TRUE(ValueInStoreIsAbsent(*account_store(),
+                                   kAlwaysSyncingAccountOnlyPriorityPrefName));
 }
 
 // Test to verify that the user selected types are loaded from a pref in the

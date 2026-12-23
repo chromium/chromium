@@ -531,7 +531,15 @@ bool DualLayerUserPrefStore::ShouldSetValueInAccountStore(
       // `is_pref_type_enabled` can be correctly computed and the type is
       // considered enabled.
       !account_pref_store_->GetValue(key, nullptr)) {
-    return false;
+    // Always-syncing prefs can still be added once the type is active, so that
+    // signed-out writes stay out of the account store. Note: on startup, the
+    // type only becomes active once its sync metadata is loaded from disk, so
+    // first writes before that are not synced.
+    return pref_model_associator_client_->GetSyncablePrefsDatabase()
+               .IsPreferenceAlwaysSyncing(key) &&
+           active_types_.Has(syncer::PRIORITY_PREFERENCES) &&
+           base::FeatureList::IsEnabled(
+               features::kSyncWriteAlwaysSyncingPriorityPrefsWhenActive);
   }
   return true;
 }

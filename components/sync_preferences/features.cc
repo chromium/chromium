@@ -18,4 +18,7 @@ BASE_FEATURE(kCrossDevicePrefTrackerExtraLogs,
 
 BASE_FEATURE(kSyncUnmergeRemotePrefRemovals, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kSyncWriteAlwaysSyncingPriorityPrefsWhenActive,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace sync_preferences::features

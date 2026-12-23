@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <map>
+#include <optional>
 
 #include "base/files/file_util.h"
 #include "base/json/json_file_value_serializer.h"
@@ -2252,6 +2253,100 @@ IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
           sync_preferences::kSyncablePriorityPrefForTesting, GetFakeServer())
           ->value(),
       ConvertPrefValueToValueInSpecifics(base::Value("value1")));
+}
+
+IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
+                       ShouldUploadNewAllowlistedPriorityPrefWithoutOptIn) {
+  ASSERT_TRUE(SetupClients());
+  GetRegistry(GetProfile(0))
+      ->RegisterStringPref(
+          sync_preferences::kSyncablePriorityPrefForTesting, "",
+          user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF);
+  GetRegistry(GetProfile(0))
+      ->RegisterStringPref(
+          sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting, "",
+          user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF);
+
+  ASSERT_FALSE(GetSyncService(0)->GetActiveDataTypes().Has(
+      syncer::PRIORITY_PREFERENCES));
+
+  ASSERT_TRUE(SignIn());
+  GetSyncService(0)->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/false, syncer::UserSelectableTypeSet());
+  ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
+
+  ASSERT_FALSE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
+      syncer::UserSelectableType::kPreferences));
+  ASSERT_FALSE(
+      GetSyncService(0)->GetActiveDataTypes().Has(syncer::PREFERENCES));
+  ASSERT_TRUE(GetSyncService(0)->GetActiveDataTypes().Has(
+      syncer::PRIORITY_PREFERENCES));
+
+  ASSERT_FALSE(preferences_helper::GetPreferenceInFakeServer(
+      syncer::PRIORITY_PREFERENCES,
+      sync_preferences::kSyncablePriorityPrefForTesting, GetFakeServer()));
+  ASSERT_FALSE(preferences_helper::GetPreferenceInFakeServer(
+      syncer::PRIORITY_PREFERENCES,
+      sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
+      GetFakeServer()));
+
+  GetPrefs(0)->SetString(sync_preferences::kSyncablePriorityPrefForTesting,
+                         "syncing_when_enabled");
+  GetPrefs(0)->SetString(
+      sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
+      "always_syncing");
+
+  // Only the allowlisted priority pref is uploaded.
+  EXPECT_TRUE(
+      FakeServerPrefMatchesValueChecker(
+          GetFakeServer(), syncer::PRIORITY_PREFERENCES,
+          sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
+          ConvertPrefValueToValueInSpecifics(base::Value("always_syncing")))
+          .Wait());
+  EXPECT_FALSE(preferences_helper::GetPreferenceInFakeServer(
+      syncer::PRIORITY_PREFERENCES,
+      sync_preferences::kSyncablePriorityPrefForTesting, GetFakeServer()));
+}
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientPreferencesSyncTest,
+    ShouldNotOverwriteAllowlistedPriorityPrefWrittenWhileSignedOut) {
+  ASSERT_TRUE(SetupClients());
+  GetRegistry(GetProfile(0))
+      ->RegisterStringPref(
+          sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting, "",
+          user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF);
+
+  ASSERT_FALSE(GetSyncService(0)->GetActiveDataTypes().Has(
+      syncer::PRIORITY_PREFERENCES));
+
+  // Write while signed out; this must stay in the local store only.
+  GetPrefs(0)->SetString(
+      sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
+      "local value");
+  InjectPreferenceToFakeServer(
+      syncer::PRIORITY_PREFERENCES,
+      sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
+      base::Value("server value"));
+
+  ASSERT_TRUE(SignIn());
+  GetSyncService(0)->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/false, syncer::UserSelectableTypeSet());
+  ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
+  // Wait for pending commits, so that a wrong upload would be detected below.
+  ASSERT_TRUE(CommittedAllNudgedChangesChecker(GetSyncService(0)).Wait());
+
+  EXPECT_EQ(GetPrefs(0)->GetString(
+                sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting),
+            "server value");
+  const std::optional<sync_pb::PreferenceSpecifics> entity =
+      preferences_helper::GetPreferenceInFakeServer(
+          syncer::PRIORITY_PREFERENCES,
+          sync_preferences::kSyncableAlwaysSyncingPriorityPrefForTesting,
+          GetFakeServer());
+  ASSERT_TRUE(entity.has_value());
+  EXPECT_EQ(entity->value(),
+            ConvertPrefValueToValueInSpecifics(base::Value("server value")));
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientPreferencesSyncTest,
