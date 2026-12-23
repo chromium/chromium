@@ -1842,7 +1842,7 @@
     {
         "name": "okio-jvm",
         "group": "com.squareup.okio",
-        "version": "3.18.2"
+        "version": "3.19.0"
     },
     {
         "name": "wire-runtime",
