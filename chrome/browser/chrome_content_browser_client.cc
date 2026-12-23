@@ -180,6 +180,7 @@
 #include "chrome/browser/profiles/renderer_updater.h"
 #include "chrome/browser/profiles/renderer_updater_factory.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
+#include "chrome/browser/pwc/pwc_component_policy.h"
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/renderer_preferences_util.h"
 #include "chrome/browser/safe_browsing/url_checker_delegate_impl.h"
@@ -2496,9 +2497,12 @@ bool ChromeContentBrowserClient::ShouldAllowMojoJsBindingsForFrame(
   // `IsInPrimaryMainFrame()` because this predicate is consulted from
   // `ReadyToCommitNavigation` before the frame commits, where
   // lifecycle-dependent queries return false.
-  if (!render_frame_host.GetParentOrOuterDocument() && web_contents &&
-      pwc::PrivilegedWebContents::FromWebContents(web_contents)) {
-    return true;
+  if (!render_frame_host.GetParentOrOuterDocument() && web_contents) {
+    // An agent's website is not trusted browser UI, so it never gets MojoJS.
+    const auto* pwc = pwc::PrivilegedWebContents::FromWebContents(web_contents);
+    if (pwc && pwc->component() != pwc::PrivilegedComponent::kAgent) {
+      return true;
+    }
   }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (extensions::ExtensionId extension_id =

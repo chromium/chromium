@@ -12,9 +12,11 @@
 // Coverage in this file:
 //   - Process isolation: the privileged main frame and its subframes run in
 //     privileged processes, distinct from an ordinary tab on the same origin
-//     (renderer-initiated navigations and subframes included).
+//     (renderer-initiated navigations and subframes included). Different
+//     agents never share a process, even on the same origin.
 //   - Origin lock: the main frame cannot leave the navigation allowlist, via a
 //     renderer-initiated navigation or a server open-redirect.
+//   - MojoJS: it cannot be enabled for an agent's website.
 //   - Capability bridge gating: only the fully-qualified main frame binds the
 //     bridge; a subframe or a navigation-only origin is terminated.
 //   - Warm spare renderer adoption: adopting a generic spare locks it as
@@ -42,6 +44,7 @@
 //     PwcDebuggerApiTest.CannotAttachToPrivilegedWebContents.
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -57,11 +60,13 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/child_process_id.h"
+#include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -178,6 +183,67 @@ IN_PROC_BROWSER_TEST_F(PwcSecurityBrowserTest, SubframeProcessIsPrivileged) {
   EXPECT_NE(web_contents->GetPrimaryMainFrame()->GetProcess(),
             subframe->GetProcess());
   EXPECT_NE(subframe->GetProcess(), tab_process);
+}
+
+// Different agents never share a process, even when they show the same origin
+// or one embeds the other's origin. WebContents of the same agent still do.
+IN_PROC_BROWSER_TEST_F(PwcSecurityBrowserTest, AgentsNeverShareAProcess) {
+  const GURL url_a = https_server_.GetURL("a.test", "/title1.html");
+  const GURL url_b = https_server_.GetURL("b.test", "/title1.html");
+  auto make_agent = [&](const std::string& isolation_key, const GURL& url) {
+    std::unique_ptr<PrivilegedWebContents> agent =
+        PrivilegedWebContents::Create(
+            PrivilegedComponent::kAgent, browser()->GetProfile(),
+            std::make_unique<FixedPwcPolicyDelegate>(
+                std::vector<url::Origin>{url::Origin::Create(url)},
+                std::vector<url::Origin>()),
+            {.isolation_key = isolation_key});
+    EXPECT_TRUE(content::NavigateToURL(agent->web_contents(), url));
+    return agent;
+  };
+  auto get_process = [](PrivilegedWebContents& agent) {
+    return agent.web_contents()->GetPrimaryMainFrame()->GetProcess();
+  };
+
+  std::unique_ptr<PrivilegedWebContents> agent1 = make_agent("agent1", url_a);
+  std::unique_ptr<PrivilegedWebContents> agent1_again =
+      make_agent("agent1", url_a);
+  std::unique_ptr<PrivilegedWebContents> agent2_same_origin =
+      make_agent("agent2", url_a);
+  std::unique_ptr<PrivilegedWebContents> agent2_other_origin =
+      make_agent("agent2", url_b);
+  EXPECT_EQ(get_process(*agent1), get_process(*agent1_again));
+  EXPECT_NE(get_process(*agent1), get_process(*agent2_same_origin));
+
+  content::RenderFrameHost* embedded =
+      AddSubframe(agent1->web_contents(), url_b);
+  ASSERT_TRUE(embedded);
+  EXPECT_EQ(url_b, embedded->GetLastCommittedURL());
+  EXPECT_TRUE(embedded->GetProcess()->IsPrivileged());
+  EXPECT_NE(embedded->GetProcess(), get_process(*agent2_other_origin));
+}
+
+// MojoJS exposes browser interfaces to the page, so it can't be enabled for an
+// agent's website.
+IN_PROC_BROWSER_TEST_F(PwcSecurityBrowserTest, AgentsCannotUseMojoJs) {
+  const GURL url = https_server_.GetURL("a.test", "/title1.html");
+  auto allows_mojo_js = [&](PrivilegedComponent component,
+                            const std::string& isolation_key) {
+    std::unique_ptr<PrivilegedWebContents> pwc = PrivilegedWebContents::Create(
+        component, browser()->GetProfile(),
+        std::make_unique<FixedPwcPolicyDelegate>(
+            std::vector<url::Origin>{url::Origin::Create(url)},
+            std::vector<url::Origin>()),
+        {.isolation_key = isolation_key});
+    EXPECT_TRUE(content::NavigateToURL(pwc->web_contents(), url));
+    return content::GetContentClientForTesting()
+        ->browser()
+        ->ShouldAllowMojoJsBindingsForFrame(
+            *pwc->web_contents()->GetPrimaryMainFrame());
+  };
+  EXPECT_FALSE(allows_mojo_js(PrivilegedComponent::kAgent, "agent"));
+  // Other components can (control).
+  EXPECT_TRUE(allows_mojo_js(PrivilegedComponent::kTestComponent, ""));
 }
 
 // A renderer-initiated navigation cannot move the main frame off the

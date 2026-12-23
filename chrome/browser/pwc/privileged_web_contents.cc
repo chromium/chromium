@@ -199,7 +199,7 @@ PrivilegedWebContents::PrivilegedWebContents(
     content::BrowserContext* browser_context,
     std::unique_ptr<PwcPolicyDelegate> policy_delegate,
     const PwcCreateOptions& options)
-    : policy_(component, std::move(policy_delegate)),
+    : policy_(component, std::move(policy_delegate), options.isolation_key),
       bridge_(std::make_unique<PwcApiBinder>()) {
   // No StoragePartitionConfig override: the WebContents lives in the
   // profile's default partition so the component shares the live cookie jar.

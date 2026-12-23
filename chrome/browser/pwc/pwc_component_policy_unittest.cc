@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/test/gtest_util.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -233,6 +235,7 @@ TEST(PwcComponentPolicyTest, CapabilityRequiresNavigation) {
 }
 
 TEST(PwcComponentPolicyTest, NewWindowPolicyIsFixedPerComponent) {
+  content::BrowserTaskEnvironment task_environment;
   PwcComponentPolicy test_policy(PrivilegedComponent::kTestComponent,
                                  MakeTestDelegate());
   EXPECT_EQ(test_policy.new_window_policy(),
@@ -247,9 +250,15 @@ TEST(PwcComponentPolicyTest, NewWindowPolicyIsFixedPerComponent) {
                                  MakeTestDelegate());
   EXPECT_EQ(bidi_policy.new_window_policy(),
             PwcComponentPolicy::NewWindowPolicy::kDrop);
+
+  PwcComponentPolicy agent_policy(PrivilegedComponent::kAgent,
+                                  MakeTestDelegate(), "agent");
+  EXPECT_EQ(agent_policy.new_window_policy(),
+            PwcComponentPolicy::NewWindowPolicy::kOpenAsUnrelatedTab);
 }
 
 TEST(PwcComponentPolicyTest, ContentEnforcementBitsAreFixedPerComponent) {
+  content::BrowserTaskEnvironment task_environment;
   PwcComponentPolicy test_policy(PrivilegedComponent::kTestComponent,
                                  MakeTestDelegate());
   EXPECT_TRUE(test_policy.disallow_service_worker_control());
@@ -264,6 +273,11 @@ TEST(PwcComponentPolicyTest, ContentEnforcementBitsAreFixedPerComponent) {
                                  MakeTestDelegate());
   EXPECT_TRUE(bidi_policy.disallow_service_worker_control());
   EXPECT_TRUE(bidi_policy.disallow_shared_workers());
+
+  PwcComponentPolicy agent_policy(PrivilegedComponent::kAgent,
+                                  MakeTestDelegate(), "agent");
+  EXPECT_TRUE(agent_policy.disallow_service_worker_control());
+  EXPECT_TRUE(agent_policy.disallow_shared_workers());
 }
 
 TEST(PwcComponentPolicyTest, ContentFeatureIdIsDerivedFromComponent) {
@@ -284,6 +298,31 @@ TEST(PwcComponentPolicyTest, ContentFeatureIdIsDerivedFromComponent) {
   EXPECT_NE(test_policy.content_feature_id(), glic_policy.content_feature_id());
   EXPECT_NE(bidi_policy.content_feature_id(), test_policy.content_feature_id());
   EXPECT_NE(bidi_policy.content_feature_id(), glic_policy.content_feature_id());
+}
+
+TEST(PwcComponentPolicyTest, ContentFeatureIdIsDistinctPerIsolationKey) {
+  content::BrowserTaskEnvironment task_environment;
+  PwcComponentPolicy agent_a(PrivilegedComponent::kAgent, MakeTestDelegate(),
+                             "a");
+  PwcComponentPolicy agent_b(PrivilegedComponent::kAgent, MakeTestDelegate(),
+                             "b");
+  PwcComponentPolicy agent_a_again(PrivilegedComponent::kAgent,
+                                   MakeTestDelegate(), "a");
+  EXPECT_NE(agent_a.content_feature_id(), agent_b.content_feature_id());
+  EXPECT_EQ(agent_a.content_feature_id(), agent_a_again.content_feature_id());
+
+  // Ids of other components are enum values, so none can match these.
+  EXPECT_GT(agent_a.content_feature_id(),
+            static_cast<int32_t>(PrivilegedComponent::kMaxValue));
+  EXPECT_GT(agent_b.content_feature_id(),
+            static_cast<int32_t>(PrivilegedComponent::kMaxValue));
+}
+
+TEST(PwcComponentPolicyDeathTest, IsolationKeyIsRequiredOnlyForAgents) {
+  EXPECT_CHECK_DEATH(
+      PwcComponentPolicy(PrivilegedComponent::kAgent, MakeTestDelegate()));
+  EXPECT_CHECK_DEATH(PwcComponentPolicy(PrivilegedComponent::kGlic,
+                                        MakeTestDelegate(), "key"));
 }
 
 }  // namespace

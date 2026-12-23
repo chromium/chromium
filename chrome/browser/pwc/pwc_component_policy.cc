@@ -5,10 +5,16 @@
 #include "chrome/browser/pwc/pwc_component_policy.h"
 
 #include <algorithm>
+#include <map>
+#include <string>
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
+#include "content/public/browser/browser_thread.h"
 #include "url/url_constants.h"
 
 namespace pwc {
@@ -23,9 +29,38 @@ PwcComponentPolicy::NewWindowPolicy NewWindowPolicyForComponent(
       return PwcComponentPolicy::NewWindowPolicy::kDrop;
     case PrivilegedComponent::kGlic:
     case PrivilegedComponent::kGeic:
+    case PrivilegedComponent::kAgent:
       return PwcComponentPolicy::NewWindowPolicy::kOpenAsUnrelatedTab;
   }
   NOTREACHED();
+}
+
+// Returns the feature_id for `component` and `isolation_key`.
+int32_t GetFeatureId(PrivilegedComponent component,
+                     std::string_view isolation_key) {
+  // Enforced here so that a caller can't put several agents in the same process
+  // by forgetting the key.
+  CHECK_EQ(component == PrivilegedComponent::kAgent, !isolation_key.empty());
+
+  // Without a key, the id is the enum value itself, so it is distinct per
+  // component by construction and there are no hand-written ids to mistype or
+  // duplicate.
+  if (isolation_key.empty()) {
+    return static_cast<int32_t>(component);
+  }
+
+  // `ids` below is not thread-safe.
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+
+  // Ids for keys start after the enum values, and are assigned in order of
+  // first use rather than hashed, so that they can't collide.
+  static base::NoDestructor<
+      std::map<std::pair<PrivilegedComponent, std::string>, int32_t>>
+      ids;
+  const int32_t next_id = static_cast<int32_t>(PrivilegedComponent::kMaxValue) +
+                          1 + base::checked_cast<int32_t>(ids->size());
+  return ids->try_emplace({component, std::string(isolation_key)}, next_id)
+      .first->second;
 }
 
 }  // namespace
@@ -55,11 +90,12 @@ bool FixedPwcPolicyDelegate::IsCapabilityOrigin(
 
 PwcComponentPolicy::PwcComponentPolicy(
     PrivilegedComponent component,
-    std::unique_ptr<PwcPolicyDelegate> delegate)
+    std::unique_ptr<PwcPolicyDelegate> delegate,
+    std::string_view isolation_key)
     : component_(component),
       delegate_(std::move(delegate)),
       new_window_policy_(NewWindowPolicyForComponent(component)),
-      content_(ContentEnforcementForComponent(component)) {
+      content_(ContentEnforcementForComponent(component, isolation_key)) {
   CHECK(delegate_);
 }
 
@@ -68,12 +104,10 @@ PwcComponentPolicy::~PwcComponentPolicy() = default;
 // static
 PwcComponentPolicy::ContentEnforcement
 PwcComponentPolicy::ContentEnforcementForComponent(
-    PrivilegedComponent component) {
+    PrivilegedComponent component,
+    std::string_view isolation_key) {
   ContentEnforcement enforcement;
-  // Derive the process-grouping id from the enum value itself, so it is
-  // distinct per component by construction and there are no hand-written ids
-  // to mistype or duplicate.
-  enforcement.feature_id = static_cast<int32_t>(component);
+  enforcement.feature_id = GetFeatureId(component, isolation_key);
   switch (component) {
     case PrivilegedComponent::kTestComponent:
       // Asymmetric bits so tests catch a swapped-field mapping bug.
@@ -97,6 +131,16 @@ PwcComponentPolicy::ContentEnforcementForComponent(
       // rather than via PrivilegedWebContents (see header comment). This arm
       // exists for switch exhaustiveness and mirrors BidiMapperHostImpl's
       // settings.
+      enforcement.disallow_service_worker_control = true;
+      enforcement.disallow_shared_workers = true;
+      return enforcement;
+    case PrivilegedComponent::kAgent:
+      // Same conservative defaults as kGlic.
+      // TODO(crbug.com/599876536): The content layer also treats every
+      // privileged WebContents, including its subframes, as trusted browser UI:
+      // it ignores user and enterprise settings for cookies, storage and JIT.
+      // Agents only need the isolation, so make these exemptions a
+      // per-component choice before agents use this by default.
       enforcement.disallow_service_worker_control = true;
       enforcement.disallow_shared_workers = true;
       return enforcement;

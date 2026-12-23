@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "url/origin.h"
@@ -27,6 +28,11 @@ enum class PrivilegedComponent {
   // rather than PrivilegedWebContents; registered here to claim a distinct
   // feature_id.
   kBidiMapper,
+  // Panes of extension-backed agents (see //chrome/browser/agents). Agents are
+  // isolated from each other, so each one has its own feature_id: policies for
+  // this component must have an `isolation_key`.
+  kAgent,
+  kMaxValue = kAgent,
 };
 
 // Supplies a component's origin allowlists. Implemented by the blessed
@@ -102,8 +108,14 @@ class PwcComponentPolicy {
     kOpenAsUnrelatedTab,
   };
 
+  // `isolation_key` separates instances of a component that must be isolated
+  // from each other. Policies with different keys have different feature_ids,
+  // so their WebContents never share a renderer process, even on the same
+  // origin. It is required for kAgent (the extension ID), and must be empty for
+  // all other components.
   PwcComponentPolicy(PrivilegedComponent component,
-                     std::unique_ptr<PwcPolicyDelegate> delegate);
+                     std::unique_ptr<PwcPolicyDelegate> delegate,
+                     std::string_view isolation_key = {});
   PwcComponentPolicy(const PwcComponentPolicy&) = delete;
   PwcComponentPolicy& operator=(const PwcComponentPolicy&) = delete;
   ~PwcComponentPolicy();
@@ -118,8 +130,8 @@ class PwcComponentPolicy {
   // downgrade, so they live in this security-reviewed file rather than at the
   // creation site.
   //
-  // Opaque per-component process-grouping id, derived from the
-  // PrivilegedComponent value so it is distinct per component by
+  // Opaque process-grouping id, derived from the PrivilegedComponent value and
+  // the isolation key so it is distinct for each combination of them by
   // construction. WebContents with the same id may share a renderer process
   // with each other -- still subject to site isolation, so only different
   // instances of the same site actually coalesce -- but never share a process
@@ -156,7 +168,8 @@ class PwcComponentPolicy {
   };
 
   static ContentEnforcement ContentEnforcementForComponent(
-      PrivilegedComponent component);
+      PrivilegedComponent component,
+      std::string_view isolation_key);
 
   const PrivilegedComponent component_;
   const std::unique_ptr<PwcPolicyDelegate> delegate_;

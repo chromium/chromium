@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -62,6 +63,11 @@ struct PwcCreateOptions {
   // If true, the WebContents is created hidden (see
   // content::WebContents::CreateParams::initially_hidden).
   bool initially_hidden = false;
+
+  // Keeps this WebContents out of the renderer processes of others with the
+  // same component but a different key. Required for some components (see
+  // PwcComponentPolicy's constructor).
+  std::string isolation_key;
 };
 
 // Owns a WebContents that hosts remote content for a blessed component with
