@@ -4,13 +4,21 @@
 
 #import "ios/chrome/browser/autofill/test/autofill_egtest_util.h"
 
+#import <algorithm>
+#import <string>
+
+#import "base/check.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "base/values.h"
+#import "components/autofill/core/common/autofill_debug_features.h"
+#import "components/autofill/core/common/autofill_features.h"
 #import "ios/chrome/browser/autofill/test/autofill_app_interface.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
+#import "ios/testing/earl_grey/app_launch_configuration.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ios/web/public/test/element_selector.h"
 
@@ -18,6 +26,30 @@ using base::test::ios::kWaitForActionTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
 
 namespace autofill {
+
+void ConfigureAutofillAi(AppLaunchConfiguration& config,
+                         std::string_view override_param) {
+  CHECK(!override_param.empty());
+  const base::test::FeatureRef data_schema_feature(
+      features::kAutofillAiWithDataSchema);
+  const bool has_data_schema =
+      std::ranges::contains(config.features_enabled, data_schema_feature) ||
+      std::ranges::any_of(
+          config.features_enabled_and_params,
+          [&data_schema_feature](const base::test::FeatureRefAndParams& entry) {
+            return &*entry.feature == &*data_schema_feature;
+          });
+  if (!has_data_schema) {
+    config.features_enabled.push_back(data_schema_feature);
+  }
+  config.features_enabled.push_back(features::debug::kAutofillAiForceOptIn);
+  config.features_enabled_and_params.push_back(
+      {features::debug::kAutofillOverridePredictions,
+       {{features::debug::kAutofillOverridePredictionsSpecification.name,
+         std::string(override_param)}}});
+  config.features_enabled.push_back(
+      features::kAutofillAiAlwaysTriggerServerModel);
+}
 
 void FocusWebElementWithId(const char* element_id) {
   // Wait for the form to be cached by autofill first: the keyboard accessory

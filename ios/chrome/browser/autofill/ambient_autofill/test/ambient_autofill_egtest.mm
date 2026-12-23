@@ -7,7 +7,6 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/time/time.h"
-#import "components/autofill/core/common/autofill_debug_features.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/personal_context/core/personal_context_debug_features.h"
 #import "components/personal_context/core/personal_context_prefs.h"
@@ -29,7 +28,9 @@
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
 
+using autofill::ConfigureAutofillAi;
 using autofill::FocusWebElementWithId;
+using autofill::kPassportOverrideParam;
 using base::test::ios::kWaitForActionTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
 using chrome_test_util::ButtonWithAccessibilityLabelId;
@@ -56,15 +57,6 @@ NSString* const kPassportOwnerName = @"Pippi Långstrump";
 NSString* const kPassportCountry = @"Sweden";
 NSString* const kPassportIssueDate = @"2010-09-01";
 NSString* const kPassportExpirationDate = @"2019-08-30";
-
-// Form and field signature overrides for `/passport_form.html`, generated via
-// `autofill::CalculateFormSignature` and
-// `autofill::CalculateFieldSignatureForField`.
-constexpr char kPassportOverrideParam[] = "4641858130178050027_57480302_169-"
-                                          "4641858130178050027_1260605411_7-"
-                                          "4641858130178050027_2806930637_170-"
-                                          "4641858130178050027_1520818241_172-"
-                                          "4641858130178050027_2813548763_171";
 
 // Returns the expected accessibility label for the Sian (Personal Context)
 // passport suggestion chip in the keyboard accessory bar.
@@ -130,15 +122,7 @@ void SetUpEligibleUser() {
       autofill::features::kAutofillAmbientAutofill);
   config.features_enabled.push_back(
       autofill::features::kAutofillAmbientAutofillSuppression);
-  config.features_enabled.push_back(
-      autofill::features::kAutofillAiWithDataSchema);
-  config.features_enabled.push_back(
-      autofill::features::debug::kAutofillAiForceOptIn);
-  config.features_enabled.push_back(
-      autofill::features::kAutofillAiAlwaysTriggerServerModel);
-  config.features_enabled_and_params.push_back(
-      {autofill::features::debug::kAutofillOverridePredictions,
-       {{"spec", kPassportOverrideParam}}});
+  ConfigureAutofillAi(config, kPassportOverrideParam);
   config.features_enabled.push_back(
       personal_context::features::debug::
           kAutofillAmbientAutofillSkipEligibilityChecks);
