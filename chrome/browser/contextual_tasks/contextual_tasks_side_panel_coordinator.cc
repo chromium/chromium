@@ -889,12 +889,17 @@ void ContextualTasksSidePanelCoordinator::Show(
   // deactivation callbacks that close the active tab (crbug.com/598943890).
   // `OnActiveTabChanged()` then already reconciles the panel for whichever tab
   // became active, so stop here instead of applying this open's state (open
-  // state, composebox focus, nudge) to a tab this call never targeted. Compare
-  // through a `TabHandle`, which resolves to null once the tab is destroyed.
+  // state, composebox focus, nudge) to a tab this call never targeted. Resolve
+  // through a `TabHandle`, which yields null once the tab is destroyed, and
+  // check for null explicitly: if the closed tab was the window's last one,
+  // `GetActiveTab()` is also null and a plain comparison would not bail out.
   const tabs::TabHandle active_tab_handle = active_tab_interface->GetHandle();
+  active_tab_interface = nullptr;
   contextual_tasks_panel_host_->Show(animation_style);
-  if (TabListInterface::From(browser_window_)->GetActiveTab() !=
-      active_tab_handle.Get()) {
+  active_tab_interface = active_tab_handle.Get();
+  if (!active_tab_interface ||
+      TabListInterface::From(browser_window_)->GetActiveTab() !=
+          active_tab_interface) {
     return;
   }
   // Mark the shown `WebContents` active only when the host confirms the panel

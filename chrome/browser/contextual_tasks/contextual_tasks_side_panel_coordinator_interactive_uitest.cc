@@ -489,6 +489,42 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
   }
 }
 
+// Same as above, but the tab closed mid-`Show()` is the window's only tab.
+// `GetActiveTab()` is then null as well, so `Show()` must detect the destroyed
+// tab via its handle rather than by comparing it against the active tab.
+IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
+                       ShowSurvivesLastTabClosingDuringShow) {
+  std::optional<StubGlicNudgeController> stub_nudge_controller;
+  if (!glic::GlicNudgeController::From(browser())) {
+    stub_nudge_controller.emplace(browser());
+  }
+  ASSERT_TRUE(glic::GlicNudgeController::From(browser()));
+
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_EQ(1, tab_list->GetTabCount());
+  tabs::TabInterface* const doomed_tab = tab_list->GetActiveTab();
+  ASSERT_TRUE(doomed_tab);
+
+  ContextualTasksSidePanelCoordinator* coordinator = GetCoordinator();
+  views::FocusManager* const focus_manager =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+  CloseTabOnFocusChange tab_closer(focus_manager, tab_list,
+                                   doomed_tab->GetHandle());
+  coordinator->Show(false,
+                    omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+
+  // The only tab closed while the panel was being shown; the window is now
+  // empty and closing. `Show()` must have bailed out without touching the
+  // freed tab or the nudge.
+  EXPECT_TRUE(tab_closer.closed_tab());
+  EXPECT_EQ(0, tab_list->GetTabCount());
+  EXPECT_EQ(nullptr, tab_list->GetActiveTab());
+  if (stub_nudge_controller) {
+    EXPECT_EQ(0, stub_nudge_controller->update_count());
+  }
+}
+
 class ContextualTasksSidePanelPermissionDashboardInteractiveUiTest
     : public ContextualTasksSidePanelCoordinatorInteractiveUiTest {
  public:
