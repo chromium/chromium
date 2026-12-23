@@ -332,6 +332,7 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/contextual_tasks/search_ai_mode_promo_tab_helper.h"
+#include "chrome/browser/ui/signin/promos/cross_device_signin_qr_promo_bubble_controller.h"
 #include "components/signin/public/base/signin_switches.h"
 #endif
 
@@ -1162,6 +1163,11 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
         GetUserDataFactory()
             .CreateInstance<contextual_tasks::SearchAiModePromoTabHelper>(
                 tab, tab, tab.GetContents());
+  }
+  if (profile->IsRegularProfile() && tab.IsInNormalWindow()) {
+    cross_device_signin_qr_promo_bubble_controller_ =
+        GetUserDataFactory()
+            .CreateInstance<CrossDeviceSigninQrPromoBubbleController>(tab, tab);
   }
 #endif
 

@@ -55,6 +55,7 @@ class CommitLimitOOMRecoveryTracker;
 class ConnectionHelpTabHelper;
 class CookieControlsPageActionController;
 class CoreTabHelper;
+class CrossDeviceSigninQrPromoBubbleController;
 class ExternalProtocolObserver;
 class FileSystemAccessPageActionController;
 class FileSystemAccessPermissionRequestManager;
@@ -819,6 +820,8 @@ class TabFeatures {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   std::unique_ptr<contextual_tasks::SearchAiModePromoTabHelper>
       search_ai_mode_promo_tab_helper_;
+  std::unique_ptr<CrossDeviceSigninQrPromoBubbleController>
+      cross_device_signin_qr_promo_bubble_controller_;
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

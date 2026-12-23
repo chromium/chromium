@@ -911,7 +911,11 @@ if (!is_android) {
     }
 
     if (enable_dice_support) {
-      deps += [ "//chrome/browser/contextual_tasks:ui" ]
+      deps += [
+        "//chrome/browser/contextual_tasks:ui",
+        "//chrome/browser/ui/signin:cross_device_signin_qr_promo_bubble_controller",
+        "//components/signin/public/base:signin_switches",
+      ]
     }
 
     if (enable_captive_portal_detection) {
