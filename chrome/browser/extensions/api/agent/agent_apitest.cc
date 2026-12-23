@@ -2773,4 +2773,29 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
+// Tests that `chrome.agent.action` is exposed alongside legacy flat
+// `chrome.agent` methods and its stubs reject with "Not implemented.".
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceAvailable) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ(
+      true,
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          "chrome.test.sendScriptResult("
+          "typeof chrome.agent.setConversations === 'function' && "
+          "typeof chrome.agent.action === 'object' && "
+          "typeof chrome.agent.action.onEntryPointAction?.addListener === "
+          "'function');"));
+  EXPECT_EQ(
+      "Not implemented.",
+      CallAgentFunction(extension->id(), "action.setFlyout", "'flyout.html'"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "action.setBadge",
+                              "{type: 'working'}"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "action.clearBadge", ""));
+}
+
 }  // namespace extensions

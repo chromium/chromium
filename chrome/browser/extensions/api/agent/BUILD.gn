@@ -8,6 +8,8 @@ assert(enable_extensions_core)
 
 source_set("agent") {
   sources = [
+    "agent_action_api.cc",
+    "agent_action_api.h",
     "agent_api.cc",
     "agent_api.h",
   ]

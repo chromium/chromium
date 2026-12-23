@@ -141,6 +141,7 @@ function_registration("api_registration") {
   custom_impl_schemas = [
     "accessibility_service_private",
     "action",
+    "agent_action",
     "browser_action",
     "chrome_web_view_internal",
     "chromeos_info_private",
@@ -167,6 +168,7 @@ function_registration("api_registration") {
     "//chrome/browser/extensions/api/enterprise_login/enterprise_login_api.h",
     "enterprise_platform_keys/enterprise_platform_keys_api.h",
     "platform_keys/platform_keys_api.h",
+    "agent/agent_action_api.h",
     "commands/commands.h",
     "developer_private/developer_private_functions.h",
     "experimental_actor/experimental_actor_api.h",

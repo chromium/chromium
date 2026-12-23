@@ -15,6 +15,7 @@ assert(enable_extensions_core)
 schema_sources_ = [
   "activity_log_private.json",
   "agent.webidl",
+  "agent_action.webidl",
   "apc_private.webidl",
   "bookmarks.json",
   "content_settings.json",
