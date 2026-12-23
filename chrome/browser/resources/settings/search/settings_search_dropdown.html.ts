@@ -20,7 +20,15 @@ export function getHtml(this: SettingsSearchDropdownElement) {
           aria-hidden="true">
       </cr-icon>
       <div class="result-text">
-        <div class="result-title">${item.title}</div>
+        <div class="result-title"><!--
+          -->${this.getTitleSegments_(item).map(segment => html`<!--
+            -->${segment.isMatch ? html`<!--
+              --><span class="match">${segment.text}</span><!--
+            -->` : html`<!--
+              -->${segment.text}<!--
+            -->`}<!--
+          -->`)}<!--
+        --></div>
         ${item.breadcrumbs.length ? html`
           <div class="result-breadcrumbs cr-secondary-text">
             ${item.breadcrumbs.join(' > ')}

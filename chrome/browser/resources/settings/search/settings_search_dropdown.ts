@@ -36,6 +36,11 @@ import {MIN_SEARCH_QUERY_LENGTH, SettingsSearchManagerImpl} from './settings_sea
 // CrA11yAnnouncer reads every message it receives within its own delay.
 const ANNOUNCE_SELECTED_RESULT_DELAY_MS = 100;
 
+interface TitleSegment {
+  text: string;
+  isMatch: boolean;
+}
+
 /** Returns the index of the result whose row `e` was fired on. */
 function getResultIndex(e: Event): number {
   return Number((e.currentTarget as HTMLElement).dataset['index']);
@@ -312,6 +317,28 @@ export class SettingsSearchDropdownElement extends
     const route = Router.getInstance().getRouteForPath(item.route);
     assert(route);
     return route.getIcon();
+  }
+
+  /**
+   * Splits `item.title` into plain and matched segments using the sorted,
+   * non-overlapping `titleMatchRanges` from FuzzyFinder.
+   */
+  protected getTitleSegments_(item: SearchResult): TitleSegment[] {
+    const {title, titleMatchRanges} = item;
+    const segments: TitleSegment[] = [];
+    let cursor = 0;
+    for (const {start, end} of titleMatchRanges) {
+      assert(start >= cursor && start < end && end <= title.length);
+      if (start > cursor) {
+        segments.push({text: title.slice(cursor, start), isMatch: false});
+      }
+      segments.push({text: title.slice(start, end), isMatch: true});
+      cursor = end;
+    }
+    if (cursor < title.length) {
+      segments.push({text: title.slice(cursor), isMatch: false});
+    }
+    return segments;
   }
 
   protected onResultClick_(e: Event) {

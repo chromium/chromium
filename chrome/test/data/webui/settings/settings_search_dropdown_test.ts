@@ -70,6 +70,14 @@ suite('SettingsSearchDropdown', () => {
         });
   }
 
+  function assertTitleMatches(
+      title: HTMLElement, expectedTitle: string, expectedMatches: string[]) {
+    assertEquals(expectedTitle, title.textContent);
+    assertDeepEquals(
+        expectedMatches,
+        Array.from(title.querySelectorAll('.match'), el => el.textContent));
+  }
+
   async function simulateSearchQuery(query: string) {
     dropdown.query = query;
     await microtasksFinished();
@@ -338,6 +346,55 @@ suite('SettingsSearchDropdown', () => {
     await simulateSearchQuery('xyz');
     assertFalse(dropdown.open);
     assertFalse(dropdown.hasAttribute('open'));
+  });
+
+  test('RendersPlainTitleWithoutMatchRanges', async () => {
+    handler.setSearchResults([createSearchResult({
+      title: 'Gemini in Chrome',
+      titleMatchRanges: [],
+    })]);
+    await simulateSearchQuery('ai');
+
+    const title =
+        dropdown.$.dropdown.querySelector<HTMLElement>('.result-title');
+    assertTrue(!!title);
+    assertTitleMatches(title, 'Gemini in Chrome', []);
+  });
+
+  test('BoldsTitleMatchRanges', async () => {
+    handler.setSearchResults([
+      createSearchResult({
+        id: SettingId.kFontSize,
+        title: 'Fonts',
+        titleMatchRanges: [{start: 0, end: 4}],
+      }),
+      createSearchResult({
+        id: SettingId.kThemes,
+        title: 'Theme',
+        titleMatchRanges: [{start: 0, end: 5}],
+      }),
+      createSearchResult({
+        id: SettingId.kAppearance,
+        title: 'Google Search AI Mode',
+        titleMatchRanges: [{start: 14, end: 16}],
+      }),
+      createSearchResult({
+        id: SettingId.kShowBookmarksBar,
+        title: 'Show bookmarks bar',
+        titleMatchRanges: [{start: 0, end: 4}, {start: 15, end: 18}],
+      }),
+    ]);
+    // The dropdown renders titleMatchRanges verbatim regardless of the query.
+    await simulateSearchQuery('ai');
+
+    const titles =
+        dropdown.$.dropdown.querySelectorAll<HTMLElement>('.result-title');
+    assertEquals(4, titles.length);
+
+    assertTitleMatches(titles[0]!, 'Fonts', ['Font']);
+    assertTitleMatches(titles[1]!, 'Theme', ['Theme']);
+    assertTitleMatches(titles[2]!, 'Google Search AI Mode', ['AI']);
+    assertTitleMatches(titles[3]!, 'Show bookmarks bar', ['Show', 'bar']);
   });
 });
 

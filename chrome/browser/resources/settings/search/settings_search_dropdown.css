@@ -58,6 +58,10 @@
   color: var(--cr-primary-text-color);
 }
 
+.match {
+  font-weight: bold;
+}
+
 .result-breadcrumbs {
   font-size: var(--settings-supporting-font-size);
   line-height: var(--settings-supporting-line-height);
