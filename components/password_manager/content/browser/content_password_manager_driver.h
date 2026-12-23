@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/password_form_generation_data.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -99,6 +100,7 @@ class ContentPasswordManagerDriver final
   void FillField(autofill::FieldRendererId triggering_field_id,
                  const std::u16string& value,
                  autofill::FieldPropertiesFlags field_properties,
+                 autofill::IsSensitiveValue is_sensitive,
                  base::OnceCallback<void(bool)> success_callback) override;
   void TriggerPasswordRecoverySuggestions(
       autofill::FieldRendererId field_id) override;

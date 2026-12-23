@@ -222,10 +222,12 @@ interface PasswordAutofillAgent {
   // Fills the given `value` into the field identified by `field_id`.
   // `field_properties` will be used to update the field data map with
   // metadata about filling. See `FieldPropertiesFlags` for potential
-  // values.
+  // values. If `is_sensitive` is true, marks the filled field as holding
+  // sensitive browser-filled data (e.g. a password).
   FillField(FieldRendererId field_id,
             mojo_base.mojom.String16 value,
-            uint32 field_properties) => (bool success);
+            uint32 field_properties,
+            bool is_sensitive) => (bool success);
 
   // Fills a given change password form, specifically `password_element_id` with
   // `old_password` and `new_password_element_id`, `confirm_password_element_id`

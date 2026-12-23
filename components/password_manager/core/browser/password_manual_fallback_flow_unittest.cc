@@ -159,6 +159,7 @@ class MockPasswordManagerDriver : public StubPasswordManagerDriver {
               (autofill::FieldRendererId,
                const std::u16string&,
                autofill::FieldPropertiesFlags field_flags,
+               autofill::IsSensitiveValue is_sensitive,
                base::OnceCallback<void(bool)>),
               (override));
   MOCK_METHOD(const GURL&, GetLastCommittedURL, (), (const, override));
@@ -722,7 +723,7 @@ TEST_F(PasswordManualFallbackFlowTest, AcceptUsernameFieldByFieldSuggestion) {
       FillField(field_id.renderer_id, std::u16string(u"username@example.com"),
                 autofill::FieldPropertiesFlags::
                     kAutofilledPasswordFormFilledViaManualFallback,
-                _));
+                autofill::IsSensitiveValue(false), _));
   EXPECT_CALL(
       autofill_client(),
       HideSuggestions(SuggestionHidingReason::kAcceptSuggestion,
@@ -1365,7 +1366,7 @@ TEST_P(PasswordManualFallbackFlowReauthTest, FillsPasswordIfAuthNotAvailable) {
               FillField(field_id.renderer_id, std::u16string(u"password"),
                         autofill::FieldPropertiesFlags::
                             kAutofilledPasswordFormFilledViaManualFallback,
-                        _));
+                        autofill::IsSensitiveValue(true), _));
   ShowAndAcceptSuggestion(
       autofill::test::CreateAutofillSuggestion(SuggestionType::kFillPassword,
                                                u"Fill password",
@@ -1588,7 +1589,7 @@ TEST_P(PasswordManualFallbackFlowReauthTest, FillsPasswordIfAuthSucceeds) {
               FillField(field_id.renderer_id, std::u16string(u"password"),
                         autofill::FieldPropertiesFlags::
                             kAutofilledPasswordFormFilledViaManualFallback,
-                        _));
+                        autofill::IsSensitiveValue(true), _));
   base::HistogramTester histograms;
   base::ScopedMockElapsedTimersForTest mock_elapsed_timers_;
   ShowAndAcceptSuggestion(
@@ -1678,7 +1679,7 @@ TEST_P(PasswordManualFallbackFlowReauthTest,
               FillField(field_id.renderer_id, std::u16string(u"password"),
                         autofill::FieldPropertiesFlags::
                             kAutofilledPasswordFormFilledViaManualFallback,
-                        _));
+                        autofill::IsSensitiveValue(true), _));
   base::HistogramTester histograms;
   base::ScopedMockElapsedTimersForTest mock_elapsed_timers_;
   ShowAndAcceptSuggestion(

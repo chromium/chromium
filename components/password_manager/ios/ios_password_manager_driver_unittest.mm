@@ -394,9 +394,9 @@ TEST_F(IOSPasswordManagerDriverTest, FillField) {
       .andCompareObjectAtIndex(value, 1)
       .andCompareObjectAtIndex(frame_id, 2);
 
-  main_frame_driver_->FillField(field_id, value,
-                                autofill::FieldPropertiesFlags::kNoFlags,
-                                base::DoNothing());
+  main_frame_driver_->FillField(
+      field_id, value, autofill::FieldPropertiesFlags::kNoFlags,
+      autofill::IsSensitiveValue(true), base::DoNothing());
 
   EXPECT_OCMOCK_VERIFY(password_controller_);
 }

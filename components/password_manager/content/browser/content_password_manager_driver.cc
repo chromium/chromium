@@ -292,6 +292,7 @@ void ContentPasswordManagerDriver::FillField(
     autofill::FieldRendererId triggering_field_id,
     const std::u16string& value,
     autofill::FieldPropertiesFlags field_flags,
+    autofill::IsSensitiveValue is_sensitive,
     base::OnceCallback<void(bool)> success_callback) {
   CHECK(success_callback);
   autofill::mojom::PasswordAutofillAgent* agent =
@@ -302,7 +303,7 @@ void ContentPasswordManagerDriver::FillField(
     return;
   }
   agent->FillField(triggering_field_id, value, field_flags,
-                   std::move(success_callback));
+                   is_sensitive.value(), std::move(success_callback));
 }
 
 void ContentPasswordManagerDriver::TriggerPasswordRecoverySuggestions(

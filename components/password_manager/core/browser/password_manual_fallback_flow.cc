@@ -361,7 +361,7 @@ void PasswordManualFallbackFlow::DidAcceptSuggestion(
           field_id_.renderer_id, suggestion.main_text.value,
           autofill::FieldPropertiesFlags::
               kAutofilledPasswordFormFilledViaManualFallback,
-          base::DoNothing());
+          autofill::IsSensitiveValue(false), base::DoNothing());
       break;
     case autofill::SuggestionType::kFillPassword: {
       Suggestion::PasswordSuggestionDetails payload =
@@ -378,7 +378,7 @@ void PasswordManualFallbackFlow::DidAcceptSuggestion(
                         field_id, password.value(),
                         autofill::FieldPropertiesFlags::
                             kAutofilledPasswordFormFilledViaManualFallback,
-                        base::DoNothing());
+                        autofill::IsSensitiveValue(true), base::DoNothing());
                   },
                   base::Unretained(password_manager_driver_),
                   field_id_.renderer_id, payload.password),

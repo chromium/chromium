@@ -18,6 +18,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/expected.h"
 #include "components/affiliations/core/browser/affiliation_service.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/save_password_progress_logger.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -570,6 +571,7 @@ void ActorLoginCredentialFiller::FillField(
   driver->FillField(
       field_renderer_id, value,
       autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+      autofill::IsSensitiveValue(type == FieldType::kPassword),
       base::BindOnce(&ActorLoginCredentialFiller::ProcessSingleFillingResult,
                      weak_ptr_factory_.GetWeakPtr(), form_global_id, type,
                      field_renderer_id)

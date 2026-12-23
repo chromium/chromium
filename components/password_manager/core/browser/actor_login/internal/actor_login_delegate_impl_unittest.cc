@@ -22,6 +22,7 @@
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
 #include "build/build_config.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/device_reauth/device_auth_availability_checker.h"
@@ -176,6 +177,7 @@ class MockPasswordManagerDriver
               (autofill::FieldRendererId,
                const std::u16string&,
                autofill::FieldPropertiesFlags,
+               autofill::IsSensitiveValue,
                base::OnceCallback<void(bool)>),
               (override));
 };
@@ -967,7 +969,7 @@ TEST_F(ActorLoginDelegateImplTest,
   ASSERT_TRUE(get_creds_future.Get().has_value());
 
   EXPECT_CALL(mock_driver_, FillField)
-      .WillRepeatedly(WithArg<3>(&PostResponse<true>));
+      .WillRepeatedly(WithArg<4>(&PostResponse<true>));
 
   Credential credential = CreateTestCredential(kTestUsername, url, origin);
   credential.type = CredentialType::kPassword;
@@ -1048,7 +1050,7 @@ TEST_F(ActorLoginDelegateImplTest,
   ASSERT_TRUE(get_creds_future.Get().has_value());
 
   EXPECT_CALL(mock_driver_, FillField)
-      .WillRepeatedly(WithArg<3>(&PostResponse<true>));
+      .WillRepeatedly(WithArg<4>(&PostResponse<true>));
   base::test::TestFuture<LoginStatusResultOrError> attempt_login_future;
   delegate_->AttemptLogin(
       credential, /*should_store_permission=*/true, mqls_logger(),
@@ -1115,7 +1117,7 @@ TEST_F(ActorLoginDelegateImplTest,
   ASSERT_TRUE(get_creds_future.Get().has_value());
 
   EXPECT_CALL(mock_driver_, FillField)
-      .WillRepeatedly(WithArg<3>(&PostResponse<true>));
+      .WillRepeatedly(WithArg<4>(&PostResponse<true>));
 
   Credential credential = CreateTestCredential(u"username", url, origin);
   credential.type = CredentialType::kPassword;
@@ -1166,7 +1168,7 @@ TEST_F(ActorLoginDelegateImplTest,
       .WillRepeatedly(Return(base::span(form_managers_)));
 
   EXPECT_CALL(mock_driver_, FillField)
-      .WillRepeatedly(WithArg<3>(&PostResponse<true>));
+      .WillRepeatedly(WithArg<4>(&PostResponse<true>));
 
   Credential credential = CreateTestCredential(u"username", url, origin);
   credential.type = CredentialType::kPassword;
@@ -1227,7 +1229,7 @@ TEST_F(
   ASSERT_TRUE(get_creds_future.Get().has_value());
 
   EXPECT_CALL(mock_driver_, FillField)
-      .WillRepeatedly(WithArg<3>(&PostResponse<true>));
+      .WillRepeatedly(WithArg<4>(&PostResponse<true>));
 
   Credential credential = CreateTestCredential(kTestUsername, url, origin);
   credential.type = CredentialType::kPassword;
@@ -1288,7 +1290,7 @@ TEST_F(
 
   // Make FillField return false (failure).
   EXPECT_CALL(mock_driver_, FillField)
-      .WillRepeatedly(WithArg<3>(&PostResponse<false>));
+      .WillRepeatedly(WithArg<4>(&PostResponse<false>));
 
   Credential credential = CreateTestCredential(kTestUsername, url, origin);
   credential.type = CredentialType::kPassword;

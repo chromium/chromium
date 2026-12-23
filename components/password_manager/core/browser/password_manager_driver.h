@@ -92,12 +92,15 @@ class PasswordManagerDriver {
 
   // Tells the renderer to fill the given `value` into the triggering field.
   // Also includes the `FieldPropertiesFlags` used to update the
-  // `FieldPropertiesMask` of the filled field. Asynchronously invokes
-  // `success_callback` with whether the field was filled; false if the driver
-  // refuses to fill. The callback may be dropped if the renderer disconnects.
+  // `FieldPropertiesMask` of the filled field. If `is_sensitive` is true,
+  // marks the filled field as holding sensitive browser-filled data.
+  // Asynchronously invokes `success_callback` with whether the field was
+  // filled; false if the driver refuses to fill. The callback may be dropped
+  // if the renderer disconnects.
   virtual void FillField(autofill::FieldRendererId triggering_field_id,
                          const std::u16string& value,
                          autofill::FieldPropertiesFlags field_flags,
+                         autofill::IsSensitiveValue is_sensitive,
                          base::OnceCallback<void(bool)> success_callback) {}
 
   // Tells the renderer to open the suggestions popup on the login field

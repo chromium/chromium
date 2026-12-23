@@ -58,6 +58,7 @@
 #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/proto/api_v1.pb.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_switches.h"
@@ -4987,7 +4988,7 @@ class PasswordManagerDriverFillFieldBrowserTest
     driver->FillField(password_field_id_, value,
                       autofill::FieldPropertiesFlags::
                           kAutofilledPasswordFormFilledViaManualFallback,
-                      future.GetCallback());
+                      autofill::IsSensitiveValue(true), future.GetCallback());
     return future.Get();
   }
 

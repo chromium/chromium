@@ -367,6 +367,7 @@ class FakePasswordAutofillAgent
   void FillField(autofill::FieldRendererId field_id,
                  const std::u16string& value,
                  autofill::FieldPropertiesMask field_properties,
+                 bool is_sensitive,
                  base::OnceCallback<void(bool)> success_callback) override {}
   void FillChangePasswordForm(
       FieldRendererId password_element_id,

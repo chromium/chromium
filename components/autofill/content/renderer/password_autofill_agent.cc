@@ -1006,6 +1006,7 @@ void PasswordAutofillAgent::FillField(
     FieldRendererId field_id,
     const std::u16string& value,
     FieldPropertiesMask field_properties,
+    bool is_sensitive,
     base::OnceCallback<void(bool)> success_callback) {
   WebFormControlElement form_control =
       form_util::GetFormControlByRendererId(GetDocument(), field_id);
@@ -1016,7 +1017,7 @@ void PasswordAutofillAgent::FillField(
     return;
   }
   DoFillField(input_element, value, field_properties,
-              blink::IsSensitiveAutofillValue(false));
+              blink::IsSensitiveAutofillValue(is_sensitive));
   if (base::FeatureList::IsEnabled(
           password_manager::features::kActorLoginTreatFillingAsUserInput)) {
     InformBrowserAboutUserInput(input_element.GetOwningFormForAutofill(),

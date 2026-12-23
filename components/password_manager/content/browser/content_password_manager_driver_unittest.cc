@@ -166,6 +166,7 @@ class FakePasswordAutofillAgent
               (autofill::FieldRendererId,
                const std::u16string&,
                autofill::FieldPropertiesMask,
+               bool,
                base::OnceCallback<void(bool)>),
               (override));
   MOCK_METHOD(void,
@@ -1098,7 +1099,7 @@ TEST_F(ContentPasswordManagerDriverTest, FillFieldNotSentWhenFillingDisabled) {
 
   driver.FillField(autofill::FieldRendererId(1), u"secret",
                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                   future.GetCallback());
+                   autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   fake_agent_.FlushForTesting();
@@ -1122,7 +1123,7 @@ TEST_F(ContentPasswordManagerDriverBackForwardCacheTest,
 
   driver->FillField(autofill::FieldRendererId(1), u"secret",
                     autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                    future.GetCallback());
+                    autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   old_fake_agent.FlushForTesting();
@@ -1146,12 +1147,12 @@ TEST_F(ContentPasswordManagerDriverTest, FillFieldSentWhenFillingEnabled) {
       FillField(autofill::FieldRendererId(1), std::u16string(u"secret"),
                 static_cast<autofill::FieldPropertiesMask>(
                     autofill::FieldPropertiesFlags::kAutofilledActorLogin),
-                _))
-      .WillOnce(base::test::RunOnceCallback<3>(true));
+                /*is_sensitive=*/true, _))
+      .WillOnce(base::test::RunOnceCallback<4>(true));
 
   driver.FillField(autofill::FieldRendererId(1), u"secret",
                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                   future.GetCallback());
+                   autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_TRUE(future.Get());
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.DriverFillCheckResult.FillField",
@@ -1181,7 +1182,7 @@ TEST_F(ContentPasswordManagerDriverTest,
   base::test::TestFuture<bool> future;
   driver.FillField(autofill::FieldRendererId(1), u"secret",
                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                   future.GetCallback());
+                   autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   child_fake_agent.FlushForTesting();
@@ -1212,7 +1213,7 @@ TEST_F(ContentPasswordManagerDriverTest,
 
   driver.FillField(autofill::FieldRendererId(1), u"secret",
                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                   future.GetCallback());
+                   autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   credentialless_fake_agent.FlushForTesting();
@@ -1235,12 +1236,12 @@ TEST_F(ContentPasswordManagerDriverKillSwitchDisabledTest,
       FillField(autofill::FieldRendererId(1), std::u16string(u"secret"),
                 static_cast<autofill::FieldPropertiesMask>(
                     autofill::FieldPropertiesFlags::kAutofilledActorLogin),
-                _))
-      .WillOnce(base::test::RunOnceCallback<3>(true));
+                /*is_sensitive=*/true, _))
+      .WillOnce(base::test::RunOnceCallback<4>(true));
 
   driver.FillField(autofill::FieldRendererId(1), u"secret",
                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                   future.GetCallback());
+                   autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_TRUE(future.Get());
   histogram_tester.ExpectTotalCount(
       "PasswordManager.DriverFillCheckResult.FillField", 0);
@@ -1267,7 +1268,7 @@ TEST_F(ContentPasswordManagerDriverKillSwitchDisabledTest,
 
   driver.FillField(autofill::FieldRendererId(1), u"secret",
                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
-                   future.GetCallback());
+                   autofill::IsSensitiveValue(true), future.GetCallback());
   EXPECT_FALSE(future.IsReady());
   EXPECT_FALSE(future.Get());
   credentialless_fake_agent.FlushForTesting();
@@ -1513,6 +1514,48 @@ TEST_F(ContentPasswordManagerDriverTest, FillIntoFocusedField) {
       .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
   driver.FillIntoFocusedField(/*is_password=*/true, u"secret");
   run_loop.Run();
+}
+
+TEST_F(ContentPasswordManagerDriverTest, FillFieldForwardsIsSensitive) {
+  NavigateAndCommit(GURL("https://example.com"));
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+  constexpr autofill::FieldRendererId kFieldId(42);
+
+  {
+    base::RunLoop run_loop;
+    EXPECT_CALL(fake_agent_,
+                FillField(kFieldId, std::u16string(u"secret"),
+                          autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                          /*is_sensitive=*/true, _))
+        .WillOnce([&](autofill::FieldRendererId, const std::u16string&,
+                      autofill::FieldPropertiesMask, bool,
+                      base::OnceCallback<void(bool)> callback) {
+          std::move(callback).Run(true);
+          run_loop.Quit();
+        });
+    driver.FillField(kFieldId, u"secret",
+                     autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                     autofill::IsSensitiveValue(true), base::DoNothing());
+    run_loop.Run();
+  }
+
+  {
+    base::RunLoop run_loop;
+    EXPECT_CALL(fake_agent_,
+                FillField(kFieldId, std::u16string(u"alice"),
+                          autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                          /*is_sensitive=*/false, _))
+        .WillOnce([&](autofill::FieldRendererId, const std::u16string&,
+                      autofill::FieldPropertiesMask, bool,
+                      base::OnceCallback<void(bool)> callback) {
+          std::move(callback).Run(true);
+          run_loop.Quit();
+        });
+    driver.FillField(kFieldId, u"alice",
+                     autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                     autofill::IsSensitiveValue(false), base::DoNothing());
+    run_loop.Run();
+  }
 }
 
 TEST_F(ContentPasswordManagerDriverTest,

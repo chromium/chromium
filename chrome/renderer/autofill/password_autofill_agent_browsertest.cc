@@ -2475,7 +2475,8 @@ TEST_F(PasswordAutofillAgentTest, FillIntoReadonlyTextField) {
   EXPECT_CALL(mock_reply, Run(false));
   password_autofill_agent_->FillField(
       form_util::GetFieldRendererId(username_element_), kAliceUsername16,
-      FieldPropertiesFlags::kAutofilledOnUserTrigger, mock_reply.Get());
+      FieldPropertiesFlags::kAutofilledOnUserTrigger, /*is_sensitive=*/false,
+      mock_reply.Get());
   CheckTextFieldsDOMState(
       /*username=*/std::string(), /*username_autofilled=*/false,
       /*password=*/std::string(), /*password_autofilled=*/false);
@@ -2495,7 +2496,8 @@ TEST_F(PasswordAutofillAgentTest, FillIntoUsernameField_FlagOn) {
   EXPECT_CALL(mock_reply, Run(true));
   password_autofill_agent_->FillField(
       form_util::GetFieldRendererId(username_element_), kAliceUsername16,
-      FieldPropertiesFlags::kAutofilledOnUserTrigger, mock_reply.Get());
+      FieldPropertiesFlags::kAutofilledOnUserTrigger, /*is_sensitive=*/false,
+      mock_reply.Get());
 
   CheckTextFieldsDOMState(
       /*username=*/kAliceUsername, /*username_autofilled=*/true,
@@ -2517,7 +2519,8 @@ TEST_F(PasswordAutofillAgentTest, FillIntoUsernameField_FlagOff) {
   EXPECT_CALL(mock_reply, Run(true));
   password_autofill_agent_->FillField(
       form_util::GetFieldRendererId(username_element_), kAliceUsername16,
-      FieldPropertiesFlags::kAutofilledOnUserTrigger, mock_reply.Get());
+      FieldPropertiesFlags::kAutofilledOnUserTrigger, /*is_sensitive=*/false,
+      mock_reply.Get());
 
   CheckTextFieldsDOMState(
       /*username=*/kAliceUsername, /*username_autofilled=*/true,
@@ -2537,10 +2540,13 @@ TEST_F(PasswordAutofillAgentTest, FillIntoPasswordField) {
   EXPECT_CALL(mock_reply, Run(true));
   password_autofill_agent_->FillField(
       form_util::GetFieldRendererId(password_element_), kAlicePassword16,
-      FieldPropertiesFlags::kAutofilledOnUserTrigger, mock_reply.Get());
+      FieldPropertiesFlags::kAutofilledOnUserTrigger, /*is_sensitive=*/true,
+      mock_reply.Get());
   CheckTextFieldsDOMState(
       /*username=*/std::string(), /*username_autofilled=*/false,
       /*password=*/kAlicePassword, /*password_autofilled=*/true);
+  EXPECT_TRUE(password_element_.SensitiveValueFilled());
+  EXPECT_FALSE(username_element_.SensitiveValueFilled());
 }
 
 // Tests that `FillInfoField` can fill into a random field.
@@ -2554,8 +2560,10 @@ TEST_F(PasswordAutofillAgentTest, FillIntoRandomField) {
   EXPECT_CALL(mock_reply, Run(true));
   password_autofill_agent_->FillField(
       form_util::GetFieldRendererId(random_element), kAliceUsername16,
-      FieldPropertiesFlags::kAutofilledOnUserTrigger, mock_reply.Get());
+      FieldPropertiesFlags::kAutofilledOnUserTrigger, /*is_sensitive=*/false,
+      mock_reply.Get());
   EXPECT_EQ(kAliceUsername, random_element.Value().Utf8());
+  EXPECT_FALSE(random_element.SensitiveValueFilled());
 }
 
 // Tests that `FillInfoField` doesn't fill non-existent fields.
@@ -2572,7 +2580,8 @@ TEST_F(PasswordAutofillAgentTest, FillIntoNonExistingField) {
   EXPECT_CALL(mock_reply, Run(false));
   password_autofill_agent_->FillField(
       FieldRendererId(), kAliceUsername16,
-      FieldPropertiesFlags::kAutofilledOnUserTrigger, mock_reply.Get());
+      FieldPropertiesFlags::kAutofilledOnUserTrigger, /*is_sensitive=*/false,
+      mock_reply.Get());
   // Neither field should be autocompleted.
   CheckTextFieldsDOMState(
       /*username=*/std::string(), /*username_autofilled=*/false,
@@ -5654,6 +5663,16 @@ TEST_F(PasswordAutofillAgentTest, SensitiveValueFilled) {
   password_autofill_agent_->PreviewField(
       form_util::GetFieldRendererId(random_element), kAlicePassword16);
   EXPECT_FALSE(random_element.SensitiveValueFilled());
+
+  // FillField() forwards `is_sensitive` even for plain text inputs (e.g.,
+  // manual fallback or actor login filling a password into type="text").
+  base::MockCallback<base::OnceCallback<void(bool)>> sensitive_reply;
+  EXPECT_CALL(sensitive_reply, Run(true));
+  password_autofill_agent_->FillField(
+      form_util::GetFieldRendererId(random_element), kAlicePassword16,
+      FieldPropertiesFlags::kAutofilledPasswordFormFilledViaManualFallback,
+      /*is_sensitive=*/true, sensitive_reply.Get());
+  EXPECT_TRUE(random_element.SensitiveValueFilled());
 
   // Explicit FillPasswordSuggestion marks password sensitive, not username.
   LoadHTML(kFormHTML);

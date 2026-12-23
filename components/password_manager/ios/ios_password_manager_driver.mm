@@ -118,6 +118,7 @@ void IOSPasswordManagerDriver::FillField(
     autofill::FieldRendererId triggering_field_id,
     const std::u16string& value,
     autofill::FieldPropertiesFlags field_flags,
+    autofill::IsSensitiveValue is_sensitive,
     base::OnceCallback<void(bool)> success_callback) {
   [bridge_ fillField:triggering_field_id
               withValue:value

@@ -26,6 +26,11 @@ using AutofillSuggestionTriggerSource =
 
 using IsAsync = base::StrongAlias<struct IsAsyncTag, bool>;
 
+// Specifies whether a filled form field value is sensitive (such as a password,
+// payment instrument, or one-time code) and should be redacted from agentic
+// surfaces.
+using IsSensitiveValue = base::StrongAlias<struct IsSensitiveValueTag, bool>;
+
 }  // namespace autofill
 
 #endif  // COMPONENTS_AUTOFILL_CORE_COMMON_ALIASES_H_

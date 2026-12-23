@@ -36,6 +36,7 @@ class StubPasswordManagerDriver : public PasswordManagerDriver {
   void FillField(autofill::FieldRendererId triggering_field_id,
                  const std::u16string& value,
                  autofill::FieldPropertiesFlags field_properties,
+                 autofill::IsSensitiveValue is_sensitive,
                  base::OnceCallback<void(bool)> success_callback) override;
   void FillSuggestion(const std::u16string& username,
                       const PasswordString& password,
