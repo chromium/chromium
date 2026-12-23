@@ -77,7 +77,9 @@ IGNORED_TYPES = {
   "skia.mojom.AlphaType",
   "url.mojom.Url",
   "url.mojom.SchemeHostPort",
+  "webnn.mojom.DataType",
   "webnn.mojom.Device",
+  "webnn.mojom.OperandDescriptor",
 }
 
 
