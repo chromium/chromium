@@ -100,7 +100,6 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   friend class DocumentUserData<ScriptToolDocumentUserData>;
   friend class ScriptToolPageUserData;
   friend class ScriptToolContinuationManager;
-  friend class ScriptToolUserDataBrowserTest;
   FRIEND_TEST_ALL_PREFIXES(ScriptToolUserDataBackForwardCacheBrowserTest,
                            GetScriptToolsInBackForwardCache);
 
