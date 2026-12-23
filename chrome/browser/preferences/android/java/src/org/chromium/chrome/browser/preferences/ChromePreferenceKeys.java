@@ -94,6 +94,11 @@ public final class ChromePreferenceKeys {
     public static final String BACKGROUND_TAB_POOL_LAST_PROFILE_TOKEN =
             "Chrome.BackgroundTabPool.LastProfileToken";
 
+    /**
+     * Whether ChromeBackupWatcher has requested the initial Android key/value backup.
+     *
+     * <p>App-wide: Android key/value backup is global rather than per-profile.
+     */
     public static final String BACKUP_FIRST_BACKUP_DONE = "first_backup_done";
     public static final String BACKUP_FAILURE_COUNT = "android_backup_failure_count";
     public static final String BACKUP_RESTORE_STATUS = "android_restore_status";
