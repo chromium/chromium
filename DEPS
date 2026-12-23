@@ -471,7 +471,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling jetstream-main
   # and whatever else without interference from each other.
-  'jetstream_main_revision': '19027ebd82a40f3a39ab2b3c1ef5ad87118d4147',
+  'jetstream_main_revision': '3ed0cccc7602113e29229b7aba5a8c238522c03a',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling jetstream-v2.2
   # and whatever else without interference from each other.
