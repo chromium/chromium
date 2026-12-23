@@ -290,6 +290,28 @@ void SwitchToTabInBrowser(TabSearchPageHandler* handler,
   handler->SwitchToTab(std::move(switch_info), base::DoNothing());
 }
 
+// Deterministically marks `browser`'s widget and `BrowserActiveStateManager`
+// inactive regardless of async window-manager activation.
+void DeactivateBrowserWidget(BrowserWindowInterface* browser) {
+  views::Widget* const widget = views::Widget::GetWidgetForNativeWindow(
+      browser->GetWindow()->GetNativeWindow());
+  ASSERT_TRUE(widget);
+  browser->GetWindow()->Deactivate();
+  if (browser->IsActive()) {
+    // On platforms where `BrowserView::Show()` marks
+    // `BrowserActiveStateManager` active synchronously before async OS
+    // activation arrives, `Widget::IsTreeActive()` may already be false,
+    // making a single `OnNativeWidgetActivationChanged(/*active=*/false)` a
+    // no-op. Prime native activation first when needed so `IsTreeActive()`
+    // transitions from true to false and notifies `DidBecomeInactive()`.
+    if (!widget->IsTreeActive()) {
+      widget->OnNativeWidgetActivationChanged(/*active=*/true);
+    }
+    widget->OnNativeWidgetActivationChanged(/*active=*/false);
+  }
+  ASSERT_FALSE(browser->IsActive());
+}
+
 class TabSearchPageHandlerTest : public InProcessBrowserTest,
                                  public testing::WithParamInterface<bool> {
  public:
@@ -2418,12 +2440,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   AddTabWithTitle(browser2(), tab_url2_, kTabName2);
   AddTabWithTitle(browser2(), tab_url3_, kTabName3);
 
-  views::Widget* const browser2_widget =
-      views::Widget::GetWidgetForNativeWindow(
-          browser2()->GetWindow()->GetNativeWindow());
-  ASSERT_TRUE(browser2_widget);
-  browser2_widget->OnNativeWidgetActivationChanged(/*active=*/false);
-  ASSERT_FALSE(browser2()->IsActive());
+  ASSERT_NO_FATAL_FAILURE(DeactivateBrowserWidget(browser2()));
 
   const tabs::TabHandle target_handle =
       browser2()->tab_strip_model()->GetTabAtIndex(0)->GetHandle();
@@ -2845,12 +2862,7 @@ IN_PROC_BROWSER_TEST_P(
   AddTabWithTitle(browser2(), tab_url2_, kTabName2);
   AddTabWithTitle(browser2(), tab_url3_, kTabName3);
 
-  views::Widget* const browser2_widget =
-      views::Widget::GetWidgetForNativeWindow(
-          browser2()->GetWindow()->GetNativeWindow());
-  ASSERT_TRUE(browser2_widget);
-  browser2_widget->OnNativeWidgetActivationChanged(/*active=*/false);
-  ASSERT_FALSE(browser2()->IsActive());
+  ASSERT_NO_FATAL_FAILURE(DeactivateBrowserWidget(browser2()));
 
   TabSearchCujEventCounter counter(browser1());
   bool destroyed_in_callback = false;
