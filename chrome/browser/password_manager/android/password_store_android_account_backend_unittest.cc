@@ -34,7 +34,6 @@
 #include "components/affiliations/core/browser/match_type.h"
 #include "components/affiliations/core/browser/mock_affiliation_service.h"
 #include "components/password_manager/core/browser/affiliation/password_affiliation_source_adapter.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_store/android_backend_error.h"
@@ -183,6 +182,8 @@ class PasswordStoreAndroidAccountBackendTest : public testing::Test {
         base::PassKey<class PasswordStoreAndroidAccountBackendTest>(),
         CreateMockBridgeHelper(), CreateFakeLifecycleHelper(),
         CreatePasswordSyncControllerDelegate());
+    base::android::device_info::set_gms_version_code_for_test(
+        kGmsVersionSupportingDeletionOrigin);
   }
 
   ~PasswordStoreAndroidAccountBackendTest() override {
@@ -213,13 +214,6 @@ class PasswordStoreAndroidAccountBackendTest : public testing::Test {
     return &password_affiliation_adapter_;
   }
   void RunUntilIdle() { task_environment_.RunUntilIdle(); }
-
-  void EnablePassDeletionOriginToAndroidBackend() {
-    feature_list_.InitAndEnableFeature(
-        features::kPassDeletionOriginToAndroidBackend);
-    base::android::device_info::set_gms_version_code_for_test(
-        kGmsVersionSupportingDeletionOrigin);
-  }
 
   void EnableSyncForTestAccount() {
     sync_service_.GetUserSettings()->SetSelectedTypes(
@@ -271,7 +265,6 @@ class PasswordStoreAndroidAccountBackendTest : public testing::Test {
   raw_ptr<FakePasswordManagerLifecycleHelper> lifecycle_helper_;
   raw_ptr<PasswordSyncControllerDelegateAndroid> sync_controller_delegate_;
   syncer::TestSyncService sync_service_;
-  base::test::ScopedFeatureList feature_list_;
 };
 
 TEST_F(PasswordStoreAndroidAccountBackendTest, GetErrorDependsOnSyncInit) {
@@ -483,32 +476,7 @@ TEST_F(PasswordStoreAndroidAccountBackendTest,
 }
 
 TEST_F(PasswordStoreAndroidAccountBackendTest,
-       RemoveLoginWithoutDeletionOriginIfFlagDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      features::kPassDeletionOriginToAndroidBackend);
-  base::android::device_info::set_gms_version_code_for_test(
-      kGmsVersionSupportingDeletionOrigin);
-
-  EnableSyncForTestAccount();
-  backend().InitBackend(
-      PasswordStoreAndroidAccountBackend::RemoteChangesReceived(),
-      base::NullCallback(), base::DoNothing());
-  backend().OnSyncServiceInitialized(sync_service());
-
-  PasswordForm form =
-      CreateTestLogin(kTestUsername, kTestPassword, kTestUrl, kTestDateCreated);
-  EXPECT_CALL(*bridge_helper(),
-              RemoveLogin(EqualsStoredCredential(form), kTestAccount));
-  backend().RemoveLoginAsync(FROM_HERE, FromPasswordForm(form),
-                             base::DoNothing());
-}
-
-TEST_F(PasswordStoreAndroidAccountBackendTest,
        RemoveLoginWithoutDeletionOriginIfGmsCoreOld) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      features::kPassDeletionOriginToAndroidBackend);
   base::android::device_info::set_gms_version_code_for_test(
       kGmsVersionWithoutDeletionOriginSupport);
 
@@ -527,10 +495,7 @@ TEST_F(PasswordStoreAndroidAccountBackendTest,
 }
 
 TEST_F(PasswordStoreAndroidAccountBackendTest,
-       RemoveLoginWithDeletionOriginIfFlagEnabledAndGmsCoreNew) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      features::kPassDeletionOriginToAndroidBackend);
+       RemoveLoginWithDeletionOriginIfGmsCoreNew) {
   base::android::device_info::set_gms_version_code_for_test(
       kGmsVersionSupportingDeletionOrigin);
 
@@ -554,7 +519,6 @@ TEST_F(PasswordStoreAndroidAccountBackendTest,
 }
 
 TEST_F(PasswordStoreAndroidAccountBackendTest, CallsBridgeForRemoveLogin) {
-  EnablePassDeletionOriginToAndroidBackend();
   EnableSyncForTestAccount();
   backend().InitBackend(
       PasswordStoreAndroidAccountBackend::RemoteChangesReceived(),
@@ -581,7 +545,6 @@ TEST_F(PasswordStoreAndroidAccountBackendTest, CallsBridgeForRemoveLogin) {
 
 TEST_F(PasswordStoreAndroidAccountBackendTest,
        CallsBridgeForRemoveLoginsCreatedBetween) {
-  EnablePassDeletionOriginToAndroidBackend();
   base::HistogramTester histogram_tester;
   backend().InitBackend(
       PasswordStoreAndroidAccountBackend::RemoteChangesReceived(),
@@ -1608,7 +1571,6 @@ TEST_F(PasswordStoreAndroidAccountBackendTest,
 
 TEST_F(PasswordStoreAndroidAccountBackendTest,
        RemoveLoginReturnsEmptyResultWhenSyncOff) {
-  EnablePassDeletionOriginToAndroidBackend();
   backend().InitBackend(
       PasswordStoreAndroidAccountBackend::RemoteChangesReceived(),
       base::RepeatingClosure(), base::DoNothing());
@@ -1629,7 +1591,6 @@ TEST_F(PasswordStoreAndroidAccountBackendTest,
 
 TEST_F(PasswordStoreAndroidAccountBackendTest,
        RemoveLoginsCreatedBetweenReturnsEmptyResultWhenSyncOff) {
-  EnablePassDeletionOriginToAndroidBackend();
   backend().InitBackend(
       PasswordStoreAndroidAccountBackend::RemoteChangesReceived(),
       base::RepeatingClosure(), base::DoNothing());
@@ -2126,7 +2087,6 @@ TEST_P(PasswordStoreAndroidAccountBackendAbleToSaveTest, UpdateLogin) {
 }
 
 TEST_P(PasswordStoreAndroidAccountBackendAbleToSaveTest, RemoveLogin) {
-  EnablePassDeletionOriginToAndroidBackend();
   base::MockCallback<PasswordChangesOrErrorReply> mock_reply;
   PasswordForm form =
       CreateTestLogin(kTestUsername, kTestPassword, kTestUrl, kTestDateCreated);
@@ -2370,7 +2330,6 @@ TEST_P(PasswordStoreAndroidAccountBackendTestForMetrics,
 // Tests the PasswordManager.PasswordStore.RemoveLoginAsync metric.
 TEST_P(PasswordStoreAndroidAccountBackendTestForMetrics,
        RemoveLoginAsyncMetrics) {
-  EnablePassDeletionOriginToAndroidBackend();
   base::HistogramTester histogram_tester;
   backend().InitBackend(
       PasswordStoreAndroidAccountBackend::RemoteChangesReceived(),

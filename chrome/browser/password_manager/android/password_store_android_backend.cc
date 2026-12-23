@@ -38,7 +38,6 @@
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/affiliations/core/browser/match_type.h"
 #include "components/autofill/core/common/autofill_regexes.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_store/android_backend_error.h"
@@ -69,6 +68,8 @@ constexpr base::TimeDelta kTaskRetryTimeout = base::Seconds(16);
 // should be delayed.
 constexpr base::TimeDelta kPasswordStoreCallDelaySeconds = base::Seconds(5);
 constexpr int kMaxReportedRetryAttempts = 10;
+// The minimum GMS version required to send deletion origin to Android Backend.
+constexpr int kPassDeletionOriginMinGmsVersion = 261630000;
 
 using base::UTF8ToUTF16;
 using password_manager::GetExpressionForFederatedMatching;
@@ -390,18 +391,13 @@ ActionableError GetLastErrorForOperation(
 }
 
 bool ShouldSendDeletionOrigin() {
-  if (!base::FeatureList::IsEnabled(
-          features::kPassDeletionOriginToAndroidBackend)) {
-    return false;
-  }
-
   std::string gms_version_str = base::android::device_info::gms_version_code();
   int gms_version = 0;
   if (!base::StringToInt(gms_version_str, &gms_version)) {
     return false;
   }
 
-  return gms_version >= features::kPassDeletionOriginMinGmsVersion.Get();
+  return gms_version >= kPassDeletionOriginMinGmsVersion;
 }
 
 }  // namespace

@@ -119,15 +119,6 @@ BASE_DECLARE_FEATURE(kPasswordBlockOpaqueOrigins);
 // Intended as a kill switch.
 BASE_DECLARE_FEATURE(kPasswordCheckFillingEnabledBeforeFill);
 
-#if BUILDFLAG(IS_ANDROID)
-// When enabled, DeletionOrigin is sent to Android Backend for password
-// deletions.
-BASE_DECLARE_FEATURE(kPassDeletionOriginToAndroidBackend);
-
-// The minimum GMS version required to send deletion origin to Android Backend.
-extern const base::FeatureParam<int> kPassDeletionOriginMinGmsVersion;
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)  // Desktop
 // Kill switch for making the credential list in the manage passwords bubble
 // scrollable when it exceeds the maximum visible height.
