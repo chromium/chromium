@@ -206,21 +206,6 @@ void TraceNetLogObserver::AddEntryVerbose(
   // This will work as long as a given Track doesn't have two NetLog events that
   // are the same type *and* overlap in time. If this assumption breaks, we will
   // need to revisit this approach; we may need to track additional state.
-  // Note: the separate variable is load-bearing, as DynamicString will not
-  // retain the std::string. See https://crbug.com/417982839.
-  std::string thread_event_name_str = base::StringPrintf(
-      "%s: %s%s/%s", root_track_name_.value,
-      [&] {
-        switch (entry.phase) {
-          case NetLogEventPhase::BEGIN:
-            return "BEGIN ";
-          case NetLogEventPhase::END:
-            return "END ";
-          case NetLogEventPhase::NONE:
-            return "";
-        }
-      }(),
-      source_type_string.value, entry_type_string.value);
   const uint64_t thread_flow_id =
       entry.phase == NetLogEventPhase::NONE
           ? base::RandUint64()
@@ -228,12 +213,11 @@ void TraceNetLogObserver::AddEntryVerbose(
                              base::byte_span_from_ref(entry.type)));
 
   if (entry.phase != NetLogEventPhase::END) {
-    TRACE_EVENT_INSTANT(kNetLogTracingCategory,
-                        perfetto::DynamicString(thread_event_name_str),
+    TRACE_EVENT_INSTANT(kNetLogTracingCategory, entry_type_string,
                         perfetto::Flow::ProcessScoped(thread_flow_id));
   } else {
     TRACE_EVENT_INSTANT(
-        kNetLogTracingCategory, perfetto::DynamicString(thread_event_name_str),
+        kNetLogTracingCategory, entry_type_string,
         perfetto::TerminatingFlow::ProcessScoped(thread_flow_id));
   }
   const auto add_thread_flow = [&](perfetto::EventContext& event_context) {

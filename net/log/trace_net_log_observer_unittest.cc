@@ -795,6 +795,77 @@ TEST_P(TraceNetLogObserverModeTest, EndEventNamePreservedWithPrivacyFiltering) {
                                    QueryRow{"REQUEST_ALIVE", "1"}));
 }
 
+base::test::TraceConfig MakeNetLogTraceConfig(std::string_view category,
+                                              bool filter_debug_annotations,
+                                              bool filter_dynamic_event_names) {
+  base::test::TraceConfig config =
+      base::test::DefaultTraceConfig(category, /*privacy_filtering=*/false);
+  auto* source_config = config.mutable_data_sources()->at(0).mutable_config();
+  perfetto::protos::gen::TrackEventConfig track_event_config;
+  CHECK(track_event_config.ParseFromString(
+      source_config->track_event_config_raw()));
+  track_event_config.set_filter_debug_annotations(filter_debug_annotations);
+  track_event_config.set_filter_dynamic_event_names(filter_dynamic_event_names);
+  source_config->set_track_event_config_raw(
+      track_event_config.SerializeAsString());
+  return config;
+}
+
+void StartTraceAndWait(base::test::TestTraceProcessor& ttp,
+                       const base::test::TraceConfig& config) {
+  ttp.StartTrace(config);
+  ASSERT_TRUE(
+      base::test::RunUntil([] { return NetLog::Get()->IsCapturing(); }));
+}
+
+TEST_F(TraceNetLogObserverVerboseTest,
+       ThreadAnchorsUseStaticNamesWhenFiltered) {
+  ScopedTraceNetLogObserver observer({.verbose = true});
+  base::test::TestTraceProcessor ttp;
+  StartTraceAndWait(ttp,
+                    MakeNetLogTraceConfig(kNetLogTracingCategory,
+                                          /*filter_debug_annotations=*/true,
+                                          /*filter_dynamic_event_names=*/true));
+
+  auto source =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+  source.BeginEvent(NetLogEventType::REQUEST_ALIVE);
+  source.AddEvent(NetLogEventType::CANCELLED);
+  source.EndEvent(NetLogEventType::REQUEST_ALIVE);
+
+  ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+  observer.Stop();
+
+  auto anchors = ttp.RunQuery(R"(
+    SELECT name FROM slice
+    WHERE category = 'netlog'
+      AND track_id IN (SELECT id FROM thread_track)
+    ORDER BY name
+  )");
+  ASSERT_TRUE(anchors.has_value()) << anchors.error();
+  EXPECT_THAT(*anchors,
+              testing::ElementsAre(QueryRow{"name"}, QueryRow{"CANCELLED"},
+                                   QueryRow{"REQUEST_ALIVE"},
+                                   QueryRow{"REQUEST_ALIVE"}));
+
+  auto flows = ttp.RunQuery(R"(
+    SELECT s_out.name, s_in.name,
+           s_out.track_id IN (SELECT id FROM thread_track) AS out_is_thread,
+           s_in.track_id IN (SELECT id FROM thread_track) AS in_is_thread
+    FROM flow f
+    JOIN slice s_out ON f.slice_out = s_out.id
+    JOIN slice s_in ON f.slice_in = s_in.id
+    ORDER BY s_out.name, out_is_thread DESC
+  )");
+  ASSERT_TRUE(flows.has_value()) << flows.error();
+  EXPECT_THAT(*flows,
+              testing::ElementsAre(
+                  QueryRow{"name", "name", "out_is_thread", "in_is_thread"},
+                  QueryRow{"CANCELLED", "CANCELLED", "1", "0"},
+                  QueryRow{"REQUEST_ALIVE", "REQUEST_ALIVE", "1", "0"},
+                  QueryRow{"REQUEST_ALIVE", "REQUEST_ALIVE", "0", "1"}));
+}
+
 INSTANTIATE_TEST_SUITE_P(,
                          TraceNetLogObserverModeTest,
                          testing::Bool(),
