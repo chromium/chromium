@@ -158,13 +158,16 @@ template("mixed_test") {
   }
 
   _building_fuzztest_fuzzer =
-      defined(invoker.fuzztests) && use_fuzzing_engine &&
+      defined(invoker.fuzztests) &&
+      (!defined(invoker.enable_fuzztest_fuzzers) ||
+       invoker.enable_fuzztest_fuzzers) && use_fuzzing_engine &&
       (is_linux || is_mac || is_win)
 
   target(invoker.target_type, target_name) {
     forward_variables_from(invoker,
                            "*",
                            TESTONLY_AND_VISIBILITY + _rs_vars + [
+                                 "enable_fuzztest_fuzzers",
                                  "fuzztests",
                                  "fuzztest_additional_args",
                                  "libfuzzer_options",
@@ -411,6 +414,9 @@ template("mixed_test") {
 # set.
 # Variable:
 #   use_xvfb: (optional) whether to run the executable under Xvfb.
+#   enable_fuzztest_fuzzers: (optional) whether to build a fuzzer for each entry
+#      in `fuzztests` in fuzzing engine builds. Defaults to true. The fuzz tests
+#      are still compiled into the test executable when this is false.
 #   use_raw_android_executable: Use executable() rather than android_apk().
 #   use_native_activity: Test implements ANativeActivity_onCreate().
 #   test_runner_shard: (Fuchsia, optional): for CFv2 tests, use the given test

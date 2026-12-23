@@ -1652,6 +1652,10 @@ if (!is_android) {
     ]
 
     sources = []
+
+    # TODO(crbug.com/599860400): This binary is too large to fuzz in a 32-bit
+    # address space. Re-enable once it is split and confirmed to run on x86.
+    enable_fuzztest_fuzzers = current_cpu != "x86"
     fuzztests = [ "SafeXmlParserFixture.ParseXML" ]
     fuzztest_additional_args = [
       "--single-process-tests",
@@ -3654,6 +3658,9 @@ test("unit_tests") {
   # TODO(b:597782662): Debug ASan unit_tests exceeds the 2 GiB relocation
   # limit when linked as a fuzztest target. Re-enable once it fits again.
   if (!(is_debug && is_asan)) {
+    # TODO(crbug.com/599860400): This binary is too large to fuzz in a 32-bit
+    # address space. Re-enable once it is split and confirmed to run on x86.
+    enable_fuzztest_fuzzers = current_cpu != "x86"
     fuzztests = [
       "ActorProtoConversionFuzzTest.CanConvertAnyProto",
       "SearchBoxUtilFuzzTest.ParseFrameTokenAndRestrictedIdDoesNotCrash",

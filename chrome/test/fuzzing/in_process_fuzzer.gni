@@ -6,6 +6,12 @@ import("//mojo/public/tools/fuzzers/mojolpm.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//third_party/protobuf/proto_library.gni")
 
+# TODO(crbug.com/599860400): In-process fuzzers are full browser tests, which
+# are too large to fuzz in a 32-bit address space. Decide whether to re-enable
+# them on x86.
+_enable_in_process_fuzzers =
+    fuzzing_engine_supports_custom_main && current_cpu != "x86"
+
 # This template allows creation of a fuzzer which has access to all the
 # functionality of a browser_test, including a full GUI instance of Chromium.
 # See in_process_fuzzer.h.
@@ -16,7 +22,7 @@ import("//third_party/protobuf/proto_library.gni")
 # This template also accepts the argument `target_type`. This defaults to
 # `fuzzer_test`.
 template("in_process_fuzzer") {
-  if (fuzzing_engine_supports_custom_main) {
+  if (_enable_in_process_fuzzers) {
     if (defined(invoker.target_type)) {
       target_type = invoker.target_type
     } else {
@@ -115,7 +121,7 @@ template("in_process_fuzzer") {
       exclude_main = true
     }
   } else {
-    # noop if the fuzzer harness always provides its own main
+    # noop if the fuzzer harness always provides its own main, or on x86
     not_needed(invoker, "*")
 
     group(target_name) {
@@ -148,7 +154,7 @@ template("in_process_fuzzer") {
 #       List of source .textproto files used to build a seed corpus.
 
 template("in_process_proto_fuzzer") {
-  if (fuzzing_engine_supports_custom_main) {
+  if (_enable_in_process_fuzzers) {
     assert(defined(invoker.sources) && defined(invoker.proto_source),
            "\"sources\" and \"proto_source\" must be defined for $target_name")
 
@@ -234,7 +240,7 @@ template("in_process_proto_fuzzer") {
                              ])
     }
   } else {
-    # noop if the fuzzer harness always provides its own main
+    # noop if the fuzzer harness always provides its own main, or on x86
     not_needed(invoker, "*")
 
     group(target_name) {
