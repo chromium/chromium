@@ -203,7 +203,6 @@ public class TabWindowManagerImpl implements TabWindowManager {
     private final Set<Profile> mKeepAllTabModelsLoadedProfiles = new HashSet<>();
     private final Set<Profile> mPendingRestoreCompleteProfiles = new LinkedHashSet<>();
     private final Set<Profile> mPendingOrphanCleanupProfiles = new LinkedHashSet<>();
-    private boolean mHasDeletedOrphanedTabGroupData;
     // Closed windows left unloaded because their owner was unknown or destroyed. Holds back cleanup
     // that needs every window loaded until each of them loads again or loaded state resets.
     private final Set<@WindowId Integer> mSkippedHeadlessReloadWindowIds = new HashSet<>();
@@ -872,11 +871,8 @@ public class TabWindowManagerImpl implements TabWindowManager {
         for (Profile profile : new ArrayList<>(mPendingOrphanCleanupProfiles)) {
             mPendingOrphanCleanupProfiles.remove(profile);
             unmapOrphanedTabGroups(profile, allSelectors);
-        }
-        // TODO(crbug.com/598277067): Consolidate this cleanup into PersistentStoreCleaner.
-        if (!mHasDeletedOrphanedTabGroupData) {
-            mHasDeletedOrphanedTabGroupData = true;
-            deleteOrphanedTabGroupData(allSelectors);
+            // TODO(crbug.com/598277067): Consolidate this cleanup into PersistentStoreCleaner.
+            deleteOrphanedTabGroupData(profile, allSelectors);
         }
     }
 
@@ -952,7 +948,9 @@ public class TabWindowManagerImpl implements TabWindowManager {
         TabGroupSyncUtils.unmapLocalIdsNotInTabModelList(tabGroupSyncService, tabModelList);
     }
 
-    private void deleteOrphanedTabGroupData(List<TabModelSelector> tabModelSelectors) {
+    private void deleteOrphanedTabGroupData(
+            Profile profile, List<TabModelSelector> tabModelSelectors) {
+        if (profile.shutdownStarted()) return;
         Set<String> tabGroupIdTokenStrings = new HashSet<>();
         for (TabModelSelector selector : tabModelSelectors) {
             if (!mSelectorsToWindowId.containsKey(selector)) {
@@ -965,7 +963,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
                 }
             }
         }
-        TabGroupVisualDataStore.deleteTabGroupDataExcluding(tabGroupIdTokenStrings);
+        TabGroupVisualDataStore.deleteTabGroupDataExcluding(profile, tabGroupIdTokenStrings);
     }
 
     private void onActivityStateChange(Activity activity, @ActivityState int newState) {
@@ -1076,7 +1074,6 @@ public class TabWindowManagerImpl implements TabWindowManager {
         mKeepAllTabModelsLoadedProfiles.clear();
         mPendingRestoreCompleteProfiles.clear();
         mPendingOrphanCleanupProfiles.clear();
-        mHasDeletedOrphanedTabGroupData = false;
         mSkippedHeadlessReloadWindowIds.clear();
         mAllTabState = AllTabState.UNINITIALIZED;
         mTabStateInitialized = false;

@@ -8,12 +8,13 @@ import android.text.TextUtils;
 import android.util.SparseArray;
 
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator.CreateFrozenTabArguments;
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator.CreateNewTabArguments;
@@ -154,10 +155,14 @@ public class TabStoreMetricsService {
         return tracker;
     }
 
-    /** Clears all saved tab store count metrics from SharedPreferences across all profiles. */
-    public static void clearAllTabStoreCounts() {
-        ChromeSharedPreferences.getInstance()
-                .removeKeysWithPrefix(ChromePreferenceKeys.TAB_STORE_METRICS);
+    /**
+     * Clears all saved tab store count metrics from SharedPreferences for a profile, including
+     * those of its off-the-record profiles.
+     *
+     * @param profile The profile whose count metrics should be cleared.
+     */
+    public static void clearAllTabStoreCounts(Profile profile) {
+        getPrefs(profile).removeKeysWithPrefix(ProfilePreferenceKeys.TAB_STORE_METRICS);
     }
 
     /**
@@ -170,8 +175,15 @@ public class TabStoreMetricsService {
     public static void clearTabStoreCountsForProfileAndWindow(Profile profile, String windowTag) {
         String profileTag = profile.isOffTheRecord() ? "Incognito" : "Regular";
         String infix = profileTag + "." + windowTag + ".";
-        ChromeSharedPreferences.getInstance()
-                .removeKeysWithPrefix(ChromePreferenceKeys.TAB_STORE_METRICS, infix);
+        getPrefs(profile).removeKeysWithPrefix(ProfilePreferenceKeys.TAB_STORE_METRICS, infix);
+    }
+
+    /**
+     * Returns the SharedPreferences that hold the metrics for {@code profile}. Metrics of
+     * off-the-record profiles are stored with their original profile, keyed by an "Incognito" tag.
+     */
+    private static SharedPreferencesManager getPrefs(Profile profile) {
+        return ProfileSharedPreferences.get(profile.getOriginalProfile());
     }
 
     /** Tracks metrics for a single window instance. */
@@ -192,7 +204,7 @@ public class TabStoreMetricsService {
         }
 
         private String getMetricKey(String metricName) {
-            return ChromePreferenceKeys.TAB_STORE_METRICS.createKey(mBucketTag + "." + metricName);
+            return ProfilePreferenceKeys.TAB_STORE_METRICS.createKey(mBucketTag + "." + metricName);
         }
 
         /**
@@ -202,7 +214,7 @@ public class TabStoreMetricsService {
          * @param count The count value to persist.
          */
         private void recordCountPref(String metricName, int count) {
-            ChromeSharedPreferences.getInstance().writeInt(getMetricKey(metricName), count);
+            getPrefs(mProfile).writeInt(getMetricKey(metricName), count);
         }
 
         /**
@@ -212,8 +224,7 @@ public class TabStoreMetricsService {
          * @return The persisted count value, or NO_COUNT_PREF if not present.
          */
         private int getCountPref(String metricName) {
-            return ChromeSharedPreferences.getInstance()
-                    .readInt(getMetricKey(metricName), NO_COUNT_PREF);
+            return getPrefs(mProfile).readInt(getMetricKey(metricName), NO_COUNT_PREF);
         }
 
         /**

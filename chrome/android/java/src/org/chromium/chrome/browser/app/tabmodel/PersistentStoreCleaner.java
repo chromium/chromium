@@ -175,7 +175,7 @@ public class PersistentStoreCleaner implements Destroyable {
             maybeClearTabStateStore(orchestrator);
         }
 
-        TabStoreMetricsService.clearAllTabStoreCounts();
+        TabStoreMetricsService.clearAllTabStoreCounts(mProfile);
     }
 
     /**

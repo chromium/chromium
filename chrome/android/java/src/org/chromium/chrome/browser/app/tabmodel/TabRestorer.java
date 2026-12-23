@@ -143,6 +143,7 @@ class TabRestorer {
 
     private @State int mState = State.EMPTY;
     private @Nullable StorageLoadedData mData;
+    private @Nullable Profile mProfile;
     private boolean mRestoreActiveTabImmediately;
     private @Nullable @TabId Integer mCachedRestoredActiveTabId;
     private int mRestoreFilteredTabCount;
@@ -218,6 +219,11 @@ class TabRestorer {
      */
     public void onDataLoaded(StorageLoadedData data) {
         mData = data;
+        if (TabStateStorageFlagHelper.isStorageAuthoritative()) {
+            // Capture the regular model's profile now so cleanupStorageLoadedData() can still
+            // remove cached groups even if the tab model selector is destroyed while finishing.
+            mProfile = mTabModelSelector.getModel(/* incognito= */ false).getProfile();
+        }
         int restoredTabCount = data.getLoadedTabStates().length;
 
         ensureBackgroundTabIdsFetched();
@@ -381,8 +387,12 @@ class TabRestorer {
     /** Cleans up the {@link StorageLoadedData}. */
     private void cleanupStorageLoadedData() {
         assumeNonNull(mData);
-        if (TabStateStorageFlagHelper.isStorageAuthoritative()) {
-            TabGroupVisualDataStore.removeCachedGroups(mData.getGroupsData());
+        Profile profile = mProfile;
+        mProfile = null;
+        if (TabStateStorageFlagHelper.isStorageAuthoritative()
+                && profile != null
+                && !profile.shutdownStarted()) {
+            TabGroupVisualDataStore.removeCachedGroups(profile, mData.getGroupsData());
         }
 
         if (mState != State.CANCELLED) {

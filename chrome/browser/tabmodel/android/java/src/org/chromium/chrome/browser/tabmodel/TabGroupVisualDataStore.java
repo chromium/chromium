@@ -8,11 +8,15 @@ import static org.chromium.base.ThreadUtils.assertOnUiThread;
 import static org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils.UNSET_TAB_GROUP_TITLE;
 import static org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils.isTitleUnset;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.chromium.base.ContextUtils;
+import org.chromium.base.shared_preferences.KeyPrefix;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabGroupCollectionData;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -27,6 +31,8 @@ import java.util.Set;
  * Helper class to handle persistence of tab group metadata. This includes the title, color, and
  * collapsed state. This is not intended to be used directly. All access should route through the
  * {@link TabModel}.
+ *
+ * <p>Data is stored per profile. Off-the-record tab groups are stored with their original profile.
  */
 @NullMarked
 public class TabGroupVisualDataStore {
@@ -36,34 +42,48 @@ public class TabGroupVisualDataStore {
     private static final String TAB_GROUP_TITLES_TOKEN_FILE_NAME = "tab_group_titles_token";
     private static final String TAB_GROUP_COLLAPSED_TOKEN_FILE_NAME = "tab_group_collapsed_token";
     private static final String TAB_GROUP_COLORS_TOKEN_FILE_NAME = "tab_group_colors_token";
-    private static final Map<TabGroupId, TabGroupCollectionData> sGroupsCache = new HashMap<>();
+    // Matches every key in a side-store file.
+    private static final KeyPrefix ALL_KEYS = new KeyPrefix("*");
+    private static final ProfileKeyedMap<Map<TabGroupId, TabGroupCollectionData>> sGroupsCache =
+            new ProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    ProfileKeyedMap.noRequiredCleanupAction());
 
     /**
      * Deletes all the data for keys not in {@code tabGroupTokenIdStrings}. This should only be
      * performed synchronously on the UI thread with an exhaustive list of in-use tab group ids from
-     * all tab group models.
+     * all tab group models of the profile.
      *
+     * @param profile The profile whose tab group data should be cleaned up.
      * @param tabGroupTokenIdStrings The set of all the stringified {@link TabGroupId}s that are
      *     known about.
      */
-    public static void deleteTabGroupDataExcluding(Set<String> tabGroupTokenIdStrings) {
+    public static void deleteTabGroupDataExcluding(
+            Profile profile, Set<String> tabGroupTokenIdStrings) {
         assertOnUiThread();
+        SharedPreferencesManager titles = getTokenTitleSharedPreferences(profile);
+        SharedPreferencesManager colors = getTokenColorSharedPreferences(profile);
+        SharedPreferencesManager collapsed = getTokenCollapsedSharedPreferences(profile);
+        if (tabGroupTokenIdStrings.isEmpty()) {
+            titles.getEditor().clear().apply();
+            colors.getEditor().clear().apply();
+            collapsed.getEditor().clear().apply();
+            return;
+        }
         deleteTabGroupDataExcludingForSharedPreference(
-                getTokenTitleSharedPreferences(), tabGroupTokenIdStrings);
+                titles, titles.readStringsWithPrefix(ALL_KEYS).keySet(), tabGroupTokenIdStrings);
         deleteTabGroupDataExcludingForSharedPreference(
-                getTokenColorSharedPreferences(), tabGroupTokenIdStrings);
+                colors, colors.readIntsWithPrefix(ALL_KEYS).keySet(), tabGroupTokenIdStrings);
         deleteTabGroupDataExcludingForSharedPreference(
-                getTokenCollapsedSharedPreferences(), tabGroupTokenIdStrings);
+                collapsed,
+                collapsed.readBooleansWithPrefix(ALL_KEYS).keySet(),
+                tabGroupTokenIdStrings);
     }
 
     private static void deleteTabGroupDataExcludingForSharedPreference(
-            SharedPreferences prefs, Set<String> tabGroupIds) {
-        SharedPreferences.Editor editor = prefs.edit();
-        if (tabGroupIds.isEmpty()) {
-            editor.clear().apply();
-            return;
-        }
-        Set<String> orphanedKeys = new HashSet<>(prefs.getAll().keySet());
+            SharedPreferencesManager prefs, Set<String> storedKeys, Set<String> tabGroupIds) {
+        SharedPreferences.Editor editor = prefs.getEditor();
+        Set<String> orphanedKeys = new HashSet<>(storedKeys);
         orphanedKeys.removeAll(tabGroupIds);
         for (String key : orphanedKeys) {
             editor.remove(key);
@@ -80,185 +100,205 @@ public class TabGroupVisualDataStore {
      *
      * <p>Package protected as all access should route through the {@link TabModel}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @return True if the tab group data is currently cached, false otherwise.
      */
-    /* package */ static boolean isTabGroupCachedForRestore(TabGroupId tabGroupId) {
-        return sGroupsCache.containsKey(tabGroupId);
+    /* package */ static boolean isTabGroupCachedForRestore(
+            Profile profile, TabGroupId tabGroupId) {
+        return getCachedData(profile, tabGroupId) != null;
     }
 
     /**
      * Stores the tab group title associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @param title The tab group title to store.
      */
-    /* package */ static void storeTabGroupTitle(TabGroupId tabGroupId, String title) {
-        flushCachedData(tabGroupId);
+    /* package */ static void storeTabGroupTitle(
+            Profile profile, TabGroupId tabGroupId, String title) {
+        flushCachedData(profile, tabGroupId);
         if (isTitleUnset(title)) {
-            deleteTabGroupTitle(tabGroupId);
+            deleteTabGroupTitle(profile, tabGroupId);
         } else {
-            getTokenTitleSharedPreferences().edit().putString(tabGroupId.toString(), title).apply();
+            getTokenTitleSharedPreferences(profile).writeString(tabGroupId.toString(), title);
         }
     }
 
     /**
      * Deletes the stored tab group title associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteTabGroupTitle(TabGroupId tabGroupId) {
-        flushCachedData(tabGroupId);
-        getTokenTitleSharedPreferences().edit().remove(tabGroupId.toString()).apply();
+    /* package */ static void deleteTabGroupTitle(Profile profile, TabGroupId tabGroupId) {
+        flushCachedData(profile, tabGroupId);
+        getTokenTitleSharedPreferences(profile).removeKey(tabGroupId.toString());
     }
 
     /**
      * Fetches the tab group title associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @return The stored title of the target tab group, default value is {@link
      *     TabGroupTitleUtils#UNSET_TAB_GROUP_TITLE}. If the group is present in the cache, data
      *     will be read from there first.
      */
-    /* package */ static String getTabGroupTitle(TabGroupId tabGroupId) {
-        TabGroupCollectionData groupCollectionData = sGroupsCache.get(tabGroupId);
+    /* package */ static String getTabGroupTitle(Profile profile, TabGroupId tabGroupId) {
+        TabGroupCollectionData groupCollectionData = getCachedData(profile, tabGroupId);
         if (groupCollectionData != null) {
             return groupCollectionData.getTitle();
         }
-        return getTokenTitleSharedPreferences()
-                .getString(tabGroupId.toString(), UNSET_TAB_GROUP_TITLE);
+        return getTokenTitleSharedPreferences(profile)
+                .readString(tabGroupId.toString(), UNSET_TAB_GROUP_TITLE);
     }
 
-    private static SharedPreferences getTokenTitleSharedPreferences() {
-        return ContextUtils.getApplicationContext()
-                .getSharedPreferences(TAB_GROUP_TITLES_TOKEN_FILE_NAME, Context.MODE_PRIVATE);
+    private static SharedPreferencesManager getTokenTitleSharedPreferences(Profile profile) {
+        return getSideStore(profile, TAB_GROUP_TITLES_TOKEN_FILE_NAME);
     }
 
     /**
      * Stores the tab group color associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @param color The tab group color {@link TabGroupColorId} to store.
      */
     /* package */ static void storeTabGroupColor(
-            TabGroupId tabGroupId, @TabGroupColorId int color) {
-        flushCachedData(tabGroupId);
-        getTokenColorSharedPreferences().edit().putInt(tabGroupId.toString(), color).apply();
+            Profile profile, TabGroupId tabGroupId, @TabGroupColorId int color) {
+        flushCachedData(profile, tabGroupId);
+        getTokenColorSharedPreferences(profile).writeInt(tabGroupId.toString(), color);
     }
 
     /**
      * Deletes the stored tab group color associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteTabGroupColor(TabGroupId tabGroupId) {
-        flushCachedData(tabGroupId);
-        getTokenColorSharedPreferences().edit().remove(tabGroupId.toString()).apply();
+    /* package */ static void deleteTabGroupColor(Profile profile, TabGroupId tabGroupId) {
+        flushCachedData(profile, tabGroupId);
+        getTokenColorSharedPreferences(profile).removeKey(tabGroupId.toString());
     }
 
     /**
      * Fetches the tab group color associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @return The stored color of the target tab group, default value is {@link
      *     TabGroupColorUtils#INVALID_COLOR_ID}. If the group is present in the cache, data will be
      *     read from there first.
      */
-    /* package */ static int getTabGroupColor(TabGroupId tabGroupId) {
-        TabGroupCollectionData groupCollectionData = sGroupsCache.get(tabGroupId);
+    /* package */ static int getTabGroupColor(Profile profile, TabGroupId tabGroupId) {
+        TabGroupCollectionData groupCollectionData = getCachedData(profile, tabGroupId);
         if (groupCollectionData != null) {
             return groupCollectionData.getColor();
         }
-        return getTokenColorSharedPreferences()
-                .getInt(tabGroupId.toString(), TabGroupColorUtils.INVALID_COLOR_ID);
+        return getTokenColorSharedPreferences(profile)
+                .readInt(tabGroupId.toString(), TabGroupColorUtils.INVALID_COLOR_ID);
     }
 
-    private static SharedPreferences getTokenColorSharedPreferences() {
-        return ContextUtils.getApplicationContext()
-                .getSharedPreferences(TAB_GROUP_COLORS_TOKEN_FILE_NAME, Context.MODE_PRIVATE);
+    private static SharedPreferencesManager getTokenColorSharedPreferences(Profile profile) {
+        return getSideStore(profile, TAB_GROUP_COLORS_TOKEN_FILE_NAME);
     }
 
     /**
      * Stores the collapsed state of the tab group associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @param isCollapsed If the tab group is collapsed or expanded.
      */
-    /* package */ static void storeTabGroupCollapsed(TabGroupId tabGroupId, boolean isCollapsed) {
-        flushCachedData(tabGroupId);
+    /* package */ static void storeTabGroupCollapsed(
+            Profile profile, TabGroupId tabGroupId, boolean isCollapsed) {
+        flushCachedData(profile, tabGroupId);
         if (isCollapsed) {
-            getTokenCollapsedSharedPreferences()
-                    .edit()
-                    .putBoolean(tabGroupId.toString(), true)
-                    .apply();
+            getTokenCollapsedSharedPreferences(profile).writeBoolean(tabGroupId.toString(), true);
         } else {
-            deleteTabGroupCollapsed(tabGroupId);
+            deleteTabGroupCollapsed(profile, tabGroupId);
         }
     }
 
     /**
      * Deletes the collapsed state of the tab group associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteTabGroupCollapsed(TabGroupId tabGroupId) {
-        flushCachedData(tabGroupId);
-        getTokenCollapsedSharedPreferences().edit().remove(tabGroupId.toString()).apply();
+    /* package */ static void deleteTabGroupCollapsed(Profile profile, TabGroupId tabGroupId) {
+        flushCachedData(profile, tabGroupId);
+        getTokenCollapsedSharedPreferences(profile).removeKey(tabGroupId.toString());
     }
 
     /**
      * Fetches the collapsed state of the tab group associated with {@code tabGroupId}.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      * @return Whether the tab group is collapsed or expanded. If the group is present in the cache,
      *     data will be read from there first.
      */
-    /* package */ static boolean getTabGroupCollapsed(TabGroupId tabGroupId) {
-        TabGroupCollectionData groupCollectionData = sGroupsCache.get(tabGroupId);
+    /* package */ static boolean getTabGroupCollapsed(Profile profile, TabGroupId tabGroupId) {
+        TabGroupCollectionData groupCollectionData = getCachedData(profile, tabGroupId);
         if (groupCollectionData != null) {
             return groupCollectionData.isCollapsed();
         }
-        return getTokenCollapsedSharedPreferences().getBoolean(tabGroupId.toString(), false);
+        return getTokenCollapsedSharedPreferences(profile)
+                .readBoolean(tabGroupId.toString(), false);
     }
 
-    private static SharedPreferences getTokenCollapsedSharedPreferences() {
-        return ContextUtils.getApplicationContext()
-                .getSharedPreferences(TAB_GROUP_COLLAPSED_TOKEN_FILE_NAME, Context.MODE_PRIVATE);
+    private static SharedPreferencesManager getTokenCollapsedSharedPreferences(Profile profile) {
+        return getSideStore(profile, TAB_GROUP_COLLAPSED_TOKEN_FILE_NAME);
     }
 
     /**
      * Deletes all visual data associated with a given tab group ID.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void deleteAllVisualDataForGroup(TabGroupId tabGroupId) {
-        deleteTabGroupTitle(tabGroupId);
-        deleteTabGroupColor(tabGroupId);
-        deleteTabGroupCollapsed(tabGroupId);
+    /* package */ static void deleteAllVisualDataForGroup(Profile profile, TabGroupId tabGroupId) {
+        deleteTabGroupTitle(profile, tabGroupId);
+        deleteTabGroupColor(profile, tabGroupId);
+        deleteTabGroupCollapsed(profile, tabGroupId);
     }
 
     /**
      * Caches a list of tab group visual data. This data is higher priority to, and will be fetched
      * prior to data in SharedPrefs.
      *
+     * @param profile The profile of the tab groups.
      * @param groups An array of {@link TabGroupCollectionData} objects representing the tab groups
      *     to cache.
      */
-    public static void cacheGroups(TabGroupCollectionData[] groups) {
+    public static void cacheGroups(Profile profile, TabGroupCollectionData[] groups) {
+        if (groups.length == 0) return;
+        Map<TabGroupId, TabGroupCollectionData> cache =
+                sGroupsCache.getForProfile(profile, p -> new HashMap<>());
         for (TabGroupCollectionData data : groups) {
-            sGroupsCache.put(data.getTabGroupId(), data);
+            cache.put(data.getTabGroupId(), data);
         }
     }
 
     /**
      * Removes the associated tab group data from the list of cached groups, if present.
      *
+     * @param profile The profile of the tab groups.
      * @param groups An array of {@link TabGroupCollectionData} objects representing the cached tab
      *     groups to remove.
      */
-    public static void removeCachedGroups(TabGroupCollectionData[] groups) {
+    public static void removeCachedGroups(Profile profile, TabGroupCollectionData[] groups) {
+        Map<TabGroupId, TabGroupCollectionData> cache = sGroupsCache.getForProfile(profile);
+        if (cache == null) return;
         for (TabGroupCollectionData data : groups) {
-            sGroupsCache.remove(data.getTabGroupId());
+            cache.remove(data.getTabGroupId());
+        }
+        if (cache.isEmpty()) {
+            var removed = sGroupsCache.removeForProfile(profile);
+            assert removed == cache;
         }
     }
 
@@ -268,36 +308,49 @@ public class TabGroupVisualDataStore {
      * Migrates all visual data from root ID-based storage to token-based storage for a given tab
      * group.
      *
+     * @param profile The profile of the tab group.
      * @param rootId The root ID of the tab group.
      * @param tabGroupId The identifier for the tab group.
      */
-    /* package */ static void migrateToTokenKeyedStorage(int rootId, TabGroupId tabGroupId) {
+    /* package */ static void migrateToTokenKeyedStorage(
+            Profile profile, int rootId, TabGroupId tabGroupId) {
         assert rootId != Tab.INVALID_TAB_ID;
-        Context context = ContextUtils.getApplicationContext();
         String rootIdKey = String.valueOf(rootId);
 
-        SharedPreferences titlePrefs =
-                context.getSharedPreferences(TAB_GROUP_TITLES_FILE_NAME, Context.MODE_PRIVATE);
-        String title = titlePrefs.getString(rootIdKey, UNSET_TAB_GROUP_TITLE);
+        SharedPreferencesManager titlePrefs = getSideStore(profile, TAB_GROUP_TITLES_FILE_NAME);
+        String title = titlePrefs.readString(rootIdKey, UNSET_TAB_GROUP_TITLE);
         if (!isTitleUnset(title)) {
-            storeTabGroupTitle(tabGroupId, title);
-            titlePrefs.edit().remove(rootIdKey).apply();
+            storeTabGroupTitle(profile, tabGroupId, title);
+            titlePrefs.removeKey(rootIdKey);
         }
 
-        SharedPreferences colorPrefs =
-                context.getSharedPreferences(TAB_GROUP_COLORS_FILE_NAME, Context.MODE_PRIVATE);
-        int color = colorPrefs.getInt(rootIdKey, TabGroupColorUtils.INVALID_COLOR_ID);
+        SharedPreferencesManager colorPrefs = getSideStore(profile, TAB_GROUP_COLORS_FILE_NAME);
+        int color = colorPrefs.readInt(rootIdKey, TabGroupColorUtils.INVALID_COLOR_ID);
         if (color != TabGroupColorUtils.INVALID_COLOR_ID) {
-            storeTabGroupColor(tabGroupId, color);
-            colorPrefs.edit().remove(rootIdKey).apply();
+            storeTabGroupColor(profile, tabGroupId, color);
+            colorPrefs.removeKey(rootIdKey);
         }
 
-        SharedPreferences collapsedPrefs =
-                context.getSharedPreferences(TAB_GROUP_COLLAPSED_FILE_NAME, Context.MODE_PRIVATE);
-        if (collapsedPrefs.getBoolean(rootIdKey, false)) {
-            storeTabGroupCollapsed(tabGroupId, /* isCollapsed= */ true);
-            collapsedPrefs.edit().remove(rootIdKey).apply();
+        SharedPreferencesManager collapsedPrefs =
+                getSideStore(profile, TAB_GROUP_COLLAPSED_FILE_NAME);
+        if (collapsedPrefs.readBoolean(rootIdKey, false)) {
+            storeTabGroupCollapsed(profile, tabGroupId, /* isCollapsed= */ true);
+            collapsedPrefs.removeKey(rootIdKey);
         }
+    }
+
+    /**
+     * Returns the side store {@code baseFileName} for {@code profile}. Off-the-record profiles use
+     * the store of their original profile.
+     */
+    private static SharedPreferencesManager getSideStore(Profile profile, String baseFileName) {
+        return ProfileSharedPreferences.getSideStore(profile.getOriginalProfile(), baseFileName);
+    }
+
+    private static @Nullable TabGroupCollectionData getCachedData(
+            Profile profile, TabGroupId tabGroupId) {
+        Map<TabGroupId, TabGroupCollectionData> cache = sGroupsCache.getForProfile(profile);
+        return cache == null ? null : cache.get(tabGroupId);
     }
 
     /**
@@ -305,15 +358,22 @@ public class TabGroupVisualDataStore {
      * SharedPreferences. This prevents data loss for properties not currently being updated when
      * the cache entry is invalidated.
      *
+     * @param profile The profile of the tab group.
      * @param tabGroupId The identifier for the tab group.
      */
-    private static void flushCachedData(TabGroupId tabGroupId) {
-        TabGroupCollectionData data = sGroupsCache.remove(tabGroupId);
+    private static void flushCachedData(Profile profile, TabGroupId tabGroupId) {
+        Map<TabGroupId, TabGroupCollectionData> cache = sGroupsCache.getForProfile(profile);
+        if (cache == null) return;
+        TabGroupCollectionData data = cache.remove(tabGroupId);
         if (data == null) return;
+        if (cache.isEmpty()) {
+            var removed = sGroupsCache.removeForProfile(profile);
+            assert removed == cache;
+        }
 
         String tabGroupIdString = tabGroupId.toString();
 
-        SharedPreferences.Editor titleEditor = getTokenTitleSharedPreferences().edit();
+        SharedPreferences.Editor titleEditor = getTokenTitleSharedPreferences(profile).getEditor();
         String title = data.getTitle();
         if (isTitleUnset(title)) {
             titleEditor.remove(tabGroupIdString);
@@ -322,7 +382,7 @@ public class TabGroupVisualDataStore {
         }
         titleEditor.apply();
 
-        SharedPreferences.Editor colorEditor = getTokenColorSharedPreferences().edit();
+        SharedPreferences.Editor colorEditor = getTokenColorSharedPreferences(profile).getEditor();
         @TabGroupColorId int color = data.getColor();
         if (color == TabGroupColorUtils.INVALID_COLOR_ID) {
             colorEditor.remove(tabGroupIdString);
@@ -331,7 +391,8 @@ public class TabGroupVisualDataStore {
         }
         colorEditor.apply();
 
-        SharedPreferences.Editor collapsedEditor = getTokenCollapsedSharedPreferences().edit();
+        SharedPreferences.Editor collapsedEditor =
+                getTokenCollapsedSharedPreferences(profile).getEditor();
         boolean isCollapsed = data.isCollapsed();
         if (isCollapsed) {
             collapsedEditor.putBoolean(tabGroupIdString, true);

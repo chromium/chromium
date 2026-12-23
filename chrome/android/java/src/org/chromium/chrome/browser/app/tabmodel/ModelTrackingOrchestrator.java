@@ -272,7 +272,12 @@ public class ModelTrackingOrchestrator {
      */
     public void onDataLoaded(StorageLoadedData data, boolean incognito) {
         if (mIsAuthoritative) {
-            TabGroupVisualDataStore.cacheGroups(data.getGroupsData());
+            // Always use the regular model's profile: TabGroupVisualDataStore stores OTR tab
+            // groups under the original profile, and the incognito model may not have a profile
+            // yet when data finishes loading.
+            Profile profile =
+                    assumeNonNull(mTabModelSelector.getModel(/* incognito= */ false).getProfile());
+            TabGroupVisualDataStore.cacheGroups(profile, data.getGroupsData());
         }
 
         if (incognito) {

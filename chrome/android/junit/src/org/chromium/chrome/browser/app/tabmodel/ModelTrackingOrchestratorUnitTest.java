@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -111,6 +112,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
         when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
         when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+        lenient().when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         mRegularTabStripCollection = JniRawPtr.createForTesting(1L);
         mIncognitoTabStripCollection = JniRawPtr.createForTesting(2L);
@@ -425,6 +427,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testIncognitoLifecycle_OnModelCreated() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
@@ -441,6 +444,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testIncognitoLifecycle_DidBecomeEmptyResetsSynchronizer() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
@@ -690,6 +694,7 @@ public class ModelTrackingOrchestratorUnitTest {
     @Test
     public void testIncognitoCreated_BeforeDataLoaded_StartsOnDataLoaded() {
         // OTR model is already created at start.
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
 
@@ -724,6 +729,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testIncognitoCreated_BeforeDataLoaded_StartsLater() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
         mOrchestrator.setLoadIncognitoTabsOnStart(true);
@@ -928,6 +934,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testEmptyRegularModel() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
@@ -952,6 +959,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testEmptyRegularModel_ZeroLoadedTabs() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
@@ -1177,6 +1185,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testIncognitoAuthoritativeRestore_StartsTrackingOnModelCreated() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
@@ -1209,6 +1218,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testIncognitoAuthoritativeRestore_ModelPendingWhenRestoreFinishes_ClearsCallback() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForFullSave();
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
@@ -1247,6 +1257,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testOnCancelledForModel_ModelPending_ClearsPendingRestoreCallback() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForFullSave();
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
@@ -1817,6 +1828,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testOnDatabaseRazed_InTracking_Incognito_ResavesOnce() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         Profile incognitoProfile = mock(Profile.class);
         when(incognitoProfile.isOffTheRecord()).thenReturn(true);
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
@@ -1937,6 +1949,7 @@ public class ModelTrackingOrchestratorUnitTest {
 
     @Test
     public void testOnDatabaseRazed_InStartAndModelPending_ReconcilesMigrationWithoutResave() {
+        when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
         createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
         verify(mTabStateStorageService).addObserver(mStorageServiceObserverCaptor.capture());

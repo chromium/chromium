@@ -168,6 +168,9 @@ public class TabCollectionTabModelImplUnitTest {
         when(mProfile.isIncognitoBranded()).thenReturn(false);
         when(mOtrProfile.isOffTheRecord()).thenReturn(true);
         when(mOtrProfile.isIncognitoBranded()).thenReturn(true);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
+        when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
 
         TabModelJniBridgeJni.setInstanceForTesting(mTabModelJniBridgeJni);
         when(mTabModelJniBridgeJni.init(
@@ -486,8 +489,8 @@ public class TabCollectionTabModelImplUnitTest {
                 TabCreationState.FROZEN_FOR_LAZY_LOAD);
 
         assertEquals(tabId, tab.getRootId());
-        assertEquals(groupTitle, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
-        assertEquals(groupColor, TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
+        assertEquals(groupTitle, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId));
+        assertEquals(groupColor, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId));
         verify(mTabCollectionTabModelImplJni)
                 .createTabGroup(
                         any(),

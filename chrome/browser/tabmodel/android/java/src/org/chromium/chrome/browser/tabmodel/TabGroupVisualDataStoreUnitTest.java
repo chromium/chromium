@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.tabmodel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -15,12 +16,16 @@ import static org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils.UNSET_TAB_
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.TabGroupCollectionData;
 import org.chromium.components.tab_groups.TabGroupId;
 
@@ -35,79 +40,141 @@ public class TabGroupVisualDataStoreUnitTest {
     private static final String TAB_TITLE = "Tab";
     private static final int TAB_COLOR = 1;
 
+    private TestProfile mProfile;
+
+    @Before
+    public void setUp() {
+        mProfile = TestProfile.createRegular("Default");
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testVisualDataIsPerProfile() {
+        TestProfile secondProfile = TestProfile.createRegular("Profile 1");
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, TAB_GROUP_ID, TAB_TITLE);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, TAB_GROUP_ID, TAB_COLOR);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(mProfile, TAB_GROUP_ID, true);
+
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(secondProfile, TAB_GROUP_ID));
+        assertEquals(
+                TabGroupColorUtils.INVALID_COLOR_ID,
+                TabGroupVisualDataStore.getTabGroupColor(secondProfile, TAB_GROUP_ID));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(secondProfile, TAB_GROUP_ID));
+
+        // Cleaning up one profile does not affect another.
+        TabGroupVisualDataStore.deleteTabGroupDataExcluding(secondProfile, new HashSet<>());
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testCacheIsPerProfile() {
+        TestProfile secondProfile = TestProfile.createRegular("Profile 1");
+        TabGroupCollectionData[] groups = {createData(TAB_GROUP_ID, TAB_TITLE, TAB_COLOR, true)};
+        TabGroupVisualDataStore.cacheGroups(mProfile, groups);
+
+        assertTrue(TabGroupVisualDataStore.isTabGroupCachedForRestore(mProfile, TAB_GROUP_ID));
+        assertFalse(
+                TabGroupVisualDataStore.isTabGroupCachedForRestore(secondProfile, TAB_GROUP_ID));
+        assertNotEquals(
+                TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(secondProfile, TAB_GROUP_ID));
+
+        TabGroupVisualDataStore.removeCachedGroups(mProfile, groups);
+    }
+
+    @Test
+    public void testIncognitoUsesOriginalProfile() {
+        TestProfile incognitoProfile = mProfile.getOrCreatePrimaryOtrProfile();
+        TabGroupVisualDataStore.storeTabGroupTitle(incognitoProfile, TAB_GROUP_ID, TAB_TITLE);
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
+    }
+
     @Test
     public void testStoreAndGetTabGroupTitle() {
-        TabGroupVisualDataStore.storeTabGroupTitle(TAB_GROUP_ID, TAB_TITLE);
-        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, TAB_GROUP_ID, TAB_TITLE);
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testStoreAndGetTabGroupTitle_Empty() {
-        TabGroupVisualDataStore.storeTabGroupTitle(TAB_GROUP_ID, UNSET_TAB_GROUP_TITLE);
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, TAB_GROUP_ID, UNSET_TAB_GROUP_TITLE);
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testDeleteTabGroupTitle() {
-        TabGroupVisualDataStore.storeTabGroupTitle(TAB_GROUP_ID, TAB_TITLE);
-        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, TAB_GROUP_ID, TAB_TITLE);
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
 
-        TabGroupVisualDataStore.deleteTabGroupTitle(TAB_GROUP_ID);
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
+        TabGroupVisualDataStore.deleteTabGroupTitle(mProfile, TAB_GROUP_ID);
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testStoreAndGetTabGroupColor() {
-        TabGroupVisualDataStore.storeTabGroupColor(TAB_GROUP_ID, TAB_COLOR);
-        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, TAB_GROUP_ID, TAB_COLOR);
+        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testDeleteTabGroupColor() {
-        TabGroupVisualDataStore.storeTabGroupColor(TAB_GROUP_ID, TAB_COLOR);
-        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, TAB_GROUP_ID, TAB_COLOR);
+        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(mProfile, TAB_GROUP_ID));
 
-        TabGroupVisualDataStore.deleteTabGroupColor(TAB_GROUP_ID);
+        TabGroupVisualDataStore.deleteTabGroupColor(mProfile, TAB_GROUP_ID);
         assertEquals(
                 TabGroupColorUtils.INVALID_COLOR_ID,
-                TabGroupVisualDataStore.getTabGroupColor(TAB_GROUP_ID));
+                TabGroupVisualDataStore.getTabGroupColor(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testStoreAndGetTabGroupCollapsed() {
-        TabGroupVisualDataStore.storeTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ true);
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, TAB_GROUP_ID, /* isCollapsed= */ true);
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
 
-        TabGroupVisualDataStore.storeTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ false);
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, TAB_GROUP_ID, /* isCollapsed= */ false);
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testDeleteTabGroupCollapsed() {
-        TabGroupVisualDataStore.storeTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ true);
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, TAB_GROUP_ID, /* isCollapsed= */ true);
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
 
-        TabGroupVisualDataStore.deleteTabGroupCollapsed(TAB_GROUP_ID);
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+        TabGroupVisualDataStore.deleteTabGroupCollapsed(mProfile, TAB_GROUP_ID);
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
     }
 
     @Test
     public void testDeleteAllVisualDataForGroup() {
-        TabGroupVisualDataStore.storeTabGroupTitle(TAB_GROUP_ID, TAB_TITLE);
-        TabGroupVisualDataStore.storeTabGroupColor(TAB_GROUP_ID, TAB_COLOR);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ true);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, TAB_GROUP_ID, TAB_TITLE);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, TAB_GROUP_ID, TAB_COLOR);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, TAB_GROUP_ID, /* isCollapsed= */ true);
 
-        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
-        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(TAB_GROUP_ID));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
+        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(mProfile, TAB_GROUP_ID));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
 
-        TabGroupVisualDataStore.deleteAllVisualDataForGroup(TAB_GROUP_ID);
+        TabGroupVisualDataStore.deleteAllVisualDataForGroup(mProfile, TAB_GROUP_ID);
 
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
         assertEquals(
                 TabGroupColorUtils.INVALID_COLOR_ID,
-                TabGroupVisualDataStore.getTabGroupColor(TAB_GROUP_ID));
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+                TabGroupVisualDataStore.getTabGroupColor(mProfile, TAB_GROUP_ID));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
     }
 
     @Test
@@ -129,15 +196,15 @@ public class TabGroupVisualDataStoreUnitTest {
         colorPrefs.edit().putInt(rootIdKey, TAB_COLOR).apply();
         collapsedPrefs.edit().putBoolean(rootIdKey, true).apply();
 
-        TabGroupVisualDataStore.migrateToTokenKeyedStorage(TAB_ID, TAB_GROUP_ID);
+        TabGroupVisualDataStore.migrateToTokenKeyedStorage(mProfile, TAB_ID, TAB_GROUP_ID);
 
         assertFalse(titlePrefs.contains(rootIdKey));
         assertFalse(colorPrefs.contains(rootIdKey));
         assertFalse(collapsedPrefs.contains(rootIdKey));
 
-        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(TAB_GROUP_ID));
-        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(TAB_GROUP_ID));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(TAB_GROUP_ID));
+        assertEquals(TAB_TITLE, TabGroupVisualDataStore.getTabGroupTitle(mProfile, TAB_GROUP_ID));
+        assertEquals(TAB_COLOR, TabGroupVisualDataStore.getTabGroupColor(mProfile, TAB_GROUP_ID));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, TAB_GROUP_ID));
     }
 
     @Test
@@ -153,39 +220,45 @@ public class TabGroupVisualDataStoreUnitTest {
         int color2 = 2;
         int color3 = 3;
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId1, title1);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId1, color1);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId1, /* isCollapsed= */ true);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId1, title1);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId1, color1);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, tabGroupId1, /* isCollapsed= */ true);
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId2, title2);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId2, color2);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId2, title2);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId2, color2);
         // Do not store collapsed state for group 2 to test default values.
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId3, title3);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId3, color3);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId3, /* isCollapsed= */ true);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId3, title3);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId3, color3);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, tabGroupId3, /* isCollapsed= */ true);
 
         // 2. Call deleteTabGroupDataExcluding with a subset of tab group IDs.
         Set<String> tabGroupIdsToKeep = new HashSet<>();
         tabGroupIdsToKeep.add(tabGroupId1.toString());
-        TabGroupVisualDataStore.deleteTabGroupDataExcluding(tabGroupIdsToKeep);
+        TabGroupVisualDataStore.deleteTabGroupDataExcluding(mProfile, tabGroupIdsToKeep);
 
         // 3. Verify that the data for the excluded tab group IDs is deleted.
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId2));
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId2));
         assertEquals(
                 TabGroupColorUtils.INVALID_COLOR_ID,
-                TabGroupVisualDataStore.getTabGroupColor(tabGroupId2));
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId2));
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId3));
+                TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId2));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId2));
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId3));
         assertEquals(
                 TabGroupColorUtils.INVALID_COLOR_ID,
-                TabGroupVisualDataStore.getTabGroupColor(tabGroupId3));
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId3));
+                TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId3));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId3));
 
         // 4. Verify that the data for the tab group IDs passed to the method is not deleted.
-        assertEquals(title1, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId1));
-        assertEquals(color1, TabGroupVisualDataStore.getTabGroupColor(tabGroupId1));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId1));
+        assertEquals(title1, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId1));
+        assertEquals(color1, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId1));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId1));
     }
 
     @Test
@@ -195,19 +268,22 @@ public class TabGroupVisualDataStoreUnitTest {
         String title1 = "Group 1";
         int color1 = 1;
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId1, title1);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId1, color1);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId1, /* isCollapsed= */ true);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId1, title1);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId1, color1);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, tabGroupId1, /* isCollapsed= */ true);
 
         // 2. Call deleteTabGroupDataExcluding with an empty set.
-        TabGroupVisualDataStore.deleteTabGroupDataExcluding(new HashSet<>());
+        TabGroupVisualDataStore.deleteTabGroupDataExcluding(mProfile, new HashSet<>());
 
         // 3. Verify that all data is deleted.
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId1));
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId1));
         assertEquals(
                 TabGroupColorUtils.INVALID_COLOR_ID,
-                TabGroupVisualDataStore.getTabGroupColor(tabGroupId1));
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId1));
+                TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId1));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId1));
     }
 
     @Test
@@ -220,27 +296,29 @@ public class TabGroupVisualDataStoreUnitTest {
         int color1 = 1;
         int color2 = 2;
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId1, title1);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId1, color1);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId1, /* isCollapsed= */ true);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId1, title1);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId1, color1);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, tabGroupId1, /* isCollapsed= */ true);
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId2, title2);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId2, color2);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId2, /* isCollapsed= */ true);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId2, title2);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId2, color2);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(
+                mProfile, tabGroupId2, /* isCollapsed= */ true);
 
         // 2. Call deleteTabGroupDataExcluding with all tab group IDs.
         Set<String> tabGroupIdsToKeep = new HashSet<>();
         tabGroupIdsToKeep.add(tabGroupId1.toString());
         tabGroupIdsToKeep.add(tabGroupId2.toString());
-        TabGroupVisualDataStore.deleteTabGroupDataExcluding(tabGroupIdsToKeep);
+        TabGroupVisualDataStore.deleteTabGroupDataExcluding(mProfile, tabGroupIdsToKeep);
 
         // 3. Verify that no data is deleted.
-        assertEquals(title1, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId1));
-        assertEquals(color1, TabGroupVisualDataStore.getTabGroupColor(tabGroupId1));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId1));
-        assertEquals(title2, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId2));
-        assertEquals(color2, TabGroupVisualDataStore.getTabGroupColor(tabGroupId2));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId2));
+        assertEquals(title1, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId1));
+        assertEquals(color1, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId1));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId1));
+        assertEquals(title2, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId2));
+        assertEquals(color2, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId2));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId2));
     }
 
     @Test
@@ -253,13 +331,13 @@ public class TabGroupVisualDataStoreUnitTest {
         TabGroupCollectionData data = createData(tabGroupId, title, color, collapsed);
         TabGroupCollectionData[] groups = {data};
 
-        TabGroupVisualDataStore.cacheGroups(groups);
+        TabGroupVisualDataStore.cacheGroups(mProfile, groups);
 
-        assertEquals(title, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
-        assertEquals(color, TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId));
+        assertEquals(title, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId));
+        assertEquals(color, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId));
 
-        TabGroupVisualDataStore.removeCachedGroups(groups);
+        TabGroupVisualDataStore.removeCachedGroups(mProfile, groups);
     }
 
     @Test
@@ -272,14 +350,16 @@ public class TabGroupVisualDataStoreUnitTest {
         TabGroupCollectionData data = createData(tabGroupId, title, color, collapsed);
         TabGroupCollectionData[] groups = {data};
 
-        TabGroupVisualDataStore.cacheGroups(groups);
-        TabGroupVisualDataStore.removeCachedGroups(groups);
+        TabGroupVisualDataStore.cacheGroups(mProfile, groups);
+        TabGroupVisualDataStore.removeCachedGroups(mProfile, groups);
 
-        assertEquals(UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+        assertEquals(
+                UNSET_TAB_GROUP_TITLE,
+                TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId));
         assertEquals(
                 TabGroupColorUtils.INVALID_COLOR_ID,
-                TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId));
+                TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId));
     }
 
     @Test
@@ -293,23 +373,23 @@ public class TabGroupVisualDataStoreUnitTest {
         int storedColor = 20;
         boolean storedCollapsed = false;
 
-        TabGroupVisualDataStore.storeTabGroupTitle(tabGroupId, storedTitle);
-        TabGroupVisualDataStore.storeTabGroupColor(tabGroupId, storedColor);
-        TabGroupVisualDataStore.storeTabGroupCollapsed(tabGroupId, storedCollapsed);
+        TabGroupVisualDataStore.storeTabGroupTitle(mProfile, tabGroupId, storedTitle);
+        TabGroupVisualDataStore.storeTabGroupColor(mProfile, tabGroupId, storedColor);
+        TabGroupVisualDataStore.storeTabGroupCollapsed(mProfile, tabGroupId, storedCollapsed);
 
         TabGroupCollectionData cachedData =
                 createData(tabGroupId, cachedTitle, cachedColor, cachedCollapsed);
         TabGroupCollectionData[] cachedGroups = {cachedData};
-        TabGroupVisualDataStore.cacheGroups(cachedGroups);
+        TabGroupVisualDataStore.cacheGroups(mProfile, cachedGroups);
 
-        assertEquals(cachedTitle, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
-        assertEquals(cachedColor, TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
-        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId));
+        assertEquals(cachedTitle, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId));
+        assertEquals(cachedColor, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId));
+        assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId));
 
-        TabGroupVisualDataStore.removeCachedGroups(cachedGroups);
-        assertEquals(storedTitle, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
-        assertEquals(storedColor, TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
-        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId));
+        TabGroupVisualDataStore.removeCachedGroups(mProfile, cachedGroups);
+        assertEquals(storedTitle, TabGroupVisualDataStore.getTabGroupTitle(mProfile, tabGroupId));
+        assertEquals(storedColor, TabGroupVisualDataStore.getTabGroupColor(mProfile, tabGroupId));
+        assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(mProfile, tabGroupId));
     }
 
     private TabGroupCollectionData createData(

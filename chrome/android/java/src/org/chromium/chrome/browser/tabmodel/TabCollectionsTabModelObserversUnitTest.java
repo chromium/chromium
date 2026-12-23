@@ -116,6 +116,8 @@ public class TabCollectionsTabModelObserversUnitTest {
 
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mProfile.isIncognitoBranded()).thenReturn(false);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
 
         TabModelJniBridgeJni.setInstanceForTesting(mTabModelJniBridgeJni);
         when(mTabModelJniBridgeJni.init(

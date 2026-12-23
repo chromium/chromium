@@ -1553,7 +1553,8 @@ public class TabCollectionTabModelImplTest {
         assertNotNull(tabGroupId);
 
         // Verify that a suggested color is saved when a group is created.
-        int storedColor = TabGroupVisualDataStore.getTabGroupColor(tabGroupId);
+        int storedColor =
+                TabGroupVisualDataStore.getTabGroupColor(mCollectionModel.getProfile(), tabGroupId);
         assertNotEquals(TabGroupColorUtils.INVALID_COLOR_ID, storedColor);
 
         final String testTitle = "Test Title";
@@ -1791,9 +1792,18 @@ public class TabCollectionTabModelImplTest {
         try {
             mCollectionModel.setTabGroupVisualData(tabGroupId, newTitle, newColor, newCollapsed);
 
-            assertEquals(newTitle, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
-            assertEquals(newColor, TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
-            assertEquals(newCollapsed, TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId));
+            assertEquals(
+                    newTitle,
+                    TabGroupVisualDataStore.getTabGroupTitle(
+                            mCollectionModel.getProfile(), tabGroupId));
+            assertEquals(
+                    newColor,
+                    TabGroupVisualDataStore.getTabGroupColor(
+                            mCollectionModel.getProfile(), tabGroupId));
+            assertEquals(
+                    newCollapsed,
+                    TabGroupVisualDataStore.getTabGroupCollapsed(
+                            mCollectionModel.getProfile(), tabGroupId));
 
             assertEquals(newTitle, mCollectionModel.getTabGroupTitle(tabGroupId));
             assertEquals(newColor, mCollectionModel.getTabGroupColor(tabGroupId));
@@ -1887,19 +1897,26 @@ public class TabCollectionTabModelImplTest {
         when(mTabGroupCollectionData.getColor()).thenReturn(TabGroupColorId.GREY);
         when(mTabGroupCollectionData.isCollapsed()).thenReturn(false);
 
-        TabGroupVisualDataStore.cacheGroups(new TabGroupCollectionData[] {mTabGroupCollectionData});
+        TabGroupVisualDataStore.cacheGroups(
+                mCollectionModel.getProfile(),
+                new TabGroupCollectionData[] {mTabGroupCollectionData});
 
-        assertEquals(freshTitle, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+        assertEquals(
+                freshTitle,
+                TabGroupVisualDataStore.getTabGroupTitle(
+                        mCollectionModel.getProfile(), tabGroupId));
 
         mCollectionModel.setTabGroupTitle(tabGroupId, freshTitle);
 
         TabGroupVisualDataStore.removeCachedGroups(
+                mCollectionModel.getProfile(),
                 new TabGroupCollectionData[] {mTabGroupCollectionData});
 
         assertEquals(
                 "SharedPreferences should be updated to match the cache/input",
                 freshTitle,
-                TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+                TabGroupVisualDataStore.getTabGroupTitle(
+                        mCollectionModel.getProfile(), tabGroupId));
     }
 
     @Test
@@ -1918,7 +1935,8 @@ public class TabCollectionTabModelImplTest {
         assertEquals(
                 "Store title should be set",
                 title,
-                TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+                TabGroupVisualDataStore.getTabGroupTitle(
+                        mCollectionModel.getProfile(), tabGroupId));
 
         mCollectionModel.setTabGroupTitle(tabGroupId, UNSET_TAB_GROUP_TITLE);
 
@@ -1930,7 +1948,8 @@ public class TabCollectionTabModelImplTest {
         assertEquals(
                 "Store title should be deleted (unset)",
                 UNSET_TAB_GROUP_TITLE,
-                TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+                TabGroupVisualDataStore.getTabGroupTitle(
+                        mCollectionModel.getProfile(), tabGroupId));
     }
 
     @Test
@@ -1979,7 +1998,9 @@ public class TabCollectionTabModelImplTest {
         when(mTabGroupCollectionData.getColor()).thenReturn(TabGroupColorId.GREY);
         when(mTabGroupCollectionData.isCollapsed()).thenReturn(false);
 
-        TabGroupVisualDataStore.cacheGroups(new TabGroupCollectionData[] {mTabGroupCollectionData});
+        TabGroupVisualDataStore.cacheGroups(
+                mCollectionModel.getProfile(),
+                new TabGroupCollectionData[] {mTabGroupCollectionData});
 
         try {
             mCollectionModel.setTabGroupTitle(tabGroupId, titleB);
@@ -1998,6 +2019,7 @@ public class TabCollectionTabModelImplTest {
 
         } finally {
             TabGroupVisualDataStore.removeCachedGroups(
+                    mCollectionModel.getProfile(),
                     new TabGroupCollectionData[] {mTabGroupCollectionData});
         }
     }
@@ -2035,7 +2057,8 @@ public class TabCollectionTabModelImplTest {
 
             assertEquals(
                     TabGroupColorUtils.INVALID_COLOR_ID,
-                    TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
+                    TabGroupVisualDataStore.getTabGroupColor(
+                            mCollectionModel.getProfile(), tabGroupId));
 
             assertEquals(TabGroupColorId.GREY, mCollectionModel.getTabGroupColor(tabGroupId));
 
@@ -2079,7 +2102,9 @@ public class TabCollectionTabModelImplTest {
             mCollectionModel.setTabGroupVisualData(tabGroupId, newTitle, newColor, newCollapsed);
 
             assertEquals(
-                    UNSET_TAB_GROUP_TITLE, TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+                    UNSET_TAB_GROUP_TITLE,
+                    TabGroupVisualDataStore.getTabGroupTitle(
+                            mCollectionModel.getProfile(), tabGroupId));
 
             assertEquals(UNSET_TAB_GROUP_TITLE, mCollectionModel.getTabGroupTitle(tabGroupId));
 
@@ -2107,27 +2132,35 @@ public class TabCollectionTabModelImplTest {
         when(mTabGroupCollectionData.getColor()).thenReturn(color);
         when(mTabGroupCollectionData.isCollapsed()).thenReturn(collapsed);
 
-        TabGroupVisualDataStore.cacheGroups(new TabGroupCollectionData[] {mTabGroupCollectionData});
+        TabGroupVisualDataStore.cacheGroups(
+                mCollectionModel.getProfile(),
+                new TabGroupCollectionData[] {mTabGroupCollectionData});
 
         try {
             mCollectionModel.setTabGroupVisualData(tabGroupId, title, color, collapsed);
 
-            assertFalse(TabGroupVisualDataStore.isTabGroupCachedForRestore(tabGroupId));
+            assertFalse(
+                    TabGroupVisualDataStore.isTabGroupCachedForRestore(
+                            mCollectionModel.getProfile(), tabGroupId));
 
             assertEquals(
                     "SharedPreferences should be updated to match the cache/input",
                     title,
-                    TabGroupVisualDataStore.getTabGroupTitle(tabGroupId));
+                    TabGroupVisualDataStore.getTabGroupTitle(
+                            mCollectionModel.getProfile(), tabGroupId));
             assertEquals(
                     "SharedPreferences should be updated to match the cache/input",
                     color,
-                    TabGroupVisualDataStore.getTabGroupColor(tabGroupId));
+                    TabGroupVisualDataStore.getTabGroupColor(
+                            mCollectionModel.getProfile(), tabGroupId));
             assertEquals(
                     "SharedPreferences should be updated to match the cache/input",
                     collapsed,
-                    TabGroupVisualDataStore.getTabGroupCollapsed(tabGroupId));
+                    TabGroupVisualDataStore.getTabGroupCollapsed(
+                            mCollectionModel.getProfile(), tabGroupId));
         } finally {
             TabGroupVisualDataStore.removeCachedGroups(
+                    mCollectionModel.getProfile(),
                     new TabGroupCollectionData[] {mTabGroupCollectionData});
         }
     }
@@ -2163,11 +2196,17 @@ public class TabCollectionTabModelImplTest {
                     mCollectionModel.setTabGroupCollapsed(
                             groupId, /* isCollapsed= */ true, /* animate= */ false);
 
-                    assertEquals(title, TabGroupVisualDataStore.getTabGroupTitle(groupId));
+                    assertEquals(
+                            title,
+                            TabGroupVisualDataStore.getTabGroupTitle(
+                                    mCollectionModel.getProfile(), groupId));
                     assertEquals(
                             TabGroupColorId.BLUE,
-                            TabGroupVisualDataStore.getTabGroupColor(groupId));
-                    assertTrue(TabGroupVisualDataStore.getTabGroupCollapsed(groupId));
+                            TabGroupVisualDataStore.getTabGroupColor(
+                                    mCollectionModel.getProfile(), groupId));
+                    assertTrue(
+                            TabGroupVisualDataStore.getTabGroupCollapsed(
+                                    mCollectionModel.getProfile(), groupId));
 
                     mCollectionModel.closeTabs(
                             TabClosureParams.closeTabs(List.of(tab0, tab1))
@@ -2177,11 +2216,15 @@ public class TabCollectionTabModelImplTest {
                     assertFalse(mCollectionModel.containsTabGroup(groupId));
                     assertEquals(
                             UNSET_TAB_GROUP_TITLE,
-                            TabGroupVisualDataStore.getTabGroupTitle(groupId));
+                            TabGroupVisualDataStore.getTabGroupTitle(
+                                    mCollectionModel.getProfile(), groupId));
                     assertEquals(
                             TabGroupColorUtils.INVALID_COLOR_ID,
-                            TabGroupVisualDataStore.getTabGroupColor(groupId));
-                    assertFalse(TabGroupVisualDataStore.getTabGroupCollapsed(groupId));
+                            TabGroupVisualDataStore.getTabGroupColor(
+                                    mCollectionModel.getProfile(), groupId));
+                    assertFalse(
+                            TabGroupVisualDataStore.getTabGroupCollapsed(
+                                    mCollectionModel.getProfile(), groupId));
                 });
 
         didRemoveTabGroupHelper.waitForOnly();

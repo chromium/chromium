@@ -133,6 +133,7 @@ public class ShadowTabStoreValidatorUnitTest {
     @Test
     public void testRecordDiffMetrics_RecordsMetrics_WhenShadowStoreCaughtUp() {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         when(mPersistentStoreMigrationManager.isShadowStoreCaughtUp()).thenReturn(true);
         when(mShadowStore.hasLoadWarnings()).thenReturn(false);
 

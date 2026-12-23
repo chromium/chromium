@@ -95,6 +95,7 @@ android_library("java") {
   srcjar_deps = [ ":jni_headers" ]
   deps = [
     "//base:base_java",
+    "//base:base_shared_preferences_java",
     "//base:tristate_java",
     "//build/android:build_java",
     "//chrome/browser/flags:java",
@@ -187,6 +188,7 @@ robolectric_library("junit") {
     "//chrome/browser/commerce/price_tracking/android:java",
     "//chrome/browser/flags:java",
     "//chrome/browser/profiles/android:java",
+    "//chrome/browser/profiles/android:test_support_java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tab_group_sync:factory_java",
     "//chrome/browser/tab_group_sync:features_java",

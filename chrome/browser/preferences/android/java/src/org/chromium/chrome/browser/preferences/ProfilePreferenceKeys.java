@@ -41,6 +41,10 @@ public final class ProfilePreferenceKeys {
      */
     public static final String BOTTOM_BAR_ENABLED = "Chrome.BottomBar.Enabled";
 
+    /** KeyPrefix for tab store metrics stored in SharedPreferences. */
+    public static final KeyPrefix TAB_STORE_METRICS =
+            new KeyPrefix("Chrome.TabModel.TabStoreMetrics.*");
+
     public static final @Nullable PreferenceKeyRegistry REGISTRY =
             BuildConfig.ENABLE_ASSERTS
                     ? new PreferenceKeyRegistry(
@@ -62,6 +66,7 @@ public final class ProfilePreferenceKeys {
         return List.of(
                 BOTTOM_BAR_DEFAULT_PIN_STATE,
                 BOTTOM_BAR_ENABLED,
+                TAB_STORE_METRICS.pattern(),
                 VERTICAL_TABS_ENABLED);
     }
 

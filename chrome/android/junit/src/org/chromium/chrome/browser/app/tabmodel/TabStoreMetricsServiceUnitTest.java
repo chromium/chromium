@@ -57,6 +57,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     private WindowMetricsTracker getDefaultTracker() {
         when(mProfile1.getOriginalProfile()).thenReturn(mOriginalProfile1);
+        when(mOriginalProfile1.getBaseName()).thenReturn("Default");
         return TabStoreMetricsService.getForBucket(
                 new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
     }
@@ -312,7 +313,8 @@ public class TabStoreMetricsServiceUnitTest {
     @Test
     public void testClearTabStoreCounts() {
         when(mProfile1.getOriginalProfile()).thenReturn(mOriginalProfile1);
-        when(mProfile2.getOriginalProfile()).thenReturn(mOriginalProfile2);
+        when(mProfile2.getOriginalProfile()).thenReturn(mOriginalProfile1);
+        when(mOriginalProfile1.getBaseName()).thenReturn("Default");
         when(mProfile1.isOffTheRecord()).thenReturn(false);
         when(mProfile2.isOffTheRecord()).thenReturn(true);
 
@@ -365,7 +367,7 @@ public class TabStoreMetricsServiceUnitTest {
 
         // 3. Clear all tab store counts across all profiles and windows.
         trackerReg1.recordTabCount(10);
-        TabStoreMetricsService.clearAllTabStoreCounts();
+        TabStoreMetricsService.clearAllTabStoreCounts(mProfile1);
         assertEquals(WindowMetricsTracker.NO_COUNT_PREF, trackerReg1.getTabCount());
         assertEquals(WindowMetricsTracker.NO_COUNT_PREF, trackerInc0.getTabCount());
     }

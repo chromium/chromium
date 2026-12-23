@@ -139,6 +139,8 @@ public class TabWindowManagerImplUnitTest {
     @Before
     public void setUp() {
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         mProfileProviderSupplier = new OneshotSupplierImpl<>();
         mProfileProviderSupplier.set(mProfileProvider);
 
@@ -2532,7 +2534,7 @@ public class TabWindowManagerImplUnitTest {
 
         assertEquals(1, profileABroadcasts.get());
         verify(modelB).broadcastSessionRestoreComplete();
-        verify(modelA, times(1)).getAllTabGroupIds();
+        verify(modelA, times(2)).getAllTabGroupIds();
         verify(mTabGroupSyncService, never())
                 .removeLocalTabGroupMapping(eq(backgroundGroup.localId), anyInt());
         verify(mTabGroupSyncService, times(2))
