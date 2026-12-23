@@ -11,24 +11,25 @@
 namespace blink {
 
 void CrossGapRange::Increment(wtf_size_t cross_gap_index) {
-  if (!start_index_.has_value()) {
+  CHECK_NE(cross_gap_index, kNotFound);
+  if (start_index_ == kNotFound) {
     start_index_ = cross_gap_index;
 
     // Both start at the same index, but subsequent calls will increment the
     // end index.
     end_index_ = cross_gap_index;
   } else {
-    CHECK(end_index_.has_value());
-    CHECK_GT(cross_gap_index, *end_index_);
-    CHECK_GT(cross_gap_index, *start_index_);
+    CHECK_NE(end_index_, kNotFound);
+    CHECK_GT(cross_gap_index, end_index_);
+    CHECK_GT(cross_gap_index, start_index_);
     end_index_ = cross_gap_index;
   }
 }
 
 String CrossGapRange::ToString() const {
   return StrCat(
-      {"(", (start_index_.has_value() ? String::Number(*start_index_) : "null"),
-       " --> ", (end_index_.has_value() ? String::Number(*end_index_) : "null"),
+      {"(", (start_index_ != kNotFound ? String::Number(start_index_) : "null"),
+       " --> ", (end_index_ != kNotFound ? String::Number(end_index_) : "null"),
        ")"});
 }
 

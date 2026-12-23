@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/layout/geometry/logical_offset.h"
 #include "third_party/blink/renderer/core/style/grid_enums.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -20,22 +21,25 @@ namespace blink {
 class CORE_EXPORT CrossGapRange {
  public:
   CrossGapRange(wtf_size_t start, wtf_size_t end)
-      : start_index_(start), end_index_(end) {}
+      : start_index_(start), end_index_(end) {
+    CHECK_NE(start_index_, kNotFound);
+    CHECK_NE(end_index_, kNotFound);
+  }
 
   CrossGapRange() = default;
 
   bool IsValid() const {
-    return start_index_.has_value() && end_index_.has_value();
+    return start_index_ != kNotFound && end_index_ != kNotFound;
   }
 
   wtf_size_t Start() const {
-    CHECK(start_index_.has_value());
-    return *start_index_;
+    CHECK_NE(start_index_, kNotFound);
+    return start_index_;
   }
 
   wtf_size_t End() const {
-    CHECK(end_index_.has_value());
-    return *end_index_;
+    CHECK_NE(end_index_, kNotFound);
+    return end_index_;
   }
 
   // Increments the range. `cross_gap_index` is the index of the cross gap being
@@ -49,8 +53,8 @@ class CORE_EXPORT CrossGapRange {
   }
 
  private:
-  std::optional<wtf_size_t> start_index_;
-  std::optional<wtf_size_t> end_index_;
+  wtf_size_t start_index_ = kNotFound;
+  wtf_size_t end_index_ = kNotFound;
 };
 
 // Represents any gap that intersects a `MainGap`. For example, in a row-based
