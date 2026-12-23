@@ -15,6 +15,7 @@
 #include "base/metrics/user_metrics_action.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/history_ui_favicon_request_handler_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
@@ -31,12 +32,14 @@
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_action_item.h"
+#include "chrome/browser/user_education/user_education_service.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/favicon/core/history_ui_favicon_request_handler.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/sessions/core/live_tab_context.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/sync/base/features.h"
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
@@ -151,6 +154,11 @@ void RecentTabsDynamicMenu::ExecuteRecentTab(
         base::UserMetricsAction("WrenchMenu_OpenRecentTabFromLocal"));
     ExecuteRestoreEntry(recent_item.session_id(), disposition);
   } else {
+    // With the flag on, History omits remote tabs, so this only runs from
+    // Other device tabs.
+    UserEducationService::MaybeNotifyNewBadgeFeatureUsed(
+        browser_window_interface_->GetProfile(),
+        syncer::kCrossDeviceTabsInAppMenu);
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(
             browser_window_interface_->GetProfile());

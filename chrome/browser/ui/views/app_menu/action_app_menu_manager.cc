@@ -105,6 +105,7 @@
 #include "components/send_tab_to_self/features.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/skills/features.h"
+#include "components/sync/base/features.h"
 #include "components/user_education/common/tutorial/tutorial_description.h"
 #include "components/user_education/common/tutorial/tutorial_registry.h"
 #include "components/user_education/common/tutorial/tutorial_service.h"
@@ -840,7 +841,8 @@ void ActionAppMenuManager::AddYourChromeActions(actions::ActionItem* root) {
                     &RecentTabsDynamicMenu::BuildOtherDeviceTabsActions,
                     recent_tabs_menu_->GetWeakPtr()),
                 /*build_submenu=*/std::nullopt,
-                {.element_id = AppMenuModel::kOtherDeviceTabsMenuItem,
+                {.new_badge_feature = &syncer::kCrossDeviceTabsInAppMenu,
+                 .element_id = AppMenuModel::kOtherDeviceTabsMenuItem,
                  .is_submenu = true});
           }
         }

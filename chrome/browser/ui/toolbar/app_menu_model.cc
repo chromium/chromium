@@ -143,6 +143,7 @@
 #include "components/skills/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subscription_eligibility/ai_subscription_tier_names.h"
+#include "components/sync/base/features.h"
 #include "components/sync/service/sync_service.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "components/vector_icons/vector_icons.h"
@@ -2319,9 +2320,14 @@ void AppMenuModel::Build() {
           sub_menus_.back().get(),
           features::IsRoundedIconsEnabled() ? vector_icons::kDevicesIcon
                                             : vector_icons::kDevicesOldIcon);
-      SetElementIdentifierAt(
-          GetIndexOfCommandId(kOtherDeviceTabsMenuPlaceholder).value(),
-          kOtherDeviceTabsMenuItem);
+      const size_t index =
+          GetIndexOfCommandId(kOtherDeviceTabsMenuPlaceholder).value();
+      SetElementIdentifierAt(index, kOtherDeviceTabsMenuItem);
+      if (auto* const user_education =
+              BrowserUserEducationInterface::From(browser())) {
+        SetIsNewFeatureAt(index, user_education->MaybeShowNewBadgeFor(
+                                     syncer::kCrossDeviceTabsInAppMenu));
+      }
     }
   }
   AddItemWithStringIdAndVectorIcon(

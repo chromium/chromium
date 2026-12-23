@@ -40,6 +40,8 @@
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/browser/user_education/user_education_service.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -88,6 +90,8 @@
 #include "components/sync_sessions/session_store.h"
 #include "components/sync_sessions/session_sync_prefs.h"
 #include "components/sync_sessions/session_sync_service.h"
+#include "components/user_education/common/user_education_data.h"
+#include "components/user_education/common/user_education_storage_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -97,6 +101,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/menu_model.h"
 #include "ui/base/models/menu_model_delegate.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/favicon_size.h"
@@ -315,6 +320,17 @@ class OtherDeviceTabsSubMenuModelTest : public InProcessBrowserTest {
     SetTabSyncSelected(true);
     SetHistorySyncSelected(true);
     StartSessionSync();
+  }
+
+  // Returns the New badge storage, with the profile moved past the new-profile
+  // grace period that suppresses New badges.
+  user_education::UserEducationStorageService& GetNewBadgeStorage() {
+    auto& storage = UserEducationServiceFactory::GetForBrowserContext(
+                        browser()->GetProfile())
+                        ->user_education_storage_service();
+    storage.set_profile_creation_time_for_testing(base::Time::Now() -
+                                                  base::Days(30));
+    return storage;
   }
 
   // Registers one more session (device) per entry of `num_tabs_per_device`,
@@ -2518,6 +2534,39 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityFlagOffTest,
   EXPECT_FALSE(
       model->GetIndexOfCommandId(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)
           .has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
+                       NewBadgeShownWhenRowVisibleAndUsedOnOpenTab) {
+  auto& storage = GetNewBadgeStorage();
+
+  // Hidden row (signed out): no impression is recorded.
+  ASSERT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(
+      0,
+      storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).show_count);
+
+  // Visible row: the badge is shown. Building the submenu does not mark the
+  // feature used; opening a tab does.
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  std::unique_ptr<AppMenuModel> app_menu_model = CreateAppMenuModel(browser());
+  const std::optional<size_t> index = app_menu_model->GetIndexOfCommandId(
+      AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(index.has_value());
+  EXPECT_EQ(ui::NewBadgeType::kNew,
+            app_menu_model->GetNewBadgeTypeAt(index.value()));
+  ui::MenuModel* submenu = app_menu_model->GetSubmenuModelAt(index.value());
+  ASSERT_NE(nullptr, submenu);
+  EXPECT_EQ(
+      0,
+      storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).used_count);
+
+  ASSERT_EQ(TabTitle(0, 0), submenu->GetLabelAt(1));
+  submenu->ActivatedAt(1);
+  EXPECT_EQ(
+      1,
+      storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).used_count);
 }
 
 }  // namespace

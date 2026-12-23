@@ -51,6 +51,8 @@
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/browser_app_menu_button.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
+#include "chrome/browser/user_education/user_education_service.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -91,6 +93,8 @@
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_store.h"
 #include "components/sync_sessions/session_sync_service.h"
+#include "components/user_education/common/user_education_data.h"
+#include "components/user_education/common/user_education_storage_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -105,6 +109,7 @@
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/interaction/polling_state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/menu_model.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/events/event.h"
@@ -1024,8 +1029,38 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
             expected_query));
   }
 
+  // Verifies the "New" badge on the Other device tabs row, then opens a remote
+  // tab to mark the badge feature used.
+  auto ShowNewBadgeAndOpenTab() {
+    DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kRestoredTabId);
+    return Steps(
+        // Skips the new-profile grace period that hides badges.
+        Do([this]() {
+          new_badge_storage().set_profile_creation_time_for_testing(
+              base::Time::Now() - base::Days(30));
+        }),
+        MoveMouseTo(kToolbarAppMenuButtonElementId),
+        PressButton(kToolbarAppMenuButtonElementId),
+        WaitForShow(AppMenuModel::kOtherDeviceTabsMenuItem),
+        CheckViewProperty(AppMenuModel::kOtherDeviceTabsMenuItem,
+                          &views::MenuItemView::new_badge_type,
+                          std::make_optional(ui::NewBadgeType::kNew)),
+        SelectMenuItem(AppMenuModel::kOtherDeviceTabsMenuItem, kMouse),
+        NameMenuItemWithTitle(kFirstTab, u"Tab 0"),
+        InstrumentNextTab(kRestoredTabId), SelectMenuItem(kFirstTab),
+        WaitForShow(kRestoredTabId),
+        CheckResult(
+            [this]() {
+              return new_badge_storage()
+                  .ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu)
+                  .used_count;
+            },
+            1));
+  }
+
  protected:
   static constexpr int kNumLaptopTabs = 12;
+  static constexpr char kFirstTab[] = "first_tab";
   static constexpr char kEmptyStateRow[] = "empty_state_row";
   static constexpr char kFlyoutRow[] = "flyout_row";
   static constexpr char kFlyoutTab[] = "flyout_tab";
@@ -1126,6 +1161,12 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   }
 
   syncer::DataTypeProcessor* sync_processor() { return sync_processor_.get(); }
+
+  user_education::UserEducationStorageService& new_badge_storage() {
+    return UserEducationServiceFactory::GetForBrowserContext(
+               browser()->GetProfile())
+        ->user_education_storage_service();
+  }
 
   syncer::FakeDeviceInfoTracker* device_info_tracker() {
     return static_cast<syncer::FakeDeviceInfoSyncService*>(
@@ -1274,6 +1315,7 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
                        HidesMenuItemWhenSignedOut) {
   RunTestSequence(ShowAppMenuSignedOutAndScreenshot());
 }
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
                        ShowSubmenuLocalHistorySyncOff) {
@@ -1296,10 +1338,24 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
   RunTestSequence(ShowSubmenuRemoteHistorySyncOffAndScreenshot());
 }
 
-// Separate fixture name so this non-pixel test is not matched by
+// Separate fixture names so these non-pixel tests are not matched by
 // `AppMenuOtherDeviceTabs*.*` in pixel_tests.filter.
+using ClassicAppMenuOtherDeviceTabsInteractiveTest =
+    AppMenuOtherDeviceTabsInteractiveTest;
 using ActionAppMenuOtherDeviceTabsInteractiveTest =
     AppMenuOtherDeviceTabsGlowUpInteractiveTest;
+
+IN_PROC_BROWSER_TEST_F(ClassicAppMenuOtherDeviceTabsInteractiveTest,
+                       NewBadgeShownAndUsedOnOpenTab) {
+  SyncDevices(1);
+  RunTestSequence(ShowNewBadgeAndOpenTab());
+}
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
+                       NewBadgeShownAndUsedOnOpenTab) {
+  SyncDevices(1);
+  RunTestSequence(ShowNewBadgeAndOpenTab());
+}
 
 IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
                        OtherDeviceTabsSubmenuUpdatesWhenDevicesChange) {

@@ -1294,6 +1294,9 @@ TEST_F(ActionAppMenuManagerTest, OtherDeviceTabsSubmenuPlacement) {
   EXPECT_TRUE(other_device_tabs_action->GetActionItem()->GetVisible());
   EXPECT_EQ(other_device_tabs_action->GetProperty(views::kElementIdentifierKey),
             AppMenuModel::kOtherDeviceTabsMenuItem);
+  EXPECT_EQ(other_device_tabs_action->GetProperty(
+                AppMenuActionItem::kNewBadgeFeatureKey),
+            &syncer::kCrossDeviceTabsInAppMenu);
   EXPECT_TRUE(
       other_device_tabs_action->GetProperty(AppMenuActionItem::kIsSubmenuKey));
   EXPECT_TRUE(other_device_tabs_action->HasPopulateChildActionsCallback());

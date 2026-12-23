@@ -3384,6 +3384,12 @@ void MaybeRegisterChromeNewBadges(user_education::NewBadgeRegistry& registry) {
                                "Shown on the Focus on tab(s) item in the "
                                "tab context menu.")));
 
+  registry.RegisterFeature(user_education::NewBadgeSpecification(
+      syncer::kCrossDeviceTabsInAppMenu,
+      user_education::Metadata(
+          162, "ankushkush@google.com",
+          "Shown on the Other device tabs item in the app menu.")));
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   registry.RegisterFeature(user_education::NewBadgeSpecification(
       switches::kCrossDeviceSigninFromDesktop,

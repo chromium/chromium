@@ -35,6 +35,8 @@ chromium-metrics-reviews@google.com.
       summary="Shown on Ask Google about this page in context and app menus."/>
   <variant name="CrossDeviceSigninFromDesktop"
       summary="Shown on the sign-in with your phone profile menu item."/>
+  <variant name="CrossDeviceTabsInAppMenu"
+      summary="Shown on the Other device tabs item in the app menu."/>
   <variant name="Dictation"
       summary="Dictation entry point in the context menu."/>
   <variant name="Glic" summary="Glic toggle on settings page."/>

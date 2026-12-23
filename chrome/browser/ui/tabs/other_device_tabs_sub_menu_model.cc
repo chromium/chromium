@@ -22,7 +22,9 @@
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/sync/base/features.h"
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_sessions/session_sync_service.h"
@@ -173,6 +175,8 @@ void OtherDeviceTabsSubMenuModel::OpenTab(const std::string& session_tag,
                                           SessionID tab_id,
                                           int event_flags) {
   log_menu_metrics_callback_.Run(IDC_OPEN_OTHER_DEVICE_TAB);
+  UserEducationService::MaybeNotifyNewBadgeFeatureUsed(
+      browser_->GetProfile(), syncer::kCrossDeviceTabsInAppMenu);
 
   // Restore the selected foreign tab using the window disposition derived
   // from event flags (e.g. foreground vs. background tab on middle-click).

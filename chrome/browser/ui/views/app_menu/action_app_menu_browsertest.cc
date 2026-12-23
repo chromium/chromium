@@ -46,6 +46,8 @@
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/browser_app_menu_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/user_education/user_education_service.h"
+#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
@@ -75,6 +77,8 @@
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_prefs.h"
 #include "components/sync_sessions/session_sync_service.h"
+#include "components/user_education/common/user_education_data.h"
+#include "components/user_education/common/user_education_storage_service.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -88,6 +92,7 @@
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/menu_model.h"
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
@@ -720,6 +725,17 @@ class ActionAppMenuWithOtherDeviceTabsBrowserTest
         base::NumberToString(helper.GetSessionID(session_index).id());
     sync_sessions::SessionSyncPrefs(browser()->GetProfile()->GetPrefs())
         .SetSessionVisibility(session_tag, visibility);
+  }
+
+  // Returns the New badge storage, with the profile moved past the new-profile
+  // grace period that suppresses New badges.
+  user_education::UserEducationStorageService& GetNewBadgeStorage() {
+    auto& storage = UserEducationServiceFactory::GetForBrowserContext(
+                        browser()->GetProfile())
+                        ->user_education_storage_service();
+    storage.set_profile_creation_time_for_testing(base::Time::Now() -
+                                                  base::Days(30));
+    return storage;
   }
 
  private:
@@ -1377,6 +1393,55 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
   }));
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsNewBadgeShownAndUsedOnOpenTab) {
+  auto& storage = GetNewBadgeStorage();
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+
+  // Hidden row (signed out): no impression is recorded.
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+  menu_control->CloseMenu();
+  EXPECT_EQ(
+      0,
+      storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).show_count);
+
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, base::Time::Now() - base::Minutes(5),
+                        u"Remote Tab");
+  helper.ExportToSessionSync(sync_processor.get());
+
+  // Visible row: the badge is shown. Opening the submenu does not mark the
+  // feature used; opening a tab does.
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  EXPECT_EQ(ui::NewBadgeType::kNew, other_device_tabs_item->new_badge_type());
+
+  action_menu->WillShowMenu(other_device_tabs_item);
+  EXPECT_EQ(
+      0,
+      storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).used_count);
+
+  views::MenuItemView* tab_item =
+      FindMenuItemByTitle(other_device_tabs_item, u"Remote Tab");
+  ASSERT_TRUE(tab_item);
+  action_menu->ExecuteCommand(tab_item->GetCommand(), ui::EF_LEFT_MOUSE_BUTTON);
+  menu_control->CloseMenu();
+
+  EXPECT_EQ(
+      1,
+      storage.ReadNewBadgeData(syncer::kCrossDeviceTabsInAppMenu).used_count);
+}
 
 IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
                        OtherDeviceTabsSubmenuFlagOff) {
