@@ -124,6 +124,10 @@ ExtensionCommandsGlobalRegistry::ExtensionCommandsGlobalRegistry(
 }
 
 ExtensionCommandsGlobalRegistry::~ExtensionCommandsGlobalRegistry() {
+  if (!global_accelerator_listener_used_) {
+    return;
+  }
+
   ui::GlobalAcceleratorListener* global_shortcut_listener =
       GetGlobalAcceleratorListener();
   if (!global_shortcut_listener) {
@@ -192,6 +196,7 @@ bool ExtensionCommandsGlobalRegistry::PopulateCommands(
   if (!instance) {
     return false;
   }
+  global_accelerator_listener_used_ = true;
 
   extensions::CommandService* command_service =
       extensions::CommandService::Get(browser_context_);

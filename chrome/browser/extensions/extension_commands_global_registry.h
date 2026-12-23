@@ -130,6 +130,12 @@ class ExtensionCommandsGlobalRegistry
   // Whether a StateStore has been passed to the global accelerator listener.
   bool state_store_set_ = false;
 
+  // Whether PopulateCommands() got a global accelerator listener. Commands
+  // are only registered with the listener after that, so the destructor has
+  // nothing to clean up otherwise. Getting the listener may create it, which
+  // can start asynchronous work (e.g. D-Bus calls on Linux).
+  bool global_accelerator_listener_used_ = false;
+
 #if BUILDFLAG(IS_LINUX)
   // Media keys that the global accelerator listener could not register and
   // that are received from the system media controls (MPRIS) instead.
