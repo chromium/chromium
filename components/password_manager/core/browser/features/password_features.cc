@@ -85,9 +85,6 @@ BASE_RUNTIME_MUTABLE_FEATURE(kPasskeyUnlockPromo,
                              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
-BASE_FEATURE(kFallbackNoPreviewForCrossDomainCredentials,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kFetchChangePasswordUrlForPasswordChange,
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
              // Desktop only since password change is not available on mobile.

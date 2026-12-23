@@ -258,12 +258,8 @@ void PasswordManualFallbackFlow::DidSelectSuggestion(
   }
   switch (suggestion.type) {
     case autofill::SuggestionType::kPasswordEntry: {
-      const auto entry_payload =
-          suggestion.GetPayload<Suggestion::PasswordSuggestionDetails>();
-      if (base::FeatureList::IsEnabled(
-              password_manager::features::
-                  kFallbackNoPreviewForCrossDomainCredentials) &&
-          entry_payload.is_cross_domain) {
+      if (suggestion.GetPayload<Suggestion::PasswordSuggestionDetails>()
+              .is_cross_domain) {
         // Do not preview cross-domain credentials to avoid leaking sensitive
         // data without a consent.
         return;
@@ -281,10 +277,7 @@ void PasswordManualFallbackFlow::DidSelectSuggestion(
       break;
     }
     case autofill::SuggestionType::kPasswordFieldByFieldFilling: {
-      if (base::FeatureList::IsEnabled(
-              password_manager::features::
-                  kFallbackNoPreviewForCrossDomainCredentials) &&
-          suggestion.GetPayload<Suggestion::PasswordSuggestionDetails>()
+      if (suggestion.GetPayload<Suggestion::PasswordSuggestionDetails>()
               .is_cross_domain) {
         // Do not preview cross-domain credentials to avoid leaking sensitive
         // data without a consent.
