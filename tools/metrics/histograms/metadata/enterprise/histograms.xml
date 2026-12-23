@@ -1626,7 +1626,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.CwsPromotionBannerEvent"
-    enum="CwsPromotionBannerEvent" expires_after="2027-01-29">
+    enum="CwsPromotionBannerEvent" expires_after="2027-12-21">
   <owner>przybytniowska@google.com</owner>
   <owner>austinzzr@chromium.org</owner>
   <summary>
