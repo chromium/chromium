@@ -447,6 +447,12 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
 // history menu tears down intermediate coordinators so folders can still be
 // opened from the root.
 - (void)testBackButtonLongPressJumpToRootAllowsBrowsingAgain {
+  // TODO(crbug.com/599976952): Failing on iOS 18.5 because the back button
+  // does not expose accessibility identifier "BackButton" on iOS < 26.
+  if (!base::ios::IsRunningOnIOS26OrLater()) {
+    EARL_GREY_TEST_DISABLED(@"Disabled on iOS < 26; see crbug.com/599976952.");
+  }
+
   [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
   [DriveFilePickerAppInterface startChoosingSingleFileInCurrentWebState];
   [DriveFilePickerAppInterface showDriveFilePicker];
