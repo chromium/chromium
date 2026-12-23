@@ -12,7 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
-#include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 #include "chrome/test/base/chrome_render_view_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -53,7 +53,7 @@ TEST_F(ReadabilityDistillerTest, Distill_Success_RunsDistillationAndCompletes) {
           [&](const DistillationResult& result) { captured_result = result; }));
 
   EXPECT_EQ(distiller.GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_FALSE(distiller.IsDistillationInProgress());
 
   distiller.Distill(RedistillRequest());

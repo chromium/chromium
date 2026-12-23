@@ -12,7 +12,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
-#include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -64,7 +64,7 @@ class ReadAnythingDistiller {
   virtual bool IsDistillationInProgress() const = 0;
 
   // Returns the distillation method handled by this distiller instance.
-  virtual ReadAnythingAppModel::DistillationMethod GetDistillationMethod()
+  virtual read_anything::mojom::DistillationMethod GetDistillationMethod()
       const = 0;
 };
 

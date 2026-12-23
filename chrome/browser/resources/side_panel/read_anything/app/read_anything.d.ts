@@ -166,17 +166,8 @@ declare namespace chrome {
     let axTreeAnchors: Record<string, AxTreeAnchorMetadata[]>;
 
     // The active distillation method currently showing in page content.
-    // Possible values are distillationTypeScreen2x or
-    // distillationTypeReadability.
+    // This is a DistillationMethod enum value.
     let activeDistillationMethod: number;
-
-    // The constant value representing the Screen2x (AXTree) distillation
-    // method.
-    let distillationTypeScreen2x: number;
-
-    // The constant value representing the Readability (HTML string)
-    // distillation method.
-    let distillationTypeReadability: number;
 
     // The current ReadAnythingWebUiOwner enum value (0 if unset).
     let webUiOwner: number;

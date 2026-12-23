@@ -21,6 +21,7 @@
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_text_aligner.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -59,14 +60,6 @@ class ReadAnythingAppModel {
     kMaxValue = kShownWithSelectionAfter,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingEmptyState)
-
-  // Enum for keeping track of the current distillation method being used by the
-  // ReadAnythingAppController.
-  enum class DistillationMethod {
-    kScreen2x = 0,
-    kReadability = 1,
-    kMaxValue = kReadability,
-  };
 
   // Enum for tracking the side panel's distillation mode. This determines
   // whether the view is derived from the main content article or from
@@ -334,24 +327,28 @@ class ReadAnythingAppModel {
   // Returns the distillation method that produced the content currently
   // visible in the UI. This is used by the WebUI to correctly interpret
   // and render the current model data.
-  DistillationMethod current_content_distillation_method() const {
+  read_anything::mojom::DistillationMethod current_content_distillation_method()
+      const {
     return current_content_distillation_method_;
   }
-  void set_current_content_distillation_method(DistillationMethod method) {
+  void set_current_content_distillation_method(
+      read_anything::mojom::DistillationMethod method) {
     current_content_distillation_method_ = method;
   }
 
   // Returns the distillation method that will be used for the next content
   // update. Note: For Readability, distillation occurs in the browser process,
   // so this represents the source of the next content update we will receive.
-  DistillationMethod next_distillation_method() const {
+  read_anything::mojom::DistillationMethod next_distillation_method() const {
     return next_distillation_method_;
   }
-  void set_next_distillation_method(DistillationMethod method) {
+  void set_next_distillation_method(
+      read_anything::mojom::DistillationMethod method) {
     next_distillation_method_ = method;
   }
   bool is_readability_next_distillation_method() const {
-    return next_distillation_method() == DistillationMethod::kReadability;
+    return next_distillation_method() ==
+           read_anything::mojom::DistillationMethod::kReadability;
   }
 
   // Invalidates state from an active or in-progress Readability run so stale
@@ -367,7 +364,7 @@ class ReadAnythingAppModel {
 
   bool is_readability_current_distillation_method() const {
     return current_content_distillation_method_ ==
-           DistillationMethod::kReadability;
+           read_anything::mojom::DistillationMethod::kReadability;
   }
   bool should_apply_accessibility_updates_for_readability() const {
     // Accessibility updates for Readability shouldn't be applied outside
@@ -1072,11 +1069,11 @@ class ReadAnythingAppModel {
   ReadAnythingTextAligner::TextToAXMap text_to_ax_map_;
 
   // The distillation method that will be used for the next content update.
-  DistillationMethod next_distillation_method_;
+  read_anything::mojom::DistillationMethod next_distillation_method_;
 
   // The distillation method that produced the content currently visible in the
   // UI.
-  DistillationMethod current_content_distillation_method_;
+  read_anything::mojom::DistillationMethod current_content_distillation_method_;
 
   // Track if a readability distillation has already been completed for the
   // current active AX tree.

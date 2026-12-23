@@ -5,7 +5,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {AppElement, BlockSelectionHighlighter, ContentController, LineFocusController, NodeStore, SpeechController, SpEmptyStateElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, LineSpacing, ReadabilityImageClassifier, ReadAloudNode, ReadAnythingWebUiOwner, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, DistillationMethod, LineSpacing, ReadabilityImageClassifier, ReadAloudNode, ReadAnythingWebUiOwner, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertGT, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -606,7 +606,7 @@ suite('AppContent', () => {
         async () => {
           const captionText = 'The Cave of Zeus located on Mount Ida in Crete';
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeScreen2x;
+              DistillationMethod.kScreen2x;
           contentBrowserProxy.hasValidSelectionVal = false;
           contentBrowserProxy.rootId = 1;
           contentBrowserProxy.htmlTagMap = {
@@ -649,7 +649,7 @@ suite('AppContent', () => {
         async () => {
           const captionText = 'The Cave of Zeus located on Mount Ida in Crete';
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           contentBrowserProxy.hasValidSelectionVal = false;
           contentBrowserProxy.htmlContent =
               '<article class="article-content"><figure>' +
@@ -686,7 +686,7 @@ suite('AppContent', () => {
   suite('full width image sizing with readability', () => {
     setup(() => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       visualBrowserProxy.imagesEnabled = true;
       // The test page's body has no width of its own, so the panel is given an
       // explicit one. These tests are about how an image is sized relative to
@@ -749,7 +749,7 @@ suite('AppContent', () => {
   suite('pdf canvas image layout', () => {
     setup(() => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeScreen2x;
+          DistillationMethod.kScreen2x;
       visualBrowserProxy.imagesEnabled = true;
       visualBrowserProxy.pdf = true;
       app.style.width = '600px';
@@ -877,7 +877,7 @@ suite('AppContent', () => {
       const url = 'https://www.google.com/';
       const text = 'the best link ever';
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       contentBrowserProxy.htmlContent = `<a href="${url}">${text}</a>`;
       app.updateContent();
       await microtasksFinished();

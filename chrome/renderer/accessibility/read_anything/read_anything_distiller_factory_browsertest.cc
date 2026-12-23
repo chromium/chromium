@@ -11,7 +11,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
-#include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 #include "chrome/test/base/chrome_render_view_test.h"
 #include "content/public/renderer/render_frame.h"
@@ -74,7 +74,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
       NoOpDistillationRequester());
 
   std::unique_ptr<ReadAnythingDistiller> distiller = factory.CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x, base::DoNothing());
+      read_anything::mojom::DistillationMethod::kScreen2x, base::DoNothing());
 
   EXPECT_NE(distiller, nullptr);
 }
@@ -87,7 +87,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
       NoOpDistillationRequester());
 
   std::unique_ptr<ReadAnythingDistiller> distiller = factory.CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x,
+      read_anything::mojom::DistillationMethod::kScreen2x,
       base::BindLambdaForTesting(
           [&](const DistillationResult& result) { captured_result = result; }));
   ASSERT_NE(distiller, nullptr);
@@ -116,7 +116,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
                                        NoOpDistillationRequester());
 
   std::unique_ptr<ReadAnythingDistiller> distiller = factory.CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x, base::DoNothing());
+      read_anything::mojom::DistillationMethod::kScreen2x, base::DoNothing());
   ASSERT_NE(distiller, nullptr);
 
   ui::AXTree tree = CreateSimpleTree();
@@ -134,12 +134,12 @@ TEST_F(ReadAnythingDistillerFactoryTest,
       NoOpDistillationRequester());
 
   std::unique_ptr<ReadAnythingDistiller> distiller = factory.CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod::kReadability,
+      read_anything::mojom::DistillationMethod::kReadability,
       base::DoNothing());
 
   EXPECT_NE(distiller, nullptr);
   EXPECT_EQ(distiller->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 TEST_F(ReadAnythingDistillerFactoryTest,
@@ -153,7 +153,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
                   callback) { request_callback_invoked = true; }));
 
   std::unique_ptr<ReadAnythingDistiller> distiller = factory.CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod::kReadability,
+      read_anything::mojom::DistillationMethod::kReadability,
       base::DoNothing());
   ASSERT_NE(distiller, nullptr);
 
@@ -177,7 +177,7 @@ TEST_F(ReadAnythingDistillerFactoryTest,
                   callback) { captured_reply = std::move(callback); }));
 
   std::unique_ptr<ReadAnythingDistiller> distiller = factory.CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod::kReadability,
+      read_anything::mojom::DistillationMethod::kReadability,
       base::BindLambdaForTesting(
           [&](const DistillationResult& result) { captured_result = result; }));
   ASSERT_NE(distiller, nullptr);

@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 
 ReadabilityDistiller::ReadabilityDistiller(
     RequestDistillationCallback request_distillation_callback,
@@ -48,9 +49,9 @@ bool ReadabilityDistiller::IsDistillationInProgress() const {
   return is_distillation_in_progress_;
 }
 
-ReadAnythingAppModel::DistillationMethod
+read_anything::mojom::DistillationMethod
 ReadabilityDistiller::GetDistillationMethod() const {
-  return ReadAnythingAppModel::DistillationMethod::kReadability;
+  return read_anything::mojom::DistillationMethod::kReadability;
 }
 
 void ReadabilityDistiller::OnContentReceived(

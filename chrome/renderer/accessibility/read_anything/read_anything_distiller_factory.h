@@ -11,7 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
-#include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 
 namespace content {
@@ -53,7 +53,7 @@ class ReadAnythingDistillerFactory {
   // `on_complete_callback` is forwarded to the newly created distiller and
   // invoked whenever distillation finishes.
   virtual std::unique_ptr<ReadAnythingDistiller> CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod method,
+      read_anything::mojom::DistillationMethod method,
       ReadAnythingDistiller::DistillationCompleteCallback on_complete_callback);
 
  private:

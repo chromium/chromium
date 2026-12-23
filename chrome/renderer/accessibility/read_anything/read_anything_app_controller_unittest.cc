@@ -24,6 +24,7 @@
 #include "build/build_config.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
 #include "chrome/renderer/accessibility/read_anything/read_aloud_app_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
@@ -296,7 +297,7 @@ class ReadAnythingAppControllerTest : public testing::Test {
     // When Readability is in-use, the Screen2x distiller isn't used, so
     // there will never be a Distill callback.
     int expected_times = (model().current_content_distillation_method() ==
-                          ReadAnythingAppModel::DistillationMethod::kScreen2x)
+                          read_anything::mojom::DistillationMethod::kScreen2x)
                              ? times
                              : 0;
 
@@ -311,7 +312,7 @@ class ReadAnythingAppControllerTest : public testing::Test {
     // Readability is being used, so tests will crash if they try to call it
     // directly.
     if (model().current_content_distillation_method() !=
-        ReadAnythingAppModel::DistillationMethod::kScreen2x) {
+        read_anything::mojom::DistillationMethod::kScreen2x) {
       return;
     }
     controller().OnAXTreeDistilled(tree_id, content_node_ids);
@@ -632,7 +633,7 @@ class ReadAnythingAppControllerTest : public testing::Test {
   content::MockRenderThread render_thread_;
   std::unique_ptr<gin::IsolateHolder> isolate_holder_;
 
-  std::optional<ReadAnythingAppModel::DistillationMethod>
+  std::optional<read_anything::mojom::DistillationMethod>
       forced_distillation_method_;
 
   ui::AXTreeID tree_id_;
@@ -828,7 +829,7 @@ TEST_F(ReadAnythingAppControllerTest, OnDistilled_Screen2x_LogsMetric) {
   const int word_count = 100;
   // Ensure we are using Screen2x.
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   controller().OnDistilled(word_count);
 
   histogram_tester.ExpectUniqueSample(
@@ -2469,7 +2470,7 @@ TEST_F(ReadAnythingAppControllerTest, OnActiveAXTreeIDChanged_Pdf) {
                                        /*is_pdf=*/true);
   EXPECT_TRUE(controller().IsPdf());
   EXPECT_TRUE(model().IsPdf());
-  EXPECT_EQ(ReadAnythingAppModel::DistillationMethod::kScreen2x,
+  EXPECT_EQ(read_anything::mojom::DistillationMethod::kScreen2x,
             model().next_distillation_method());
 
   // Changing to a non-PDF tree updates IsPdf() to false.
@@ -3543,7 +3544,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   // PDFs are distilled with Screen2x.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   SendUpdateWithNodes(
       {test::TextNode(/* id= */ 2), test::TextNode(/* id= */ 3)});
   // Only node 2 is distilled, so a selection that ends in node 3 is outside the
@@ -3565,7 +3566,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   // PDFs are distilled with Screen2x.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   SendUpdateWithNodes(
       {test::TextNode(/* id= */ 2), test::TextNode(/* id= */ 3)});
   // Only node 2 is distilled, so a selection that ends in node 3 is outside the
@@ -3588,7 +3589,7 @@ TEST_F(ReadAnythingAppControllerTest,
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   // PDFs are distilled with Screen2x.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   SendUpdateWithNodes(
       {test::TextNode(/* id= */ 2), test::TextNode(/* id= */ 3)});
   // Only node 2 is distilled, so a selection that ends in node 3 is outside the
@@ -3864,9 +3865,9 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest,
        OnStringAttributeChanged_ReadabilityDistillation_DoesNothing) {
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   // Create an image node with a placeholder "data:" URL, mimicking a
   // lazy-loaded image.
   static constexpr ui::AXNodeID kImageNodeId = 2;
@@ -4054,7 +4055,7 @@ TEST_F(ReadAnythingAppControllerTest,
   ASSERT_FALSE(model().ContainsActiveTree());
 
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   model().set_reset_draw_timer(true);
   model().set_requires_distillation(false);
 
@@ -4070,7 +4071,7 @@ TEST_F(ReadAnythingAppControllerTest,
   ASSERT_TRUE(model().ContainsActiveTree());
 
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   model().set_reset_draw_timer(true);
   model().set_requires_distillation(false);
 
@@ -4085,7 +4086,7 @@ class ReadAnythingAppControllerScreen2xTest
  public:
   ReadAnythingAppControllerScreen2xTest() {
     forced_distillation_method_ =
-        ReadAnythingAppModel::DistillationMethod::kScreen2x;
+        read_anything::mojom::DistillationMethod::kScreen2x;
   }
   ~ReadAnythingAppControllerScreen2xTest() override = default;
 };
@@ -5190,9 +5191,9 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   controller().UpdateContent("Title", "Some valid content");
 
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 
   EXPECT_TRUE(model().readability_distillation_complete_for_current_tree());
   EXPECT_TRUE(model().readability_content_drawn());
@@ -5211,10 +5212,10 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   controller().UpdateContent("Title", "");
 
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_FALSE(model().readability_content_drawn());
 }
 
@@ -5315,7 +5316,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   ASSERT_TRUE(controller().IsInSelectionMode());
   // While in selection mode, the selected content is rendered from the AXTree.
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   model().ResetAXTreeAnchors();
   ASSERT_TRUE(model().ax_tree_anchors().empty());
 
@@ -5324,7 +5325,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   SetMainPageSelection(kSidebarId, 0, kSidebarId, 0);
   EXPECT_FALSE(controller().IsInSelectionMode());
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_TRUE(model().is_readability_mapping_in_progress());
   EXPECT_FALSE(model().ax_tree_anchors().empty());
 }
@@ -5347,7 +5348,7 @@ TEST_F(
       read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   ASSERT_TRUE(controller().IsInSelectionMode());
   ASSERT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_TRUE(model().should_apply_accessibility_updates_for_readability());
 
   // 2. Close Immersive Mode, clear the selection on the main page, and reopen
@@ -5363,7 +5364,7 @@ TEST_F(
       read_anything::mojom::ReadAnythingWebUiOwner::kImmersiveOverlay);
   EXPECT_FALSE(controller().IsInSelectionMode());
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 TEST_F(ReadAnythingAppControllerReadabilityTest,
@@ -5438,7 +5439,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   controller().UpdateContent("Title", "Some valid content");
 
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 TEST_F(ReadAnythingAppControllerReadabilityTest,
@@ -5484,10 +5485,10 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   controller().OnNoTextContent();
 
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   // The current method is only updated once the Screen2x content is drawn.
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_FALSE(model().readability_content_drawn());
   EXPECT_FALSE(model().requires_readability_distillation());
   EXPECT_FALSE(model().requires_distillation());
@@ -5507,14 +5508,14 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   SetMainPageSelection(kSidebarId, 0, kSidebarId, 5);
   ASSERT_TRUE(controller().IsInSelectionMode());
   ASSERT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   Mock::VerifyAndClearExpectations(distiller_);
   EXPECT_CALL(*distiller_, Distill).Times(0);
 
   controller().OnNoTextContent();
 
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_TRUE(model().readability_content_drawn());
   EXPECT_FALSE(model().requires_distillation());
 }
@@ -5522,16 +5523,16 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
 TEST_F(ReadAnythingAppControllerReadabilityTest,
        OnNoTextContent_Screen2xContent_RedistillsWithScreen2x) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   Mock::VerifyAndClearExpectations(distiller_);
   EXPECT_CALL(*distiller_, Distill).Times(1);
 
   controller().OnNoTextContent();
 
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().requires_distillation());
 }
 
@@ -5539,7 +5540,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
        OnActiveAXTreeIDChanged_ResetsDistillationMethod) {
   // Simulate a failure on the first page switching to Screen2x.
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   // Navigate to a new tree.
   ui::AXTreeID new_tree_id = ui::AXTreeID::CreateNewAXTreeID();
@@ -5549,7 +5550,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   // Every new navigation should start with the preferred method (Readability in
   // this test suite).
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 TEST_F(ReadAnythingAppControllerReadabilityTest,
@@ -5563,19 +5564,19 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   EXPECT_TRUE(controller().IsReadabilityEnabled());
 
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   ui::AXTreeID new_tree_id = ui::AXTreeID::CreateNewAXTreeID();
   controller().OnActiveAXTreeIDChanged(new_tree_id, ukm::kInvalidSourceId,
                                        /*is_pdf=*/false);
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 TEST_F(ReadAnythingAppControllerReadabilityTest,
        OnActiveAXTreeIDChanged_UsesScreen2xForPDF) {
   // Simulate default method is readability.
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Navigate to a new tree.
   ui::AXTreeID new_tree_id = ui::AXTreeID::CreateNewAXTreeID();
@@ -5585,7 +5586,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   // Every new navigation should set screen2x as distillation method if page is
   // PDF.
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 }
 
 TEST_F(ReadAnythingAppControllerReadabilityTest,
@@ -5594,7 +5595,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   const int word_count = 100;
   // Ensure we are using Readability.
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   controller().OnDistilled(word_count);
 
@@ -5634,7 +5635,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
 
   // Set next distillation method to Screen2x.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   // Distillation state check should be skipped for Screen2x.
   EXPECT_FALSE(controller().IsUpdateProcessingPaused());
@@ -5644,7 +5645,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
        AccessibilityUpdatesApplied_WhenReadabilityIsActive) {
   // Set conditions to process the AX Tree
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -5679,7 +5680,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
        AccessibilityUpdatesApplied_WhenReadabilityContentIsShown) {
   // Set conditions to process the AX Tree
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_CALL(page_handler_,
               OnDistillationStateChanged(
                   read_anything::mojom::ReadAnythingDistillationState::
@@ -5715,9 +5716,9 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   // Mock Readability content being the current_distillation_method, and
   // Screen2x being the next distillation method (e.g., after fallback).
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   // Start speech to pause updates.
   read_aloud_model().SetSpeechPlaying(true);
@@ -5729,7 +5730,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   // Readability should still be the current distillation method because Draw()
   // was blocked.
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 
   // Stop speech. Now that speech has stopped, the queued Screen2x distillation
   // is triggered.
@@ -5739,7 +5740,7 @@ TEST_F(ReadAnythingAppControllerReadabilityTest,
   // Once distillation finishes and Draw() is called, the method should update.
   controller().OnAXTreeDistilled(tree_id_, {1});
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 }
 
 TEST_F(ReadAnythingAppControllerScreen2xTest,
@@ -7785,7 +7786,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest,
        OnNodeWillBeDeleted_InactiveTree_Ignored) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   // Create an inactive tree.
   ui::AXTreeID inactive_tree_id = ui::AXTreeID::CreateNewAXTreeID();
 
@@ -7832,7 +7833,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest,
        OnNodeWillBeDeleted_ActiveTree_Processed) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   // Create a node with ID 2 in the active tree, and mark it as visible.
   ui::AXTreeUpdate update;
   test::SetUpdateTreeID(&update, tree_id_);
@@ -7864,7 +7865,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest, OnNodeWillBeDeleted_Pdf_Ignored) {
   // Same setup as OnNodeWillBeDeleted_ActiveTree_Processed, but for a PDF.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   model().SetIsPdf(true);
   ui::AXTreeUpdate update;
   test::SetUpdateTreeID(&update, tree_id_);
@@ -7931,7 +7932,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
 TEST_F(ReadAnythingAppControllerTest, OnNodeDeleted_InactiveTree_Ignored) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   // Create an inactive tree.
   ui::AXTreeID inactive_tree_id = ui::AXTreeID::CreateNewAXTreeID();
 
@@ -7993,7 +7994,7 @@ TEST_F(ReadAnythingAppControllerTest, OnNodeDeleted_InactiveTree_Ignored) {
 TEST_F(ReadAnythingAppControllerTest,
        OnActiveAXTreeIDChanged_ClearsDisplayedNodesPendingDeletion) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   // Create a node with ID 2 in the active tree, and mark it as visible.
   ui::AXTreeUpdate update;
   test::SetUpdateTreeID(&update, tree_id_);
@@ -8030,7 +8031,7 @@ TEST_F(ReadAnythingAppControllerTest,
 TEST_F(ReadAnythingAppControllerTest,
        OnAXTreeDestroyed_ActiveTree_ClearsDisplayedNodesPendingDeletion) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   // Create a node with ID 2 in the active tree, and mark it as visible.
   ui::AXTreeUpdate update;
   test::SetUpdateTreeID(&update, tree_id_);
@@ -8067,7 +8068,7 @@ TEST_F(
     ReadAnythingAppControllerTest,
     OnAXTreeDestroyed_InactiveTree_DoesNotClearDisplayedNodesPendingDeletion) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   // Create a node with ID 2 in the active tree, and mark it as visible.
   ui::AXTreeUpdate update;
   test::SetUpdateTreeID(&update, tree_id_);
@@ -8135,7 +8136,7 @@ class ReadAnythingAppControllerDistillerRefactorTest
          features::kReadAnythingWithReadability},
         {});
     forced_distillation_method_ =
-        ReadAnythingAppModel::DistillationMethod::kScreen2x;
+        read_anything::mojom::DistillationMethod::kScreen2x;
     ReadAnythingAppControllerTest::SetUp();
   }
 
@@ -8318,9 +8319,9 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
             read_anything::mojom::ReadAnythingDistillationState::
                 kDistillationWithContent);
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_TRUE(model().readability_distillation_complete_for_current_tree());
   EXPECT_EQ(controller().GetReadabilityTitle(), "Title");
   EXPECT_EQ(controller().GetReadabilityContentHtml(), "<p>Content</p>");
@@ -8424,9 +8425,9 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
   Reply(reply, read_anything::mojom::ReadabilityDistillationResult::kEmpty);
 
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().requires_distillation());
 }
 
@@ -8451,10 +8452,10 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
             read_anything::mojom::ReadAnythingDistillationState::
                 kDistillationInProgress);
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_TRUE(model().requires_distillation());
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 
   VerifyAndClearPageHandlerExpectations();
   EXPECT_CALL(page_handler_,
@@ -8469,7 +8470,7 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
       model().distillation_state(),
       read_anything::mojom::ReadAnythingDistillationState::kDistillationEmpty);
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().requires_distillation());
 }
 
@@ -8478,9 +8479,9 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
   // SetUp distilled with Screen2x. Navigating to a standard web page should
   // replace Screen2xDistiller with ReadabilityDistiller.
   ASSERT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   ASSERT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 
   UseReadability();
   ExpectReadabilityRequest();
@@ -8489,11 +8490,11 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
   page_handler_.FlushForTesting();
 
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 namespace {
@@ -8505,9 +8506,9 @@ class PendingScreen2xDistiller : public ReadAnythingDistiller {
   void Distill(const DistillationRequest& request) override {}
   void Reset() override {}
   bool IsDistillationInProgress() const override { return true; }
-  ReadAnythingAppModel::DistillationMethod GetDistillationMethod()
+  read_anything::mojom::DistillationMethod GetDistillationMethod()
       const override {
-    return ReadAnythingAppModel::DistillationMethod::kScreen2x;
+    return read_anything::mojom::DistillationMethod::kScreen2x;
   }
 };
 
@@ -8518,9 +8519,9 @@ class PendingScreen2xDistillerFactory : public ReadAnythingDistillerFactory {
   using ReadAnythingDistillerFactory::ReadAnythingDistillerFactory;
 
   std::unique_ptr<ReadAnythingDistiller> CreateDistiller(
-      ReadAnythingAppModel::DistillationMethod method,
+      read_anything::mojom::DistillationMethod method,
       ReadAnythingDistiller::DistillationCompleteCallback callback) override {
-    if (method == ReadAnythingAppModel::DistillationMethod::kScreen2x) {
+    if (method == read_anything::mojom::DistillationMethod::kScreen2x) {
       return std::make_unique<PendingScreen2xDistiller>();
     }
     return ReadAnythingDistillerFactory::CreateDistiller(method,
@@ -8565,7 +8566,7 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
   controller().OnActiveAXTreeIDChanged(next_pdf_tree, ukm::kInvalidSourceId,
                                        /*is_pdf=*/true);
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().requires_distillation());
 }
 
@@ -8577,7 +8578,7 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
                                        ukm::kInvalidSourceId, /*is_pdf=*/false);
   page_handler_.FlushForTesting();
   ASSERT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 
   // Navigating to a PDF switches to Screen2xDistiller and destroys the
   // in-flight ReadabilityDistiller.
@@ -8587,11 +8588,11 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
                                        /*is_pdf=*/true);
 
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 
   Reply(stale_reply,
         read_anything::mojom::ReadabilityDistillationResult::kSuccess, "Stale",
@@ -8609,7 +8610,7 @@ TEST_F(
                                        /*is_pdf=*/false);
   page_handler_.FlushForTesting();
   ASSERT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 
   // Discovering the active tree is a Google Doc while Readability is in flight
   // switches to Screen2xDistiller and destroys the in-flight
@@ -8617,11 +8618,11 @@ TEST_F(
   AddTree(tree_id, DOCS_URL);
 
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().requires_distillation());
 
   Reply(stale_reply,
@@ -8841,7 +8842,7 @@ TEST_F(
   Reply(reply, read_anything::mojom::ReadabilityDistillationResult::kEmpty);
 
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().requires_readability_distillation());
 }
 
@@ -8849,7 +8850,7 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
        ProcessModelUpdates_NextMethodScreen2x_IgnoresReadabilityFlag) {
   // The fixture starts on Screen2x.
   ASSERT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 
   // A leftover Readability flag must not be sent to the Screen2x distiller,
   // which requires a tree. The strict page handler mock fails on any
@@ -8859,7 +8860,7 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
   page_handler_.FlushForTesting();
 
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
 }
 
 TEST_F(ReadAnythingAppControllerDistillerRefactorTest,

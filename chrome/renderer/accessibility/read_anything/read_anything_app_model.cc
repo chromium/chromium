@@ -19,6 +19,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "ui/accessibility/ax_tree_data.h"
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/common/webui_url_constants.h"
@@ -664,7 +665,8 @@ void ReadAnythingAppModel::UpdateDistillationForDocsIfNeeded() {
   // the UI is showing loading and no content has been rendered yet.
   if (IsDocs() && is_readability_next_distillation_method()) {
     FallbackToScreen2x();
-    set_current_content_distillation_method(DistillationMethod::kScreen2x);
+    set_current_content_distillation_method(
+        read_anything::mojom::DistillationMethod::kScreen2x);
   }
 }
 
@@ -682,7 +684,8 @@ void ReadAnythingAppModel::ResetReadabilityState() {
 }
 
 void ReadAnythingAppModel::FallbackToScreen2x() {
-  set_next_distillation_method(DistillationMethod::kScreen2x);
+  set_next_distillation_method(
+      read_anything::mojom::DistillationMethod::kScreen2x);
   ResetReadabilityState();
   set_requires_distillation(true);
 }
@@ -1120,11 +1123,15 @@ void ReadAnythingAppModel::ResetTextSize() {
 
 void ReadAnythingAppModel::SetDefaultDistillationMethod() {
   if (features::IsReadAnythingWithReadabilityEnabled()) {
-    next_distillation_method_ = DistillationMethod::kReadability;
-    current_content_distillation_method_ = DistillationMethod::kReadability;
+    next_distillation_method_ =
+        read_anything::mojom::DistillationMethod::kReadability;
+    current_content_distillation_method_ =
+        read_anything::mojom::DistillationMethod::kReadability;
   } else {
-    next_distillation_method_ = DistillationMethod::kScreen2x;
-    current_content_distillation_method_ = DistillationMethod::kScreen2x;
+    next_distillation_method_ =
+        read_anything::mojom::DistillationMethod::kScreen2x;
+    current_content_distillation_method_ =
+        read_anything::mojom::DistillationMethod::kScreen2x;
   }
 }
 

@@ -16,6 +16,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_test_utils.h"
 #include "services/strings/grit/services_strings.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1862,7 +1863,7 @@ class ReadAnythingAppModelReadabilityTest : public ReadAnythingAppModelTest {
     ApplyAccessibilityUpdates(tree_id_, {update});
 
     model().set_next_distillation_method(
-        ReadAnythingAppModel::DistillationMethod::kReadability);
+        read_anything::mojom::DistillationMethod::kReadability);
     model().set_readability_content_drawn(true);
     // Block 0 is the title, which isn't on the page. Block 1 is the article.
     model().SetTextToAXMap({{},
@@ -1903,9 +1904,9 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
   model().SetActiveTreeId(tree_id_);
 
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   model().set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   model().set_readability_title("Title");
   model().set_readability_content_html("<p>Content</p>");
   model().set_requires_readability_distillation(true);
@@ -1921,7 +1922,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
   model().FallbackToScreen2x();
 
   EXPECT_EQ(model().next_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kScreen2x);
+            read_anything::mojom::DistillationMethod::kScreen2x);
   EXPECT_FALSE(model().is_readability_next_distillation_method());
   EXPECT_TRUE(model().readability_title().empty());
   EXPECT_TRUE(model().readability_content_html().empty());
@@ -1935,7 +1936,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
   // The current content method is left untouched; callers decide whether to
   // update it.
   EXPECT_EQ(model().current_content_distillation_method(),
-            ReadAnythingAppModel::DistillationMethod::kReadability);
+            read_anything::mojom::DistillationMethod::kReadability);
 }
 
 TEST_F(ReadAnythingAppModelReadabilityTest,
@@ -2161,7 +2162,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
 
   // Set distillation method to Readability.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Call PrepareForAXTreeUpdates, which will call
   // UpdateActiveTreeIfNeeded(child_tree_id).
@@ -2173,7 +2174,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
 
   // Changing distillation method should change active tree id.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
   model().PrepareForAXTreeUpdates(child_tree_id);
   EXPECT_EQ(model().active_tree_id(), child_tree_id);
 }
@@ -2182,7 +2183,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
        PostProcessSelection_Readability_ReturnsFalse) {
   // Set distillation method to Readability.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Set a valid selection in the tree.
   ui::AXTreeUpdate update;
@@ -2287,7 +2288,7 @@ TEST_F(
     ReadAnythingAppModelReadabilityTest,
     ProcessNonGeneratedEvents_Readability_kLoadComplete_SetsRequiresDistillation) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   ui::AXTreeUpdate update;
   test::SetUpdateTreeID(&update, tree_id_);
@@ -2305,7 +2306,7 @@ TEST_F(
     ReadAnythingAppModelReadabilityTest,
     ProcessGeneratedEvents_Readability_TitleChanged_SetsRequiresDistillation) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Set node as document
   ui::AXTreeUpdate initial_update;
@@ -2341,7 +2342,7 @@ TEST_F(
 TEST_F(ReadAnythingAppModelReadabilityTest,
        ResetDistillationCompleteIfNeeded_SameUrl) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Initial setup of active tree with URL: https://example.com/page1
   ui::AXTreeUpdate update;
@@ -2368,7 +2369,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
 TEST_F(ReadAnythingAppModelReadabilityTest,
        ResetDistillationCompleteIfNeeded_SameUrlWithRef) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Initial setup of active tree with URL: https://example.com/page1
   ui::AXTreeUpdate update;
@@ -2405,7 +2406,7 @@ TEST_F(ReadAnythingAppModelReadabilityTest,
 TEST_F(ReadAnythingAppModelReadabilityTest,
        ResetDistillationCompleteIfNeeded_DifferentUrl) {
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Initial setup of active tree with URL: https://example.com/page1
   ui::AXTreeUpdate update;
@@ -2825,7 +2826,7 @@ class ReadAnythingAppModelScreen2xTest : public ReadAnythingAppModelTest {
     scoped_feature_list_.InitWithFeatures(
         {features::kReadAnythingWithReadability}, {});
     model().set_next_distillation_method(
-        ReadAnythingAppModel::DistillationMethod::kScreen2x);
+        read_anything::mojom::DistillationMethod::kScreen2x);
   }
   ~ReadAnythingAppModelScreen2xTest() override = default;
 
@@ -3990,7 +3991,7 @@ TEST_F(ReadAnythingAppModelTest, IsEmpty_ReadabilityMainContent) {
   model().set_side_panel_distillation_mode_for_testing(
       ReadAnythingAppModel::SidePanelDistillationMode::kMainContent);
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   model().set_readability_content_drawn(false);
   EXPECT_TRUE(model().is_empty());
@@ -4010,7 +4011,7 @@ TEST_F(ReadAnythingAppModelTest, IsEmpty_SelectionMode) {
   EXPECT_FALSE(model().is_empty());
 
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   model().set_readability_content_drawn(false);
   model().set_selection_node_ids_for_testing({1});
   EXPECT_FALSE(model().is_empty());
@@ -4023,7 +4024,7 @@ TEST_F(ReadAnythingAppModelTest, IsEmpty_Screen2x) {
   model().set_side_panel_distillation_mode_for_testing(
       ReadAnythingAppModel::SidePanelDistillationMode::kMainContent);
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   model().set_display_node_ids_for_testing({});
   model().set_selection_node_ids_for_testing({});

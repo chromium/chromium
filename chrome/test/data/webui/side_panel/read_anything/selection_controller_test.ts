@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {DistillationMethod} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {NodeStore, SelectionController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
@@ -727,7 +728,7 @@ suite('SelectionController', () => {
     suite('with readability enabled', () => {
       setup(() => {
         contentBrowserProxy.activeDistillationMethod =
-            contentBrowserProxy.distillationTypeReadability;
+            DistillationMethod.kReadability;
       });
 
       test('selects nodes with AX IDs in readability', () => {

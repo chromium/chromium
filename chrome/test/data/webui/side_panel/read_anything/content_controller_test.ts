@@ -4,7 +4,7 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {ContentController, ContentType, HIGHLIGHTED_LINK_CLASS, LOG_EMPTY_DELAY_MS, MIN_MS_TO_READ, PDF_BLOCK_IMAGE_CLASS, previousReadHighlightClass, ReadAloudNode, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ContentController, ContentType, DistillationMethod, HIGHLIGHTED_LINK_CLASS, LOG_EMPTY_DELAY_MS, MIN_MS_TO_READ, PDF_BLOCK_IMAGE_CLASS, previousReadHighlightClass, ReadAloudNode, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {ContentListener, NodeStore, SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
@@ -501,7 +501,7 @@ suite('ContentController', () => {
       readAloudModel.setCurrentTextContent(text);
       contentBrowserProxy.rootId = rootId;
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeScreen2x;
+          DistillationMethod.kScreen2x;
       speechController.clearReadAloudState();
     });
 
@@ -556,7 +556,7 @@ suite('ContentController', () => {
 
     test('sets empty if only whitespace content with readability', () => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       contentBrowserProxy.htmlContent = '   ';
       contentController.setState(ContentType.LOADING);
 
@@ -570,7 +570,7 @@ suite('ContentController', () => {
 
     test('sets empty if whitespace content with tags in readability', () => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       contentBrowserProxy.htmlContent = '<div>   </div>';
       contentController.setState(ContentType.LOADING);
 
@@ -586,7 +586,7 @@ suite('ContentController', () => {
         'requests redistill if readability text is removed by sanitizer',
         () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           contentBrowserProxy.hasValidSelectionVal = false;
           // The <dialog> and its text are removed by the sanitizer, leaving
           // only an image, which isn't considered content without a selection.
@@ -607,7 +607,7 @@ suite('ContentController', () => {
         'Readability replaces single newlines but keeps consecutive newlines',
         async () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           contentBrowserProxy.htmlContent =
               'I see my present\npartner\n\nin the imperfect tense';
 
@@ -626,7 +626,7 @@ suite('ContentController', () => {
         'Readability does not replace single newlines inside pre tags',
         async () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           contentBrowserProxy.htmlContent =
               '<pre>I see my present\npartner\n\nin the imperfect tense</pre>';
 
@@ -1088,7 +1088,7 @@ suite('ContentController', () => {
     test('link visibility toggled toggles links with Readability', async () => {
       const url = 'https://www.relsilicon.com/';
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       const text = 'a link';
       contentBrowserProxy.htmlContent = `<a href="${url}">${text}</a>`;
 
@@ -1239,7 +1239,7 @@ suite('ContentController', () => {
         'builds a button as a <div> tag when Readability enabled', async () => {
           contentBrowserProxy.readabilityEnabled = true;
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           const buttonText = 'Buttons should be seen and not clicked';
           contentBrowserProxy.htmlContent = `<button>${buttonText}</button>`;
 
@@ -1258,7 +1258,7 @@ suite('ContentController', () => {
         async () => {
           contentBrowserProxy.readabilityEnabled = true;
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           const markText = 'When everything is important, nothing is';
           contentBrowserProxy.htmlContent = `<mark>${markText}</mark>`;
 
@@ -1581,7 +1581,7 @@ suite('ContentController', () => {
           const text = 'best link ever';
           contentBrowserProxy.readabilityEnabled = true;
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           contentBrowserProxy.htmlContent = `<a href="${url}">${text}</a>`;
           visualBrowserProxy.linksEnabled = false;
 
@@ -1611,7 +1611,7 @@ suite('ContentController', () => {
           const text = 'best link ever';
           contentBrowserProxy.readabilityEnabled = true;
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           contentBrowserProxy.htmlContent = `<a href="${url}">${text}</a>`;
           visualBrowserProxy.linksEnabled = true;
 
@@ -1636,7 +1636,7 @@ suite('ContentController', () => {
         'read aloud state resets on new content (Readability enabled)',
         async () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
 
           let resetCallCount = 0;
           speechController.resetForNewContent = () => {
@@ -1658,7 +1658,7 @@ suite('ContentController', () => {
         'calls updateContentForScreen2x if readability enabled and has failed',
         async () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeScreen2x;
+              DistillationMethod.kScreen2x;
 
           let callCount = 0;
           contentController.updateContentForScreen2x =
@@ -1679,7 +1679,7 @@ suite('ContentController', () => {
         'calls updateContentForReadability if readability enabled and success',
         async () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
 
           let callCount = 0;
           contentController.updateContentForReadability =
@@ -2236,7 +2236,7 @@ suite('ContentController', () => {
     test('notifies of content change with readability', async () => {
       visualBrowserProxy.imagesEnabled = false;
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       contentController.setState(ContentType.HAS_CONTENT);
       receivedContentChange = false;
 
@@ -2250,7 +2250,7 @@ suite('ContentController', () => {
         'readability: hides figure and images when disabled even with selection',
         async () => {
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeReadability;
+              DistillationMethod.kReadability;
           visualBrowserProxy.imagesEnabled = false;
           contentBrowserProxy.hasValidSelectionVal = true;
           contentBrowserProxy.startNodeId = captionTextId;
@@ -2375,7 +2375,7 @@ suite('ContentController', () => {
       setup(() => {
         shadowRoot.replaceChildren();
         contentBrowserProxy.activeDistillationMethod =
-            contentBrowserProxy.distillationTypeReadability;
+            DistillationMethod.kReadability;
       });
 
       test('shows and hides images when toggled', async () => {
@@ -2444,7 +2444,7 @@ suite('ContentController', () => {
   suite('onRenderedTextBlocksAvailable', () => {
     setup(() => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       contentController.setState(ContentType.HAS_CONTENT);
     });
 
@@ -2471,7 +2471,7 @@ suite('ContentController', () => {
 
     test('does nothing for screen2x', () => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeScreen2x;
+          DistillationMethod.kScreen2x;
       const container = document.createElement('div');
       container.appendChild(document.createTextNode('Hello'));
       document.body.appendChild(container);
@@ -2553,7 +2553,7 @@ suite('ContentController', () => {
 
       contentBrowserProxy.readabilityEnabled = true;
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       contentBrowserProxy.axTreeAnchorsVal = {};
       contentController.setState(ContentType.HAS_CONTENT);
     });
@@ -2715,7 +2715,7 @@ suite('ContentController', () => {
 
     test('does nothing if not in Readability mode', () => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeScreen2x;
+          DistillationMethod.kScreen2x;
       contentBrowserProxy.axTreeAnchorsVal = {[url]: [{axId: axId}]};
       contentController.updateAnchorsForReadability(container);
 
@@ -2803,7 +2803,7 @@ suite('ContentController', () => {
 
     setup(() => {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
 
       container = document.createElement('div');
       document.body.appendChild(container);
@@ -2939,7 +2939,7 @@ suite('ContentController', () => {
     setup(() => {
       contentBrowserProxy.readabilityEnabled = true;
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
       visualBrowserProxy.linksEnabled = true;
     });
 

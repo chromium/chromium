@@ -8,6 +8,7 @@ import {isRTL} from '//resources/js/util.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ContentBrowserProxyImpl} from '../content/content_browser_proxy.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
+import {DistillationMethod} from '../read_anything_webui_enums.mojom-webui.js';
 
 export const spinnerDebounceTimeout = 150;
 export const playFromSelectionTimeout = spinnerDebounceTimeout + 25;
@@ -76,7 +77,7 @@ export function openMenu(
 // Returns true if the active distillation method is readability.
 export function isDistilledByReadability(): boolean {
   return ContentBrowserProxyImpl.getInstance().getActiveDistillationMethod() ===
-      ContentBrowserProxyImpl.getInstance().getDistillationTypeReadability();
+      DistillationMethod.kReadability;
 }
 
 // Returns true if the TranslatePdf feature is enabled.

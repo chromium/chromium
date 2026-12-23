@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -67,9 +68,9 @@ bool Screen2xDistiller::IsDistillationInProgress() const {
   return false;
 }
 
-ReadAnythingAppModel::DistillationMethod
+read_anything::mojom::DistillationMethod
 Screen2xDistiller::GetDistillationMethod() const {
-  return ReadAnythingAppModel::DistillationMethod::kScreen2x;
+  return read_anything::mojom::DistillationMethod::kScreen2x;
 }
 
 void Screen2xDistiller::OnAXTreeDistilled(

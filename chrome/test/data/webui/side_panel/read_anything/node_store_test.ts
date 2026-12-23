@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {NodeStore} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ESTIMATED_WORDS_PER_MS, MIN_MS_TO_READ, ReadAloudNode, TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {DistillationMethod, ESTIMATED_WORDS_PER_MS, MIN_MS_TO_READ, ReadAloudNode, TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertGT, assertNotEquals, assertNull, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
 
@@ -179,8 +179,7 @@ suite('NodeStore', () => {
   });
 
   test('areNodesAllHidden', () => {
-    contentBrowserProxy.activeDistillationMethod = 0;
-    contentBrowserProxy.distillationTypeReadability = 1;
+    contentBrowserProxy.activeDistillationMethod = DistillationMethod.kScreen2x;
     const id1 = 216;
     const id2 = 218;
     const id3 = 219;
@@ -194,8 +193,8 @@ suite('NodeStore', () => {
   });
 
   test('areNodesAllHidden with Readability', () => {
-    contentBrowserProxy.activeDistillationMethod = 1;
-    contentBrowserProxy.distillationTypeReadability = 1;
+    contentBrowserProxy.activeDistillationMethod =
+        DistillationMethod.kReadability;
 
     const element = document.createElement('p');
     element.innerText = 'Some text';

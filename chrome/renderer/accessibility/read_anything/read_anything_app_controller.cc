@@ -39,6 +39,7 @@
 #include "build/build_config.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
@@ -646,7 +647,7 @@ void ReadAnythingAppController::OnActiveAXTreeIDChanged(
     distillation_status_logging_delay_timer_.Stop();
     model_.Reset({});
     model_.set_next_distillation_method(
-        ReadAnythingAppModel::DistillationMethod::kScreen2x);
+        read_anything::mojom::DistillationMethod::kScreen2x);
     model_.set_distillation_state(
         read_anything::mojom::ReadAnythingDistillationState::kNotAttempted);
     SetDistillationState(read_anything::mojom::ReadAnythingDistillationState::
@@ -706,7 +707,7 @@ void ReadAnythingAppController::PrepareForNewContentDistillation() {
   model_.set_has_logged_early_selection(false);
 }
 
-ReadAnythingAppModel::DistillationMethod
+read_anything::mojom::DistillationMethod
 ReadAnythingAppController::GetInitialDistillationMethod() const {
   if (forced_distillation_method_for_testing_) {
     return *forced_distillation_method_for_testing_;
@@ -716,8 +717,8 @@ ReadAnythingAppController::GetInitialDistillationMethod() const {
   // IsReadAnythingWithReadabilityEnabled flag and return kScreen2x.
   return IsPdf() || IsGoogleDocs() ||
                  !features::IsReadAnythingWithReadabilityEnabled()
-             ? ReadAnythingAppModel::DistillationMethod::kScreen2x
-             : ReadAnythingAppModel::DistillationMethod::kReadability;
+             ? read_anything::mojom::DistillationMethod::kScreen2x
+             : read_anything::mojom::DistillationMethod::kReadability;
 }
 
 void ReadAnythingAppController::DistillNewTree() {
@@ -850,7 +851,7 @@ void ReadAnythingAppController::OnAXTreeDestroyed(const ui::AXTreeID& tree_id) {
 
 void ReadAnythingAppController::UpdateActiveDistiller() {
   CHECK(distiller_factory_);
-  ReadAnythingAppModel::DistillationMethod method =
+  read_anything::mojom::DistillationMethod method =
       model_.next_distillation_method();
   if (active_distiller_ &&
       active_distiller_->GetDistillationMethod() == method) {
@@ -864,7 +865,7 @@ void ReadAnythingAppController::UpdateActiveDistiller() {
   // in-flight state and resets via IsDistillationInProgress() and Reset().
   if (active_distiller_ &&
       active_distiller_->GetDistillationMethod() ==
-          ReadAnythingAppModel::DistillationMethod::kScreen2x) {
+          read_anything::mojom::DistillationMethod::kScreen2x) {
     model_.set_screen2x_distiller_running(false);
   }
   // Recreating active_distiller_ destructs the previous instance,
@@ -1289,7 +1290,7 @@ void ReadAnythingAppController::Draw(bool recompute_display_nodes) {
   // Update the current distillation method to Screen2x now that the content is
   // about to be drawn.
   model_.set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   // This call should check that the active tree isn't in an undistilled state
   // -- that is, it is awaiting distillation or never requested distillation.
@@ -1323,14 +1324,14 @@ void ReadAnythingAppController::DrawEmptyState() {
   // Update the current distillation method to Screen2x now that the content is
   // about to be drawn.
   model_.set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   ExecuteJavaScript("chrome.readingMode.showEmpty();");
 }
 
 void ReadAnythingAppController::DrawReadabilityContent() {
   model_.set_current_content_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
 
   // Reset text blocks and the old mapping when content is updated, and reset
   // should map flag to not trigger a false positive when rendered text is not
@@ -1475,10 +1476,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
           "htmlContent")
       .SetProperty<&ReadAnythingAppController::GetReadabilityAnchors>(
           "axTreeAnchors")
-      .SetProperty<&ReadAnythingAppController::DistillationTypeScreen2x>(
-          "distillationTypeScreen2x")
-      .SetProperty<&ReadAnythingAppController::DistillationTypeReadability>(
-          "distillationTypeReadability")
       .SetMethod<&ReadAnythingAppController::IsHighlightOn>("isHighlightOn")
       .SetMethod<&ReadAnythingAppController::GetChildren>("getChildren")
       .SetMethod<&ReadAnythingAppController::GetTextDirection>(
@@ -1764,15 +1761,6 @@ int ReadAnythingAppController::WebUiOwner() const {
 
 std::string ReadAnythingAppController::TabTitle() const {
   return tab_title_;
-}
-
-int ReadAnythingAppController::DistillationTypeScreen2x() const {
-  return static_cast<int>(ReadAnythingAppModel::DistillationMethod::kScreen2x);
-}
-
-int ReadAnythingAppController::DistillationTypeReadability() const {
-  return static_cast<int>(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
 }
 
 bool ReadAnythingAppController::IsInSelectionMode() const {
@@ -2225,7 +2213,7 @@ const std::string& ReadAnythingAppController::GetLanguageCodeForSpeech() const {
 }
 
 int ReadAnythingAppController::GetDistillationMethod() const {
-  return static_cast<int>(model_.current_content_distillation_method());
+  return std::to_underlying(model_.current_content_distillation_method());
 }
 
 bool ReadAnythingAppController::RequiresDistillation() {
@@ -2281,7 +2269,7 @@ void ReadAnythingAppController::OnNoTextContent() {
 void ReadAnythingAppController::OnDistilled(int word_count) {
   model_.set_words_distilled(word_count);
   if (model_.current_content_distillation_method() ==
-      ReadAnythingAppModel::DistillationMethod::kReadability) {
+      read_anything::mojom::DistillationMethod::kReadability) {
     base::UmaHistogramCustomCounts(
         "Accessibility.ReadAnything.WordsDistilledByReadability", word_count, 1,
         kMaxWordsConsumed, kWordsConsumedBuckets);
@@ -3235,7 +3223,7 @@ void ReadAnythingAppController::UpdateContent(const std::string& title,
   // Set the next distillation method to Readability now that distillation
   // succeeded. `DrawReadabilityContent()` will update the active method.
   model_.set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kReadability);
+      read_anything::mojom::DistillationMethod::kReadability);
   // Readability replaces any Screen2x work still pending for this page (e.g.
   // a redraw after typing that came due while hidden, or a distillation after
   // an earlier fallback), so clear it. ProcessModelUpdates() DCHECKs that

@@ -23,9 +23,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   defaultFontSize: number = 10;
   fontSize: number = 10;
   lineSpacing: LineSpacing = LineSpacing.kLoose;
-  activeDistillationMethod: number = 0;
-  distillationTypeScreen2x: number = 0;
-  distillationTypeReadability: number = 1;
   lineFocusOn: boolean = false;
   caretBrowsingEnabled: boolean = false;
   lineFocusValue: LineFocus = LineFocus.kOff;

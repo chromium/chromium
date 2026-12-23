@@ -4,6 +4,8 @@
 
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 
+import type {DistillationMethod} from '../read_anything_webui_enums.mojom-webui.js';
+
 import {EventForwarder} from './read_anything_types.js';
 
 export interface AxSegment {
@@ -67,9 +69,7 @@ export interface ContentBrowserProxy {
   getImageBitmap(nodeId: number): SkiaImageBitmap|null;
   getAxTreeAnchors(): Record<string, AxTreeAnchorMetadata[]>;
 
-  getActiveDistillationMethod(): number;
-  getDistillationTypeReadability(): number;
-  getDistillationTypeScreen2x(): number;
+  getActiveDistillationMethod(): DistillationMethod;
 
   hasValidSelection(): boolean;
   hasTransientUserActivation(): boolean;
@@ -293,16 +293,8 @@ export class ContentBrowserProxyImpl implements ContentBrowserProxy {
     chrome.readingMode.onRenderedTextBlocksAvailable(blocks);
   }
 
-  getActiveDistillationMethod(): number {
+  getActiveDistillationMethod(): DistillationMethod {
     return chrome.readingMode.activeDistillationMethod;
-  }
-
-  getDistillationTypeReadability(): number {
-    return chrome.readingMode.distillationTypeReadability;
-  }
-
-  getDistillationTypeScreen2x(): number {
-    return chrome.readingMode.distillationTypeScreen2x;
   }
 
   getRootId(): number {

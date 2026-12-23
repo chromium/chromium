@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {DistillationMethod} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {AxSegment, ContentBrowserProxy, SkiaImageBitmap} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {FakeChromeEvent} from 'chrome-untrusted://webui-test/fake_chrome_event.js';
 import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy.js';
@@ -58,9 +59,7 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
   shouldBoldMap: {[key: number]: boolean} = {};
   imageBitmap: SkiaImageBitmap|null = null;
   axTreeAnchorsVal: Record<string, AxTreeAnchorMetadata[]> = {};
-  activeDistillationMethod: number = 0;
-  distillationTypeReadability: number = 1;
-  distillationTypeScreen2x: number = 0;
+  activeDistillationMethod: DistillationMethod = DistillationMethod.kScreen2x;
   requiresDistillationVal: boolean = false;
 
   constructor() {
@@ -78,8 +77,6 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
       'isTranslatePdfEnabled',
       'isReadAnythingSendFeedbackEnabled',
       'getActiveDistillationMethod',
-      'getDistillationTypeReadability',
-      'getDistillationTypeScreen2x',
       'onConnected',
       'onCollapseSelection',
       'attemptLogEarlySelection',
@@ -336,19 +333,9 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
     this.methodCalled('onRenderedTextBlocksAvailable', blocks);
   }
 
-  getActiveDistillationMethod(): number {
+  getActiveDistillationMethod(): DistillationMethod {
     this.methodCalled('getActiveDistillationMethod');
     return this.activeDistillationMethod;
-  }
-
-  getDistillationTypeReadability(): number {
-    this.methodCalled('getDistillationTypeReadability');
-    return this.distillationTypeReadability;
-  }
-
-  getDistillationTypeScreen2x(): number {
-    this.methodCalled('getDistillationTypeScreen2x');
-    return this.distillationTypeScreen2x;
   }
 
   onCopy(): void {

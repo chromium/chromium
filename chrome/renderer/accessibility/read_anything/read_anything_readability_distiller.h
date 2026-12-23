@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 
 // Concrete implementation of ReadAnythingDistiller backed by DOM-based
@@ -44,7 +45,7 @@ class ReadabilityDistiller : public ReadAnythingDistiller {
   void Distill(const DistillationRequest& request) override;
   void Reset() override;
   bool IsDistillationInProgress() const override;
-  ReadAnythingAppModel::DistillationMethod GetDistillationMethod()
+  read_anything::mojom::DistillationMethod GetDistillationMethod()
       const override;
 
  private:

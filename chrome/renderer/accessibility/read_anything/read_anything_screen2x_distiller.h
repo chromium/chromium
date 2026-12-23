@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_distiller.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -38,7 +39,7 @@ class Screen2xDistiller : public ReadAnythingDistiller {
   void Distill(const DistillationRequest& request) override;
   void Reset() override;
   bool IsDistillationInProgress() const override;
-  ReadAnythingAppModel::DistillationMethod GetDistillationMethod()
+  read_anything::mojom::DistillationMethod GetDistillationMethod()
       const override;
 
  private:

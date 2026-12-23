@@ -20,6 +20,12 @@ enum ReadAnythingWebUiOwner {
                           // necessarily showing yet.
 };
 
+// The method used to distill the content shown in Reading Mode.
+enum DistillationMethod {
+  kScreen2x = 0,     // Main content nodes extracted from the AXTree.
+  kReadability = 1,  // HTML extracted from the page's DOM.
+};
+
 // Used as identifiers for the Read Anything theme options.
 // Next value: 9
 [Extensible, Stable, Uuid="03f38cfc-a34f-460a-a0a7-faf711f11a64"]

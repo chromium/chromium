@@ -21,6 +21,7 @@
 #include "build/build_config.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/renderer/accessibility/ax_tree_distiller.h"
 #include "chrome/renderer/accessibility/read_anything/read_aloud_app_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_test_utils.h"
@@ -265,7 +266,7 @@ class ReadAnythingAppControllerTest : public ChromeRenderViewTest {
     // When Readability is in-use, the Screen2x distiller isn't used, so
     // there will never be a Distill callback.
     int expected_times = (model().current_content_distillation_method() ==
-                          ReadAnythingAppModel::DistillationMethod::kScreen2x)
+                          read_anything::mojom::DistillationMethod::kScreen2x)
                              ? times
                              : 0;
 
@@ -280,7 +281,7 @@ class ReadAnythingAppControllerTest : public ChromeRenderViewTest {
     // Readability is being used, so tests will crash if they try to call it
     // directly.
     if (model().current_content_distillation_method() !=
-        ReadAnythingAppModel::DistillationMethod::kScreen2x) {
+        read_anything::mojom::DistillationMethod::kScreen2x) {
       return;
     }
     controller().OnAXTreeDistilled(tree_id, content_node_ids);
@@ -415,7 +416,7 @@ class ReadAnythingAppControllerTest : public ChromeRenderViewTest {
   static constexpr ui::AXNodeID kId4 = 12;
   static constexpr ui::AXNodeID kId5 = 100;
 
-  std::optional<ReadAnythingAppModel::DistillationMethod>
+  std::optional<read_anything::mojom::DistillationMethod>
       forced_distillation_method_;
 
   ui::AXTreeID tree_id_;
@@ -635,7 +636,7 @@ TEST_F(ReadAnythingAppControllerTest,
   ExecuteJavaScriptForTests(kReadingModeWillCloseStopsSpeech);
   // Screen2x distills the page, so an update can require a distillation.
   model().set_next_distillation_method(
-      ReadAnythingAppModel::DistillationMethod::kScreen2x);
+      read_anything::mojom::DistillationMethod::kScreen2x);
 
   // An update that needs a distillation arrives while speech plays.
   controller().OnIsSpeechActiveChanged(true);

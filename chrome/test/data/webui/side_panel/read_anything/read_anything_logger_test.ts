@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {ReadAnythingLogger} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {HighlightGranularity, LinkStatus, MAX_CHUNK_WORDS, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingSmartSpacingParagraphOutcome, ReadAnythingVoiceType, ReadAnythingWebUiOwner, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {DistillationMethod, HighlightGranularity, LinkStatus, MAX_CHUNK_WORDS, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingSmartSpacingParagraphOutcome, ReadAnythingVoiceType, ReadAnythingWebUiOwner, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertGT, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {createSpeechSynthesisVoice, setupTestEnvironment, stubIdleCallback} from './common.js';
@@ -923,7 +923,7 @@ suite('Logger', () => {
 
     function setDistilledByReadability() {
       contentBrowserProxy.activeDistillationMethod =
-          contentBrowserProxy.distillationTypeReadability;
+          DistillationMethod.kReadability;
     }
 
     test('page without MathML logs false and no distillation status', () => {
@@ -1040,7 +1040,7 @@ suite('Logger', () => {
 
           metrics.reset();
           contentBrowserProxy.activeDistillationMethod =
-              contentBrowserProxy.distillationTypeScreen2x;
+              DistillationMethod.kScreen2x;
           logAndAssertStatus(
               ReadAnythingMathMlDistillationStatus.NOT_DISTILLED_SCREEN2X);
         });
