@@ -110,6 +110,7 @@ source_set("autofill") {
       "//components/password_manager/core/browser",
       "//components/password_manager/core/browser:password_form",
       "//components/renderer_context_menu",
+      "//components/signin/public/base:signin_buildflags",
       "//components/user_education/common",
       "//third_party/abseil-cpp:absl",
       "//ui/base/interaction",
@@ -281,6 +282,8 @@ source_set("impl") {
       "//chrome/browser/ui/webauthn",
       "//components/autofill/core/browser",
       "//components/desktop_to_mobile_promos",
+      "//components/sync/base",
+      "//components/sync/service",
       "//components/tabs:public",
       "//extensions/browser",
       "//ui/actions",
@@ -294,6 +297,9 @@ source_set("impl") {
 
   if (enable_compose) {
     deps += [ "//chrome/browser/compose" ]
+  }
+  if (enable_dice_support) {
+    deps += [ "//chrome/browser/ui/signin:cross_device_signin_qr_promo_bubble_controller" ]
   }
   if (!is_android) {
     deps += [
@@ -616,6 +622,7 @@ if (!is_android) {
       "//chrome/browser/password_manager/factories",
       "//chrome/browser/signin",
       "//chrome/browser/signin:signin_browser_test_base",
+      "//chrome/browser/signin:test_support",
       "//chrome/browser/sync",
       "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui/autofill/autofill_ai",
@@ -644,10 +651,13 @@ if (!is_android) {
       "//components/password_manager/core/browser/password_store:test_support",
       "//components/password_manager/core/common",
       "//components/signin/public/base",
+      "//components/signin/public/base:signin_buildflags",
       "//components/signin/public/identity_manager:test_support",
       "//components/strings:components_strings",
       "//components/sync:test_support",
+      "//components/sync/base",
       "//components/sync/base:features",
+      "//components/sync/service",
       "//components/tabs:public",
       "//components/user_manager",
       "//components/variations/service",

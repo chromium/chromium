@@ -30,7 +30,6 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promos_utils.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
@@ -39,10 +38,22 @@
 #include "components/autofill/core/browser/ui/addresses/autofill_address_util.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/desktop_to_mobile_promos/promos_types.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/user_selectable_type.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/ui/signin/promos/cross_device_signin_qr_promo_bubble_controller.h"
+#include "components/sync/base/data_type.h"
+#include "components/sync/service/sync_service.h"
+#include "content/public/browser/visibility.h"
+#endif
 
 namespace autofill {
 
@@ -179,7 +190,7 @@ void AddressBubblesController::OnUserDecision(
 
   if (decision == AutofillClient::AddressPromptUserDecision::kAccepted ||
       decision == AutofillClient::AddressPromptUserDecision::kEditAccepted) {
-    MaybeShowIOSDektopAddressPromo();
+    MaybeShowCrossDeviceAddressPromo(profile);
   } else if (decision == AutofillClient::AddressPromptUserDecision::kDeclined &&
              !user_has_any_profile_saved_ &&
              base::FeatureList::IsEnabled(
@@ -321,16 +332,79 @@ void AddressBubblesController::SetUpBubble(
   user_has_any_profile_saved_ = user_has_any_profile_saved;
 }
 
-void AddressBubblesController::MaybeShowIOSDektopAddressPromo() {
+void AddressBubblesController::MaybeShowCrossDeviceAddressPromo(
+    base::optional_ref<const AutofillProfile> autofill_profile) {
+  tabs::TabInterface* tab = GetTabInterface();
   BrowserWindowInterface* browser =
-      BrowserWindow::FindBrowserWindowWithWebContents(web_contents())
-          ->AsBrowserView()
-          ->browser();
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  if (!browser) {
+    return;
+  }
+
+  // Post-save sign-in promos do not apply on ChromeOS, and the cross-device QR
+  // promo is currently DICE-only.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  const bool is_visible_active_tab =
+      tab->IsActivated() && web_contents() &&
+      web_contents()->GetVisibility() == content::Visibility::VISIBLE;
+  if (is_visible_active_tab) {
+    bool syncs_across_devices =
+        is_migration_to_account_ ||
+        (autofill_profile.has_value() && autofill_profile->IsAccountProfile());
+    if (!syncs_across_devices) {
+      const syncer::SyncService* sync_service =
+          SyncServiceFactory::GetForProfile(browser->GetProfile());
+      syncs_across_devices =
+          sync_service &&
+          sync_service->GetActiveDataTypes().Has(syncer::AUTOFILL_PROFILE);
+    }
+    // The QR promo is anchored to the omnibox of the active tab. `MaybeShow()`
+    // does not show it on top of another active `BubbleManager` bubble (e.g. if
+    // one appeared while the address editor dialog was open), unless that
+    // bubble is this save bubble being replaced.
+    if (syncs_across_devices) {
+      if (auto* promo_controller =
+              CrossDeviceSigninQrPromoBubbleController::From(tab)) {
+        auto weak_this = weak_ptr_factory_.GetWeakPtr();
+        if (promo_controller->MaybeShow(
+                CrossDeviceSigninPromoEntryPoint::kAddressSave,
+                base::BindOnce(&AddressBubblesController::
+                                   PrepareForCrossDeviceSigninQrPromo,
+                               weak_this),
+                /*replaced_bubble=*/this)) {
+          return;
+        }
+        if (!weak_this) {
+          return;
+        }
+        tab = GetTabInterface();
+        browser = tab ? tab->GetBrowserWindowInterface() : nullptr;
+        if (!browser) {
+          return;
+        }
+      }
+    }
+  }
+  if (IsCrossDeviceSigninPromoBubbleOpen(browser->GetProfile()) ||
+      IsCrossDeviceSigninPromoEntryPointEnabled(
+          CrossDeviceSigninPromoEntryPoint::kAddressSave)) {
+    return;
+  }
+#endif
 
   // Verify if user is eligible for iOS promo, and attempt showing if they are.
   ios_promos_utils::VerifyIOSPromoEligibility(
       desktop_to_mobile_promos::PromoType::kAddress, browser);
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+void AddressBubblesController::PrepareForCrossDeviceSigninQrPromo() {
+  DoNotShowNextQueuedBubbleGuard guard = DoNotShowNextQueuedBubble();
+  // Close the current save bubble without advancing the `BubbleManager` queue
+  // before replacing it with the QR promo.
+  HideBubble(/*initiated_by_bubble_manager=*/false);
+}
+#endif
 
 void AddressBubblesController::MaybeShowSignInPromo(
     base::optional_ref<const AutofillProfile> autofill_profile) {

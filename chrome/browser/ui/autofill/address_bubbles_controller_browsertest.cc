@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/autofill/address_bubbles_controller.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -37,6 +38,22 @@
 #include "net/base/mock_network_change_notifier.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/page_transition_types.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/auto_reset.h"
+#include "base/functional/callback.h"
+#include "base/test/gmock_move_support.h"
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/mock_signin_ui_delegate.h"
+#include "chrome/browser/signin/signin_ui_util.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/sync/base/user_selectable_type.h"
+#include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
+#endif
 
 namespace autofill {
 
@@ -566,6 +583,144 @@ IN_PROC_BROWSER_TEST_F(
       /*user_has_any_profile_saved=*/false, base::DoNothing());
   EXPECT_TRUE(tab_controller()->IsShowingBubble());
 }
+
+class AddressBubblesControllerCrossDeviceSigninPromoBrowserTest
+    : public AddressBubblesControllerBrowserTest {
+ public:
+  AddressBubblesControllerCrossDeviceSigninPromoBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {switches::kCrossDeviceSigninFromDesktop,
+         switches::kCrossDeviceSigninFromDesktopFollowup},
+        /*disabled_features=*/{});
+  }
+
+  void SetUpOnMainThread() override {
+    AddressBubblesControllerBrowserTest::SetUpOnMainThread();
+    signin::MakePrimaryAccountAvailable(
+        IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
+        "user@gmail.com", signin::ConsentLevel::kSignin);
+    SyncServiceFactory::GetForProfile(browser()->GetProfile())
+        ->GetUserSettings()
+        ->SetSelectedType(syncer::UserSelectableType::kAutofill, true);
+  }
+
+ protected:
+  void ShowAddressBubble(const AutofillProfile& profile,
+                         AutofillClient::SaveAddressBubbleType type =
+                             AutofillClient::SaveAddressBubbleType::kSave) {
+    AddressBubblesController::SetUpAndShowSaveOrUpdateAddressBubble(
+        tab_web_contents(), profile, /*original_profile=*/nullptr, type,
+        /*user_has_any_profile_saved=*/true, base::DoNothing());
+  }
+
+  // Makes `decision` on the address bubble, expects it to be replaced by the QR
+  // promo and returns the promo's close callback.
+  base::OnceClosure DecideAndExpectQrPromo(
+      const AutofillProfile& profile,
+      AutofillClient::AddressPromptUserDecision decision =
+          AutofillClient::AddressPromptUserDecision::kAccepted) {
+    base::OnceClosure close_callback;
+    EXPECT_CALL(mock_signin_ui_delegate_,
+                ShowCrossDeviceSigninQrBubble(
+                    testing::NotNull(), _, _,
+                    CrossDeviceSigninPromoEntryPoint::kAddressSave, _))
+        .WillOnce(MoveArg<2>(&close_callback));
+    tab_controller()->OnUserDecision(decision, profile);
+    return close_callback;
+  }
+
+  testing::StrictMock<signin_ui_util::MockSigninUiDelegate>
+      mock_signin_ui_delegate_;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  base::AutoReset<signin_ui_util::SigninUiDelegate*> delegate_auto_reset_{
+      signin_ui_util::SetSigninUiDelegateForTesting(&mock_signin_ui_delegate_)};
+};
+
+IN_PROC_BROWSER_TEST_F(
+    AddressBubblesControllerCrossDeviceSigninPromoBrowserTest,
+    QrPromoShownForAccountAndMigratedAddressesOnly) {
+  // Local profiles do not sync, so saving one does not offer the QR promo.
+  AutofillProfile local_profile = test::GetFullProfile();
+  ShowAddressBubble(local_profile);
+  tab_controller()->OnUserDecision(
+      AutofillClient::AddressPromptUserDecision::kAccepted, local_profile);
+  tab_controller()->HideBubble(/*initiated_by_bubble_manager=*/false);
+
+  // Saving an account profile replaces the save bubble with the QR promo.
+  AutofillProfile account_profile =
+      test::GetFullProfile().ConvertToAccountProfile();
+  ShowAddressBubble(account_profile);
+  base::OnceClosure close_callback = DecideAndExpectQrPromo(account_profile);
+  EXPECT_FALSE(tab_controller()->IsShowingBubble());
+  ASSERT_TRUE(close_callback);
+  std::move(close_callback).Run();
+
+  // Migrating a local profile to the account also offers the QR promo.
+  ShowAddressBubble(local_profile,
+                    AutofillClient::SaveAddressBubbleType::kMigrateToAccount);
+  close_callback = DecideAndExpectQrPromo(local_profile);
+  ASSERT_TRUE(close_callback);
+  std::move(close_callback).Run();
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AddressBubblesControllerCrossDeviceSigninPromoBrowserTest,
+    QrPromoAfterEditAcceptedRespectsActiveBubble) {
+  AutofillProfile profile = test::GetFullProfile().ConvertToAccountProfile();
+  // Simulate `ShowEditor()` hiding the save bubble while the editor is open.
+  ShowAddressBubble(profile);
+  tab_controller()->HideBubble(/*initiated_by_bubble_manager=*/false);
+  base::OnceClosure close_callback = DecideAndExpectQrPromo(
+      profile, AutofillClient::AddressPromptUserDecision::kEditAccepted);
+  ASSERT_TRUE(close_callback);
+  std::move(close_callback).Run();
+
+  // The QR promo does not preempt a bubble that became active while the editor
+  // was open, even one with a lower priority.
+  ShowAddressBubble(profile);
+  tab_controller()->HideBubble(/*initiated_by_bubble_manager=*/false);
+  BubbleManager* const bubble_manager =
+      BubbleManager::GetForTab(browser()->GetActiveTabInterface());
+  FakeBubbleController lower_priority_bubble(BubbleType::kOfferNotification);
+  bubble_manager->RequestShowController(lower_priority_bubble,
+                                        /*force_show=*/false);
+  tab_controller()->OnUserDecision(
+      AutofillClient::AddressPromptUserDecision::kEditAccepted, profile);
+  EXPECT_TRUE(lower_priority_bubble.IsShowingBubble());
+
+  lower_priority_bubble.HideBubble(/*initiated_by_bubble_manager=*/false);
+  bubble_manager->OnBubbleHiddenByController(lower_priority_bubble,
+                                             /*show_next_bubble=*/false);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AddressBubblesControllerCrossDeviceSigninPromoBrowserTest,
+    PrepareForPromoPreservesQueuedBubble) {
+  AutofillProfile profile = test::GetFullProfile().ConvertToAccountProfile();
+  ShowAddressBubble(profile);
+  BubbleManager* const bubble_manager =
+      BubbleManager::GetForTab(browser()->GetActiveTabInterface());
+  FakeBubbleController queued_bubble(BubbleType::kWalletReminderNotice);
+  bubble_manager->RequestShowController(queued_bubble, /*force_show=*/false);
+
+  // `PrepareForCrossDeviceSigninQrPromo()` hides the save bubble without
+  // showing the queued bubble while the QR promo is open.
+  base::OnceClosure close_callback = DecideAndExpectQrPromo(profile);
+  EXPECT_FALSE(tab_controller()->IsShowingBubble());
+  EXPECT_FALSE(queued_bubble.IsShowingBubble());
+
+  // Closing the QR promo shows the queued bubble.
+  ASSERT_TRUE(close_callback);
+  std::move(close_callback).Run();
+  EXPECT_TRUE(queued_bubble.IsShowingBubble());
+
+  queued_bubble.HideBubble(/*initiated_by_bubble_manager=*/false);
+  bubble_manager->OnBubbleHiddenByController(queued_bubble,
+                                             /*show_next_bubble=*/false);
+}
+
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace autofill

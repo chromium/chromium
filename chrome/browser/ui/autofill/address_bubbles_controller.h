@@ -8,11 +8,13 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/ui/autofill/address_bubble_controller_delegate.h"
 #include "chrome/browser/ui/autofill/address_bubbles_icon_controller.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_controller_base.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "content/public/browser/web_contents_user_data.h"
 
 namespace autofill {
@@ -111,9 +113,17 @@ class AddressBubblesController
                    AutofillClient::AddressProfileSavePromptCallback
                        address_profile_save_prompt_callback);
 
-  // Maybe shows the iOS bubble promo after the user accepts to save their
-  // address information.
-  void MaybeShowIOSDektopAddressPromo();
+  // Maybe shows the cross-device sign-in QR promo (or the legacy desktop-to-iOS
+  // promo) after the user accepts saving their address information.
+  void MaybeShowCrossDeviceAddressPromo(
+      base::optional_ref<const AutofillProfile> autofill_profile);
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Called right before the cross-device sign-in QR promo bubble replaces the
+  // save bubble after an address save. Hides the save bubble without showing
+  // the next queued `BubbleManager` bubble.
+  void PrepareForCrossDeviceSigninQrPromo();
+#endif
 
   // Maybe shows the sign in promo after the user accepts to save or update
   // their address information.
