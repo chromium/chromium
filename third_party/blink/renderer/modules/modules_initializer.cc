@@ -311,7 +311,8 @@ void ModulesInitializer::InitInspectorAgentSession(
   session->CreateAndAppend<InspectorCacheStorageAgent>(inspected_frames);
   session->CreateAndAppend<BucketFileSystemAgent>(inspected_frames);
   if (RuntimeEnabledFeatures::BuiltInAICDPEnabled()) {
-    session->CreateAndAppend<InspectorBuiltInAIAgent>();
+    session->CreateAndAppend<InspectorBuiltInAIAgent>(
+        inspected_frames, /*worker_global_scope=*/nullptr);
   }
 }
 
@@ -321,7 +322,8 @@ void ModulesInitializer::InitWorkerInspectorAgentSession(
   session->CreateAndAppend<InspectorIndexedDBAgent>(
       /*inspected_frames=*/nullptr, worker_global_scope);
   if (RuntimeEnabledFeatures::BuiltInAICDPEnabled()) {
-    session->CreateAndAppend<InspectorBuiltInAIAgent>();
+    session->CreateAndAppend<InspectorBuiltInAIAgent>(
+        /*inspected_frames=*/nullptr, worker_global_scope);
   }
 }
 

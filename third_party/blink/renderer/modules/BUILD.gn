@@ -428,6 +428,7 @@ source_set("unit_tests") {
     "ai/ai_session_metrics_test.cc",
     "ai/ai_utils_test.cc",
     "ai/availability_test.cc",
+    "ai/built_in_ai_override_controller_test.cc",
     "ai/exception_helpers_test.cc",
     "ai/language_model_test.cc",
     "ai/language_model_tool_types_test.cc",
