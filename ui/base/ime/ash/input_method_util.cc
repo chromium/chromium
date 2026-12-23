@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "base/compiler_specific.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "base/logging.h"
 #include "base/strings/string_split.h"
@@ -647,6 +648,14 @@ bool InputMethodUtil::GetInputMethodIdsFromLanguageCode(
   return GetInputMethodIdsFromLanguageCodeInternal(language_code_to_ids_,
                                                    normalized_language_code,
                                                    type, out_input_method_ids);
+}
+
+bool InputMethodUtil::GetInputMethodIdsFromLanguageCode(
+    const base::i18n::LanguageTag& language_code,
+    InputMethodType type,
+    std::vector<std::string>* out_input_method_ids) const {
+  return GetInputMethodIdsFromLanguageCode(language_code.tag_string(), type,
+                                           out_input_method_ids);
 }
 
 bool InputMethodUtil::GetInputMethodIdsFromLanguageCodeInternal(

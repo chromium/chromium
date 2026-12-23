@@ -279,7 +279,7 @@ void InputMethodManagerImpl::StateImpl::EnableLoginLayouts(
   // Add input methods associated with the language.
   std::vector<std::string> layouts_from_locale;
   manager_->util_.GetInputMethodIdsFromLanguageCode(
-      language_code.tag_string(), kKeyboardLayoutsOnly, &layouts_from_locale);
+      language_code, kKeyboardLayoutsOnly, &layouts_from_locale);
   candidates.insert(candidates.end(), layouts_from_locale.begin(),
                     layouts_from_locale.end());
 
@@ -337,7 +337,7 @@ void InputMethodManagerImpl::StateImpl::EnableOobeInputMethods(
   // Add input methods associated with the language.
   std::vector<std::string> input_methods_from_locale;
   manager_->util_.GetInputMethodIdsFromLanguageCode(
-      language_code.tag_string(), kAllInputMethods, &input_methods_from_locale);
+      language_code, kAllInputMethods, &input_methods_from_locale);
   candidates.insert(candidates.end(), input_methods_from_locale.begin(),
                     input_methods_from_locale.end());
 

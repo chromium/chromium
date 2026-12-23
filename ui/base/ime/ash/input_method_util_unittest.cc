@@ -13,6 +13,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/utf_string_conversions.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -204,6 +205,21 @@ TEST_F(InputMethodUtilTest, TestGetInputMethodIdsForLanguageCode) {
       language_code_to_ids_map, "invalid_lang", kAllInputMethods, &result));
   EXPECT_FALSE(util_.GetInputMethodIdsFromLanguageCodeInternal(
       language_code_to_ids_map, "invalid_lang", kKeyboardLayoutsOnly, &result));
+}
+
+TEST_F(InputMethodUtilTest, TestGetInputMethodIdsForLanguageTag) {
+  std::vector<std::string> result;
+  EXPECT_TRUE(util_.GetInputMethodIdsFromLanguageCode(
+      base::i18n::GetKnownLanguageTag("fr-FR"), kKeyboardLayoutsOnly, &result));
+  EXPECT_THAT(result, UnorderedElementsAre(Id("xkb:fr::fra")));
+
+  EXPECT_TRUE(util_.GetInputMethodIdsFromLanguageCode(
+      base::i18n::GetKnownLanguageTag("zh-CN"), kAllInputMethods, &result));
+  EXPECT_THAT(result, UnorderedElementsAre(Id(pinyin_ime_id)));
+
+  EXPECT_FALSE(util_.GetInputMethodIdsFromLanguageCode(
+      base::i18n::GetKnownLanguageTag("zh-CN"), kKeyboardLayoutsOnly, &result));
+  EXPECT_THAT(result, IsEmpty());
 }
 
 InputMethodDescriptor DescWithIdAndHandwritingLanguage(

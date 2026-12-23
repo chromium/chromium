@@ -69,6 +69,10 @@ class COMPONENT_EXPORT(UI_BASE_IME_ASH) InputMethodUtil {
       std::string_view language_code,
       InputMethodType type,
       std::vector<std::string>* out_input_method_ids) const;
+  bool GetInputMethodIdsFromLanguageCode(
+      const base::i18n::LanguageTag& language_code,
+      InputMethodType type,
+      std::vector<std::string>* out_input_method_ids) const;
 
   std::vector<std::string> GetInputMethodIdsFromHandwritingLanguage(
       std::string_view handwriting_language);
