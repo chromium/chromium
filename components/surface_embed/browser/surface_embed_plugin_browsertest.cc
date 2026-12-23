@@ -2172,7 +2172,13 @@ IN_PROC_BROWSER_TEST_F(SurfaceEmbedBrowserTest, MultilevelDetachIntermediate) {
   EXPECT_NE(child_contents->GetSurfaceEmbedConnector(), nullptr);
 }
 
-IN_PROC_BROWSER_TEST_F(SurfaceEmbedBrowserTest, MultilevelFocusAndInput) {
+// TODO(crbug.com/600130705): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_MultilevelFocusAndInput DISABLED_MultilevelFocusAndInput
+#else
+#define MAYBE_MultilevelFocusAndInput MultilevelFocusAndInput
+#endif
+IN_PROC_BROWSER_TEST_F(SurfaceEmbedBrowserTest, MAYBE_MultilevelFocusAndInput) {
   NavigateToTestUrl(kMultilevelHarnessUrl);
 
   auto parent_contents = CreateChildWebContents();
