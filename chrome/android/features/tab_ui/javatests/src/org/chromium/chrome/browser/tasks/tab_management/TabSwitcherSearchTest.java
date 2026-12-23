@@ -47,7 +47,6 @@ import org.chromium.chrome.test.transit.hub.TabSwitcherSearchStation.SuggestionF
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.testhtmls.NavigatePageStations;
-import org.chromium.chrome.test.util.BookmarkTestUtil;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.PageTransition;
@@ -451,18 +450,16 @@ public class TabSwitcherSearchTest {
     @MediumTest
     @RequiresRestart("Adding the bookmark affects suggestions in subsequent tests")
     // TODO(crbug.com/394401323): Add some PT station for searching bookmarks.
-    public void testBookmarkSuggestions() {
+    public void testBookmarkSuggestions() throws TimeoutException {
         WebPageStation openPage =
                 mPage.openNewTabFast()
                         .loadWebPageProgrammatically(
                                 mTestServer.getURL("/chrome/test/data/android/navigate/one.html"));
-        BookmarkTestUtil.waitForBookmarkModelLoaded(
-                mCtaTestRule.getProfile(/* incognito= */ false));
-
         Tab tab = openPage.getTab();
+        BookmarkModel model = waitForBookmarkModelLoaded(tab);
+
         runOnUiThreadBlocking(
                 () -> {
-                    BookmarkModel model = BookmarkModel.getForProfile(tab.getProfile());
                     model.addBookmark(
                             model.getDefaultBookmarkFolder(), 0, tab.getTitle(), tab.getUrl());
                 });
@@ -475,6 +472,20 @@ public class TabSwitcherSearchTest {
         tabSwitcherSearchStation.typeInOmnibox("one.html");
         tabSwitcherSearchStation.findSuggestion(
                 /* index= */ 0, /* title= */ "One", /* text= */ null);
+    }
+
+    private BookmarkModel waitForBookmarkModelLoaded(Tab tab) throws TimeoutException {
+        CallbackHelper loadedHelper = new CallbackHelper();
+        BookmarkModel model =
+                runOnUiThreadBlocking(
+                        () -> {
+                            BookmarkModel bookmarkModel =
+                                    BookmarkModel.getForProfile(tab.getProfile());
+                            bookmarkModel.finishLoadingBookmarkModel(loadedHelper::notifyCalled);
+                            return bookmarkModel;
+                        });
+        loadedHelper.waitForOnly();
+        return model;
     }
 
     @Test
