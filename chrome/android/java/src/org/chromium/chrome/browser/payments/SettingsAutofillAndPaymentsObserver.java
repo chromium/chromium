@@ -11,15 +11,23 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.AutofillAddress;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap.ProfileSelection;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** The class to observe address changes in 'settings/Autofill and payment'. */
+/**
+ * The class to observe address changes in 'settings/Autofill and payment'.
+ *
+ * <p>An off-the-record Profile shares the instance of its original Profile, because Settings always
+ * edits the original Profile's data.
+ */
 @NullMarked
 public class SettingsAutofillAndPaymentsObserver {
     private static final ProfileKeyedMap<SettingsAutofillAndPaymentsObserver> sProfileMap =
-            new ProfileKeyedMap<>((observer) -> observer.mObservers.clear());
+            new ProfileKeyedMap<>(
+                    ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    (observer) -> observer.mObservers.clear());
 
     private final List<Observer> mObservers = new ArrayList<>();
 
@@ -70,6 +78,11 @@ public class SettingsAutofillAndPaymentsObserver {
      */
     public void unregisterObserver(Observer observer) {
         mObservers.remove(observer);
+    }
+
+    /** Returns the number of registered observers. */
+    public int getObserverCountForTesting() {
+        return mObservers.size();
     }
 
     /**

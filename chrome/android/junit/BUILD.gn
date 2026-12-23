@@ -1834,6 +1834,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/payments/ContactEditorTest.java",
       "src/org/chromium/chrome/browser/payments/PaymentErrorStringsTest.java",
       "src/org/chromium/chrome/browser/payments/PaymentPreferencesUtilTest.java",
+      "src/org/chromium/chrome/browser/payments/SettingsAutofillAndPaymentsObserverTest.java",
       "src/org/chromium/chrome/browser/payments/handler/PaymentHandlerCoordinatorUnitTest.java",
       "src/org/chromium/chrome/browser/payments/handler/PaymentHandlerMediatorUnitTest.java",
       "src/org/chromium/chrome/browser/payments/handler/PaymentHandlerViewUnitTest.java",

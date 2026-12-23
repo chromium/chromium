@@ -158,6 +158,7 @@ public class PaymentUiService
     private @MonotonicNonNull ShoppingCart mUiShoppingCart;
     private boolean mHasInitialized;
     private boolean mHasClosed;
+    private @Nullable SettingsAutofillAndPaymentsObserver mSettingsAutofillAndPaymentsObserver;
     private @MonotonicNonNull SectionInformation mPaymentMethodsSection;
     private @MonotonicNonNull SectionInformation mShippingAddressesSection;
     private @MonotonicNonNull ContactDetailsSection mContactSection;
@@ -419,7 +420,8 @@ public class PaymentUiService
     }
 
     /**
-     * Loads the payment apps into the app selector UI (aka, PaymentRequest UI).
+     * Loads the payment apps into the app selector UI (aka, PaymentRequest UI). Should be called
+     * only once.
      *
      * @param apps The payment apps to be loaded into the app selector UI.
      */
@@ -439,7 +441,11 @@ public class PaymentUiService
 
         updateAppModifiedTotals();
 
-        SettingsAutofillAndPaymentsObserver.getForProfile(mProfile).registerObserver(this);
+        assert mSettingsAutofillAndPaymentsObserver == null
+                : "setPaymentApps() should be called only once";
+        mSettingsAutofillAndPaymentsObserver =
+                SettingsAutofillAndPaymentsObserver.getForProfile(mProfile);
+        mSettingsAutofillAndPaymentsObserver.registerObserver(this);
     }
 
     /**
@@ -484,6 +490,8 @@ public class PaymentUiService
     // Implement SettingsAutofillAndPaymentsObserver.Observer:
     @Override
     public void onAddressUpdated(AutofillAddress address) {
+        // Notifications are posted asynchronously, so this may run after close().
+        if (mHasClosed) return;
         address.setShippingAddressLabelWithCountry();
 
         if (mShippingAddressesSection != null) {
@@ -504,6 +512,8 @@ public class PaymentUiService
     // Implement SettingsAutofillAndPaymentsObserver.Observer:
     @Override
     public void onAddressDeleted(String guid) {
+        // Notifications are posted asynchronously, so this may run after close().
+        if (mHasClosed) return;
         // TODO: Delete the address from getShippingAddressesSection() and
         // getContactSection(). Note that we only displayed
         // SUGGESTIONS_LIMIT addresses, so we may want to add back previously ignored addresses.
@@ -1661,7 +1671,15 @@ public class PaymentUiService
             mPaymentMethodsSection = null;
         }
 
-        SettingsAutofillAndPaymentsObserver.getForProfile(mProfile).unregisterObserver(this);
+        // Unregister from the instance that was registered with instead of looking it up again,
+        // because the Profile may be shutting down, and ProfileKeyedMap must not be accessed then.
+        // For a regular Profile being destroyed, the destroy action has already cleared the
+        // observers. OTR Profiles share the original Profile's instance, which outlives them, so
+        // this unregister is still needed.
+        if (mSettingsAutofillAndPaymentsObserver != null) {
+            mSettingsAutofillAndPaymentsObserver.unregisterObserver(this);
+            mSettingsAutofillAndPaymentsObserver = null;
+        }
 
         removeLeavingTabObservers();
         destroyCurrencyFormatters();

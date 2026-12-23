@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.payments.ui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,11 +19,14 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.autofill.AutofillAddress;
 import org.chromium.chrome.browser.autofill.PersonalDataManager;
 import org.chromium.chrome.browser.autofill.PersonalDataManagerFactory;
 import org.chromium.chrome.browser.payments.PaymentPreferencesUtil;
+import org.chromium.chrome.browser.payments.SettingsAutofillAndPaymentsObserver;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.components.payments.JourneyLogger;
@@ -49,6 +54,7 @@ public class PaymentUiServiceTest {
     @Mock private PersonalDataManager mPersonalDataManager;
     @Mock private PaymentApp mPaymentApp;
     @Mock private Runnable mOnUiCompleted;
+    @Mock private AutofillAddress mAddress;
 
     private final TestProfile mProfile = TestProfile.createRegular("Default");
     private PaymentUiService mPaymentUiService;
@@ -117,5 +123,68 @@ public class PaymentUiServiceTest {
                 INITIAL_LAST_USE_DATE,
                 PaymentPreferencesUtil.getPaymentAppLastUseDate(mProfile, PAYMENT_APP_ID));
         verify(mOnUiCompleted).run();
+    }
+
+    @Test
+    public void testClose_ProfileShutdownStarted() {
+        TestProfile profile = spy(TestProfile.createRegular("Profile 1"));
+        Profile.setProfileFromWebContentsForTesting(profile);
+        UserPrefs.setPrefServiceForTesting(profile, PrefService.createForTesting());
+        PaymentUiService paymentUiService = createPaymentUiService(/* isOffTheRecord= */ false);
+        paymentUiService.setPaymentApps(Collections.singletonList(mPaymentApp));
+        // Get the observer before shutdown starts, because getForProfile() asserts after that.
+        SettingsAutofillAndPaymentsObserver observer =
+                SettingsAutofillAndPaymentsObserver.getForProfile(profile);
+        assertEquals(1, observer.getObserverCountForTesting());
+        doReturn(true).when(profile).shutdownStarted();
+
+        // Must not access Profile keyed data, which asserts that the Profile is not shutting down.
+        // This relies on Java assertions, which are enabled in Robolectric tests.
+        paymentUiService.close();
+
+        assertEquals(0, observer.getObserverCountForTesting());
+    }
+
+    @Test
+    public void testClose_IncognitoUnregistersFromOriginalProfileInstance() {
+        TestProfile incognito = mProfile.getOrCreatePrimaryOtrProfile();
+        Profile.setProfileFromWebContentsForTesting(incognito);
+        UserPrefs.setPrefServiceForTesting(incognito, PrefService.createForTesting());
+        PaymentUiService paymentUiService = createPaymentUiService(/* isOffTheRecord= */ true);
+        paymentUiService.setPaymentApps(Collections.singletonList(mPaymentApp));
+        SettingsAutofillAndPaymentsObserver observer =
+                SettingsAutofillAndPaymentsObserver.getForProfile(mProfile);
+        // mPaymentUiService from setUp() and the incognito service share the instance.
+        assertEquals(2, observer.getObserverCountForTesting());
+
+        // The original Profile's instance outlives the OTR Profile, so close() must unregister.
+        paymentUiService.close();
+
+        assertEquals(1, observer.getObserverCountForTesting());
+    }
+
+    @Test
+    public void testOnAddressUpdated_IgnoredAfterClose() {
+        PaymentUiService paymentUiService = createPaymentUiService(/* isOffTheRecord= */ false);
+        paymentUiService.setPaymentApps(Collections.singletonList(mPaymentApp));
+        // Notifications are posted, so they can be delivered after close().
+        SettingsAutofillAndPaymentsObserver.getForProfile(mProfile)
+                .notifyOnAddressUpdated(mAddress);
+        paymentUiService.close();
+
+        ShadowLooper.idleMainLooper();
+
+        // mPaymentUiService from setUp() is still open and handles the address once.
+        verify(mAddress).setShippingAddressLabelWithCountry();
+    }
+
+    private PaymentUiService createPaymentUiService(boolean isOffTheRecord) {
+        return new PaymentUiService(
+                mDelegate,
+                mParams,
+                mWebContents,
+                isOffTheRecord,
+                mJourneyLogger,
+                "https://example.test");
     }
 }
