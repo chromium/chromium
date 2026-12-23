@@ -7,6 +7,7 @@
 
 #include "base/scoped_observation.h"
 #include "base/uuid.h"
+#include "chrome/browser/contextual_tasks/jni_headers/ContextualTasksControlCoordinator_shared_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -16,9 +17,9 @@ namespace contextual_tasks {
 class ContextualTasksControlCoordinatorAndroid
     : public ContextualTasksService::Observer {
  public:
-  ContextualTasksControlCoordinatorAndroid(JNIEnv* env,
-                                           jni_zero::JavaRef<jobject> obj,
-                                           Profile* profile);
+  ContextualTasksControlCoordinatorAndroid(
+      jni_zero::JavaRef<JContextualTasksControlCoordinator> obj,
+      Profile* profile);
   ~ContextualTasksControlCoordinatorAndroid() override;
 
   ContextualTasksControlCoordinatorAndroid(
@@ -36,7 +37,7 @@ class ContextualTasksControlCoordinatorAndroid
   void OnWillBeDestroyed() override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JContextualTasksControlCoordinator> java_obj_;
   base::ScopedObservation<ContextualTasksService,
                           ContextualTasksService::Observer>
       scoped_observation_{this};

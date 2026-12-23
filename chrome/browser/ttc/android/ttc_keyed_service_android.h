@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/supports_user_data.h"
+#include "chrome/browser/ttc/android/jni_headers/TtcKeyedService_shared_jni.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "components/ttc/app/public/error_codes.h"
@@ -40,26 +41,26 @@ class TtcKeyedServiceAndroid : public base::SupportsUserData::Data {
   TtcKeyedServiceAndroid& operator=(const TtcKeyedServiceAndroid&) = delete;
   ~TtcKeyedServiceAndroid() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JTtcKeyedService> GetJavaObject();
 
   // Called by JNI.
-  jboolean IsEnabled(JNIEnv* env);
-  jboolean IsSessionActive(JNIEnv* env);
+  bool IsEnabled();
+  bool IsSessionActive();
   // Returns the active session's SessionLifecycle, or kFinished if there is no
   // session.
-  int32_t GetSessionLifecycle(JNIEnv* env);
-  void StartSession(JNIEnv* env);
-  void EndSession(JNIEnv* env);
+  int32_t GetSessionLifecycle();
+  void StartSession();
+  void EndSession();
   // Returns whether the mute state changed: false if there's no live session,
   // or the microphone already was in that state.
-  bool SetMicMuted(JNIEnv* env, bool muted);
-  bool IsMicMuted(JNIEnv* env);
+  bool SetMicMuted(bool muted);
+  bool IsMicMuted();
   // Returns the active session's Speaker, or kIdle if there is no session.
-  int32_t GetSpeaker(JNIEnv* env);
+  int32_t GetSpeaker();
   // Whether the active session's in-memory debug trace can be saved, and
   // prompts the user to save it.
-  bool CanSaveDebugTrace(JNIEnv* env);
-  void SaveDebugTrace(JNIEnv* env);
+  bool CanSaveDebugTrace();
+  void SaveDebugTrace();
 
   // Called by SessionViewAndroid to surface session events in the Java UI.
   void OnSessionLifecycleChanged(SessionLifecycle lifecycle);
@@ -77,7 +78,7 @@ class TtcKeyedServiceAndroid : public base::SupportsUserData::Data {
  private:
   void OnServiceStateChanged(ServiceState state);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTtcKeyedService> java_obj_;
   const raw_ref<TtcKeyedService> service_;
   base::CallbackListSubscription state_changed_subscription_;
   raw_ptr<SessionViewAndroid> session_view_ = nullptr;

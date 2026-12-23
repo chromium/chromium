@@ -41,8 +41,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "url/origin.h"
 
-using jni_zero::AttachCurrentThread;
-
 namespace {
 constexpr int kSidePanelMinWidth = 440;
 }  // namespace
@@ -259,7 +257,7 @@ SidePanelNativeView ContextualTasksPanelHostDesktopAndroid::CreateView(
   if (!MaybeCreateBridge()) {
     return nullptr;
   }
-  jni_zero::ScopedJavaLocalRef<jobject> co_browse_views =
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> co_browse_views =
       co_browse_views_bridge_->GetCoBrowseViews();
   if (!co_browse_views) {
     if (!co_browse_views_bridge_->CreateCoBrowseViews(
@@ -274,8 +272,7 @@ SidePanelNativeView ContextualTasksPanelHostDesktopAndroid::CreateView(
   if (!view) {
     return nullptr;
   }
-  return std::make_unique<SidePanelNativeViewAndroid>(
-      jni_zero::ScopedJavaGlobalRef<jobject>(AttachCurrentThread(), view));
+  return std::make_unique<SidePanelNativeViewAndroid>(view);
 }
 
 void ContextualTasksPanelHostDesktopAndroid::NotifySurfaceStateChanged(

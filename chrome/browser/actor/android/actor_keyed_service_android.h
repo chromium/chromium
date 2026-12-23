@@ -13,6 +13,7 @@
 #include "base/supports_user_data.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/android/jni_headers/ActorKeyedService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class TabAndroid;
@@ -29,11 +30,11 @@ class ActorKeyedServiceAndroid : public base::SupportsUserData::Data {
   ActorKeyedServiceAndroid(const ActorKeyedServiceAndroid&) = delete;
   ActorKeyedServiceAndroid& operator=(const ActorKeyedServiceAndroid&) = delete;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JActorKeyedService> GetJavaObject();
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetActiveTasks();
+  std::vector<jni_zero::ScopedJavaLocalRef<JActorTask>> GetActiveTasks();
   int32_t GetActiveTasksCount();
-  jni_zero::ScopedJavaLocalRef<jobject> GetTask(int32_t task_id);
+  jni_zero::ScopedJavaLocalRef<JActorTask> GetTask(int32_t task_id);
   int32_t GetActiveTaskIdOnTab(int32_t tab_id, bool include_paused);
   void StopTask(int32_t task_id, int32_t stop_reason);
 
@@ -55,7 +56,7 @@ class ActorKeyedServiceAndroid : public base::SupportsUserData::Data {
   void OnPendingTaskCountChanged(size_t pending_count);
   void OnPendingTaskAdded(const std::string& context_id);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JActorKeyedService> java_obj_;
   raw_ptr<ActorKeyedService> service_;
   base::CallbackListSubscription task_state_subscription_;
   base::CallbackListSubscription task_step_progress_subscription_;

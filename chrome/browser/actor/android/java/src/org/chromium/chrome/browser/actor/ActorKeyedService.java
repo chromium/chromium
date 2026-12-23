@@ -11,7 +11,7 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
-import org.chromium.base.Callback;
+import org.chromium.base.JniOnceCallback;
 import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -277,7 +277,7 @@ public class ActorKeyedService {
         void removePendingTask(
                 long nativeActorKeyedServiceAndroid, @JniType("std::string") String contextId);
 
-        @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
+        @JniType("std::vector")
         List<ActorTask> getActiveTasks(long nativeActorKeyedServiceAndroid);
 
         int getActiveTasksCount(long nativeActorKeyedServiceAndroid);
@@ -303,7 +303,7 @@ public class ActorKeyedService {
     private void createBackgroundTabForTask(
             @JniType("Profile*") Profile profile,
             @ActorTaskId int taskId,
-            Callback<@Nullable Tab> callback) {
+            JniOnceCallback<@Nullable Tab> callback) {
         ActorForegroundServiceController.get()
                 .provisionBackgroundTabForTask(profile, taskId, callback);
     }

@@ -71,7 +71,7 @@ void ActorUiTabControllerAndroid::OnUiTabStateChange(
   bool success = false;
   if (tab_android) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    success = Java_ActorUiTabController_onUiTabStateChange(
+    success = ActorUiTabControllerJni::onUiTabStateChange(
         env, tab_android, ui_tab_state.actor_overlay.is_active,
         ui_tab_state.actor_overlay.border_glow_visible,
         ui_tab_state.actor_overlay.mouse_down,
@@ -122,7 +122,7 @@ bool ActorUiTabControllerAndroid::MaybeDeferNavigation(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ActorUiTabController_maybeDeferNavigation(
+  return ActorUiTabControllerJni::maybeDeferNavigation(
       env, tab_android, url,
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
@@ -147,8 +147,7 @@ UiTabState ActorUiTabControllerAndroid::GetCurrentUiTabState() const {
   return current_ui_tab_state_;
 }
 
-static jboolean JNI_ActorUiTabController_IsActorUiSupported(JNIEnv* env,
-                                                            Profile* profile) {
+static bool JNI_ActorUiTabController_IsActorUiSupported(Profile* profile) {
   return ActorUiTabControllerAndroid::ShouldCreateForProfile(profile);
 }
 

@@ -169,7 +169,11 @@ ContextualTasksPanelHostAndroid::GetOrCreateBridge() {
         *tab_android,
         context_sharing::TabBottomSheetClientType::kContextualTasks,
         context_sharing::CoBrowseContainerType::kBottomSheet,
-        CreateBottomSheetContentProvider(),
+        // `ContextualTaskBottomSheetComponentProvider` implements
+        // `CoBrowseComponentProvider`; JNI mirror types have a flat hierarchy.
+        ContextualTaskBottomSheetComponentProviderJni::createProvider(
+            jni_zero::AttachCurrentThread())
+            .As<JCoBrowseComponentProvider>(),
         /*enable_pinch_to_zoom=*/true, kColorSidePanelContentBackground,
         ui::kColorSysSurface1);
     tab_bottom_sheet_bridge_ =
@@ -189,12 +193,6 @@ TabAndroid* ContextualTasksPanelHostAndroid::GetTabAndroid() const {
     return nullptr;
   }
   return TabAndroid::FromTabHandle(active_tab->GetHandle());
-}
-
-jni_zero::ScopedJavaLocalRef<jobject>
-ContextualTasksPanelHostAndroid::CreateBottomSheetContentProvider() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ContextualTaskBottomSheetComponentProvider_createProvider(env);
 }
 
 }  // namespace contextual_tasks

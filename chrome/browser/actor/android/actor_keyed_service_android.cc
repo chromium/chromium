@@ -43,8 +43,8 @@ ActorKeyedServiceAndroid* ActorKeyedServiceAndroid::Get(
   return bridge;
 }
 
-ScopedJavaLocalRef<jobject> JNI_ActorKeyedServiceFactory_GetForProfile(
-    Profile* profile) {
+ScopedJavaLocalRef<JActorKeyedService>
+JNI_ActorKeyedServiceFactory_GetForProfile(Profile* profile) {
   if (!profile) {
     return nullptr;
   }
@@ -62,7 +62,7 @@ ActorKeyedServiceAndroid::ActorKeyedServiceAndroid(ActorKeyedService* service)
     : service_(service) {
   JNIEnv* env = AttachCurrentThread();
   java_obj_.Reset(
-      env, Java_ActorKeyedService_create(env, reinterpret_cast<int64_t>(this)));
+      env, ActorKeyedServiceJni::create(env, reinterpret_cast<int64_t>(this)));
 
   task_state_subscription_ = service_->AddTaskStateChangedCallback(
       base::BindRepeating(&ActorKeyedServiceAndroid::OnTaskStateChanged,
@@ -90,16 +90,17 @@ ActorKeyedServiceAndroid::ActorKeyedServiceAndroid(ActorKeyedService* service)
 
 ActorKeyedServiceAndroid::~ActorKeyedServiceAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  Java_ActorKeyedService_clearNativePtr(env, java_obj_);
+  java_obj_->clearNativePtr(env);
 }
 
-ScopedJavaLocalRef<jobject> ActorKeyedServiceAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+ScopedJavaLocalRef<JActorKeyedService>
+ActorKeyedServiceAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<JActorKeyedService>(java_obj_);
 }
 
-std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JActorTask>>
 ActorKeyedServiceAndroid::GetActiveTasks() {
-  std::vector<ScopedJavaLocalRef<jobject>> j_tasks;
+  std::vector<ScopedJavaLocalRef<JActorTask>> j_tasks;
   for (const auto& [id, task] : service_->GetActiveTasks()) {
     j_tasks.push_back(ActorTaskAndroid::GetForTask(const_cast<ActorTask*>(task))
                           ->GetJavaObject());
@@ -111,7 +112,8 @@ int32_t ActorKeyedServiceAndroid::GetActiveTasksCount() {
   return static_cast<int32_t>(service_->GetActiveTasksCount());
 }
 
-ScopedJavaLocalRef<jobject> ActorKeyedServiceAndroid::GetTask(int32_t task_id) {
+ScopedJavaLocalRef<JActorTask> ActorKeyedServiceAndroid::GetTask(
+    int32_t task_id) {
   ActorTask* task = service_->GetTask(TaskId(task_id));
   if (!task) {
     return nullptr;
@@ -156,34 +158,31 @@ void ActorKeyedServiceAndroid::NotifyBackgroundSetupFailed(
 void ActorKeyedServiceAndroid::OnTaskStateChanged(ActorTask& task) {
   JNIEnv* env = AttachCurrentThread();
   if (task.IsCompleted() && task.stopped_reason().has_value()) {
-    Java_ActorKeyedService_onTaskStopped(
-        env, java_obj_, task.id().GetUnsafeValue(),
-        static_cast<int>(task.stopped_reason().value()));
+    java_obj_->onTaskStopped(env, task.id().GetUnsafeValue(),
+                             static_cast<int>(task.stopped_reason().value()));
   }
-  Java_ActorKeyedService_onTaskStateChanged(env, java_obj_,
-                                            task.id().GetUnsafeValue(),
-                                            static_cast<int>(task.GetState()));
+  java_obj_->onTaskStateChanged(env, task.id().GetUnsafeValue(),
+                                static_cast<int>(task.GetState()));
 }
 
 void ActorKeyedServiceAndroid::OnTaskStepProgressChanged(
     ActorTask& task,
     const std::string& step_progress) {
   JNIEnv* env = AttachCurrentThread();
-  Java_ActorKeyedService_onTaskStepProgressChanged(
-      env, java_obj_, task.id().GetUnsafeValue(), step_progress);
+  java_obj_->onTaskStepProgressChanged(env, task.id().GetUnsafeValue(),
+                                       step_progress);
 }
 
 void ActorKeyedServiceAndroid::OnPendingTaskCountChanged(size_t pending_count) {
   JNIEnv* env = AttachCurrentThread();
-  Java_ActorKeyedService_onPendingTaskCountChanged(
-      env, java_obj_, static_cast<int32_t>(pending_count));
+  java_obj_->onPendingTaskCountChanged(env,
+                                       static_cast<int32_t>(pending_count));
 }
 
 void ActorKeyedServiceAndroid::OnPendingTaskAdded(
     const std::string& context_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_ActorKeyedService_onPendingTaskAdded(env, java_obj_,
-                                            service_->GetProfile(), context_id);
+  java_obj_->onPendingTaskAdded(env, service_->GetProfile(), context_id);
 }
 
 int32_t ActorKeyedServiceAndroid::GetPendingTasksCount() {
@@ -215,8 +214,8 @@ void CreateBackgroundTabForTask(
     return;
   }
   ActorKeyedServiceAndroid* bridge = ActorKeyedServiceAndroid::Get(service);
-  Java_ActorKeyedService_createBackgroundTabForTask(
-      AttachCurrentThread(), bridge->GetJavaObject(), profile, task_id.value(),
+  bridge->GetJavaObject()->createBackgroundTabForTask(
+      AttachCurrentThread(), profile, task_id.value(),
       base::android::ToJniCallback<JTab>(std::move(callback)));
 }
 
@@ -232,16 +231,15 @@ void DiscardBackgroundTabForTask(Profile* profile,
     return;
   }
   ActorKeyedServiceAndroid* bridge = ActorKeyedServiceAndroid::Get(service);
-  Java_ActorKeyedService_discardBackgroundTabForTask(
-      AttachCurrentThread(), bridge->GetJavaObject(), profile, task_id.value(),
+  bridge->GetJavaObject()->discardBackgroundTabForTask(
+      AttachCurrentThread(), profile, task_id.value(),
       static_cast<TabAndroid*>(tab));
 }
 
 void ActorKeyedServiceAndroid::OnMessageTriggerTaskStopped(
     const std::string& glic_trigger_message_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_ActorKeyedService_onMessageTriggerTaskStopped(env, java_obj_,
-                                                     glic_trigger_message_id);
+  java_obj_->onMessageTriggerTaskStopped(env, glic_trigger_message_id);
 }
 
 }  // namespace actor

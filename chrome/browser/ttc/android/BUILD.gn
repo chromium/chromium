@@ -242,8 +242,8 @@ source_set("android") {
     "ttc_shortcut_handler_android.h",
     "ttc_shortcut_utils_android.cc",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     ":settings_jni_headers",
     "//base",
     "//chrome/browser/profiles:profile",

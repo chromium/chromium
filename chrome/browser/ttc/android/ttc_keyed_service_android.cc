@@ -42,7 +42,7 @@ TtcKeyedServiceAndroid& TtcKeyedServiceAndroid::Get(TtcKeyedService& service) {
   return CHECK_DEREF(bridge);
 }
 
-ScopedJavaLocalRef<jobject> JNI_TtcKeyedServiceFactory_GetForProfile(
+ScopedJavaLocalRef<JTtcKeyedService> JNI_TtcKeyedServiceFactory_GetForProfile(
     Profile* profile) {
   if (!profile) {
     return nullptr;
@@ -60,7 +60,7 @@ TtcKeyedServiceAndroid::TtcKeyedServiceAndroid(TtcKeyedService& service)
     : service_(service) {
   JNIEnv* env = AttachCurrentThread();
   java_obj_.Reset(
-      env, Java_TtcKeyedService_create(env, reinterpret_cast<int64_t>(this)));
+      env, TtcKeyedServiceJni::create(env, reinterpret_cast<int64_t>(this)));
   state_changed_subscription_ = service_->RegisterStateChangedCallback(
       base::BindRepeating(&TtcKeyedServiceAndroid::OnServiceStateChanged,
                           base::Unretained(this)));
@@ -68,91 +68,89 @@ TtcKeyedServiceAndroid::TtcKeyedServiceAndroid(TtcKeyedService& service)
 
 TtcKeyedServiceAndroid::~TtcKeyedServiceAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_clearNativePtr(env, java_obj_);
+  java_obj_->clearNativePtr(env);
 }
 
-ScopedJavaLocalRef<jobject> TtcKeyedServiceAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+ScopedJavaLocalRef<JTtcKeyedService> TtcKeyedServiceAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<JTtcKeyedService>(java_obj_);
 }
 
-jboolean TtcKeyedServiceAndroid::IsEnabled(JNIEnv* env) {
+bool TtcKeyedServiceAndroid::IsEnabled() {
   return service_->IsEnabled();
 }
 
-jboolean TtcKeyedServiceAndroid::IsSessionActive(JNIEnv* env) {
+bool TtcKeyedServiceAndroid::IsSessionActive() {
   return service_->is_session_active();
 }
 
-int32_t TtcKeyedServiceAndroid::GetSessionLifecycle(JNIEnv* env) {
+int32_t TtcKeyedServiceAndroid::GetSessionLifecycle() {
   SessionController* controller = service_->session_controller();
   return static_cast<int32_t>(controller ? controller->GetSessionLifecycle()
                                          : SessionLifecycle::kFinished);
 }
 
-void TtcKeyedServiceAndroid::StartSession(JNIEnv* env) {
+void TtcKeyedServiceAndroid::StartSession() {
   if (!service_->IsEnabled() || service_->is_session_active()) {
     return;
   }
   service_->StartSession();
 }
 
-void TtcKeyedServiceAndroid::EndSession(JNIEnv* env) {
+void TtcKeyedServiceAndroid::EndSession() {
   service_->EndSession();
 }
 
-bool TtcKeyedServiceAndroid::SetMicMuted(JNIEnv* env, bool muted) {
+bool TtcKeyedServiceAndroid::SetMicMuted(bool muted) {
   return service_->SetMicMuted(muted);
 }
 
-bool TtcKeyedServiceAndroid::IsMicMuted(JNIEnv* env) {
+bool TtcKeyedServiceAndroid::IsMicMuted() {
   return service_->IsMicMuted();
 }
 
-int32_t TtcKeyedServiceAndroid::GetSpeaker(JNIEnv* env) {
+int32_t TtcKeyedServiceAndroid::GetSpeaker() {
   return static_cast<int32_t>(service_->GetSpeaker());
 }
 
-bool TtcKeyedServiceAndroid::CanSaveDebugTrace(JNIEnv* env) {
+bool TtcKeyedServiceAndroid::CanSaveDebugTrace() {
   return service_->CanSaveActiveSessionDebugTrace();
 }
 
-void TtcKeyedServiceAndroid::SaveDebugTrace(JNIEnv* env) {
+void TtcKeyedServiceAndroid::SaveDebugTrace() {
   service_->SaveActiveSessionDebugTrace();
 }
 
 void TtcKeyedServiceAndroid::OnAudioLevelChanged(float audio_level) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onAudioLevelChanged(env, java_obj_, audio_level);
+  java_obj_->onAudioLevelChanged(env, audio_level);
 }
 
 void TtcKeyedServiceAndroid::OnError(ErrorCode error) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onError(env, java_obj_, static_cast<int32_t>(error));
+  java_obj_->onError(env, static_cast<int32_t>(error));
 }
 
 void TtcKeyedServiceAndroid::OnTranscriptionsUpdated(
     const std::string& user_transcript,
     const std::string& model_transcript) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onTranscriptionsUpdated(env, java_obj_, user_transcript,
-                                               model_transcript);
+  java_obj_->onTranscriptionsUpdated(env, user_transcript, model_transcript);
 }
 
 void TtcKeyedServiceAndroid::OnMicMutedChanged(bool muted) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onMicMutedChanged(env, java_obj_, muted);
+  java_obj_->onMicMutedChanged(env, muted);
 }
 
 void TtcKeyedServiceAndroid::OnSpeakerChanged(Speaker speaker) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onSpeakerChanged(env, java_obj_,
-                                        static_cast<int32_t>(speaker));
+  java_obj_->onSpeakerChanged(env, static_cast<int32_t>(speaker));
 }
 
 void TtcKeyedServiceAndroid::OnVoiceFocusedWindowChanged(
     ui::WindowAndroid& window) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onVoiceFocusedWindowChanged(env, java_obj_, &window);
+  java_obj_->onVoiceFocusedWindowChanged(env, &window);
 }
 
 void TtcKeyedServiceAndroid::SetSessionView(SessionViewAndroid* session_view) {
@@ -163,16 +161,15 @@ void TtcKeyedServiceAndroid::OnServiceStateChanged(ServiceState state) {
   JNIEnv* env = AttachCurrentThread();
   // Sent with the state so that Java knows which window shows the session UI
   // from the start, rather than every window until the first focus report.
-  Java_TtcKeyedService_onServiceStateChanged(
-      env, java_obj_, static_cast<int32_t>(state),
+  java_obj_->onServiceStateChanged(
+      env, static_cast<int32_t>(state),
       session_view_ ? session_view_->GetVoiceFocusedWindow() : nullptr);
 }
 
 void TtcKeyedServiceAndroid::OnSessionLifecycleChanged(
     SessionLifecycle lifecycle) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onSessionLifecycleChanged(
-      env, java_obj_, static_cast<int32_t>(lifecycle));
+  java_obj_->onSessionLifecycleChanged(env, static_cast<int32_t>(lifecycle));
 }
 
 }  // namespace ttc

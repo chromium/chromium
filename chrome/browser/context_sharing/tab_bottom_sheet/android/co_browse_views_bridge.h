@@ -10,7 +10,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_container_type.h"
+#include "chrome/browser/context_sharing/tab_bottom_sheet/android/jni_headers/CoBrowseViews_shared_jni.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_client_type.h"
+#include "chrome/browser/context_sharing/tab_bottom_sheet/public/android/jni_headers/CoBrowseComponentProvider_shared_jni.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -35,19 +37,20 @@ namespace context_sharing {
 class CoBrowseViewsBridge : public content::WebContentsObserver {
  public:
   // Returns the Java View object from a CoBrowseViews object.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetViewFromCoBrowseViews(
-      jni_zero::JavaRef<jobject> java_co_browse_views);
+  static jni_zero::ScopedJavaLocalRef<JView> GetViewFromCoBrowseViews(
+      jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views);
 
   // Returns the Java `SidePanelContent.BackPressDelegate` of a CoBrowseViews
   // object, or null if it has none.
-  static jni_zero::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<JSidePanelContent_BackPressDelegate>
   GetSidePanelBackPressDelegateFromCoBrowseViews(
-      jni_zero::JavaRef<jobject> java_co_browse_views);
+      jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views);
 
   CoBrowseViewsBridge(tabs::TabInterface& tab,
                       context_sharing::TabBottomSheetClientType client_type,
                       context_sharing::CoBrowseContainerType container_type,
-                      jni_zero::JavaRef<jobject> bottom_sheet_content_provider,
+                      jni_zero::JavaRef<JCoBrowseComponentProvider>
+                          bottom_sheet_content_provider,
                       bool enable_pinch_to_zoom,
                       ui::ColorId background_color_id,
                       ui::ColorId placeholder_elem_color_id,
@@ -71,7 +74,7 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   void SetIsLoading(bool is_loading);
 
   // Returns the Java CoBrowseViews object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetCoBrowseViews();
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> GetCoBrowseViews();
 
   // Returns true if the Java CoBrowseViews currently holds a non-null
   // WebContents reference.
@@ -103,8 +106,9 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   base::RepeatingClosure close_callback_;
   bool is_loading_ = false;
   bool is_tab_active_ = false;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_co_browse_views_;
-  jni_zero::ScopedJavaGlobalRef<jobject> bottom_sheet_content_provider_;
+  jni_zero::ScopedJavaGlobalRef<JCoBrowseViews> java_co_browse_views_;
+  jni_zero::ScopedJavaGlobalRef<JCoBrowseComponentProvider>
+      bottom_sheet_content_provider_;
   raw_ptr<ui::WindowAndroid> window_android_ = nullptr;
   base::CallbackListSubscription tab_insert_subscription_;
   base::CallbackListSubscription tab_did_activate_subscription_;

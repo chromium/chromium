@@ -100,7 +100,7 @@ void SessionViewAndroid::OnPointerLocationsReported(
     return;
   }
   ui::ViewAndroid* view = contents->GetNativeView();
-  const jni_zero::ScopedJavaLocalRef<jobject> container =
+  const jni_zero::ScopedJavaLocalRef<JView> container =
       view->GetContainerView();
   if (!container) {
     return;
@@ -111,8 +111,8 @@ void SessionViewAndroid::OnPointerLocationsReported(
     // `point` is in DIPs from the top left of the contents' viewport.
     const gfx::Point center =
         gfx::ToRoundedPoint(view->ViewportDipToContainerPx(gfx::PointF(point)));
-    Java_TtcPointerMark_show(env, container, java_window, center.x(),
-                             center.y());
+    TtcPointerMarkJni::show(env, container, java_window, center.x(),
+                            center.y());
   }
 }
 

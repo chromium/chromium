@@ -469,15 +469,15 @@ void ActorToolsTest::StubNavigationConfirmationRequest(
 #if BUILDFLAG(IS_ANDROID)
 ScopedAndroidBackgroundStateForTesting::
     ScopedAndroidBackgroundStateForTesting() {
-  Java_ActorUtils_setActivitiesStoppedForTesting(
-      jni_zero::AttachCurrentThread(), true);
+  ActorUtilsJni::setActivitiesStoppedForTesting(jni_zero::AttachCurrentThread(),
+                                                true);
   CHECK(!base::android::ApplicationStatusListener::HasVisibleActivities());
 }
 
 ScopedAndroidBackgroundStateForTesting::
     ~ScopedAndroidBackgroundStateForTesting() {
-  Java_ActorUtils_setActivitiesStoppedForTesting(
-      jni_zero::AttachCurrentThread(), false);
+  ActorUtilsJni::setActivitiesStoppedForTesting(jni_zero::AttachCurrentThread(),
+                                                false);
   CHECK(base::android::ApplicationStatusListener::HasVisibleActivities());
 }
 

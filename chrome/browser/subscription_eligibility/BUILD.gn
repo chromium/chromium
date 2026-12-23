@@ -30,10 +30,8 @@ source_set("subscription_eligibility") {
       "android/subscription_eligibility_service_bridge.cc",
       "android/subscription_eligibility_service_bridge.h",
     ]
-    deps += [
-      ":jni_headers",
-      "//components/subscription_eligibility:tier_names",
-    ]
+    public_deps += [ ":jni_headers" ]
+    deps += [ "//components/subscription_eligibility:tier_names" ]
   }
 }
 

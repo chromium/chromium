@@ -33,13 +33,13 @@ namespace {
 // Starts to keep track of the pointer marks that are shown. The marks in a view
 // cannot be listed otherwise.
 void TrackPointerMarks() {
-  Java_TtcPointerMark_trackRingsForTesting(jni_zero::AttachCurrentThread());
+  TtcPointerMarkJni::trackRingsForTesting(jni_zero::AttachCurrentThread());
 }
 
 // Returns the centers of the pointer marks shown in the view that holds
 // `contents` since TrackPointerMarks(), in that view's pixels.
 std::vector<gfx::Point> GetPointerMarkCenters(content::WebContents& contents) {
-  const std::vector<int32_t> xy = Java_TtcPointerMark_getRingCentersForTesting(
+  const std::vector<int32_t> xy = TtcPointerMarkJni::getRingCentersForTesting(
       jni_zero::AttachCurrentThread(),
       contents.GetNativeView()->GetContainerView());
   std::vector<gfx::Point> centers;

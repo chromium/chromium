@@ -35,7 +35,6 @@ std::optional<bool> g_is_manager_ready_for_testing;
 }  // namespace
 
 void JNI_TabBottomSheetNativeInterface_OnManagerInitialized(
-    JNIEnv* env,
     ui::WindowAndroid* window_android) {
   GetManagerInitializedCallbackList().Notify(window_android);
 }
@@ -44,36 +43,34 @@ TabBottomSheetBridge::TabBottomSheetBridge(Observer* observer,
                                            tabs::TabInterface* tab)
     : observer_(observer), tab_(CHECK_DEREF(tab)) {
   JNIEnv* env = AttachCurrentThread();
-  java_bridge_.Reset(Java_TabBottomSheetNativeInterface_Constructor(
+  java_bridge_.Reset(TabBottomSheetNativeInterfaceJni::New(
       env, jni_zero::MakeRaw(this), GetTabAndroid()));
 }
 
 TabBottomSheetBridge::~TabBottomSheetBridge() {
   if (java_bridge_) {
-    Java_TabBottomSheetNativeInterface_destroy(AttachCurrentThread(),
-                                               java_bridge_);
+    java_bridge_->destroy(AttachCurrentThread());
   }
 }
 
-bool TabBottomSheetBridge::Show(jni_zero::JavaRef<jobject> co_browse_views,
-                                bool animate,
-                                bool starts_expanded) {
+bool TabBottomSheetBridge::Show(
+    jni_zero::JavaRef<JCoBrowseViews> co_browse_views,
+    bool animate,
+    bool starts_expanded) {
   if (co_browse_views.is_null()) {
     return false;
   }
-  return Java_TabBottomSheetNativeInterface_show(AttachCurrentThread(),
-                                                 java_bridge_, co_browse_views,
-                                                 animate, starts_expanded);
+  return java_bridge_->show(AttachCurrentThread(), co_browse_views, animate,
+                            starts_expanded);
 }
 
 void TabBottomSheetBridge::Close(bool animate) {
-  Java_TabBottomSheetNativeInterface_close(AttachCurrentThread(), java_bridge_,
-                                           animate);
+  java_bridge_->close(AttachCurrentThread(), animate);
 }
 
 void TabBottomSheetBridge::SuppressBottomSheetForTesting(bool suppress) {
-  Java_TabBottomSheetNativeInterface_suppressBottomSheetForTesting(  // IN-TEST
-      AttachCurrentThread(), java_bridge_, suppress);                // IN-TEST
+  java_bridge_->suppressBottomSheetForTesting(  // IN-TEST
+      AttachCurrentThread(), suppress);
 }
 
 // static
@@ -95,8 +92,7 @@ bool TabBottomSheetBridge::IsManagerReady() const {
   if (!java_bridge_) {
     return false;
   }
-  return Java_TabBottomSheetNativeInterface_isManagerReady(
-      AttachCurrentThread(), java_bridge_);
+  return java_bridge_->isManagerReady(AttachCurrentThread());
 }
 
 base::CallbackListSubscription
@@ -105,15 +101,15 @@ TabBottomSheetBridge::RegisterManagerInitializedCallback(
   return GetManagerInitializedCallbackList().Add(std::move(callback));
 }
 
-void TabBottomSheetBridge::OnClosed(JNIEnv* env) {
+void TabBottomSheetBridge::OnClosed() {
   observer_->OnClosed();
 }
 
-void TabBottomSheetBridge::OnSuppressed(JNIEnv* env) {
+void TabBottomSheetBridge::OnSuppressed() {
   observer_->OnSuppressed();
 }
 
-void TabBottomSheetBridge::OnOpened(JNIEnv* env, bool is_expanded) {
+void TabBottomSheetBridge::OnOpened(bool is_expanded) {
   observer_->OnOpened(is_expanded);
 }
 

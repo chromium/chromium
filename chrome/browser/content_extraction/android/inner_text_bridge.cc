@@ -30,7 +30,6 @@ void OnGotInnerText(
 }  // namespace
 
 static void JNI_InnerTextBridge_GetInnerText(
-    JNIEnv* env,
     JavaRef<JRenderFrameHost> jrender_frame_host,
     JavaRef<JCallback<jstring>> jcallback) {
   CHECK(jcallback);

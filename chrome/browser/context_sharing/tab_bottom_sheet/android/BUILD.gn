@@ -14,11 +14,13 @@ source_set("android") {
     "tab_bottom_sheet_bridge.h",
     "tab_bottom_sheet_client_type.h",
   ]
-  deps = [
+  public_deps = [
     ":jni_headers",
+    "//chrome/browser/context_sharing/tab_bottom_sheet/public/android:jni_headers",
+  ]
+  deps = [
     "//base",
     "//chrome/browser/android:tabs_public",
-    "//chrome/browser/context_sharing/tab_bottom_sheet/public/android:jni_headers",
     "//components/zoom",
     "//content/public/browser",
     "//skia",

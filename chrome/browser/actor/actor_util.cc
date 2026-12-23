@@ -437,7 +437,7 @@ std::optional<bool> g_supports_headless_surface_creation_for_testing;
 
 bool IsBackgroundActuationEnabled() {
 #if BUILDFLAG(IS_ANDROID)
-  return Java_ActorUtils_isBackgroundActuationEnabled(
+  return ActorUtilsJni::isBackgroundActuationEnabled(
       jni_zero::AttachCurrentThread());
 #else
   return false;

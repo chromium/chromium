@@ -1008,19 +1008,20 @@ class ScopedAndroidBrowserWindows {
   ScopedAndroidBrowserWindows& operator=(const ScopedAndroidBrowserWindows&) =
       delete;
   ~ScopedAndroidBrowserWindows() {
-    Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyAllBrowserWindows(
-        jni_zero::AttachCurrentThread());
+    BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+        destroyAllBrowserWindows(jni_zero::AttachCurrentThread());
   }
 
   BrowserWindowInterface* Create(Profile& profile, int task_id) {
     return reinterpret_cast<BrowserWindowInterface*>(
-        Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-            jni_zero::AttachCurrentThread(), task_id, profile.GetJavaObject()));
+        BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+            createBrowserWindow(jni_zero::AttachCurrentThread(), task_id,
+                                profile.GetJavaObject()));
   }
 
   void Destroy(int task_id) {
-    Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-        jni_zero::AttachCurrentThread(), task_id);
+    BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+        destroyBrowserWindow(jni_zero::AttachCurrentThread(), task_id);
   }
 };
 

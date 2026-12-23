@@ -24,7 +24,6 @@
 namespace ttc {
 
 static std::string JNI_TtcShortcutUtils_FromKeyEvent(
-    JNIEnv* env,
     jni_zero::JavaRef<JKeyEvent> j_key_event) {
   std::optional<ui::Accelerator> accelerator =
       ui::AcceleratorManagerAndroid::AcceleratorFromKeyEvent(j_key_event);
@@ -40,8 +39,7 @@ static std::string JNI_TtcShortcutUtils_FromKeyEvent(
   return shortcut;
 }
 
-static int32_t JNI_TtcShortcutUtils_GetStatus(JNIEnv* env,
-                                              const std::string& shortcut) {
+static int32_t JNI_TtcShortcutUtils_GetStatus(const std::string& shortcut) {
   // A value that names no shortcut parses to an empty accelerator, which is
   // invalid.
   return static_cast<int32_t>(
@@ -49,7 +47,6 @@ static int32_t JNI_TtcShortcutUtils_GetStatus(JNIEnv* env,
 }
 
 static std::string JNI_TtcShortcutUtils_Canonicalize(
-    JNIEnv* env,
     const std::string& shortcut) {
   // Several values can name the same shortcut, e.g. with the modifiers in
   // another order. This is the one FromKeyEvent() gives.
@@ -61,7 +58,6 @@ static std::string JNI_TtcShortcutUtils_Canonicalize(
 }
 
 static std::vector<std::u16string> JNI_TtcShortcutUtils_GetKeyLabels(
-    JNIEnv* env,
     const std::string& shortcut) {
   return ui::Command::StringToAccelerator(shortcut)
       .GetShortcutVectorRepresentation();

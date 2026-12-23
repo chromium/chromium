@@ -264,7 +264,10 @@ SidePanelNativeView GlicSidePanelCoordinatorDesktopAndroid::CreateView(
   if (!co_browse_views_) {
     return nullptr;
   }
-  auto java_views = co_browse_views_->GetOrCreateJavaCoBrowseViews();
+  // `GetOrCreateJavaCoBrowseViews()` returns an untyped `jobject` until
+  // `chrome/browser/glic/` is migrated.
+  auto java_views =
+      co_browse_views_->GetOrCreateJavaCoBrowseViews().As<JCoBrowseViews>();
   if (!java_views) {
     return nullptr;
   }

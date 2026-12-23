@@ -31,7 +31,7 @@ constexpr int kExpectedChannels = 1;
 }  // namespace
 
 AndroidSpeechSource::AndroidSpeechSource() {
-  java_recognizer_.Reset(Java_TtcSpeechRecognizer_create(
+  java_recognizer_.Reset(TtcSpeechRecognizerJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 }
 
@@ -40,8 +40,7 @@ AndroidSpeechSource::~AndroidSpeechSource() {
   on_hypothesis_.Reset();
   on_segment_reset_.Reset();
   on_unavailable_.Reset();
-  Java_TtcSpeechRecognizer_destroy(jni_zero::AttachCurrentThread(),
-                                   java_recognizer_);
+  java_recognizer_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void AndroidSpeechSource::Start(std::string_view locale,
@@ -55,8 +54,7 @@ void AndroidSpeechSource::Start(std::string_view locale,
   on_hypothesis_ = std::move(on_hypothesis);
   on_segment_reset_ = std::move(on_segment_reset);
   on_unavailable_ = std::move(on_unavailable);
-  Java_TtcSpeechRecognizer_start(jni_zero::AttachCurrentThread(),
-                                 java_recognizer_, locale);
+  java_recognizer_->start(jni_zero::AttachCurrentThread(), locale);
 }
 
 void AndroidSpeechSource::Stop() {
@@ -65,8 +63,7 @@ void AndroidSpeechSource::Stop() {
   on_hypothesis_.Reset();
   on_segment_reset_.Reset();
   on_unavailable_.Reset();
-  Java_TtcSpeechRecognizer_stop(jni_zero::AttachCurrentThread(),
-                                java_recognizer_);
+  java_recognizer_->stop(jni_zero::AttachCurrentThread());
 }
 
 void AndroidSpeechSource::PushAudioChunk(base::span<const int16_t> pcm_data,
@@ -78,9 +75,8 @@ void AndroidSpeechSource::PushAudioChunk(base::span<const int16_t> pcm_data,
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TtcSpeechRecognizer_pushAudio(
-      env, java_recognizer_,
-      base::android::ToJavaByteArray(env, base::as_bytes(pcm_data)));
+  java_recognizer_->pushAudio(
+      env, base::android::ToJavaByteArray(env, base::as_bytes(pcm_data)));
 }
 
 void AndroidSpeechSource::OnHypothesis(const std::string& text, bool is_final) {

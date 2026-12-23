@@ -94,9 +94,9 @@ source_set("extraction_service_impl") {
       "android/page_content_extraction_tab_model_observer_android.cc",
       "android/page_content_extraction_tab_model_observer_android.h",
     ]
+    public_deps += [ ":service_jni_headers" ]
     deps += [
       ":factory_jni_headers",
-      ":service_jni_headers",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/tabwindow",
       "//chrome/browser/ui/android/tab_model",

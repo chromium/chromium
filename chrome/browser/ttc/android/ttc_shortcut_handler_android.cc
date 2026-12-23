@@ -36,25 +36,22 @@ constexpr int kModifierMask =
 // Reports the shortcuts to the Java TtcShortcutHandler.
 class JavaDelegate : public TtcShortcutHandlerAndroid::Delegate {
  public:
-  explicit JavaDelegate(jni_zero::JavaRef<jobject> java_obj)
+  explicit JavaDelegate(jni_zero::JavaRef<JTtcShortcutHandler> java_obj)
       : java_obj_(java_obj) {}
 
   // TtcShortcutHandlerAndroid::Delegate:
   void OnKeyboardShortcut() override {
-    Java_TtcShortcutHandler_onKeyboardShortcut(AttachCurrentThread(),
-                                               java_obj_);
+    java_obj_->onKeyboardShortcut(AttachCurrentThread());
   }
   void OnHoldToSpeakStarted() override {
-    Java_TtcShortcutHandler_onHoldToSpeakStarted(AttachCurrentThread(),
-                                                 java_obj_);
+    java_obj_->onHoldToSpeakStarted(AttachCurrentThread());
   }
   void OnHoldToSpeakEnded() override {
-    Java_TtcShortcutHandler_onHoldToSpeakEnded(AttachCurrentThread(),
-                                               java_obj_);
+    java_obj_->onHoldToSpeakEnded(AttachCurrentThread());
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTtcShortcutHandler> java_obj_;
 };
 
 // Registers the shortcuts with a window's ui::AcceleratorManagerAndroid.
@@ -117,7 +114,7 @@ TtcShortcutHandlerAndroid::~TtcShortcutHandlerAndroid() {
   UnregisterAll();
 }
 
-void TtcShortcutHandlerAndroid::Destroy(JNIEnv* env) {
+void TtcShortcutHandlerAndroid::Destroy() {
   delete this;
 }
 
@@ -229,10 +226,10 @@ void TtcShortcutHandlerAndroid::StopHolding() {
   delegate_->OnHoldToSpeakEnded();
 }
 
-static int64_t JNI_TtcShortcutHandler_Init(JNIEnv* env,
-                                           jni_zero::JavaRef<jobject> java_obj,
-                                           ui::WindowAndroid* window,
-                                           Profile* profile) {
+static int64_t JNI_TtcShortcutHandler_Init(
+    jni_zero::JavaRef<JTtcShortcutHandler> java_obj,
+    ui::WindowAndroid* window,
+    Profile* profile) {
   // TTC settings follow the original profile, like the settings page.
   return reinterpret_cast<int64_t>(new TtcShortcutHandlerAndroid(
       std::make_unique<JavaDelegate>(java_obj),

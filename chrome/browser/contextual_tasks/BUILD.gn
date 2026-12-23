@@ -363,6 +363,7 @@ source_set("ui") {
 
   if (is_android) {
     public_deps += [
+      ":jni_headers",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
       "//components/messages/android",
     ]
@@ -566,8 +567,8 @@ source_set("ui_impl") {
       "android/contextual_tasks_panel_host_desktop_android.cc",
       "android/contextual_tasks_toast.cc",
     ]
+    public_deps = [ ":jni_headers" ]
     deps += [
-      ":jni_headers",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/android:window_color_provider_delegate",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",

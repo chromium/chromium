@@ -15,18 +15,18 @@
 namespace contextual_tasks {
 
 static jni_zero::JniUniquePtr<ContextualTasksControlCoordinatorAndroid>
-JNI_ContextualTasksControlCoordinator_Init(JNIEnv* env,
-                                           jni_zero::JavaRef<jobject> obj,
-                                           Profile* profile) {
+JNI_ContextualTasksControlCoordinator_Init(
+    jni_zero::JavaRef<JContextualTasksControlCoordinator> obj,
+    Profile* profile) {
   return jni_zero::MakeUnique<ContextualTasksControlCoordinatorAndroid>(
-      env, obj, profile);
+      obj, profile);
 }
 
 ContextualTasksControlCoordinatorAndroid::
-    ContextualTasksControlCoordinatorAndroid(JNIEnv* env,
-                                             jni_zero::JavaRef<jobject> obj,
-                                             Profile* profile)
-    : java_obj_(env, obj) {
+    ContextualTasksControlCoordinatorAndroid(
+        jni_zero::JavaRef<JContextualTasksControlCoordinator> obj,
+        Profile* profile)
+    : java_obj_(obj) {
   CHECK(profile, base::NotFatalUntil::M161);
   if (auto* service = ContextualTasksServiceFactory::GetForProfile(profile)) {
     scoped_observation_.Observe(service);
@@ -40,24 +40,23 @@ void ContextualTasksControlCoordinatorAndroid::OnTaskAdded(
     const ContextualTask& task,
     ContextualTasksService::TriggerSource source) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksControlCoordinator_onTaskTitleChanged(
-      env, java_obj_, task.GetTaskId().AsLowercaseString(), task.GetTitle());
+  java_obj_->onTaskTitleChanged(env, task.GetTaskId().AsLowercaseString(),
+                                task.GetTitle());
 }
 
 void ContextualTasksControlCoordinatorAndroid::OnTaskUpdated(
     const ContextualTask& task,
     ContextualTasksService::TriggerSource source) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksControlCoordinator_onTaskTitleChanged(
-      env, java_obj_, task.GetTaskId().AsLowercaseString(), task.GetTitle());
+  java_obj_->onTaskTitleChanged(env, task.GetTaskId().AsLowercaseString(),
+                                task.GetTitle());
 }
 
 void ContextualTasksControlCoordinatorAndroid::OnTaskRemoved(
     const base::Uuid& task_id,
     ContextualTasksService::TriggerSource source) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksControlCoordinator_onTaskRemoved(
-      env, java_obj_, task_id.AsLowercaseString());
+  java_obj_->onTaskRemoved(env, task_id.AsLowercaseString());
 }
 
 void ContextualTasksControlCoordinatorAndroid::OnWillBeDestroyed() {

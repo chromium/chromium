@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_TTC_ANDROID_TTC_SHORTCUT_HANDLER_ANDROID_H_
 #define CHROME_BROWSER_TTC_ANDROID_TTC_SHORTCUT_HANDLER_ANDROID_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <vector>
 
@@ -73,7 +71,7 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget,
   ~TtcShortcutHandlerAndroid() override;
 
   // Called by Java when the handler is no longer needed.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // ui::AcceleratorTarget:
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;

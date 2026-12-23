@@ -9,6 +9,7 @@
 
 #include "base/containers/flat_set.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/subscription_eligibility/jni_headers/SubscriptionEligibilityService_shared_jni.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -18,9 +19,9 @@ namespace subscription_eligibility {
 class SubscriptionEligibilityServiceBridge
     : public SubscriptionEligibilityService::Observer {
  public:
-  SubscriptionEligibilityServiceBridge(JNIEnv* env,
-                                       jni_zero::JavaRef<jobject> java_ref,
-                                       SubscriptionEligibilityService* service);
+  SubscriptionEligibilityServiceBridge(
+      jni_zero::JavaRef<JSubscriptionEligibilityService> java_ref,
+      SubscriptionEligibilityService* service);
 
   SubscriptionEligibilityServiceBridge(
       const SubscriptionEligibilityServiceBridge&) = delete;
@@ -30,8 +31,8 @@ class SubscriptionEligibilityServiceBridge
   ~SubscriptionEligibilityServiceBridge() override;
 
   // Called from Java.
-  void Destroy(JNIEnv* env);
-  int32_t GetAiSubscriptionTier(JNIEnv* env);
+  void Destroy();
+  int32_t GetAiSubscriptionTier();
 
  private:
   // SubscriptionEligibilityService::Observer:
@@ -39,7 +40,7 @@ class SubscriptionEligibilityServiceBridge
   void OnSubscriptionBenefitsUpdated(
       const base::flat_set<std::string>& subscription_benefits) override;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JSubscriptionEligibilityService> java_ref_;
   base::WeakPtr<SubscriptionEligibilityService> service_;
 };
 

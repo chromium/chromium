@@ -218,7 +218,10 @@ source_set("glic") {
       "//chrome/browser/ui/tabs",
     ]
   } else {  # is_android
-    public_deps += [ "//chrome/browser/android:resource_mapper" ]
+    public_deps += [
+      "//chrome/browser/android:resource_mapper",
+      "//chrome/browser/context_sharing/tab_bottom_sheet/android",
+    ]
     sources += [
       "public/widget/glic_side_panel_coordinator_android.h",
       "public/widget/glic_side_panel_coordinator_desktop_android.h",
@@ -227,7 +230,6 @@ source_set("glic") {
 
     deps += [
       "//chrome/browser/android:tabs_public",
-      "//chrome/browser/context_sharing/tab_bottom_sheet/android",
       "//chrome/browser/glic/android:jni_headers",
     ]
   }

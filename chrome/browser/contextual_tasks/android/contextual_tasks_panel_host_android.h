@@ -11,7 +11,6 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_bridge.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
 class TabAndroid;
@@ -77,9 +76,6 @@ class ContextualTasksPanelHostAndroid
   // window. Returns nullptr if no active tab is found or if it doesn't have an
   // associated TabAndroid.
   TabAndroid* GetTabAndroid() const;
-
-  // Creates a TabBottomSheetContentProvider to be used by TabBottomSheet.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateBottomSheetContentProvider();
 
   // The browser window this host is attached to. Must outlive this object.
   const raw_ptr<BrowserWindowInterface> browser_window_;

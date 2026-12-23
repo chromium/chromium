@@ -86,15 +86,14 @@ bool OptimizationGuideKeyedServiceFactory::ServiceIsNULLWhileTesting() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_OptimizationGuideBridgeFactory_GetForProfile(JNIEnv* env,
-                                                 Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JOptimizationGuideBridge>
+JNI_OptimizationGuideBridgeFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
 
   OptimizationGuideKeyedService* service =
       OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
   if (!service) {
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+    return nullptr;
   }
   return service->GetJavaObject();
 }

@@ -41,7 +41,7 @@ namespace android {
 
 namespace {
 
-ScopedJavaLocalRef<jbyteArray> ToJavaSerializedAnyMetadata(
+ScopedJavaLocalRef<JArray<int8_t>> ToJavaSerializedAnyMetadata(
     JNIEnv* env,
     const optimization_guide::OptimizationMetadata& optimization_metadata) {
   // We do not expect the following metadatas to be populated for optimization
@@ -58,11 +58,11 @@ ScopedJavaLocalRef<jbyteArray> ToJavaSerializedAnyMetadata(
 }
 
 void OnOptimizationGuideDecision(
-    JavaRef<jobject> java_callback,
+    JavaRef<JOptimizationGuideBridge_OptimizationGuideCallback> java_callback,
     optimization_guide::OptimizationGuideDecision decision,
     const optimization_guide::OptimizationMetadata& metadata) {
   JNIEnv* env = AttachCurrentThread();
-  Java_OptimizationGuideBridge_onOptimizationGuideDecision(
+  OptimizationGuideBridgeJni::onOptimizationGuideDecision(
       env, java_callback, static_cast<int>(decision),
       ToJavaSerializedAnyMetadata(env, metadata));
 }
@@ -80,13 +80,14 @@ OptimizationTypeSet ToOptTypesSet(
 }
 
 void OnOnDemandOptimizationGuideDecision(
-    JavaRef<jobject> java_callback,
+    JavaRef<JOptimizationGuideBridge_OnDemandOptimizationGuideCallback>
+        java_callback,
     const GURL& url,
     const base::flat_map<proto::OptimizationType,
                          OptimizationGuideDecisionWithMetadata>& metadata) {
   JNIEnv* env = AttachCurrentThread();
   for (const auto& type_and_decision : metadata) {
-    Java_OptimizationGuideBridge_onOnDemandOptimizationGuideDecision(
+    OptimizationGuideBridgeJni::onOnDemandOptimizationGuideDecision(
         env, java_callback, url::GURLAndroid::FromNativeGURL(env, url),
         static_cast<int>(type_and_decision.first),
         static_cast<int>(type_and_decision.second.decision),
@@ -102,7 +103,7 @@ OptimizationGuideBridge::GetCachedNotifications(
     proto::OptimizationType optimization_type) {
   JNIEnv* env = AttachCurrentThread();
   std::vector<std::vector<uint8_t>> encoded_notifications =
-      Java_OptimizationGuideBridge_getEncodedPushNotifications(
+      OptimizationGuideBridgeJni::getEncodedPushNotifications(
           env, static_cast<int>(optimization_type));
 
   std::vector<proto::HintNotificationPayload> notifications;
@@ -122,7 +123,7 @@ OptimizationTypeSet
 OptimizationGuideBridge::GetOptTypesWithPushNotifications() {
   JNIEnv* env = AttachCurrentThread();
   return ToOptTypesSet(
-      Java_OptimizationGuideBridge_getOptTypesWithPushNotifications(env));
+      OptimizationGuideBridgeJni::getOptTypesWithPushNotifications(env));
 }
 
 // static
@@ -130,7 +131,7 @@ OptimizationTypeSet
 OptimizationGuideBridge::GetOptTypesThatOverflowedPushNotifications() {
   JNIEnv* env = AttachCurrentThread();
   return ToOptTypesSet(
-      Java_OptimizationGuideBridge_getOptTypesThatOverflowedPushNotifications(
+      OptimizationGuideBridgeJni::getOptTypesThatOverflowedPushNotifications(
           env));
 }
 
@@ -138,7 +139,7 @@ OptimizationGuideBridge::GetOptTypesThatOverflowedPushNotifications() {
 void OptimizationGuideBridge::ClearCacheForOptimizationType(
     proto::OptimizationType opt_type) {
   JNIEnv* env = AttachCurrentThread();
-  Java_OptimizationGuideBridge_clearCachedPushNotifications(
+  OptimizationGuideBridgeJni::clearCachedPushNotifications(
       env, static_cast<int>(opt_type));
 }
 
@@ -150,11 +151,11 @@ void OptimizationGuideBridge::OnNotificationNotHandledByNative(
     return;
 
   JNIEnv* env = AttachCurrentThread();
-  Java_OptimizationGuideBridge_onPushNotificationNotHandledByNative(
+  OptimizationGuideBridgeJni::onPushNotificationNotHandledByNative(
       env, ToJavaByteArray(env, encoded_notification));
 }
 
-void OptimizationGuideBridge::OnDeferredStartup(JNIEnv* env) {
+void OptimizationGuideBridge::OnDeferredStartup() {
   optimization_guide_keyed_service_->GetHintsManager()->OnDeferredStartup();
 }
 
@@ -166,8 +167,7 @@ OptimizationGuideBridge::OptimizationGuideBridge(
 
 OptimizationGuideBridge::~OptimizationGuideBridge() {
   if (java_ref_) {
-    Java_OptimizationGuideBridge_clearNativePtr(AttachCurrentThread(),
-                                                java_ref_);
+    java_ref_->clearNativePtr(AttachCurrentThread());
   }
 }
 
@@ -188,22 +188,23 @@ void OptimizationGuideBridge::RegisterOptimizationTypes(
 }
 
 void OptimizationGuideBridge::CanApplyOptimization(
-    JNIEnv* env,
     const GURL& url,
     int32_t optimization_type,
-    JavaRef<jobject> java_callback) {
+    JavaRef<JOptimizationGuideBridge_OptimizationGuideCallback> java_callback) {
   optimization_guide_keyed_service_->CanApplyOptimization(
       url,
       static_cast<optimization_guide::proto::OptimizationType>(
           optimization_type),
       base::BindOnce(&OnOptimizationGuideDecision,
-                     ScopedJavaGlobalRef<jobject>(env, java_callback)));
+                     ScopedJavaGlobalRef<
+                         JOptimizationGuideBridge_OptimizationGuideCallback>(
+                         java_callback)));
 }
 
-ScopedJavaLocalRef<jobject> OptimizationGuideBridge::CanApplyOptimizationSync(
-    JNIEnv* env,
-    const GURL& url,
-    int32_t optimization_type) {
+ScopedJavaLocalRef<JOptimizationGuideDecisionWithMetadata>
+OptimizationGuideBridge::CanApplyOptimizationSync(JNIEnv* env,
+                                                  const GURL& url,
+                                                  int32_t optimization_type) {
   optimization_guide::OptimizationMetadata metadata;
 
   auto decision = optimization_guide_keyed_service_->CanApplyOptimization(
@@ -212,7 +213,7 @@ ScopedJavaLocalRef<jobject> OptimizationGuideBridge::CanApplyOptimizationSync(
           optimization_type),
       /* optimization_metadata = */ &metadata);
 
-  return Java_OptimizationGuideBridge_createDecisionWithMetadata(
+  return OptimizationGuideBridgeJni::createDecisionWithMetadata(
       env, static_cast<int>(decision),
       ToJavaSerializedAnyMetadata(env, metadata));
 }
@@ -222,7 +223,8 @@ void OptimizationGuideBridge::CanApplyOptimizationOnDemand(
     const std::vector<GURL>& urls,
     const std::vector<int32_t>& optimization_types,
     int32_t request_context,
-    JavaRef<jobject> java_callback,
+    JavaRef<JOptimizationGuideBridge_OnDemandOptimizationGuideCallback>
+        java_callback,
     JavaRef<JArray<int8_t>> request_context_metadata_serialized) {
   std::optional<optimization_guide::proto::RequestContextMetadata>
       request_context_metadata;
@@ -242,14 +244,17 @@ void OptimizationGuideBridge::CanApplyOptimizationOnDemand(
   optimization_guide_keyed_service_->CanApplyOptimizationOnDemand(
       urls, ToOptTypesSet(optimization_types),
       static_cast<proto::RequestContext>(request_context),
-      base::BindRepeating(&OnOnDemandOptimizationGuideDecision,
-                          ScopedJavaGlobalRef<jobject>(env, java_callback)),
+      base::BindRepeating(
+          &OnOnDemandOptimizationGuideDecision,
+          ScopedJavaGlobalRef<
+              JOptimizationGuideBridge_OnDemandOptimizationGuideCallback>(
+              env, java_callback)),
       request_context_metadata);
 }
 
 void OptimizationGuideBridge::OnNewPushNotification(
     JNIEnv* env,
-    JavaRef<jbyteArray> j_encoded_notification) {
+    JavaRef<JArray<int8_t>> j_encoded_notification) {
   if (!j_encoded_notification)
     return;
 

@@ -181,7 +181,7 @@ void OnImageRetrievedForAskGoogle(
 DEFINE_USER_DATA(ContextualTasksBridge);
 
 static int64_t JNI_ContextualTasksBridge_Init(
-    jni_zero::JavaRef<jobject> caller,
+    jni_zero::JavaRef<JContextualTasksBridge> caller,
     BrowserWindowInterface* browser_window,
     Profile* profile) {
   CHECK(browser_window);
@@ -199,7 +199,7 @@ ContextualTasksBridge* ContextualTasksBridge::From(
 }
 
 ContextualTasksBridge::ContextualTasksBridge(
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JContextualTasksBridge> obj,
     BrowserWindowInterface* browser_window,
     Profile* profile)
     : profile_(profile),
@@ -338,7 +338,7 @@ void ContextualTasksBridge::UndoClose() {
 
 void ContextualTasksBridge::StartPlatformVoiceRecognition() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksBridge_startVoiceRecognition(env, java_obj_);
+  java_obj_->startVoiceRecognition(env);
 }
 
 void ContextualTasksBridge::OnVoiceTranscribed(const std::string& query) {
@@ -347,12 +347,12 @@ void ContextualTasksBridge::OnVoiceTranscribed(const std::string& query) {
 
 void ContextualTasksBridge::NotifyShowUndoSnackbar() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksBridge_showUndoSnackbar(env, java_obj_);
+  java_obj_->showUndoSnackbar(env);
 }
 
 void ContextualTasksBridge::NotifyOpenFeedbackUi(const GURL& page_url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksBridge_openFeedbackUi(env, java_obj_, page_url.spec());
+  java_obj_->openFeedbackUi(env, page_url.spec());
 }
 
 void ContextualTasksBridge::ShowPageInfo(content::WebContents* web_contents) {
@@ -360,8 +360,7 @@ void ContextualTasksBridge::ShowPageInfo(content::WebContents* web_contents) {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualTasksBridge_showPageInfo(env, java_obj_,
-                                          web_contents->GetJavaWebContents());
+  java_obj_->showPageInfo(env, web_contents->GetJavaWebContents());
 }
 
 // static

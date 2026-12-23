@@ -18,25 +18,21 @@ using jni_zero::JavaRef;
 namespace subscription_eligibility {
 
 int64_t JNI_SubscriptionEligibilityService_CreateBridge(
-    JNIEnv* env,
-    JavaRef<jobject> j_caller,
+    JavaRef<JSubscriptionEligibilityService> j_caller,
     JavaRef<JProfile> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   SubscriptionEligibilityService* service =
       SubscriptionEligibilityServiceFactory::GetForProfile(profile);
 
   // The Java object will manage the lifecycle of this C++ bridge.
-  auto* bridge =
-      new SubscriptionEligibilityServiceBridge(env, j_caller, service);
+  auto* bridge = new SubscriptionEligibilityServiceBridge(j_caller, service);
   return reinterpret_cast<intptr_t>(bridge);
 }
 
 SubscriptionEligibilityServiceBridge::SubscriptionEligibilityServiceBridge(
-    JNIEnv* env,
-    JavaRef<jobject> java_ref,
+    JavaRef<JSubscriptionEligibilityService> java_ref,
     SubscriptionEligibilityService* service)
-    : java_ref_(env, java_ref),
-      service_(service ? service->GetWeakPtr() : nullptr) {
+    : java_ref_(java_ref), service_(service ? service->GetWeakPtr() : nullptr) {
   if (service_) {
     service_->AddObserver(this);
   }
@@ -48,12 +44,11 @@ SubscriptionEligibilityServiceBridge::~SubscriptionEligibilityServiceBridge() {
   }
 }
 
-void SubscriptionEligibilityServiceBridge::Destroy(JNIEnv* env) {
+void SubscriptionEligibilityServiceBridge::Destroy() {
   delete this;
 }
 
-int32_t SubscriptionEligibilityServiceBridge::GetAiSubscriptionTier(
-    JNIEnv* env) {
+int32_t SubscriptionEligibilityServiceBridge::GetAiSubscriptionTier() {
   if (!service_) {
     return 0;
   }
@@ -65,15 +60,13 @@ DEFINE_JNI_FOR_SubscriptionEligibilityService()
 void SubscriptionEligibilityServiceBridge::OnAiSubscriptionTierUpdated(
     int32_t new_subscription_tier) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SubscriptionEligibilityService_onAiSubscriptionTierChanged(env,
-                                                                  java_ref_);
+  java_ref_->onAiSubscriptionTierChanged(env);
 }
 
 void SubscriptionEligibilityServiceBridge::OnSubscriptionBenefitsUpdated(
     const base::flat_set<std::string>& subscription_benefits) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SubscriptionEligibilityService_onSubscriptionBenefitsChanged(env,
-                                                                    java_ref_);
+  java_ref_->onSubscriptionBenefitsChanged(env);
 }
 
 }  // namespace subscription_eligibility

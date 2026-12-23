@@ -45,25 +45,28 @@ class OptimizationGuideBridge {
 
   void RegisterOptimizationTypes(
       const std::vector<int32_t>& optimization_types);
-  void CanApplyOptimization(JNIEnv* env,
-                            const GURL& url,
-                            int32_t optimization_type,
-                            jni_zero::JavaRef<jobject> java_callback);
-  jni_zero::ScopedJavaLocalRef<jobject> CanApplyOptimizationSync(
-      JNIEnv* env,
+  void CanApplyOptimization(
       const GURL& url,
-      int32_t optimization_type);
+      int32_t optimization_type,
+      jni_zero::JavaRef<JOptimizationGuideBridge_OptimizationGuideCallback>
+          java_callback);
+  jni_zero::ScopedJavaLocalRef<JOptimizationGuideDecisionWithMetadata>
+  CanApplyOptimizationSync(JNIEnv* env,
+                           const GURL& url,
+                           int32_t optimization_type);
   void CanApplyOptimizationOnDemand(
       JNIEnv* env,
       const std::vector<GURL>& urls,
       const std::vector<int32_t>& optimization_types,
       int32_t request_context,
-      jni_zero::JavaRef<jobject> java_callback,
+      jni_zero::JavaRef<
+          JOptimizationGuideBridge_OnDemandOptimizationGuideCallback>
+          java_callback,
       jni_zero::JavaRef<JArray<int8_t>> request_context_metadata_serialized);
   void OnNewPushNotification(
       JNIEnv* env,
-      jni_zero::JavaRef<jbyteArray> j_encoded_notification);
-  void OnDeferredStartup(JNIEnv* env);
+      jni_zero::JavaRef<JArray<int8_t>> j_encoded_notification);
+  void OnDeferredStartup();
 
  private:
   raw_ptr<OptimizationGuideKeyedService> optimization_guide_keyed_service_;

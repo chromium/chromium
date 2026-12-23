@@ -52,21 +52,21 @@ ActorTaskAndroid* ActorTaskAndroid::GetForTask(ActorTask* task) {
 ActorTaskAndroid::ActorTaskAndroid(ActorTask* task) : task_(task) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      env,
-      Java_ActorTask_Constructor(
-          env, reinterpret_cast<int64_t>(this), task_->id().GetUnsafeValue(),
-          task_->title(), task_->GetProfile()->GetJavaObject(),
-          GetGlicConversationId(), task_->IsExperimentalTriggering()));
+      env, ActorTaskJni::New(env, reinterpret_cast<int64_t>(this),
+                             task_->id().GetUnsafeValue(), task_->title(),
+                             task_->GetProfile()->GetJavaObject(),
+                             GetGlicConversationId(),
+                             task_->IsExperimentalTriggering()));
 }
 
 ActorTaskAndroid::~ActorTaskAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ActorTask_clearNativePtr(env, java_obj_);
+  java_obj_->clearNativePtr(env);
   task_ = nullptr;
 }
 
-ScopedJavaLocalRef<jobject> ActorTaskAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+ScopedJavaLocalRef<JActorTask> ActorTaskAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<JActorTask>(java_obj_);
 }
 
 std::optional<std::string> ActorTaskAndroid::GetGlicConversationId() {

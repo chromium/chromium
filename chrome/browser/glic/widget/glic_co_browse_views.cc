@@ -250,7 +250,9 @@ void GlicCoBrowseViews::EnsureBridgeCreated() {
                        : context_sharing::CoBrowseContainerType::kSidePanel;
   views_bridge_ = std::make_unique<context_sharing::CoBrowseViewsBridge>(
       *tab_, context_sharing::TabBottomSheetClientType::kGlic, container_type,
-      jni_zero::ScopedJavaLocalRef<jobject>(env, component_provider_),
+      // `component_provider_` holds a `CoBrowseComponentProvider` and is typed
+      // as `jobject` until `chrome/browser/glic/` is migrated.
+      component_provider_.As<JCoBrowseComponentProvider>(),
       /*enable_pinch_to_zoom=*/false, kColorGlicBackground,
       kColorGlicPlaceholderElem,
       base::BindRepeating(&GlicCoBrowseViews::OnCloseRequested,

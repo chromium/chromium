@@ -35,32 +35,32 @@ using jni_zero::AttachCurrentThread;
 namespace context_sharing {
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JView>
 CoBrowseViewsBridge::GetViewFromCoBrowseViews(
-    jni_zero::JavaRef<jobject> java_co_browse_views) {
+    jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views) {
   if (!java_co_browse_views) {
     return nullptr;
   }
   JNIEnv* env = AttachCurrentThread();
-  return Java_CoBrowseViews_getView(env, java_co_browse_views);
+  return java_co_browse_views->getView(env);
 }
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JSidePanelContent_BackPressDelegate>
 CoBrowseViewsBridge::GetSidePanelBackPressDelegateFromCoBrowseViews(
-    jni_zero::JavaRef<jobject> java_co_browse_views) {
+    jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views) {
   if (!java_co_browse_views) {
     return nullptr;
   }
-  return Java_CoBrowseViews_getSidePanelBackPressDelegate(AttachCurrentThread(),
-                                                          java_co_browse_views);
+  return java_co_browse_views->getSidePanelBackPressDelegate(
+      AttachCurrentThread());
 }
 
 CoBrowseViewsBridge::CoBrowseViewsBridge(
     tabs::TabInterface& tab,
     context_sharing::TabBottomSheetClientType client_type,
     context_sharing::CoBrowseContainerType container_type,
-    jni_zero::JavaRef<jobject> bottom_sheet_content_provider,
+    jni_zero::JavaRef<JCoBrowseComponentProvider> bottom_sheet_content_provider,
     bool enable_pinch_to_zoom,
     ui::ColorId background_color_id,
     ui::ColorId placeholder_elem_color_id,
@@ -90,7 +90,7 @@ CoBrowseViewsBridge::CoBrowseViewsBridge(
 CoBrowseViewsBridge::~CoBrowseViewsBridge() {
   if (bottom_sheet_content_provider_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_CoBrowseComponentProvider_destroy(env, bottom_sheet_content_provider_);
+    bottom_sheet_content_provider_->destroy(env);
     bottom_sheet_content_provider_.Reset();
   }
 
@@ -136,19 +136,19 @@ bool CoBrowseViewsBridge::CreateCoBrowseViews(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  java_co_browse_views_.Reset(Java_CoBrowseViewFactory_buildCoBrowseViews(
+  java_co_browse_views_.Reset(CoBrowseViewFactoryJni::buildCoBrowseViews(
       env, window_android, web_contents, background_color,
       placeholder_elem_color, static_cast<int>(client_type_),
       static_cast<int>(container_type_), request_focus,
       bottom_sheet_content_provider_,
       close_callback_ ? close_callback_ : base::DoNothing()));
   if (is_loading_ && !java_co_browse_views_.is_null()) {
-    Java_CoBrowseViews_setIsLoading(env, java_co_browse_views_,
-                                    /*is_loading=*/true);
+    java_co_browse_views_->setIsLoading(env,
+                                        /*isLoading=*/true);
   }
   if (!is_tab_active_ && !java_co_browse_views_.is_null()) {
-    Java_CoBrowseViews_setIsTabActive(env, java_co_browse_views_,
-                                      /*is_tab_active=*/false);
+    java_co_browse_views_->setIsTabActive(env,
+                                          /*isTabActive=*/false);
   }
 
   return !java_co_browse_views_.is_null();
@@ -190,24 +190,20 @@ void CoBrowseViewsBridge::SetWebContents(content::WebContents* web_contents,
     SetTabActive(false);
   }
   JNIEnv* env = AttachCurrentThread();
-  Java_CoBrowseViews_setWebContents(env, java_co_browse_views_, web_contents,
-                                    request_focus);
+  java_co_browse_views_->setWebContents(env, web_contents, request_focus);
 }
 
 void CoBrowseViewsBridge::SetIsLoading(bool is_loading) {
   is_loading_ = is_loading;
   if (!java_co_browse_views_.is_null()) {
     JNIEnv* env = AttachCurrentThread();
-    Java_CoBrowseViews_setIsLoading(env, java_co_browse_views_, is_loading);
+    java_co_browse_views_->setIsLoading(env, is_loading);
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CoBrowseViewsBridge::GetCoBrowseViews() {
-  if (!java_co_browse_views_) {
-    return nullptr;
-  }
-  JNIEnv* env = AttachCurrentThread();
-  return jni_zero::ScopedJavaLocalRef<jobject>(env, java_co_browse_views_);
+jni_zero::ScopedJavaLocalRef<JCoBrowseViews>
+CoBrowseViewsBridge::GetCoBrowseViews() {
+  return jni_zero::ScopedJavaLocalRef<JCoBrowseViews>(java_co_browse_views_);
 }
 
 bool CoBrowseViewsBridge::HasJavaWebContentsForTesting() const {
@@ -215,8 +211,7 @@ bool CoBrowseViewsBridge::HasJavaWebContentsForTesting() const {
     return false;
   }
   JNIEnv* env = AttachCurrentThread();
-  return !Java_CoBrowseViews_getWebContents(env, java_co_browse_views_)
-              .is_null();
+  return !java_co_browse_views_->getWebContents(env).is_null();
 }
 
 bool CoBrowseViewsBridge::IsEmptyPlaceholderVisibleForTesting() const {
@@ -224,23 +219,22 @@ bool CoBrowseViewsBridge::IsEmptyPlaceholderVisibleForTesting() const {
     return false;
   }
   JNIEnv* env = AttachCurrentThread();
-  return Java_CoBrowseViews_isEmptyPlaceholderVisibleForTesting(  // IN-TEST
-      env, java_co_browse_views_);
+  return java_co_browse_views_->isEmptyPlaceholderVisibleForTesting(  // IN-TEST
+      env);
 }
 
 void CoBrowseViewsBridge::WebContentsDestroyed() {
   if (java_co_browse_views_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_CoBrowseViews_setWebContents(env, java_co_browse_views_, nullptr,
-                                      /*requestFocus=*/false);
+    java_co_browse_views_->setWebContents(env, nullptr,
+                                          /*requestFocus=*/false);
   }
 }
 
 void CoBrowseViewsBridge::DidChangeCloseSignalInterceptStatus() {
   if (java_co_browse_views_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_CoBrowseViews_didChangeCloseSignalInterceptStatus(
-        env, java_co_browse_views_);
+    java_co_browse_views_->didChangeCloseSignalInterceptStatus(env);
   }
 }
 
@@ -249,9 +243,9 @@ void CoBrowseViewsBridge::DestroyCoBrowseViews() {
     return;
   }
   JNIEnv* env = AttachCurrentThread();
-  Java_CoBrowseViews_setWebContents(env, java_co_browse_views_, nullptr,
-                                    /*request_focus=*/false);
-  Java_CoBrowseViews_destroy(env, java_co_browse_views_);
+  java_co_browse_views_->setWebContents(env, nullptr,
+                                        /*requestFocus=*/false);
+  java_co_browse_views_->destroy(env);
   java_co_browse_views_.Reset();
   window_android_ = nullptr;
 }
@@ -285,7 +279,7 @@ void CoBrowseViewsBridge::SetTabActive(bool is_tab_active) {
     return;
   }
   JNIEnv* env = AttachCurrentThread();
-  Java_CoBrowseViews_setIsTabActive(env, java_co_browse_views_, is_tab_active_);
+  java_co_browse_views_->setIsTabActive(env, is_tab_active_);
 }
 
 void CoBrowseViewsBridge::OnTabDidActivate(tabs::TabInterface* tab) {

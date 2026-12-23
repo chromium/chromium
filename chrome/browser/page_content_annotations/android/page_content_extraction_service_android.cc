@@ -22,7 +22,8 @@ const char kPageContentExtractionServiceBridgeKey[] =
 }  // namespace
 
 // static
-ScopedJavaLocalRef<jobject> PageContentExtractionService::GetJavaObject(
+ScopedJavaLocalRef<JPageContentExtractionService>
+PageContentExtractionServiceAndroid::GetJavaObject(
     PageContentExtractionService* service) {
   if (!service->GetUserData(kPageContentExtractionServiceBridgeKey)) {
     service->SetUserData(
@@ -34,7 +35,7 @@ ScopedJavaLocalRef<jobject> PageContentExtractionService::GetJavaObject(
       static_cast<PageContentExtractionServiceAndroid*>(
           service->GetUserData(kPageContentExtractionServiceBridgeKey));
 
-  return bridge->GetJavaObject();
+  return ScopedJavaLocalRef<JPageContentExtractionService>(bridge->java_obj_);
 }
 
 PageContentExtractionServiceAndroid::PageContentExtractionServiceAndroid(
@@ -42,13 +43,13 @@ PageContentExtractionServiceAndroid::PageContentExtractionServiceAndroid(
     : service_(service) {
   CHECK(service_, base::NotFatalUntil::M161);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(env, Java_PageContentExtractionService_create(
+  java_obj_.Reset(env, PageContentExtractionServiceJni::create(
                            env, reinterpret_cast<int64_t>(this)));
 }
 
 PageContentExtractionServiceAndroid::~PageContentExtractionServiceAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageContentExtractionService_clearNativePtr(env, java_obj_);
+  java_obj_->clearNativePtr(env);
 }
 
 void PageContentExtractionServiceAndroid::GetAllCachedTabIds(
@@ -68,11 +69,6 @@ void PageContentExtractionServiceAndroid::GetAllCachedTabIds(
             callback, base::android::ToJavaLongArray(env, tab_ids));
       },
       jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int64_t>>>(j_callback)));
-}
-
-ScopedJavaLocalRef<jobject>
-PageContentExtractionServiceAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 }  // namespace page_content_annotations

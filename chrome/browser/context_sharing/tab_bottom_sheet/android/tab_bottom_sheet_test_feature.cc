@@ -19,8 +19,11 @@ namespace context_sharing {
 TabBottomSheetTestFeature::TabBottomSheetTestFeature(tabs::TabInterface* tab)
     : tab_(*tab) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> provider =
-      Java_TestCoBrowseComponentProvider_Constructor(env);
+  // `TestCoBrowseComponentProvider` implements `CoBrowseComponentProvider`; JNI
+  // mirror types have a flat hierarchy.
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> provider =
+      TestCoBrowseComponentProviderJni::New(env)
+          .As<JCoBrowseComponentProvider>();
   views_bridge_ = std::make_unique<CoBrowseViewsBridge>(
       *tab, TabBottomSheetClientType::kUnknown,
       CoBrowseContainerType::kBottomSheet, provider,

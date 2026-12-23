@@ -12,6 +12,7 @@
 
 #include "base/containers/span.h"
 #include "base/sequence_checker.h"
+#include "chrome/browser/ttc/android/jni_headers/TtcSpeechRecognizer_shared_jni.h"
 #include "chrome/browser/ttc/core/speech/speech_source.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -47,7 +48,7 @@ class AndroidSpeechSource : public SpeechSource {
  private:
   SEQUENCE_CHECKER(sequence_checker_);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_recognizer_;
+  jni_zero::ScopedJavaGlobalRef<JTtcSpeechRecognizer> java_recognizer_;
   // True from Start() until Stop() or until the recognizer reports that it is
   // unavailable.
   bool is_started_ = false;

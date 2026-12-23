@@ -31,6 +31,18 @@
 
 namespace context_sharing {
 
+namespace {
+
+// `TestCoBrowseComponentProvider` implements `CoBrowseComponentProvider`; JNI
+// mirror types have a flat hierarchy.
+jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> CreateTestProvider(
+    JNIEnv* env) {
+  return TestCoBrowseComponentProviderJni::New(env)
+      .As<JCoBrowseComponentProvider>();
+}
+
+}  // namespace
+
 class CoBrowseViewsBridgeBrowserTest : public PlatformBrowserTest {
  public:
   CoBrowseViewsBridgeBrowserTest() {
@@ -90,8 +102,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // 3. Create the provider.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> provider =
-      Java_TestCoBrowseComponentProvider_Constructor(env);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> provider =
+      CreateTestProvider(env);
 
   // 4. Create CoBrowseViewsBridge on tab1.
   CoBrowseViewsBridge views_bridge(*tab1, TabBottomSheetClientType::kUnknown,
@@ -102,7 +114,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // 5. Set web contents to nullptr (inactive state, placeholder is shown).
   views_bridge.SetWebContents(nullptr, /*request_focus=*/false);
-  jni_zero::ScopedJavaLocalRef<jobject> j_views_before =
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> j_views_before =
       views_bridge.GetCoBrowseViews();
   ASSERT_FALSE(j_views_before.is_null());
 
@@ -112,7 +124,7 @@ IN_PROC_BROWSER_TEST_F(
   // 7. Verify the Java views were proactively recreated on the new window
   // (which means j_views_before and j_views_after refer to different Java
   // objects).
-  jni_zero::ScopedJavaLocalRef<jobject> j_views_after =
+  jni_zero::ScopedJavaLocalRef<JCoBrowseViews> j_views_after =
       views_bridge.GetCoBrowseViews();
   ASSERT_FALSE(j_views_after.is_null());
   EXPECT_FALSE(j_views_before.IsSameObject(env, j_views_after));
@@ -149,8 +161,8 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
 
   // 3. Create the provider.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> provider =
-      Java_TestCoBrowseComponentProvider_Constructor(env);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> provider =
+      CreateTestProvider(env);
 
   // 4. Create `CoBrowseViewsBridge` on `tab1` without calling
   // `SetWebContents()` or `CreateCoBrowseViews()`.
@@ -180,8 +192,8 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   }));
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> provider =
-      Java_TestCoBrowseComponentProvider_Constructor(env);
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> provider =
+      CreateTestProvider(env);
 
   int close_count = 0;
   CoBrowseViewsBridge views_bridge(
@@ -196,7 +208,7 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   ASSERT_FALSE(views_bridge.GetCoBrowseViews().is_null());
 
   // Clicking close on the Java placeholder runs the native closure.
-  Java_TestCoBrowseComponentProvider_clickLoadingPlaceholderClose(env);
+  TestCoBrowseComponentProviderJni::clickLoadingPlaceholderClose(env);
   EXPECT_EQ(1, close_count);
 
   views_bridge.SetIsLoading(false);
@@ -225,9 +237,9 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   ASSERT_FALSE(tab2->IsActivated());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TestCoBrowseComponentProvider_setUsePlaceholderForTesting(env, true);
+  TestCoBrowseComponentProviderJni::setUsePlaceholderForTesting(env, true);
   base::ScopedClosureRunner reset_placeholder(base::BindOnce([]() {
-    Java_TestCoBrowseComponentProvider_setUsePlaceholderForTesting(
+    TestCoBrowseComponentProviderJni::setUsePlaceholderForTesting(
         jni_zero::AttachCurrentThread(), false);
   }));
 
@@ -235,8 +247,7 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   // empty placeholder once loading finishes.
   CoBrowseViewsBridge tab2_views_bridge(
       *tab2, TabBottomSheetClientType::kUnknown,
-      CoBrowseContainerType::kSidePanel,
-      Java_TestCoBrowseComponentProvider_Constructor(env),
+      CoBrowseContainerType::kSidePanel, CreateTestProvider(env),
       /*enable_pinch_to_zoom=*/false, kColorSidePanelContentBackground,
       ui::kColorSysSurface1);
   tab2_views_bridge.SetIsLoading(true);
@@ -252,8 +263,7 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
           content::WebContents::CreateParams(GetProfile()));
   CoBrowseViewsBridge tab1_views_bridge(
       *tab1, TabBottomSheetClientType::kUnknown,
-      CoBrowseContainerType::kSidePanel,
-      Java_TestCoBrowseComponentProvider_Constructor(env),
+      CoBrowseContainerType::kSidePanel, CreateTestProvider(env),
       /*enable_pinch_to_zoom=*/false, kColorSidePanelContentBackground,
       ui::kColorSysSurface1);
   ASSERT_TRUE(tab1_views_bridge.CreateCoBrowseViews(nullptr,

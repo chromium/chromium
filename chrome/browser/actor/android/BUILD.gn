@@ -138,8 +138,9 @@ source_set("android") {
     "ui/actor_ui_tab_controller_android.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     "//base",
     "//chrome/browser/actor",
     "//chrome/browser/actor/ui",
