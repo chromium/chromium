@@ -673,6 +673,7 @@ la modifica della password, ma può essere applicata in modo forzato anche da de
       Se questa policy viene impostata su Disattivata o se non viene configurata, l'opzione Stampa come immagine di <ph name="PRODUCT_NAME" /> non sarà disponibile per gli utenti nella finestra Anteprima di stampa e i PDF verranno stampati normalmente senza essere rasterizzati in un'immagine prima di essere inviati alla destinazione.</translation>
 <translation id="1435659902881071157">Configurazione di rete a livello di dispositivo</translation>
 <translation id="143649776386947790">Usa il comportamento predefinito</translation>
+<translation id="1437256674701049771">Impostazioni per i modelli di AI generativa on-device locali</translation>
 <translation id="1438739959477268107">Impostazione generazione di chiavi predefinite</translation>
 <translation id="1440408958042020947">Consente agli utenti che hanno attivato Phone Hub di accedere a foto e video recenti acquisiti sul loro telefono</translation>
 <translation id="1443532790824582949">Attiva la tastiera virtuale touch</translation>
@@ -1487,6 +1488,15 @@ Questo influisce sulle impostazioni di <ph name="MAX_CONNECTIONS_PER_PROXY_POLIC
 Invece di definire il limite massimo, il limite massimo è pari al doppio dei loro valori (anche se, in pratica, il valore previsto è piuttosto 1,2 volte superiore).
 
 Questa opzione è abilitata per impostazione predefinita per tutti i pool, ma questa policy consente di disabilitare la funzionalità specificamente per i pool di proxy.</translation>
+<translation id="1863836235682774006">Controlla la durata (in secondi) consentita per le richieste keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) alla chiusura del browser.
+
+Se questa policy viene impostata su 0, l'arresto del browser non viene ritardato per le richieste keepalive di questo profilo.
+
+Se questa policy è impostata su un valore compreso tra 1 e 5, l'arresto del browser può essere ritardato fino a quel numero di secondi dopo la chiusura dell'ultima finestra del profilo per completare le richieste keepalive in corso.
+
+Se questa policy non viene configurata, viene applicato il comportamento di arresto predefinito del browser (che potrebbe mantenere attivo il processo del browser per un massimo di 30 secondi dopo la chiusura dell'ultima finestra per completare le richieste keepalive in corso). Gli amministratori che hanno bisogno che il processo del browser venga chiuso immediatamente devono impostare esplicitamente questa policy su 0.
+
+Poiché si tratta di una policy per profilo, quando sono aperti più profili, il valore di ciascun profilo si applica alle proprie richieste e il processo del browser rimane attivo finché tutti i blocchi attivi dei profili non vengono completati o non scadono.</translation>
 <translation id="1865417998205858223">Autorizzazioni chiave</translation>
 <translation id="1865867000796030567">Se la policy viene impostata su Attivata, il valore della chiave manifest <ph name="REQUIRED_PLATFORM_VERSION" /> dell'app kiosk con avvio automatico senza ritardo viene utilizzato come prefisso di versione di destinazione con aggiornamento automatico.
 
@@ -1576,6 +1586,7 @@ Se questa policy non viene impostata, la funzionalità Click-to-call sarà attiv
 <translation id="1924085079572112898">Le impostazioni di F11 sono disattivate</translation>
 <translation id="1924393228810864764">Non consentire alle origini delle app web isolate di utilizzare Controlled Frame</translation>
 <translation id="1925529914257504750">Aggiornamento automatico P2P attivo</translation>
+<translation id="1925735028517059334">Non scaricare i modelli</translation>
 <translation id="1928355425032308464">Attiva l'input video</translation>
 <translation id="1930094135927166199">Disattiva USB PowerShare</translation>
 <translation id="1930127294345368978">Numero massimo consentito di fogli da utilizzare per un singolo processo di stampa</translation>
@@ -4880,13 +4891,6 @@ Nota: su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PROD
 <translation id="3928726028264020458">Attiva i report sulle informazioni VPD del dispositivo</translation>
 <translation id="3935592079035695061">Millisecondi dalla mezzanotte.</translation>
 <translation id="3937800910397007337">Forza la priorità in primo piano per tutte le schede</translation>
-<translation id="3938885528378923718">Configura il modo in cui <ph name="PRODUCT_NAME" /> scarica il modello di base di AI generativa e lo utilizza localmente per l'inferenza.
-
-Se la policy viene impostata su Consentita (0) o se non viene configurata, il modello viene scaricato automaticamente e utilizzato per l'inferenza.
-
-Se la policy viene impostata su Disattivata (1), il modello non viene scaricato e il modello esistente (se già scaricato) viene eliminato.
-
-Sulle piattaforme desktop, il download del modello può essere disattivato anche impostando <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> su falso.</translation>
 <translation id="3941289958028934630">Disattiva la funzione di lettura vocale nella schermata di accesso</translation>
 <translation id="3943930334592166130">Questa policy controlla se all'utente viene richiesto di selezionare un certificato client quando più certificati corrispondono a <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" />.
       Se la policy viene impostata su Attivata, all'utente viene richiesto di selezionare un certificato client quando la policy di selezione automatica corrisponde a più certificati.
@@ -5890,6 +5894,7 @@ Per informazioni dettagliate sui pattern URL validi, visita la pagina https://ch
 <translation id="4554429681167460828">Nessuna origine verrà isolata da altre origini nello stesso sito, a meno che l'origine non abbia richiesto esplicitamente di essere isolata.</translation>
 <translation id="4554651132977135445">Modalità di elaborazione loopback delle policy relative agli utenti</translation>
 <translation id="4554991346503872538">Non offrire mai la traduzione</translation>
+<translation id="4555017620628652543">Consenti il download dei modelli solo se richiesto da una funzionalità, un sito web o un'estensione <ph name="PRODUCT_NAME" /> idonei</translation>
 <translation id="4555850956567117258">Attivazione dell'attestazione da remoto per l'utente</translation>
 <translation id="455594321531952386">Impostazioni per Try it on.</translation>
 <translation id="4557134566541205630">URL pagina Nuova scheda provider di ricerca predefinito</translation>
@@ -6521,12 +6526,6 @@ La disattivazione della decodifica video con accelerazione hardware non è consi
 
           Se questa policy non viene impostata, inizialmente l'audio in formato mono è disattivato nella schermata di accesso, ma l'utente può attivarlo in qualsiasi momento.</translation>
 <translation id="493253860646951791">Attiva il supporto per l'elemento di riserva SwiftShader per WebGL non sicuro</translation>
-<translation id="4933301190614090397">Consente di controllare la durata (in secondi) consentita per le richieste keepalive alla chiusura del browser.
-
-      Se specificato, è possibile bloccare la chiusura del browser per un massimo di secondi specificati
-      al fine di elaborare le richieste keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag).
-
-      Il valore predefinito (0) significa che questa funzionalità è disattivata.</translation>
 <translation id="4933339133618140916">Se la policy viene impostata su true o se non viene configurata, <ph name="PRODUCT_NAME" /> mostra agli utenti i contenuti promozionali dei prodotti.
 
 Se la policy viene impostata su false, <ph name="PRODUCT_NAME" /> non può mostrare i contenuti promozionali dei prodotti.
@@ -8803,7 +8802,6 @@ Se questa policy viene impostata su False, i riavvii automatici vengono disattiv
           L'avviso viene mostrato solo se l'azione stabilita in caso di inattività è la disconnessione o lo spegnimento.</translation>
 <translation id="6331943515692769234">Forza l'utilizzo dell'algoritmo User-Agent GREASE precedente.</translation>
 <translation id="6332546092866098577">Blocca l'accesso di lettura tramite l'API file system su questi siti</translation>
-<translation id="6333338054007607863">Consente di scaricare il modello automaticamente</translation>
 <translation id="6334330017384340264">Questa policy consente di specificare le applicazioni e gli URL da autorizzare per i limiti di utilizzo per app.
         La lista consentita configurata viene applicata alle app installate su <ph name="PRODUCT_OS_NAME" /> per l'utente in questione con limiti di utilizzo per app.
         La lista consentita configurata può essere applicata soltanto agli account per bambini e diventa effettiva quando viene impostata la policy <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" />.
@@ -10774,6 +10772,15 @@ Questa policy non ha alcun effetto quando l'app Gemini è disattivata. Ad esempi
 Per maggiori informazioni su Gemini in Chrome, visita la pagina https://support.google.com/chrome/a/answer/16291696.
 
 L'attivazione di Gemini non è disponibile in tutti i paesi o in tutte le lingue. L'impostazione di questa policy non garantisce l'attivazione della funzionalità, che rimane soggetta a disponibilità. Per maggiori informazioni sull'implementazione, consulta le note di rilascio di Chrome Enterprise: https://support.google.com/chrome/a/answer/7679408?hl=it</translation>
+<translation id="7506491596101970074">Configura il modo in cui <ph name="PRODUCT_NAME" /> scarica i modelli di AI generativa on-device locali e li utilizza per l'inferenza locale.
+
+Questa policy si applica solo ai modelli di AI generativa on-device locali, inclusi i modelli generici e specifici per attività come <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> e i modelli di sintesi vocale generativa. Non si applica ai modelli on-device non generativi, come quelli utilizzati per la traduzione (ad esempio, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) e il riconoscimento vocale non generativo.
+
+Se la policy viene impostata su Consentita (0) o se non viene configurata, <ph name="PRODUCT_NAME" /> può scaricare modelli di AI generativa on-device locali e utilizzarli per l'inferenza locale. I modelli vengono scaricati solo se richiesti da una funzionalità, un sito web o un'estensione <ph name="PRODUCT_NAME" /> idonei. <ph name="PRODUCT_NAME" /> non scarica i modelli in modo proattivo all'avvio o immediatamente quando la policy cambia da Disattivata (1) a Consentita (0).
+
+Se la policy viene impostata su Disattivata (1), <ph name="PRODUCT_NAME" /> non scarica né utilizza i modelli di AI generativa on-device locali. Questa impostazione diventa effettiva al momento dell'aggiornamento della policy senza richiedere il riavvio del browser, annullando immediatamente i download attivi ed eliminando i modelli scaricati dal disco.
+
+Sulle piattaforme desktop, il download dei modelli può essere disattivato anche impostando <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> su falso. Tuttavia, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> è consigliata quando si scelgono come target i modelli di AI generativa. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> disattiva gli aggiornamenti per tutti i componenti non critici del browser e richiede il riavvio del browser per avere effetto, quindi non interrompe immediatamente i download attivi.</translation>
 <translation id="7506745375479451616">Questa policy consente di stabilire il comando da usare per aprire gli URL in <ph name="PRODUCT_NAME" /> anziché in <ph name="IE_PRODUCT_NAME" />. Per questa policy è possibile impostare un percorso file eseguibile o un valore <ph name="PRODUCT_NAME_PLACEHOLDER" /> per rilevare automaticamente la posizione di <ph name="PRODUCT_NAME" />.
 
       Se la policy non viene impostata, <ph name="IE_PRODUCT_NAME" /> rileva automaticamente il percorso eseguibile di <ph name="PRODUCT_NAME" /> all'avvio di <ph name="PRODUCT_NAME" /> da Internet Explorer.
@@ -11328,7 +11335,6 @@ Se questa policy viene impostata su "Etichetta il profilo come Scuola (1)", verr
 Se configurata, la policy <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> sostituirà questa policy.</translation>
 <translation id="7853140303943875314">Attiva l'esclusione dell'accesso automatico</translation>
 <translation id="7854187834842629068">Disattiva la dettatura nella schermata di accesso</translation>
-<translation id="7858352166858826505">Impostazioni per il modello di base locale di GenAI</translation>
 <translation id="7863947545897944083">Consente di attivare la funzione di accessibilità ad alto contrasto nella schermata di accesso.
 
           Se questa policy è impostata su true, l'alto contrasto sarà sempre attivato nella schermata di accesso.
@@ -12473,7 +12479,6 @@ Se la policy non è configurata, gli utenti non possono giocare sul dispositivo 
           Se questa policy non viene impostata, viene usato un periodo di tempo predefinito.
 
           Il valore della policy deve essere specificato in millisecondi.</translation>
-<translation id="8592363656632862875">Non scaricare il modello</translation>
 <translation id="8592887929147817620">Se la policy non viene configurata o se viene impostata su Attivata, gli utenti possono effettuare ricerche con le proprie fotocamere usando <ph name="GOOGLE_LENS_PRODUCT_NAME" />. Se viene impostata su Disattivata, gli utenti non possono vedere il pulsante <ph name="GOOGLE_LENS_PRODUCT_NAME" /> nella casella di ricerca quando la ricerca tramite fotocamera con <ph name="GOOGLE_LENS_PRODUCT_NAME" /> è supportata.
 A partire dalla versione 147 di <ph name="PRODUCT_NAME" />, questa policy verrà ritirata. Gli amministratori IT possono utilizzare <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> per controllare questa funzionalità in futuro.</translation>
 <translation id="859579553230883285">Disattiva l'impostazione di <ph name="PRIVACY_SANDBOX_NAME" /> relativa agli annunci suggeriti dai siti per i tuoi utenti.</translation>

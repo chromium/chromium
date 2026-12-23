@@ -629,6 +629,7 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
       如果將這項政策設為 Disabled 或不設定，<ph name="PRODUCT_NAME" /> 不會在列印預覽中為使用者提供「以圖片形式列印」選項，PDF 將和往常一樣列印，不會在傳送至目的地前光柵化為圖片。</translation>
 <translation id="1435659902881071157">裝置層級網路設定</translation>
 <translation id="143649776386947790">使用預設行為</translation>
+<translation id="1437256674701049771">本機裝置端生成式 AI 模型設定</translation>
 <translation id="1438739959477268107">預設金鑰產生設定</translation>
 <translation id="1440408958042020947">允許 Phone Hub 的使用者存取手機上最近拍攝的相片和影片</translation>
 <translation id="1443532790824582949">啟用觸控虛擬鍵盤</translation>
@@ -1387,6 +1388,15 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 上限值並非採用這些政策定義的數值，而是這些設定值的 2 倍 (不過實際預期值約為 1.2 倍)。
 
 所有集區預設都會啟用這項功能，但此政策允許單獨停用 Proxy 集區的隨機化機制。</translation>
+<translation id="1863836235682774006">控制瀏覽器關閉前可在多長時間內 (以秒為單位) 處理保持運作要求 (https://fetch.spec.whatwg.org/#request-keepalive-flag)。
+
+      如果設為 0，瀏覽器不會因為設定檔的保持運作要求而延遲關閉。
+
+如果設為 1 到 5 之間的值，當設定檔最後一個視窗關閉後，瀏覽器最多可延遲該秒數再關閉，先完成處理中的保持運作要求。
+
+如果未設定這項政策，系統會套用瀏覽器的預設關閉行為 (在最後一個視窗關閉後，瀏覽器程序可能會繼續執行最多 30 秒，完成處理中的保持運作要求)。如果管理員需要讓瀏覽器程序立即結束，請明確將這項政策設為 0。
+
+這項政策只會個別套用在各設定檔。因此如果開啟多個設定檔，系統會將設定檔的值套用至各自要求，且瀏覽器程序會保持運作，直到所有設定檔處理中的保留項目完成或過期為止。</translation>
 <translation id="1865417998205858223">金鑰權限</translation>
 <translation id="1865867000796030567">如果將這項政策設為啟用，系統會使用零延遲、自動啟動的資訊站應用程式 <ph name="REQUIRED_PLATFORM_VERSION" /> 資訊清單鍵值，做為自動更新的目標版本前置字元。
 
@@ -1478,6 +1488,7 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 <translation id="1924085079572112898">F11 設定已停用</translation>
 <translation id="1924393228810864764">禁止隔離網頁應用程式來源使用受控頁框</translation>
 <translation id="1925529914257504750">已啟用自動更新 P2P</translation>
+<translation id="1925735028517059334">不下載模型</translation>
 <translation id="1928355425032308464">啟用影片輸入</translation>
 <translation id="1930094135927166199">停用 USB 電力共享功能</translation>
 <translation id="1930127294345368978">單一列印工作可使用的紙張數量上限</translation>
@@ -4671,13 +4682,6 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 <translation id="3928726028264020458">啟用裝置 VPD 資訊回報功能</translation>
 <translation id="3935592079035695061">毫秒數 (自午夜起算)。</translation>
 <translation id="3937800910397007337">強制將所有分頁設為前景優先</translation>
-<translation id="3938885528378923718">設定 <ph name="PRODUCT_NAME" /> 如何下載基礎生成式 AI 模型，並在本機用於推論。
-
-如果將這項政策設為允許 (0) 或不設定，系統會自動下載模型並用於推論；
-
-如果設為停用 (1) 則不會下載模型，且會刪除已下載的現有模型。
-
-在電腦平台上，將 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 設為 false，也能停用模型下載功能。</translation>
 <translation id="3941289958028934630">在登入畫面上停用互動朗讀功能</translation>
 <translation id="3943930334592166130">當多個憑證與 <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> 相符時，這項政策可控管是否要提示使用者選取用戶端憑證。
       如果將這項政策設為 Enabled，每當自動選取政策與多個憑證相符時，系統會提示使用者選取用戶端憑證。
@@ -5653,6 +5657,7 @@ https://chromeenterprise.google/policies/url-patterns。系統支援萬用字元
 <translation id="4554429681167460828">除非來源明確要求隔離，否則同一網站中的來源不會與其他來源隔離。</translation>
 <translation id="4554651132977135445">使用者政策回送處理模式</translation>
 <translation id="4554991346503872538">一律不提供翻譯</translation>
+<translation id="4555017620628652543">僅允許在符合資格的 <ph name="PRODUCT_NAME" /> 功能、網站或擴充功能提出要求時下載模型</translation>
 <translation id="4555850956567117258">為使用者啟用遠端認證機制</translation>
 <translation id="455594321531952386">「試穿」功能的設定。</translation>
 <translation id="4557134566541205630">預設搜尋引擎新分頁網址</translation>
@@ -6262,11 +6267,6 @@ https://developers.google.com/privacy-sandbox/cookies/storage-partitioning。</t
 
           如果不設定這項政策，系統會在初次顯示登入畫面時停用單聲道音訊，但使用者隨時可以啟用。</translation>
 <translation id="493253860646951791">啟用不安全的 SwiftShader WebGL 後備機制支援</translation>
-<translation id="4933301190614090397">控管允許瀏覽器在關閉前處理保持運作要求的時間長度 (以秒為單位)。
-
-      指定這項政策後，可以阻止瀏覽器在指定的秒數內關閉，藉此處理保持運作 (https://fetch.spec.whatwg.org/#request-keepalive-flag) 要求。
-
-      預設值 (0) 代表這項功能已停用。</translation>
 <translation id="4933339133618140916">如果將這項政策設為 True 或未設定，<ph name="PRODUCT_NAME" /> 將能向使用者顯示產品宣傳內容。
 
 如果將這項政策設為 False，<ph name="PRODUCT_NAME" /> 就無法顯示產品宣傳內容。
@@ -8467,7 +8467,6 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
           只有當閒置動作設為登出或關機時，系統才會顯示警告訊息。</translation>
 <translation id="6331943515692769234">強制採用舊版 User-Agent GREASE 演算法。</translation>
 <translation id="6332546092866098577">禁止這些網站透過 File System API 進行讀取</translation>
-<translation id="6333338054007607863">自動下載模型</translation>
 <translation id="6334330017384340264">這項政策會指定哪些應用程式和網址應加入個別應用程式使用限制的許可清單。
         系統會將已設定的許可清單套用到 <ph name="PRODUCT_OS_NAME" />上安裝的應用程式，適用於設有個別應用程式時間限制的指定使用者。
         已設定的許可清單只能套用到兒童使用者帳戶，且必須設定 <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> 政策才會生效。
@@ -10330,6 +10329,15 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如要進一步瞭解 Chrome 內建的 Gemini，請參閱 https://support.google.com/chrome/a/answer/16291696。
 
 Gemini 啟動功能僅支援部分國家/地區和語言。設定這項政策無法保證一定會啟用這項功能，仍須視可用情形而定。如要進一步瞭解推出情況，請參閱 Chrome Enterprise 版本資訊：https://support.google.com/chrome/a/answer/7679408?hl=zh-Hant</translation>
+<translation id="7506491596101970074">設定 <ph name="PRODUCT_NAME" /> 如何下載本機裝置端生成式 AI 模型，並且用於本機推論。
+
+這項政策僅適用於本機裝置端生成式 AI 模型，包括通用和任務專用模型 (例如 <ph name="GEMINI_NANO_MODEL_NAME" />、<ph name="GEMMA_MODEL_NAME" />) 以及生成式語音模型。這項政策不適用於非生成式裝置端模型，像是用於翻譯 (例如 <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) 和非生成式語音辨識的模型。
+
+如果將這項政策設為允許 (0) 或未設定，<ph name="PRODUCT_NAME" /> 可下載本機裝置端生成式 AI 模型，並用於本機推論。當符合資格的 <ph name="PRODUCT_NAME" /> 功能、網站或擴充功能提出要求時，才會下載模型。<ph name="PRODUCT_NAME" /> 不會在啟動時主動下載模型，也不會在政策從「停用」(1) 變更為「允許」(0) 時立即下載。
+
+如果將這項政策設為「停用」(1)，<ph name="PRODUCT_NAME" /> 不會下載或使用本機裝置端生成式 AI 模型。這項設定會在政策重新整理後生效，不需重新啟動瀏覽器，且會立即取消進行中的下載作業，並從磁碟刪除已下載的模型。
+
+在電腦平台上，如果將 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 設為 false，也能停用模型下載功能。不過，如果指定生成式 AI 模型，便建議使用 <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" />。<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 會停用所有非關鍵瀏覽器元件的更新，且必須重新啟動瀏覽器才會生效，因此不會立即停止進行中的下載作業。</translation>
 <translation id="7506745375479451616">這項政策可控管從 <ph name="IE_PRODUCT_NAME" /> 切換到 Chrome 時，在 <ph name="PRODUCT_NAME" /> 中開啟網址時使用的指令。你可以將這項政策設為執行檔路徑，或是設為 <ph name="PRODUCT_NAME_PLACEHOLDER" />，讓系統自動偵測 <ph name="PRODUCT_NAME" /> 的位置。
 
       如果未設定這項政策，從 Internet Explorer 啟動 <ph name="PRODUCT_NAME" /> 時，<ph name="IE_PRODUCT_NAME" /> 會自動偵測 <ph name="PRODUCT_NAME" /> 自己的可執行路徑。
@@ -10876,7 +10884,6 @@ Gemini 啟動功能僅支援部分國家/地區和語言。設定這項政策無
 如果設定 <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> 政策，則會覆寫本政策。</translation>
 <translation id="7853140303943875314">啟用自動登入規避</translation>
 <translation id="7854187834842629068">在登入畫面上停用語音輸入功能</translation>
-<translation id="7858352166858826505">本機基礎模型生成式 AI 設定</translation>
 <translation id="7863947545897944083">在登入畫面上啟用高對比模式無障礙功能。
 
           如果將這項政策設為 True，系統將一律在登入畫面上啟用高對比模式。
@@ -11976,7 +11983,6 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
           如果不設定這項政策，系統會使用預設時間長度。
 
           指定政策值時需以毫秒為單位。</translation>
-<translation id="8592363656632862875">不要下載模型</translation>
 <translation id="8592887929147817620">如果啟用這項政策或不予設定，使用者就可以使用相機透過 <ph name="GOOGLE_LENS_PRODUCT_NAME" /> 搜尋。如果停用這項政策，即使裝置支援 <ph name="GOOGLE_LENS_PRODUCT_NAME" />相機輔助搜尋功能，使用者在搜尋框中也不會看到 <ph name="GOOGLE_LENS_PRODUCT_NAME" /> 按鈕。
 <ph name="PRODUCT_NAME" /> 147 以上版本將淘汰這項政策。之後 IT 管理員可以透過 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> 控制這項功能。</translation>
 <translation id="859579553230883285">停用使用者的 <ph name="PRIVACY_SANDBOX_NAME" /> 網站建議廣告設定。</translation>

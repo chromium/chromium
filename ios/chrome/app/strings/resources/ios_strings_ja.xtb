@@ -1558,7 +1558,7 @@
 <translation id="5868644772996939262">パスワードとパスキーを自動入力</translation>
 <translation id="5887400589839399685">カードが保存されました</translation>
 <translation id="5888889603768021126">ログインに使用した ID プロバイダ</translation>
-<translation id="5889333064153755823">閲覧履歴データの削除</translation>
+<translation id="5889333064153755823">閲覧履歴データを削除</translation>
 <translation id="5896576662943111387">iOS にぴったり</translation>
 <translation id="5897749768294722429">過去にアクセスしたサイトにすばやく戻るには、タブと履歴を同期します。</translation>
 <translation id="5898848375214731122">質量</translation>
@@ -1863,7 +1863,7 @@
 <translation id="6750456911389438250">{count,plural, =1{{count} 件の履歴をインポートしました}other{{count} 件の履歴をインポートしました}}</translation>
 <translation id="6751817018972413719">{count,plural, =1{キーボードの上部に利用可能な認証情報の候補が {count} 件表示されています。}other{キーボードの上部に利用可能な認証情報の候補が {count} 件表示されています。}}</translation>
 <translation id="6753460329812070808">Chrome から候補を削除しました</translation>
-<translation id="6755200887046212842">アカウントを管理</translation>
+<translation id="6755200887046212842">アカウントの管理</translation>
 <translation id="6757899787818440812">中程度の高さ</translation>
 <translation id="6759709389246683070">このタブを長押しすると、後で再度アクセスするようリマインダーを設定できます</translation>
 <translation id="6761393919622941301">音声</translation>

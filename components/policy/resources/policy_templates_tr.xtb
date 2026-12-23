@@ -673,6 +673,7 @@ mümkündür.</translation>
       Bu politika Devre Dışı değerine ayarlanırsa veya ayarlanmazsa <ph name="PRODUCT_NAME" />, Resim olarak yazdır seçeneği Yazdırma Önizlemesi bölümünde kullanılabilir hale gelmez ve PDF'ler, hedefe gönderilmeden önce resim olarak pikselleştirilmeden normal şekilde yazdırılır.</translation>
 <translation id="1435659902881071157">Cihaz düzeyinde ağ yapılandırması</translation>
 <translation id="143649776386947790">Varsayılan Davranışı Kullan</translation>
+<translation id="1437256674701049771">Cihaz üzerindeki yerel üretken yapay zeka modelleriyle ilgili ayarlar</translation>
 <translation id="1438739959477268107">Varsayılan anahtar oluşturma ayarı</translation>
 <translation id="1440408958042020947">Telefon Merkezi'ne kaydolan kullanıcıların, telefonlarında çekilen son fotoğraflara ve videolara erişmesine izin verir</translation>
 <translation id="1443532790824582949">Dokunmatik sanal klavyeyi etkinleştir</translation>
@@ -1480,6 +1481,15 @@ Bu durum, <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME" /> ve <ph name="MAX_C
 Üst sınırı kendileri belirlemek yerine, üst sınır onların değerinin 2 katı olur (ancak pratikte beklenen değer yine onların 1,2 katı civarındadır).
 
 Bu, tüm havuzlar için varsayılan olarak etkindir ancak bu politika, özelliğin özellikle proxy havuzları için devre dışı bırakılmasına olanak tanır.</translation>
+<translation id="1863836235682774006">Tarayıcı kapatılırken keepalive isteklerine (https://fetch.spec.whatwg.org/#request-keepalive-flag) tanınacak süreyi (saniye cinsinden) kontrol eder.
+
+Bu politika 0 olarak ayarlanırsa bu profilin keepalive istekleri için tarayıcının kapatılması geciktirilmez.
+
+Bu politika 1 ile 5 arasında bir değere ayarlanırsa profilin son penceresi kapandıktan sonra, devam eden keepalive isteklerinin tamamlanması için tarayıcının kapatılması belirtilen saniye kadar geciktirilebilir.
+
+Bu politika ayarlanmadan bırakılırsa tarayıcının varsayılan kapatma davranışı uygulanır (bu durumda, devam eden keepalive isteklerini tamamlamak için son pencere kapandıktan sonra tarayıcı işlemi 30 saniyeye kadar etkin tutulabilir). Tarayıcı işleminin anında sonlandırılmasını isteyen yöneticilerin bu politikayı özellikle 0 olarak ayarlaması gerekir.
+
+Bu, profil bazında bir politika olduğundan, birden fazla profil açıkken her profilin değeri kendi istekleri için geçerli olur. Tarayıcı işlemi ise tüm profillerin etkin tutma süreleri tamamlanana veya dolana kadar etkin kalır.</translation>
 <translation id="1865417998205858223">Temel İzinler</translation>
 <translation id="1865867000796030567">Politika, Etkin değerine ayarlanırsa sıfır gecikmeyle otomatik başlatılan kiosk uygulamasının <ph name="REQUIRED_PLATFORM_VERSION" /> manifest anahtarının değeri, otomatik güncelleme hedef sürümü öneki olarak kullanılır.
 
@@ -1571,6 +1581,7 @@ Bu politika ayarlanmadan bırakılırsa Tıkla ve Ara özelliği varsayılan ola
 <translation id="1924085079572112898">F11 ayarları devre dışı</translation>
 <translation id="1924393228810864764">Yalıtılmış web uygulaması kaynaklarının, Controlled Frame'i kullanmasına izin verme</translation>
 <translation id="1925529914257504750">P2P otomatik güncellemesi etkin</translation>
+<translation id="1925735028517059334">Modelleri indirme</translation>
 <translation id="1928355425032308464">Video girişini etkinleştir</translation>
 <translation id="1930094135927166199">USB güç paylaşımını devre dışı bırak</translation>
 <translation id="1930127294345368978">Tek bir yazdırma işi için kullanılmasına izin verilen maksimum sayfa sayısı</translation>
@@ -4918,13 +4929,6 @@ Not: <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> ve <ph name="PRODUCT
 <translation id="3928726028264020458">Cihazın VPD bilgileri raporlamasını etkinleştir</translation>
 <translation id="3935592079035695061">Gece yarısından bu yana milisaniye.</translation>
 <translation id="3937800910397007337">Tüm sekmeler için ön plan önceliğini zorla</translation>
-<translation id="3938885528378923718"><ph name="PRODUCT_NAME" /> öğesinin, üretken yapay zekanın temel modelini indirme ve yerel çıkarım için kullanma şeklini yapılandırın.
-
-Politika, İzin Verildi (0) değerine ayarlanır veya ayarlanmadan bırakılırsa model otomatik olarak indirilir ve çıkarım için kullanılır.
-
-Politika, Devre Dışı (1) değerine ayarlanırsa model indirilmez ve mevcut model (daha önce indirilmişse) silinir.
-
-Masaüstü platformlarda model indirme işlemi, <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> değerini yanlış olarak ayarlayarak da devre dışı bırakılabilir.</translation>
 <translation id="3941289958028934630">Giriş ekranında sözlü geri bildirimi devre dışı bırak</translation>
 <translation id="3943930334592166130">Bu politika, <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> ile eşleşen birden fazla sertifika olduğunda kullanıcıdan bir istemci sertifikası seçmesinin istenip istenmeyeceğini kontrol eder.
       Bu politika Etkin değerine ayarlanırsa, otomatik seçim politikası birden fazla sertifikayla eşleştiğinde kullanıcıdan bir istemci sertifikası seçmesi istenir.
@@ -5926,6 +5930,7 @@ Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterp
 <translation id="4554429681167460828">Kaynak, yalıtılmayı açıkça talep etmediği sürece aynı sitedeki hiçbir kaynak diğer kaynaklardan yalıtılmaz.</translation>
 <translation id="4554651132977135445">Kullanıcı politikası geri döngü işleme modu</translation>
 <translation id="4554991346503872538">Asla çeviri önerme</translation>
+<translation id="4555017620628652543">Modellerin indirilmesine yalnızca uygun bir <ph name="PRODUCT_NAME" /> özelliği, web sitesi veya uzantı talep ettiğinde izin ver</translation>
 <translation id="4555850956567117258">Kullanıcı için uzaktan doğrulamayı etkinleştir</translation>
 <translation id="455594321531952386">Try on You ayarları.</translation>
 <translation id="4557134566541205630">Varsayılan arama sağlayıcısı yeni sekme sayfası URL'si</translation>
@@ -6543,12 +6548,6 @@ Donanım hızlandırmalı video kodu çözme işleminin devre dışı bırakılm
 
           Bu politika ayarlanmadan bırakılırsa giriş ekranında mono ses başlangıçta devre dışı bırakılır, ancak kullanıcılar istedikleri zaman bunu etkinleştirebilir.</translation>
 <translation id="493253860646951791">Güvenli olmayan SwiftShader WebGL yedeğini etkinleştir</translation>
-<translation id="4933301190614090397">Tarayıcı kapanırken keepalive isteklerine tanınacak süreyi (saniye cinsinden) kontrol eder.
-
-      Bir değer belirtildiğinde keepalive isteklerini işlemek üzere (https://fetch.spec.whatwg.org/#request-keepalive-flag)
-       belirtilen süre boyunca tarayıcının kapanması engellenebilir.
-
-      Varsayılan değer (0) bu özelliğin devre dışı olduğu anlamına gelir.</translation>
 <translation id="4933339133618140916">Politika, Doğru değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, kullanıcılara ürünle ilgili tanıtım amaçlı içerik gösterebilir.
 
 Politika, Yanlış değerine ayarlanırsa <ph name="PRODUCT_NAME" />, ürünle ilgili tanıtım amaçlı içerik gösteremez.
@@ -8836,7 +8835,6 @@ Bu politika, Yanlış değerine ayarlanırsa tüm tarayıcı pencereleri kapatı
           Uyarı mesajı yalnızca boşta kalma işlemi, çıkış yapma veya cihazı kapatma olduğunda gösterilir.</translation>
 <translation id="6331943515692769234">Önceki kullanıcı aracısı GREASE algoritmasını kullanmaya zorla.</translation>
 <translation id="6332546092866098577">Bu sitelerde File System API üzerinden okuma erişimini engelle</translation>
-<translation id="6333338054007607863">Modeli otomatik olarak indirir</translation>
 <translation id="6334330017384340264">Bu politika, uygulama başına kullanım kısıtlamaları için hangi uygulamalara ve URL'lere izin verilmesi gerektiğini belirtir.
         Yapılandırılmış izin verilenler listesi, uygulama başına süre sınırlarına sahip belirtilen kullanıcı için <ph name="PRODUCT_OS_NAME" /> üzerinde yüklü uygulamalara uygulanır.
         Yapılandırılmış izin verilenler listesi, yalnızca alt kullanıcı hesaplarına uygulanabilir ve <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> politikası ayarlandığında geçerli olur.
@@ -10809,6 +10807,15 @@ Gemini uygulaması devre dışı bırakıldığında bu politikanın etkisi olma
 Chrome'da Gemini hakkında daha fazla bilgi için lütfen https://support.google.com/chrome/a/answer/16291696 adresini ziyaret edin.
 
 Gemini'ın etkinleştirilmesi tüm ülkelerde veya dillerde kullanılamaz. Bu politikanın ayarlanması, özelliğin etkinleştirileceğini garanti etmez. Özellik, kullanılabilirliğe bağlı olarak etkinleştirilir. Özelliğin kullanılabilirliğiyle ilgili daha fazla bilgi için Enterprise sürüm notlarını inceleyin: https://support.google.com/chrome/a/answer/7679408?hl=tr</translation>
+<translation id="7506491596101970074"><ph name="PRODUCT_NAME" /> uygulamasının, cihaz üzerindeki yerel üretken yapay zeka modellerini nasıl indireceğini ve bunları yerel çıkarım için nasıl kullanacağını yapılandırın.
+
+Bu politika, yalnızca cihaz üzerindeki yerel üretken yapay zeka modelleri için geçerlidir. <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> ve üretken konuşma modelleri gibi genel ve göreve özel modeller buna dahildir. Çeviri (örneğin <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) ve üretken olmayan konuşma tanıma gibi amaçlarla kullanılan, cihaz üzerindeki üretken olmayan modelleri kapsamaz.
+
+Politika, İzin Verildi (0) değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, cihaz üzerindeki yerel üretken yapay zeka modellerini indirebilir ve bunları yerel çıkarım için kullanabilir. Modeller yalnızca uygun bir <ph name="PRODUCT_NAME" /> özelliği, web sitesi veya uzantı talep ettiğinde indirilir. <ph name="PRODUCT_NAME" />, başlatma sırasında veya politika Devre Dışı (1) durumundan İzin Verildi (0) durumuna geçtiği anda modelleri kendiliğinden indirmez.
+
+Politika, Devre Dışı (1) değerine ayarlandığında <ph name="PRODUCT_NAME" />, cihaz üzerindeki yerel üretken yapay zeka modellerini indirmez veya kullanmaz. Bu ayar, tarayıcının yeniden başlatılmasına gerek kalmadan politika yenilendiğinde geçerli olur. Etkin indirme işlemleri hemen iptal edilir ve indirilen modeller diskten silinir.
+
+Masaüstü platformlarda model indirme işlemi, <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> değerini yanlış olarak ayarlayarak da devre dışı bırakılabilir. Ancak üretken yapay zeka modelleri hedeflenirken <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> kullanılması önerilir. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" />, kritik olmayan tüm tarayıcı bileşenleri için güncellemeleri devre dışı bırakır ve geçerli olması için tarayıcının yeniden başlatılması gerekir. Bu nedenle, etkin indirmeleri hemen durdurmaz.</translation>
 <translation id="7506745375479451616">Bu politika, <ph name="IE_PRODUCT_NAME" /> tarayıcısından geçiş yaparken <ph name="PRODUCT_NAME" /> içindeki açık URL'lerin kullanılmasına yönelik komutu kontrol eder. Bu politika, yürütülebilir dosya yolu olarak veya <ph name="PRODUCT_NAME" /> tarayıcısının konumunu otomatik olarak algılamak için <ph name="PRODUCT_NAME_PLACEHOLDER" /> değerine ayarlanabilir.
 
       Bu politika ayarlanmadan bırakılırsa <ph name="IE_PRODUCT_NAME" />, Internet Explorer'dan <ph name="PRODUCT_NAME" /> tarayıcısını açarken <ph name="PRODUCT_NAME" /> tarayıcısının kendi yürütülebilir yolunu otomatik olarak algılar.
@@ -11367,7 +11374,6 @@ Bu politika "Profili, Okul olarak etiketle (1)" değerine ayarlanırsa "Okul" et
 <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> politikası ayarlanmışsa bu politikayı geçersiz kılar.</translation>
 <translation id="7853140303943875314">Otomatik giriş kurtarmayı etkinleştir</translation>
 <translation id="7854187834842629068">Giriş ekranında dikteyi devre dışı bırak</translation>
-<translation id="7858352166858826505">Üretken yapay zekanın yerel temel modeliyle ilgili ayarlar</translation>
 <translation id="7863947545897944083">Giriş ekranında yüksek kontrast erişilebilirlik özelliğini etkinleştirin.
 
           Bu politika true (doğru) değerine ayarlanırsa giriş ekranında yüksek kontrast her zaman etkinleştirilir.
@@ -12523,7 +12529,6 @@ Poltikanının ayarlanmadan bırakılması, kullanıcıların oyunu kayıtlı <p
           Bu politika ayarlanmadan bırakılırsa varsayılan süre kullanılır.
 
           Politika değeri milisaniye olarak belirtilmelidir.</translation>
-<translation id="8592363656632862875">Modeli indirme</translation>
 <translation id="8592887929147817620">Politika ayarlanmadan bırakılır veya Etkin değerine ayarlanırsa kullanıcıların <ph name="GOOGLE_LENS_PRODUCT_NAME" /> kullanarak kameralarıyla arama yapmasına izin verilir. Politika, Devre dışı değerine ayarlanırsa, <ph name="GOOGLE_LENS_PRODUCT_NAME" /> kamera destekli arama desteklense de kullanıcıya arama kutusunda <ph name="GOOGLE_LENS_PRODUCT_NAME" /> düğmesi gösterilmez.
 Bu politikanın desteği, <ph name="PRODUCT_NAME" /> 147 sürümünden itibaren sonlandırılacak. BT yöneticileri, gelecekte bu özelliği kontrol etmek için <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> politikasını kullanabilir.</translation>
 <translation id="859579553230883285">Kullanıcılar için <ph name="PRIVACY_SANDBOX_NAME" /> site tarafından önerilen reklam ayarını devre dışı bırak.</translation>

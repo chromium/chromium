@@ -611,6 +611,7 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
       このポリシーを無効に設定するか未設定のままにした場合、ユーザーは <ph name="PRODUCT_NAME" /> の印刷プレビューで「画像として印刷する」オプションを選択できず、PDF は通常どおりに印刷されます。つまり、印刷先に送信される前に画像へのラスタライズは行われません。</translation>
 <translation id="1435659902881071157">デバイス レベルのネットワーク設定</translation>
 <translation id="143649776386947790">デフォルトの動作を使用する</translation>
+<translation id="1437256674701049771">ローカルのオンデバイス生成 AI モデルの設定</translation>
 <translation id="1438739959477268107">デフォルトのキー生成設定</translation>
 <translation id="1440408958042020947">スマートフォン ハブを有効にしているユーザーが、スマートフォンで最近撮影した写真や動画にアクセスすることを許可します</translation>
 <translation id="1443532790824582949">タップ仮想キーボードを有効にする</translation>
@@ -1367,6 +1368,15 @@ Manifest V2 を使用した拡張機能はサポートの終了が予定され�
 これらのポリシーによって上限が定義されるのではなく、それらの値の 2 倍が上限として適用されます（ただし、実際には 1.2 倍程度になることが想定されます）。
 
 この機能はデフォルトですべてのプールで有効になっていますが、このポリシーを使用すると、プロキシプールに限定してこの機能を無効にできます。</translation>
+<translation id="1863836235682774006">ブラウザのシャットダウン時におけるキープアライブ リクエスト（https://fetch.spec.whatwg.org/#request-keepalive-flag）の許容時間（秒単位）を制御します。
+
+このポリシーを 0 に設定した場合、このプロファイルのキープアライブ リクエストによりブラウザのシャットダウンが遅延することはありません。
+
+このポリシーを 1～5 の値に設定した場合、プロファイルの最後のウィンドウが閉じてから、処理中のキープアライブ リクエストが完了するまで、ブラウザのシャットダウンを最大で指定した秒数だけ遅らせることができます。
+
+このポリシーを未設定のままにした場合、ブラウザのデフォルトのシャットダウン動作が適用されます（処理中のキープアライブ リクエストを完了するため、最後のウィンドウが閉じてから最大 30 秒間、ブラウザ プロセスが維持されることがあります）。ブラウザ プロセスをすぐに終了する必要がある場合は、このポリシーを明示的に 0 に設定する必要があります。
+
+これはプロファイルごとに適用されるポリシーであるため、複数のプロファイルが開いている場合は、各プロファイルの値がそのプロファイルのリクエストに適用されます。ブラウザ プロセスは、すべてのプロファイルの保留状態が完了するか時間切れになるまで維持されます。</translation>
 <translation id="1865417998205858223">キーの権限</translation>
 <translation id="1865867000796030567">このポリシーを有効に設定した場合、遅延なしで自動開始されるキオスクアプリの <ph name="REQUIRED_PLATFORM_VERSION" /> マニフェスト キーの値が、自動更新対象バージョンの接頭辞として使用されます。
 
@@ -1458,6 +1468,7 @@ Click-to-Call 機能を有効にします。この機能により、ログイン
 <translation id="1924085079572112898">F11 の設定は無効</translation>
 <translation id="1924393228810864764">独立したウェブアプリのオリジンに Controlled Frame の使用を許可しない</translation>
 <translation id="1925529914257504750">P2P の自動更新の有効化</translation>
+<translation id="1925735028517059334">モデルをダウンロードしない</translation>
 <translation id="1928355425032308464">ビデオ入力を有効にする</translation>
 <translation id="1930094135927166199">USB 電力共有を無効にする</translation>
 <translation id="1930127294345368978">1 回の印刷ジョブで使用できる用紙の最大数</translation>
@@ -4658,13 +4669,6 @@ Protected Audience API のサポート終了により、このポリシーは <p
 <translation id="3928726028264020458">デバイスの VPD 情報レポートを有効にする</translation>
 <translation id="3935592079035695061">午前 0 時からのミリ秒数。</translation>
 <translation id="3937800910397007337">すべてのタブでフォアグラウンドの優先度を適用する</translation>
-<translation id="3938885528378923718"><ph name="PRODUCT_NAME" /> で基本的な生成 AI モデルをダウンロードしローカルの推論に使用する方法を設定します。
-
-このポリシーを「許可」（0）に設定するか未設定のままにした場合、モデルは自動的にダウンロードされ推論に使用されます。
-
-このポリシーを無効（1）に設定した場合、モデルはダウンロードされず、既存のモデル（すでにダウンロードされている場合）は削除されます。
-
-パソコンのプラットフォームでは、<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> を false に設定して、モデルのダウンロードを無効にすることもできます。</translation>
 <translation id="3941289958028934630">ログイン画面で音声フィードバックを無効にする</translation>
 <translation id="3943930334592166130">このポリシーで、複数の証明書が <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> と一致した場合にクライアント証明書を選択するよう求めるメッセージをユーザーに表示するかどうかを管理します。
       このポリシーを有効に設定した場合は、自動選択ポリシーが複数の証明書と一致した場合に常にクライアント証明書を選択するよう求めるメッセージがユーザーに表示されます。
@@ -5632,6 +5636,7 @@ URL パターンは、<ph name="CONTROLLED_FRAME_BLOCKED_FOR_URLS_POLICY_NAME" /
 <translation id="4554429681167460828">オリジンが明示的に分離を要求しない限り、同じサイトの他のオリジンから分離しない。</translation>
 <translation id="4554651132977135445">ユーザー ポリシーのループバック処理モード</translation>
 <translation id="4554991346503872538">翻訳の確認をしない</translation>
+<translation id="4555017620628652543">対象となる <ph name="PRODUCT_NAME" /> の機能、ウェブサイト、拡張機能からリクエストされた場合にのみ、モデルのダウンロードを許可する</translation>
 <translation id="4555850956567117258">ユーザーのリモート認証を有効にする</translation>
 <translation id="455594321531952386">「バーチャルで試着」の設定。</translation>
 <translation id="4557134566541205630">デフォルトの検索プロバイダの新しいタブ ページ URL</translation>
@@ -6238,7 +6243,6 @@ Chrome 114 までは、このポリシーを使用するには <ph name="SYNC_DI
 
           このポリシーを設定しない場合、モノラル音声は初期設定ではログイン画面で無効ですが、ユーザーはいつでも有効にできます。</translation>
 <translation id="493253860646951791">安全でない SwiftShader による WebGL フォールバックのサポートを有効にする</translation>
-<translation id="4933301190614090397">ブラウザのシャットダウン時のキープアライブ リクエストに許可される継続時間（秒単位）を制御します。指定されている場合、ブラウザのシャットダウンを指定された秒数までの間ブロックして、キープアライブ（https://fetch.spec.whatwg.org/#request-keepalive-flag）リクエストを処理できます。デフォルト値（0）はこの機能が無効になっていることを表します。</translation>
 <translation id="4933339133618140916">このポリシーを True に設定するか未設定のままにした場合、<ph name="PRODUCT_NAME" /> でユーザーにプロダクトのプロモーション用コンテンツが表示されます。
 
 このポリシーを False に設定した場合、<ph name="PRODUCT_NAME" /> でプロダクトのプロモーション用コンテンツは表示されません。
@@ -8370,7 +8374,6 @@ Origin-Agent-Cluster HTTP ヘッダーは、オリジンキー エージェン�
           警告メッセージは、アイドル時の操作がログアウトかシャットダウンの場合にのみ表示されます。</translation>
 <translation id="6331943515692769234">従来の User-Agent GREASE アルゴリズムを強制的に使用する。</translation>
 <translation id="6332546092866098577">File System API 経由での読み取りアクセスをブロックするサイトを指定する</translation>
-<translation id="6333338054007607863">モデルを自動的にダウンロードする</translation>
 <translation id="6334330017384340264">このポリシーでは、アプリごとの時間制限を適用しないアプリと URL を指定します。
         設定した許可リストは、アプリごとの時間制限が設定されているユーザーが <ph name="PRODUCT_OS_NAME" /> にインストールされているアプリを使用する場合に適用されます。
         設定した許可リストは、子ユーザー アカウントにのみ適用でき、<ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> ポリシーが設定されている場合に有効になります。
@@ -10206,6 +10209,15 @@ Gemini アプリが無効になっている場合、このポリシーは無視�
 Gemini in Chrome について詳しくは、https://support.google.com/chrome/a/answer/16291696 をご覧ください。
 
 Gemini による操作は、一部の国や言語ではご利用いただけません。このポリシーを設定しても、機能が有効になるとは限りません。有効になるかどうかは、国や言語での提供状況によって異なります。リリースについて詳しくは、Enterprise リリースノート（https://support.google.com/chrome/a/answer/7679408?hl=ja）をご覧ください。</translation>
+<translation id="7506491596101970074"><ph name="PRODUCT_NAME" /> でローカルのオンデバイス生成 AI モデルをダウンロードし、ローカルでの推論に使用する方法を設定します。
+
+このポリシーは、汎用モデルやタスク固有モデルを含むローカルのオンデバイス生成 AI モデル（<ph name="GEMINI_NANO_MODEL_NAME" />、<ph name="GEMMA_MODEL_NAME" />、生成音声モデルなど）にのみ適用されます。翻訳（<ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" /> など）や非生成音声認識に使用されるモデルなど、非生成のオンデバイス モデルには適用されません。
+
+このポリシーを「許可」（0）に設定するか未設定のままにした場合、<ph name="PRODUCT_NAME" /> はローカルのオンデバイス生成 AI モデルをダウンロードして、ローカルでの推論に使用できます。モデルがダウンロードされるのは、対象となる <ph name="PRODUCT_NAME" /> の機能、ウェブサイト、拡張機能からリクエストされた場合のみです。<ph name="PRODUCT_NAME" /> が起動時やポリシーが「無効」（1）から「許可」（0）に変更された後すぐに、モデルを自動的にダウンロードすることはありません。
+
+このポリシーを無効（1）に設定した場合、<ph name="PRODUCT_NAME" /> はローカルのオンデバイス生成 AI モデルをダウンロードまたは使用しません。この設定はブラウザの再起動を必要とせず、ポリシーの更新時に有効となり、進行中のダウンロードを直ちにキャンセルして、ダウンロード済みのモデルをディスクから削除します。
+
+パソコンのプラットフォームでは、<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> を false に設定して、モデルのダウンロードを無効にすることもできます。ただし、生成 AI モデルをターゲットとする場合は、<ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> をおすすめします。<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> は、重要でないすべてのブラウザ コンポーネントの更新を無効にします。反映するにはブラウザの再起動が必要なため、進行中のダウンロードがすぐに停止することはありません。</translation>
 <translation id="7506745375479451616">このポリシーでは、<ph name="IE_PRODUCT_NAME" /> から <ph name="PRODUCT_NAME" /> に切り替えて URL を開くときに使用するコマンドを管理します。このポリシーは、実行ファイルのパスに設定するか <ph name="PRODUCT_NAME_PLACEHOLDER" /> に設定することで、<ph name="PRODUCT_NAME" /> の場所を自動検出できます。
 
       このポリシーを未設定のままにした場合、<ph name="PRODUCT_NAME" /> が Internet Explorer から起動する際に <ph name="IE_PRODUCT_NAME" /> が <ph name="PRODUCT_NAME" /> の実行パスを自動検出します。注: <ph name="IE_PRODUCT_NAME" /> の従来のブラウザをサポートするアドインがインストールされていない場合、このポリシーは無視されます。</translation>
@@ -10736,7 +10748,6 @@ Internet Explorer の <ph name="IEEM_SITELIST_POLICY" /> ポリシーについ�
 このポリシーを設定した場合、<ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> ポリシーが設定されていればそちらが優先されます。</translation>
 <translation id="7853140303943875314">自動ログインの回避を有効にする</translation>
 <translation id="7854187834842629068">ログイン画面で音声入力を無効にする</translation>
-<translation id="7858352166858826505">生成 AI のローカル基盤モデルの設定</translation>
 <translation id="7863947545897944083">ログイン画面でハイ コントラスト ユーザー補助機能を有効にします。
 
           このポリシーを true に設定した場合、ハイ コントラストはログイン画面で常に有効になります。
@@ -11830,7 +11841,6 @@ URL が許可リストとブロックリストの両方に一致する場合は�
           このポリシーを設定しない場合は、デフォルトの時間が使用されます。
 
           このポリシーの値はミリ秒単位で指定します。</translation>
-<translation id="8592363656632862875">モデルをダウンロードしない</translation>
 <translation id="8592887929147817620">このポリシーを未設定のままにするか有効に設定した場合、ユーザーはカメラと <ph name="GOOGLE_LENS_PRODUCT_NAME" /> を使用して検索できます。このポリシーを無効に設定した場合、<ph name="GOOGLE_LENS_PRODUCT_NAME" /> のカメラを使用した検索が可能な場合でも、検索ボックスに <ph name="GOOGLE_LENS_PRODUCT_NAME" /> ボタンは表示されません。
 <ph name="PRODUCT_NAME" /> 147 以降、このポリシーは非推奨となります。IT 管理者は今後、<ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> を使用してこの機能を制御できます。</translation>
 <translation id="859579553230883285">ユーザーが <ph name="PRIVACY_SANDBOX_NAME" /> のウェブサイトによる広告の提案の設定を変更できないようにする。</translation>

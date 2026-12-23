@@ -659,6 +659,7 @@ https://support.google.com/chrome/a/?p=extended_updates_support 페이지를 참
       정책을 사용 중지하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />의 이미지로 인쇄 옵션이 인쇄 미리보기에서 사용자에게 제공되지 않으며, PDF가 대상 프린터로 전송되기 전에 이미지로 래스터화되지 않고 평소와 같이 인쇄됩니다.</translation>
 <translation id="1435659902881071157">기기 수준 네트워크 설정</translation>
 <translation id="143649776386947790">기본 동작 사용</translation>
+<translation id="1437256674701049771">로컬 온디바이스 생성형 AI 모델 설정</translation>
 <translation id="1438739959477268107">기본 키 생성 설정</translation>
 <translation id="1440408958042020947">휴대전화 허브를 통해 휴대전화의 최근 촬영 사진 및 동영상에 액세스하도록 선택한 사용자를 허용합니다.</translation>
 <translation id="1443532790824582949">터치 가상 키보드 사용 설정</translation>
@@ -1480,6 +1481,15 @@ Manifest V2 확장 프로그램 지원이 중단되며 향후 모든 확장 프�
 해당 설정은 직접적인 상한값을 정의하지 않으며, 실제 상한값은 설정값의 2배가 됩니다(다만 실제 평균값은 앞서 언급했듯이 약 1.2배 수준입니다).
 
 이 기능은 기본적으로 모든 풀에서 사용 설정되어 있지만, 이 정책을 사용하면 프록시 풀에 한해 기능을 사용 중지할 수 있습니다.</translation>
+<translation id="1863836235682774006">브라우저 종료 시 연결 유지 요청(https://fetch.spec.whatwg.org/#request-keepalive-flag)에 허용되는 시간(초)을 제어합니다.
+
+이 정책을 0으로 설정하면 이 프로필의 연결 유지 요청이 있더라도 브라우저 종료가 지연되지 않습니다.
+
+이 정책을 1~5 사이의 값으로 설정하면 프로필의 마지막 창이 닫힌 후 처리 중인 연결 유지 요청을 완료하기 위해 브라우저 종료가 해당 시간(초)까지 지연될 수 있습니다.
+
+정책을 설정하지 않으면 브라우저의 기본 종료 동작이 적용됩니다. 이 경우 처리 중인 연결 유지 요청을 완료하기 위해 마지막 창이 닫힌 후 최대 30초 동안 브라우저 프로세스가 활성 상태로 유지될 수 있습니다. 브라우저 프로세스를 즉시 종료해야 하는 경우, 관리자가 이 정책을 명시적으로 0으로 설정해야 합니다.
+
+이 정책은 프로필별 정책이므로 여러 프로필이 열려 있는 경우 각 프로필의 값이 각자의 요청에 적용되며, 모든 프로필의 활성 상태인 연결 유지 요청이 완료되거나 만료될 때까지 브라우저 프로세스는 활성 상태로 유지됩니다.</translation>
 <translation id="1865417998205858223">주요 권한</translation>
 <translation id="1865867000796030567">정책을 사용으로 설정하면 지연 없이 자동 실행되는 키오스크 앱의 <ph name="REQUIRED_PLATFORM_VERSION" /> 매니페스트 키 값이 자동 업데이트 대상 버전 접두사로 사용됩니다.
 
@@ -1571,6 +1581,7 @@ Manifest V2 확장 프로그램 지원이 중단되며 향후 모든 확장 프�
 <translation id="1924085079572112898">F11 설정이 사용 중지되었습니다.</translation>
 <translation id="1924393228810864764">분리형 웹 앱 출처에서 제어 프레임을 사용하도록 허용 안함</translation>
 <translation id="1925529914257504750">P2P 자동 업데이트 사용</translation>
+<translation id="1925735028517059334">모델 다운로드 안함</translation>
 <translation id="1928355425032308464">비디오 입력 사용 설정</translation>
 <translation id="1930094135927166199">USB 전력 공유 사용 중지</translation>
 <translation id="1930127294345368978">단일 인쇄 작업에 사용할 수 있는 최대 시트 수</translation>
@@ -4878,13 +4889,6 @@ HTTPS용 RSA 인증서에 두 가지를 모두 포함해야 합니다.</translat
 <translation id="3928726028264020458">기기 VPD 정보 보고 사용 설정</translation>
 <translation id="3935592079035695061">자정부터 경과된 밀리초입니다.</translation>
 <translation id="3937800910397007337">모든 탭에 포그라운드 우선순위 강제 적용</translation>
-<translation id="3938885528378923718"><ph name="PRODUCT_NAME" />에서 기본적인 생성형 AI 모델을 다운로드하고 로컬에서 추론에 사용하는 방법을 구성합니다.
-
-정책을 허용됨(0)으로 설정하거나 설정하지 않으면 모델이 자동으로 다운로드되어 추론에 사용됩니다.
-
-정책을 사용 안 함(1)으로 설정하면 모델이 다운로드되지 않으며 기존 모델(이미 다운로드된 경우)이 삭제됩니다.
-
-데스크톱 플랫폼의 경우 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 정책을 false로 설정하여 모델 다운로드를 사용 중지할 수도 있습니다.</translation>
 <translation id="3941289958028934630">로그인 화면에서 음성 피드백 사용 중지</translation>
 <translation id="3943930334592166130">이 정책은 <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" />와 일치하는 인증서가 여러 개일 때 사용자에게 클라이언트 인증서를 선택하라는 메시지를 표시할지 제어합니다.
       정책을 사용으로 설정하면 자동 선택 정책과 일치하는 인증서가 여러 개 있을 때마다 사용자에게 클라이언트 인증서를 선택하라는 메시지가 표시됩니다.
@@ -5888,6 +5892,7 @@ URL 패턴은 <ph name="CONTROLLED_FRAME_BLOCKED_FOR_URLS_POLICY_NAME" /> 정책
 <translation id="4554429681167460828">출처가 격리를 명시적으로 요청하지 않는 한 동일한 사이트의 다른 출처와 격리되지 않습니다.</translation>
 <translation id="4554651132977135445">사용자 정책 루프백 처리 모드</translation>
 <translation id="4554991346503872538">번역 안 함</translation>
+<translation id="4555017620628652543">요건을 충족하는 <ph name="PRODUCT_NAME" /> 기능, 웹사이트 또는 확장 프로그램에서 요청한 경우에만 모델 다운로드 허용</translation>
 <translation id="4555850956567117258">사용자에 대한 원격 인증을 사용합니다.</translation>
 <translation id="455594321531952386">'입어 보기' 설정입니다.</translation>
 <translation id="4557134566541205630">기본 검색 공급자 새 탭 페이지 URL</translation>
@@ -6525,11 +6530,6 @@ Chrome 114까지 이 정책을 적용하려면 <ph name="SYNC_DISABLED_POLICY_NA
 
           이 정책이 설정되지 않으면 처음에는 로그인 화면에서 모노 오디오가 사용되지 않지만 나중에 사용자가 언제든지 사용 설정할 수 있습니다.</translation>
 <translation id="493253860646951791">안전하지 않은 SwiftShader WebGL 대체 지원 사용 설정</translation>
-<translation id="4933301190614090397">브라우저 종료 시 연결 유지 요청에 허용되는 길이(초)를 설정합니다.
-
-      지정하면 지정된 초만큼 브라우저 종료가 차단되어 연결 유지(https://fetch.spec.whatwg.org/#request-keepalive-flag) 요청을 처리할 수 있습니다.
-
-      기본값(0)으로 두면 기능이 비활성화됩니다.</translation>
 <translation id="4933339133618140916">정책을 True로 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 사용자에게 제품 프로모션 콘텐츠를 표시할 수 있습니다.
 
 정책을 False로 설정하면 <ph name="PRODUCT_NAME" />에서 제품 프로모션 콘텐츠를 표시하지 않습니다.
@@ -8834,7 +8834,6 @@ Origin-Agent-Cluster: 헤더가 설정되지 않았을 때 M111의 기본값은 
           유휴 작업이 로그아웃 또는 종료인 경우에만 경고 메시지가 표시됩니다.</translation>
 <translation id="6331943515692769234">이전 User-Agent GREASE 알고리즘이 사용되도록 강제 적용합니다.</translation>
 <translation id="6332546092866098577">다음 사이트에서 File System API를 통한 읽기 액세스 차단</translation>
-<translation id="6333338054007607863">모델 자동 다운로드</translation>
 <translation id="6334330017384340264">이 정책은 앱별 사용 제한으로 인해 차단되지 않는 허용 목록에 포함되어야 하는 애플리케이션과 URL을 지정합니다.
         구성된 허용 목록은 앱별 시간 제한이 있는 특정 사용자를 대상으로 <ph name="PRODUCT_OS_NAME" />에 설치된 앱에 적용됩니다.
         구성된 허용 목록은 자녀 사용자 계정에만 적용될 수 있으며, <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> 정책이 설정된 경우 유효합니다.
@@ -10806,6 +10805,15 @@ Gemini 앱이 사용 중지되면 이 정책은 아무런 영향을 미치지 �
 Chrome의 Gemini에 관한 자세한 내용은 https://support.google.com/chrome/a/answer/16291696 페이지를 참고하세요.
 
 일부 국가 또는 언어에서는 Gemini가 작동하지 않습니다. 이 정책을 설정해도 기능이 사용 설정된다는 보장은 없으며, 기능은 사용 가능 여부에 따라 달라집니다. 출시에 관한 자세한 내용은 Enterprise 출시 노트(https://support.google.com/chrome/a/answer/7679408?hl=ko)를 참고하세요.</translation>
+<translation id="7506491596101970074"><ph name="PRODUCT_NAME" />에서 로컬 온디바이스 생성형 AI 모델을 다운로드하고 로컬 추론에 사용하는 방식을 구성합니다.
+
+이 정책은 <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" />, 생성형 음성 모델과 같은 범용 모델과 작업별 모델을 포함하여 로컬 온디바이스 생성형 AI 모델에만 적용됩니다. 번역(예: <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) 및 비생성형 음성 인식에 사용되는 모델과 같은 비생성형 온디바이스 모델에는 적용되지 않습니다.
+
+정책을 허용됨(0)으로 설정하거나 따로 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 로컬 온디바이스 생성형 AI 모델을 다운로드하여 로컬 추론에 사용할 수 있습니다. 모델은 요건을 충족하는 <ph name="PRODUCT_NAME" /> 기능, 웹사이트 또는 확장 프로그램에서 요청한 경우에만 다운로드됩니다. 시작 시 또는 정책이 사용 중지(1)에서 허용됨(0)으로 변경된 직후에는 <ph name="PRODUCT_NAME" />에서 모델을 사전에 다운로드하지 않습니다.
+
+정책을 사용 중지(1)로 설정하면 <ph name="PRODUCT_NAME" />에서 로컬 온디바이스 생성형 AI 모델을 다운로드하거나 사용하지 않습니다. 이 설정은 브라우저를 다시 시작할 필요 없이 정책을 새로고침하면 적용되며, 이때 진행 중인 다운로드가 즉시 취소되고 디스크에 다운로드된 모델이 삭제됩니다.
+
+데스크톱 플랫폼의 경우 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 정책을 false로 설정하여 모델 다운로드를 사용 중지할 수도 있습니다. 하지만 생성형 AI 모델을 타겟팅할 때는 <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> 정책을 사용하는 것이 좋습니다. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 정책은 중요하지 않은 모든 브라우저 구성요소의 업데이트를 사용 중지하며, 이 정책을 적용하려면 브라우저를 다시 시작해야 하므로 진행 중인 다운로드가 즉시 중지되지는 않습니다.</translation>
 <translation id="7506745375479451616">이 정책은 <ph name="IE_PRODUCT_NAME" />에서 전환할 때 <ph name="PRODUCT_NAME" />에서 URL을 여는 데 사용할 명령을 제어합니다. 정책을 실행 파일 경로로 설정하거나 <ph name="PRODUCT_NAME_PLACEHOLDER" />으로 설정하여 <ph name="PRODUCT_NAME" />의 위치를 자동으로 감지할 수 있습니다.
 
       정책을 설정하지 않으면 Internet Explorer에서 <ph name="PRODUCT_NAME" />을 실행할 때 <ph name="IE_PRODUCT_NAME" />에서 <ph name="PRODUCT_NAME" />의 자체 실행 경로를 자동으로 감지합니다.
@@ -11364,7 +11372,6 @@ Internet Explorer의 <ph name="IEEM_SITELIST_POLICY" /> 정책(https://docs.micr
 <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> 정책이 설정되면 이 정책보다 우선 적용됩니다.</translation>
 <translation id="7853140303943875314">자동 로그인 취소 사용 설정</translation>
 <translation id="7854187834842629068">로그인 화면에서 음성기록 사용 안함</translation>
-<translation id="7858352166858826505">생성형 AI 로컬 기반 모델 설정</translation>
 <translation id="7863947545897944083">로그인 화면에서 고대비 접근성 기능을 사용 설정합니다.
 
           이 정책이 true로 설정된 경우 로그인 화면에서 고대비가 항상 사용됩니다.
@@ -12518,7 +12525,6 @@ URL이 허용 목록 및 차단 목록과 모두 일치하는 경우 가장 구�
           설정되어 있지 않으면 기본 설정된 시간이 적용됩니다.
 
           정책 값은 밀리초로 지정되어야 합니다.</translation>
-<translation id="8592363656632862875">모델 다운로드 안함</translation>
 <translation id="8592887929147817620">정책을 설정하지 않거나 사용 설정하면 사용자가 <ph name="GOOGLE_LENS_PRODUCT_NAME" />를 통해 카메라를 사용하여 검색할 수 있습니다. 정책을 사용 중지하면 <ph name="GOOGLE_LENS_PRODUCT_NAME" /> 카메라 지원 검색 기능이 제공될 때도 검색창에 <ph name="GOOGLE_LENS_PRODUCT_NAME" /> 버튼이 표시되지 않습니다.
 이 정책은 <ph name="PRODUCT_NAME" /> 147부터 지원 중단됩니다. IT 관리자는 앞으로 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> 정책을 사용하여 이 기능을 제어할 수 있습니다.</translation>
 <translation id="859579553230883285">사용자의 <ph name="PRIVACY_SANDBOX_NAME" /> 사이트 추천 광고 설정을 사용 중지합니다.</translation>

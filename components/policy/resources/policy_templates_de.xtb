@@ -645,6 +645,7 @@ Eine erneute Onlineauthentifizierung kann aus verschiedenen Gründen erforderlic
       Wenn diese Richtlinie deaktiviert oder nicht konfiguriert ist, macht <ph name="PRODUCT_NAME" /> beim Drucken von PDFs die Option „Als Bild drucken“ nicht in der Druckvorschau verfügbar. In diesem Fall werden PDFs ganz normal gedruckt, d. h. es erfolgt vor dem Versenden an das Druckziel keine Rasterung als Bild.</translation>
 <translation id="1435659902881071157">Netzwerkkonfiguration auf Geräteebene</translation>
 <translation id="143649776386947790">Standardeinstellung verwenden</translation>
+<translation id="1437256674701049771">Einstellungen für lokale generative KI-Modelle auf dem Gerät</translation>
 <translation id="1438739959477268107">Standardeinstellung für die Schlüsselgenerierung</translation>
 <translation id="1440408958042020947">Zulassen, dass Nutzer, die der Verwendung von Phone Hub zugestimmt haben, auf Fotos und Videos zugreifen können, die kürzlich mit ihrem Smartphone aufgenommen wurden</translation>
 <translation id="1443532790824582949">Touch-Bildschirmtastatur aktivieren</translation>
@@ -1426,6 +1427,15 @@ Dies wirkt sich auf die Einstellungen von „<ph name="MAX_CONNECTIONS_PER_PROXY
 Anstatt dass die Obergrenze durch diese Einstellungen festgelegt wird, beträgt sie das Zweifache ihrer Werte (auch wenn der tatsächliche Wert in der Praxis eher dem 1,2-Fachen entspricht).
 
 Dies ist standardmäßig für alle Pools aktiviert, aber mit dieser Richtlinie kann die Funktion speziell für Proxy-Pools deaktiviert werden.</translation>
+<translation id="1863836235682774006">Steuert die Dauer (in Sekunden), die für Keepalive-Anfragen (https://fetch.spec.whatwg.org/#request-keepalive-flag) beim Herunterfahren des Browsers zulässig ist.
+
+Wenn diese Richtlinie auf „0“ gesetzt ist, wird das Herunterfahren des Browsers für Keepalive-Anfragen dieses Profils nicht verzögert.
+
+Wenn diese Richtlinie auf einen Wert zwischen 1 und 5 festgelegt ist, kann das Herunterfahren des Browsers um bis zu diese Anzahl von Sekunden verzögert werden, nachdem das letzte Fenster des Profils geschlossen wurde, um laufende Keepalive-Anfragen abzuschließen.
+
+Wenn diese Richtlinie nicht konfiguriert ist, gilt das standardmäßige Verhalten des Browsers beim Herunterfahren. Dabei kann der Browserprozess bis zu 30 Sekunden nach dem Schließen des letzten Fensters aktiv bleiben, um laufende Keepalive-Anfragen abzuschließen. Administratoren, die möchten, dass der Browserprozess sofort beendet wird, sollten diese Richtlinie explizit auf „0“ setzen.
+
+Da es sich um eine profilbasierte Richtlinie handelt, gilt der Wert jedes Profils für die eigenen Anfragen, wenn mehrere Profile geöffnet sind. Der Browserprozess bleibt aktiv, bis alle aktiven Sperren aller Profile abgeschlossen oder abgelaufen sind.</translation>
 <translation id="1865417998205858223">Hauptberechtigungen</translation>
 <translation id="1865867000796030567">Wenn die Richtlinie aktiviert ist, wird der Wert des Manifestschlüssels „<ph name="REQUIRED_PLATFORM_VERSION" />“ der automatisch verzögerungsfrei gestarteten Kiosk-App beim automatischen Update als Zielversionspräfix verwendet.
 
@@ -1515,6 +1525,7 @@ Wird sie nicht konfiguriert, ist die Funktion „Zum Anrufen klicken“ standard
 <translation id="1924085079572112898">Einstellungen von F11 sind deaktiviert</translation>
 <translation id="1924393228810864764">Ursprüngen isolierter Web‑Apps nicht erlauben, Controlled Frame zu verwenden</translation>
 <translation id="1925529914257504750">P2P für automatische Updates aktiviert</translation>
+<translation id="1925735028517059334">Modelle nicht herunterladen</translation>
 <translation id="1928355425032308464">Videoeingabe aktivieren</translation>
 <translation id="1930094135927166199">Gemeinsame Stromversorgung per USB deaktivieren</translation>
 <translation id="1930127294345368978">Maximal zulässige Anzahl Blätter für einen einzelnen Druckauftrag</translation>
@@ -4788,13 +4799,6 @@ Hinweis: Wenn diese Richtlinie unter <ph name="LINUX_OS_NAME" />, <ph name="MAC_
 <translation id="3928726028264020458">Melden der VPD-Informationen auf Geräten aktivieren</translation>
 <translation id="3935592079035695061">Millisekunden seit Mitternacht.</translation>
 <translation id="3937800910397007337">Vordergrundpriorität für alle Tabs erzwingen</translation>
-<translation id="3938885528378923718">Mit dieser Richtlinie kann konfiguriert werden, wie <ph name="PRODUCT_NAME" /> das Foundation Model für generative KI herunterlädt und lokal für die Inferenz verwendet.
-
-Wenn die Richtlinie auf „Zulässig (0)“ gesetzt oder nicht konfiguriert ist, wird das Modell automatisch heruntergeladen und für die Inferenz verwendet.
-
-Ist die Richtlinie auf „Deaktiviert (1)“ gesetzt, wird das Modell nicht heruntergeladen und das vorhandene Modell (sofern bereits heruntergeladen) gelöscht.
-
-Auf Desktop-Plattformen kann das Herunterladen von Modellen auch deaktiviert werden, indem „<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" />“ auf „false“ gesetzt wird.</translation>
 <translation id="3941289958028934630">Gesprochenes Feedback auf dem Anmeldebildschirm deaktivieren</translation>
 <translation id="3943930334592166130">Diese Richtlinie legt fest, ob Nutzer aufgefordert werden, ein Clientzertifikat auszuwählen, wenn mehrere Zertifikate zu <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> passen.
       Ist die Richtlinie aktiviert, werden Nutzer aufgefordert, immer dann ein Clientzertifikat auszuwählen, wenn die Richtlinie für die automatische Auswahl zu mehreren Zertifikaten passt.
@@ -5783,6 +5787,7 @@ Ausführliche Informationen zu gültigen URL-Mustern findest du unter https://ch
 <translation id="4554429681167460828">Es werden keine Ursprünge von anderen Ursprüngen auf derselben Website isoliert, es sei denn, dies wurde vom Ursprung ausdrücklich gefordert.</translation>
 <translation id="4554651132977135445">Loopback-Verarbeitungsmodus der Nutzerrichtlinien</translation>
 <translation id="4554991346503872538">Nie Übersetzung anbieten</translation>
+<translation id="4555017620628652543">Herunterladen von Modellen nur zulassen, wenn dies von einer berechtigten <ph name="PRODUCT_NAME" />-Funktion, -Website oder -Erweiterung angefordert wird</translation>
 <translation id="4555850956567117258">Remote-Bescheinigung (Remote Attestation) für den Nutzer aktivieren</translation>
 <translation id="455594321531952386">Einstellungen für „Anprobieren“.</translation>
 <translation id="4557134566541205630">Standardsuchanbieter-URL für die "Neuer Tab"-Seite</translation>
@@ -6398,11 +6403,6 @@ Wir raten davon ab, die hardwarebeschleunigte Videodecodierung zu deaktivieren, 
 
           Wird sie nicht konfiguriert, ist die Bedienungshilfe "Mono-Audio" auf dem Anmeldebildschirm anfangs deaktiviert, kann jedoch vom Nutzer jederzeit aktiviert werden.</translation>
 <translation id="493253860646951791">Unterstützung für unsicheren SwiftShader-WebGL-Fallback aktivieren</translation>
-<translation id="4933301190614090397">Steuert die Dauer in Sekunden, die für Keepalive-Anfragen beim Schließen des Browsers zugelassen ist.
-
-      Wenn die Richtlinie festgelegt ist, kann das Schließen des Browsers während der angegebenen Dauer in Sekunden blockiert werden, um Keepalive-Anfragen zu verarbeiten (https://fetch.spec.whatwg.org/#request-keepalive-flag).
-
-      Der Standardwert (0) bedeutet, dass diese Funktion deaktiviert ist.</translation>
 <translation id="4933339133618140916">Wenn die Richtlinie auf „True“ gesetzt oder nicht konfiguriert ist, dürfen Nutzern in <ph name="PRODUCT_NAME" /> Werbeinhalte zu Produkten angezeigt werden.
 
 Ist sie auf „False“ gesetzt, dürfen in <ph name="PRODUCT_NAME" /> keine Werbeinhalte zu Produkten angezeigt werden.
@@ -8656,7 +8656,6 @@ Ist diese Richtlinie auf „False“ gesetzt, werden automatische Neustarts deak
           Die Warnung wird nur eingeblendet, wenn infolge der Inaktivität der Nutzer abgemeldet oder das Gerät heruntergefahren wird.</translation>
 <translation id="6331943515692769234">Erzwingt die Verwendung der vorherigen Spezifikation des GREASE-Algorithmus für „User-Agent“-Header.</translation>
 <translation id="6332546092866098577">Lesezugriff über die File System API auf diesen Websites blockieren</translation>
-<translation id="6333338054007607863">Modell wird automatisch heruntergeladen</translation>
 <translation id="6334330017384340264">Mit dieser Richtlinie wird festgelegt, welche Apps und URLs in Bezug auf Nutzungsbeschränkungen auf die Zulassungsliste gesetzt werden sollen.
         Für Apps, die unter <ph name="PRODUCT_OS_NAME" /> installiert sind und auf der Zulassungsliste stehen, gelten für den jeweiligen Nutzer keine Zeitbeschränkungen.
         Die Liste kann nur auf Kinderkonten angewendet werden und kommt nur dann zum Tragen, wenn die Richtlinie <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> konfiguriert wurde.
@@ -10580,6 +10579,15 @@ Diese Richtlinie hat keine Auswirkungen, wenn die Gemini App deaktiviert ist. Be
 Unter https://support.google.com/chrome/a/answer/16291696 findest du weitere Informationen zu Gemini in Chrome.
 
 Gemini kann nicht in allen Ländern und Sprachen Aktionen ausführen. Auch wenn du diese Richtlinie festlegst, kann die Funktion möglicherweise nicht aktiviert werden, da sie von der Verfügbarkeit abhängig ist. Weitere Informationen zur Einführung der Funktion findest du in den Versionshinweisen für Chrome Enterprise: https://support.google.com/chrome/a/answer/7679408?</translation>
+<translation id="7506491596101970074">Mit dieser Richtlinie kann konfiguriert werden, wie <ph name="PRODUCT_NAME" /> lokale generative KI-Modelle auf dem Gerät herunterlädt und für die lokale Inferenz verwendet.
+
+Diese Richtlinie gilt nur für lokale generative KI-Modelle auf dem Gerät, einschließlich allgemeiner und aufgabenspezifischer Modelle wie <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> und generativer Sprachmodelle. Sie gilt nicht für nicht generative On-Device-Modelle, wie sie beispielsweise für Übersetzungen (z. B. <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) und nicht generative Spracherkennung verwendet werden.
+
+Wenn die Richtlinie auf „Zulässig (0)“ gesetzt oder nicht konfiguriert ist, kann <ph name="PRODUCT_NAME" /> lokale generative KI-Modelle auf dem Gerät herunterladen und für die lokale Inferenz verwenden. Modelle werden nur heruntergeladen, wenn sie von einer berechtigten <ph name="PRODUCT_NAME" />-Funktion, -Website oder -Erweiterung angefordert werden. <ph name="PRODUCT_NAME" /> lädt Modelle nicht proaktiv beim Start oder sofort herunter, wenn die Richtlinie von „Deaktiviert“ (1) zu „Zulässig“ (0) geändert wird.
+
+Wenn die Richtlinie auf „Deaktiviert (1)“ gesetzt ist, lädt <ph name="PRODUCT_NAME" /> keine lokalen generativen KI-Modelle auf dem Gerät herunter und verwendet sie auch nicht. Diese Einstellung wird nach der Aktualisierung der Richtlinie wirksam, ohne dass ein Neustart des Browsers erforderlich ist. Aktive Downloads werden sofort abgebrochen und heruntergeladene Modelle werden vom Laufwerk gelöscht.
+
+Auf Desktop-Plattformen kann das Herunterladen von Modellen auch deaktiviert werden, indem „<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" />“ auf „false“ gesetzt wird. <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> wird jedoch empfohlen, wenn generative KI-Modelle verwendet werden. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> deaktiviert Updates für alle nicht kritischen Browserkomponenten und erfordert einen Neustart des Browsers, damit die Einstellung wirksam wird. Aktive Downloads werden also nicht sofort beendet.</translation>
 <translation id="7506745375479451616">Mit dieser Richtlinie wird der Befehl konfiguriert, mit dem URLs in <ph name="PRODUCT_NAME" /> geöffnet werden, wenn von <ph name="IE_PRODUCT_NAME" /> dorthin gewechselt wird. Diese Richtlinie kann mit einem Pfad zur ausführbaren Datei oder <ph name="PRODUCT_NAME_PLACEHOLDER" /> konfiguriert werden, damit das Verzeichnis von <ph name="PRODUCT_NAME" /> automatisch erkannt wird.
 
       Ist die Richtlinie nicht konfiguriert, erkennt <ph name="IE_PRODUCT_NAME" /> den Pfad zur ausführbaren Datei von <ph name="PRODUCT_NAME" /> automatisch, wenn <ph name="PRODUCT_NAME" /> über Internet Explorer geöffnet wird.
@@ -11131,7 +11139,6 @@ Wenn diese Richtlinie auf „Profil als ,Schule‘ (1) kennzeichnen“ festgele
 Diese Richtlinie wird durch die Richtlinie „<ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" />“ überschrieben, wenn diese konfiguriert ist.</translation>
 <translation id="7853140303943875314">Umgehung der automatischen Anmeldung aktivieren</translation>
 <translation id="7854187834842629068">„Spracheingabe“ auf dem Anmeldebildschirm deaktivieren</translation>
-<translation id="7858352166858826505">Einstellungen für lokales Foundation Model für generative KI</translation>
 <translation id="7863947545897944083">Hiermit wird die Bedienungshilfe für hohen Kontrast auf dem Anmeldebildschirm aktiviert.
 
           Wird diese Richtlinie auf "true" gesetzt, ist der hohe Kontrast auf dem Anmeldebildschirm immer aktiviert.
@@ -12257,7 +12264,6 @@ Wenn die Richtlinie nicht konfiguriert ist, können Nutzer das Dinosaurierspiel 
           Wenn die Richtlinie nicht konfiguriert ist, wird ein Standardwert verwendet.
 
           Der Wert für die Richtlinie muss in Millisekunden angegeben werden.</translation>
-<translation id="8592363656632862875">Modell nicht herunterladen</translation>
 <translation id="8592887929147817620">Wenn diese Richtlinie aktiviert oder nicht konfiguriert ist, können Nutzer mit <ph name="GOOGLE_LENS_PRODUCT_NAME" /> ihre Kamera für die Suche verwenden. Ist die Richtlinie deaktiviert, wird Nutzern der Button „<ph name="GOOGLE_LENS_PRODUCT_NAME" />“ im Suchfeld nicht angezeigt, wenn die kameragestützte Suche mit <ph name="GOOGLE_LENS_PRODUCT_NAME" /> verfügbar ist.
 Diese Richtlinie wird ab <ph name="PRODUCT_NAME" /> 147 nicht mehr unterstützt. IT-Administratoren können diese Funktion künftig über <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> steuern.</translation>
 <translation id="859579553230883285">Dadurch wird die <ph name="PRIVACY_SANDBOX_NAME" />-Einstellung für von Websites vorgeschlagene Werbung für Nutzer deaktiviert.</translation>

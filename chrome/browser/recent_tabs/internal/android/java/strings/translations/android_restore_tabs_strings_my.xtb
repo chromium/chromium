@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">ရွေးထား</translation>
 <translation id="1356944128023012143">အသစ်ပြန်ယူခြင်း လုပ်ငန်းစဉ်ရှိ စင့်ခ်လုပ်ထားသော စက်စာရင်းနှင့် ၎င်းစက်များမှ ပြန်ယူရန် ရွေးထားသောတဘ်များကို ပိတ်လိုက်သည်။</translation>
 <translation id="1816430105422765050">ဤမီနူး အကြောင်းအရာအောက်ရှိ အခြားစင့်ခ်လုပ်ထားသော စက်များသို့ ပြောင်းနိုင်သည်။</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> တဘ်အုပ်စု ရွေးရန်</translation>
 <translation id="2575169127313449202">အောက်ဖော်ပြပါ စက်မှ တဘ်များကို ယူနိုင်သည်</translation>
 <translation id="3575801299326994724">လက်ရှိ ရွေးထားသောစက်မှ ပြန်ယူရန် ရွေးချယ်ထားသောတဘ်များကို စစ်ပါ။</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> တဘ်၊ နောက်ဆုံးအပ်ဒိတ်- <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> တဘ်၊ နောက်ဆုံးအပ်ဒိတ်- <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">ရွေးမထား</translation>
 <translation id="8003146088970081079">တဘ်များ ရယူလိုသော စက်ကို ရွေးပါ</translation>
 <translation id="8019269305087157499">၎င်းမှဖွင့်ရန်-</translation>
+<translation id="8534376667493353823">ဖွင့်ထားပါပြီ</translation>
 </translationbundle>

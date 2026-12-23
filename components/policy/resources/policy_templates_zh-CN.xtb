@@ -643,6 +643,7 @@ Chrome 政策的优先级高于此政策，例如：如果某个扩展程序已�
 如果此政策已停用或未设置，<ph name="PRODUCT_NAME" /> 将不会在“打印预览”对话框中向用户提供“以图片形式打印”选项，PDF 将会像平常一样打印，而不会在发送到目标打印机之前光栅化为图片。</translation>
 <translation id="1435659902881071157">设备级网络配置</translation>
 <translation id="143649776386947790">使用默认行为</translation>
+<translation id="1437256674701049771">本地设备端生成式 AI 模型的设置</translation>
 <translation id="1438739959477268107">默认的密钥生成设置</translation>
 <translation id="1440408958042020947">允许已选择启用 Phone Hub 的用户访问其手机上近期拍摄的照片和视频</translation>
 <translation id="1443532790824582949">启用触摸虚拟键盘</translation>
@@ -1413,6 +1414,15 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
 上限不再由它们直接定义，而是设为其值的 2 倍（不过，实际上，预期值更接近于其值的 1.2 倍）。
 
 默认情况下，所有池都启用此功能，但此政策允许专门为代理池停用此功能。</translation>
+<translation id="1863836235682774006">控制在浏览器关闭时允许 keepalive 请求 (https://fetch.spec.whatwg.org/#request-keepalive-flag) 持续的时长（以秒为单位）。
+
+如果此政策设为 0，浏览器不会因该个人资料的 keepalive 请求而延迟关闭。
+
+如果此政策设为 1 到 5 之间的值，那么在个人资料的最后一个窗口关闭后，浏览器最多会延迟相应秒数再关闭，以便完成传输中的 keepalive 请求。
+
+如果此政策未设置，系统将采用浏览器的默认关闭行为：在最后一个窗口关闭后，浏览器进程可能会保持活跃状态长达 30 秒，以便完成传输中的 keepalive 请求。需要浏览器进程立即退出的管理员，应将此政策明确设置为 0。
+
+由于这是一项按个人资料生效的政策，因此当打开多个个人资料时，每个个人资料的设置值适用于各自的请求，且浏览器进程会保持活跃状态，直至所有个人资料的有效保留均已完成或过期。</translation>
 <translation id="1865417998205858223">密钥使用权限</translation>
 <translation id="1865867000796030567">如果此政策已启用，那么零延迟、自动启动的自助服务终端应用的 <ph name="REQUIRED_PLATFORM_VERSION" /> 清单键值便会被用作自动更新目标版本前缀。
 
@@ -1502,6 +1512,7 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
 <translation id="1924085079572112898">F11 设置已停用</translation>
 <translation id="1924393228810864764">不允许独立式 Web 应用 (IWA) 源使用 Controlled Frame</translation>
 <translation id="1925529914257504750">已启用点对点技术自动更新</translation>
+<translation id="1925735028517059334">不下载模型</translation>
 <translation id="1928355425032308464">启用视频输入</translation>
 <translation id="1930094135927166199">停用 USB 电源共享</translation>
 <translation id="1930127294345368978">单个打印任务可以使用的纸张数上限</translation>
@@ -4758,13 +4769,6 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="3928726028264020458">启用设备 VPD 信息报告功能</translation>
 <translation id="3935592079035695061">自午夜起的毫秒数。</translation>
 <translation id="3937800910397007337">强制将所有标签页设为前台优先级</translation>
-<translation id="3938885528378923718">配置 <ph name="PRODUCT_NAME" /> 如何下载基础生成式 AI 模型并在本地用于推理。
-
-如果此政策设为“允许”（即值为 0）或未设置，系统会自动下载模型，并将其用于推理。
-
-如果此政策设为“停用”（即值为 1），系统将不会下载模型，并且会删除现有模型（如果已下载）。
-
-在桌面平台上，也可以通过将 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 设置为 false 来禁止下载模型。</translation>
 <translation id="3941289958028934630">为登录屏幕停用语音反馈</translation>
 <translation id="3943930334592166130">此政策旨在控制是否让系统在有多个证书与 <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> 匹配时提示用户选择客户端证书。
       如果此政策已启用，每当自动选择政策与多个证书匹配时，系统都会提示用户选择客户端证书。
@@ -5739,6 +5743,7 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="4554429681167460828">除非源明确要求进行隔离，否则不会将任何源与同一网站中的其他源隔离。</translation>
 <translation id="4554651132977135445">用户政策环回处理模式</translation>
 <translation id="4554991346503872538">一律不提供翻译</translation>
+<translation id="4555017620628652543">仅允许在符合条件的 <ph name="PRODUCT_NAME" /> 功能、网站或扩展程序请求时下载模型</translation>
 <translation id="4555850956567117258">为该用户启用远程认证</translation>
 <translation id="455594321531952386">“虚拟试穿”的设置。</translation>
 <translation id="4557134566541205630">默认搜索服务提供商新标签页网址</translation>
@@ -6354,11 +6359,6 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 
           如果此政策未设置，“单声道音频”在登录屏幕上最初会处于停用状态，但用户可以随时启用它。</translation>
 <translation id="493253860646951791">启用对不安全的 SwiftShader WebGL 回退方案的支持</translation>
-<translation id="4933301190614090397">控制在浏览器关闭时系统对 keepalive 请求的处理时长（以秒为单位）。
-
-      如果您指定了此政策，系统在关闭浏览器时便可延迟所设秒数之久，以处理 keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) 请求。
-
-      默认值 (0) 表示此功能已停用。</translation>
 <translation id="4933339133618140916">如果此政策设为 True 或未设置，<ph name="PRODUCT_NAME" /> 会向用户显示产品推广内容。
 
 如果此政策设为 False，<ph name="PRODUCT_NAME" /> 不会显示产品推广内容。
@@ -8585,7 +8585,6 @@ Origin-Agent-Cluster HTTP 标头可控制是将某个文档隔离在以源为键
           仅当闲置操作为注销或关机时，系统才会显示警告消息。</translation>
 <translation id="6331943515692769234">强制使用旧版 User-Agent GREASE 算法。</translation>
 <translation id="6332546092866098577">禁止在这些网站上通过 File System API 读取内容</translation>
-<translation id="6333338054007607863">自动下载模型</translation>
 <translation id="6334330017384340264">此政策用于指定哪些应用和网址可以不受应用级使用限制的约束。
         所配置的许可名单会应用于 <ph name="PRODUCT_OS_NAME" />上安装的应用，这些应用针对给定用户设置了各应用的使用时限。
         所配置的许可名单只能应用于儿童用户账号，并且仅当已设置 <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> 政策后才会生效。
@@ -10497,6 +10496,15 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 如需详细了解 Chrome 中的 Gemini，请访问 https://support.google.com/chrome/a/answer/16291696。
 
 Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置此政策并不能保证该功能会启用，仍需取决于实际可用情况。如需详细了解推出情况，请查看企业版版本说明：https://support.google.com/chrome/a/answer/7679408?hl=en</translation>
+<translation id="7506491596101970074">配置 <ph name="PRODUCT_NAME" /> 如何下载本地设备端生成式 AI 模型，以及如何将这些模型用于本地推理。
+
+此政策仅适用于本地设备端生成式 AI 模型，包括通用模型和特定任务模型，例如 <ph name="GEMINI_NANO_MODEL_NAME" />、<ph name="GEMMA_MODEL_NAME" /> 和生成式语音模型。此政策不适用于非生成式设备端模型，例如用于翻译的模型（例如 <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />）以及非生成式语音识别的模型。
+
+如果此政策设为“允许”（即值为 0）或未设置，<ph name="PRODUCT_NAME" /> 可以下载本地设备端生成式 AI 模型，并将其用于本地推理。只有在符合条件的 <ph name="PRODUCT_NAME" /> 功能、网站或扩展程序发出请求时，系统才会下载模型。<ph name="PRODUCT_NAME" /> 不会在启动时主动下载模型，也不会在政策从“停用”（即值为 1）更改为“允许”（即值为 0）时立即下载。
+
+如果此政策设为“停用”（即值为 1），<ph name="PRODUCT_NAME" /> 不会下载或使用本地设备端生成式 AI 模型。此设置会在政策刷新后生效，无需重启浏览器，并会立即取消正在进行的下载，同时从磁盘中删除已下载的模型。
+
+在桌面平台上，也可以通过将 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 设置为 false 来禁止下载模型。不过，如果是针对生成式 AI 模型，建议使用 <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" />。<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 会停用所有非关键浏览器组件的更新，并且需要重启浏览器才能生效，因此不会立即停止正在进行的下载。</translation>
 <translation id="7506745375479451616">此政策旨在控制从 <ph name="IE_PRODUCT_NAME" /> 切换至 <ph name="PRODUCT_NAME" /> 时应使用哪个命令打开网址。此政策可设为一个可执行文件路径，也可设为 <ph name="PRODUCT_NAME_PLACEHOLDER" /> 以自动检测 <ph name="PRODUCT_NAME" /> 的位置。
 
       如果您不设置此政策，当从 Internet Explorer 中启动 <ph name="PRODUCT_NAME" /> 时，<ph name="IE_PRODUCT_NAME" /> 将会自动检测 <ph name="PRODUCT_NAME" /> 自有的可执行文件路径。
@@ -11048,7 +11056,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 如果已设置 <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> 政策，则它将覆盖上述政策。</translation>
 <translation id="7853140303943875314">允许取消自动登录</translation>
 <translation id="7854187834842629068">禁止在登录屏幕上输入语音</translation>
-<translation id="7858352166858826505">生成式 AI 本地基础模型的设置</translation>
 <translation id="7863947545897944083">在登录屏幕上启用高对比度模式无障碍功能。
 
           如果此政策设为 true，高对比度模式在登录屏幕上将始终处于启用状态。
@@ -12163,7 +12170,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
           如果您未设置此政策，系统将使用默认时长。
 
           指定的政策值应以毫秒为单位。</translation>
-<translation id="8592363656632862875">不下载模型</translation>
 <translation id="8592887929147817620">如果未设置或已启用此政策，则用户可借助 <ph name="GOOGLE_LENS_PRODUCT_NAME" />使用摄像头进行搜索。如果已停用此政策，即使可以使用由 <ph name="GOOGLE_LENS_PRODUCT_NAME" />提供支持的摄像头辅助搜索功能，用户也不会在搜索框中看到“<ph name="GOOGLE_LENS_PRODUCT_NAME" />”按钮。
 从 <ph name="PRODUCT_NAME" /> 147 版开始，此政策将被弃用，IT 管理员可以使用 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> 来控制此功能。</translation>
 <translation id="859579553230883285">为您的用户停用 <ph name="PRIVACY_SANDBOX_NAME" /> 网站建议采用的广告设置。</translation>
