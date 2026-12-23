@@ -3895,6 +3895,22 @@
             ]
         }
     ],
+    "BackgroundTaskSchedulerAsyncIpc": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "BackgroundTaskSchedulerAsyncIpc"
+                    ]
+                }
+            ]
+        }
+    ],
     "BackgroundThreadPoolPIGeneral": [
         {
             "platforms": [
