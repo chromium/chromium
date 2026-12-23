@@ -297,6 +297,7 @@ public class MiniPlayerLayoutUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testFadeOutWithoutAnimation() {
         // Fade in first.
         mLayout.enableAnimations(false);
@@ -314,6 +315,7 @@ public class MiniPlayerLayoutUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testFadeOutWithAnimation() {
         // Fade in first.
         mLayout.enableAnimations(false);

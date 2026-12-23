@@ -40,8 +40,10 @@ import org.robolectric.Robolectric;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayerJni;
@@ -222,6 +224,7 @@ public class MiniPlayerCoordinatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testBindYOffset() {
         mCoordinator.show(/* animate= */ true);
         mModel.set(Properties.Y_OFFSET, -100);

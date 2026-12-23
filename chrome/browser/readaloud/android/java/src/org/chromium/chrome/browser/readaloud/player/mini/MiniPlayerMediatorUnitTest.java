@@ -30,6 +30,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
@@ -250,6 +251,7 @@ public class MiniPlayerMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testDismissDoesTriggerDelayedRunnable() {
         // Show once.
         mMediator.show(/* animate= */ true);
@@ -287,6 +289,7 @@ public class MiniPlayerMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testDismissImmediately() {
         // Show once.
         mMediator.show(/* animate= */ true);
@@ -325,6 +328,7 @@ public class MiniPlayerMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testDismissAnimated() {
         // Show once.
         mMediator.show(/* animate= */ true);
@@ -456,6 +460,7 @@ public class MiniPlayerMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testDismissWithYOffset() {
         final int otherBottomControlsMinHeight = 50;
         final int totalHeight = otherBottomControlsMinHeight + HEIGHT_PX;

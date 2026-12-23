@@ -362,6 +362,9 @@ public class TabGroupUiTest {
     @MediumTest
     @CommandLineFlags.Add(UiSwitches.ENABLE_EDGE_TO_EDGE_DEBUG_LAYERS)
     @DisableIf.Build(supported_abis_includes = "x86_64", message = "crbug.com/493878143")
+    // With ControlsInBrowser, the bottom controls are drawn by their Android view instead of the
+    // scene layer.
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testStripShownOnGroupTabPage_BottomControlsSceneLayer() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {

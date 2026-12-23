@@ -1331,7 +1331,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     @Override
     public void onInflationComplete() {
         mCoordinator = mActivity.findViewById(R.id.coordinator);
-        maybeMoveMiniPlayerBehindLowerBottomControls();
 
         super.onInflationComplete();
 
@@ -1354,6 +1353,9 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
     @Override
     public void onFinishNativeInitialization() {
+        // After the FeatureList is initialized, so that ControlsInBrowser is known, and before
+        // super creates the ReadAloudController, which inflates the mini player stub.
+        maybeMoveMiniPlayerBehindLowerBottomControls();
         super.onFinishNativeInitialization();
         assert mLayoutManager != null;
 
