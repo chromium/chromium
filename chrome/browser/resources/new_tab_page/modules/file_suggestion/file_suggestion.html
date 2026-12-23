@@ -10,21 +10,17 @@
       ` : html`
         ${this.files.length === 0 ? html`
           <div id="zeroState">
-            <div class="hero-mark">
-              <img is="cr-auto-img"
-                  class="file-icon"
-                  draggable="false"
-                  alt=""
-                  .autoSrc="${this.zeroStateIconUrl}">
+            <div id="zeroStateIconContainer" aria-hidden="true">
+              <cr-icon id="zeroStateIconBackground" icon="modules:cookie">
+              </cr-icon>
+              <cr-icon id="zeroStateIcon" icon="modules:description"></cr-icon>
             </div>
-            <div class="hero-info">
-              <div class="empty-title">
-                ${this.i18n('modulesFilesZeroStateTitle')}
-              </div>
-              <div class="empty-description">
-                ${this.i18n('modulesFilesZeroStateText')}
-              </div>
-            </div>
+            <p id="zeroStateHeading">
+              ${this.i18n('modulesFilesZeroStateTitle')}
+            </p>
+            <p id="zeroStateDescription">
+              ${this.i18n('modulesFilesZeroStateText')}
+            </p>
           </div>
         ` : html`
           ${this.visibleSections_.map(section => html`

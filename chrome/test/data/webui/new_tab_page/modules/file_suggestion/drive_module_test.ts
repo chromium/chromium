@@ -279,10 +279,6 @@ suite('DriveModuleV2', () => {
         assertTrue(isVisible(module.$.moduleHeader));
 
         const fileSuggestion = module.$.fileSuggestion;
-        assertEquals(
-            'https://drive-thirdparty.googleusercontent.com/32/type/' +
-                'application/vnd.google-apps.document',
-            fileSuggestion.zeroStateIconUrl);
         assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file-row'));
         assertTrue(
             isVisible(fileSuggestion.shadowRoot.querySelector('#zeroState')));

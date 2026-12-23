@@ -8411,7 +8411,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
         No files yet
       </message>
       <message name="IDS_NTP_MODULES_FILES_ZERO_STATE_TEXT" desc="Secondary text shown in the zero state of the Drive and Microsoft files module on the New Tab Page when there are no files to display.">
-        Files you open or that are shared with you show up here
+        Files you open or that are shared with you show up here.
       </message>
       <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_TODAY" desc="Subtitle on a file row in the consumer Google Drive widget indicating the file was opened today.">
         Opened today

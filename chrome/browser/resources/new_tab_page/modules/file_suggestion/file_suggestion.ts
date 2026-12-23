@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+import '../icons.html.js';
 import '../widget_platform/widget_sign_in_prompt.js';
 
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
@@ -77,7 +79,6 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
       seeMoreText: {type: String},
       seeMoreAriaLabel: {type: String},
       showSignInPrompt: {type: Boolean},
-      zeroStateIconUrl: {type: String},
       widgetPlatformEnabled_: {
         type: Boolean,
         reflect: true,
@@ -93,7 +94,6 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
   accessor seeMoreText: string = '';
   accessor seeMoreAriaLabel: string = '';
   accessor showSignInPrompt: boolean = false;
-  accessor zeroStateIconUrl: string = '';
   protected accessor widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
   protected accessor visibleSections_: WidgetSection[] = [];

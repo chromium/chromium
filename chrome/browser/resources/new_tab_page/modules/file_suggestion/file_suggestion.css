@@ -8,8 +8,7 @@
 
 @media (forced-colors: active) {
   /* Set outline since background isn't visible in hcm */
-  a,
-  #zeroState {
+  a {
     outline: var(--cr-border-hcm);
   }
 
@@ -20,6 +19,14 @@
   .file,
   .file-row {
     overflow: visible;
+  }
+
+  #zeroState {
+    border: var(--cr-border-hcm);
+  }
+
+  #zeroStateIconBackground {
+    display: none;
   }
 }
 
@@ -237,72 +244,61 @@ a:focus-visible {
   position: absolute;
 }
 
-.hero-mark {
-  align-items: center;
-  background-color: var(--color-new-tab-page-module-item-background);
-  border-radius: 10px;
-  display: flex;
-  flex-shrink: 0;
-  height: 36px;
-  justify-content: center;
-  position: relative;
-  width: 36px;
-}
-
-.hero-mark .file-icon {
-  height: 22px;
-  object-fit: contain;
-  width: 22px;
-}
-
-.hero-info {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
-  position: relative;
-}
-
 #zeroState {
   align-items: center;
   background-color: var(--color-new-tab-page-module-item-background);
   border-radius: var(--ntp-module-item-border-radius, 16px);
   box-sizing: border-box;
   display: flex;
-  flex-shrink: 0;
-  gap: 10px;
-  height: 60px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-height: 0;
   overflow: hidden;
-  padding: 12px;
+  padding: 24px;
+  text-align: center;
   width: 100%;
 }
 
-#zeroState .hero-mark {
-  background-color: var(--color-new-tab-page-module-icon-background);
+#zeroStateIconContainer {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: 56px;
+  justify-content: center;
+  margin-block-end: 12px;
+  position: relative;
+  width: 56px;
 }
 
-#zeroState .file-icon {
-  opacity: 0.6;
+#zeroStateIconBackground {
+  color: var(--color-new-tab-page-module-background);
+  height: 100%;
+  position: absolute;
+  width: 100%;
 }
 
-.empty-title {
-  color: var(--color-new-tab-page-primary-foreground);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.empty-description {
+#zeroStateIcon {
   color: var(--color-new-tab-page-secondary-foreground);
-  font-size: 11px;
+  height: 16px;
+  width: 16px;
+}
+
+#zeroStateHeading {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  margin: 0;
+}
+
+#zeroStateDescription {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 12px;
   font-weight: 400;
-  line-height: 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 18px;
+  margin: 0;
 }
 
 .section-group {

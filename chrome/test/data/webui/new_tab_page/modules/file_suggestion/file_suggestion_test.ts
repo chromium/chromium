@@ -26,7 +26,7 @@ suite('FileSuggestion', () => {
       modulesDriveEarlier: 'Earlier',
       modulesFilesZeroStateTitle: 'No files yet',
       modulesFilesZeroStateText:
-          'Files you open or that are shared with you show up here',
+          'Files you open or that are shared with you show up here.',
     });
     fileSuggestion = document.createElement('ntp-file-suggestion');
     document.body.appendChild(fileSuggestion);
@@ -147,61 +147,90 @@ suite('FileSuggestion', () => {
       });
 
   test(
-      'zero state renders non-linking file row when widget platform enabled',
+      'zero state renders centered empty state when widget platform enabled',
       async () => {
         const metrics = fakeMetricsPrivate();
         fileSuggestion.files = [];
         await microtasksFinished();
         assertFalse(!!fileSuggestion.shadowRoot.querySelector('#zeroState'));
 
+        const container = document.createElement('div');
+        container.style.display = 'flex';
+        container.style.flexDirection = 'column';
+        container.style.width = '280px';
+        container.style.height = '296px';
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        document.body.appendChild(container);
         loadTimeData.overrideValues({widgetPlatformEnabled: true});
         fileSuggestion = document.createElement('ntp-file-suggestion');
         fileSuggestion.moduleName = 'Drive';
-        fileSuggestion.zeroStateIconUrl =
-            'https://example.com/application/vnd.google-apps.document';
         fileSuggestion.files = [];
-        document.body.appendChild(fileSuggestion);
+        container.appendChild(fileSuggestion);
         await microtasksFinished();
 
         assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file-row'));
 
-        const row =
+        const filesList =
+            fileSuggestion.shadowRoot.querySelector<HTMLElement>('#filesList');
+        assertTrue(!!filesList);
+
+        const zeroState =
             fileSuggestion.shadowRoot.querySelector<HTMLElement>('#zeroState');
-        assertTrue(!!row);
-        assertTrue(isVisible(row));
-        assertEquals('DIV', row.tagName);
-        assertFalse(!!row.querySelector('a'));
-        assertFalse(!!row.querySelector('.hover-layer'));
+        assertTrue(!!zeroState);
+        assertTrue(isVisible(zeroState));
+        assertEquals('DIV', zeroState.tagName);
+        assertFalse(!!zeroState.querySelector('a'));
+        assertFalse(!!zeroState.querySelector('.hover-layer'));
 
-        const img = row.querySelector<CrAutoImgElement>('.file-icon');
-        assertTrue(!!img);
-        assertEquals(
-            'https://example.com/application/vnd.google-apps.document',
-            img.autoSrc);
+        const iconContainer =
+            zeroState.querySelector<HTMLElement>('#zeroStateIconContainer');
+        assertTrue(!!iconContainer);
 
-        const title = row.querySelector<HTMLElement>('.empty-title');
-        assertTrue(!!title);
-        assertEquals('No files yet', title.textContent.trim());
+        const iconBackground =
+            iconContainer.querySelector('#zeroStateIconBackground');
+        assertTrue(!!iconBackground);
+        assertEquals('modules:cookie', iconBackground.getAttribute('icon'));
+
+        const icon = iconContainer.querySelector('#zeroStateIcon');
+        assertTrue(!!icon);
+        assertEquals('modules:description', icon.getAttribute('icon'));
+
+        const heading =
+            zeroState.querySelector<HTMLElement>('#zeroStateHeading');
+        assertTrue(!!heading);
+        assertEquals('No files yet', heading.textContent.trim());
 
         const description =
-            row.querySelector<HTMLElement>('.empty-description');
+            zeroState.querySelector<HTMLElement>('#zeroStateDescription');
         assertTrue(!!description);
         assertEquals(
-            'Files you open or that are shared with you show up here',
+            'Files you open or that are shared with you show up here.',
             description.textContent.trim());
+        assertEquals('normal', getComputedStyle(description).whiteSpace);
+
+        const filesListRect = filesList.getBoundingClientRect();
+        const zeroStateRect = zeroState.getBoundingClientRect();
+        const iconRect = iconContainer.getBoundingClientRect();
+        const descriptionRect = description.getBoundingClientRect();
+        assertNear(filesListRect.height, zeroStateRect.height, 1);
+        assertNear(
+            (zeroStateRect.left + zeroStateRect.right) / 2,
+            (iconRect.left + iconRect.right) / 2, 1);
+        assertNear(
+            (zeroStateRect.top + zeroStateRect.bottom) / 2,
+            (iconRect.top + descriptionRect.bottom) / 2, 1);
 
         let usageFired = false;
         fileSuggestion.addEventListener('usage', () => {
           usageFired = true;
         });
-        row.click();
+        zeroState.click();
         await microtasksFinished();
         assertFalse(usageFired);
         assertEquals(0, metrics.count('NewTabPage.Drive.FileClick'));
         assertEquals(0, metrics.count('NewTabPage.Drive.UserAction'));
 
-        // Populating files replaces the zero-state row with file links.
+        // Populating files replaces the zero state with file links.
         fileSuggestion.files = createFiles(1, /*fileType=*/ null);
         await microtasksFinished();
         assertFalse(!!fileSuggestion.shadowRoot.querySelector('#zeroState'));
