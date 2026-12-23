@@ -7806,11 +7806,10 @@ public class TabListMediatorUnitTest {
 
         List<Tab> tabs = List.of(mTab1);
         createTabGroup(tabs, TAB_GROUP_ID);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
         mMediator.resetWithListOfTabs(tabs, null, false);
 
-        // Mock tab model collapse state.
-        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
-
+        // The header card starts expanded.
         var histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.VerticalTabs.TabGroupCollapsed", true);
@@ -7823,8 +7822,12 @@ public class TabListMediatorUnitTest {
 
         histogramWatcher.assertExpected();
 
-        // Test expand.
-        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(true);
+        // Test expand. The mocked TabModel doesn't fire didChangeTabGroupCollapsed, so collapse the
+        // header card by hand.
+        mModelList
+                .get(mModelList.indexFromTabGroupId(TAB_GROUP_ID))
+                .model
+                .set(TabProperties.IS_COLLAPSED, true);
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.VerticalTabs.TabGroupCollapsed", false);
@@ -7855,17 +7858,41 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testToggleTabGroupExpansion_NoHeaderCardIsNoOp() {
+        setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
+        // The TabModel holds the group, but the list has no header card for it.
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
+
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCollapsed")
+                        .build();
+
+        mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
+
+        verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
     public void testDataProvider_ToggleTabGroupExpansion_UsesGroupOwnerTabModel() {
-        setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
+        setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
+        createTabGroup(List.of(mTab2), TAB_GROUP_ID);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        TabGroupItem groupItem =
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+        mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), groupItem));
         when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
         when(mTabListDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID))
                 .thenReturn(mIncognitoTabModel);
-        when(mIncognitoTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
+        // The header card says collapsed while the owner TabModel mock says expanded, so the tap
+        // expands.
 
         mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
 
         verify(mIncognitoTabModel)
-                .setTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ true, /* animate= */ false);
+                .setTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ false, /* animate= */ false);
         verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
     }
 

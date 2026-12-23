@@ -1515,8 +1515,11 @@ public class TabListMediator implements TabListNotificationHandler {
     public void toggleTabGroupExpansion(TabGroupId tabGroupId) {
         TabModel tabModel = getTabModelForTabGroupId(tabGroupId);
         if (tabModel == null) return;
+        // The header card is updated in the same callback as the TabModel, on both paths.
+        int headerIndex = mModelList.indexFromTabGroupId(tabGroupId);
+        if (headerIndex == TabModel.INVALID_TAB_INDEX) return;
 
-        boolean isCollapsed = tabModel.getTabGroupCollapsed(tabGroupId);
+        boolean isCollapsed = TabProperties.isTabGroupCollapsed(mModelList.get(headerIndex).model);
         boolean newCollapsedState = !isCollapsed;
 
         tabModel.setTabGroupCollapsed(tabGroupId, newCollapsedState, /* animate= */ false);
