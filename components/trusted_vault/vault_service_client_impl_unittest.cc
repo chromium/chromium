@@ -349,6 +349,25 @@ TEST_F(VaultServiceClientImplTest, ShouldHandleListVaultsErrors) {
     EXPECT_EQ(future.Get().error(),
               TrustedVaultRequest::HttpStatus::kOtherError);
   }
+
+  // Access token fetch error.
+  {
+    std::unique_ptr<VaultServiceClientImpl> error_client =
+        CreateClientWithAccessTokenError(
+            TrustedVaultAccessTokenFetcher::FetchingError::
+                kPersistentAuthError);
+    const size_t initial_requests = test_url_loader_factory_.total_requests();
+    ListVaultsFuture future;
+    std::unique_ptr<VaultServiceClient::Request> request =
+        error_client->ListVaults(CoreAccountId(), base::DoNothing(),
+                                 future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    ASSERT_FALSE(future.Get().has_value());
+    EXPECT_EQ(
+        future.Get().error(),
+        TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError);
+    EXPECT_EQ(test_url_loader_factory_.total_requests(), initial_requests);
+  }
 }
 
 TEST_F(VaultServiceClientImplTest, ShouldCancelListVaultsMidPagination) {

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/gmock_move_support.h"
@@ -156,15 +157,23 @@ class RecoveryKeyStoreConnectionImplTest : public testing::Test {
 
 TEST_F(RecoveryKeyStoreConnectionImplTest,
        ShouldUpdateRecoveryKeyStoreAndHandleSuccess) {
+  base::HistogramTester histogram_tester;
   const CoreAccountInfo account_info = MakeAccountInfo();
   const trusted_vault_pb::Vault request_proto = MakeRequest();
 
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
   VaultServiceClient::UpdateVaultCallback vault_callback;
   EXPECT_CALL(mock_vault_service_client(),
               UpdateVault(Eq(account_info.account_id),
                           EqualsProto(request_proto), _, _))
-      .WillOnce(MoveArgAndReturn<3>(
-          &vault_callback, std::make_unique<VaultServiceClient::Request>()));
+      .WillOnce([&](const CoreAccountId&, const trusted_vault_pb::Vault&,
+                    TrustedVaultRequest::RecordFetchStatusCallback
+                        fetch_status_callback,
+                    VaultServiceClient::UpdateVaultCallback callback) {
+        record_fetch_status_callback = std::move(fetch_status_callback);
+        vault_callback = std::move(callback);
+        return std::make_unique<VaultServiceClient::Request>();
+      });
 
   UpdateRecoveryKeyStoreFuture future;
   std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
@@ -172,10 +181,17 @@ TEST_F(RecoveryKeyStoreConnectionImplTest,
                                            future.GetCallback());
   ASSERT_THAT(request, NotNull());
   ASSERT_FALSE(future.IsReady());
+  ASSERT_TRUE(record_fetch_status_callback);
   ASSERT_TRUE(vault_callback);
 
+  record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
   std::move(vault_callback).Run(TrustedVaultRequest::HttpStatus::kSuccess);
   EXPECT_EQ(future.Get(), RecoveryKeyStoreStatus::kSuccess);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.RecoveryKeyStoreURLFetchResponse", net::HTTP_OK, 1);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.RecoveryKeyStoreURLFetchResponse.UpdateRecoveryKeyStore",
+      net::HTTP_OK, 1);
 }
 
 TEST_F(RecoveryKeyStoreConnectionImplTest,
@@ -207,18 +223,27 @@ TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldListVaults) {
   static constexpr char kBackendPublicKey2[] = "backend-public-key-2";
   static constexpr char kVaultHandle2[] = "vault-handle-2";
 
+  base::HistogramTester histogram_tester;
   const CoreAccountInfo account_info = MakeAccountInfo();
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
   VaultServiceClient::ListVaultsCallback vault_callback;
   EXPECT_CALL(mock_vault_service_client(),
               ListVaults(Eq(account_info.account_id), _, _))
-      .WillOnce(MoveArgAndReturn<2>(
-          &vault_callback, std::make_unique<VaultServiceClient::Request>()));
+      .WillOnce([&](const CoreAccountId&,
+                    TrustedVaultRequest::RecordFetchStatusCallback
+                        fetch_status_callback,
+                    VaultServiceClient::ListVaultsCallback callback) {
+        record_fetch_status_callback = std::move(fetch_status_callback);
+        vault_callback = std::move(callback);
+        return std::make_unique<VaultServiceClient::Request>();
+      });
 
   ListVaultsFuture future;
   std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
       connection()->ListRecoveryKeyStores(account_info, future.GetCallback());
   ASSERT_THAT(request, NotNull());
   ASSERT_FALSE(future.IsReady());
+  ASSERT_TRUE(record_fetch_status_callback);
   ASSERT_TRUE(vault_callback);
 
   trusted_vault_pb::Vault vault1;
@@ -229,6 +254,7 @@ TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldListVaults) {
   vault2.mutable_vault_parameters()->set_backend_public_key(kBackendPublicKey2);
   vault2.mutable_vault_parameters()->set_vault_handle(kVaultHandle2);
 
+  record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
   std::move(vault_callback)
       .Run(std::vector<trusted_vault_pb::Vault>{vault1, vault2});
 
@@ -242,6 +268,11 @@ TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldListVaults) {
   EXPECT_EQ(result->at(1).backend_public_key,
             ProtoStringToBytes(kBackendPublicKey2));
   EXPECT_EQ(result->at(1).vault_handle, ProtoStringToBytes(kVaultHandle2));
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.RecoveryKeyStoreURLFetchResponse", net::HTTP_OK, 1);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.RecoveryKeyStoreURLFetchResponse.ListRecoveryKeyStores",
+      net::HTTP_OK, 1);
 }
 
 TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldHandleErrorsDuringListVaults) {
