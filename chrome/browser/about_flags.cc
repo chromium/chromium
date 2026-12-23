@@ -13944,7 +13944,13 @@ const FeatureEntry kFeatureEntries[] = {
     {"web-authentication-post-quantum",
      flag_descriptions::kWebAuthnPostQuantumName,
      flag_descriptions::kWebAuthnPostQuantumDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(device::kWebAuthnCredentialCleanUpAllowed)},
+     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(
+         switches::kEnableFeatures,
+         "WebAuthnCredentialCleanUpAllowed,"
+         "WebAuthenticationReplacedCredentials",
+         switches::kDisableFeatures,
+         "WebAuthnCredentialCleanUpAllowed,"
+         "WebAuthenticationReplacedCredentials")},
 
 #if BUILDFLAG(IS_ANDROID)
     {"autofill-enable-remove-billing-address-edit-from-payments-settings",
