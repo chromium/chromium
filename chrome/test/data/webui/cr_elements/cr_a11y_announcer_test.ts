@@ -30,6 +30,7 @@ suite('CrA11yAnnouncerElementTest', () => {
     assertEquals(dialogAnnouncer, getInstance(dialog));
   });
 
+  // <if expr="not is_android">
   suite('AriaNotify', () => {
     let announcer: CrA11yAnnouncerElement;
     let notifications: string[];
@@ -96,6 +97,25 @@ suite('CrA11yAnnouncerElementTest', () => {
       assertNotEquals(announcer, getInstance());
     });
   });
+  // </if>
+
+  // <if expr="is_android">
+  suite('AndroidLiveRegion', () => {
+    test('UsesLiveRegionEvenWhenAriaNotifyExists', async () => {
+      const announcer = getInstance();
+      const notifications: string[] = [];
+      announcer.$.messages.ariaNotify = (message: string) => {
+        notifications.push(message);
+      };
+
+      const message = 'Found 3 search results';
+      announcer.announce(message);
+      await waitForTimeout();
+      assertDeepEquals([], notifications);
+      assertTrue(announcer.$.messages.textContent.includes(message));
+    });
+  });
+  // </if>
 
   suite('LiveRegionFallback', () => {
     let announcer: CrA11yAnnouncerElement;
