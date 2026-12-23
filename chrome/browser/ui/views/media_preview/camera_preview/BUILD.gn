@@ -36,6 +36,7 @@ source_set("camera_preview") {
   ]
   public_deps = [
     "//base",
+    "//chrome/browser/ui/views/media_preview:common",
     "//components/media_effects",
     "//content/public/browser",
     "//media/capture:capture_lib",
