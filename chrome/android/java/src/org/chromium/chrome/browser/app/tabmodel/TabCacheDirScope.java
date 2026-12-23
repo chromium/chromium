@@ -5,11 +5,11 @@
 package org.chromium.chrome.browser.app.tabmodel;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.FileUtils;
 import org.chromium.base.Log;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskTraits;
@@ -19,8 +19,8 @@ import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Encapsulates the directory, {@link SharedPreferences}, {@link SequencedTaskRunner}, and clear
- * counter for a specific storage partition scope defined by an arbitrary string tag.
+ * Encapsulates the directory, {@link SharedPreferencesManager}, {@link SequencedTaskRunner}, and
+ * clear counter for a specific storage partition scope defined by an arbitrary string tag.
  *
  * <p>Each directory scope represents an isolated storage partition on disk (e.g. "active_tabs",
  * "actor_tabs_xyz") and manages serialized background file I/O operations without depending on
@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
     private final String mTag;
     private final File mCacheDirectory;
-    private final SharedPreferences mSharedPreferences;
+    private final SharedPreferencesManager mSharedPreferences;
     private final SequencedTaskRunner mTaskRunner;
     private final AtomicInteger mClearCounter = new AtomicInteger(0);
 
@@ -42,9 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
     /* package */ TabCacheDirScope(String tag) {
         mTag = tag;
         mCacheDirectory = ContextUtils.getApplicationContext().getDir(tag, Context.MODE_PRIVATE);
-        mSharedPreferences =
-                ContextUtils.getApplicationContext()
-                        .getSharedPreferences(tag, Context.MODE_PRIVATE);
+        mSharedPreferences = SharedPreferencesManager.getSideStore(tag);
         mTaskRunner = PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK);
     }
 
@@ -66,8 +64,8 @@ import java.util.concurrent.atomic.AtomicInteger;
         return mCacheDirectory;
     }
 
-    /** Returns the SharedPreferences associated with this scope. */
-    /* package */ SharedPreferences getSharedPreferences() {
+    /** Returns the {@link SharedPreferencesManager} associated with this scope. */
+    /* package */ SharedPreferencesManager getSharedPreferences() {
         return mSharedPreferences;
     }
 
@@ -84,7 +82,7 @@ import java.util.concurrent.atomic.AtomicInteger;
     /** Clears all cached files and preferences in this directory scope. */
     /* package */ void clearAll() {
         mClearCounter.incrementAndGet();
-        mSharedPreferences.edit().clear().apply();
+        mSharedPreferences.getEditor().clear().apply();
         mTaskRunner.execute(this::clearDirectoryInternal);
     }
 
@@ -100,7 +98,7 @@ import java.util.concurrent.atomic.AtomicInteger;
      * @param fileName The name of the file and key in SharedPreferences.
      */
     /* package */ void deleteFileAndPref(String fileName) {
-        mSharedPreferences.edit().remove(fileName).apply();
+        mSharedPreferences.removeKey(fileName);
         int currClearCount = mClearCounter.get();
         mTaskRunner.execute(
                 () -> {

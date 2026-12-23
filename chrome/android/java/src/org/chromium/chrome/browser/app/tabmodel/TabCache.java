@@ -11,6 +11,7 @@ import android.util.ArrayMap;
 import android.util.ArraySet;
 
 import org.chromium.base.StrictModeContext;
+import org.chromium.base.shared_preferences.KeyPrefix;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
@@ -39,6 +40,9 @@ import java.util.concurrent.FutureTask;
  */
 @NullMarked
 public class TabCache {
+    private static final KeyPrefix KEY_PREFIX =
+            new KeyPrefix(TabStateFileManager.FLATBUFFER_PREFIX + "*");
+
     private final TabCacheDirScope mDirScope;
     private final @Nullable SessionStateCryptor mSessionStateCryptor;
     private final ArrayMap<TabCacheKey, FutureTask<@Nullable LoadedTabState>> mPreloadTasks =
@@ -66,11 +70,10 @@ public class TabCache {
      */
     public Set<@TabId Integer> getAllTabIds() {
         assertOnUiThread();
-        Map<String, ?> allPrefs = mDirScope.getSharedPreferences().getAll();
+        Map<String, Integer> allPrefs =
+                mDirScope.getSharedPreferences().readIntsWithPrefix(KEY_PREFIX);
         ArraySet<@TabId Integer> tabIds = new ArraySet<>(allPrefs.size());
-        for (Object value : allPrefs.values()) {
-            assert value instanceof Integer : "TabCache pref value must be an Integer tab ID.";
-            @TabId int tabId = (Integer) value;
+        for (@TabId int tabId : allPrefs.values()) {
             assert tabId != Tab.INVALID_TAB_ID : "TabCache pref must not contain INVALID_TAB_ID.";
             tabIds.add(tabId);
         }
@@ -118,7 +121,7 @@ public class TabCache {
             return;
         }
 
-        mDirScope.getSharedPreferences().edit().putInt(fileName, tabId).apply();
+        mDirScope.getSharedPreferences().writeInt(fileName, tabId);
         if (isOffTheRecord && mSessionStateCryptor != null) {
             mSessionStateCryptor.ensureGcmKey();
         }
@@ -192,7 +195,7 @@ public class TabCache {
         File file = new File(mDirScope.getOrCreateCacheDirectory(), fileName);
         if (!file.exists()) return null;
 
-        @TabId int tabId = mDirScope.getSharedPreferences().getInt(fileName, INVALID_TAB_ID);
+        @TabId int tabId = mDirScope.getSharedPreferences().readInt(fileName, INVALID_TAB_ID);
         if (tabId == INVALID_TAB_ID) return null;
 
         TabState tabState =
