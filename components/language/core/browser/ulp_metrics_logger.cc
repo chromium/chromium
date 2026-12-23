@@ -5,6 +5,8 @@
 #include "components/language/core/browser/ulp_metrics_logger.h"
 
 #include <algorithm>
+#include <optional>
+#include <string_view>
 
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -14,6 +16,20 @@
 #include "ui/base/l10n/l10n_util.h"
 
 namespace language {
+namespace {
+
+bool HasBaseLanguageMatch(
+    const base::i18n::LanguageTag& language,
+    const std::vector<base::i18n::LanguageTag>& compare_languages) {
+  const std::string_view base_language = language.language_subtag();
+  return std::ranges::any_of(
+      compare_languages,
+      [base_language](const base::i18n::LanguageTag& compare_language) {
+        return base_language == compare_language.language_subtag();
+      });
+}
+
+}  // namespace
 
 void ULPMetricsLogger::RecordInitiationLanguageCount(int count) {
   UMA_HISTOGRAM_COUNTS_100(kInitiationLanguageCountHistogram, count);
@@ -72,62 +88,83 @@ void ULPMetricsLogger::RecordInitiationPageLanguagesMissingFromULPCount(
 }
 
 ULPLanguageStatus ULPMetricsLogger::DetermineLanguageStatus(
+    const base::i18n::LanguageTag& language,
+    const std::vector<base::i18n::LanguageTag>& ulp_languages) {
+  if (language.IsUndefined()) {
+    return ULPLanguageStatus::kLanguageEmpty;
+  }
+
+  // Search for exact match of language in ulp_languages (e.g. pt-BR != pt-MZ).
+  auto exact_match = std::ranges::find(ulp_languages, language);
+  if (exact_match != ulp_languages.end()) {
+    return exact_match == ulp_languages.begin()
+               ? ULPLanguageStatus::kTopULPLanguageExactMatch
+               : ULPLanguageStatus::kNonTopULPLanguageExactMatch;
+  }
+
+  // Now search for a base language match (e.g pt-BR == pt-MZ).
+  const std::string_view base_language = language.language_subtag();
+  auto base_match = std::ranges::find_if(
+      ulp_languages,
+      [base_language](const base::i18n::LanguageTag& ulp_language) {
+        return base_language == ulp_language.language_subtag();
+      });
+  if (base_match != ulp_languages.end()) {
+    return base_match == ulp_languages.begin()
+               ? ULPLanguageStatus::kTopULPLanguageBaseMatch
+               : ULPLanguageStatus::kNonTopULPLanguageBaseMatch;
+  }
+  return ULPLanguageStatus::kLanguageNotInULP;
+}
+
+ULPLanguageStatus ULPMetricsLogger::DetermineLanguageStatus(
     const std::string& language,
     const std::vector<base::i18n::LanguageTag>& ulp_languages) {
-  if (language.empty() || language == "und") {
+  if (language.empty()) {
     return ULPLanguageStatus::kLanguageEmpty;
   }
 
   std::optional<base::i18n::LanguageTag> lang_tag =
-      base::i18n::LanguageTagConverter::GetInstance().FromString(language);
+      base::i18n::GetLanguageTagFromString(language);
   if (!lang_tag) {
     return ULPLanguageStatus::kLanguageNotInULP;
   }
+  return DetermineLanguageStatus(*lang_tag, ulp_languages);
+}
 
-  // Search for exact match of language in ulp_languages (e.g. pt-BR != pt-MZ).
-  auto exact_match = std::ranges::find(ulp_languages, *lang_tag);
-  if (exact_match == ulp_languages.begin()) {
-    return ULPLanguageStatus::kTopULPLanguageExactMatch;
-  } else if (exact_match != ulp_languages.end()) {
-    return ULPLanguageStatus::kNonTopULPLanguageExactMatch;
+int ULPMetricsLogger::LanguagesOverlapRatio(
+    base::span<const base::i18n::LanguageTag> accept_languages,
+    const std::vector<base::i18n::LanguageTag>& ulp_languages) {
+  if (accept_languages.empty()) {
+    return 0;
   }
 
-  // Now search for a base language match (e.g pt-BR == pt-MZ).
-  const auto base_language = lang_tag->language_subtag();
-  auto base_match = std::ranges::find_if(
-      ulp_languages,
-      [&base_language](const base::i18n::LanguageTag& ulp_language) {
-        return base_language == ulp_language.language_subtag();
-      });
-  if (base_match == ulp_languages.begin()) {
-    return ULPLanguageStatus::kTopULPLanguageBaseMatch;
-  } else if (base_match != ulp_languages.end()) {
-    return ULPLanguageStatus::kNonTopULPLanguageBaseMatch;
+  int num_overlap_languages = 0;
+  for (const base::i18n::LanguageTag& language : accept_languages) {
+    // Search for base matches of language (e.g. pt-BR == pt-MZ).
+    if (HasBaseLanguageMatch(language, ulp_languages)) {
+      ++num_overlap_languages;
+    }
   }
-  return ULPLanguageStatus::kLanguageNotInULP;
+  return (100 * num_overlap_languages) / accept_languages.size();
 }
 
 int ULPMetricsLogger::LanguagesOverlapRatio(
     const std::vector<std::string>& languages,
     const std::vector<base::i18n::LanguageTag>& compare_languages) {
-  if (languages.size() <= 0) {
+  if (languages.empty()) {
     return 0;
   }
 
   int num_overlap_languages = 0;
   for (const std::string& language : languages) {
     std::optional<base::i18n::LanguageTag> lang_tag =
-        base::i18n::LanguageTagConverter::GetInstance().FromString(language);
+        base::i18n::GetLanguageTagFromString(language);
     if (!lang_tag) {
       continue;
     }
     // Search for base matches of language (e.g. pt-BR == pt-MZ).
-    const auto base_language = lang_tag->language_subtag();
-    if (std::ranges::any_of(
-            compare_languages,
-            [&base_language](const base::i18n::LanguageTag& compare_language) {
-              return base_language == compare_language.language_subtag();
-            })) {
+    if (HasBaseLanguageMatch(*lang_tag, compare_languages)) {
       ++num_overlap_languages;
     }
   }
@@ -141,18 +178,13 @@ std::vector<std::string> ULPMetricsLogger::RemoveULPLanguages(
 
   for (const auto& language : languages) {
     std::optional<base::i18n::LanguageTag> lang_tag =
-        base::i18n::LanguageTagConverter::GetInstance().FromString(language);
+        base::i18n::GetLanguageTagFromString(language);
     if (!lang_tag) {
       filtered_languages.push_back(language);
       continue;
     }
     // Only add languages that do not have a ULP base language match.
-    const auto base_language = lang_tag->language_subtag();
-    if (std::ranges::none_of(
-            ulp_languages,
-            [&base_language](const base::i18n::LanguageTag& ulp_language) {
-              return base_language == ulp_language.language_subtag();
-            })) {
+    if (!HasBaseLanguageMatch(*lang_tag, ulp_languages)) {
       filtered_languages.push_back(language);
     }
   }

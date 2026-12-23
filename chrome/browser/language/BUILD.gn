@@ -26,6 +26,7 @@ source_set("impl") {
   deps = [
     ":language",
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",

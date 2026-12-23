@@ -150,6 +150,19 @@ TEST(ULPMetricsLoggerTest, TestDetermineLanguageStatus) {
 
   EXPECT_EQ(ULPLanguageStatus::kLanguageEmpty,
             ULPMetricsLogger::DetermineLanguageStatus("und", ulp_languages));
+
+  EXPECT_EQ(ULPLanguageStatus::kTopULPLanguageExactMatch,
+            ULPMetricsLogger::DetermineLanguageStatus(
+                base::i18n::GetKnownLanguageTag("en-US"), ulp_languages));
+  EXPECT_EQ(ULPLanguageStatus::kTopULPLanguageBaseMatch,
+            ULPMetricsLogger::DetermineLanguageStatus(
+                base::i18n::GetKnownLanguageTag("en-GB"), ulp_languages));
+  EXPECT_EQ(ULPLanguageStatus::kLanguageEmpty,
+            ULPMetricsLogger::DetermineLanguageStatus(
+                base::i18n::GetKnownLanguageTag("und"), ulp_languages));
+  EXPECT_EQ(ULPLanguageStatus::kLanguageNotInULP,
+            ULPMetricsLogger::DetermineLanguageStatus(
+                base::i18n::GetKnownLanguageTag("en-US"), {}));
 }
 
 TEST(ULPMetricsLoggerTest, TestULPLanguagesOverlapRatio) {
@@ -208,6 +221,18 @@ TEST(ULPMetricsLoggerTest, TestULPLanguagesOverlapRatio) {
                                  base::i18n::GetKnownLanguageTag("es"),
                                  base::i18n::GetKnownLanguageTag("de"),
                                  base::i18n::GetKnownLanguageTag("fr-CA")}));
+
+  std::vector<base::i18n::LanguageTag> language_tags = {
+      base::i18n::GetKnownLanguageTag("en-US"),
+      base::i18n::GetKnownLanguageTag("es"),
+      base::i18n::GetKnownLanguageTag("pt-BR"),
+      base::i18n::GetKnownLanguageTag("de"),
+      base::i18n::GetKnownLanguageTag("fr-CA")};
+  EXPECT_EQ(40, ULPMetricsLogger::LanguagesOverlapRatio(
+                    language_tags, {base::i18n::GetKnownLanguageTag("en-US"),
+                                    base::i18n::GetKnownLanguageTag("af"),
+                                    base::i18n::GetKnownLanguageTag("zu"),
+                                    base::i18n::GetKnownLanguageTag("es")}));
 }
 
 TEST(ULPMetricsLoggerTest, TestRemoveULPLanguages) {

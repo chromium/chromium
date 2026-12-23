@@ -30,7 +30,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "base/containers/to_vector.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "chrome/browser/language/android/language_bridge.h"
@@ -61,15 +60,12 @@ void RecordULPInitMetrics(
       ULPMetricsLogger::DetermineLanguageStatus(target_language,
                                                 ulp_languages));
 
-  const std::vector<std::string> accept_languages = base::ToVector(
-      language::LanguagePrefs(pref_service).GetAcceptLanguagesList(),
-      [](const base::i18n::LanguageTag& tag) {
-        return std::string(tag.tag_string());
-      });
+  const std::vector<base::i18n::LanguageTag> accept_languages =
+      language::LanguagePrefs(pref_service).GetAcceptLanguagesList();
 
   language::ULPLanguageStatus accept_language_status =
       language::ULPLanguageStatus::kLanguageEmpty;
-  if (accept_languages.size() > 0) {
+  if (!accept_languages.empty()) {
     accept_language_status = ULPMetricsLogger::DetermineLanguageStatus(
         accept_languages[0], ulp_languages);
   }

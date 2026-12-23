@@ -25,7 +25,10 @@ static_library("browser") {
     "url_language_histogram.h",
   ]
 
-  public_deps = [ "//components/signin/public/identity_manager" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//components/signin/public/identity_manager",
+  ]
 
   deps = [
     ":generate_incognito_language_list_map",

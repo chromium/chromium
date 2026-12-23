@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/i18n/language_tag.h"
 
 namespace language {
@@ -90,12 +91,18 @@ class ULPMetricsLogger {
   // Returns an enum that indicates whether `language` is present in
   // `ulp_languages` and, if so, whether it was the first entry.
   static ULPLanguageStatus DetermineLanguageStatus(
+      const base::i18n::LanguageTag& language,
+      const std::vector<base::i18n::LanguageTag>& ulp_languages);
+  static ULPLanguageStatus DetermineLanguageStatus(
       const std::string& language,
       const std::vector<base::i18n::LanguageTag>& ulp_languages);
 
-  // Returns a number from 0-100 that indicates the ratio of ulp_languages that
-  // are present in accept_languages. Only language bases are compared (e.g
+  // Returns a number from 0-100 that indicates the ratio of `accept_languages`
+  // that are present in `ulp_languages`. Only language bases are compared (e.g.
   // pt-BR == pt-MZ).
+  static int LanguagesOverlapRatio(
+      base::span<const base::i18n::LanguageTag> accept_languages,
+      const std::vector<base::i18n::LanguageTag>& ulp_languages);
   static int LanguagesOverlapRatio(
       const std::vector<std::string>& accept_languages,
       const std::vector<base::i18n::LanguageTag>& ulp_languages);
