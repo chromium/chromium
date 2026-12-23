@@ -213,18 +213,6 @@ public class ExpandedPlayerSheetContent implements BottomSheetContent {
         Colors.setBottomSheetContentBackground(mContentView);
         Colors.setProgressBarColor(mSeekBar);
 
-        // bottom_sheet_desktop.xml already adds 8dp bottom padding below the built-in handlebar,
-        // whereas bottom_sheet.xml adds 0dp.
-        if (!mBottomSheetController.isLargeFormFactorUiEnabled(this)) {
-            int topPadding =
-                    res.getDimensionPixelSize(R.dimen.readaloud_expanded_player_padding_top);
-            mContentView.setPadding(
-                    mContentView.getPaddingLeft(),
-                    topPadding,
-                    mContentView.getPaddingRight(),
-                    mContentView.getPaddingBottom());
-        }
-
         onOrientationChange(res.getConfiguration().orientation);
     }
 
@@ -599,11 +587,6 @@ public class ExpandedPlayerSheetContent implements BottomSheetContent {
     @Override
     public boolean swipeToDismissEnabled() {
         // The user can dismiss the expanded player by swiping it.
-        return true;
-    }
-
-    @Override
-    public boolean showHandlebar() {
         return true;
     }
 
