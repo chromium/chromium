@@ -5,14 +5,18 @@
 #include "components/trusted_vault/domain_state_handler_impl.h"
 
 #include <utility>
+#include <vector>
 
+#include "base/check.h"
 #include "base/check_deref.h"
+#include "base/containers/extend.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
+#include "base/task/bind_post_task.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/wall_clock_timer.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
@@ -21,6 +25,7 @@
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 
 namespace trusted_vault {
 
@@ -29,9 +34,7 @@ namespace {
 base::TimeDelta ComputeTimeUntilNextRefresh(
     const base::TimeDelta& refresh_period,
     const base::TimeTicks& last_refresh_time) {
-  if (last_refresh_time.is_null()) {
-    return base::TimeDelta();
-  }
+  CHECK(!last_refresh_time.is_null());
   const base::TimeDelta elapsed_time =
       base::TimeTicks::Now() - last_refresh_time;
   if (elapsed_time > refresh_period) {
@@ -53,7 +56,35 @@ MakeDegradedRecoverabilityState(
   return degraded_recoverability_state;
 }
 
+// Posts `is_degraded` to each callback in `callbacks` on the current sequence.
+void PostDegradedRecoverabilityCallbacks(
+    std::vector<base::OnceCallback<void(bool)>> callbacks,
+    bool is_degraded) {
+  for (base::OnceCallback<void(bool)>& cb : callbacks) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(cb), is_degraded));
+  }
+}
+
+// Posts `(is_enrolled, staleness)` to each callback in `callbacks` on the
+// current sequence.
+void PostIsEnrolledCallbacks(
+    std::vector<DomainStateHandler::IsEnrolledCallback> callbacks,
+    bool is_enrolled,
+    TrustedVaultClient::Staleness staleness) {
+  for (DomainStateHandler::IsEnrolledCallback& cb : callbacks) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(cb), is_enrolled, staleness));
+  }
+}
+
 }  // namespace
+
+DomainStateHandlerImpl::OngoingDomainStateRequest::OngoingDomainStateRequest() =
+    default;
+
+DomainStateHandlerImpl::OngoingDomainStateRequest::
+    ~OngoingDomainStateRequest() = default;
 
 DomainStateHandlerImpl::DomainStateHandlerImpl(
     TrustedVaultConnection* connection,
@@ -93,28 +124,53 @@ DomainStateHandlerImpl::~DomainStateHandlerImpl() = default;
 
 void DomainStateHandlerImpl::HintDegradedRecoverabilityChanged(
     TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA reason) {
-  if (next_refresh_timer_.IsRunning()) {
+  if (is_periodic_refresh_started_) {
     trusted_vault::RecordTrustedVaultHintDegradedRecoverabilityChangedReason(
         security_domain_, reason);
     next_refresh_timer_.Stop();
+    // Cancel any in-flight request so the hint fetches fresh server state;
+    // any pending callbacks remain queued for the new response.
+    ongoing_domain_state_request_.request.reset();
     Refresh();
   }
 }
 
 void DomainStateHandlerImpl::Reset() {
   next_refresh_timer_.Stop();
-  ongoing_get_domain_state_request_.reset();
+  is_periodic_refresh_started_ = false;
   const trusted_vault_pb::DegradedRecoverabilityValue
       old_degraded_recoverability_value = degraded_recoverability_value_;
   degraded_recoverability_value_ =
       trusted_vault_pb::DegradedRecoverabilityValue::kUnknown;
   last_refresh_time_ = base::TimeTicks();
   UpdateCurrentRefreshPeriod();
-  base::OnceCallback<void(bool)> pending_callback =
-      std::move(pending_get_is_recoverability_degraded_callback_);
-  if (!pending_callback.is_null()) {
-    std::move(pending_callback).Run(false);
+
+  ongoing_domain_state_request_.request.reset();
+  std::vector<base::OnceCallback<void(bool)>> pending_recoverability_callbacks =
+      std::exchange(
+          ongoing_domain_state_request_.is_recoverability_degraded_callbacks,
+          {});
+  PostDegradedRecoverabilityCallbacks(
+      std::move(pending_recoverability_callbacks), false);
+
+  // Leave `pending_is_enrolled_after_fetch_keys_` waiting on the in-flight
+  // `Delegate::FetchKeys()` call so `OnKeysFetchedForIsEnrolled()` can
+  // re-evaluate storage once it completes. For `IsEnrolled()` calls waiting on
+  // a server request, either resolve immediately if fresh local keys now exist
+  // or restart `Refresh()` to fetch post-reset server state.
+  if (!ongoing_domain_state_request_.is_enrolled_callbacks.empty()) {
+    if (key_storage_->HasNonConstantKey(account_info_.gaia, security_domain_) &&
+        !key_storage_->GetKeysMarkedAsStaleByConsumer(account_info_.gaia,
+                                                      security_domain_)) {
+      PostIsEnrolledCallbacks(
+          std::exchange(ongoing_domain_state_request_.is_enrolled_callbacks,
+                        {}),
+          true, TrustedVaultClient::Staleness::kFresh);
+    } else {
+      Refresh();
+    }
   }
+
   if (old_degraded_recoverability_value !=
       trusted_vault_pb::DegradedRecoverabilityValue::kUnknown) {
     delegate_->OnDegradedRecoverabilityChanged(security_domain_);
@@ -123,20 +179,69 @@ void DomainStateHandlerImpl::Reset() {
 
 void DomainStateHandlerImpl::GetIsRecoverabilityDegraded(
     base::OnceCallback<void(bool)> cb) {
+  const bool starting_periodic_refresh = !is_periodic_refresh_started_;
+  if (starting_periodic_refresh) {
+    is_periodic_refresh_started_ = true;
+    base::UmaHistogramExactLinear(
+        base::StrCat({"TrustedVault.TrustedVaultDegradedRecoverabilityValue.",
+                      GetSecurityDomainNameForUma(security_domain_)}),
+        degraded_recoverability_value_,
+        trusted_vault_pb::DegradedRecoverabilityValue_ARRAYSIZE);
+  }
+
   if (last_refresh_time_.is_null()) {
-    pending_get_is_recoverability_degraded_callback_ = std::move(cb);
-  } else {
-    std::move(cb).Run(degraded_recoverability_value_ ==
-                      trusted_vault_pb::DegradedRecoverabilityValue::kDegraded);
+    // No state has been fetched yet; queue the callback and trigger an
+    // immediate refresh. Periodic refreshes will be scheduled once it
+    // completes.
+    ongoing_domain_state_request_.is_recoverability_degraded_callbacks
+        .push_back(std::move(cb));
+    Refresh();
+    return;
   }
-  if (!next_refresh_timer_.IsRunning()) {
-    Start();
+
+  if (starting_periodic_refresh) {
+    // State is already cached from storage or a prior fetch; schedule the next
+    // periodic refresh relative to `last_refresh_time_`.
+    next_refresh_timer_.Start(
+        FROM_HERE,
+        base::Time::Now() + ComputeTimeUntilNextRefresh(current_refresh_period_,
+                                                        last_refresh_time_),
+        this, &DomainStateHandlerImpl::Refresh);
   }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          std::move(cb),
+          degraded_recoverability_value_ ==
+              trusted_vault_pb::DegradedRecoverabilityValue::kDegraded));
 }
 
 void DomainStateHandlerImpl::IsEnrolled(IsEnrolledCallback cb) {
-  // TODO(crbug.com/597707930): Implement enrollment status checking.
-  std::move(cb).Run(false, TrustedVaultClient::Staleness::kUnknown);
+  if (key_storage_->HasNonConstantKey(account_info_.gaia, security_domain_)) {
+    if (!key_storage_->GetKeysMarkedAsStaleByConsumer(account_info_.gaia,
+                                                      security_domain_)) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(cb), true,
+                                    TrustedVaultClient::Staleness::kFresh));
+      return;
+    }
+
+    pending_is_enrolled_after_fetch_keys_.push_back(std::move(cb));
+    if (pending_is_enrolled_after_fetch_keys_.size() == 1) {
+      // `DomainStateHandler` lives on the same sequence as its `Delegate`,
+      // where `FetchKeys()` may invoke its callback synchronously. Post the
+      // callback to guarantee asynchronous execution.
+      delegate_->FetchKeys(
+          account_info_, security_domain_,
+          base::BindPostTaskToCurrentDefault(base::BindOnce(
+              &DomainStateHandlerImpl::OnKeysFetchedForIsEnrolled,
+              weak_ptr_factory_.GetWeakPtr())));
+    }
+    return;
+  }
+
+  ongoing_domain_state_request_.is_enrolled_callbacks.push_back(std::move(cb));
+  Refresh();
 }
 
 void DomainStateHandlerImpl::UpdateCurrentRefreshPeriod() {
@@ -148,37 +253,74 @@ void DomainStateHandlerImpl::UpdateCurrentRefreshPeriod() {
   current_refresh_period_ = kLongDegradedRecoverabilityRefreshPeriod;
 }
 
-void DomainStateHandlerImpl::Start() {
-  base::UmaHistogramExactLinear(
-      base::StrCat({"TrustedVault.TrustedVaultDegradedRecoverabilityValue.",
-                    GetSecurityDomainNameForUma(security_domain_)}),
-      degraded_recoverability_value_,
-      trusted_vault_pb::DegradedRecoverabilityValue_ARRAYSIZE);
-  next_refresh_timer_.Start(
-      FROM_HERE,
-      base::Time::Now() + ComputeTimeUntilNextRefresh(current_refresh_period_,
-                                                      last_refresh_time_),
-      this, &DomainStateHandlerImpl::Refresh);
+void DomainStateHandlerImpl::Refresh() {
+  if (ongoing_domain_state_request_.request) {
+    return;
+  }
+  // Since destroying the request object guarantees request cancellation, it's
+  // safe to use `base::Unretained(this)`.
+  ongoing_domain_state_request_.request =
+      connection_->DownloadSecurityDomainState(
+          account_info_, security_domain_,
+          base::BindOnce(
+              &DomainStateHandlerImpl::OnSecurityDomainStateDownloaded,
+              base::Unretained(this)));
 }
 
-void DomainStateHandlerImpl::Refresh() {
-  // Since destroying the request object causes actual request cancellation, so
-  // it's safe to use base::Unretained() here.
-  ongoing_get_domain_state_request_ = connection_->DownloadSecurityDomainState(
-      account_info_, security_domain_,
-      base::BindOnce(&DomainStateHandlerImpl::OnSecurityDomainStateDownloaded,
-                     base::Unretained(this)));
+void DomainStateHandlerImpl::OnKeysFetchedForIsEnrolled(
+    const std::vector<TrustedVaultKeyAndVersion>& /*vault_keys*/) {
+  std::vector<IsEnrolledCallback> callbacks =
+      std::exchange(pending_is_enrolled_after_fetch_keys_, {});
+  if (key_storage_->HasNonConstantKey(account_info_.gaia, security_domain_) &&
+      !key_storage_->GetKeysMarkedAsStaleByConsumer(account_info_.gaia,
+                                                    security_domain_)) {
+    PostIsEnrolledCallbacks(std::move(callbacks), true,
+                            TrustedVaultClient::Staleness::kFresh);
+    return;
+  }
+
+  // Enrollment state is still unknown after `FetchKeys()`, so fall back to
+  // querying the server for the domain state.
+  base::Extend(ongoing_domain_state_request_.is_enrolled_callbacks,
+               std::move(callbacks));
+  Refresh();
 }
 
 void DomainStateHandlerImpl::OnSecurityDomainStateDownloaded(
     SecurityDomainState state) {
-  ongoing_get_domain_state_request_.reset();
+  CHECK(ongoing_domain_state_request_.request);
+  ongoing_domain_state_request_.request.reset();
+  std::vector<base::OnceCallback<void(bool)>>
+      is_recoverability_degraded_callbacks = std::exchange(
+          ongoing_domain_state_request_.is_recoverability_degraded_callbacks,
+          {});
+  std::vector<IsEnrolledCallback> is_enrolled_callbacks =
+      std::exchange(ongoing_domain_state_request_.is_enrolled_callbacks, {});
+
+  // TODO(crbug.com/597707930): Mark local keys as stale if the remote
+  // enrollment status doesn't match the local state (e.g. `kNotEnrolled` while
+  // local non-constant keys exist).
+  ResolveIsEnrolledCallbacks(state.enrollment_status,
+                             std::move(is_enrolled_callbacks));
+
+  // Skip recoverability bookkeeping when periodic polling has not been started
+  // and the response carries no recoverability status, avoiding unnecessary
+  // disk writes and preventing a failed `IsEnrolled()` call from deferring a
+  // later `GetIsRecoverabilityDegraded()` initial fetch.
+  if (!is_periodic_refresh_started_ &&
+      state.recoverability_status == TrustedVaultRecoverabilityStatus::kError) {
+    CHECK(is_recoverability_degraded_callbacks.empty());
+    return;
+  }
+
   const TrustedVaultRecoverabilityStatus status = state.recoverability_status;
-  base::UmaHistogramEnumeration(
-      base::StrCat({"TrustedVault.RecoverabilityStatusOnRequestCompletion.",
-                    GetSecurityDomainNameForUma(security_domain_)}),
-      status);
-  trusted_vault_pb::DegradedRecoverabilityValue
+  if (is_periodic_refresh_started_) {
+    base::UmaHistogramEnumeration(
+        base::StrCat({"TrustedVault.RecoverabilityStatusOnRequestCompletion.",
+                      GetSecurityDomainNameForUma(security_domain_)}),
+        status);
+  }
+  const trusted_vault_pb::DegradedRecoverabilityValue
       old_degraded_recoverability_value = degraded_recoverability_value_;
   switch (status) {
     case TrustedVaultRecoverabilityStatus::kDegraded:
@@ -193,24 +335,56 @@ void DomainStateHandlerImpl::OnSecurityDomainStateDownloaded(
       // TODO(crbug.com/40790270): To be handled.
       break;
   }
-  if (!pending_get_is_recoverability_degraded_callback_.is_null()) {
-    std::move(pending_get_is_recoverability_degraded_callback_)
-        .Run(degraded_recoverability_value_ ==
-             trusted_vault_pb::DegradedRecoverabilityValue::kDegraded);
-    pending_get_is_recoverability_degraded_callback_ = base::NullCallback();
-  }
-  if (degraded_recoverability_value_ != old_degraded_recoverability_value) {
-    delegate_->OnDegradedRecoverabilityChanged(security_domain_);
-    UpdateCurrentRefreshPeriod();
-  }
+  UpdateCurrentRefreshPeriod();
+  PostDegradedRecoverabilityCallbacks(
+      std::move(is_recoverability_degraded_callbacks),
+      degraded_recoverability_value_ ==
+          trusted_vault_pb::DegradedRecoverabilityValue::kDegraded);
   last_refresh_time_ = base::TimeTicks::Now();
   degraded_recoverability_storage_->SetDegradedRecoverabilityState(
       account_info_.gaia, security_domain_,
       MakeDegradedRecoverabilityState(degraded_recoverability_value_,
                                       base::Time::Now()));
-  next_refresh_timer_.Start(FROM_HERE,
-                            base::Time::Now() + current_refresh_period_, this,
-                            &DomainStateHandlerImpl::Refresh);
+  if (is_periodic_refresh_started_) {
+    next_refresh_timer_.Start(FROM_HERE,
+                              base::Time::Now() + current_refresh_period_, this,
+                              &DomainStateHandlerImpl::Refresh);
+  }
+  if (degraded_recoverability_value_ != old_degraded_recoverability_value) {
+    delegate_->OnDegradedRecoverabilityChanged(security_domain_);
+  }
+}
+
+void DomainStateHandlerImpl::ResolveIsEnrolledCallbacks(
+    TrustedVaultEnrollmentStatus enrollment_status,
+    std::vector<IsEnrolledCallback> callbacks) {
+  bool is_enrolled = false;
+  TrustedVaultClient::Staleness staleness =
+      TrustedVaultClient::Staleness::kUnknown;
+  switch (enrollment_status) {
+    case TrustedVaultEnrollmentStatus::kEnrolled:
+      is_enrolled = true;
+      staleness = TrustedVaultClient::Staleness::kFresh;
+      break;
+    case TrustedVaultEnrollmentStatus::kNotEnrolled:
+      is_enrolled = false;
+      staleness = TrustedVaultClient::Staleness::kFresh;
+      break;
+    case TrustedVaultEnrollmentStatus::kError:
+      if (key_storage_->HasNonConstantKey(account_info_.gaia,
+                                          security_domain_)) {
+        is_enrolled = true;
+        staleness = key_storage_->GetKeysMarkedAsStaleByConsumer(
+                        account_info_.gaia, security_domain_)
+                        ? TrustedVaultClient::Staleness::kStale
+                        : TrustedVaultClient::Staleness::kFresh;
+      } else {
+        is_enrolled = false;
+        staleness = TrustedVaultClient::Staleness::kUnknown;
+      }
+      break;
+  }
+  PostIsEnrolledCallbacks(std::move(callbacks), is_enrolled, staleness);
 }
 
 }  // namespace trusted_vault

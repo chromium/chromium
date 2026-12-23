@@ -64,19 +64,21 @@ class DomainStateHandler {
 
   // Resets the cached degraded recoverability state (without modifying
   // persisted storage), stops periodic refreshes, cancels any in-flight
-  // request, resolves any pending `GetIsRecoverabilityDegraded()` callback with
-  // `false`, and notifies the delegate if the state was previously known.
+  // server request, resolves any pending `GetIsRecoverabilityDegraded()`
+  // callback with `false`, re-evaluates or restarts pending `IsEnrolled()`
+  // calls, and notifies the delegate if the degraded recoverability state was
+  // previously known.
   virtual void Reset() = 0;
 
-  // Returns whether recoverability is currently degraded via `cb`, and starts
-  // periodic refreshing if not already running. If the state is not yet known,
-  // `cb` is invoked once the first server refresh completes.
+  // Asynchronously returns whether recoverability is currently degraded via
+  // `cb`, and starts periodic refreshing if not already running. If the state
+  // is not yet known, `cb` is invoked once the first server refresh completes.
   virtual void GetIsRecoverabilityDegraded(
       base::OnceCallback<void(bool)> cb) = 0;
 
-  // Checks whether the primary account is enrolled in the security domain,
-  // invoking `cb` with the enrollment state and its `Staleness`. Concurrent
-  // calls are supported.
+  // Asynchronously checks whether the primary account is enrolled in the
+  // security domain, invoking `cb` with the enrollment state and its
+  // `Staleness`. Concurrent calls are supported.
   virtual void IsEnrolled(IsEnrolledCallback cb) = 0;
 };
 
