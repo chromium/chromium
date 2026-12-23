@@ -6,6 +6,7 @@
 #define COMPONENTS_COMPONENT_UPDATER_COMPONENT_UPDATER_SERVICE_INTERNAL_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <map>
 #include <memory>
@@ -52,6 +53,29 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
 // Maximum duration each scheduled update check may be deferred while a visible
 // or focused page stays loading. A value <= 0 disables deferral.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kDeferComponentUpdatesMaxDuration);
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(MeteredUpdateDeferralReason)
+enum class MeteredUpdateDeferralReason {
+  kRefusedAtStart = 0,
+  kCancelledMidDownload = 1,
+  kRefusedAtDownloadGate = 2,
+  kMaxValue = kRefusedAtDownloadGate,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/others/enums.xml:ComponentUpdaterMeteredUpdateDeferralReason)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(MeteredUpdateResolution)
+enum class MeteredUpdateResolution {
+  kResumedAndSucceeded = 0,
+  kResumedAndFailed = 1,
+  kCancelledByUnregister = 2,
+  kStoppedAtShutdown = 3,
+  kMaxValue = kStoppedAtShutdown,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/others/enums.xml:ComponentUpdaterMeteredUpdateResolution)
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -149,7 +173,8 @@ class CrxUpdateService
                               Callback callback);
   void StartOnDemandUpdate(const std::string& id,
                            Priority priority,
-                           Callback callback);
+                           Callback callback,
+                           std::optional<uint64_t> resume_token = std::nullopt);
   // Starts the on-demand update of `id` using `start_time` for completion
   // timing. If the service is stopped or `id` is no longer registered, posts
   // `Error::UPDATE_CANCELED` or `Error::INVALID_ARGUMENT` to `callback` and
@@ -157,13 +182,15 @@ class CrxUpdateService
   void StartOnDemandUpdateAfterPurge(const std::string& id,
                                      Priority priority,
                                      Callback callback,
+                                     std::optional<uint64_t> resume_token,
                                      base::TimeTicks start_time);
 
   // Starts a background update of the still-registered components in `ids`, or
   // all registered components when `ids` is `std::nullopt`, using `start_time`
   // for completion timing.
   void UpdateInBackground(std::optional<std::vector<std::string>> ids,
-                          base::TimeTicks start_time);
+                          base::TimeTicks start_time,
+                          std::optional<uint64_t> resume_token = std::nullopt);
   bool OnDemandUpdateWithCooldown(const std::string& id);
 
   // Runs and removes all `MaybeThrottle()` callbacks waiting on `id`.
@@ -205,11 +232,23 @@ class CrxUpdateService
   void OnUpdateComplete(Callback callback,
                         const base::TimeTicks& start_time,
                         update_client::Error error);
+  // Completes a background update; `ids` is the subset of resumed deferred
+  // component IDs (empty for scheduled checks).
+  void OnBackgroundUpdateComplete(std::vector<std::string> ids,
+                                  std::optional<uint64_t> resume_token,
+                                  base::TimeTicks start_time,
+                                  update_client::Error error);
   void OnDemandUpdateComplete(const std::string& id,
                               Priority priority,
                               Callback callback,
+                              std::optional<uint64_t> resume_token,
                               base::TimeTicks start_time,
                               update_client::Error error);
+
+  // Handles per-task events for the resumed attempt identified by
+  // `resume_token`.
+  void OnResumedUpdateEvent(uint64_t resume_token,
+                            const CrxUpdateItem& update_item);
 
   // Cancels the downloads of components that disallow metered updates and
   // defers their updates.
@@ -221,7 +260,21 @@ class CrxUpdateService
 
   // Defers the update of `id` until the connection is no longer metered. A
   // deferred foreground update stays foreground.
-  void DeferUpdate(const std::string& id, Priority priority);
+  void DeferUpdate(const std::string& id,
+                   Priority priority,
+                   MeteredUpdateDeferralReason reason);
+
+  // Removes `id` from `deferred_updates_` or `resumed_deferred_updates_` and
+  // records `resolution` if it was tracked in either set.
+  void ClearDeferredUpdate(const std::string& id,
+                           MeteredUpdateResolution resolution);
+
+  // Removes matching `id`s (with matching `resume_token`) from
+  // `resumed_deferred_updates_` and records `kResumedAndFailed` unless `error`
+  // is `NONE` or `UPDATE_IN_PROGRESS`.
+  void RecordResumedUpdateFailure(base::span<const std::string> ids,
+                                  std::optional<uint64_t> resume_token,
+                                  update_client::Error error);
 
   // Resumes the updates recorded in `deferred_updates_`, unless the
   // connection is metered again.
@@ -230,6 +283,7 @@ class CrxUpdateService
   // Resumes deferred background updates for `ids` unless the service has
   // stopped while waiting for pending partial download purges.
   void ResumeDeferredBackgroundUpdates(std::vector<std::string> ids,
+                                       uint64_t resume_token,
                                        base::TimeTicks start_time);
 
   SEQUENCE_CHECKER(sequence_checker_);
@@ -282,6 +336,12 @@ class CrxUpdateService
   // connection is metered, mapped to whether the update should be resumed at
   // foreground priority once the connection is no longer metered.
   base::flat_map<std::string, bool> deferred_updates_;
+
+  // Deferred components whose update resumed and is awaiting a terminal
+  // outcome, mapped to the monotonic token of the active resumed attempt;
+  // disjoint from `deferred_updates_`.
+  base::flat_map<std::string, uint64_t> resumed_deferred_updates_;
+  uint64_t next_resumed_update_token_ = 0;
 
   // Runs `ResumeDeferredUpdates()` after the connection stops being metered.
   base::OneShotTimer resume_deferred_updates_timer_;

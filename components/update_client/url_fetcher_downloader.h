@@ -26,6 +26,10 @@ class GURL;
 
 namespace update_client {
 
+namespace metrics {
+enum class UrlFetcherResumeOutcome;
+}  // namespace metrics
+
 BASE_DECLARE_FEATURE(kUrlFetcherPartialDownloadResume);
 
 // Implements a CRX downloader using a NetworkFetcher object.
@@ -81,12 +85,14 @@ class UrlFetcherDownloader : public CrxDownloader {
       const NetworkFetcher::ResumableDownloadResult& fetch_result);
   // Sequences cleanup before invoking `CompleteDownload()`.
   void FinalizeDownload(NetworkFetcher::ResumableDownloadResult fetch_result);
-  // Re-checks `CancelMode::kDeletePartialDownload` and notifies
-  // `OnDownloadComplete()`.
-  void CompleteDownload(bool is_handled,
-                        Result result,
-                        DownloadMetrics download_metrics,
-                        bool purged_for_delete_cancel);
+  // Re-checks `CancelMode::kDeletePartialDownload`, records resume metrics,
+  // and notifies `OnDownloadComplete()`.
+  void CompleteDownload(
+      bool is_handled,
+      Result result,
+      DownloadMetrics download_metrics,
+      std::optional<metrics::UrlFetcherResumeOutcome> resume_outcome,
+      bool purged_for_delete_cancel);
   void OnResponseStarted(int response_code, int64_t content_length);
   void OnDownloadProgress(int64_t current);
   void Cancel(CancelMode mode);
@@ -116,6 +122,9 @@ class UrlFetcherDownloader : public CrxDownloader {
   std::optional<CancelMode> cancel_mode_;
 
   int response_code_ = -1;
+  // Cached prefix size at attempt start; retained if HTTP 200 resets
+  // `resumed_bytes_`.
+  int64_t initial_resumed_bytes_ = 0;
   int64_t resumed_bytes_ = 0;
   int64_t total_bytes_ = -1;
   // Bytes received in the current transfer attempt (excluding

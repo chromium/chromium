@@ -25,6 +25,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
+#include "base/sequence_checker.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
@@ -34,6 +35,7 @@
 #include "base/values.h"
 #include "components/update_client/action_runner.h"
 #include "components/update_client/configurator.h"
+#include "components/update_client/crx_update_item.h"
 #include "components/update_client/network.h"
 #include "components/update_client/op_download.h"
 #include "components/update_client/op_install.h"
@@ -89,6 +91,7 @@ void Component::ChangeState(std::unique_ptr<State> next_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (next_state) {
+    previous_state_ = state_->state();
     state_ = std::move(next_state);
   } else {
     is_handled_ = true;
@@ -114,7 +117,8 @@ CrxUpdateItem Component::GetCrxUpdateItem() const {
                                    .error_code = error_code_,
                                    .extra_code1 = extra_code1_,
                                    .custom_updatecheck_data = custom_attrs_,
-                                   .installer_result = installer_result_};
+                                   .installer_result = installer_result_,
+                                   .previous_state = previous_state_};
   if (crx_update_item.state == ComponentState::kUpdating &&
       state_hint_ != ComponentState::kNew) {
     // TODO(crbug.com/353249967): Move state_hint_ into

@@ -32,6 +32,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
@@ -6933,10 +6934,13 @@ TEST_F(UpdateClientTest, UpdateCheck_UpdateDisabled) {
   runloop_.Run();
   EXPECT_EQ(items.size(), 3u);
   EXPECT_EQ(items[0].state, ComponentState::kChecking);
+  EXPECT_EQ(items[0].previous_state, ComponentState::kNew);
   EXPECT_EQ(items[0].id, "jebgalgnebhfojomionfpkfelancnnkf");
   EXPECT_EQ(items[1].state, ComponentState::kCanUpdate);
+  EXPECT_EQ(items[1].previous_state, ComponentState::kChecking);
   EXPECT_EQ(items[1].id, "jebgalgnebhfojomionfpkfelancnnkf");
   EXPECT_EQ(items[2].state, ComponentState::kUpdateError);
+  EXPECT_EQ(items[2].previous_state, ComponentState::kCanUpdate);
   EXPECT_EQ(items[2].id, "jebgalgnebhfojomionfpkfelancnnkf");
 }
 
@@ -8124,10 +8128,12 @@ TEST_F(UpdateClientTest, Install_StopCancelsActiveDownload) {
   EXPECT_EQ(ComponentState::kCanUpdate, items[1].state);
   EXPECT_EQ("jebgalgnebhfojomionfpkfelancnnkf", items[1].id);
   EXPECT_EQ(ComponentState::kDownloading, items[2].state);
+  EXPECT_EQ(ComponentState::kCanUpdate, items[2].previous_state);
   EXPECT_EQ("jebgalgnebhfojomionfpkfelancnnkf", items[2].id);
   EXPECT_EQ(ComponentState::kDownloading, items[3].state);
   EXPECT_EQ("jebgalgnebhfojomionfpkfelancnnkf", items[3].id);
   EXPECT_EQ(ComponentState::kUpdateError, items[4].state);
+  EXPECT_EQ(ComponentState::kUpdating, items[4].previous_state);
   EXPECT_EQ("jebgalgnebhfojomionfpkfelancnnkf", items[4].id);
 
   base::FileEnumerator(

@@ -34,6 +34,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -42,6 +43,7 @@
 #include "components/update_client/net/network_chromium.h"
 #include "components/update_client/network.h"
 #include "components/update_client/update_client_errors.h"
+#include "components/update_client/update_client_metrics.h"
 #include "components/update_client/utils.h"
 #include "crypto/hash.h"
 #include "mojo/public/cpp/system/data_pipe.h"
@@ -229,12 +231,15 @@ class SynchronousCompletingNetworkFetcherFactory
 // invoking `complete_callback`.
 class FakeResumableNetworkFetcher : public NetworkFetcher {
  public:
-  FakeResumableNetworkFetcher(std::optional<int> response_code,
-                              ResumableDownloadResult result,
-                              base::OnceClosure on_after_complete)
+  FakeResumableNetworkFetcher(
+      std::optional<int> response_code,
+      ResumableDownloadResult result,
+      base::OnceClosure on_after_complete,
+      base::OnceClosure on_before_complete = base::NullCallback())
       : response_code_(response_code),
         result_(result),
-        on_after_complete_(std::move(on_after_complete)) {}
+        on_after_complete_(std::move(on_after_complete)),
+        on_before_complete_(std::move(on_before_complete)) {}
   ~FakeResumableNetworkFetcher() override = default;
 
   void PostRequest(
@@ -270,11 +275,15 @@ class FakeResumableNetworkFetcher : public NetworkFetcher {
         base::BindOnce(
             [](std::optional<int> response_code, ResumableDownloadResult result,
                ResponseStartedCallback response_started_callback,
+               base::OnceClosure on_before_complete,
                DownloadToFileResumableCompleteCallback complete_callback,
                base::OnceClosure on_after_complete) {
               if (response_code.has_value()) {
                 response_started_callback.Run(*response_code,
                                               result.content_size);
+              }
+              if (on_before_complete) {
+                std::move(on_before_complete).Run();
               }
               std::move(complete_callback).Run(result);
               if (on_after_complete) {
@@ -282,7 +291,8 @@ class FakeResumableNetworkFetcher : public NetworkFetcher {
               }
             },
             response_code_, result_, std::move(response_started_callback),
-            std::move(complete_callback), std::move(on_after_complete_)));
+            std::move(on_before_complete_), std::move(complete_callback),
+            std::move(on_after_complete_)));
     return base::DoNothing();
   }
 
@@ -290,6 +300,7 @@ class FakeResumableNetworkFetcher : public NetworkFetcher {
   const std::optional<int> response_code_;
   const ResumableDownloadResult result_;
   base::OnceClosure on_after_complete_;
+  base::OnceClosure on_before_complete_;
 };
 
 class FakeResumableNetworkFetcherFactory : public NetworkFetcherFactory {
@@ -297,14 +308,16 @@ class FakeResumableNetworkFetcherFactory : public NetworkFetcherFactory {
   explicit FakeResumableNetworkFetcherFactory(
       NetworkFetcher::ResumableDownloadResult result,
       std::optional<int> response_code = std::nullopt,
-      base::RepeatingClosure on_after_complete = base::NullCallback())
+      base::RepeatingClosure on_after_complete = base::NullCallback(),
+      base::RepeatingClosure on_before_complete = base::NullCallback())
       : response_code_(response_code),
         result_(result),
-        on_after_complete_(std::move(on_after_complete)) {}
+        on_after_complete_(std::move(on_after_complete)),
+        on_before_complete_(std::move(on_before_complete)) {}
 
   std::unique_ptr<NetworkFetcher> Create() const override {
     return std::make_unique<FakeResumableNetworkFetcher>(
-        response_code_, result_, on_after_complete_);
+        response_code_, result_, on_after_complete_, on_before_complete_);
   }
 
  private:
@@ -313,6 +326,7 @@ class FakeResumableNetworkFetcherFactory : public NetworkFetcherFactory {
   const std::optional<int> response_code_;
   const NetworkFetcher::ResumableDownloadResult result_;
   base::RepeatingClosure on_after_complete_;
+  base::RepeatingClosure on_before_complete_;
 };
 
 }  // namespace
@@ -1139,6 +1153,284 @@ TEST_F(UrlFetcherDownloaderTest,
     EXPECT_FALSE(base::PathExists(
         GetPartialDownloadAppDir(cache_dir.GetPath(), "app_id")));
   }
+}
+
+TEST_F(UrlFetcherDownloaderTest, ResumeOutcomeAndBytesHistograms) {
+  base::HistogramTester histograms;
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+
+  // Fresh download (HTTP 200 without cached prefix).
+  {
+    const std::string payload = "fresh-payload";
+    const std::string hash = Sha256Hex(payload);
+    AddHttpResponse(
+        test_url_loader_factory_,
+        base::StrCat({"HTTP/1.1 200 OK\r\nContent-Length: ",
+                      base::NumberToString(payload.size()), "\r\n"}),
+        payload);
+    base::RunLoop run_loop;
+    MakeDownloader("app_id", cache_dir.GetPath())
+        ->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                               RecordingCallback(run_loop));
+    run_loop.Run();
+    EXPECT_EQ(0, result_.error);
+  }
+
+  // Resumed HTTP 206 and already-complete HTTP 416 with a 2 MiB prefix.
+  const std::string large_prefix(2 * 1024 * 1024, 'a');
+  const std::string large_suffix = "tail";
+  const std::string large_payload = base::StrCat({large_prefix, large_suffix});
+  const std::string large_hash = Sha256Hex(large_payload);
+  const base::FilePath large_part =
+      PartialFilePath(cache_dir, "app_id", large_hash);
+  ASSERT_TRUE(base::CreateDirectory(large_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(large_part, large_prefix));
+  test_url_loader_factory_.ClearResponses();
+  AddHttpResponse(
+      test_url_loader_factory_,
+      base::StrCat({"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes ",
+                    base::NumberToString(large_prefix.size()), "-",
+                    base::NumberToString(large_payload.size() - 1), "/",
+                    base::NumberToString(large_payload.size()),
+                    "\r\nContent-Length: ",
+                    base::NumberToString(large_suffix.size()), "\r\n"}),
+      large_suffix);
+  {
+    base::RunLoop run_loop;
+    MakeDownloader("app_id", cache_dir.GetPath())
+        ->StartDownloadFromUrl(GURL(kUrl), large_hash, base::DoNothing(),
+                               RecordingCallback(run_loop));
+    run_loop.Run();
+    EXPECT_EQ(0, result_.error);
+  }
+
+  ASSERT_TRUE(base::WriteFile(large_part, large_payload));
+  test_url_loader_factory_.ClearResponses();
+  AddHttpResponse(
+      test_url_loader_factory_,
+      base::StrCat(
+          {"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */",
+           base::NumberToString(large_payload.size()), "\r\n"}),
+      "");
+  {
+    base::RunLoop run_loop;
+    MakeDownloader("app_id", cache_dir.GetPath())
+        ->StartDownloadFromUrl(GURL(kUrl), large_hash, base::DoNothing(),
+                               RecordingCallback(run_loop));
+    run_loop.Run();
+    EXPECT_EQ(0, result_.error);
+  }
+
+  // Restarted HTTP 200 despite existing cached prefix.
+  {
+    const std::string payload = "restarted-payload";
+    const std::string hash = Sha256Hex(payload);
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(part, "stale-prefix"));
+    test_url_loader_factory_.ClearResponses();
+    AddHttpResponse(
+        test_url_loader_factory_,
+        base::StrCat({"HTTP/1.1 200 OK\r\nContent-Length: ",
+                      base::NumberToString(payload.size()), "\r\n"}),
+        payload);
+    base::RunLoop run_loop;
+    MakeDownloader("app_id", cache_dir.GetPath())
+        ->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                               RecordingCallback(run_loop));
+    run_loop.Run();
+    EXPECT_EQ(0, result_.error);
+  }
+
+  // Range mismatch HTTP 416.
+  {
+    const std::string payload = "mismatch-payload";
+    const std::string hash = Sha256Hex(payload);
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(part, "mismatch-prefix"));
+    auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+        /*successor=*/nullptr,
+        base::MakeRefCounted<FakeResumableNetworkFetcherFactory>(
+            NetworkFetcher::ResumableDownloadResult{
+                .net_error = net::ERR_FAILED, .invalidate_partial_file = true},
+            /*response_code=*/416),
+        "app_id", "UrlFetcherDownloaderTest", cache_dir.GetPath());
+    base::RunLoop run_loop;
+    downloader->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                                     RecordingCallback(run_loop));
+    run_loop.Run();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    EXPECT_EQ(416, result_.error);
+  }
+
+  histograms.ExpectBucketCount(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+      metrics::UrlFetcherResumeOutcome::kFreshDownload, 1);
+  histograms.ExpectBucketCount(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+      metrics::UrlFetcherResumeOutcome::kResumed206, 1);
+  histograms.ExpectBucketCount(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+      metrics::UrlFetcherResumeOutcome::kRestarted200, 1);
+  histograms.ExpectBucketCount(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+      metrics::UrlFetcherResumeOutcome::kRangeMismatch416, 1);
+  histograms.ExpectBucketCount(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+      metrics::UrlFetcherResumeOutcome::kAlreadyComplete416, 1);
+  histograms.ExpectTotalCount("UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+                              5);
+  histograms.ExpectBucketCount("UpdateClient.UrlFetcherDownloader.ResumedBytes",
+                               2, 2);
+  histograms.ExpectTotalCount("UpdateClient.UrlFetcherDownloader.ResumedBytes",
+                              2);
+}
+
+TEST_F(UrlFetcherDownloaderTest, ResumeOutcomeCachePurgedAndUnrecordedCases) {
+  base::HistogramTester histograms;
+  const std::string payload = kPayload;
+  const std::string hash = Sha256Hex(payload);
+
+  // Disk full triggers `kCachePurged`.
+  {
+    base::ScopedTempDir cache_dir;
+    ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(part, "prefix"));
+    auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+        /*successor=*/nullptr,
+        base::MakeRefCounted<FakeResumableNetworkFetcherFactory>(
+            NetworkFetcher::ResumableDownloadResult{
+                .net_error = net::ERR_FILE_NO_SPACE, .is_disk_full = true},
+            /*response_code=*/206),
+        "app_id", "UrlFetcherDownloaderTest", cache_dir.GetPath());
+    base::RunLoop run_loop;
+    downloader->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                                     RecordingCallback(run_loop));
+    run_loop.Run();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
+  // Late `CancelMode::kDeletePartialDownload` overrides success to
+  // `kCachePurged`.
+  {
+    base::ScopedTempDir cache_dir;
+    ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(part, payload));
+    CancelCallback cancel;
+    auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+        /*successor=*/nullptr,
+        base::MakeRefCounted<FakeResumableNetworkFetcherFactory>(
+            NetworkFetcher::ResumableDownloadResult{
+                .net_error = net::OK,
+                .content_size = static_cast<int64_t>(payload.size())},
+            /*response_code=*/200, base::BindLambdaForTesting([&cancel] {
+              std::move(cancel).Run(CancelMode::kDeletePartialDownload);
+            })),
+        "app_id", "UrlFetcherDownloaderTest", cache_dir.GetPath());
+    base::RunLoop run_loop;
+    cancel = downloader->StartDownloadFromUrl(
+        GURL(kUrl), hash, base::DoNothing(), RecordingCallback(run_loop));
+    run_loop.Run();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
+  // HTTP 503 preserves partial cache and emits no `ResumeOutcome`.
+  {
+    base::ScopedTempDir cache_dir;
+    ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(part, "prefix"));
+    AddHttpResponse(test_url_loader_factory_,
+                    "HTTP/1.1 503 Service Unavailable\r\n", "");
+    base::RunLoop run_loop;
+    MakeDownloader("app_id", cache_dir.GetPath())
+        ->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                               RecordingCallback(run_loop));
+    run_loop.Run();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
+  // Mid-stream network errors and `CancelMode::kKeepPartialDownload` preserve
+  // the prefix and emit no `ResumeOutcome` or `ResumedBytes`.
+  for (int response_code : {200, 206, 416}) {
+    base::ScopedTempDir cache_dir;
+    ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(part, "prefix"));
+    auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+        /*successor=*/nullptr,
+        base::MakeRefCounted<FakeResumableNetworkFetcherFactory>(
+            NetworkFetcher::ResumableDownloadResult{
+                .net_error = net::ERR_CONNECTION_RESET},
+            response_code),
+        "app_id", "UrlFetcherDownloaderTest", cache_dir.GetPath());
+    base::RunLoop run_loop;
+    downloader->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                                     RecordingCallback(run_loop));
+    run_loop.Run();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+  for (int response_code : {206, 416}) {
+    base::ScopedTempDir cache_dir;
+    ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+    const base::FilePath part = PartialFilePath(cache_dir, "app_id", hash);
+    ASSERT_TRUE(base::CreateDirectory(part.DirName()));
+    ASSERT_TRUE(base::WriteFile(
+        part, response_code == 416 ? std::string_view(payload) : "prefix"));
+    CancelCallback cancel;
+    auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+        /*successor=*/nullptr,
+        base::MakeRefCounted<FakeResumableNetworkFetcherFactory>(
+            NetworkFetcher::ResumableDownloadResult{
+                .net_error = response_code == 416 ? net::OK : net::ERR_ABORTED,
+                .content_size = response_code == 416
+                                    ? static_cast<int64_t>(payload.size())
+                                    : -1},
+            response_code, base::NullCallback(),
+            base::BindLambdaForTesting([&cancel] {
+              std::move(cancel).Run(CancelMode::kKeepPartialDownload);
+            })),
+        "app_id", "UrlFetcherDownloaderTest", cache_dir.GetPath());
+    base::RunLoop run_loop;
+    cancel = downloader->StartDownloadFromUrl(
+        GURL(kUrl), hash, base::DoNothing(), RecordingCallback(run_loop));
+    run_loop.Run();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    EXPECT_EQ(std::to_underlying(CrxDownloaderError::CANCELLED), result_.error);
+  }
+
+  // Downloads without a cache root emit no `ResumeOutcome`.
+  {
+    test_url_loader_factory_.ClearResponses();
+    AddHttpResponse(
+        test_url_loader_factory_,
+        base::StrCat({"HTTP/1.1 200 OK\r\nContent-Length: ",
+                      base::NumberToString(payload.size()), "\r\n"}),
+        payload);
+    scoped_refptr<UrlFetcherDownloader> downloader =
+        MakeDownloader("app_id", std::nullopt);
+    base::RunLoop run_loop;
+    downloader->StartDownloadFromUrl(GURL(kUrl), hash, base::DoNothing(),
+                                     RecordingCallback(run_loop));
+    run_loop.Run();
+    EXPECT_EQ(0, result_.error);
+    ASSERT_TRUE(RetryFileOperation(&base::DeletePathRecursively,
+                                   download_dir(*downloader)));
+  }
+
+  histograms.ExpectUniqueSample(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome",
+      metrics::UrlFetcherResumeOutcome::kCachePurged, 2);
+  histograms.ExpectTotalCount("UpdateClient.UrlFetcherDownloader.ResumedBytes",
+                              0);
 }
 
 }  // namespace update_client

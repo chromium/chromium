@@ -57,6 +57,13 @@ struct CrxUpdateItem {
   // The value of this data member is provided to the `UpdateClient` by the
   // `CrxInstaller` instance when the install completes.
   std::optional<CrxInstaller::Result> installer_result;
+
+  // Top-level component state prior to the latest state transition, or `kNew`
+  // before the first transition. Pipeline substates (`kDownloading`,
+  // `kDecompressing`, `kPatching`, `kRun`) are grouped under `kUpdating`:
+  // substate changes do not update `previous_state`, and leaving the update
+  // pipeline reports `kUpdating`.
+  ComponentState previous_state = ComponentState::kNew;
 };
 
 }  // namespace update_client

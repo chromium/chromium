@@ -742,6 +742,30 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ComponentUpdater.MeteredUpdate.DeferralReason"
+    enum="ComponentUpdaterMeteredUpdateDeferralReason"
+    expires_after="2027-12-22">
+  <owner>ganesh@chromium.org</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/component_updater/OWNERS</owner>
+  <summary>
+    Records why a component update was deferred for a metered connection when
+    entering the deferred queue (deduplicated until resumed or cleared).
+  </summary>
+</histogram>
+
+<histogram name="ComponentUpdater.MeteredUpdate.Resolution"
+    enum="ComponentUpdaterMeteredUpdateResolution" expires_after="2027-12-22">
+  <owner>ganesh@chromium.org</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/component_updater/OWNERS</owner>
+  <summary>
+    Records how a metered-deferred component update resolved (succeeded, failed,
+    unregistered, or stopped at shutdown). Re-deferrals do not emit a sample
+    until terminal resolution or shutdown.
+  </summary>
+</histogram>
+
 <histogram name="ComponentUpdater.PageLoadDeferral.Duration" units="ms"
     expires_after="2027-06-04">
   <owner>tudorcretu@google.com</owner>
@@ -5898,6 +5922,31 @@ should be kept until we use this API.  -->
     <variant name=".fklghjjljmnfjoepjmlobpekiapffcja"
         summary="Optimization Guide On Device Model"/>
   </token>
+</histogram>
+
+<histogram name="UpdateClient.UrlFetcherDownloader.ResumedBytes" units="MiB"
+    expires_after="2027-12-22">
+  <owner>ganesh@chromium.org</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/update_client/OWNERS</owner>
+  <summary>
+    Cached prefix size in MiB reused by a resumed (HTTP 206) or already-complete
+    (HTTP 416) UrlFetcherDownloader attempt when partial caching is active.
+    Values are floored to whole MiB, so positive prefixes under 1 MiB record in
+    the [0, 1) underflow bucket.
+  </summary>
+</histogram>
+
+<histogram name="UpdateClient.UrlFetcherDownloader.ResumeOutcome"
+    enum="UpdateClientUrlFetcherResumeOutcome" expires_after="2027-12-22">
+  <owner>ganesh@chromium.org</owner>
+  <owner>sorin@chromium.org</owner>
+  <owner>src/components/update_client/OWNERS</owner>
+  <summary>
+    Outcome of a partial-cache-eligible UrlFetcherDownloader attempt (fresh 200,
+    resumed 206, restarted 200, 416 mismatch/already-complete, or cache purge).
+    Not recorded when partial caching is inactive or errors keep the prefix.
+  </summary>
 </histogram>
 
 <histogram name="UpgradeDetector.DaysBeforeUpgrade" units="days"

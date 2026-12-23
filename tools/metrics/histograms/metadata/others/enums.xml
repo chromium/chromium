@@ -71,6 +71,27 @@ chromium-metrics-reviews@google.com.
   <int value="31" label="UNREACHABLE"/>
 </enum>
 
+<!-- LINT.IfChange(ComponentUpdaterMeteredUpdateDeferralReason) -->
+
+<enum name="ComponentUpdaterMeteredUpdateDeferralReason">
+  <int value="0" label="Refused at update start (StateCanUpdate)"/>
+  <int value="1" label="Cancelled mid-download on switch to metered"/>
+  <int value="2" label="Refused at DownloadOperation gate"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/component_updater/component_updater_service_internal.h:MeteredUpdateDeferralReason) -->
+
+<!-- LINT.IfChange(ComponentUpdaterMeteredUpdateResolution) -->
+
+<enum name="ComponentUpdaterMeteredUpdateResolution">
+  <int value="0" label="Resumed and succeeded (updated or up-to-date)"/>
+  <int value="1" label="Resumed and failed"/>
+  <int value="2" label="Cancelled by component unregistration"/>
+  <int value="3" label="Stopped at service shutdown"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/component_updater/component_updater_service_internal.h:MeteredUpdateResolution) -->
+
 <!-- LINT.IfChange(ComponentUpdaterPageLoadDeferralOutcome) -->
 
 <enum name="ComponentUpdaterPageLoadDeferralOutcome">
@@ -448,6 +469,19 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//components/subscription_eligibility/subscription_eligibility_metrics_util.h:AiSubscriptionTierStatus) -->
+
+<!-- LINT.IfChange(UpdateClientUrlFetcherResumeOutcome) -->
+
+<enum name="UpdateClientUrlFetcherResumeOutcome">
+  <int value="0" label="Fresh download (HTTP 200 without cached prefix)"/>
+  <int value="1" label="Resumed via HTTP 206"/>
+  <int value="2" label="Restarted via HTTP 200 despite cached prefix"/>
+  <int value="3" label="Range mismatch (HTTP 416 without matching size)"/>
+  <int value="4" label="Partial cache purged (disk full, corrupt, or cancel)"/>
+  <int value="5" label="Already complete (HTTP 416 with matching size)"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/update_client/update_client_metrics.h:UrlFetcherResumeOutcome) -->
 
 <!-- LINT.IfChange(WebShareSafeBrowsingCheckResult) -->
 

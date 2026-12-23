@@ -4,6 +4,7 @@
 
 #include "components/component_updater/component_updater_service.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
@@ -38,11 +39,14 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/trace_event/trace_event.h"
+#include "base/version.h"
+#include "build/branding_buildflags.h"
 #include "components/component_updater/component_installer.h"
 #include "components/component_updater/component_updater_service_internal.h"
 #include "components/component_updater/component_updater_utils.h"
 #include "components/component_updater/pref_names.h"
 #include "components/component_updater/required_components_controller.h"
+#include "components/component_updater/update_scheduler.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/update_client/cancellation.h"
@@ -82,6 +86,18 @@ bool IsRefusedOnMeteredConnection(
              std::to_underlying(update_client::ServiceError::UPDATE_DISABLED) &&
          item.component && item.component->updates_enabled &&
          !item.component->allow_updates_on_metered_connection;
+}
+
+void RecordMeteredUpdateDeferralReason(
+    component_updater::MeteredUpdateDeferralReason reason) {
+  base::UmaHistogramEnumeration("ComponentUpdater.MeteredUpdate.DeferralReason",
+                                reason);
+}
+
+void RecordMeteredUpdateResolution(
+    component_updater::MeteredUpdateResolution resolution) {
+  base::UmaHistogramEnumeration("ComponentUpdater.MeteredUpdate.Resolution",
+                                resolution);
 }
 
 }  // namespace
@@ -197,6 +213,12 @@ void CrxUpdateService::Stop() {
   net::NetworkChangeNotifier::RemoveNetworkChangeObserver(this);
   net::NetworkChangeNotifier::RemoveConnectionCostObserver(this);
   resume_deferred_updates_timer_.Stop();
+  for (size_t i = 0;
+       i < deferred_updates_.size() + resumed_deferred_updates_.size(); ++i) {
+    RecordMeteredUpdateResolution(MeteredUpdateResolution::kStoppedAtShutdown);
+  }
+  deferred_updates_.clear();
+  resumed_deferred_updates_.clear();
   first_check_start_time_ = base::TimeTicks();
   FinishCheckDeferral(PageLoadDeferralOutcome::kCancelled);
   scheduler_->Stop();
@@ -260,9 +282,7 @@ bool CrxUpdateService::UnregisterComponent(const std::string& id) {
     return false;
   }
 
-  if (deferred_updates_.erase(id) && deferred_updates_.empty()) {
-    resume_deferred_updates_timer_.Stop();
-  }
+  ClearDeferredUpdate(id, MeteredUpdateResolution::kCancelledByUnregister);
 
   // Delay the uninstall of the component if the component is being updated.
   if (update_client_->IsUpdating(id)) {
@@ -298,9 +318,7 @@ bool CrxUpdateService::DoUnregisterComponent(const std::string& id) {
 
   components_.erase(id);
   component_states_.erase(id);
-  if (deferred_updates_.erase(id) && deferred_updates_.empty()) {
-    resume_deferred_updates_timer_.Stop();
-  }
+  ClearDeferredUpdate(id, MeteredUpdateResolution::kCancelledByUnregister);
 
   return result;
 }
@@ -459,12 +477,15 @@ void CrxUpdateService::OnDemandUpdateInternal(const std::string& id,
                                               Callback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  std::optional<uint64_t> resume_token;
   if (!config_->IsConnectionMetered() &&
       !net::NetworkChangeNotifier::IsOffline()) {
     if (const auto it = deferred_updates_.find(id);
         it != deferred_updates_.end() &&
         (priority == Priority::FOREGROUND || !it->second)) {
       deferred_updates_.erase(it);
+      resume_token = ++next_resumed_update_token_;
+      resumed_deferred_updates_.insert_or_assign(id, *resume_token);
       if (deferred_updates_.empty()) {
         resume_deferred_updates_timer_.Stop();
       }
@@ -473,24 +494,28 @@ void CrxUpdateService::OnDemandUpdateInternal(const std::string& id,
 
   UMA_HISTOGRAM_ENUMERATION("ComponentUpdater.Calls", UPDATE_TYPE_MANUAL,
                             UPDATE_TYPE_COUNT);
-  StartOnDemandUpdate(id, priority, std::move(callback));
+  StartOnDemandUpdate(id, priority, std::move(callback), resume_token);
 }
 
-void CrxUpdateService::StartOnDemandUpdate(const std::string& id,
-                                           Priority priority,
-                                           Callback callback) {
+void CrxUpdateService::StartOnDemandUpdate(
+    const std::string& id,
+    Priority priority,
+    Callback callback,
+    std::optional<uint64_t> resume_token) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   RunAfterPartialPurges(
       std::vector<std::string>{id},
       base::BindOnce(&CrxUpdateService::StartOnDemandUpdateAfterPurge,
                      weak_ptr_factory_.GetWeakPtr(), id, priority,
-                     std::move(callback), base::TimeTicks::Now()));
+                     std::move(callback), resume_token,
+                     base::TimeTicks::Now()));
 }
 
 void CrxUpdateService::StartOnDemandUpdateAfterPurge(
     const std::string& id,
     Priority priority,
     Callback callback,
+    std::optional<uint64_t> resume_token,
     base::TimeTicks start_time) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_stopped_ || !GetComponent(id)) {
@@ -507,14 +532,19 @@ void CrxUpdateService::StartOnDemandUpdateAfterPurge(
   if (is_foreground) {
     ++foreground_update_counts_[id];
   }
+  auto state_change_callback =
+      resume_token
+          ? base::BindRepeating(&CrxUpdateService::OnResumedUpdateEvent,
+                                weak_ptr_factory_.GetWeakPtr(), *resume_token)
+          : UpdateClient::CrxStateChangeCallback();
   update_client_->Update(
       {id},
       base::BindOnce(&CrxUpdateService::GetCrxComponents,
                      weak_ptr_factory_.GetWeakPtr()),
-      /*crx_state_change_callback=*/{}, is_foreground,
+      std::move(state_change_callback), is_foreground,
       base::BindOnce(&CrxUpdateService::OnDemandUpdateComplete,
                      weak_ptr_factory_.GetWeakPtr(), id, priority,
-                     std::move(callback), start_time));
+                     std::move(callback), resume_token, start_time));
 }
 
 bool CrxUpdateService::Cancel(const std::string& id,
@@ -560,7 +590,7 @@ void CrxUpdateService::OnCrxCachePrunedForUpdateCheck(
   }
   base::OnceClosure start_update = base::BindOnce(
       &CrxUpdateService::UpdateInBackground, weak_ptr_factory_.GetWeakPtr(),
-      /*ids=*/std::nullopt, start_time);
+      /*ids=*/std::nullopt, start_time, /*resume_token=*/std::nullopt);
   // Scheduled checks intentionally still reach `Update()` after `Stop()`
   // (matching pre-existing behavior), while skipping new stale partial download
   // sweeps once stopped.
@@ -592,27 +622,36 @@ void CrxUpdateService::OnCrxCachePrunedForUpdateCheck(
 
 void CrxUpdateService::UpdateInBackground(
     std::optional<std::vector<std::string>> ids,
-    base::TimeTicks start_time) {
+    base::TimeTicks start_time,
+    std::optional<uint64_t> resume_token) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<std::string> update_ids;
+  std::vector<std::string> resumed_ids;
   if (ids) {
     update_ids = std::move(*ids);
     std::erase_if(update_ids, [this](const std::string& id) {
       return !GetComponent(id).has_value();
     });
+    resumed_ids = update_ids;
   } else {
     update_ids = components_order_;
   }
   if (update_ids.empty()) {
     return;
   }
+  auto state_change_callback =
+      resume_token
+          ? base::BindRepeating(&CrxUpdateService::OnResumedUpdateEvent,
+                                weak_ptr_factory_.GetWeakPtr(), *resume_token)
+          : UpdateClient::CrxStateChangeCallback();
   update_client_->Update(
       update_ids,
       base::BindOnce(&CrxUpdateService::GetCrxComponents,
                      weak_ptr_factory_.GetWeakPtr()),
-      /*crx_state_change_callback=*/{}, /*is_foreground=*/false,
-      base::BindOnce(&CrxUpdateService::OnUpdateComplete,
-                     weak_ptr_factory_.GetWeakPtr(), Callback(), start_time));
+      std::move(state_change_callback), /*is_foreground=*/false,
+      base::BindOnce(&CrxUpdateService::OnBackgroundUpdateComplete,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(resumed_ids),
+                     resume_token, start_time));
 }
 
 void CrxUpdateService::EnsurePartialCacheTaskRunner() {
@@ -791,11 +830,23 @@ void CrxUpdateService::OnUpdateComplete(Callback callback,
   }
 }
 
-void CrxUpdateService::OnDemandUpdateComplete(const std::string& id,
-                                              Priority priority,
-                                              Callback callback,
-                                              base::TimeTicks start_time,
-                                              update_client::Error error) {
+void CrxUpdateService::OnBackgroundUpdateComplete(
+    std::vector<std::string> ids,
+    std::optional<uint64_t> resume_token,
+    base::TimeTicks start_time,
+    update_client::Error error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  RecordResumedUpdateFailure(ids, resume_token, error);
+  OnUpdateComplete(Callback(), start_time, error);
+}
+
+void CrxUpdateService::OnDemandUpdateComplete(
+    const std::string& id,
+    Priority priority,
+    Callback callback,
+    std::optional<uint64_t> resume_token,
+    base::TimeTicks start_time,
+    update_client::Error error) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (priority == Priority::FOREGROUND) {
     const auto it = foreground_update_counts_.find(id);
@@ -804,7 +855,23 @@ void CrxUpdateService::OnDemandUpdateComplete(const std::string& id,
       foreground_update_counts_.erase(it);
     }
   }
+  RecordResumedUpdateFailure(base::span_from_ref(id), resume_token, error);
   OnUpdateComplete(std::move(callback), start_time, error);
+}
+
+void CrxUpdateService::OnResumedUpdateEvent(uint64_t resume_token,
+                                            const CrxUpdateItem& update_item) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (update_item.state != update_client::ComponentState::kUpdateError ||
+      (IsRefusedOnMeteredConnection(update_item) &&
+       components_.contains(update_item.id))) {
+    return;
+  }
+  if (const auto it = resumed_deferred_updates_.find(update_item.id);
+      it != resumed_deferred_updates_.end() && it->second == resume_token) {
+    resumed_deferred_updates_.erase(it);
+    RecordMeteredUpdateResolution(MeteredUpdateResolution::kResumedAndFailed);
+  }
 }
 
 void CrxUpdateService::RunReadyCallbacks(const std::string& id) {
@@ -847,9 +914,8 @@ void CrxUpdateService::OnEvent(const CrxUpdateItem& update_item) {
 
   if (update_item.state == update_client::ComponentState::kUpdated ||
       update_item.state == update_client::ComponentState::kUpToDate) {
-    if (deferred_updates_.erase(update_item.id) && deferred_updates_.empty()) {
-      resume_deferred_updates_timer_.Stop();
-    }
+    ClearDeferredUpdate(update_item.id,
+                        MeteredUpdateResolution::kResumedAndSucceeded);
   }
 
   // An update refused because the connection is metered is attempted again
@@ -859,7 +925,11 @@ void CrxUpdateService::OnEvent(const CrxUpdateItem& update_item) {
       components_.contains(update_item.id)) {
     VLOG(1) << "Deferring the update of " << update_item.id
             << " until the connection is no longer metered.";
-    DeferUpdate(update_item.id, GetOnDemandPriority(update_item.id));
+    const auto reason =
+        update_item.previous_state == update_client::ComponentState::kUpdating
+            ? MeteredUpdateDeferralReason::kRefusedAtDownloadGate
+            : MeteredUpdateDeferralReason::kRefusedAtStart;
+    DeferUpdate(update_item.id, GetOnDemandPriority(update_item.id), reason);
   }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)
@@ -913,12 +983,24 @@ void CrxUpdateService::CancelMeteredDownloads() {
                    : update_client::CancelMode::kDeletePartialDownload;
     CrxUpdateItem item;
     if (update_client_->GetCrxUpdateState(id, &item) &&
-        item.state == update_client::ComponentState::kDownloading &&
-        Cancel(id, cancel_mode)) {
-      VLOG(1) << "Cancelled the download of " << id
-              << ": the connection is metered.";
+        item.state == update_client::ComponentState::kDownloading) {
+      std::optional<uint64_t> erased_token;
       if (will_defer) {
-        DeferUpdate(id, GetOnDemandPriority(id));
+        if (const auto it = resumed_deferred_updates_.find(id);
+            it != resumed_deferred_updates_.end()) {
+          erased_token = it->second;
+          resumed_deferred_updates_.erase(it);
+        }
+      }
+      if (Cancel(id, cancel_mode)) {
+        VLOG(1) << "Cancelled the download of " << id
+                << ": the connection is metered.";
+        if (will_defer) {
+          DeferUpdate(id, GetOnDemandPriority(id),
+                      MeteredUpdateDeferralReason::kCancelledMidDownload);
+        }
+      } else if (erased_token) {
+        resumed_deferred_updates_.insert_or_assign(id, *erased_token);
       }
     }
   }
@@ -931,20 +1013,59 @@ OnDemandUpdater::Priority CrxUpdateService::GetOnDemandPriority(
                                                 : Priority::BACKGROUND;
 }
 
-void CrxUpdateService::DeferUpdate(const std::string& id, Priority priority) {
+void CrxUpdateService::DeferUpdate(const std::string& id,
+                                   Priority priority,
+                                   MeteredUpdateDeferralReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_stopped_ ||
       std::ranges::contains(components_pending_unregistration_, id)) {
     return;
   }
-  bool& is_foreground = deferred_updates_[id];
-  is_foreground = is_foreground || priority == Priority::FOREGROUND;
+  resumed_deferred_updates_.erase(id);
+  const auto [it, inserted] =
+      deferred_updates_.try_emplace(id, priority == Priority::FOREGROUND);
+  if (inserted) {
+    RecordMeteredUpdateDeferralReason(reason);
+  } else if (priority == Priority::FOREGROUND) {
+    it->second = true;
+  }
   if (!config_->IsConnectionMetered() &&
       !net::NetworkChangeNotifier::IsOffline() &&
       !resume_deferred_updates_timer_.IsRunning()) {
     resume_deferred_updates_timer_.Start(
         FROM_HERE, kResumeDeferredUpdatesDelay, this,
         &CrxUpdateService::ResumeDeferredUpdates);
+  }
+}
+
+void CrxUpdateService::ClearDeferredUpdate(const std::string& id,
+                                           MeteredUpdateResolution resolution) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const bool erased_deferred = deferred_updates_.erase(id) > 0;
+  if (erased_deferred && deferred_updates_.empty()) {
+    resume_deferred_updates_timer_.Stop();
+  }
+  const bool erased_resumed = resumed_deferred_updates_.erase(id) > 0;
+  if (erased_deferred || erased_resumed) {
+    RecordMeteredUpdateResolution(resolution);
+  }
+}
+
+void CrxUpdateService::RecordResumedUpdateFailure(
+    base::span<const std::string> ids,
+    std::optional<uint64_t> resume_token,
+    update_client::Error error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!resume_token || error == update_client::Error::NONE ||
+      error == update_client::Error::UPDATE_IN_PROGRESS) {
+    return;
+  }
+  for (const std::string& id : ids) {
+    if (const auto it = resumed_deferred_updates_.find(id);
+        it != resumed_deferred_updates_.end() && it->second == *resume_token) {
+      resumed_deferred_updates_.erase(it);
+      RecordMeteredUpdateResolution(MeteredUpdateResolution::kResumedAndFailed);
+    }
   }
 }
 
@@ -961,13 +1082,17 @@ void CrxUpdateService::ResumeDeferredUpdates() {
   // and retries below use an empty `Callback()`.
   const base::flat_map<std::string, bool> deferred_updates =
       std::exchange(deferred_updates_, {});
+  const uint64_t background_token = ++next_resumed_update_token_;
   std::vector<std::string> background_ids;
   for (const auto& [id, is_foreground] : deferred_updates) {
     VLOG(1) << "Resuming the update of " << id
             << ": the connection is no longer metered.";
     if (is_foreground) {
-      StartOnDemandUpdate(id, Priority::FOREGROUND, Callback());
+      const uint64_t token = ++next_resumed_update_token_;
+      resumed_deferred_updates_.insert_or_assign(id, token);
+      StartOnDemandUpdate(id, Priority::FOREGROUND, Callback(), token);
     } else {
+      resumed_deferred_updates_.insert_or_assign(id, background_token);
       background_ids.push_back(id);
     }
   }
@@ -976,18 +1101,19 @@ void CrxUpdateService::ResumeDeferredUpdates() {
         background_ids,
         base::BindOnce(&CrxUpdateService::ResumeDeferredBackgroundUpdates,
                        weak_ptr_factory_.GetWeakPtr(), background_ids,
-                       base::TimeTicks::Now()));
+                       background_token, base::TimeTicks::Now()));
   }
 }
 
 void CrxUpdateService::ResumeDeferredBackgroundUpdates(
     std::vector<std::string> ids,
+    uint64_t resume_token,
     base::TimeTicks start_time) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_stopped_) {
     return;
   }
-  UpdateInBackground(std::move(ids), start_time);
+  UpdateInBackground(std::move(ids), start_time, resume_token);
 }
 
 ///////////////////////////////////////////////////////////////////////////////

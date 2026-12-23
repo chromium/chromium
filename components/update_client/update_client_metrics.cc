@@ -4,10 +4,14 @@
 
 #include "components/update_client/update_client_metrics.h"
 
+#include <stdint.h>
+
 #include <string>
 #include <string_view>
 
+#include "base/byte_size.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "components/update_client/crx_downloader.h"
@@ -99,6 +103,20 @@ void RecordCrxDownloadFinalDownloader(
     CrxDownloader::DownloadMetrics::Downloader downloader) {
   base::UmaHistogramEnumeration("UpdateClient.CrxDownloader.FinalDownloader",
                                 downloader);
+}
+
+void RecordUrlFetcherResumeOutcome(UrlFetcherResumeOutcome outcome) {
+  base::UmaHistogramEnumeration(
+      "UpdateClient.UrlFetcherDownloader.ResumeOutcome", outcome);
+}
+
+void RecordUrlFetcherResumedBytes(int64_t resumed_bytes) {
+  if (resumed_bytes <= 0) {
+    return;
+  }
+  base::UmaHistogramMemoryLargeMB(
+      "UpdateClient.UrlFetcherDownloader.ResumedBytes",
+      base::ByteSize(base::checked_cast<uint64_t>(resumed_bytes)));
 }
 
 }  // namespace update_client::metrics

@@ -37,6 +37,7 @@
 #include "components/update_client/network.h"
 #include "components/update_client/task_traits.h"
 #include "components/update_client/update_client_errors.h"
+#include "components/update_client/update_client_metrics.h"
 #include "components/update_client/utils.h"
 #include "url/gurl.h"
 
@@ -170,6 +171,46 @@ base::OnceClosure BuildErrorCleanupTask(
       download_dir);
 }
 
+// Classifies the partial-cache resume outcome for a completed download attempt,
+// or returns `std::nullopt` when partial caching is inactive or an error keeps
+// the partial prefix.
+std::optional<metrics::UrlFetcherResumeOutcome> ClassifyResumeOutcome(
+    bool use_partial_cache,
+    int64_t initial_resumed_bytes,
+    int response_code,
+    bool is_matching_416,
+    int error,
+    std::optional<CancelMode> cancel_mode,
+    const NetworkFetcher::ResumableDownloadResult& fetch_result) {
+  if (!use_partial_cache) {
+    return std::nullopt;
+  }
+  if (error != 0) {
+    if (cancel_mode == CancelMode::kDeletePartialDownload ||
+        fetch_result.is_disk_full) {
+      return metrics::UrlFetcherResumeOutcome::kCachePurged;
+    }
+    if (fetch_result.invalidate_partial_file) {
+      return response_code == 416 && initial_resumed_bytes > 0
+                 ? metrics::UrlFetcherResumeOutcome::kRangeMismatch416
+                 : metrics::UrlFetcherResumeOutcome::kCachePurged;
+    }
+    return std::nullopt;
+  }
+  if (is_matching_416) {
+    return metrics::UrlFetcherResumeOutcome::kAlreadyComplete416;
+  }
+  if (response_code == 206 && initial_resumed_bytes > 0) {
+    return metrics::UrlFetcherResumeOutcome::kResumed206;
+  }
+  if (response_code == 200) {
+    return initial_resumed_bytes > 0
+               ? metrics::UrlFetcherResumeOutcome::kRestarted200
+               : metrics::UrlFetcherResumeOutcome::kFreshDownload;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 struct UrlFetcherDownloader::DownloadDirSetup {
@@ -181,6 +222,7 @@ struct UrlFetcherDownloader::DownloadDirSetup {
 
 struct UrlFetcherDownloader::DownloadOutcome {
   bool is_handled = false;
+  bool is_matching_416 = false;
   Result result;
   DownloadMetrics download_metrics;
 };
@@ -255,6 +297,7 @@ CancelCallback UrlFetcherDownloader::DoStartDownload(const GURL& url) {
   cancel_mode_.reset();
   network_fetcher_created_ = false;
   response_code_ = -1;
+  initial_resumed_bytes_ = 0;
   resumed_bytes_ = 0;
   total_bytes_ = -1;
   downloaded_bytes_ = -1;
@@ -281,6 +324,7 @@ void UrlFetcherDownloader::StartUrlFetch(const GURL& url,
   download_start_time_ = base::TimeTicks::Now();
   download_dir_ = std::move(setup.download_dir);
   file_path_ = std::move(setup.file_path);
+  initial_resumed_bytes_ = setup.resumed_bytes;
   resumed_bytes_ = setup.resumed_bytes;
   use_partial_cache_ = setup.use_partial_cache;
 
@@ -401,6 +445,7 @@ UrlFetcherDownloader::DownloadOutcome UrlFetcherDownloader::ComputeOutcome(
       error ? (cancel_mode_ ? downloaded_bytes_ : -1)
             : (is_matching_416 ? 0 : fetch_result.content_size);
   return {.is_handled = is_handled,
+          .is_matching_416 = is_matching_416,
           .result = std::move(result),
           .download_metrics = {.url = url(),
                                .downloader = DownloadMetrics::kUrlFetcher,
@@ -425,10 +470,14 @@ void UrlFetcherDownloader::FinalizeDownload(
 
   const bool purged_for_delete_cancel =
       cancel_mode_ == CancelMode::kDeletePartialDownload;
+  const std::optional<metrics::UrlFetcherResumeOutcome> resume_outcome =
+      ClassifyResumeOutcome(use_partial_cache_, initial_resumed_bytes_,
+                            response_code_, outcome.is_matching_416,
+                            outcome.result.error, cancel_mode_, fetch_result);
   base::OnceClosure complete_download = base::BindOnce(
       &UrlFetcherDownloader::CompleteDownload, this, outcome.is_handled,
       std::move(outcome.result), std::move(outcome.download_metrics),
-      purged_for_delete_cancel);
+      resume_outcome, purged_for_delete_cancel);
 
   // Sequence error/cancellation cleanup before notifying completion so retries
   // or fallbacks cannot race against directory or partial-file deletion.
@@ -447,10 +496,12 @@ void UrlFetcherDownloader::FinalizeDownload(
   main_task_runner()->PostTask(FROM_HERE, std::move(complete_download));
 }
 
-void UrlFetcherDownloader::CompleteDownload(bool is_handled,
-                                            Result result,
-                                            DownloadMetrics download_metrics,
-                                            bool purged_for_delete_cancel) {
+void UrlFetcherDownloader::CompleteDownload(
+    bool is_handled,
+    Result result,
+    DownloadMetrics download_metrics,
+    std::optional<metrics::UrlFetcherResumeOutcome> resume_outcome,
+    bool purged_for_delete_cancel) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (cancel_mode_ == CancelMode::kDeletePartialDownload &&
       !purged_for_delete_cancel) {
@@ -462,6 +513,9 @@ void UrlFetcherDownloader::CompleteDownload(bool is_handled,
       download_metrics.extra_code1 = 0;
       is_handled = true;
     }
+    if (use_partial_cache_) {
+      resume_outcome = metrics::UrlFetcherResumeOutcome::kCachePurged;
+    }
     if (base::OnceClosure cleanup_task = BuildDeleteCancelCleanupTask(
             use_partial_cache_, download_dir_,
             base::OptionalToPtr(download_cache_root_), app_id_)) {
@@ -469,9 +523,17 @@ void UrlFetcherDownloader::CompleteDownload(bool is_handled,
           FROM_HERE, kTaskTraits, std::move(cleanup_task),
           base::BindOnce(&UrlFetcherDownloader::CompleteDownload, this,
                          is_handled, std::move(result),
-                         std::move(download_metrics),
+                         std::move(download_metrics), resume_outcome,
                          /*purged_for_delete_cancel=*/true));
       return;
+    }
+  }
+  if (resume_outcome) {
+    metrics::RecordUrlFetcherResumeOutcome(*resume_outcome);
+    if (*resume_outcome == metrics::UrlFetcherResumeOutcome::kResumed206 ||
+        *resume_outcome ==
+            metrics::UrlFetcherResumeOutcome::kAlreadyComplete416) {
+      metrics::RecordUrlFetcherResumedBytes(initial_resumed_bytes_);
     }
   }
   OnDownloadComplete(is_handled, result, download_metrics);

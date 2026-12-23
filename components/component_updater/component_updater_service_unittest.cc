@@ -38,6 +38,7 @@
 #include "components/component_updater/pref_names.h"
 #include "components/component_updater/timer_update_scheduler.h"
 #include "components/component_updater/update_scheduler.h"
+#include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/update_client/cancellation.h"
 #include "components/update_client/crx_update_item.h"
@@ -852,7 +853,8 @@ class ComponentUpdaterMeteredTest : public ComponentUpdaterTest {
   // `id` with `ServiceError::UPDATE_DISABLED`.
   CrxUpdateItem MakeUpdateDisabledItem(
       const std::string& id,
-      bool allow_updates_on_metered_connection = false) {
+      bool allow_updates_on_metered_connection = false,
+      ComponentState previous_state = ComponentState::kCanUpdate) {
     return {
         .state = ComponentState::kUpdateError,
         .id = id,
@@ -867,6 +869,7 @@ class ComponentUpdaterMeteredTest : public ComponentUpdaterTest {
         .error_category = update_client::ErrorCategory::kService,
         .error_code =
             std::to_underlying(update_client::ServiceError::UPDATE_DISABLED),
+        .previous_state = previous_state,
     };
   }
 
@@ -2341,6 +2344,203 @@ TEST_F(ComponentUpdaterMeteredTest,
                         OnDemandUpdater::Priority::BACKGROUND);
 
   task_environment().FastForwardBy(base::Seconds(5));
+}
+
+TEST_F(ComponentUpdaterMeteredTest, MeteredDeferralReasonHistograms) {
+  base::HistogramTester histograms;
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent1, /*allow_updates_on_metered_connection=*/false)));
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent2, /*allow_updates_on_metered_connection=*/false)));
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent3, /*allow_updates_on_metered_connection=*/false)));
+
+  EXPECT_CALL(update_client(), GetCrxUpdateState(kComponent1, _))
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(update_client(), GetCrxUpdateState(kComponent2, _))
+      .WillRepeatedly(Return(false));
+  SetUpdateState(kComponent3, ComponentState::kDownloading);
+
+  base::RunLoop cancel_loop;
+  EXPECT_CALL(update_client(),
+              Cancel(kComponent3, CancelMode::kKeepPartialDownload))
+      .WillOnce([&cancel_loop](const std::string&, CancelMode) {
+        cancel_loop.Quit();
+        return true;
+      });
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponent1), _, _,
+                                      /*is_foreground=*/true, _))
+      .WillOnce(Return());
+
+  configurator()->SetIsNetworkConnectionMetered(true);
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent1));
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(
+      kComponent2, /*allow_updates_on_metered_connection=*/false,
+      ComponentState::kUpdating));
+
+  // Upgrading a deferred component to foreground priority does not double-count
+  // `DeferralReason`.
+  OnDemandTester fg_tester;
+  fg_tester.OnDemand(&component_updater(), kComponent1,
+                     OnDemandUpdater::Priority::FOREGROUND);
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent1));
+
+  SetConnectionCost(ConnectionCost::CONNECTION_COST_METERED);
+  cancel_loop.Run();
+
+  histograms.ExpectBucketCount("ComponentUpdater.MeteredUpdate.DeferralReason",
+                               MeteredUpdateDeferralReason::kRefusedAtStart, 1);
+  histograms.ExpectBucketCount(
+      "ComponentUpdater.MeteredUpdate.DeferralReason",
+      MeteredUpdateDeferralReason::kCancelledMidDownload, 1);
+  histograms.ExpectBucketCount(
+      "ComponentUpdater.MeteredUpdate.DeferralReason",
+      MeteredUpdateDeferralReason::kRefusedAtDownloadGate, 1);
+  histograms.ExpectTotalCount("ComponentUpdater.MeteredUpdate.DeferralReason",
+                              3);
+}
+
+// Verifies `ComponentUpdater.MeteredUpdate.Resolution` across all terminal
+// outcomes, plus re-deferral, stale-callback suppression, and repeated
+// `Stop()` calls.
+TEST_F(ComponentUpdaterMeteredTest, MeteredResolutionHistograms) {
+  base::HistogramTester histograms;
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent1, /*allow_updates_on_metered_connection=*/false)));
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent2, /*allow_updates_on_metered_connection=*/false)));
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent3, /*allow_updates_on_metered_connection=*/false)));
+
+  EXPECT_CALL(update_client(), IsUpdating(kComponent1))
+      .WillRepeatedly(Return(false));
+
+  // Defer three components, then unregister `kComponent1` while deferred.
+  configurator()->SetIsNetworkConnectionMetered(true);
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent1));
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent2));
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent3));
+  EXPECT_TRUE(component_updater().UnregisterComponent(kComponent1));
+
+  // Re-register `kComponent1` for task-level failure coverage later.
+  ASSERT_TRUE(component_updater().RegisterComponent(MakeRegistration(
+      kComponent1, /*allow_updates_on_metered_connection=*/false)));
+
+  // Resume `kComponent2` and `kComponent3`; re-defer `kComponent2` mid-download
+  // (must not emit `kResumedAndFailed`) and succeed `kComponent3`.
+  update_client::Callback bg_callback1;
+  UpdateClient::CrxStateChangeCallback bg_state_callback1;
+  base::RunLoop resume_loop1;
+  EXPECT_CALL(update_client(),
+              Update(UnorderedElementsAre(kComponent2, kComponent3), _, _,
+                     /*is_foreground=*/false, _))
+      .WillOnce([&bg_callback1, &bg_state_callback1, &resume_loop1](
+                    const std::vector<std::string>&,
+                    UpdateClient::CrxDataCallback,
+                    UpdateClient::CrxStateChangeCallback state_change_callback,
+                    bool, update_client::Callback callback) {
+        bg_state_callback1 = std::move(state_change_callback);
+        bg_callback1 = std::move(callback);
+        resume_loop1.Quit();
+      });
+  SetConnectionCost(ConnectionCost::CONNECTION_COST_UNMETERED);
+  resume_loop1.Run();
+
+  SetUpdateState(kComponent2, ComponentState::kDownloading);
+  EXPECT_CALL(update_client(), GetCrxUpdateState(kComponent3, _))
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(update_client(), GetCrxUpdateState(kComponent1, _))
+      .WillRepeatedly(Return(false));
+  base::RunLoop cancel_loop;
+  EXPECT_CALL(update_client(),
+              Cancel(kComponent2, CancelMode::kKeepPartialDownload))
+      .WillOnce([&cancel_loop](const std::string&, CancelMode) {
+        cancel_loop.Quit();
+        return true;
+      });
+  SetConnectionCost(ConnectionCost::CONNECTION_COST_METERED);
+  cancel_loop.Run();
+
+  crx_update_service().OnEvent(
+      {.state = ComponentState::kUpdated, .id = kComponent3});
+  // `kComponent2`'s stale task callback is suppressed because `kComponent2` was
+  // re-deferred; `kComponent3` already succeeded.
+  if (bg_state_callback1) {
+    bg_state_callback1.Run(
+        {.state = ComponentState::kUpdateError,
+         .id = kComponent2,
+         .error_category = update_client::ErrorCategory::kService,
+         .error_code =
+             std::to_underlying(update_client::ServiceError::CANCELLED)});
+  }
+  std::move(bg_callback1).Run(update_client::Error::INVALID_ARGUMENT);
+
+  // Resume `kComponent2`; deliver a stale `CANCELLED` event from an earlier
+  // task (must not emit `kResumedAndFailed`), then fail via the active task's
+  // state-change callback before completing with `Error::NONE`.
+  base::RunLoop resume_loop2;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponent2), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&bg_state_callback1, &resume_loop2](
+                    const std::vector<std::string>&,
+                    UpdateClient::CrxDataCallback,
+                    UpdateClient::CrxStateChangeCallback state_change_callback,
+                    bool, update_client::Callback callback) {
+        const CrxUpdateItem stale_cancelled = {
+            .state = ComponentState::kUpdateError,
+            .id = kComponent2,
+            .error_category = update_client::ErrorCategory::kService,
+            .error_code =
+                std::to_underlying(update_client::ServiceError::CANCELLED),
+        };
+        // Neither a superseded task's callback nor the global observer's
+        // generic `kUpdateError` should misattribute to the active attempt.
+        if (bg_state_callback1) {
+          bg_state_callback1.Run(stale_cancelled);
+        }
+        state_change_callback.Run(
+            {.state = ComponentState::kUpdateError, .id = kComponent2});
+        std::move(callback).Run(update_client::Error::NONE);
+        resume_loop2.Quit();
+      });
+  SetConnectionCost(ConnectionCost::CONNECTION_COST_UNMETERED);
+  resume_loop2.Run();
+
+  // Defer and resume `kComponent1`, failing via the task completion callback,
+  // and leave `kComponent2` deferred across shutdown (`Stop()` twice).
+  configurator()->SetIsNetworkConnectionMetered(true);
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent1));
+  base::RunLoop resume_loop3;
+  EXPECT_CALL(update_client(), Update(ElementsAre(kComponent1), _, _,
+                                      /*is_foreground=*/false, _))
+      .WillOnce([&resume_loop3](const std::vector<std::string>&,
+                                UpdateClient::CrxDataCallback,
+                                UpdateClient::CrxStateChangeCallback, bool,
+                                update_client::Callback callback) {
+        std::move(callback).Run(update_client::Error::INVALID_ARGUMENT);
+        resume_loop3.Quit();
+      });
+  SetConnectionCost(ConnectionCost::CONNECTION_COST_UNMETERED);
+  resume_loop3.Run();
+
+  configurator()->SetIsNetworkConnectionMetered(true);
+  crx_update_service().OnEvent(MakeUpdateDisabledItem(kComponent2));
+  EXPECT_CALL(update_client(), Stop()).Times(2).RetiresOnSaturation();
+  EXPECT_CALL(scheduler(), Stop()).Times(2).RetiresOnSaturation();
+  component_updater().Stop();
+  component_updater().Stop();
+
+  histograms.ExpectBucketCount("ComponentUpdater.MeteredUpdate.Resolution",
+                               MeteredUpdateResolution::kResumedAndSucceeded,
+                               1);
+  histograms.ExpectBucketCount("ComponentUpdater.MeteredUpdate.Resolution",
+                               MeteredUpdateResolution::kResumedAndFailed, 2);
+  histograms.ExpectBucketCount("ComponentUpdater.MeteredUpdate.Resolution",
+                               MeteredUpdateResolution::kCancelledByUnregister,
+                               1);
+  histograms.ExpectBucketCount("ComponentUpdater.MeteredUpdate.Resolution",
+                               MeteredUpdateResolution::kStoppedAtShutdown, 1);
+  histograms.ExpectTotalCount("ComponentUpdater.MeteredUpdate.Resolution", 5);
 }
 
 namespace {

@@ -405,6 +405,9 @@ class Component {
   // processing.
   ComponentState state_hint_ = ComponentState::kNew;
 
+  // Top-level state before the latest transition.
+  ComponentState previous_state_ = ComponentState::kNew;
+
   // True if this component has reached a final state because all its states
   // have been handled.
   bool is_handled_ = false;
