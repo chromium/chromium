@@ -199,9 +199,6 @@ BASE_FEATURE(kPreventNonHttpSuggestionsInHttpManualFallbackFlows,
 BASE_FEATURE(kPreventPasswordManagerOnFederatedLogin,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Remove in or after M155.
-BASE_FEATURE(kRecordPasswordReadiness, base::FEATURE_ENABLED_BY_DEFAULT);
-
 #if !BUILDFLAG(IS_IOS)
 BASE_FEATURE(kRequireAcceptedGenerationForPresave,
              base::FEATURE_ENABLED_BY_DEFAULT);

@@ -23,7 +23,6 @@
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/webauthn/enclave_manager.h"
 #include "chrome/browser/webauthn/enclave_manager_interface.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -428,10 +427,6 @@ void PasskeyUnlockManager::RecordGpmPinStatusHistogram(
 }
 
 void PasskeyUnlockManager::MaybeRecordDelayedPasswordReadinessHistogram() {
-  if (!base::FeatureList::IsEnabled(
-          password_manager::features::kRecordPasswordReadiness)) {
-    return;
-  }
   if (password_readiness_recorded_on_startup_ || !sync_service() ||
       !sync_service()->IsEngineInitialized()) {
     return;

@@ -23,7 +23,6 @@
 #include "chrome/browser/webauthn/enclave_manager_interface.h"
 #include "chrome/browser/webauthn/mock_enclave_manager.h"
 #include "chrome/browser/webauthn/passkey_unlock_manager_factory.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/test/test_sync_service.h"
@@ -540,9 +539,6 @@ TEST_F(PasskeyUnlockManagerTest, NotifyOnPasskeysChangedWhenPasskeyAdded) {
 
 TEST_F(PasskeyUnlockManagerTest,
        LogsPasswordReadinessHistogram_PasswordsAreReady) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      password_manager::features::kRecordPasswordReadiness};
-
   base::HistogramTester histogram_tester;
   ConfigureProfileAndSyncService(
       kEnclaveNotReady, kPasskeyModelReady, GpmPinStatus::kGpmPinUnset,
@@ -559,9 +555,6 @@ TEST_F(PasskeyUnlockManagerTest,
 
 TEST_F(PasskeyUnlockManagerTest,
        LogsPasswordReadinessHistogram_PasswordsAreNotReady) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      password_manager::features::kRecordPasswordReadiness};
-
   base::HistogramTester histogram_tester;
   ConfigureProfileAndSyncService(
       kEnclaveNotReady, kPasskeyModelReady, GpmPinStatus::kGpmPinUnset,
@@ -578,9 +571,6 @@ TEST_F(PasskeyUnlockManagerTest,
 
 TEST_F(PasskeyUnlockManagerTest,
        DoesNotLogPasswordReadinessHistogramWhenNotTrustedVault) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      password_manager::features::kRecordPasswordReadiness};
-
   base::HistogramTester histogram_tester;
   ConfigureProfileAndSyncService(kEnclaveNotReady, kPasskeyModelReady,
                                  GpmPinStatus::kGpmPinUnset,
@@ -594,9 +584,6 @@ TEST_F(PasskeyUnlockManagerTest,
 
 TEST_F(PasskeyUnlockManagerTest,
        DoesNotLogPasswordReadinessHistogramUntilPasswordsAreActive) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      password_manager::features::kRecordPasswordReadiness};
-
   base::HistogramTester histogram_tester;
   ConfigureProfileAndSyncService(
       kEnclaveNotReady, kPasskeyModelReady, GpmPinStatus::kGpmPinUnset,
