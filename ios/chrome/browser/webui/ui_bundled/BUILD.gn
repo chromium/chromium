@@ -196,7 +196,7 @@ source_set("webui_internal") {
 
   public_deps = [
     "//base",
-    "//components/signin/core/browser",
+    "//components/signin/public/browser",
     "//ios/web/public/webui",
   ]
 }

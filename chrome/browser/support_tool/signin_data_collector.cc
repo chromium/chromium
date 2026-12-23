@@ -17,7 +17,7 @@
 #include "chrome/browser/signin/about_signin_internals_factory.h"
 #include "chrome/browser/support_tool/data_collector_utils.h"
 #include "components/feedback/redaction_tool/pii_types.h"
-#include "components/signin/core/browser/about_signin_internals.h"
+#include "components/signin/public/browser/about_signin_internals.h"
 
 namespace {
 

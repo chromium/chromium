@@ -7,7 +7,7 @@
 
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
-#include "components/signin/core/browser/signin_error_controller.h"
+#include "components/signin/public/browser/signin_error_controller.h"
 
 // Singleton that owns all SigninErrorControllers and associates them with
 // Profiles.

@@ -6,7 +6,7 @@
 
 #include <utility>
 
-#include "components/signin/core/browser/signin_error_controller.h"
+#include "components/signin/public/browser/signin_error_controller.h"
 #include "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #include "ios/chrome/browser/signin/model/identity_manager_factory.h"
 

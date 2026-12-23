@@ -375,6 +375,7 @@ source_set("impl") {
     "//components/search_engines/search_engine_choice:switches",
     "//components/signin/core/browser",
     "//components/signin/public/base",
+    "//components/signin/public/browser",
     "//components/site_engagement/content",
     "//components/skills:features",
     "//components/strings:components_strings",

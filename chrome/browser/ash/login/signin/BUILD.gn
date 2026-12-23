@@ -57,6 +57,7 @@ static_library("signin") {
     "//components/prefs",
     "//components/session_manager/core",
     "//components/signin/core/browser",
+    "//components/signin/public/browser",
     "//components/signin/public/identity_manager",
     "//components/sync/service",
     "//content/public/browser",

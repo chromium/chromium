@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_ABOUT_SIGNIN_INTERNALS_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_ABOUT_SIGNIN_INTERNALS_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ABOUT_SIGNIN_INTERNALS_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ABOUT_SIGNIN_INTERNALS_H_
 
 #include <deque>
 #include <map>
@@ -19,9 +19,9 @@
 #include "components/content_settings/core/browser/content_settings_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/core/browser/account_reconcilor.h"
-#include "components/signin/core/browser/signin_error_controller.h"
-#include "components/signin/core/browser/signin_internals_util.h"
 #include "components/signin/public/base/signin_client.h"
+#include "components/signin/public/browser/signin_error_controller.h"
+#include "components/signin/public/browser/signin_internals_util.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
 namespace signin {
@@ -325,4 +325,4 @@ class AboutSigninInternals
       account_reconcilor_observation_{this};
 };
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ABOUT_SIGNIN_INTERNALS_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ABOUT_SIGNIN_INTERNALS_H_

@@ -11,7 +11,7 @@
 #import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/keyed_service/core/keyed_service.h"
-#import "components/signin/core/browser/signin_error_controller.h"
+#import "components/signin/public/browser/signin_error_controller.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 
 // This class listens to various signin events and updates the signin-related

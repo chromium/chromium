@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/about_signin_internals.h"
+#include "components/signin/public/browser/about_signin_internals.h"
 
 #include <memory>
 #include <optional>
@@ -13,10 +13,10 @@
 #include "base/test/values_test_util.h"
 #include "build/build_config.h"
 #include "components/signin/core/browser/account_reconcilor.h"
-#include "components/signin/core/browser/signin_error_controller.h"
 #include "components/signin/internal/identity_manager/account_capabilities_constants.h"
 #include "components/signin/public/base/account_consistency_method.h"
 #include "components/signin/public/base/test_signin_client.h"
+#include "components/signin/public/browser/signin_error_controller.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -173,8 +173,8 @@ TEST_F(AboutSigninInternalsTest, AddAccountCapabilitiesOverridesInfo) {
 
 TEST_F(AboutSigninInternalsTest,
        GetSigninStatus_NullSigninErrorControllerAndAccountReconcilor) {
-  identity_test_env_.MakePrimaryAccountAvailable(
-      kTestEmail, signin::ConsentLevel::kSignin);
+  identity_test_env_.MakePrimaryAccountAvailable(kTestEmail,
+                                                 signin::ConsentLevel::kSignin);
 
   AboutSigninInternals internals(identity_test_env_.identity_manager(),
                                  /*signin_error_controller=*/nullptr,

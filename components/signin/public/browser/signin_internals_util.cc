@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/signin_internals_util.h"
+#include "components/signin/public/browser/signin_internals_util.h"
 
 #include <sstream>
 

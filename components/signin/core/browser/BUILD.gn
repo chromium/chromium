@@ -47,8 +47,6 @@ static_library("signin_header_helper") {
 # This target contains code that is used by clients of //components/signin.
 static_library("browser") {
   sources = [
-    "about_signin_internals.cc",
-    "about_signin_internals.h",
     "account_list_utils.cc",
     "account_list_utils.h",
     "account_metrics_id_allocator.cc",
@@ -77,10 +75,6 @@ static_library("browser") {
     "google_web_account_alignment_recorder.h",
     "mirror_account_reconcilor_delegate.cc",
     "mirror_account_reconcilor_delegate.h",
-    "signin_error_controller.cc",
-    "signin_error_controller.h",
-    "signin_internals_util.cc",
-    "signin_internals_util.h",
   ]
 
   public_deps = [
@@ -100,15 +94,12 @@ static_library("browser") {
     "//url",
   ]
   deps = [
-    "//base:i18n",
     "//components/google/core/common",
     "//components/metrics",
-    "//components/signin/internal/identity_manager:capabilities",
     "//components/signin/public/identity_manager",
     "//components/supervised_user/core/common:buildflags",
     "//components/supervised_user/core/common:features",
     "//components/sync/service",
-    "//components/version_info",
     "//components/webdata/common",
     "//crypto",
     "//services/network/public/cpp",
@@ -130,7 +121,6 @@ static_library("browser") {
 source_set("unit_tests") {
   testonly = true
   sources = [
-    "about_signin_internals_unittest.cc",
     "account_list_utils_unittest.cc",
     "account_metrics_id_allocator_unittest.cc",
     "account_preview_data_fetcher_unittest.cc",
@@ -141,7 +131,6 @@ source_set("unit_tests") {
     "account_preview_metrics_recorder_unittest.cc",
     "account_reconcilor_delegate_unittest.cc",
     "account_reconcilor_unittest.cc",
-    "signin_error_controller_unittest.cc",
     "signin_header_helper_unittest.cc",
   ]
 
@@ -155,7 +144,6 @@ source_set("unit_tests") {
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/privacy_sandbox:privacy_sandbox_prefs",
-    "//components/signin/internal/identity_manager:capabilities",
     "//components/signin/public/base:signin_buildflags",
     "//components/signin/public/base:test_support",
     "//components/signin/public/identity_manager",

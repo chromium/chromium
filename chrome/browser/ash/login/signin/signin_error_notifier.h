@@ -17,7 +17,7 @@
 #include "components/account_id/account_id.h"
 #include "components/account_manager_core/account.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/signin/core/browser/signin_error_controller.h"
+#include "components/signin/public/browser/signin_error_controller.h"
 
 namespace account_manager {
 class AccountManager;

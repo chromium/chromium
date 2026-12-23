@@ -969,6 +969,7 @@ source_set("signin_internals_ui") {
     "//base",
     "//chrome/common",
     "//components/signin/public/base:signin_buildflags",
+    "//components/signin/public/browser",
     "//content/public/browser",
   ]
 
