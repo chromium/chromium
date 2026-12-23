@@ -150,15 +150,15 @@ ActuationYieldCoordinator::StartedAct::StartedAct(StartedAct&& other) noexcept
 ActuationYieldCoordinator::StartedAct::~StartedAct() = default;
 
 ActuationYieldCoordinator::ActuationYieldCoordinator(
-    YieldEventCallback on_yield_began,
-    YieldEventCallback on_yield_resolved,
-    YieldEventCallback on_yield_cancelled)
-    : on_yield_began_(std::move(on_yield_began)),
-      on_yield_resolved_(std::move(on_yield_resolved)),
-      on_yield_cancelled_(std::move(on_yield_cancelled)) {
-  CHECK(on_yield_began_);
-  CHECK(on_yield_resolved_);
-  CHECK(on_yield_cancelled_);
+    YieldEventCallback on_user_yield_began,
+    YieldEventCallback on_user_yield_resolved,
+    YieldEventCallback on_user_yield_cancelled)
+    : on_user_yield_began_(std::move(on_user_yield_began)),
+      on_user_yield_resolved_(std::move(on_user_yield_resolved)),
+      on_user_yield_cancelled_(std::move(on_user_yield_cancelled)) {
+  CHECK(on_user_yield_began_);
+  CHECK(on_user_yield_resolved_);
+  CHECK(on_user_yield_cancelled_);
 }
 ActuationYieldCoordinator::~ActuationYieldCoordinator() = default;
 
@@ -293,7 +293,7 @@ bool ActuationYieldCoordinator::BeginYieldInternal(
   if (is_user_yield) {
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
-    on_yield_began_.Run(task_id);
+    on_user_yield_began_.Run(task_id);
     if (!weak_self) {
       return true;
     }
@@ -323,7 +323,7 @@ void ActuationYieldCoordinator::ResolveYield(
   if (base::Time::Now() >= pending->expire_time) {
     in_flight->observation_config.reset();
     if (pending->is_user_yield) {
-      on_yield_cancelled_.Run(task_id);
+      on_user_yield_cancelled_.Run(task_id);
       if (!weak_self) {
         return;
       }
@@ -356,7 +356,7 @@ void ActuationYieldCoordinator::ResolveYield(
   }
   if (resume) {
     if (pending->is_user_yield) {
-      on_yield_resolved_.Run(task_id);
+      on_user_yield_resolved_.Run(task_id);
       if (!weak_self) {
         return;
       }
@@ -389,7 +389,7 @@ void ActuationYieldCoordinator::InvalidatePendingYield(TaskId task_id) {
   if (pending->is_user_yield) {
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
-    on_yield_cancelled_.Run(task_id);
+    on_user_yield_cancelled_.Run(task_id);
     if (!weak_self) {
       return;
     }
@@ -435,7 +435,7 @@ void ActuationYieldCoordinator::CompleteAct(
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
     if (pending->is_user_yield) {
-      on_yield_cancelled_.Run(task_id);
+      on_user_yield_cancelled_.Run(task_id);
       if (!weak_self) {
         return;
       }
@@ -471,7 +471,7 @@ void ActuationYieldCoordinator::OnPendingYieldExpired(
   if (pending->is_user_yield) {
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
-    on_yield_cancelled_.Run(task_id);
+    on_user_yield_cancelled_.Run(task_id);
     if (!weak_self) {
       return;
     }
@@ -494,7 +494,7 @@ void ActuationYieldCoordinator::OnStartedActDropped(TaskId task_id,
     base::WeakPtr<ActuationYieldCoordinator> weak_self =
         weak_ptr_factory_.GetWeakPtr();
     if (pending->is_user_yield) {
-      on_yield_cancelled_.Run(task_id);
+      on_user_yield_cancelled_.Run(task_id);
       if (!weak_self) {
         return;
       }

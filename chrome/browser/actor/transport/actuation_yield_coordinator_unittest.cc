@@ -1319,7 +1319,7 @@ TEST_F(ActuationYieldCoordinatorTest,
       std::make_unique<FakePendingYieldHandler>()));
   EXPECT_TRUE(began_tasks.empty());
 
-  // Accepted BeginYield fires on_yield_began once.
+  // Accepted BeginYield fires on_user_yield_began once.
   int attempt = 0;
   ASSERT_TRUE(coordinator.BeginYield(
       kTaskId, started->generation(), proto::UserYield(),
@@ -1334,7 +1334,7 @@ TEST_F(ActuationYieldCoordinatorTest,
   const std::string yield_id = act_future.Get().user_yield().yield_id();
 
   // Unknown yield_id and handler-rejected answers do not fire
-  // on_yield_resolved.
+  // on_user_yield_resolved.
   {
     proto::ResolveYieldRequest wrong_id;
     wrong_id.set_yield_id("other-yield");
@@ -1354,7 +1354,7 @@ TEST_F(ActuationYieldCoordinatorTest,
   EXPECT_TRUE(resolved_tasks.empty());
   EXPECT_TRUE(cancelled_tasks.empty());
 
-  // Accepted ResolveYield fires on_yield_resolved once.
+  // Accepted ResolveYield fires on_user_yield_resolved once.
   proto::ResolveYieldRequest accepted;
   accepted.set_yield_id(yield_id);
   base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
@@ -1371,8 +1371,8 @@ TEST_F(ActuationYieldCoordinatorTest,
        YieldCancelledCallbackFiresOnExpiryAndInvalidationAndGuardsDestruction) {
   constexpr TaskId kTaskId(7);
 
-  // Lazy expiry in ResolveYield fires on_yield_cancelled, not
-  // on_yield_resolved.
+  // Lazy expiry in ResolveYield fires on_user_yield_cancelled, not
+  // on_user_yield_resolved.
   {
     int resolved = 0;
     int cancelled = 0;
@@ -1401,7 +1401,7 @@ TEST_F(ActuationYieldCoordinatorTest,
     coordinator.CompleteAct(std::move(*started), MakeOkResponseBuilder());
   }
 
-  // Timer expiry and InvalidatePendingYield each fire on_yield_cancelled.
+  // Timer expiry and InvalidatePendingYield each fire on_user_yield_cancelled.
   {
     int cancelled = 0;
     ActuationYieldCoordinator coordinator(
@@ -1432,7 +1432,7 @@ TEST_F(ActuationYieldCoordinatorTest,
     coordinator.CompleteAct(std::move(*started2), MakeOkResponseBuilder());
   }
 
-  // Coordinator destroyed inside on_yield_began does not invoke responder.
+  // Coordinator destroyed inside on_user_yield_began does not invoke responder.
   {
     std::unique_ptr<ActuationYieldCoordinator> local;
     local = std::make_unique<ActuationYieldCoordinator>(
@@ -1451,7 +1451,8 @@ TEST_F(ActuationYieldCoordinatorTest,
     EXPECT_FALSE(act_responded);
   }
 
-  // Coordinator destroyed inside on_yield_resolved does not run continuation.
+  // Coordinator destroyed inside on_user_yield_resolved does not run
+  // continuation.
   {
     std::unique_ptr<ActuationYieldCoordinator> local;
     local = std::make_unique<ActuationYieldCoordinator>(
@@ -1574,8 +1575,9 @@ TEST_F(ActuationYieldCoordinatorTest,
        CompleteActAndDropActFireYieldCancelledBeforeHandlerDestruction) {
   constexpr TaskId kTaskId(7);
 
-  // Case 1: CompleteAct fires on_yield_cancelled before ~PendingYieldHandler,
-  // even when ~PendingYieldHandler synchronously starts a new yield.
+  // Case 1: CompleteAct fires on_user_yield_cancelled before
+  // ~PendingYieldHandler, even when ~PendingYieldHandler synchronously starts
+  // a new yield.
   {
     std::vector<std::string> events;
     ActuationYieldCoordinator coordinator(
@@ -1634,8 +1636,8 @@ TEST_F(ActuationYieldCoordinatorTest,
     EXPECT_EQ(cancelled, 1);
   }
 
-  // Case 3: Dropping StartedAct while yielded fires on_yield_cancelled before
-  // ~PendingYieldHandler and guards coordinator destruction.
+  // Case 3: Dropping StartedAct while yielded fires on_user_yield_cancelled
+  // before ~PendingYieldHandler and guards coordinator destruction.
   {
     std::vector<std::string> events;
     std::unique_ptr<ActuationYieldCoordinator> local;
@@ -1662,8 +1664,8 @@ TEST_F(ActuationYieldCoordinatorTest,
                 testing::ElementsAre("began", "cancelled", "destroyed"));
   }
 
-  // Case 4: Coordinator destroyed inside on_yield_cancelled during timer expiry
-  // and lazy expiry does not invoke Cancel() or resolve callback.
+  // Case 4: Coordinator destroyed inside on_user_yield_cancelled during timer
+  // expiry and lazy expiry does not invoke Cancel() or resolve callback.
   {
     std::unique_ptr<ActuationYieldCoordinator> local;
     local = std::make_unique<ActuationYieldCoordinator>(
@@ -1801,7 +1803,7 @@ TEST_F(ActuationYieldCoordinatorTest,
       base::BindLambdaForTesting([&](TaskId) { ++cancelled_count; }));
 
   // Case 1: Invalid answer preserves yield for retry, and timer expiry cancels
-  // without firing `on_yield_cancelled`.
+  // without firing `on_user_yield_cancelled`.
   {
     base::test::TestFuture<proto::PerformActionsResponse> act_future;
     TryStartActResult started =
@@ -1846,7 +1848,7 @@ TEST_F(ActuationYieldCoordinatorTest,
   }
 
   // Case 2: Lazy expiry in `ResolveYield` cancels without firing
-  // `on_yield_cancelled`.
+  // `on_user_yield_cancelled`.
   {
     base::test::TestFuture<proto::PerformActionsResponse> act_future;
     TryStartActResult started =
