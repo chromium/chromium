@@ -280,6 +280,7 @@ std::optional<CapturedBackdropSnapshot> CaptureBackdropSnapshot(
 class PrivacyOverlayWinTest : public testing::Test {
  protected:
   void SetUp() override {
+    ClearRemoteTouchInjectionActivity();
     auto input_monitor = std::make_unique<FakeLocalInputMonitor>(base::BindOnce(
         &PrivacyOverlayWinTest::OnStartMonitoring, base::Unretained(this)));
     overlay_ = HostWindow::CreatePrivacyOverlay(std::move(input_monitor));
@@ -289,6 +290,7 @@ class PrivacyOverlayWinTest : public testing::Test {
   void TearDown() override {
     DestroyOverlay();
     SetMessageExtraInfo(0);
+    ClearRemoteTouchInjectionActivity();
   }
 
   void DestroyOverlay() {
@@ -700,6 +702,66 @@ TEST_F(PrivacyOverlayWinTest,
   EXPECT_FALSE(IsWindow(windows.button_hwnd));
   for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
     EXPECT_FALSE(IsWindow(backdrop_hwnd));
+  }
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       IgnoresRemoteTouchClickAndDisconnectsOnLocalTouchClick) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_FALSE(windows.backdrop_hwnds.empty());
+
+  // Reveal the Disconnect button so the test verifies that ignored remote
+  // clicks leave a visible button intact and a local touch click hides it.
+  key_pressed_callback_.Run(0x04);
+  ASSERT_TRUE(IsWindowVisible(windows.button_hwnd));
+
+  // A touch-promoted click (`MI_WP_SIGNATURE` with bit `0x80` set) while CRD
+  // remote touch injection is active must be ignored without disconnecting the
+  // session.
+  const uint32_t touch_extra_info =
+      kTouchOrPenSignature | kTouchMouseInputFlag | 0x01u;
+  RecordRemoteTouchInjectionActivity(/*has_active_touches=*/true);
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+  SetMessageExtraInfo(static_cast<LPARAM>(touch_extra_info));
+  SendMessage(windows.button_hwnd, WM_COMMAND,
+              MAKEWPARAM(IDC_DISCONNECT, BN_CLICKED), 0);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+  EXPECT_TRUE(IsWindow(windows.button_hwnd));
+  EXPECT_TRUE(IsWindowVisible(windows.button_hwnd));
+
+  // The same click within the tail window after the remote touch ends is still
+  // attributed to CRD.
+  RecordRemoteTouchInjectionActivity(/*has_active_touches=*/false);
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+  SetMessageExtraInfo(static_cast<LPARAM>(touch_extra_info));
+  SendMessage(windows.button_hwnd, WM_COMMAND,
+              MAKEWPARAM(IDC_DISCONNECT, BN_CLICKED), 0);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+  EXPECT_TRUE(IsWindow(windows.button_hwnd));
+  EXPECT_TRUE(IsWindowVisible(windows.button_hwnd));
+
+  // With no remote touch injection, a touch-promoted click comes from the local
+  // touchscreen and disconnects the session; the backdrops stay up until
+  // session teardown destroys the overlay.
+  ClearRemoteTouchInjectionActivity();
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(ErrorCode::OK,
+                        Eq(DisconnectWindowBase::kDisconnectClickedReason), _))
+      .Times(1);
+  SetMessageExtraInfo(static_cast<LPARAM>(touch_extra_info));
+  SendMessage(windows.button_hwnd, WM_COMMAND,
+              MAKEWPARAM(IDC_DISCONNECT, BN_CLICKED), 0);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  EXPECT_TRUE(IsWindow(windows.button_hwnd));
+  EXPECT_FALSE(IsWindowVisible(windows.button_hwnd));
+  for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
+    EXPECT_TRUE(IsWindow(backdrop_hwnd));
+    EXPECT_TRUE(IsWindowVisible(backdrop_hwnd));
   }
 }
 

@@ -160,6 +160,50 @@ TEST_F(InputExtraInfoWinTest,
 }
 
 TEST_F(InputExtraInfoWinTest,
+       CrdInjectedMouseMessageMatchesCrdSignatureAndRemoteTouchOnly) {
+  const uint32_t touch_extra_info =
+      kTouchOrPenSignature | kTouchMouseInputFlag | 0x01u;
+  const uint32_t pen_extra_info = kTouchOrPenSignature | 0x01u;
+
+  EXPECT_TRUE(IsTouchMouseInput(touch_extra_info));
+  EXPECT_FALSE(IsTouchMouseInput(pen_extra_info));
+  EXPECT_FALSE(IsTouchMouseInput(kCrdInputExtraInfo));
+  EXPECT_FALSE(IsTouchMouseInput(0u));
+  EXPECT_FALSE(IsTouchMouseInput(kTouchMouseInputFlag));
+  EXPECT_FALSE(IsTouchMouseInput(kCrdInputExtraInfo | kTouchMouseInputFlag));
+  EXPECT_FALSE(IsTouchMouseInput(0xFF510080u));
+
+  // CRD SendInput() events are always attributed to CRD.
+  EXPECT_TRUE(IsCrdInjectedMouseMessage(kCrdInputExtraInfo));
+
+  // Unsigned input (physical mouse or local assistive technology), pen/stylus
+  // input, and local touch with no active remote touch injection are local.
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(0u));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(pen_extra_info));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(touch_extra_info));
+
+  // Touch-promoted messages are attributed to CRD while remote touch is active
+  // and within the tail window after it ends. Pen/stylus-promoted messages
+  // remain local because TouchInjectorWin only injects PT_TOUCH.
+  RecordRemoteTouchInjectionActivity(/*has_active_touches=*/true);
+  EXPECT_TRUE(IsCrdInjectedMouseMessage(kCrdInputExtraInfo));
+  EXPECT_TRUE(IsCrdInjectedMouseMessage(touch_extra_info));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(pen_extra_info));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(0u));
+
+  RecordRemoteTouchInjectionActivity(/*has_active_touches=*/false);
+  EXPECT_TRUE(IsCrdInjectedMouseMessage(kCrdInputExtraInfo));
+  EXPECT_TRUE(IsCrdInjectedMouseMessage(touch_extra_info));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(pen_extra_info));
+
+  task_environment_.FastForwardBy(kRemoteTouchTailWindow +
+                                  base::Milliseconds(1));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(touch_extra_info));
+  EXPECT_FALSE(IsCrdInjectedMouseMessage(pen_extra_info));
+  EXPECT_TRUE(IsCrdInjectedMouseMessage(kCrdInputExtraInfo));
+}
+
+TEST_F(InputExtraInfoWinTest,
        ConcurrentRemoteTouchActivityRecordingAndCheckingIsThreadSafe) {
   base::WaitableEvent start_event(
       base::WaitableEvent::ResetPolicy::MANUAL,
