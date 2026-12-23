@@ -9,6 +9,7 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,6 +34,7 @@
 #include "base/win/scoped_handle.h"
 #include "chrome/installer/util/work_item.h"
 #include "remoting/host/installer/win/setup/file_util.h"
+#include "remoting/host/installer/win/setup/firewall_work_items.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/installer/win/setup/legacy_msi_util.h"
 #include "remoting/host/installer/win/setup/service_util.h"
@@ -284,6 +286,27 @@ bool LegacySawbuckProviderKeyExists() {
                   KEY_QUERY_VALUE | KEY_WOW64_32KEY) == ERROR_SUCCESS;
 }
 
+class FakeFirewallManager : public FirewallManager {
+ public:
+  // FirewallManager:
+  AddFirewallRuleResult AddAllowRule(const std::wstring& rule_name,
+                                     const base::FilePath& app_path) override {
+    const bool existed = rules_.contains({rule_name, app_path.value()});
+    rules_.emplace(rule_name, app_path.value());
+    return existed ? AddFirewallRuleResult::kReplacedExisting
+                   : AddFirewallRuleResult::kAddedNew;
+  }
+
+  bool RemoveRules(const std::wstring& rule_name,
+                   const base::FilePath& app_path) override {
+    rules_.erase({rule_name, app_path.value()});
+    return true;
+  }
+
+ private:
+  std::set<std::pair<std::wstring, std::wstring>> rules_;
+};
+
 }  // namespace
 
 class SetupRunnerTest : public testing::Test {
@@ -325,6 +348,7 @@ class SetupRunnerTest : public testing::Test {
     }
 
     SetServiceManagerForTesting(&fake_service_manager_);
+    SetFirewallManagerForTesting(&fake_firewall_manager_);
     auto move_cb = base::BindRepeating(
         [](const wchar_t* existing, const wchar_t* new_name, DWORD flags) {
           if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
@@ -338,6 +362,7 @@ class SetupRunnerTest : public testing::Test {
 
   void TearDown() override {
     SetServiceManagerForTesting(nullptr);
+    SetFirewallManagerForTesting(nullptr);
     SetMoveFileExCallbackForTesting(MoveFileExCallback());
     SetConfigDirMoveFileExCallbackForTesting({});
   }
@@ -352,6 +377,7 @@ class SetupRunnerTest : public testing::Test {
   base::ScopedTempDir temp_dir_;
   std::optional<base::ScopedPathOverride> program_data_override_;
   FakeServiceManager fake_service_manager_;
+  FakeFirewallManager fake_firewall_manager_;
   FakeRegistryMigrationState registry_migration_state_;
   FakeLegacyMsiDelegate fake_legacy_msi_delegate_{&fake_service_manager_,
                                                   &registry_migration_state_};

@@ -361,6 +361,31 @@ def _populate_complete_native_install(
     rf'{root}\paired-clients\secrets', view=64, sddl=SECRETS_REG_SDDL
   )
 
+  fw_subkey = (
+    r'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters'
+    r'\FirewallPolicy\FirewallRules'
+  )
+  probe.set_reg_value(
+    fw_subkey,
+    '{NATIVE-FW-NETWORK}',
+    (
+      rf'v2.30|Action=Allow|Active=TRUE|Dir=In|'
+      rf'App={install_dir}\remoting_network.exe|'
+      r'Name=Chrome Remote Desktop Host|'
+    ),
+    view=64,
+  )
+  probe.set_reg_value(
+    fw_subkey,
+    '{NATIVE-FW-PEER}',
+    (
+      rf'v2.30|Action=Allow|Active=TRUE|Dir=In|'
+      rf'App={install_dir}\remoting_peer_connection.exe|'
+      r'Name=Chrome Remote Desktop Host|'
+    ),
+    view=64,
+  )
+
 
 class AuditValidatorsTest(unittest.TestCase):
   def test_extract_executable_path_handles_quoted_and_unquoted_commands(
@@ -620,6 +645,12 @@ class AuditHostInstallTest(unittest.TestCase):
     # AccessPermission, LaunchPermission, CLSID, LocalServer32, 2 ProxyStub
     # CLSIDs, 2 InprocServer32s, 4 Interfaces, TypeLib 1.0, win32, win64).
     self.assertEqual(report.acl_ok_count, 44)
+    fw_entries = [
+      e for e in report.entries if e.present and e.category == 'Firewall'
+    ]
+    self.assertEqual(len(fw_entries), 1)
+    self.assertEqual(fw_entries[0].source, 'both')
+    self.assertIn('2 rule(s):', fw_entries[0].detail)
     with mock.patch('sys.stdout', new_callable=io.StringIO):
       self.assertEqual(audit_host_install.main([], probe=probe), 0)
 
@@ -654,7 +685,12 @@ class AuditHostInstallTest(unittest.TestCase):
     report = audit_host_install.audit_host_install(probe)
     msi_present = [e for e in report.entries if e.present and e.source == 'msi']
     categories = {e.category for e in msi_present}
-    self.assertEqual(categories, {'Filesystem', 'MSI', 'Firewall', 'Registry'})
+    self.assertEqual(categories, {'Filesystem', 'MSI', 'Registry'})
+    fw_entries = [
+      e for e in report.entries if e.present and e.category == 'Firewall'
+    ]
+    self.assertEqual(len(fw_entries), 1)
+    self.assertEqual(fw_entries[0].source, 'both')
     self.assertEqual(report.issue_count, 0)
 
   def test_programdata_acl_and_reparse_violations_detected(self) -> None:

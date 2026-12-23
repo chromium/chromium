@@ -1575,7 +1575,7 @@ def audit_host_install(
   ]
   fw_detail = f'{len(fw_hits)} rule(s): {", ".join(fw_hits)}' if fw_hits else ''
   _add_item(
-    report, 'Firewall', rf'HKLM\{fw_subkey}', 'msi', bool(fw_hits), fw_detail
+    report, 'Firewall', rf'HKLM\{fw_subkey}', 'both', bool(fw_hits), fw_detail
   )
 
   sm_key = r'SYSTEM\CurrentControlSet\Control\Session Manager'

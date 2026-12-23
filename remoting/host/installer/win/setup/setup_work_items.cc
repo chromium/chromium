@@ -10,6 +10,7 @@
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/host/installer/win/setup/file_work_items.h"
+#include "remoting/host/installer/win/setup/firewall_work_items.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/installer/win/setup/registry_work_items.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
@@ -28,6 +29,7 @@ std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
   list->AddWorkItem(new StopServiceWorkItem());
   list->AddWorkItem(new DeployFilesWorkItem(source_dir, install_dir));
   list->AddWorkItem(new HostRegistryWorkItem(install_dir));
+  list->AddWorkItem(new AddFirewallRulesWorkItem(install_dir));
   base::FilePath host_binary = install_dir.Append(kHostBinaryName);
   list->AddWorkItem(
       new InstallOrUpdateServiceWorkItem(host_binary, host_config_path));
@@ -48,6 +50,7 @@ std::unique_ptr<WorkItemList> CreateUpdatePendingWorkItemList(
   list->AddWorkItem(new SecureConfigDirWorkItem(host_config_path.DirName()));
   list->AddWorkItem(new DeployFilesWorkItem(source_dir, install_dir));
   list->AddWorkItem(new HostRegistryWorkItem(install_dir));
+  list->AddWorkItem(new AddFirewallRulesWorkItem(install_dir));
   base::FilePath host_binary = install_dir.Append(kHostBinaryName);
   list->AddWorkItem(
       new InstallOrUpdateServiceWorkItem(host_binary, host_config_path));
@@ -66,6 +69,7 @@ std::unique_ptr<WorkItemList> CreateUninstallWorkItemList(
 
   list->AddWorkItem(new StopServiceWorkItem());
   list->AddWorkItem(new UninstallServiceWorkItem());
+  list->AddWorkItem(new RemoveFirewallRulesWorkItem(install_dir));
   list->AddWorkItem(new UnregisterRegistryWorkItem());
   list->AddWorkItem(new DeleteFilesWorkItem(install_dir));
 

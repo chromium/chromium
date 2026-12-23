@@ -64,6 +64,9 @@ inline constexpr wchar_t kUrlForwarderProgId[] = L"ChromotingUrlForwarder";
 // Executable, library, and configuration file names.
 inline constexpr wchar_t kHostBinaryName[] = L"remoting_host.exe";
 inline constexpr wchar_t kCoreBinaryName[] = L"remoting_core.dll";
+inline constexpr wchar_t kNetworkBinaryName[] = L"remoting_network.exe";
+inline constexpr wchar_t kPeerConnectionBinaryName[] =
+    L"remoting_peer_connection.exe";
 inline constexpr wchar_t kCurtainBinaryName[] = L"remoting_curtain.exe";
 inline constexpr wchar_t kRemoteSecurityKeyBinaryName[] =
     L"remote_security_key.exe";

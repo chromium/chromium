@@ -24,6 +24,7 @@ namespace remoting::installer {
 // - Stops host service if running.
 // - Deploys payload files with staged rename.
 // - Registers COM & Native Messaging registry entries.
+// - Adds Windows Firewall allow rules for network and peer connection binaries.
 // - Configures host Windows service.
 // - Starts host Windows service.
 // On failure, `work_item_list->Rollback()` rolls back all completed actions
@@ -42,6 +43,7 @@ std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
 // - Creates and hardens the parent directory of `host_config_path`.
 // - Deploys payload files with staged rename (moving locked files to .old).
 // - Registers COM & Native Messaging registry entries.
+// - Adds Windows Firewall allow rules for network and peer connection binaries.
 // - Updates the host Windows service configuration (applied on next service
 //   start).
 // - Signals the global CrdHostUpdatePending event if it exists, or starts the
@@ -57,6 +59,8 @@ std::unique_ptr<WorkItemList> CreateUpdatePendingWorkItemList(
 // When `work_item_list->Do()` executes:
 // - Stops host service.
 // - Uninstalls host service.
+// - Removes Windows Firewall allow rules for network and peer connection
+//   binaries.
 // - Unregisters registry entries.
 // - Deletes installed payload files and install dir.
 std::unique_ptr<WorkItemList> CreateUninstallWorkItemList(
