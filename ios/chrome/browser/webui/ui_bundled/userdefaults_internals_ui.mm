@@ -8,6 +8,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/memory/ref_counted_memory.h"
+#import "base/strings/escape.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -36,29 +37,34 @@ class UserDefaultsInternalsSource : public web::URLDataSourceIOS {
   }
 
   std::string GetMimeType(std::string_view path) const override {
-    return "text/plain";
+    return "text/html";
   }
 
   void StartDataRequest(
       std::string_view path,
       web::URLDataSourceIOS::GotDataCallback callback) override {
-    std::string response;
+    std::string response = "<!DOCTYPE HTML>\n<html>\n<head>\n"
+                           "<meta charset=\"utf-8\">\n"
+                           "<title>UserDefaults Internals</title>\n";
 
     if (is_incognito_) {
-      response.append("This page is not available in incognito mode.");
+      response.append("</head>\n<body>\n"
+                      "This page is not available in incognito mode."
+                      "\n</body>\n</html>");
       FinishDataRequest(std::move(response), std::move(callback));
       return;
     }
-    response.append("<!DOCTYPE HTML>\n<html>\n<head>\n");
     response.append(
         "<style>table, th, td {border: 1px solid black; "
-        "border-collapse: collapse;}th {text-align: left;}</style>");
+        "border-collapse: collapse;}th {text-align: left;}</style>\n"
+        "</head>\n<body>\n");
 
     response.append("<h1>List of user defaults:</h1>\n\n");
     response.append(TableWithDefaults([NSUserDefaults standardUserDefaults]));
 
     response.append("<h1>List of application group user defaults:</h1>\n\n");
     response.append(TableWithDefaults(app_group::GetGroupUserDefaults()));
+    response.append("</body>\n</html>");
 
     FinishDataRequest(std::move(response), std::move(callback));
   }
@@ -97,11 +103,14 @@ class UserDefaultsInternalsSource : public web::URLDataSourceIOS {
         valueString = [value description];
       }
       table.append("<tr>\n");
-      table.append("<th>" + base::SysNSStringToUTF8(key) + "</th>\n");
-      table.append("<td>" + base::SysNSStringToUTF8(valueString) + "</td>\n");
+      table.append("<th>" + base::EscapeForHTML(base::SysNSStringToUTF8(key)) +
+                   "</th>\n");
+      table.append("<td>" +
+                   base::EscapeForHTML(base::SysNSStringToUTF8(valueString)) +
+                   "</td>\n");
       table.append("</tr>\n");
     }
-    table.append("</table>\n<html>");
+    table.append("</table>\n");
     return table;
   }
 
