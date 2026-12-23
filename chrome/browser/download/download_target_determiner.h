@@ -274,10 +274,13 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   // - STATE_DETERMINE_MIME_TYPE.
   Result DoDetermineLocalPath();
 
-  // Callback invoked when the delegate has determined local path. |file_name|
-  // is supplied in case it cannot be determined from local_path (e.g. local
-  // path is a content Uri: content://media/12345). |file_name| could be empty
-  // if it is the last component of |local_path|.
+  // Callback invoked when the delegate has determined local path. On Android,
+  // when `local_path` is a content URI (e.g. content://media/12345),
+  // `file_name` is the provider-resolved display name, falling back to
+  // `virtual_path_.BaseName()` only when `virtual_path_` was not already a
+  // content URI, or empty when `virtual_path_` was already a content URI and
+  // provider lookup failed. When `local_path` is not a content URI,
+  // `file_name` is ignored.
   void DetermineLocalPathDone(const base::FilePath& local_path,
                               const base::FilePath& file_name);
 
@@ -386,9 +389,11 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   // headers and sniffed mime type.
   base::FilePath GenerateFileName() const;
 
-  // Returns the display name of the file. For regular file paths, this is
-  // `virtual_path_.BaseName()`. For Android content URIs, returns the
-  // selected or resolved display name, falling back to `GenerateFileName()`.
+  // Returns the display name of the file. When `virtual_path_` is an Android
+  // content URI, returns the user-selected or off-thread-resolved
+  // `display_name_`, falling back to `download_->GetDisplayName()` when it
+  // corresponds to the current content URI, and finally `GenerateFileName()`.
+  // For non-content `virtual_path_`, returns `virtual_path_.BaseName()`.
   base::FilePath GetFileDisplayName() const;
 
   // download::DownloadItem::Observer
@@ -422,7 +427,8 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   // Protect will give higher quality warnings.
   bool is_app_verification_enabled_;
 
-  // The display name selected by the user for Content URIs.
+  // The user-selected or off-thread-resolved display name for Android content
+  // URIs.
   base::FilePath display_name_;
 #endif
 #if BUILDFLAG(IS_MAC)

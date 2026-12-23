@@ -18,10 +18,6 @@
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/platform_util.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#endif
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/common/chrome_switches.h"
@@ -317,13 +313,6 @@ void SavePackageFilePicker::FileSelected(const ui::SelectedFileInfo& file,
 #if BUILDFLAG(IS_ANDROID)
   params.display_name =
       base::FilePath::FromUTF8Unsafe(file.display_name).BaseName();
-  if (params.display_name.empty() && path.IsContentUri()) {
-    std::u16string display_name_u16;
-    if (base::MaybeGetFileDisplayName(path, &display_name_u16)) {
-      params.display_name =
-          base::FilePath::FromUTF16Unsafe(display_name_u16).BaseName();
-    }
-  }
 #endif
   std::move(callback_).Run(std::move(params),
                            base::BindOnce(&OnSavePackageDownloadCreated));
