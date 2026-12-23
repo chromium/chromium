@@ -379,6 +379,9 @@ void HTMLVideoElement::ParseAttribute(
     if (image_loader_ || !poster_image_url.IsEmpty()) {
       UpdatePosterImage();
     }
+    // `poster` affects LayoutVideo's display mode and natural dimensions even
+    // when UpdatePosterImage() does not notify the image loader.
+    UpdateLayoutObject();
     // Notify the player when the poster image URL changes.
     if (auto* wmp = GetWebMediaPlayer()) {
       wmp->SetPoster(poster_image_url);
