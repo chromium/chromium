@@ -13,18 +13,58 @@
 
 #include <windows.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/containers/adapters.h"
 #include "base/files/file_util.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "base/types/expected.h"
+#include "base/win/access_control_list.h"
+#include "base/win/scoped_handle.h"
+#include "base/win/security_descriptor.h"
+#include "base/win/sid.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/win/config_dir_security.h"
+#include "remoting/host/win/file_security_util.h"
 
 namespace remoting::installer {
+
+namespace {
+
+base::win::ScopedHandle OpenVerifiedDirectoryNoFollow(const base::FilePath& dir,
+                                                      DWORD desired_access) {
+  constexpr DWORD kShareAll =
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+  base::expected<base::win::ScopedHandle, DWORD> opened = OpenEntryNoFollow(
+      dir, desired_access, kShareAll, PrivilegedRetry::kDisabled);
+  if (!opened.has_value()) {
+    LOG(ERROR) << "Failed to open directory " << dir.value() << ": "
+               << logging::SystemErrorCodeToString(opened.error());
+    return {};
+  }
+
+  BY_HANDLE_FILE_INFORMATION info = {};
+  if (!::GetFileInformationByHandle(opened->get(), &info)) {
+    PLOG(ERROR) << "GetFileInformationByHandle failed for " << dir.value();
+    return {};
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+    LOG(ERROR) << "Refusing to modify ACL on reparse point: " << dir.value();
+    return {};
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+    LOG(ERROR) << "Expected a directory at " << dir.value();
+    return {};
+  }
+  return std::move(*opened);
+}
+
+}  // namespace
 
 SecureConfigDirWorkItem::SecureConfigDirWorkItem(
     const base::FilePath& config_dir)
@@ -44,6 +84,88 @@ void SecureConfigDirWorkItem::RollbackImpl() {
     ::RemoveDirectoryW(dir.value().c_str());
   }
   created_dirs_.clear();
+}
+
+GrantInstallDirAppContainerAccessWorkItem::
+    GrantInstallDirAppContainerAccessWorkItem(const base::FilePath& install_dir)
+    : install_dir_(install_dir) {}
+
+GrantInstallDirAppContainerAccessWorkItem::
+    ~GrantInstallDirAppContainerAccessWorkItem() = default;
+
+bool GrantInstallDirAppContainerAccessWorkItem::DoImpl() {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+
+  base::win::ScopedHandle handle = OpenVerifiedDirectoryNoFollow(
+      install_dir_, READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES);
+  if (!handle.is_valid()) {
+    return false;
+  }
+
+  std::optional<base::win::SecurityDescriptor> sd =
+      base::win::SecurityDescriptor::FromHandle(
+          handle.get(), base::win::SecurityObjectType::kFile,
+          DACL_SECURITY_INFORMATION);
+  if (!sd.has_value()) {
+    PLOG(ERROR) << "Failed to read DACL on installation directory "
+                << install_dir_.value();
+    return false;
+  }
+  if (!sd->dacl().has_value() || sd->dacl()->is_null()) {
+    LOG(ERROR) << "Missing or NULL DACL on installation directory "
+               << install_dir_.value();
+    return false;
+  }
+
+  base::win::SecurityDescriptor previous_sd = sd->Clone();
+  if (!sd->SetDaclEntry(base::win::WellKnownSid::kAllApplicationPackages,
+                        base::win::SecurityAccessMode::kSet,
+                        FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
+                        OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE)) {
+    PLOG(ERROR) << "Failed to build AppContainer DACL entry for "
+                << install_dir_.value();
+    return false;
+  }
+
+  // Record `previous_sd_` before writing so `RollbackImpl()` can still restore
+  // it if `WriteToHandle()` fails after partially mutating the object.
+  previous_sd_ = std::move(previous_sd);
+
+  // Use `SecurityObjectType::kKernel` (matching `GrantAccessToPath` with
+  // `recursive=false`) so `SetSecurityInfo` updates `install_dir_` without
+  // walking existing children (such as runtime logs, `minidumps/`, `crashpad/`,
+  // or stale `.old` files that may deny `WRITE_DAC`). `DeployFilesWorkItem`
+  // stages existing payload files to `.old` and creates fresh copies via
+  // `CopyFile`, which inherit `install_dir_`'s DACL automatically.
+  if (!sd->WriteToHandle(handle.get(), base::win::SecurityObjectType::kKernel,
+                         DACL_SECURITY_INFORMATION)) {
+    PLOG(ERROR) << "Failed to apply AppContainer DACL to "
+                << install_dir_.value();
+    return false;
+  }
+
+  return true;
+}
+
+void GrantInstallDirAppContainerAccessWorkItem::RollbackImpl() {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+
+  if (!previous_sd_.has_value()) {
+    return;
+  }
+
+  base::win::ScopedHandle handle = OpenVerifiedDirectoryNoFollow(
+      install_dir_, READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES);
+  if (handle.is_valid()) {
+    PLOG_IF(WARNING, !previous_sd_->WriteToHandle(
+                         handle.get(), base::win::SecurityObjectType::kKernel,
+                         DACL_SECURITY_INFORMATION))
+        << "Failed to restore previous DACL on " << install_dir_.value()
+        << " during rollback.";
+  }
+  previous_sd_.reset();
 }
 
 DeployFilesWorkItem::DeployFilesWorkItem(

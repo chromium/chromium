@@ -134,6 +134,7 @@ source_set("setup_lib") {
 
   deps = [
     "//remoting/host/win:core_resource",
+    "//remoting/host/win:file_security_util",
     "//remoting/host/win:remoting_lib_idl",
     "//remoting/host/win:security_descriptor",
   ]

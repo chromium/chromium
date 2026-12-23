@@ -23,6 +23,7 @@ std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
   std::unique_ptr<WorkItemList> list(WorkItem::CreateWorkItemList());
 
   list->AddCreateDirWorkItem(install_dir);
+  list->AddWorkItem(new GrantInstallDirAppContainerAccessWorkItem(install_dir));
   list->AddWorkItem(new SecureConfigDirWorkItem(host_config_path.DirName()));
   list->AddWorkItem(new StopServiceWorkItem());
   list->AddWorkItem(new DeployFilesWorkItem(source_dir, install_dir));
@@ -43,6 +44,7 @@ std::unique_ptr<WorkItemList> CreateUpdatePendingWorkItemList(
   std::unique_ptr<WorkItemList> list(WorkItem::CreateWorkItemList());
 
   list->AddCreateDirWorkItem(install_dir);
+  list->AddWorkItem(new GrantInstallDirAppContainerAccessWorkItem(install_dir));
   list->AddWorkItem(new SecureConfigDirWorkItem(host_config_path.DirName()));
   list->AddWorkItem(new DeployFilesWorkItem(source_dir, install_dir));
   list->AddWorkItem(new HostRegistryWorkItem(install_dir));

@@ -18,6 +18,8 @@ namespace remoting::installer {
 // update modifies the Windows service configuration.
 // When `work_item_list->Do()` executes:
 // - Creates `install_dir`.
+// - Grants `ALL APPLICATION PACKAGES` inheritable Read & Execute access on
+//   `install_dir`.
 // - Creates and hardens the parent directory of `host_config_path`.
 // - Stops host service if running.
 // - Deploys payload files with staged rename.
@@ -35,6 +37,8 @@ std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
 // currently active.
 // When `work_item_list->Do()` executes:
 // - Creates `install_dir`.
+// - Grants `ALL APPLICATION PACKAGES` inheritable Read & Execute access on
+//   `install_dir`.
 // - Creates and hardens the parent directory of `host_config_path`.
 // - Deploys payload files with staged rename (moving locked files to .old).
 // - Registers COM & Native Messaging registry entries.

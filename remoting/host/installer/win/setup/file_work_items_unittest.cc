@@ -24,8 +24,12 @@
 #include "base/test/file_path_reparse_point_win.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
+#include "base/win/access_control_list.h"
+#include "base/win/access_token.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/scoped_localalloc.h"
+#include "base/win/security_descriptor.h"
+#include "base/win/sid.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/win/config_dir_security.h"
@@ -68,6 +72,98 @@ void ExpectAdminOwnedAndProtectedDacl(const base::FilePath& path) {
   ASSERT_TRUE(
       ::GetSecurityDescriptorControl(scoped_sd.get(), &control, &revision));
   EXPECT_NE(control & SE_DACL_PROTECTED, 0);
+}
+
+// Inspects `path`'s DACL for `ALL APPLICATION PACKAGES` (`S-1-15-2-1`) ACEs.
+struct AppContainerDaclState {
+  ACCESS_MASK allow_mask = 0;
+  bool has_allow_rx = false;
+  bool has_inheritable_allow_rx = false;
+  bool has_deny = false;
+  bool dacl_protected = false;
+};
+
+std::optional<AppContainerDaclState> InspectAppContainerDacl(
+    const base::FilePath& path) {
+  std::optional<base::win::SecurityDescriptor> sd =
+      base::win::SecurityDescriptor::FromFile(path, DACL_SECURITY_INFORMATION);
+  if (!sd.has_value() || !sd->dacl().has_value() || sd->dacl()->is_null()) {
+    return std::nullopt;
+  }
+
+  AppContainerDaclState state;
+  state.dacl_protected = sd->dacl_protected();
+
+  PACL dacl = sd->dacl()->get();
+  ACL_SIZE_INFORMATION acl_info = {};
+  if (!::GetAclInformation(dacl, &acl_info, sizeof(acl_info),
+                           AclSizeInformation)) {
+    return std::nullopt;
+  }
+
+  const base::win::Sid app_packages_sid(
+      base::win::WellKnownSid::kAllApplicationPackages);
+  constexpr DWORD kRequiredRx = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+  constexpr DWORD kOiCi = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
+  constexpr GENERIC_MAPPING kFileGenericMapping = {
+      FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_GENERIC_EXECUTE,
+      FILE_ALL_ACCESS};
+
+  for (DWORD i = 0; i < acl_info.AceCount; ++i) {
+    void* raw_ace = nullptr;
+    if (!::GetAce(dacl, i, &raw_ace)) {
+      return std::nullopt;
+    }
+    const auto* header = static_cast<const ACE_HEADER*>(raw_ace);
+    if (header->AceType == ACCESS_DENIED_ACE_TYPE) {
+      auto* deny = static_cast<ACCESS_DENIED_ACE*>(raw_ace);
+      PSID sid = reinterpret_cast<SID*>(&deny->SidStart);
+      if (app_packages_sid.Equal(sid)) {
+        state.has_deny = true;
+      }
+    } else if (header->AceType == ACCESS_ALLOWED_ACE_TYPE) {
+      auto* allow = static_cast<ACCESS_ALLOWED_ACE*>(raw_ace);
+      PSID sid = reinterpret_cast<SID*>(&allow->SidStart);
+      if (!app_packages_sid.Equal(sid)) {
+        continue;
+      }
+      ACCESS_MASK mask = allow->Mask;
+      GENERIC_MAPPING mapping = kFileGenericMapping;
+      ::MapGenericMask(&mask, &mapping);
+      if ((header->AceFlags & INHERIT_ONLY_ACE) == 0) {
+        state.allow_mask |= mask;
+      }
+      if ((mask & kRequiredRx) == kRequiredRx) {
+        if ((header->AceFlags & INHERIT_ONLY_ACE) == 0) {
+          state.has_allow_rx = true;
+        }
+        if ((header->AceFlags & kOiCi) == kOiCi) {
+          state.has_inheritable_allow_rx = true;
+        }
+      }
+    }
+  }
+  return state;
+}
+
+base::win::SecurityDescriptor CreateProtectedAdminAndCurrentUserSd() {
+  base::win::SecurityDescriptor sd;
+  sd.set_dacl_protected(true);
+  constexpr DWORD kOiCi = OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE;
+  EXPECT_TRUE(sd.SetDaclEntry(base::win::WellKnownSid::kLocalSystem,
+                              base::win::SecurityAccessMode::kGrant,
+                              FILE_ALL_ACCESS, kOiCi));
+  EXPECT_TRUE(sd.SetDaclEntry(base::win::WellKnownSid::kBuiltinAdministrators,
+                              base::win::SecurityAccessMode::kGrant,
+                              FILE_ALL_ACCESS, kOiCi));
+  std::optional<base::win::AccessToken> token =
+      base::win::AccessToken::FromCurrentProcess();
+  EXPECT_TRUE(token.has_value());
+  if (token.has_value()) {
+    EXPECT_TRUE(sd.SetDaclEntry(*token, base::win::SecurityAccessMode::kGrant,
+                                FILE_ALL_ACCESS, kOiCi));
+  }
+  return sd;
 }
 
 }  // namespace
@@ -447,6 +543,262 @@ TEST_F(FileWorkItemsTest,
 
   SecureConfigDirWorkItem item(junction_dir);
   EXPECT_FALSE(item.Do());
+}
+
+TEST_F(
+    FileWorkItemsTest,
+    GrantInstallDirAppContainerAccess_GrantsInheritableRxWithoutPropagating) {
+  constexpr ACCESS_MASK kExpectedRx = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::win::SecurityDescriptor protected_sd =
+      CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(
+      protected_sd.WriteToFile(install_dir_, DACL_SECURITY_INFORMATION));
+
+  // Create a pre-existing child with an unprotected (auto-inherited) DACL so
+  // `SE_FILE_OBJECT` propagation would add the AppContainer ACE to it, proving
+  // that `SecurityObjectType::kKernel` updates `install_dir_` non-propagating.
+  base::FilePath existing_child = install_dir_.Append(kTestBinary1);
+  ASSERT_TRUE(base::WriteFile(existing_child, "existing"));
+  std::optional<AppContainerDaclState> before_existing_child =
+      InspectAppContainerDacl(existing_child);
+  ASSERT_TRUE(before_existing_child.has_value());
+  EXPECT_FALSE(before_existing_child->dacl_protected);
+  EXPECT_FALSE(before_existing_child->has_allow_rx);
+
+  std::optional<AppContainerDaclState> before_dir =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(before_dir.has_value());
+  EXPECT_TRUE(before_dir->dacl_protected);
+  EXPECT_FALSE(before_dir->has_allow_rx);
+  EXPECT_FALSE(before_dir->has_inheritable_allow_rx);
+
+  GrantInstallDirAppContainerAccessWorkItem item(install_dir_);
+  ASSERT_TRUE(item.Do());
+
+  std::optional<AppContainerDaclState> after_dir =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(after_dir.has_value());
+  EXPECT_TRUE(after_dir->dacl_protected);
+  EXPECT_TRUE(after_dir->has_allow_rx);
+  EXPECT_TRUE(after_dir->has_inheritable_allow_rx);
+  EXPECT_EQ(after_dir->allow_mask, kExpectedRx);
+
+  // Non-propagating write leaves pre-existing auto-inherited child untouched.
+  std::optional<AppContainerDaclState> after_existing_child =
+      InspectAppContainerDacl(existing_child);
+  ASSERT_TRUE(after_existing_child.has_value());
+  EXPECT_FALSE(after_existing_child->has_allow_rx);
+  EXPECT_EQ(after_existing_child->allow_mask, 0u);
+
+  // Newly deployed child inherits the exact RX ACE from `install_dir_`.
+  base::FilePath new_child = install_dir_.Append(kTestBinary2);
+  ASSERT_TRUE(base::CopyFile(source_dir_.Append(kTestBinary2), new_child));
+  std::optional<AppContainerDaclState> after_new_child =
+      InspectAppContainerDacl(new_child);
+  ASSERT_TRUE(after_new_child.has_value());
+  EXPECT_TRUE(after_new_child->has_allow_rx);
+  EXPECT_EQ(after_new_child->allow_mask, kExpectedRx);
+}
+
+TEST_F(FileWorkItemsTest,
+       GrantInstallDirAppContainerAccess_RollbackRestoresPreviousDacl) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::win::SecurityDescriptor protected_sd =
+      CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(
+      protected_sd.WriteToFile(install_dir_, DACL_SECURITY_INFORMATION));
+
+  GrantInstallDirAppContainerAccessWorkItem item(install_dir_);
+  ASSERT_TRUE(item.Do());
+  item.Rollback();
+
+  std::optional<AppContainerDaclState> rolled_back_dir =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(rolled_back_dir.has_value());
+  EXPECT_TRUE(rolled_back_dir->dacl_protected);
+  EXPECT_FALSE(rolled_back_dir->has_allow_rx);
+  EXPECT_FALSE(rolled_back_dir->has_inheritable_allow_rx);
+  EXPECT_EQ(rolled_back_dir->allow_mask, 0u);
+}
+
+TEST_F(FileWorkItemsTest, GrantInstallDirAppContainerAccess_ReplacesDenyAce) {
+  constexpr ACCESS_MASK kExpectedRx = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::win::SecurityDescriptor sd = CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(sd.SetDaclEntry(base::win::WellKnownSid::kAllApplicationPackages,
+                              base::win::SecurityAccessMode::kDeny,
+                              FILE_ALL_ACCESS,
+                              OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE));
+  ASSERT_TRUE(sd.WriteToFile(install_dir_, DACL_SECURITY_INFORMATION));
+
+  std::optional<AppContainerDaclState> before =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(before.has_value());
+  EXPECT_TRUE(before->has_deny);
+
+  GrantInstallDirAppContainerAccessWorkItem item(install_dir_);
+  ASSERT_TRUE(item.Do());
+
+  std::optional<AppContainerDaclState> after =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(after.has_value());
+  EXPECT_FALSE(after->has_deny);
+  EXPECT_TRUE(after->has_allow_rx);
+  EXPECT_TRUE(after->has_inheritable_allow_rx);
+  EXPECT_EQ(after->allow_mask, kExpectedRx);
+}
+
+TEST_F(
+    FileWorkItemsTest,
+    GrantInstallDirAppContainerAccess_IsIdempotentAndRollbackPreservesPriorGrant) {
+  constexpr ACCESS_MASK kExpectedRx = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::win::SecurityDescriptor protected_sd =
+      CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(
+      protected_sd.WriteToFile(install_dir_, DACL_SECURITY_INFORMATION));
+
+  GrantInstallDirAppContainerAccessWorkItem first(install_dir_);
+  ASSERT_TRUE(first.Do());
+
+  GrantInstallDirAppContainerAccessWorkItem second(install_dir_);
+  ASSERT_TRUE(second.Do());
+  std::optional<AppContainerDaclState> after_second =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(after_second.has_value());
+  EXPECT_TRUE(after_second->has_allow_rx);
+  EXPECT_TRUE(after_second->has_inheritable_allow_rx);
+  EXPECT_EQ(after_second->allow_mask, kExpectedRx);
+
+  // Rolling back the second run restores the prior granted DACL.
+  second.Rollback();
+  std::optional<AppContainerDaclState> after_rollback =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(after_rollback.has_value());
+  EXPECT_TRUE(after_rollback->has_allow_rx);
+  EXPECT_TRUE(after_rollback->has_inheritable_allow_rx);
+  EXPECT_EQ(after_rollback->allow_mask, kExpectedRx);
+}
+
+TEST_F(FileWorkItemsTest,
+       GrantInstallDirAppContainerAccess_PreservesUnprotectedInheritance) {
+  constexpr ACCESS_MASK kExpectedRx = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
+  // Create a protected parent without AppContainer access so `install_dir_`
+  // starts with an unprotected, auto-inherited DACL and no AppContainer ACE.
+  base::FilePath protected_parent =
+      temp_dir_.GetPath().Append(L"protected_parent");
+  ASSERT_TRUE(base::CreateDirectory(protected_parent));
+  base::win::SecurityDescriptor parent_sd =
+      CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(
+      parent_sd.WriteToFile(protected_parent, DACL_SECURITY_INFORMATION));
+
+  base::FilePath unprotected_install = protected_parent.Append(L"install");
+  ASSERT_TRUE(base::CreateDirectory(unprotected_install));
+
+  std::optional<AppContainerDaclState> before =
+      InspectAppContainerDacl(unprotected_install);
+  ASSERT_TRUE(before.has_value());
+  EXPECT_FALSE(before->dacl_protected);
+  EXPECT_FALSE(before->has_allow_rx);
+
+  GrantInstallDirAppContainerAccessWorkItem item(unprotected_install);
+  ASSERT_TRUE(item.Do());
+
+  std::optional<AppContainerDaclState> after =
+      InspectAppContainerDacl(unprotected_install);
+  ASSERT_TRUE(after.has_value());
+  EXPECT_FALSE(after->dacl_protected);
+  EXPECT_TRUE(after->has_allow_rx);
+  EXPECT_TRUE(after->has_inheritable_allow_rx);
+  EXPECT_EQ(after->allow_mask, kExpectedRx);
+
+  base::FilePath new_child = unprotected_install.Append(kTestBinary1);
+  ASSERT_TRUE(base::CopyFile(source_dir_.Append(kTestBinary1), new_child));
+  std::optional<AppContainerDaclState> child_state =
+      InspectAppContainerDacl(new_child);
+  ASSERT_TRUE(child_state.has_value());
+  EXPECT_TRUE(child_state->has_allow_rx);
+  EXPECT_EQ(child_state->allow_mask, kExpectedRx);
+}
+
+TEST_F(FileWorkItemsTest, GrantInstallDirAppContainerAccess_RejectsMissingDir) {
+  GrantInstallDirAppContainerAccessWorkItem missing_item(install_dir_);
+  EXPECT_FALSE(missing_item.Do());
+}
+
+TEST_F(FileWorkItemsTest,
+       GrantInstallDirAppContainerAccess_RejectsRegularFile) {
+  ASSERT_TRUE(base::WriteFile(install_dir_, "not_a_directory"));
+  base::win::SecurityDescriptor protected_sd =
+      CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(
+      protected_sd.WriteToFile(install_dir_, DACL_SECURITY_INFORMATION));
+
+  GrantInstallDirAppContainerAccessWorkItem item(install_dir_);
+  EXPECT_FALSE(item.Do());
+
+  std::optional<AppContainerDaclState> state =
+      InspectAppContainerDacl(install_dir_);
+  ASSERT_TRUE(state.has_value());
+  EXPECT_FALSE(state->has_allow_rx);
+}
+
+TEST_F(FileWorkItemsTest,
+       GrantInstallDirAppContainerAccess_RejectsReparsePoint) {
+  base::ScopedTempDir target_dir;
+  ASSERT_TRUE(target_dir.CreateUniqueTempDir());
+  base::win::SecurityDescriptor protected_sd =
+      CreateProtectedAdminAndCurrentUserSd();
+  ASSERT_TRUE(protected_sd.WriteToFile(target_dir.GetPath(),
+                                       DACL_SECURITY_INFORMATION));
+
+  base::FilePath junction_dir = temp_dir_.GetPath().Append(L"junction_install");
+  ASSERT_TRUE(base::CreateDirectory(junction_dir));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(junction_dir,
+                                               target_dir.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  GrantInstallDirAppContainerAccessWorkItem junction_item(junction_dir);
+  EXPECT_FALSE(junction_item.Do());
+
+  // Target directory must not have been modified through the junction.
+  std::optional<AppContainerDaclState> target_state =
+      InspectAppContainerDacl(target_dir.GetPath());
+  ASSERT_TRUE(target_state.has_value());
+  EXPECT_FALSE(target_state->has_allow_rx);
+}
+
+TEST_F(FileWorkItemsTest, GrantInstallDirAppContainerAccess_RejectsNullDacl) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  std::wstring path_str = install_dir_.value();
+  ASSERT_EQ(::SetNamedSecurityInfoW(
+                path_str.data(), SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                /*psidOwner=*/nullptr, /*psidGroup=*/nullptr, /*pDacl=*/nullptr,
+                /*pSacl=*/nullptr),
+            static_cast<DWORD>(ERROR_SUCCESS));
+
+  std::optional<base::win::SecurityDescriptor> before =
+      base::win::SecurityDescriptor::FromFile(install_dir_,
+                                              DACL_SECURITY_INFORMATION);
+  ASSERT_TRUE(before.has_value());
+  ASSERT_TRUE(before->dacl().has_value());
+  ASSERT_TRUE(before->dacl()->is_null());
+
+  GrantInstallDirAppContainerAccessWorkItem item(install_dir_);
+  EXPECT_FALSE(item.Do());
+
+  // NULL DACL must remain untouched rather than being replaced with an ACL
+  // containing only the AppContainer ACE.
+  std::optional<base::win::SecurityDescriptor> after =
+      base::win::SecurityDescriptor::FromFile(install_dir_,
+                                              DACL_SECURITY_INFORMATION);
+  ASSERT_TRUE(after.has_value());
+  ASSERT_TRUE(after->dacl().has_value());
+  EXPECT_TRUE(after->dacl()->is_null());
 }
 
 }  // namespace remoting::installer
