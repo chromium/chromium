@@ -712,6 +712,10 @@ class CONTENT_EXPORT PrerenderHost {
   // True if headers were received.
   bool were_headers_received_ = false;
 
+  // The final response URL of the initial prerender navigation, recorded in
+  // `ReadyToCommitNavigation()`.
+  GURL initial_final_response_url_;
+
   // The beacon URL to report when the prerendered page is activated.
   GURL activation_beacon_url_;
 

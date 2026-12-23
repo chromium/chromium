@@ -59,6 +59,7 @@
 #include "content/shell/browser/shell.h"
 #include "net/cookies/canonical_cookie_test_helpers.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -1136,6 +1137,23 @@ class PrefetchActivationBeaconBrowserTest
                                                 disabled_features);
   }
 
+  void SetUpOnMainThread() override {
+    prefetch_redirect_response_ =
+        RegisterControllableHttpResponse("/prefetch_redirect");
+    prefetch_response_ =
+        RegisterControllableHttpResponse("/prefetch_with_beacon");
+    beacon_response_ = RegisterControllableHttpResponse("/activation_beacon");
+    ignored_redirect_beacon_response_ =
+        RegisterControllableHttpResponse("/ignored_redirect_beacon");
+    NavPrefetchBrowserTest::SetUpOnMainThread();
+  }
+
+ protected:
+  std::unique_ptr<ControllableHttpResponse> prefetch_redirect_response_;
+  std::unique_ptr<ControllableHttpResponse> prefetch_response_;
+  std::unique_ptr<ControllableHttpResponse> beacon_response_;
+  std::unique_ptr<ControllableHttpResponse> ignored_redirect_beacon_response_;
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -1552,6 +1570,201 @@ IN_PROC_BROWSER_TEST_F(PrefetchActivationBeaconDisabledBrowserTest,
       PreloadActivationBeaconStatus::kDisabledByFeatureFlag, 1);
   histogram_tester.ExpectTotalCount(
       "Preloading.ActivationBeacon.NonPreloadNavigationType", 0);
+}
+
+IN_PROC_BROWSER_TEST_P(PrefetchActivationBeaconBrowserTest,
+                       ActivationBeaconSendsFilteredCookies) {
+  GURL referrer_url = GetUrl("a.test", "/empty.html");
+  GURL prefetch_url = GetUrl("a.test", "/prefetch_with_beacon");
+
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        referrer_url, "t0_cookie=1"));
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        referrer_url, "deleted_cookie=1"));
+  ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+  StartPrefetch(prefetch_url);
+
+  prefetch_response_->WaitForRequest();
+  ASSERT_TRUE(prefetch_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  EXPECT_EQ(prefetch_response_->http_request()->headers.at(
+                net::HttpRequestHeaders::kCookie),
+            "t0_cookie=1; deleted_cookie=1");
+  prefetch_response_->Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Type: text/html\r\n"
+      "on-prefetch-activation: /activation_beacon\r\n\r\n");
+  prefetch_response_->Send("content");
+  prefetch_response_->Done();
+
+  RenderFrameHostImpl& rfhi = render_frame_host_impl();
+  test::TestPrefetchWatcher watcher;
+  watcher.WaitUntilPrefetchResponseCompleted(rfhi.GetDocumentToken(),
+                                             prefetch_url);
+
+  // Mutate the cookie jar after the prefetch completes and before activation:
+  // update `t0_cookie`, delete `deleted_cookie`, and add `t1_cookie`.
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        referrer_url, "t0_cookie=updated"));
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        referrer_url, "deleted_cookie=; Max-Age=0"));
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        referrer_url, "t1_cookie=2"));
+
+  // Navigate to activate the prefetched page.
+  TestFrameNavigationObserver nav_observer(&rfhi);
+  ASSERT_TRUE(BeginNavigateToURLFromRenderer(&rfhi, prefetch_url));
+
+  // The activation beacon carries live values only for cookie names that were
+  // sent on the prefetch request and still exist in the cookie store.
+  beacon_response_->WaitForRequest();
+  ASSERT_TRUE(beacon_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  EXPECT_EQ(beacon_response_->http_request()->headers.at(
+                net::HttpRequestHeaders::kCookie),
+            "t0_cookie=updated");
+  beacon_response_->Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Set-Cookie: beacon_cookie=ignored\r\n\r\n");
+  beacon_response_->Done();
+
+  nav_observer.Wait();
+  EXPECT_EQ(nav_observer.last_committed_url(), prefetch_url);
+  EXPECT_EQ(
+      GetCookies(shell()->web_contents()->GetBrowserContext(), referrer_url),
+      "t0_cookie=updated; t1_cookie=2");
+}
+
+IN_PROC_BROWSER_TEST_P(
+    PrefetchActivationBeaconBrowserTest,
+    ActivationBeaconUncredentialedCrossSitePrefetchOmitsCookies) {
+  GURL referrer_url = GetUrl("a.test", "/empty.html");
+  GURL prefetch_url = GetUrl("b.test", "/prefetch_with_beacon");
+
+  ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+  StartPrefetch(prefetch_url);
+
+  prefetch_response_->WaitForRequest();
+  EXPECT_FALSE(prefetch_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  prefetch_response_->Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Type: text/html\r\n"
+      "Set-Cookie: b_cookie=1\r\n"
+      "on-prefetch-activation: /activation_beacon\r\n\r\n");
+  prefetch_response_->Send("content");
+  prefetch_response_->Done();
+
+  RenderFrameHostImpl& rfhi = render_frame_host_impl();
+  test::TestPrefetchWatcher watcher;
+  watcher.WaitUntilPrefetchResponseCompleted(rfhi.GetDocumentToken(),
+                                             prefetch_url);
+
+  // Navigate to activate the cross-site prefetched page. Isolated cookies from
+  // the prefetch response (`b_cookie=1`) are copied to the default cookie jar
+  // before commit, yet the activation beacon must still send no `Cookie` header
+  // because the initial cross-site prefetch request was uncredentialed.
+  TestFrameNavigationObserver nav_observer(&rfhi);
+  ASSERT_TRUE(BeginNavigateToURLFromRenderer(&rfhi, prefetch_url));
+
+  beacon_response_->WaitForRequest();
+  EXPECT_FALSE(beacon_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  beacon_response_->Send("HTTP/1.1 200 OK\r\n\r\n");
+  beacon_response_->Done();
+
+  nav_observer.Wait();
+  EXPECT_EQ(nav_observer.last_committed_url(), prefetch_url);
+  EXPECT_EQ(
+      GetCookies(shell()->web_contents()->GetBrowserContext(), prefetch_url),
+      "b_cookie=1");
+}
+
+IN_PROC_BROWSER_TEST_P(
+    PrefetchActivationBeaconBrowserTest,
+    ActivationBeaconRedirectUsesFinalResponseHeaderAndCookies) {
+  GURL referrer_url = GetUrl("a.test", "/empty.html");
+  GURL initial_prefetch_url = GetUrl("a.test", "/prefetch_redirect");
+  GURL final_prefetch_url = GetUrl("a.test", "/prefetch_with_beacon");
+  GURL beacon_url = GetUrl("a.test", "/activation_beacon");
+
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        initial_prefetch_url,
+                        "redirect_cookie=1; Path=/prefetch_redirect"));
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        final_prefetch_url,
+                        "final_cookie=2; Path=/prefetch_with_beacon"));
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        beacon_url,
+                        "beacon_cookie=3; Path=/activation_beacon"));
+  ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+  StartPrefetch(initial_prefetch_url);
+
+  // Intermediate redirect hop carries `redirect_cookie=1` and specifies an
+  // `on-prefetch-activation` header that must be ignored.
+  prefetch_redirect_response_->WaitForRequest();
+  ASSERT_TRUE(prefetch_redirect_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  EXPECT_EQ(prefetch_redirect_response_->http_request()->headers.at(
+                net::HttpRequestHeaders::kCookie),
+            "redirect_cookie=1");
+  prefetch_redirect_response_->Send(
+      "HTTP/1.1 302 Found\r\n"
+      "Location: " +
+      final_prefetch_url.spec() +
+      "\r\n"
+      "on-prefetch-activation: /ignored_redirect_beacon\r\n\r\n");
+  prefetch_redirect_response_->Done();
+
+  // Final hop carries `final_cookie=2` and specifies the honored
+  // `on-prefetch-activation` endpoint.
+  prefetch_response_->WaitForRequest();
+  ASSERT_TRUE(prefetch_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  EXPECT_EQ(prefetch_response_->http_request()->headers.at(
+                net::HttpRequestHeaders::kCookie),
+            "final_cookie=2");
+  prefetch_response_->Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Type: text/html\r\n"
+      "on-prefetch-activation: /activation_beacon\r\n\r\n");
+  prefetch_response_->Send("content");
+  prefetch_response_->Done();
+
+  RenderFrameHostImpl& rfhi = render_frame_host_impl();
+  test::TestPrefetchWatcher watcher;
+  watcher.WaitUntilPrefetchResponseCompleted(rfhi.GetDocumentToken(),
+                                             initial_prefetch_url);
+
+  // Update the final URL's cookie before activation to verify live values are
+  // fetched against the final prefetched URL's path and filtered to the final
+  // hop's cookie names.
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        final_prefetch_url,
+                        "final_cookie=updated; Path=/prefetch_with_beacon"));
+
+  TestFrameNavigationObserver nav_observer(&rfhi);
+  ASSERT_TRUE(BeginNavigateToURLFromRenderer(&rfhi, initial_prefetch_url));
+
+  // Cookie `Path` scoping is evaluated against the final prefetched URL,
+  // filtered to the final hop's cookie names. Cookies scoped only to
+  // `/prefetch_redirect` or `/activation_beacon` are excluded.
+  beacon_response_->WaitForRequest();
+  ASSERT_TRUE(beacon_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  EXPECT_EQ(beacon_response_->http_request()->headers.at(
+                net::HttpRequestHeaders::kCookie),
+            "final_cookie=updated");
+  beacon_response_->Send("HTTP/1.1 200 OK\r\n\r\n");
+  beacon_response_->Done();
+
+  nav_observer.Wait();
+  EXPECT_EQ(nav_observer.last_committed_url(), final_prefetch_url);
+  EXPECT_TRUE(watcher.PrefetchUsedInLastNavigation());
+  EXPECT_FALSE(ignored_redirect_beacon_response_->has_received_request());
 }
 
 // `StartPrefetch()` triggers prefetch by calling

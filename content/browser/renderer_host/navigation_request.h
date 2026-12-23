@@ -141,6 +141,7 @@ class StoragePartitionImpl;
 class SubframeHistoryNavigationThrottle;
 
 enum class ErrorPageProcess;
+enum class PreloadActivationReportType;
 
 // The primary implementation of NavigationHandle.
 //
@@ -706,6 +707,14 @@ class CONTENT_EXPORT NavigationRequest
   const net::cookie_util::ParsedRequestCookies& request_cookies() const {
     return request_cookies_;
   }
+
+  const GURL& activation_beacon_url() const { return activation_beacon_url_; }
+
+  void SetActivationBeacon(
+      const GURL& url,
+      PreloadActivationReportType report_type,
+      net::cookie_util::ParsedRequestCookies request_cookies,
+      const GURL& cookie_url = GURL());
 
   const mojo::DataPipeConsumerHandle& response_body() {
     CHECK_EQ(state_, WILL_PROCESS_RESPONSE);
@@ -3996,8 +4005,11 @@ class CONTENT_EXPORT NavigationRequest
   // navigations are cancelled in `BeginNavigation()`.
   bool should_cancel_disallowed_initial_webui_navigation_ = false;
 
-  // The resolved and validated full URL for the activation beacon.
+  // The resolved and validated full URL, final preloaded response URL used for
+  // cookie-path matching, and preload report type for the activation beacon.
   GURL activation_beacon_url_;
+  GURL activation_beacon_cookie_url_;
+  std::optional<PreloadActivationReportType> activation_beacon_report_type_;
 
   // Browser-only snapshot of cookies sent on the final navigation request when
   // `TrustedParams::include_request_cookies_with_response` was enabled by a

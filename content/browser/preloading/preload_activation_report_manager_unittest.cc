@@ -4,12 +4,26 @@
 
 #include "content/browser/preloading/preload_activation_report_manager.h"
 
+#include <string>
+#include <vector>
+
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "content/public/browser/cookie_access_details.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/test_renderer_host.h"
+#include "net/cookies/canonical_cookie.h"
+#include "net/cookies/cookie_access_result.h"
+#include "net/cookies/cookie_options.h"
+#include "net/cookies/cookie_util.h"
+#include "net/http/http_request_headers.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -27,11 +41,24 @@ class PreloadActivationReportManagerTest : public RenderViewHostTestHarness {
         PreloadActivationReportManager::GetOrCreateForBrowserContext(
             web_contents()->GetBrowserContext());
     manager->SetURLLoaderFactoryForTesting(
-        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-            &test_url_loader_factory_));
+        test_url_loader_factory_.GetSafeWeakWrapper());
   }
 
  protected:
+  void SetCookie(const GURL& url, const std::string& cookie_line) {
+    auto cookie = net::CanonicalCookie::CreateForTesting(
+        url, cookie_line, base::Time::Now(), net::CookieSourceType::kOther);
+    ASSERT_TRUE(cookie);
+    base::test::TestFuture<net::CookieAccessResult> future;
+    main_rfh()
+        ->GetStoragePartition()
+        ->GetCookieManagerForBrowserProcess()
+        ->SetCanonicalCookie(*cookie, url,
+                             net::CookieOptions::MakeAllInclusive(),
+                             future.GetCallback());
+    ASSERT_TRUE(future.Get().status.IsInclude());
+  }
+
   network::TestURLLoaderFactory test_url_loader_factory_;
 };
 
@@ -57,6 +84,9 @@ TEST_F(PreloadActivationReportManagerTest, ReportActivation) {
       test_url_loader_factory_.GetPendingRequest(0)->request;
   EXPECT_EQ(request.url, endpoint);
   EXPECT_EQ(request.method, "GET");
+  EXPECT_EQ(request.credentials_mode, network::mojom::CredentialsMode::kOmit);
+  EXPECT_TRUE(request.skip_service_worker);
+  EXPECT_FALSE(request.headers.HasHeader(net::HttpRequestHeaders::kCookie));
   EXPECT_TRUE(request.devtools_request_id.has_value());
 
   // Simulate successful response.
@@ -91,6 +121,93 @@ TEST_F(PreloadActivationReportManagerTest, ReportActivationNetworkError) {
   EXPECT_EQ(manager->GetLoaderCountForTesting(), 0u);
   histogram_tester.ExpectUniqueSample(
       "Preloading.ActivationBeacon.ReportSuccess", false, 1);
+}
+
+TEST_F(PreloadActivationReportManagerTest, ReportActivationWithCookies) {
+  class CookieAccessRecorder : public WebContentsObserver {
+   public:
+    explicit CookieAccessRecorder(WebContents* web_contents)
+        : WebContentsObserver(web_contents) {}
+
+    void OnCookiesAccessed(RenderFrameHost* rfh,
+                           const CookieAccessDetails& details) override {
+      accesses_.push_back(details);
+    }
+
+    const std::vector<CookieAccessDetails>& accesses() const {
+      return accesses_;
+    }
+
+   private:
+    std::vector<CookieAccessDetails> accesses_;
+  };
+
+  auto* manager = PreloadActivationReportManager::GetOrCreateForBrowserContext(
+      web_contents()->GetBrowserContext());
+  ASSERT_TRUE(manager);
+
+  GURL cookie_url("https://example.com/prefetched");
+  GURL endpoint("https://example.com/beacon");
+  SetCookie(cookie_url, "c1=updated; Path=/");
+  SetCookie(cookie_url, "c3=new; Path=/");
+  SetCookie(cookie_url, "path_cookie=path_updated; Path=/prefetched");
+
+  CookieAccessRecorder cookie_recorder(web_contents());
+  net::cookie_util::ParsedRequestCookies request_cookies = {
+      {"c1", "v1"}, {"c2", "v2"}, {"path_cookie", "v3"}};
+
+  EXPECT_EQ(manager->GetLoaderCountForTesting(), 0u);
+  manager->ReportActivation(endpoint, main_rfh(),
+                            PreloadActivationReportType::kPrefetch,
+                            request_cookies, cookie_url);
+  test_url_loader_factory_.WaitForRequest(endpoint);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_EQ(manager->GetLoaderCountForTesting(), 1u);
+
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(request.url, endpoint);
+  EXPECT_EQ(request.method, "GET");
+  EXPECT_EQ(request.credentials_mode, network::mojom::CredentialsMode::kOmit);
+  EXPECT_TRUE(request.skip_service_worker);
+  EXPECT_EQ(request.headers.GetHeader(net::HttpRequestHeaders::kCookie),
+            "path_cookie=path_updated; c1=updated");
+
+  ASSERT_EQ(cookie_recorder.accesses().size(), 1u);
+  EXPECT_EQ(cookie_recorder.accesses()[0].type,
+            CookieAccessDetails::Type::kRead);
+  EXPECT_EQ(cookie_recorder.accesses()[0].url, endpoint);
+  EXPECT_FALSE(cookie_recorder.accesses()[0].blocked_by_policy);
+  EXPECT_EQ(cookie_recorder.accesses()[0].cookie_access_result_list.size(), 2u);
+
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      endpoint.spec(), ""));
+  EXPECT_EQ(manager->GetLoaderCountForTesting(), 0u);
+}
+
+TEST_F(PreloadActivationReportManagerTest,
+       ReportActivationOmitsCookiesWhenDeletedFromStore) {
+  auto* manager = PreloadActivationReportManager::GetOrCreateForBrowserContext(
+      web_contents()->GetBrowserContext());
+  ASSERT_TRUE(manager);
+
+  GURL endpoint("https://example.com/beacon");
+  net::cookie_util::ParsedRequestCookies request_cookies = {{"deleted", "v1"}};
+
+  manager->ReportActivation(endpoint, main_rfh(),
+                            PreloadActivationReportType::kPrefetch,
+                            request_cookies, endpoint);
+  test_url_loader_factory_.WaitForRequest(endpoint);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(request.url, endpoint);
+  EXPECT_FALSE(request.headers.HasHeader(net::HttpRequestHeaders::kCookie));
+
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      endpoint.spec(), ""));
+  EXPECT_EQ(manager->GetLoaderCountForTesting(), 0u);
 }
 
 TEST_F(PreloadActivationReportManagerTest,

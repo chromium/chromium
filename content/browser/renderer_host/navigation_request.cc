@@ -5156,14 +5156,15 @@ void NavigationRequest::OnResponseStarted(
   // Preloading loaders (`PrefetchResponseReader`,
   // `StreamingSearchPrefetchURLLoader`, and direct prerender) pass sent
   // `request_cookies` on `response_head` in the browser process so
-  // `PrerenderHost` and `DidCommitNavigation()` can send the frozen cookie
-  // snapshot with activation beacons. Move `request_cookies` into browser-only
-  // `request_cookies_` and clear `response_head_->request_cookies` immediately
-  // so raw (potentially `HttpOnly`) cookies never cross into an untrusted
-  // renderer or downstream consumer when `response_head_` is cloned. This does
-  // not affect common navigations: `include_request_cookies_with_response` is
-  // false by default (leaving `request_cookies` empty), and neither HTTP cookie
-  // jar storage nor `document.cookie` reads `URLResponseHead::request_cookies`.
+  // `PrerenderHost` and `DidCommitNavigation()` can filter live cookies to the
+  // initial preload's cookie names when sending activation beacons. Move
+  // `request_cookies` into browser-only `request_cookies_` and clear
+  // `response_head_->request_cookies` immediately so raw (potentially
+  // `HttpOnly`) cookies never cross into an untrusted renderer or downstream
+  // consumer when `response_head_` is cloned. This does not affect common
+  // navigations: `include_request_cookies_with_response` is false by default
+  // (leaving `request_cookies` empty), and neither HTTP cookie jar storage nor
+  // `document.cookie` reads `URLResponseHead::request_cookies`.
   request_cookies_ = std::move(response_head_->request_cookies);
   response_head_->request_cookies.clear();
   response_body_ = std::move(response_body);
@@ -5233,6 +5234,8 @@ void NavigationRequest::OnResponseStarted(
         beacon_status = PreloadActivationBeaconStatus::kHandledByPrerender;
       } else if (is_prefetched) {
         activation_beacon_url_ = endpoint;
+        activation_beacon_cookie_url_ = target_url;
+        activation_beacon_report_type_ = PreloadActivationReportType::kPrefetch;
         beacon_status = PreloadActivationBeaconStatus::kHandledByPrefetch;
       } else {
         beacon_status = PreloadActivationBeaconStatus::kNotInPreloadContext;
@@ -6002,6 +6005,11 @@ void NavigationRequest::OnRequestFailedInternal(
   CHECK(!(status.error_code == net::ERR_ABORTED &&
           error_page_content.has_value()));
   ScopedCrashKeys crash_keys(*this);
+
+  activation_beacon_url_ = GURL();
+  activation_beacon_cookie_url_ = GURL();
+  activation_beacon_report_type_.reset();
+  request_cookies_.clear();
 
   if (fast_fetch_manager_) {
     // TODO(crbug.com/529425553): Some failed navigations don't call
@@ -9964,12 +9972,14 @@ void NavigationRequest::DidCommitNavigation(
       "navigation", "BeforeUnloadExecutionMode", "BeforeUnloadExecutionMode",
       BeforeUnloadExecutionModeToString(GetBeforeUnloadExecutionMode()));
 
-  if (!activation_beacon_url_.is_empty()) {
+  if (state_ == DID_COMMIT && !activation_beacon_url_.is_empty()) {
+    CHECK(activation_beacon_report_type_.has_value());
     auto* manager =
         PreloadActivationReportManager::GetOrCreateForBrowserContext(
             GetWebContents()->GetBrowserContext());
     manager->ReportActivation(activation_beacon_url_, GetRenderFrameHost(),
-                              PreloadActivationReportType::kPrefetch);
+                              *activation_beacon_report_type_, request_cookies_,
+                              activation_beacon_cookie_url_);
     GetContentClient()->browser()->LogWebFeatureForCurrentPage(
         GetRenderFrameHost(),
         blink::mojom::WebFeature::kPrefetchAndPrerenderActivationBeacon);
@@ -10677,6 +10687,17 @@ void NavigationRequest::SetCommitTimeoutForTesting(
   } else {
     g_commit_timeout = timeout;
   }
+}
+
+void NavigationRequest::SetActivationBeacon(
+    const GURL& url,
+    PreloadActivationReportType report_type,
+    net::cookie_util::ParsedRequestCookies request_cookies,
+    const GURL& cookie_url) {
+  activation_beacon_url_ = url;
+  activation_beacon_cookie_url_ = cookie_url;
+  activation_beacon_report_type_ = report_type;
+  request_cookies_ = std::move(request_cookies);
 }
 
 void NavigationRequest::SetPrerenderActivationNavigationState(

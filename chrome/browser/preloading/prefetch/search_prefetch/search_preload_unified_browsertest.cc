@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 #include "base/command_line.h"
@@ -65,6 +66,7 @@
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_request_headers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
@@ -229,10 +231,15 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
     }
 
     if (request.GetURL().path() == "/beacon") {
+      std::optional<std::string> cookie_header;
+      if (auto it = request.headers.find(net::HttpRequestHeaders::kCookie);
+          it != request.headers.end()) {
+        cookie_header = it->second;
+      }
       content::GetUIThreadTaskRunner({})->PostTask(
           FROM_HERE,
           base::BindOnce(&SearchPreloadUnifiedBrowserTest::OnBeaconReceived,
-                         base::Unretained(this)));
+                         base::Unretained(this), std::move(cookie_header)));
       auto resp = std::make_unique<net::test_server::BasicHttpResponse>();
       resp->set_code(net::HttpStatusCode::HTTP_OK);
       return resp;
@@ -429,15 +436,20 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
     return search_prefetch_service_;
   }
 
-  void OnBeaconReceived() {
+  void OnBeaconReceived(std::optional<std::string> cookie_header) {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
     beacon_received_ = true;
+    beacon_cookie_header_ = std::move(cookie_header);
     if (beacon_callback_) {
       std::move(beacon_callback_).Run();
     }
   }
 
   bool beacon_received() const { return beacon_received_; }
+
+  const std::optional<std::string>& beacon_cookie_header() const {
+    return beacon_cookie_header_;
+  }
 
   void WaitForActivationBeacon() {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -552,6 +564,7 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
 
   content::test::PrerenderTestHelper prerender_helper_;
   bool beacon_received_ = false;
+  std::optional<std::string> beacon_cookie_header_;
   base::OnceClosure beacon_callback_;
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -2750,6 +2763,94 @@ IN_PROC_BROWSER_TEST_F(SearchPrefetchActivationBeaconBrowserTest,
 
   // Wait for the beacon request to be received by the server.
   WaitForActivationBeacon();
+}
+
+IN_PROC_BROWSER_TEST_F(SearchPrefetchActivationBeaconBrowserTest,
+                       ActivationBeaconSendsFilteredCookies) {
+  const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), kInitialUrl));
+  SetUpContext();
+
+  std::string search_query = "beacon_test";
+  std::string prerender_query = "beacon_test";
+  GURL expected_prefetch_url =
+      GetSearchUrl(prerender_query, UrlType::kPrefetch);
+
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=1"));
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "deleted_cookie=1"));
+
+  ChangeAutocompleteResult(search_query, prerender_query,
+                           PrerenderHint::kDisabled, PrefetchHint::kEnabled);
+  WaitUntilStatusChangesTo(GetCanonicalSearchURL(expected_prefetch_url),
+                           {SearchPrefetchStatus::kComplete});
+
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=updated"));
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url,
+                                 "deleted_cookie=; Max-Age=0"));
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t1_cookie=2"));
+
+  NavigateToPrerenderedResult(expected_prefetch_url);
+  WaitForActivationBeacon();
+  EXPECT_EQ(beacon_cookie_header(), "t0_cookie=updated");
+}
+
+// TODO(crbug.com/393195683): Same as the FetchPrerenderActivated test, the
+// user agent mismatch will cause the test to fail on Android desktop.
+#if BUILDFLAG(IS_DESKTOP_ANDROID)
+#define MAYBE_SearchPrefetchToPrerenderUpgradeActivationBeaconSendsFilteredCookies \
+  DISABLED_SearchPrefetchToPrerenderUpgradeActivationBeaconSendsFilteredCookies
+#else
+#define MAYBE_SearchPrefetchToPrerenderUpgradeActivationBeaconSendsFilteredCookies \
+  SearchPrefetchToPrerenderUpgradeActivationBeaconSendsFilteredCookies
+#endif
+IN_PROC_BROWSER_TEST_F(
+    SearchPrefetchActivationBeaconBrowserTest,
+    MAYBE_SearchPrefetchToPrerenderUpgradeActivationBeaconSendsFilteredCookies) {
+  const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), kInitialUrl));
+  SetUpContext();
+
+  std::string search_query = "beacon_test";
+  std::string prerender_query = "beacon_test";
+  GURL expected_prefetch_url =
+      GetSearchUrl(prerender_query, UrlType::kPrefetch);
+  GURL expected_prerender_url =
+      GetSearchUrl(prerender_query, UrlType::kPrerender);
+
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=1"));
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "deleted_cookie=1"));
+
+  content::test::PrerenderHostRegistryObserver registry_observer(
+      *GetActiveWebContents());
+  ChangeAutocompleteResult(search_query, prerender_query,
+                           PrerenderHint::kEnabled, PrefetchHint::kEnabled);
+
+  registry_observer.WaitForTrigger(expected_prerender_url);
+  prerender_helper().WaitForPrerenderLoadCompletion(*GetActiveWebContents(),
+                                                    expected_prerender_url);
+  WaitUntilStatusChangesTo(GetCanonicalSearchURL(expected_prefetch_url),
+                           {SearchPrefetchStatus::kComplete});
+
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=updated"));
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url,
+                                 "deleted_cookie=; Max-Age=0"));
+
+  content::test::PrerenderHostObserver prerender_observer(
+      *GetActiveWebContents(), expected_prerender_url);
+  NavigateToPrerenderedResult(expected_prerender_url);
+  prerender_observer.WaitForActivation();
+
+  WaitForActivationBeacon();
+  EXPECT_EQ(beacon_cookie_header(), "t0_cookie=updated");
 }
 
 // Tests that the prerendering initial navigation has the correct

@@ -4,26 +4,42 @@
 
 #include "content/browser/preloading/preload_activation_report_manager.h"
 
-#include "base/functional/callback_helpers.h"
+#include <utility>
+#include <vector>
+
+#include "base/containers/flat_set.h"
+#include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/unguessable_token.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/cookie_access_details.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
-#include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/cookies/canonical_cookie.h"
+#include "net/cookies/cookie_options.h"
+#include "net/cookies/cookie_partition_key_collection.h"
+#include "net/cookies/cookie_setting_override.h"
+#include "net/cookies/cookie_util.h"
+#include "net/cookies/site_for_cookies.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/devtools_observer_util.h"
 #include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/cookie_access_observer.mojom.h"
+#include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 #include "url/origin.h"
 
@@ -67,14 +83,14 @@ PreloadActivationReportManager::~PreloadActivationReportManager() = default;
 void PreloadActivationReportManager::ReportActivation(
     const GURL& endpoint,
     RenderFrameHost* rfh,
-    PreloadActivationReportType report_type) {
+    PreloadActivationReportType report_type,
+    const net::cookie_util::ParsedRequestCookies& request_cookies,
+    const GURL& cookie_url) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   CHECK(rfh);
 
   base::UmaHistogramEnumeration("Preloading.ActivationBeacon.ReportPreloadType",
                                 report_type);
-
-  url::Origin original_origin = url::Origin::Create(endpoint);
 
   std::string devtools_request_id = base::UnguessableToken::Create().ToString();
 
@@ -83,6 +99,7 @@ void PreloadActivationReportManager::ReportActivation(
   request->url = endpoint;
   request->method = net::HttpRequestHeaders::kGetMethod;
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->skip_service_worker = true;
   request->devtools_request_id = devtools_request_id;
   request->resource_type = static_cast<int>(blink::mojom::ResourceType::kPing);
   if (base::FeatureList::IsEnabled(
@@ -90,24 +107,153 @@ void PreloadActivationReportManager::ReportActivation(
     request->request_initiator = rfh->GetLastCommittedOrigin();
   }
 
+  scoped_refptr<network::SharedURLLoaderFactory> shared_factory;
+  mojo::Remote<network::mojom::URLLoaderFactory> frame_factory;
+  if (url_loader_factory_for_testing_) {
+    shared_factory = url_loader_factory_for_testing_;
+  } else if (base::FeatureList::IsEnabled(
+                 features::kPreloadActivationReportWithExtensionInterception)) {
+    rfh->CreateNetworkServiceDefaultFactory(
+        frame_factory.BindNewPipeAndPassReceiver());
+  } else {
+    shared_factory =
+        rfh->GetStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
+  }
+
+  FrameTreeNodeId frame_tree_node_id = rfh->GetFrameTreeNodeId();
+  GlobalRenderFrameHostId rfh_id = rfh->GetGlobalId();
+  net::CookieSettingOverrides cookie_setting_overrides =
+      rfh->GetCookieSettingOverrides();
+
+  if (request_cookies.empty()) {
+    SendActivationRequest(std::move(request), frame_tree_node_id, rfh_id,
+                          cookie_setting_overrides, std::move(shared_factory),
+                          std::move(frame_factory), /*sent_cookies=*/{});
+    return;
+  }
+
+  base::flat_set<std::string> allowed_cookie_names =
+      base::MakeFlatSet<std::string>(
+          request_cookies, {}, &net::cookie_util::ParsedRequestCookie::first);
+  const GURL& resolved_cookie_url =
+      cookie_url.is_empty() ? endpoint : cookie_url;
+
+  // `MakeAllInclusive()` is safe because the returned cookies are filtered to
+  // cookie names already sent on the initial prefetch or prerender request
+  // (which passed SameSite and cookie policy checks), and it sets
+  // `do_not_update_access_time`.
+  rfh->GetStoragePartition()
+      ->GetCookieManagerForBrowserProcess()
+      ->GetCookieList(
+          resolved_cookie_url, net::CookieOptions::MakeAllInclusive(),
+          net::CookiePartitionKeyCollection(
+              rfh->GetStorageKey().ToCookiePartitionKey()),
+          base::BindOnce(
+              &PreloadActivationReportManager::OnGotCookiesForActivation,
+              weak_ptr_factory_.GetWeakPtr(), std::move(request),
+              frame_tree_node_id, rfh_id, cookie_setting_overrides,
+              std::move(shared_factory), std::move(frame_factory),
+              std::move(allowed_cookie_names)));
+}
+
+void PreloadActivationReportManager::OnGotCookiesForActivation(
+    std::unique_ptr<network::ResourceRequest> request,
+    FrameTreeNodeId frame_tree_node_id,
+    GlobalRenderFrameHostId rfh_id,
+    net::CookieSettingOverrides cookie_setting_overrides,
+    scoped_refptr<network::SharedURLLoaderFactory> shared_factory,
+    mojo::Remote<network::mojom::URLLoaderFactory> frame_factory,
+    base::flat_set<std::string> allowed_cookie_names,
+    const net::CookieAccessResultList& cookies,
+    const net::CookieAccessResultList& excluded_cookies) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+
+  net::CookieAccessResultList filtered_cookies;
+  for (const auto& cookie_with_access_result : cookies) {
+    if (allowed_cookie_names.contains(
+            cookie_with_access_result.cookie.Name())) {
+      filtered_cookies.push_back(cookie_with_access_result);
+    }
+  }
+  if (!filtered_cookies.empty()) {
+    std::string serialized_cookies =
+        net::CanonicalCookie::BuildCookieLine(filtered_cookies);
+    if (!serialized_cookies.empty()) {
+      request->headers.SetHeader(net::HttpRequestHeaders::kCookie,
+                                 serialized_cookies);
+    } else {
+      filtered_cookies.clear();
+    }
+  }
+
+  SendActivationRequest(std::move(request), frame_tree_node_id, rfh_id,
+                        cookie_setting_overrides, std::move(shared_factory),
+                        std::move(frame_factory), std::move(filtered_cookies));
+}
+
+void PreloadActivationReportManager::SendActivationRequest(
+    std::unique_ptr<network::ResourceRequest> request,
+    FrameTreeNodeId frame_tree_node_id,
+    GlobalRenderFrameHostId rfh_id,
+    net::CookieSettingOverrides cookie_setting_overrides,
+    scoped_refptr<network::SharedURLLoaderFactory> shared_factory,
+    mojo::Remote<network::mojom::URLLoaderFactory> frame_factory,
+    net::CookieAccessResultList sent_cookies) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+
+  url::Origin original_origin = url::Origin::Create(request->url);
+  std::string devtools_request_id = request->devtools_request_id.value();
+
+  if (!sent_cookies.empty()) {
+    if (auto* rfh_impl = RenderFrameHostImpl::FromID(rfh_id)) {
+      std::vector<network::mojom::CookieOrLineWithAccessResultPtr>
+          reported_cookies;
+      reported_cookies.reserve(sent_cookies.size());
+      for (const auto& cookie_with_access_result : sent_cookies) {
+        reported_cookies.push_back(
+            network::mojom::CookieOrLineWithAccessResult::New(
+                network::mojom::CookieOrLine::NewCookie(
+                    cookie_with_access_result.cookie),
+                cookie_with_access_result.access_result));
+      }
+      std::vector<network::mojom::CookieAccessDetailsPtr> details_vector;
+      details_vector.push_back(network::mojom::CookieAccessDetails::New(
+          network::mojom::CookieAccessDetails::Type::kRead, request->url,
+          original_origin, original_origin,
+          net::SiteForCookies::FromOrigin(original_origin),
+          std::move(reported_cookies), devtools_request_id,
+          /*is_ad_tagged=*/false, cookie_setting_overrides));
+      rfh_impl->NotifyCookiesAccessed(
+          std::move(details_vector),
+          CookieAccessDetails::Source::kNonNavigation);
+    }
+  }
+
   devtools_instrumentation::OnPrefetchActivationBeaconWillBeSent(
-      rfh->GetFrameTreeNodeId(), devtools_request_id, *request);
+      frame_tree_node_id, devtools_request_id, *request);
 
   constexpr net::NetworkTrafficAnnotationTag traffic_annotation =
       net::DefineNetworkTrafficAnnotation("preload_activation_beacon", R"(
           semantics {
             sender: "Preload Activation Beacon Manager"
             description:
-              "Sends a beacon to notify the server that a prefetched or "
-              "prerendered page was activated."
+              "Sends a GET request to notify the origin server that a "
+              "prefetched or prerendered page was activated by a user "
+              "navigation, allowing the site to accurately measure the "
+              "precision and effectiveness of its speculative preloading."
             trigger:
               "A prefetched or prerendered page is consumed during navigation."
             destination: WEBSITE
-            data: "None."
+            data:
+              "The server-specified same-origin activation beacon URL (which "
+              "may include server-provided query parameters) and current "
+              "same-origin cookies from the cookie store whose names were sent "
+              "with the initial prefetch or prerender request."
             user_data {
-              type: NONE
+              type: SENSITIVE_URL
+              type: OTHER
             }
-            last_reviewed: "2026-05-13"
+            last_reviewed: "2026-12-07"
             internal {
               contacts {
                 owners: "//content/browser/preloading/OWNERS"
@@ -115,8 +261,12 @@ void PreloadActivationReportManager::ReportActivation(
             }
           }
           policy {
-            cookies_allowed: NO
-            setting: "The traffic can be disabled by the preloading policy."
+            cookies_allowed: YES
+            cookies_store: "user"
+            setting:
+              "Users can control this feature by changing the 'Preload pages' "
+              "setting in Settings > Performance "
+              "(chrome://settings/performance)."
             chrome_policy {
               NetworkPredictionOptions {
                 NetworkPredictionOptions: 2
@@ -133,7 +283,7 @@ void PreloadActivationReportManager::ReportActivation(
   LoaderInfo loader_info;
   loader_info.loader = std::move(loader);
   loader_info.devtools_request_id = devtools_request_id;
-  loader_info.frame_tree_node_id = rfh->GetFrameTreeNodeId();
+  loader_info.frame_tree_node_id = frame_tree_node_id;
 
   auto it = loaders_.insert(loaders_.end(), std::move(loader_info));
 
@@ -151,34 +301,25 @@ void PreloadActivationReportManager::ReportActivation(
       },
       weak_ptr_factory_.GetWeakPtr(), it, original_origin));
 
-  mojo::Remote<network::mojom::URLLoaderFactory> frame_factory;
-  network::mojom::URLLoaderFactory* factory = nullptr;
-
-  if (url_loader_factory_for_testing_) {
-    factory = url_loader_factory_for_testing_.get();
-  } else if (base::FeatureList::IsEnabled(
-                 features::kPreloadActivationReportWithExtensionInterception)) {
-    rfh->CreateNetworkServiceDefaultFactory(
-        frame_factory.BindNewPipeAndPassReceiver());
-    factory = frame_factory.get();
-  } else {
-    factory = rfh->GetStoragePartition()
-                  ->GetURLLoaderFactoryForBrowserProcess()
-                  .get();
-  }
+  network::mojom::URLLoaderFactory* factory =
+      shared_factory
+          ? static_cast<network::mojom::URLLoaderFactory*>(shared_factory.get())
+          : frame_factory.get();
 
   loader_ptr->DownloadHeadersOnly(
       factory,
       base::BindOnce(
           [](base::WeakPtr<PreloadActivationReportManager> manager,
              UrlLoaderList::iterator it,
-             mojo::Remote<network::mojom::URLLoaderFactory> keeper,
+             scoped_refptr<network::SharedURLLoaderFactory> shared_keeper,
+             mojo::Remote<network::mojom::URLLoaderFactory> frame_keeper,
              scoped_refptr<net::HttpResponseHeaders> headers) {
             if (manager) {
               manager->OnComplete(it, headers);
             }
           },
-          weak_ptr_factory_.GetWeakPtr(), it, std::move(frame_factory)));
+          weak_ptr_factory_.GetWeakPtr(), it, std::move(shared_factory),
+          std::move(frame_factory)));
 }
 
 void PreloadActivationReportManager::OnRedirect(

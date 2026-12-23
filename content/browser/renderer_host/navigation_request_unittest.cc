@@ -21,6 +21,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/browser/embedder_isolation_info.h"
+#include "content/browser/preloading/preload_activation_report_manager.h"
 #include "content/browser/renderer_host/frame_navigation_entry.h"
 #include "content/browser/renderer_host/navigation_entry_impl.h"
 #include "content/browser/renderer_host/navigation_throttle_runner.h"
@@ -62,9 +63,11 @@
 #include "net/ssl/ssl_connection_status_flags.h"
 #include "services/network/public/cpp/content_security_policy/content_security_policy.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/device_bound_sessions.mojom.h"
 #include "services/network/public/mojom/service_worker_router_info.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/navigation/navigation_params.h"
@@ -3176,6 +3179,66 @@ TEST_F(NavigationRequestTest,
   ASSERT_TRUE(error_token.has_value());
   EXPECT_EQ(*error_token, main_rfh()->GetDocumentToken());
   EXPECT_NE(*error_token, *committed_token);
+}
+
+TEST_F(NavigationRequestTest, ErrorPageCommitDoesNotSendActivationBeacon) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPrefetchActivationBeacon);
+  network::TestURLLoaderFactory test_url_loader_factory;
+  auto* manager = PreloadActivationReportManager::GetOrCreateForBrowserContext(
+      browser_context());
+  manager->SetURLLoaderFactoryForTesting(
+      test_url_loader_factory.GetSafeWeakWrapper());
+
+  const GURL kUrl("https://a.com/prefetched");
+  const GURL kBeaconUrl("https://a.com/beacon");
+  const net::cookie_util::ParsedRequestCookies kCookies = {{"c1", "v1"}};
+
+  auto navigation =
+      NavigationSimulatorImpl::CreateRendererInitiated(kUrl, main_rfh());
+  navigation->SetResponseHeaders(
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("on-prefetch-activation", "/beacon")
+          .Build());
+  navigation->set_response_postprocess_hook(base::BindLambdaForTesting(
+      [&kCookies](network::mojom::URLResponseHead& response) {
+        response.was_in_prefetch_cache = true;
+        response.request_cookies = kCookies;
+      }));
+
+  navigation->Start();
+  NavigationRequest* request =
+      NavigationRequest::From(navigation->GetNavigationHandle());
+  ASSERT_NE(request, nullptr);
+
+  bool saw_populated_beacon_on_response = false;
+  auto throttle = std::make_unique<TestNavigationThrottle>(
+      *request->GetNavigationThrottleRegistryForTesting());
+  throttle->SetCallback(TestNavigationThrottle::WILL_PROCESS_RESPONSE,
+                        base::BindLambdaForTesting([&]() {
+                          saw_populated_beacon_on_response =
+                              request->activation_beacon_url() == kBeaconUrl &&
+                              request->request_cookies() == kCookies;
+                        }));
+  throttle->SetResponse(TestNavigationThrottle::WILL_PROCESS_RESPONSE,
+                        TestNavigationThrottle::SYNCHRONOUS,
+                        NavigationThrottle::BLOCK_RESPONSE);
+  request->RegisterThrottleForTesting(std::move(throttle));
+
+  navigation->ReadyToCommit();
+  EXPECT_TRUE(saw_populated_beacon_on_response);
+  EXPECT_TRUE(request->activation_beacon_url().is_empty());
+  EXPECT_TRUE(request->request_cookies().empty());
+
+  // Also verify `DidCommitNavigation()`'s `state_ == DID_COMMIT` guard
+  // suppresses beacon dispatch even if beacon state is present when committing
+  // an error page.
+  request->SetActivationBeacon(
+      kBeaconUrl, PreloadActivationReportType::kPrefetch, kCookies);
+  navigation->CommitErrorPage();
+  EXPECT_TRUE(navigation->GetFinalRenderFrameHost()->IsErrorDocument());
+  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_EQ(manager->GetLoaderCountForTesting(), 0u);
 }
 
 }  // namespace content

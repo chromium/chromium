@@ -48,6 +48,7 @@
 #include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/preloading/prefetch/prefetch_service.h"
 #include "content/browser/preloading/prefetch/prefetch_test_util_internal.h"
+#include "content/browser/preloading/preload_activation_report_manager.h"
 #include "content/browser/preloading/preload_activation_report_utils.h"
 #include "content/browser/preloading/preloading.h"
 #include "content/browser/preloading/preloading_attempt_impl.h"
@@ -20270,6 +20271,45 @@ class PrerenderActivationBeaconBrowserTest
     return it != beacon_request_counts_.end() ? it->second : 0;
   }
 
+  std::string GetBeaconRequestCookie(const GURL& url) const {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    auto it = beacon_request_cookies_.find(url);
+    return it != beacon_request_cookies_.end() ? it->second : std::string();
+  }
+
+  void RunActivationBeaconSendsFilteredCookiesTest() {
+    GURL referrer_url = GetUrl("/empty.html");
+    GURL prerender_url = GetUrl("/prerender?beacon=/beacon");
+    GURL beacon_url = GetUrl("/beacon");
+
+    ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                          "t0_cookie=1"));
+    ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                          "deleted_cookie=1"));
+    ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+    base::RunLoop beacon_run_loop;
+    SetBeaconCallback(beacon_url, beacon_run_loop.QuitClosure());
+
+    PrerenderHostId host_id = AddPrerender(prerender_url);
+    ASSERT_TRUE(host_id);
+
+    // Mutate the cookie jar after prerender completes and before activation:
+    // update `t0_cookie`, delete `deleted_cookie`, and add `t1_cookie`.
+    ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                          "t0_cookie=updated"));
+    ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                          "deleted_cookie=; Max-Age=0"));
+    ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                          "t1_cookie=2"));
+
+    NavigatePrimaryPage(prerender_url);
+    beacon_run_loop.Run();
+
+    EXPECT_TRUE(WasBeaconSeen(beacon_url));
+    EXPECT_EQ(GetBeaconRequestCookie(beacon_url), "t0_cookie=updated");
+  }
+
  private:
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request) {
@@ -20310,12 +20350,18 @@ class PrerenderActivationBeaconBrowserTest
 
     if (base::StartsWith(path, "/beacon", base::CompareCase::SENSITIVE)) {
       EXPECT_EQ(request.method, net::test_server::METHOD_GET);
+      std::string cookie_header;
+      if (auto cookie_it =
+              request.headers.find(net::HttpRequestHeaders::kCookie);
+          cookie_it != request.headers.end()) {
+        cookie_header = cookie_it->second;
+      }
 
       GetUIThreadTaskRunner({})->PostTask(
           FROM_HERE,
           base::BindOnce(
               &PrerenderActivationBeaconBrowserTest::SetBeaconSeenOnUIThread,
-              base::Unretained(this), request_url));
+              base::Unretained(this), request_url, cookie_header));
 
       auto http_response =
           std::make_unique<net::test_server::BasicHttpResponse>();
@@ -20338,9 +20384,11 @@ class PrerenderActivationBeaconBrowserTest
     return nullptr;
   }
 
-  void SetBeaconSeenOnUIThread(const GURL& url) {
+  void SetBeaconSeenOnUIThread(const GURL& url,
+                               const std::string& cookie_header) {
     DCHECK_CURRENTLY_ON(BrowserThread::UI);
     beacon_request_counts_[url]++;
+    beacon_request_cookies_[url] = cookie_header;
     auto it = beacon_callbacks_.find(url);
     if (it != beacon_callbacks_.end()) {
       auto cb = std::move(it->second);
@@ -20354,6 +20402,7 @@ class PrerenderActivationBeaconBrowserTest
   // These must only be accessed on the UI thread.
   std::map<GURL, base::OnceClosure> beacon_callbacks_;
   std::map<GURL, int> beacon_request_counts_;
+  std::map<GURL, std::string> beacon_request_cookies_;
 };
 
 IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconBrowserTest,
@@ -20809,8 +20858,109 @@ IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconBrowserTest,
   EXPECT_FALSE(WasBeaconSeen(cross_origin_beacon_url));
 }
 
+IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconBrowserTest,
+                       ActivationBeaconSendsFilteredCookies) {
+  ASSERT_TRUE(IsPrerender2FallbackPrefetchSpecRulesEnabled());
+  RunActivationBeaconSendsFilteredCookiesTest();
+}
+
+class PrerenderActivationBeaconFallbackDisabledBrowserTest
+    : public PrerenderActivationBeaconBrowserTest {
+ public:
+  PrerenderActivationBeaconFallbackDisabledBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kPrerender2FallbackPrefetchSpecRules);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconFallbackDisabledBrowserTest,
+                       DirectPrerenderActivationBeaconSendsFilteredCookies) {
+  ASSERT_FALSE(IsPrerender2FallbackPrefetchSpecRulesEnabled());
+  RunActivationBeaconSendsFilteredCookiesTest();
+}
+
+class PrefetchToPrerenderFallbackActivationBeaconBrowserTest
+    : public PrerenderActivationBeaconBrowserTest {
+ public:
+  PrefetchToPrerenderFallbackActivationBeaconBrowserTest() {
+    std::vector<base::test::FeatureRef> enabled_features = {
+        features::kPrefetchTesting, features::kPrefetchActivationBeacon};
+    std::vector<base::test::FeatureRef> disabled_features = {
+        features::kPrerenderActivationBeacon};
+
+    if (GetParam()) {
+      enabled_features.push_back(
+          features::kPreloadActivationReportWithExtensionInterception);
+    } else {
+      disabled_features.push_back(
+          features::kPreloadActivationReportWithExtensionInterception);
+    }
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(
+    PrefetchToPrerenderFallbackActivationBeaconBrowserTest,
+    PrefetchToPrerenderFallbackActivationBeaconSendsFilteredCookies) {
+  GURL referrer_url = GetUrl("/empty.html");
+  GURL url = GetUrl("/prefetch_and_prerender?beacon=/beacon");
+  GURL beacon_url = GetUrl("/beacon");
+
+  ASSERT_TRUE(
+      SetCookie(web_contents()->GetBrowserContext(), referrer_url, "t0=1"));
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                        "deleted=1"));
+  ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+  base::RunLoop beacon_run_loop;
+  SetBeaconCallback(beacon_url, beacon_run_loop.QuitClosure());
+
+  test::TestPrefetchWatcher watcher;
+  AddPrefetchAsync(url);
+  watcher.WaitUntilPrefetchResponseCompleted(
+      current_frame_host()->GetDocumentToken(), url);
+  EXPECT_EQ(GetRequestCount(url), 1);
+
+  PrerenderHostId host_id = AddPrerender(url);
+  ASSERT_TRUE(host_id);
+  EXPECT_EQ(GetRequestCount(url), 1);
+
+  // Mutate the cookie jar before activation: update `t0`, delete `deleted`,
+  // and add `t1`.
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                        "t0=updated"));
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                        "deleted=; Max-Age=0"));
+  ASSERT_TRUE(
+      SetCookie(web_contents()->GetBrowserContext(), referrer_url, "t1=2"));
+
+  NavigatePrimaryPage(url);
+  beacon_run_loop.Run();
+
+  EXPECT_TRUE(WasBeaconSeen(beacon_url));
+  EXPECT_EQ(GetBeaconRequestCookie(beacon_url), "t0=updated");
+  histogram_tester().ExpectUniqueSample(
+      "Preloading.ActivationBeacon.StatusOnResponseStarted",
+      PreloadActivationBeaconStatus::kHandledByPrefetch, 1);
+  histogram_tester().ExpectUniqueSample(
+      "Preloading.ActivationBeacon.ReportPreloadType",
+      PreloadActivationReportType::kPrefetch, 1);
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          PrerenderActivationBeaconBrowserTest,
+                         ::testing::Bool());
+INSTANTIATE_TEST_SUITE_P(All,
+                         PrerenderActivationBeaconFallbackDisabledBrowserTest,
+                         ::testing::Bool());
+INSTANTIATE_TEST_SUITE_P(All,
+                         PrefetchToPrerenderFallbackActivationBeaconBrowserTest,
                          ::testing::Bool());
 INSTANTIATE_TEST_SUITE_P(All,
                          PrerenderActivationBeaconRedirectBrowserTest,

@@ -7,13 +7,20 @@
 
 #include <list>
 #include <memory>
+#include <string>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/frame_tree_node_id.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "net/cookies/canonical_cookie.h"
+#include "net/cookies/cookie_setting_override.h"
+#include "net/cookies/cookie_util.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_loader_factory.mojom-forward.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -23,6 +30,7 @@ class HttpResponseHeaders;
 }  // namespace net
 
 namespace network {
+struct ResourceRequest;
 class SimpleURLLoader;
 namespace mojom {
 class URLResponseHead;
@@ -32,6 +40,7 @@ class URLResponseHead;
 namespace content {
 
 class BrowserContext;
+struct GlobalRenderFrameHostId;
 class RenderFrameHost;
 
 // The preload type for which
@@ -64,10 +73,15 @@ class CONTENT_EXPORT PreloadActivationReportManager
   static PreloadActivationReportManager* GetOrCreateForBrowserContext(
       BrowserContext* browser_context);
 
-  // Sends a credentialless GET request to the specified endpoint.
-  void ReportActivation(const GURL& endpoint,
-                        RenderFrameHost* rfh,
-                        PreloadActivationReportType report_type);
+  // Sends a GET request to the specified endpoint carrying live cookies for
+  // `cookie_url` (or `endpoint` if `cookie_url` is empty) filtered to the
+  // cookie names present in `request_cookies`.
+  void ReportActivation(
+      const GURL& endpoint,
+      RenderFrameHost* rfh,
+      PreloadActivationReportType report_type,
+      const net::cookie_util::ParsedRequestCookies& request_cookies = {},
+      const GURL& cookie_url = GURL());
 
   size_t GetLoaderCountForTesting() const { return loaders_.size(); }
 
@@ -93,6 +107,24 @@ class CONTENT_EXPORT PreloadActivationReportManager
 
   PreloadActivationReportManager();
 
+  void OnGotCookiesForActivation(
+      std::unique_ptr<network::ResourceRequest> request,
+      FrameTreeNodeId frame_tree_node_id,
+      GlobalRenderFrameHostId rfh_id,
+      net::CookieSettingOverrides cookie_setting_overrides,
+      scoped_refptr<network::SharedURLLoaderFactory> shared_factory,
+      mojo::Remote<network::mojom::URLLoaderFactory> frame_factory,
+      base::flat_set<std::string> allowed_cookie_names,
+      const net::CookieAccessResultList& cookies,
+      const net::CookieAccessResultList& excluded_cookies);
+  void SendActivationRequest(
+      std::unique_ptr<network::ResourceRequest> request,
+      FrameTreeNodeId frame_tree_node_id,
+      GlobalRenderFrameHostId rfh_id,
+      net::CookieSettingOverrides cookie_setting_overrides,
+      scoped_refptr<network::SharedURLLoaderFactory> shared_factory,
+      mojo::Remote<network::mojom::URLLoaderFactory> frame_factory,
+      net::CookieAccessResultList sent_cookies);
   void OnRedirect(UrlLoaderList::iterator it,
                   const url::Origin& original_origin,
                   const GURL& url_before_redirect,

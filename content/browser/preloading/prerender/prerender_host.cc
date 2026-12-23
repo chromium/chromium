@@ -761,6 +761,7 @@ void PrerenderHost::ReadyToCommitNavigation(
     return;
   }
 
+  initial_final_response_url_ = navigation_request->GetURL();
   bool has_no_vary_search_with_parse_error_header = false;
   if (navigation_request->response() &&
       navigation_request->response()->parsed_headers) {
@@ -933,15 +934,28 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   main_frame_document_state_ = MainFrameDocumentState::kNone;
 
   if (!activation_beacon_url_.is_empty()) {
-    auto* manager =
-        PreloadActivationReportManager::GetOrCreateForBrowserContext(
-            web_contents_->GetBrowserContext());
-    manager->ReportActivation(activation_beacon_url_,
-                              GetFrameTree()->root()->current_frame_host(),
-                              PreloadActivationReportType::kPrerender);
-    GetContentClient()->browser()->LogWebFeatureForCurrentPage(
-        GetFrameTree()->root()->current_frame_host(),
-        blink::mojom::WebFeature::kPrefetchAndPrerenderActivationBeacon);
+    navigation_request.SetActivationBeacon(
+        activation_beacon_url_, PreloadActivationReportType::kPrerender,
+        std::move(request_cookies_), initial_final_response_url_);
+  } else if (GetInitialNavigationId() ==
+                 GetPrerenderedMainFrameHost()->GetNavigationId() &&
+             !navigation_request.activation_beacon_url().is_empty() &&
+             url::Origin::Create(navigation_request.activation_beacon_url())
+                 .IsSameOriginWith(
+                     url::Origin::Create(initial_final_response_url_))) {
+    // When a prefetch-backed prerender activates with
+    // `kPrefetchActivationBeacon` enabled and `kPrerenderActivationBeacon`
+    // disabled (e.g. via `chrome://flags/#prefetch-activation-beacon`, a
+    // `kPrerenderActivationBeacon` kill-switch, or prefetch-only tests),
+    // `NavigationRequest::OnResponseStarted()` populates
+    // `activation_beacon_url_` from `last_response_head()`, whose
+    // `request_cookies` were already stripped before commit. Attach the
+    // initial navigation's cookies stored on `this` if the prerendered main
+    // frame has not committed a subsequent cross-document navigation.
+    navigation_request.SetActivationBeacon(
+        navigation_request.activation_beacon_url(),
+        PreloadActivationReportType::kPrefetch, std::move(request_cookies_),
+        initial_final_response_url_);
   }
 
   FrameTree& target_frame_tree = web_contents_->GetPrimaryFrameTree();
