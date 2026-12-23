@@ -141,6 +141,17 @@ void ReportUploader::SetRequestAndUpload(const ReportGenerationConfig& config,
   Upload();
 }
 
+void ReportUploader::ScheduleRetry(const ReportGenerationConfig& config,
+                                   bool has_attempted_upload,
+                                   ReportCallback callback) {
+  CHECK(listener_);
+  config_ = config;
+  requests_ = ReportRequestQueue();
+  callback_ = std::move(callback);
+  has_attempted_upload_ = has_attempted_upload;
+  Retry();
+}
+
 void ReportUploader::Upload() {
   if (requests_.empty()) {
     // Skip metrics because no upload was attempted for an empty queue.
@@ -151,7 +162,8 @@ void ReportUploader::Upload() {
   auto callback = base::BindRepeating(&ReportUploader::OnRequestFinished,
                                       weak_ptr_factory_.GetWeakPtr());
 
-  if (backoff_entry_.failure_count() == 0 && !requests_.empty()) {
+  if ((backoff_entry_.failure_count() == 0 || !has_attempted_upload_) &&
+      !requests_.empty()) {
     size_t request_size = 0;
     switch (config_.report_type) {
       case ReportType::kBrowser:
@@ -169,6 +181,7 @@ void ReportUploader::Upload() {
                       GetReportTypeMetricSuffix(config_.report_type)}),
         request_size / 1024);
   }
+  has_attempted_upload_ = true;
 
   switch (config_.report_type) {
     case ReportType::kBrowser:
@@ -269,6 +282,9 @@ void ReportUploader::RemoveListener(Listener* listener) {
   }
   listener_ = nullptr;
   backoff_request_timer_.Stop();
+  // The listener is removed when its report cycle ends, so the next cycle
+  // starts without an upload.
+  has_attempted_upload_ = false;
 }
 
 bool ReportUploader::HasListener(Listener* listener) const {
@@ -278,7 +294,8 @@ bool ReportUploader::HasListener(Listener* listener) const {
 void ReportUploader::Retry() {
   backoff_entry_.InformOfRequest(false);
   if (HasRetriedTooOften()) {
-    SendResponse(ReportStatus::kTransientError);
+    SendResponse(ReportStatus::kTransientError,
+                 /*record_metric=*/has_attempted_upload_);
     return;
   }
   backoff_request_timer_.Start(
@@ -316,6 +333,7 @@ void ReportUploader::SendResponse(ReportStatus status, bool record_metric) {
     // `this`.
     RecordReportUploadResultMetric(config_, status);
   }
+  has_attempted_upload_ = false;
   listener_ = nullptr;
   if (callback_) {
     std::move(callback_).Run(status);

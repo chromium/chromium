@@ -4,6 +4,7 @@
 
 #include "components/enterprise/browser/reporting/report_scheduler.h"
 
+#include <array>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -201,7 +202,8 @@ class MockReportGenerator : public ReportGenerator {
 
 class MockReportUploader : public ReportUploader {
  public:
-  MockReportUploader() : ReportUploader(nullptr, 0) {}
+  explicit MockReportUploader(int maximum_number_of_retries = 0)
+      : ReportUploader(nullptr, maximum_number_of_retries) {}
 
   MockReportUploader(const MockReportUploader&) = delete;
   MockReportUploader& operator=(const MockReportUploader&) = delete;
@@ -1313,6 +1315,30 @@ class EnabledProfileSecuritySignalsReportSchedulerTest
                                std::move(cert_selectors), is_retrying);
   }
 
+  void SetUploaderWithRetries(int maximum_number_of_retries) {
+    auto uploader =
+        std::make_unique<MockReportUploader>(maximum_number_of_retries);
+    uploader_ = nullptr;
+    uploader_ptr_ = std::move(uploader);
+    uploader_ = uploader_ptr_.get();
+  }
+
+  void FailChallengeAndWaitForRetry(
+      policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback&
+          challenge_callback,
+      policy::DeviceManagementStatus status,
+      base::TimeDelta backoff_bound) {
+    ASSERT_TRUE(challenge_callback);
+    // Leaves `challenge_callback` null for the next fetch to refill.
+    std::exchange(challenge_callback, {})
+        .Run(status, em::GenerateChromeProfileChallengeResponse());
+    EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+              ReportTrigger::kTriggerProfileOpened);
+    task_environment_.FastForwardBy(base::Minutes(1));
+    EXPECT_FALSE(challenge_callback);
+    task_environment_.FastForwardBy(backoff_bound - base::Minutes(1));
+  }
+
   MockReportUploader& QueueUploader() {
     auto uploader = std::make_unique<MockReportUploader>();
     MockReportUploader& uploader_ref = *uploader;
@@ -2192,7 +2218,7 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
 }
 
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
-       ReportGenerationProceedsWhenChallengeFetchFails) {
+       ReportGenerationProceedsWhenChallengeFetchFailsNonTransiently) {
   TestingProfile* profile = profile_manager_.CreateTestingProfile("profile");
 
   // Enable reporting and security signals
@@ -2214,10 +2240,11 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
       kSecuritySignalsClientCertificatesSelectors,
       base::Value(policy_value.Clone()));
 
-  // Expect challenge fetch to FAIL
+  // Non-transient failures (e.g. HTTP 400 when attestation is disabled on the
+  // server) still proceed without a challenge.
   em::GenerateChromeProfileChallengeResponse challenge_response;
   EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
-      .WillOnce(RunOnceCallback<0>(policy::DM_STATUS_REQUEST_FAILED,
+      .WillOnce(RunOnceCallback<0>(policy::DM_STATUS_REQUEST_INVALID,
                                    challenge_response));
 
   // Expect report generation and upload with EMPTY challenge
@@ -2246,6 +2273,279 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
 
   // Run pending task to trigger report.
   task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       TransientChallengeFetchFailureRetriesWithBackoffThenUploads) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  SetUploaderWithRetries(/*maximum_number_of_retries=*/3);
+
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .Times(4)
+      .WillRepeatedly(MoveArg<0>(&challenge_callback));
+  ExpectProfileGenerations(1);
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_4",
+                        selectors.Clone(), /*is_retrying=*/true),
+      ReportUploader::kSuccess);
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // Each transient error schedules a non-zero backoff retry without uploading.
+  constexpr auto kTransientAttempts =
+      std::to_array<std::pair<policy::DeviceManagementStatus, base::TimeDelta>>(
+          {
+              {policy::DM_STATUS_REQUEST_FAILED, base::Minutes(3)},
+              {policy::DM_STATUS_TEMPORARY_UNAVAILABLE, base::Minutes(5)},
+              {policy::DM_STATUS_SERVICE_TOO_MANY_REQUESTS, base::Minutes(9)},
+          });
+  for (const auto& [status, backoff_bound] : kTransientAttempts) {
+    ASSERT_NO_FATAL_FAILURE(FailChallengeAndWaitForRetry(
+        challenge_callback, status, backoff_bound));
+  }
+
+  ASSERT_TRUE(challenge_callback);
+  std::move(challenge_callback)
+      .Run(policy::DM_STATUS_SUCCESS, CreateChallengeResponse("challenge_4"));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+  EXPECT_FALSE(profile->GetPrefs()
+                   ->GetTime(kLastSignalsUploadAttemptTimestamp)
+                   .is_null());
+  // The upload trigger is recorded once (8 = kProfileOpened), for the upload
+  // after the retries.
+  histogram_tester_.ExpectUniqueSample(kUploadTriggerMetricName, 8, 1);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       TransientChallengeFetchFailureRetriesUpToLimitWithoutUploading) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  SetUploaderWithRetries(/*maximum_number_of_retries=*/3);
+
+  // The initial fetch and all 3 retries fail transiently.
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .Times(4)
+      .WillRepeatedly(MoveArg<0>(&challenge_callback));
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_)).Times(0);
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(_, _, _)).Times(0);
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // Each of the first 3 failures schedules a retry after a 2, 4, then 8 minute
+  // backoff (minus up to 10% jitter) that fetches a new challenge.
+  constexpr auto kBackoffBounds = std::to_array<base::TimeDelta>(
+      {base::Minutes(3), base::Minutes(5), base::Minutes(9)});
+  for (base::TimeDelta backoff_bound : kBackoffBounds) {
+    ASSERT_NO_FATAL_FAILURE(FailChallengeAndWaitForRetry(
+        challenge_callback, policy::DM_STATUS_TEMPORARY_UNAVAILABLE,
+        backoff_bound));
+  }
+
+  // The 4th failure exceeds the retry limit and ends the cycle without
+  // generating or uploading a report.
+  ASSERT_TRUE(challenge_callback);
+  std::exchange(challenge_callback, {})
+      .Run(policy::DM_STATUS_TEMPORARY_UNAVAILABLE,
+           em::GenerateChromeProfileChallengeResponse());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+
+  // No 5th fetch happens, even after the next 16 minute backoff would have
+  // elapsed.
+  task_environment_.FastForwardBy(base::Minutes(20));
+  EXPECT_FALSE(challenge_callback);
+  EXPECT_TRUE(profile->GetPrefs()
+                  ->GetTime(kLastSignalsUploadAttemptTimestamp)
+                  .is_null());
+  // No upload was attempted in the cycle, so no upload result is recorded.
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.CloudReporting.ReportUploadResult.ProfileSignalsOnly", 0);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       TransientChallengeFetchFailureAfterUploadRetryDoesNotUploadCertless) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  // MockReportUploader::SetRequestAndUpload does not increment the uploader's
+  // failure count; shared retry budget is verified in ReportUploaderTest.
+  SetUploaderWithRetries(/*maximum_number_of_retries=*/1);
+
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(RunOnceCallback<0>(policy::DM_STATUS_SUCCESS,
+                                   CreateChallengeResponse("challenge_1")))
+      .WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_TEMPORARY_UNAVAILABLE,
+                             em::GenerateChromeProfileChallengeResponse()))
+      .WillOnce(RunOnceCallback<0>(policy::DM_STATUS_SUCCESS,
+                                   CreateChallengeResponse("challenge_3")));
+  ExpectProfileGenerations(2);
+  ReportGenerationConfig initial_config = SignalsOnlyConfig(
+      ReportTrigger::kTriggerProfileOpened, "challenge_1", selectors.Clone());
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // Simulate an upload retry hitting a transient challenge outage.
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_3",
+                        selectors.Clone(), /*is_retrying=*/true),
+      ReportUploader::kSuccess);
+  uploader_->NotifyReportWillRetry(initial_config);
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerProfileOpened);
+
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+  // Both uploads belong to one cycle, so the upload trigger is recorded once
+  // (8 = kProfileOpened).
+  histogram_tester_.ExpectUniqueSample(kUploadTriggerMetricName, 8, 1);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       TransientChallengeFetchFailureAfterUploadRecordsUploadResult) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  // With no retries left, a challenge failure on the upload retry exhausts the
+  // budget immediately.
+  SetUploaderWithRetries(/*maximum_number_of_retries=*/0);
+
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(RunOnceCallback<0>(policy::DM_STATUS_SUCCESS,
+                                   CreateChallengeResponse("challenge_1")))
+      .WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_TEMPORARY_UNAVAILABLE,
+                             em::GenerateChromeProfileChallengeResponse()));
+  ExpectProfileGenerations(1);
+  ReportGenerationConfig initial_config = SignalsOnlyConfig(
+      ReportTrigger::kTriggerProfileOpened, "challenge_1", selectors.Clone());
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // The cycle already sent an upload, so running out of retries on the
+  // challenge failure records the upload result.
+  uploader_->NotifyReportWillRetry(initial_config);
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.CloudReporting.ReportUploadResult.ProfileSignalsOnly",
+      ReportUploader::ReportStatus::kTransientError, 1);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       TransientChallengeFetchFailureCancelledWhenSecuritySignalsDisabled) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  SetUploaderWithRetries(/*maximum_number_of_retries=*/2);
+
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_TEMPORARY_UNAVAILABLE,
+                             em::GenerateChromeProfileChallengeResponse()));
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_)).Times(0);
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(_, _, _)).Times(0);
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerProfileOpened);
+
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/false);
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(
+    EnabledProfileSecuritySignalsReportSchedulerTest,
+    TransientChallengeFetchFailureSkipsChallengeIfSelectorsClearedInBackoff) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  SetUploaderWithRetries(/*maximum_number_of_retries=*/2);
+
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_TEMPORARY_UNAVAILABLE,
+                             em::GenerateChromeProfileChallengeResponse()));
+  ExpectProfileGenerations(1);
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/true),
+      ReportUploader::kSuccess);
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerProfileOpened);
+
+  profile->GetTestingPrefService()->RemoveManagedPref(
+      kSecuritySignalsClientCertificatesSelectors);
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       NoChallengeFetchedWhenCertificateCollectionDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      enterprise_signals::features::kCertificateCollectionEnabled);
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+
+  // No certificates can be collected, so no challenge is fetched and a
+  // challenge outage cannot hold the report back.
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_)).Times(0);
+  ExpectProfileGenerations(1);
+  ExpectUploadWithStatus(SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened,
+                                           std::nullopt, selectors.Clone()),
+                         ReportUploader::kSuccess);
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedForSelectorChangeWithoutCertificateCollection) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      enterprise_signals::features::kCertificateCollectionEnabled);
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_)).Times(0);
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt,
+                        selectors_a.Clone()),
+      /*expected_generations=*/1, upload_callback));
+
+  // Without certificate collection, a selector change cannot change the
+  // report, so it does not need a follow-up.
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  FinishUploadAndExpectIdle(std::move(upload_callback));
 }
 
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
@@ -2967,8 +3267,9 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
 
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
        SecurityTriggerKeptWhenSelectorsChangedDuringFailedChallengeFetch) {
+  // Non-transient failure proceeds without a challenge, keeping snapshot [A].
   ExpectSecurityTriggerKeptWhenSelectorsChangedDuringUnusableChallenge(
-      policy::DM_STATUS_REQUEST_FAILED, /*response_challenge=*/std::nullopt);
+      policy::DM_STATUS_REQUEST_INVALID, /*response_challenge=*/std::nullopt);
 }
 
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
@@ -3078,7 +3379,7 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
   TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
 
   std::move(challenge_callback)
-      .Run(policy::DM_STATUS_REQUEST_FAILED,
+      .Run(policy::DM_STATUS_REQUEST_INVALID,
            em::GenerateChromeProfileChallengeResponse());
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),

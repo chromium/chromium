@@ -66,6 +66,19 @@ auto ScheduleProfileResponse(policy::CloudPolicyClient::Result result) {
   };
 }
 
+ReportGenerationConfig CreateSignalsOnlyProfileConfig() {
+  return ReportGenerationConfig(ReportTrigger::kTriggerProfileOpened,
+                                ReportType::kProfileReport,
+                                SecuritySignalsMode::kSignalsOnly,
+                                /*use_cookies=*/false);
+}
+
+ReportRequestQueue CreateSingleProfileRequestQueue() {
+  ReportRequestQueue requests;
+  requests.push(std::make_unique<ReportRequest>(ReportType::kProfileReport));
+  return requests;
+}
+
 }  // namespace
 
 class ReportUploaderTest : public ::testing::Test {
@@ -466,6 +479,214 @@ TEST_F(ReportUploaderTestWithProfileReportType, RemoveListenerStopsRetryTimer) {
   // Fast forward past the retry timer. Listener should not be notified and
   // no unexpected upload or crash should occur.
   RunNextTask();
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       ScheduleRetryNotifiesListenerWithoutUploading) {
+  CreateUploader(/*retry_count=*/1);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+
+  EXPECT_CALL(client_, UploadChromeProfileReport(_, _, _)).Times(0);
+  EXPECT_CALL(listener, OnReportWillRetry(config)).Times(1);
+
+  uploader_->ScheduleRetry(
+      config, /*has_attempted_upload=*/false,
+      base::BindOnce(&ReportUploaderTest::OnReportUploaded,
+                     base::Unretained(this), ReportUploader::kSuccess));
+  EXPECT_FALSE(has_responded_);
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_FALSE(has_responded_);
+  uploader_->RemoveListener(&listener);
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       ScheduleRetryExhaustedWithoutUploadSkipsMetric) {
+  CreateUploader(/*retry_count=*/0);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+
+  EXPECT_CALL(client_, UploadChromeProfileReport(_, _, _)).Times(0);
+  EXPECT_CALL(listener, OnReportWillRetry(_)).Times(0);
+
+  base::test::TestFuture<ReportUploader::ReportStatus> result;
+  uploader_->ScheduleRetry(
+      config, /*has_attempted_upload=*/false,
+      base::BindLambdaForTesting([&](ReportUploader::ReportStatus s) {
+        uploader_.reset();
+        result.SetValue(s);
+      }));
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_EQ(result.Get(), ReportUploader::kTransientError);
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.CloudReporting.ReportUploadResult.ProfileSignalsOnly", 0);
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       ScheduleRetrySharesBackoffAndBudgetWithUpload) {
+  CreateUploader(/*retry_count=*/2);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+  base::test::TestFuture<ReportUploader::ReportStatus> result;
+
+  EXPECT_CALL(client_, UploadChromeProfileReport(/*use_cookies=*/false, _, _))
+      .WillOnce(ScheduleProfileResponse(policy::CloudPolicyClient::Result(
+          policy::DM_STATUS_TEMPORARY_UNAVAILABLE)));
+  EXPECT_CALL(listener, OnReportWillRetry(config))
+      .Times(2)
+      .WillRepeatedly([&](const ReportGenerationConfig& retry_config) {
+        uploader_->SetListener(&listener);
+        uploader_->ScheduleRetry(retry_config, /*has_attempted_upload=*/true,
+                                 result.GetCallback());
+      });
+
+  uploader_->SetRequestAndUpload(config, CreateSingleProfileRequestQueue(),
+                                 base::DoNothing());
+  // Failure 1 (upload 503): initial backoff is [1.8m, 2m].
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(result.IsReady());
+  // Fires retry 1 -> ScheduleRetry (failure 2): backoff is [3.6m, 4m].
+  task_environment_.FastForwardBy(base::Minutes(2));
+  EXPECT_FALSE(result.IsReady());
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_FALSE(result.IsReady());
+  // Fires retry 2 -> ScheduleRetry (failure 3 > 2): exhausts synchronously and
+  // still records kTransientError because an upload was attempted.
+  task_environment_.FastForwardBy(base::Minutes(2));
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_EQ(result.Get(), ReportUploader::kTransientError);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.CloudReporting.ReportUploadResult.ProfileSignalsOnly",
+      ReportUploader::ReportStatus::kTransientError, 1);
+  uploader_->RemoveListener(&listener);
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       ScheduleRetryRemoveListenerCancelsTimerWithoutUploading) {
+  CreateUploader(/*retry_count=*/2);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+  base::test::TestFuture<ReportUploader::ReportStatus> result;
+
+  EXPECT_CALL(client_, UploadChromeProfileReport(/*use_cookies=*/false, _, _))
+      .WillOnce(ScheduleProfileResponse(policy::CloudPolicyClient::Result(
+          policy::DM_STATUS_TEMPORARY_UNAVAILABLE)));
+  EXPECT_CALL(listener, OnReportWillRetry(config))
+      .WillOnce([&](const ReportGenerationConfig& retry_config) {
+        uploader_->SetListener(&listener);
+        uploader_->ScheduleRetry(retry_config, /*has_attempted_upload=*/true,
+                                 result.GetCallback());
+      });
+
+  uploader_->SetRequestAndUpload(config, CreateSingleProfileRequestQueue(),
+                                 base::DoNothing());
+  task_environment_.FastForwardBy(base::Minutes(3));
+
+  uploader_->RemoveListener(&listener);
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_FALSE(result.IsReady());
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       ScheduleRetryIgnoresUploadFromDiscardedCycle) {
+  CreateUploader(/*retry_count=*/1);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+
+  // A cycle uploads, fails transiently, and is discarded by the listener when
+  // the backoff expires, without the uploader sending a response.
+  EXPECT_CALL(client_, UploadChromeProfileReport(/*use_cookies=*/false, _, _))
+      .WillOnce(ScheduleProfileResponse(policy::CloudPolicyClient::Result(
+          policy::DM_STATUS_TEMPORARY_UNAVAILABLE)));
+  EXPECT_CALL(listener, OnReportWillRetry(config));
+  uploader_->SetRequestAndUpload(config, CreateSingleProfileRequestQueue(),
+                                 base::DoNothing());
+  task_environment_.FastForwardBy(base::Minutes(3));
+  ::testing::Mock::VerifyAndClearExpectations(&listener);
+
+  // The next cycle exhausts the shared retry budget on a challenge failure
+  // before uploading, so it records no upload result.
+  uploader_->SetListener(&listener);
+  base::test::TestFuture<ReportUploader::ReportStatus> result;
+  uploader_->ScheduleRetry(config, /*has_attempted_upload=*/false,
+                           result.GetCallback());
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_EQ(result.Get(), ReportUploader::kTransientError);
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.CloudReporting.ReportUploadResult.ProfileSignalsOnly", 0);
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       ScheduleRetryThenUploadRecordsRequestSize) {
+  CreateUploader(/*retry_count=*/1);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+  base::test::TestFuture<ReportUploader::ReportStatus> result;
+
+  // After a challenge retry, the cycle's first upload records its size even
+  // though the backoff failure count is no longer zero.
+  EXPECT_CALL(client_, UploadChromeProfileReport(/*use_cookies=*/false, _, _))
+      .WillOnce(ScheduleProfileResponse(
+          policy::CloudPolicyClient::Result(policy::DM_STATUS_SUCCESS)));
+  EXPECT_CALL(listener, OnReportWillRetry(config))
+      .WillOnce([&](const ReportGenerationConfig& retry_config) {
+        uploader_->SetListener(&listener);
+        uploader_->SetRequestAndUpload(retry_config,
+                                       CreateSingleProfileRequestQueue(),
+                                       result.GetCallback());
+      });
+
+  uploader_->ScheduleRetry(config, /*has_attempted_upload=*/false,
+                           base::DoNothing());
+  task_environment_.FastForwardBy(base::Minutes(3));
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_EQ(result.Get(), ReportUploader::kSuccess);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.CloudReportingRequestSize.Profile",
+      /*report size floor to KB*/ 0, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.CloudReporting.ReportUploadResult.ProfileSignalsOnly",
+      ReportUploader::ReportStatus::kSuccess, 1);
+  uploader_->RemoveListener(&listener);
+}
+
+TEST_F(ReportUploaderTestWithProfileReportType,
+       RequestSizeRecordedForFirstUploadAfterDiscardedCycle) {
+  CreateUploader(/*retry_count=*/1);
+  MockReportUploaderListener listener;
+  uploader_->SetListener(&listener);
+  ReportGenerationConfig config = CreateSignalsOnlyProfileConfig();
+
+  // A cycle uploads, fails transiently, and is discarded by the listener when
+  // the backoff expires. Removing the listener ends that cycle.
+  EXPECT_CALL(client_, UploadChromeProfileReport(/*use_cookies=*/false, _, _))
+      .WillOnce(ScheduleProfileResponse(policy::CloudPolicyClient::Result(
+          policy::DM_STATUS_TEMPORARY_UNAVAILABLE)))
+      .WillOnce(ScheduleProfileResponse(
+          policy::CloudPolicyClient::Result(policy::DM_STATUS_SUCCESS)));
+  EXPECT_CALL(listener, OnReportWillRetry(config));
+  uploader_->SetRequestAndUpload(config, CreateSingleProfileRequestQueue(),
+                                 base::DoNothing());
+  task_environment_.FastForwardBy(base::Minutes(3));
+  uploader_->RemoveListener(&listener);
+
+  // The next cycle's first upload records its size even though the backoff
+  // failure count is no longer zero.
+  base::test::TestFuture<ReportUploader::ReportStatus> result;
+  uploader_->SetRequestAndUpload(config, CreateSingleProfileRequestQueue(),
+                                 result.GetCallback());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(result.IsReady());
+  EXPECT_EQ(result.Get(), ReportUploader::kSuccess);
+  histogram_tester_.ExpectUniqueSample(
+      "Enterprise.CloudReportingRequestSize.Profile",
+      /*report size floor to KB*/ 0, 2);
 }
 
 // Tests that RemoveListener stops the retry timer even when listener_ was

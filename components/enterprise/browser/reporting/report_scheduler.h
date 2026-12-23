@@ -168,6 +168,10 @@ class ReportScheduler : public ReportUploader::Listener {
   // queued `kTriggerSecurity` should be kept after upload.
   void ResetActiveSignalsSnapshots();
 
+  // Initializes `report_uploader_` if none is currently active, popping a
+  // queued test uploader first when present.
+  void EnsureReportUploader();
+
   // Stop the timer if there is any and reschedule the next report based on
   // latest report frequency.
   void RestartReportTimer();
@@ -260,6 +264,12 @@ class ReportScheduler : public ReportUploader::Listener {
 
   // The start time of the active report generation/upload process.
   base::TimeTicks report_generation_start_time_;
+
+  // True once the active report cycle has sent an upload. Keeps
+  // `RecordUploadTrigger()` and `kLastSignalsUploadAttemptTimestamp` to one
+  // record per cycle (even when the first upload follows a challenge retry),
+  // and tells `ReportUploader::ScheduleRetry()` whether the cycle uploaded.
+  bool has_recorded_upload_attempt_ = false;
 
   // The security signals included in the report that is currently being
   // uploaded, if any. Promoted to `last_uploaded_signals_` once the upload

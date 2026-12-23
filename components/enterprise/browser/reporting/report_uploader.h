@@ -62,17 +62,31 @@ class ReportUploader {
                                    ReportRequestQueue requests,
                                    ReportCallback callback);
 
+  // Schedules a retry using this uploader's backoff policy without sending an
+  // upload request (for example, when fetching an attestation challenge failed
+  // transiently). A listener must be registered via `SetListener()`. Clears any
+  // queued requests and notifies `listener_` via `OnReportWillRetry(config)`
+  // when the backoff expires. Once retries are exhausted, runs `callback` with
+  // `kTransientError` before returning, and records the upload result metric
+  // only if `has_attempted_upload` is true, meaning the current report cycle
+  // already sent an upload.
+  void ScheduleRetry(const ReportGenerationConfig& config,
+                     bool has_attempted_upload,
+                     ReportCallback callback);
+
   class Listener {
    public:
     virtual ~Listener() = default;
 
-    // Called right before ReportUploader retries an upload attempt.
-    // The listener is responsible for resending the request by calling
-    // `SetRequestAndUpload` again.
+    // Called when a retry's backoff expires, after a failed upload or a
+    // `ScheduleRetry()` call. The listener is responsible for resending the
+    // request by calling `SetRequestAndUpload` again (or `ScheduleRetry` if a
+    // prerequisite step failed transiently).
     virtual void OnReportWillRetry(const ReportGenerationConfig& config) = 0;
   };
 
   void SetListener(Listener* listener);
+  // Removes `listener` when its report cycle ends, and stops any pending retry.
   void RemoveListener(Listener* listener);
   bool HasListener(Listener* listener) const;
 
@@ -112,6 +126,12 @@ class ReportUploader {
   base::OneShotTimer backoff_request_timer_;
   const int maximum_number_of_retries_;
   raw_ptr<Listener> listener_ = nullptr;
+  // True once the current report cycle has sent an upload. Set by `Upload()`
+  // and taken from the caller by `ScheduleRetry()`. Reset when the cycle ends,
+  // in `SendResponse()` or `RemoveListener()`. Exhausting retries before any
+  // upload skips the upload result metric, and the first upload of each cycle
+  // records its size.
+  bool has_attempted_upload_ = false;
 
   base::WeakPtrFactory<ReportUploader> weak_ptr_factory_{this};
 };
