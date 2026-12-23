@@ -2,18 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import 'chrome://resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 
 import type {CrInfiniteListElement} from 'chrome://resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-// <if expr="not is_android or is_desktop_android">
 import {FocusRowMixinLit} from 'chrome://resources/cr_elements/focus_row_mixin_lit.js';
-// </if>
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {CrLitElement, html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {assertEquals, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-// clang-format on
 
 const SAMPLE_HEIGHT_VIEWPORT_ITEM_COUNT = 6;
 const SAMPLE_ITEM_HEIGHT = 56;
@@ -50,7 +46,6 @@ class TestItemElement extends CrLitElement {
 
 customElements.define(TestItemElement.is, TestItemElement);
 
-// <if expr="not is_android or is_desktop_android">
 // Test elements for validating interaction between cr-infinite-list
 // and clients using FocusRowMixinLit.
 const TestFocusRowItemElementBase = FocusRowMixinLit(CrLitElement);
@@ -133,7 +128,6 @@ class TestFocusRowAppElement extends CrLitElement {
 }
 
 customElements.define(TestFocusRowAppElement.is, TestFocusRowAppElement);
-// </if>
 
 class TestAppElement extends CrLitElement {
   static get is() {
@@ -502,7 +496,6 @@ suite('InfiniteListFocusTest', () => {
     assertEquals(getDeepActiveElement(), newButton);
   });
 
-  // <if expr="not is_android or is_desktop_android">
   // Tests interaction between cr-infinite-list and FocusRowMixinLit clients
   // works as expected with arrow key navigation.
   test('FocusMixinLit integration', async () => {
@@ -594,5 +587,4 @@ suite('InfiniteListFocusTest', () => {
     await microtasksFinished();
     assertEquals(getDeepActiveElement(), newLastButton);
   });
-  // </if>
 });

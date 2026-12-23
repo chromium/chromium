@@ -40,7 +40,6 @@ source_set("browser_tests") {
   ]
 
   deps = [
-    "//build:android_buildflags",
     "//chrome/browser:browser_features",
     "//chrome/browser:chrome_content_browser_client",
     "//chrome/browser/autocomplete:aim_eligibility_service",
@@ -72,10 +71,8 @@ source_set("browser_tests") {
     "//services/metrics/public/cpp:ukm_builders",
     "//ui/accessibility:ax_base",
     "//ui/compositor",
-    "//ui/gfx:gfx_switches",
     "//ui/native_theme",
     "//ui/native_theme:test_support",
-    "//ui/webui:buildflags",
   ]
 
   if (!is_android) {
@@ -99,6 +96,7 @@ source_set("browser_tests") {
     deps += [
       "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
       "//components/search",
+      "//ui/gfx:gfx_switches",
     ]
   }
 
@@ -234,6 +232,7 @@ source_set("browser_tests") {
       "//components/history/core/test",
       "//components/history_clusters/core",
       "//ui/webui",
+      "//ui/webui:buildflags",
     ]
     if (enable_webui_ntp) {
       deps += [ "//chrome/browser/ui/webui/cr_components/most_visited" ]
@@ -547,7 +546,6 @@ source_set("interactive_ui_tests") {
   ]
 
   deps = [
-    "//build:android_buildflags",
     "//chrome/browser:browser_process",
     "//chrome/browser/glic/test_support",
     "//chrome/common",
@@ -720,7 +718,6 @@ webui_ts_library("build_ts") {
     "mock_controller.ts",
     "mock_timer.ts",
     "mock_timer_test.ts",
-    "mouse_mock_interactions.ts",
     "test_browser_proxy.ts",
     "test_mock.ts",
     "test_mock_test.ts",
@@ -741,7 +738,10 @@ webui_ts_library("build_ts") {
 
   # Imported by the History WebUI tests, which run on Android Desktop.
   if (!is_android || is_desktop_android) {
-    in_files += [ "test_user_education_mixed_trust_handler.ts" ]
+    in_files += [
+      "mouse_mock_interactions.ts",
+      "test_user_education_mixed_trust_handler.ts",
+    ]
   }
 
   deps = [ "//ui/webui/resources/js:build_ts" ]

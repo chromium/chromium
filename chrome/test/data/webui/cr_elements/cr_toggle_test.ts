@@ -9,7 +9,7 @@ import {isMac} from 'chrome://resources/js/platform.js';
 import {getTrustedHTML} from 'chrome://resources/js/static_types.js';
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {MOVE_THRESHOLD_PX} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 // clang-format on
 
@@ -270,7 +270,7 @@ suite('cr-toggle', function() {
     let knobBounds = toggle.$.knob.getBoundingClientRect();
     let knobCenterDistance =
         (knobBounds.left + knobBounds.width / 2) - toggleBounds.left;
-    assertNear(8, knobCenterDistance, 0.01);
+    assertEquals(8, knobCenterDistance);
 
     toggle.click();
     await toggle.updateComplete;
@@ -281,6 +281,6 @@ suite('cr-toggle', function() {
     knobBounds = toggle.$.knob.getBoundingClientRect();
     knobCenterDistance =
         toggleBounds.right - (knobBounds.left + knobBounds.width / 2);
-    assertNear(8, knobCenterDistance, 0.01);
+    assertEquals(8, knobCenterDistance);
   });
 });

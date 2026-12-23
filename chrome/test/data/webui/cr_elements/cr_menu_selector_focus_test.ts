@@ -27,8 +27,6 @@ suite('CrMenuSelectorFocusTest', () => {
       </cr-menu-selector>
     `;
     element = document.querySelector('cr-menu-selector')!;
-    // Prevent anchor clicks from navigating away and flaking the test runner.
-    element.addEventListener('click', e => e.preventDefault());
     await element.updateComplete;
   });
 

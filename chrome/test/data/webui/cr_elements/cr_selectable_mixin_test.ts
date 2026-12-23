@@ -39,8 +39,6 @@ suite('cr-scrollable-mixin', function() {
         <a href="/d">d</a>
       </test-dummy>`);
     element = document.body.querySelector('test-dummy')!;
-    // Prevent anchor clicks from navigating away and flaking the test runner.
-    element.addEventListener('click', e => e.preventDefault());
     return element.updateComplete;
   });
 

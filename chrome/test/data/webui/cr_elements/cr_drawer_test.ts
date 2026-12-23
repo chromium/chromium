@@ -7,7 +7,7 @@ import 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
 
 import type {CrDrawerElement} from 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
 import {getTrustedHtml} from 'chrome://webui-test/trusted_html.js';
-import {assertEquals, assertFalse, assertNear, assertNotEquals, assertThrows, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertThrows, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise} from 'chrome://webui-test/test_util.js';
 // clang-format on
 
@@ -68,7 +68,7 @@ suite('cr-drawer', function() {
     await eventToPromise('cr-drawer-opened', drawer);
     const rect = drawer.$.dialog.getBoundingClientRect();
     assertNotEquals(0, rect.left);
-    assertNear(window.innerWidth, rect.right, 1);
+    assertEquals(window.innerWidth, rect.right);
   });
 
   test('close and cancel', async () => {
