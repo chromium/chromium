@@ -162,8 +162,8 @@ void TraceNetLogObserver::AddEntryVerbose(
     base::DictValue params) {
   const auto get_source_track = [&](uint32_t source_id,
                                     perfetto::StaticString source_type_string) {
-    return SourceTrack(track_id_base_ + entry.source.id,
-                       MaybeSetUpAndGetRootTrack(), source_type_string);
+    return SourceTrack(track_id_base_ + source_id, MaybeSetUpAndGetRootTrack(),
+                       source_type_string);
   };
   const auto track = get_source_track(entry.source.id, source_type_string);
 
@@ -258,12 +258,16 @@ void TraceNetLogObserver::AddEntryVerbose(
     const std::optional<int> source_dependency_type =
         source_dependency->FindInt("type");
     if (source_dependency_id.has_value() &&
-        source_dependency_type.has_value()) {
+        source_dependency_type.has_value() && *source_dependency_type >= 0 &&
+        *source_dependency_type < static_cast<int>(NetLogSourceType::COUNT)) {
       source_dependency_flow_id = base::RandUint64();
+      // NetLogSource::AddToEventParameters() encodes uint32_t IDs as int, so
+      // partitioned IDs >= 2^31 appear negative; cast back to uint32_t to match
+      // `entry.source.id`.
       CALL_TRACE_EVENT(
           TRACE_EVENT_INSTANT, entry_type_string,
           get_source_track(
-              *source_dependency_id,
+              static_cast<uint32_t>(*source_dependency_id),
               SourceTypeToStaticString(
                   static_cast<NetLogSourceType>(*source_dependency_type))),
           perfetto::Flow::ProcessScoped(*source_dependency_flow_id));

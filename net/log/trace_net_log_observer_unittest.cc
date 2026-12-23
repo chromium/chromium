@@ -16,7 +16,9 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/test/tracing/test_trace_processor.h"
 #include "base/test/tracing/trace_test_utils.h"
 #include "base/trace_event/trace_buffer.h"
 #include "base/trace_event/trace_event.h"
@@ -25,10 +27,12 @@
 #include "base/values.h"
 #include "net/log/net_log.h"
 #include "net/log/net_log_event_type.h"
+#include "net/log/net_log_source.h"
 #include "net/log/net_log_source_type.h"
 #include "net/log/net_log_with_source.h"
 #include "net/log/test_net_log.h"
 #include "net/test/test_with_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using base::trace_event::TraceLog;
@@ -491,6 +495,164 @@ TEST(TraceNetLogObserverCategoryTest, EnabledCategory) {
 
   DisableTraceLog();
 }
+
+#if defined(TEST_TRACE_PROCESSOR_ENABLED)
+
+using QueryRow = std::vector<std::string>;
+
+class ScopedTraceNetLogObserver final {
+ public:
+  explicit ScopedTraceNetLogObserver(
+      TraceNetLogObserver::Options options =
+          TraceNetLogObserver::Options::Default(),
+      NetLog* net_log = NetLog::Get())
+      : observer_(options) {
+    observer_.WatchForTraceStart(net_log);
+  }
+  ~ScopedTraceNetLogObserver() { Stop(); }
+
+  void Stop() {
+    if (watching_) {
+      observer_.StopWatchForTraceStart();
+      watching_ = false;
+    }
+  }
+
+ private:
+  TraceNetLogObserver observer_;
+  bool watching_ = true;
+};
+
+void StartTraceAndWait(base::test::TestTraceProcessor& ttp,
+                       std::string_view category,
+                       bool privacy_filtering = false) {
+  ttp.StartTrace(category, privacy_filtering);
+  ASSERT_TRUE(
+      base::test::RunUntil([] { return NetLog::Get()->IsCapturing(); }));
+}
+
+class TraceNetLogObserverVerboseTest : public TestWithTaskEnvironment {
+ protected:
+  base::test::TracingEnvironment tracing_environment_;
+};
+
+TEST_F(TraceNetLogObserverVerboseTest,
+       SourceDependencyUsesReferencedSourceTrack) {
+  ScopedTraceNetLogObserver observer({.verbose = true});
+  base::test::TestTraceProcessor ttp;
+  StartTraceAndWait(ttp, kNetLogTracingCategory);
+
+  auto job_source =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::HTTP_STREAM_JOB);
+  auto req_source =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+  req_source.AddEventReferencingSource(
+      NetLogEventType::HTTP_STREAM_REQUEST_BOUND_TO_JOB, job_source.source());
+  job_source.AddEvent(NetLogEventType::HTTP_STREAM_JOB_BOUND_TO_REQUEST);
+
+  ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+  observer.Stop();
+
+  auto tracks = ttp.RunQuery(R"(
+    SELECT s.name, substr(t.name, 1, instr(t.name, ' ') - 1) AS source_type
+    FROM slice s JOIN track t ON s.track_id = t.id
+    WHERE s.category = 'netlog'
+      AND s.track_id NOT IN (SELECT id FROM thread_track)
+      AND s.name IN ('HTTP_STREAM_REQUEST_BOUND_TO_JOB',
+                     'HTTP_STREAM_JOB_BOUND_TO_REQUEST')
+    ORDER BY s.name, source_type
+  )");
+  ASSERT_TRUE(tracks.has_value()) << tracks.error();
+  EXPECT_THAT(
+      *tracks,
+      testing::ElementsAre(
+          QueryRow{"name", "source_type"},
+          QueryRow{"HTTP_STREAM_JOB_BOUND_TO_REQUEST", "HTTP_STREAM_JOB"},
+          QueryRow{"HTTP_STREAM_REQUEST_BOUND_TO_JOB", "HTTP_STREAM_JOB"},
+          QueryRow{"HTTP_STREAM_REQUEST_BOUND_TO_JOB", "URL_REQUEST"}));
+
+  auto flows = ttp.RunQuery(R"(
+    SELECT s_out.track_id != s_in.track_id AS distinct_tracks,
+           substr(t_out.name, 1, instr(t_out.name, ' ') - 1) AS out_type,
+           substr(t_in.name, 1, instr(t_in.name, ' ') - 1) AS in_type
+    FROM flow f
+    JOIN slice s_out ON f.slice_out = s_out.id
+    JOIN slice s_in ON f.slice_in = s_in.id
+    JOIN track t_out ON s_out.track_id = t_out.id
+    JOIN track t_in ON s_in.track_id = t_in.id
+    WHERE s_out.name = 'HTTP_STREAM_REQUEST_BOUND_TO_JOB'
+      AND s_in.name = 'HTTP_STREAM_REQUEST_BOUND_TO_JOB'
+      AND s_out.track_id NOT IN (SELECT id FROM thread_track)
+  )");
+  ASSERT_TRUE(flows.has_value()) << flows.error();
+  EXPECT_THAT(*flows, testing::ElementsAre(
+                          QueryRow{"distinct_tracks", "out_type", "in_type"},
+                          QueryRow{"1", "HTTP_STREAM_JOB", "URL_REQUEST"}));
+}
+
+TEST_F(TraceNetLogObserverVerboseTest,
+       SourceDependencyHighBitIdAndInvalidType) {
+  ScopedTraceNetLogObserver observer({.verbose = true});
+  base::test::TestTraceProcessor ttp;
+  StartTraceAndWait(ttp, kNetLogTracingCategory);
+
+  const NetLogSource dep_source(NetLogSourceType::SOCKET, 0x80000101u);
+  const NetLogSource req_source(NetLogSourceType::URL_REQUEST, 0x80000102u);
+  NetLog::Get()->AddEntry(NetLogEventType::SOCKET_ALIVE, dep_source,
+                          NetLogEventPhase::BEGIN);
+  NetLog::Get()->AddEntry(NetLogEventType::HTTP_STREAM_REQUEST_BOUND_TO_JOB,
+                          req_source, NetLogEventPhase::NONE,
+                          [&] { return dep_source.ToEventParameters(); });
+  NetLog::Get()->AddEntry(NetLogEventType::SOCKET_ALIVE, dep_source,
+                          NetLogEventPhase::END);
+
+  for (int invalid_type : {-1, static_cast<int>(NetLogSourceType::COUNT)}) {
+    NetLog::Get()->AddEntry(
+        NetLogEventType::HTTP_STREAM_REQUEST_BOUND_TO_JOB, req_source,
+        NetLogEventPhase::NONE, [&] {
+          return base::DictValue().Set(
+              "source_dependency",
+              base::DictValue().Set("id", 42).Set("type", invalid_type));
+        });
+  }
+
+  ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+  observer.Stop();
+
+  // High-bit dependency anchor lands on SOCKET_ALIVE's track and flows to
+  // URL_REQUEST; invalid types emit no extra anchor events or tracks.
+  auto flows = ttp.RunQuery(R"(
+    SELECT s_out.track_id = s_sock.track_id AS matches_dep,
+           s_out.track_id != s_in.track_id AS distinct_tracks
+    FROM flow f
+    JOIN slice s_out ON f.slice_out = s_out.id
+    JOIN slice s_in ON f.slice_in = s_in.id
+    JOIN slice s_sock
+      ON s_sock.name = 'SOCKET_ALIVE'
+     AND s_sock.track_id NOT IN (SELECT id FROM thread_track)
+    WHERE s_out.name = 'HTTP_STREAM_REQUEST_BOUND_TO_JOB'
+      AND s_in.name = 'HTTP_STREAM_REQUEST_BOUND_TO_JOB'
+      AND s_out.track_id NOT IN (SELECT id FROM thread_track)
+  )");
+  ASSERT_TRUE(flows.has_value()) << flows.error();
+  EXPECT_THAT(*flows,
+              testing::ElementsAre(QueryRow{"matches_dep", "distinct_tracks"},
+                                   QueryRow{"1", "1"}));
+
+  auto slices = ttp.RunQuery(R"(
+    SELECT COUNT(*) AS slice_count, COUNT(DISTINCT track_id) AS track_count
+    FROM slice
+    WHERE category = 'netlog'
+      AND track_id NOT IN (SELECT id FROM thread_track)
+      AND name = 'HTTP_STREAM_REQUEST_BOUND_TO_JOB'
+  )");
+  ASSERT_TRUE(slices.has_value()) << slices.error();
+  EXPECT_THAT(*slices,
+              testing::ElementsAre(QueryRow{"slice_count", "track_count"},
+                                   QueryRow{"4", "2"}));
+}
+
+#endif  // defined(TEST_TRACE_PROCESSOR_ENABLED)
 
 }  // namespace
 
