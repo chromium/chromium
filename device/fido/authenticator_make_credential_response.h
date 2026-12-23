@@ -97,6 +97,10 @@ class COMPONENT_EXPORT(DEVICE_FIDO) AuthenticatorMakeCredentialResponse {
   // `cmtg_keys` is present if the client requested CMTG keys and the
   // authenticator supported them.
   std::optional<std::vector<CmtgKeyResponse>> cmtg_keys;
+
+  // `replaced_credentials` is present if the client requested the
+  // `replacedCredentials` extension and the authenticator supported it.
+  std::optional<std::vector<std::vector<uint8_t>>> replaced_credentials;
 };
 
 // Through cbor::Writer, produces a CTAP style CBOR-encoded byte array

@@ -229,6 +229,7 @@ const char kExtensionLargeBlobKey[] = "largeBlobKey";
 const char kExtensionCredBlob[] = "credBlob";
 const char kExtensionMinPINLength[] = "minPinLength";
 const char kExtensionPRF[] = "prf";
+const char kExtensionReplacedCredentials[] = "replacedCredentials";
 
 const char kExtensionPRFEnabled[] = "enabled";
 const char kExtensionPRFEval[] = "eval";

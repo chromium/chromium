@@ -115,9 +115,11 @@ class VirtualCtap2DeviceTest : public ::testing::Test {
         });
   }
 
-  std::vector<uint8_t> MakeResidentCredential(
+  std::optional<AuthenticatorMakeCredentialResponse> MakeCredential(
       const std::string& rp_id,
       const std::vector<uint8_t>& user_id,
+      bool resident_key = true,
+      bool replaced_credentials = false,
       std::vector<PublicKeyCredentialDescriptor> exclude_list = {},
       CtapDeviceResponseCode expected_code = CtapDeviceResponseCode::kSuccess) {
     CtapMakeCredentialRequest request(
@@ -125,7 +127,8 @@ class VirtualCtap2DeviceTest : public ::testing::Test {
         PublicKeyCredentialUserEntity(user_id, "user", "User"),
         PublicKeyCredentialParams(
             {PublicKeyCredentialParams::CredentialInfo()}));
-    request.resident_key_required = true;
+    request.resident_key_required = resident_key;
+    request.replaced_credentials = replaced_credentials;
     request.exclude_list = std::move(exclude_list);
 
     TestFuture future;
@@ -135,12 +138,24 @@ class VirtualCtap2DeviceTest : public ::testing::Test {
     EXPECT_TRUE(response.has_value());
     EXPECT_EQ(response->at(0), static_cast<uint8_t>(expected_code));
     if (expected_code != CtapDeviceResponseCode::kSuccess) {
+      return std::nullopt;
+    }
+    return ReadCTAPMakeCredentialResponse(
+        FidoTransportProtocol::kUsbHumanInterfaceDevice, DecodeCBOR(*response));
+  }
+
+  std::vector<uint8_t> MakeResidentCredential(
+      const std::string& rp_id,
+      const std::vector<uint8_t>& user_id,
+      std::vector<PublicKeyCredentialDescriptor> exclude_list = {},
+      CtapDeviceResponseCode expected_code = CtapDeviceResponseCode::kSuccess) {
+    const std::optional<AuthenticatorMakeCredentialResponse> parsed =
+        MakeCredential(rp_id, user_id, /*resident_key=*/true,
+                       /*replaced_credentials=*/false, std::move(exclude_list),
+                       expected_code);
+    if (expected_code != CtapDeviceResponseCode::kSuccess) {
       return {};
     }
-    std::optional<AuthenticatorMakeCredentialResponse> parsed =
-        ReadCTAPMakeCredentialResponse(
-            FidoTransportProtocol::kUsbHumanInterfaceDevice,
-            DecodeCBOR(*response));
     CHECK(parsed.has_value());
     return parsed->attestation_object.authenticator_data().GetCredentialId();
   }
@@ -1078,6 +1093,78 @@ TEST_F(VirtualCtap2DeviceTest,
   EXPECT_THAT(observer.deleted_credential_ids, testing::ElementsAre(cred_b1));
 
   state->RemoveObserver(&observer);
+}
+
+TEST_F(VirtualCtap2DeviceTest, ReplacedCredentialsUnsupported) {
+  auto state = base::MakeRefCounted<VirtualFidoDevice::State>();
+  VirtualCtap2Device::Config config;
+  config.resident_key_support = true;
+  config.replaced_credentials_support = false;
+  MakeDevice(state, config);
+
+  MakeCredential(test_data::kRelyingPartyId, base::ToVector(test_data::kUserId),
+                 /*resident_key=*/true, /*replaced_credentials=*/true,
+                 /*exclude_list=*/{},
+                 CtapDeviceResponseCode::kCtap2ErrUnsupportedExtension);
+}
+
+TEST_F(VirtualCtap2DeviceTest, ReplacedCredentials) {
+  auto state = base::MakeRefCounted<VirtualFidoDevice::State>();
+  state->maximum_credential_count_per_rp_and_user = 2;
+  VirtualCtap2Device::Config config;
+  config.resident_key_support = true;
+  config.resident_credential_storage = 10;
+  config.replaced_credentials_support = true;
+  MakeDevice(state, config);
+
+  const std::vector<uint8_t> kUserA = {1};
+  const std::vector<uint8_t> kUserB = {2};
+
+  // First discoverable credential for User A: nothing replaced.
+  const std::optional<AuthenticatorMakeCredentialResponse> resp1 =
+      MakeCredential(test_data::kRelyingPartyId, kUserA, /*resident_key=*/true,
+                     /*replaced_credentials=*/true);
+  ASSERT_TRUE(resp1);
+  ASSERT_TRUE(resp1->replaced_credentials.has_value());
+  EXPECT_TRUE(resp1->replaced_credentials->empty());
+  const std::vector<uint8_t> cred1 =
+      resp1->attestation_object.authenticator_data().GetCredentialId();
+
+  // Second discoverable credential for User A: reports cred1.
+  const std::optional<AuthenticatorMakeCredentialResponse> resp2 =
+      MakeCredential(test_data::kRelyingPartyId, kUserA, /*resident_key=*/true,
+                     /*replaced_credentials=*/true);
+  ASSERT_TRUE(resp2);
+  ASSERT_TRUE(resp2->replaced_credentials.has_value());
+  EXPECT_THAT(*resp2->replaced_credentials, testing::ElementsAre(cred1));
+  const std::vector<uint8_t> cred2 =
+      resp2->attestation_object.authenticator_data().GetCredentialId();
+
+  // Third discoverable credential for User A (evicts cred1, shadows cred2):
+  // reports both cred1 and cred2 in creation order.
+  const std::optional<AuthenticatorMakeCredentialResponse> resp3 =
+      MakeCredential(test_data::kRelyingPartyId, kUserA, /*resident_key=*/true,
+                     /*replaced_credentials=*/true);
+  ASSERT_TRUE(resp3);
+  ASSERT_TRUE(resp3->replaced_credentials.has_value());
+  EXPECT_THAT(*resp3->replaced_credentials, testing::ElementsAre(cred1, cred2));
+
+  // Non-discoverable credential for User A: does not replace discoverable
+  // credentials.
+  const std::optional<AuthenticatorMakeCredentialResponse> resp_non_rk =
+      MakeCredential(test_data::kRelyingPartyId, kUserA, /*resident_key=*/false,
+                     /*replaced_credentials=*/true);
+  ASSERT_TRUE(resp_non_rk);
+  ASSERT_TRUE(resp_non_rk->replaced_credentials.has_value());
+  EXPECT_TRUE(resp_non_rk->replaced_credentials->empty());
+
+  // Discoverable credential for User B: unaffected by User A's credentials.
+  const std::optional<AuthenticatorMakeCredentialResponse> resp_b =
+      MakeCredential(test_data::kRelyingPartyId, kUserB, /*resident_key=*/true,
+                     /*replaced_credentials=*/true);
+  ASSERT_TRUE(resp_b);
+  ASSERT_TRUE(resp_b->replaced_credentials.has_value());
+  EXPECT_TRUE(resp_b->replaced_credentials->empty());
 }
 
 }  // namespace device

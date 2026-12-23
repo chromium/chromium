@@ -726,6 +726,10 @@ VirtualCtap2Device::VirtualCtap2Device(scoped_refptr<State> state,
     extensions.emplace_back(device::kExtensionCmtgKeys);
   }
 
+  if (config.replaced_credentials_support) {
+    extensions.emplace_back(device::kExtensionReplacedCredentials);
+  }
+
   if (!extensions.empty()) {
     device_info_->extensions.emplace(std::move(extensions));
   }
@@ -1383,6 +1387,26 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
     }
     extensions_map.emplace(kExtensionMinPINLength,
                            static_cast<int>(mutable_state()->min_pin_length));
+  }
+
+  if (request.replaced_credentials) {
+    if (!config_.replaced_credentials_support) {
+      DLOG(ERROR) << "Rejecting makeCredential due to unexpected "
+                     "replacedCredentials extension";
+      return CtapDeviceResponseCode::kCtap2ErrUnsupportedExtension;
+    }
+    cbor::Value::ArrayValue replaced_ids;
+    if (request.resident_key_required) {
+      const auto it = mutable_state()->resident_registrations.find(
+          {rp_id_hash, request.user.id});
+      if (it != mutable_state()->resident_registrations.end()) {
+        for (const auto& [cred_id, _] : it->second) {
+          replaced_ids.emplace_back(cred_id);
+        }
+      }
+    }
+    extensions_map.emplace(kExtensionReplacedCredentials,
+                           std::move(replaced_ids));
   }
 
   if (config_.add_extra_extension) {

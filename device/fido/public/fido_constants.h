@@ -504,6 +504,7 @@ COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kExtensionLargeBlobKey[];
 COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kExtensionCredBlob[];
 COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kExtensionMinPINLength[];
 COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kExtensionPRF[];
+COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kExtensionReplacedCredentials[];
 
 // Constants for the prf extension
 inline constexpr size_t kExtensionPRFOutputSize = 32;

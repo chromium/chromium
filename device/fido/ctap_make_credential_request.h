@@ -155,6 +155,11 @@ struct COMPONENT_EXPORT(DEVICE_FIDO) CtapMakeCredentialRequest {
   // cred_blob contains an optional credBlob extension.
   // https://fidoalliance.org/specs/fido-v2.1-rd-20201208/fido-client-to-authenticator-protocol-v2.1-rd-20201208.html#sctn-credBlob-extension
   std::optional<std::vector<uint8_t>> cred_blob;
+
+  // replaced_credentials indicates whether the `replacedCredentials` extension
+  // should be asserted to request that the authenticator report the credential
+  // IDs of existing discoverable credentials for the same (RP ID, user handle).
+  bool replaced_credentials = false;
 };
 
 // MakeCredentialOptions contains higher-level request parameters that aren't

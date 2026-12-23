@@ -157,6 +157,25 @@ ReadCTAPMakeCredentialResponse(FidoTransportProtocol transport_used,
                         std::make_unique<OpaqueAttestationStatement>(
                             format, it->second.Clone())));
 
+  if (const std::optional<cbor::Value>& extensions =
+          response.attestation_object.authenticator_data().extensions();
+      extensions && extensions->is_map()) {
+    const auto replaced_it =
+        extensions->GetMap().find(CBOR(kExtensionReplacedCredentials));
+    if (replaced_it != extensions->GetMap().end()) {
+      if (!replaced_it->second.is_array()) {
+        return std::nullopt;
+      }
+      response.replaced_credentials.emplace();
+      for (const cbor::Value& entry : replaced_it->second.GetArray()) {
+        if (!entry.is_bytestring()) {
+          return std::nullopt;
+        }
+        response.replaced_credentials->push_back(entry.GetBytestring());
+      }
+    }
+  }
+
   it = decoded_map.find(CBOR(0x04));
   if (it != decoded_map.end()) {
     if (!it->second.is_bool()) {
@@ -497,6 +516,8 @@ std::optional<AuthenticatorGetInfoResponse> ReadCTAPGetInfoResponse(
         large_blob_key_extension_seen = true;
       } else if (extension_str == kExtensionCmtgKeys) {
         options.supports_cmtg_key = true;
+      } else if (extension_str == kExtensionReplacedCredentials) {
+        options.supports_replaced_credentials = true;
       }
       extensions.push_back(extension_str);
     }

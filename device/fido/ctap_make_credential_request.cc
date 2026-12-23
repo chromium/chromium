@@ -230,6 +230,11 @@ std::optional<CtapMakeCredentialRequest> CtapMakeCredentialRequest::Parse(
           return std::nullopt;
         }
         request.min_pin_length_requested = extension.second.GetBool();
+      } else if (extension_name == kExtensionReplacedCredentials) {
+        if (!extension.second.is_bool()) {
+          return std::nullopt;
+        }
+        request.replaced_credentials = extension.second.GetBool();
       }
     }
   }
@@ -377,6 +382,10 @@ AsCTAPRequestValuePair(const CtapMakeCredentialRequest& request) {
 
   if (request.min_pin_length_requested) {
     extensions.emplace(kExtensionMinPINLength, true);
+  }
+
+  if (request.replaced_credentials) {
+    extensions.emplace(kExtensionReplacedCredentials, true);
   }
 
   if (!extensions.empty()) {

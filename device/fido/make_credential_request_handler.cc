@@ -357,6 +357,12 @@ bool ValidateResponseExtensions(
       if (!request.cmtg_key || !IsValidCmtgKeysExtensionOutput(it.second)) {
         return false;
       }
+    } else if (ext_name == kExtensionReplacedCredentials) {
+      if (!request.replaced_credentials || !it.second.is_array() ||
+          !std::ranges::all_of(it.second.GetArray(),
+                               &cbor::Value::is_bytestring)) {
+        return false;
+      }
     } else {
       // Authenticators may not return unknown extensions.
       return false;
@@ -1168,6 +1174,11 @@ void MakeCredentialRequestHandler::SpecializeRequestForAuthenticator(
 
   if (request->cmtg_key && !authenticator->Options().supports_cmtg_key) {
     request->cmtg_key = false;
+  }
+
+  if (request->replaced_credentials &&
+      !authenticator->Options().supports_replaced_credentials) {
+    request->replaced_credentials = false;
   }
 }
 

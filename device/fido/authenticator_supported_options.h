@@ -127,6 +127,9 @@ struct COMPONENT_EXPORT(DEVICE_FIDO) AuthenticatorSupportedOptions {
   bool supports_prf = false;
   // If true, indicates that the authenticator supports the cmtgKeys extension.
   bool supports_cmtg_key = false;
+  // If true, indicates that the authenticator supports the replacedCredentials
+  // extension.
+  bool supports_replaced_credentials = false;
   // If true, indicates that the authenticator supports backing up and restoring
   // overridden credentials and accepts the `cleanUpAllowed` option on
   // `authenticatorGetAssertion`.
