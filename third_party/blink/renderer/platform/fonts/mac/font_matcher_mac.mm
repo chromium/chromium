@@ -65,8 +65,7 @@ using base::apple::ScopedCFTypeRef;
 // We don't need localized variation axis name, so we can use
 // `CTFontCopyVariationAxesInternal()` instead.
 // Request for public API: FB13788219.
-extern "C" CFArrayRef CTFontCopyVariationAxesInternal(CTFontRef)
-    CT_AVAILABLE(macos(12.1));
+extern "C" CFArrayRef CTFontCopyVariationAxesInternal(CTFontRef);
 
 namespace blink {
 
@@ -588,16 +587,8 @@ void ClampVariationValuesToFontAcceptableRange(
     ScopedCFTypeRef<CTFontRef> ct_font,
     FontSelectionValue& weight,
     FontSelectionValue& width) {
-  // `CTFontCopyVariationAxesInternal()` is only supported on MacOS 12+, so
-  // we are enabling it only on MacOS 13+ because these are our benchmarking
-  // platforms.
-  NSArray* all_axes;
-  if (@available(macOS 13.0, *)) {
-    all_axes =
-        CFToNSOwnershipCast(CTFontCopyVariationAxesInternal(ct_font.get()));
-  } else {
-    all_axes = CFToNSOwnershipCast(CTFontCopyVariationAxes(ct_font.get()));
-  }
+  NSArray* all_axes =
+      CFToNSOwnershipCast(CTFontCopyVariationAxesInternal(ct_font.get()));
   if (!all_axes) {
     return;
   }

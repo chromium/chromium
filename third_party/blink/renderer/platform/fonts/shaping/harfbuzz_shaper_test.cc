@@ -51,10 +51,6 @@
 #include "third_party/blink/renderer/platform/fonts/opentype/color_table_lookup.h"
 #endif
 
-#if BUILDFLAG(IS_MAC)
-#include "base/mac/mac_util.h"
-#endif
-
 #if BUILDFLAG(IS_WIN)
 #include "base/win/windows_version.h"
 #endif
@@ -933,9 +929,6 @@ TEST_F(HarfBuzzShaperTest, VsOverrideFontVariantEmoji) {
 
 TEST_F(HarfBuzzShaperTest, FontVariantEmojiTextSystemFallback) {
 #if BUILDFLAG(IS_MAC)
-  if (base::mac::MacOSVersion() < 13'00'00) {
-    GTEST_SKIP();
-  }
   const char* mono_font_name = "STIX Two Math";
 #elif BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
   const char* mono_font_name = kSystemMonoEmojiFont;
