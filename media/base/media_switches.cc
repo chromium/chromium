@@ -407,6 +407,10 @@ BASE_FEATURE(kBrowserInitiatedAutomaticPictureInPictureDryRun,
 //
 // NOTE: currently only software AV1 encoding is supported.
 // TODO(crbug.com/40246079): hardware AV1 encoding should be added.
+//
+// This feature is intentionally kept, disabled by default, so that software
+// AV1 encoding for Cast Streaming can still be tried out. Flag cleanups should
+// not remove it.
 BASE_FEATURE(kCastStreamingAv1, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kCastStreamingHardwareHevc, base::FEATURE_DISABLED_BY_DEFAULT);
