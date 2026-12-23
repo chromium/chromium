@@ -71,8 +71,8 @@ BASE_FEATURE(kAVFoundationOverlays,
 #if BUILDFLAG(IS_MAC)
 // VSync-aligned scrolling presentation is only used with CVDisplayLink and
 // disabled for CADisplayLink.
-bool SupportsVSyncAlignedScrolling(bool has_post_vsync_latch_window) {
-  return !has_post_vsync_latch_window &&
+bool SupportsVSyncAlignedScrolling(bool supports_delayed_commit) {
+  return !supports_delayed_commit &&
          base::FeatureList::IsEnabled(
              features::kVSyncAlignedPresentationForScrolling);
 }
@@ -185,7 +185,7 @@ ImageTransportSurfaceOverlayMacEGL::ImageTransportSurfaceOverlayMacEGL(
 #if BUILDFLAG(IS_MAC)
       vsync_callback_mac_(std::move(vsync_callback_mac)),
       supports_vsync_aligned_scrolling_(
-          SupportsVSyncAlignedScrolling(/*has_post_vsync_latch_window=*/false)),
+          SupportsVSyncAlignedScrolling(/*supports_delayed_commit=*/false)),
 #endif
       weak_ptr_factory_(this) {
 }
@@ -356,9 +356,10 @@ void ImageTransportSurfaceOverlayMacEGL::SetVSyncDisplayID(int64_t display_id,
 
   const bool has_post_vsync_latch_window =
       display_link_mac_ && display_link_mac_->HasPostVSyncLatchWindow();
-  supports_vsync_aligned_scrolling_ =
-      SupportsVSyncAlignedScrolling(has_post_vsync_latch_window);
+
   supports_delayed_commit_ = SupportsDelayedCommit(has_post_vsync_latch_window);
+  supports_vsync_aligned_scrolling_ =
+      SupportsVSyncAlignedScrolling(supports_delayed_commit_);
 }
 
 void ImageTransportSurfaceOverlayMacEGL::UpdateVSyncSubsamplingFactor(
