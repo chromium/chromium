@@ -121,6 +121,28 @@ public class VideoFullscreenOrientationLockTest {
                         DOMUtils.getNodeBounds(mActivityTestRule.getWebContents(), VIDEO_ID)));
     }
 
+    private void toggleFullscreenWithControlsButton(boolean enterFullscreen) {
+        // Controls auto-hide 1s after playback or fullscreen transitions start. A tap while
+        // hidden only reveals controls after the 300ms double-tap delay and keeps them visible for
+        // 2.5s, so pace retries at 1s until fullscreen toggles.
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        if (DOMUtils.isFullscreen(mActivityTestRule.getWebContents())
+                                == enterFullscreen) {
+                            return;
+                        }
+                        clickFullscreenButton();
+                        throw new CriteriaNotSatisfiedException(
+                                "Waiting for fullscreen state: " + enterFullscreen);
+                    } catch (TimeoutException e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
+                },
+                CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG,
+                /* checkIntervalMs= */ 1000L);
+    }
+
     @Before
     public void setUp() {
         mActivityTestRule.launchContentShellWithUrlSync(TEST_URL);
@@ -129,7 +151,6 @@ public class VideoFullscreenOrientationLockTest {
     @Test
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(message = "https://crbug.com/598561341")
     public void testEnterExitFullscreenWithControlsButton() throws Exception {
         // Start playback to guarantee it's properly loaded.
         Assert.assertTrue(DOMUtils.isMediaPaused(mActivityTestRule.getWebContents(), VIDEO_ID));
@@ -137,29 +158,14 @@ public class VideoFullscreenOrientationLockTest {
         DOMUtils.waitForMediaPlay(mActivityTestRule.getWebContents(), VIDEO_ID);
 
         // Simulate click on fullscreen button.
-        Assert.assertTrue(clickFullscreenButton());
-        waitForContentsFullscreenState(true);
+        toggleFullscreenWithControlsButton(/* enterFullscreen= */ true);
 
         // Should be locked to landscape now, `waitUntilLockedToLandscape` will throw otherwise.
         waitUntilLockedToLandscape();
 
         // Leave fullscreen by clicking back on the button.
-        // Use a loop to retry due to fullscreen re-layout.
-        Exception lastException = null;
-        for (int i = 0; i < 10; ++i) {
-            Thread.sleep(100);
-            if (!clickFullscreenButton()) {
-                continue;
-            }
-            try {
-                waitForContentsFullscreenState(false);
-                waitUntilUnlocked();
-                return;
-            } catch (CriteriaHelper.TimeoutException e) {
-                lastException = e;
-            }
-        }
-        throw lastException;
+        toggleFullscreenWithControlsButton(/* enterFullscreen= */ false);
+        waitUntilUnlocked();
     }
 
     @Test
