@@ -2575,7 +2575,7 @@ TEST_F(ContextualCueingTabHelperTest, TestShowContextualCueChip_Success) {
         return config.badgeType ==
                    LocationBarBadgeType::kGeminiServerContextualCueChip &&
                [config.badgeText isEqualToString:@"Summarize"] &&
-               config.shouldHideBadgeAfterChipCollapse;
+               !config.shouldHideBadgeAfterChipCollapse;
       }]]);
 
   EXPECT_TRUE(tab_helper->ShowContextualCueChip(mock_badge_handler));
@@ -3742,6 +3742,30 @@ TEST_F(ContextualCueingTabHelperTest, TimedOutCueIsNotRecordedAsDismissed) {
   }
   EXPECT_EQ(cap_service->CanShowNudge(GURL("https://other.com/page")),
             ContextualCueingDecision::kNotEnoughTimeSinceLastCue);
+}
+
+// Tests that the chip collapsing into its badge keeps the presentation active,
+// so that a later tap on the badge is still recorded as a click.
+TEST_F(ContextualCueingTabHelperTest, ChipCollapseKeepsPresentationForClick) {
+  base::HistogramTester histogram_tester;
+  web_state_->SetCurrentURL(GURL("https://example.com/product"));
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+  tab_helper->SetContextualCueForTesting(CreatePresentableCue());
+  SetCueState(tab_helper, ContextualCueUiType::kOmniboxChip,
+              page_content_annotations::CategoryType::kShopping);
+  ASSERT_TRUE(tab_helper->BeginCuePresentation());
+
+  tab_helper->OnCueChipCollapsed();
+  EXPECT_TRUE(tab_helper->HasActiveCuePresentationForTesting());
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+
+  tab_helper->RecordCueClicked();
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueInteractionOmniboxChipHistogram,
+      ContextualCueingInteraction::kCueClicked, 1);
+  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
 }
 
 // Tests that swiping away a banner that is still shown after a navigation

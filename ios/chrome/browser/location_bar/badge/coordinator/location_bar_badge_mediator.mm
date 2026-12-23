@@ -437,15 +437,15 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
       contextual_cueing::ContextualCueingTabHelper* tabHelper =
           [self activeContextualCueingTabHelper];
       if (tabHelper) {
-        // The chip collapses on its own (after a delay, or when the location
-        // bar hides it), which is not an explicit dismissal by the user.
-        tabHelper->RecordCueTimedOut();
+        // The chip collapses into its badge, which stays in the location bar
+        // and can still be tapped, so the cue presentation continues.
+        tabHelper->OnCueChipCollapsed();
       }
       [[fallthrough]];
     }
     case LocationBarBadgeType::kGeminiContextualCueChip:
-      // Shared cleanup. Only the contextual cue chip above has a presentation
-      // to end in `ContextualCueingTabHelper`.
+      // Shared cleanup of the Feature Engagement Tracker promo and of the
+      // contextual panel entrypoint suppression.
       [self cleanUpGeminiCue];
       break;
     default:
