@@ -1739,4 +1739,30 @@ public class TabStateStoreUnitTest {
         inOrder.verify(mModelTrackingOrchestrator).drainDirtyTabs(/* incognito= */ true);
         inOrder.verify(mScopedStorageBatch).close();
     }
+
+    @Test
+    public void testDestroy_DestroysModelTrackingBeforeCancellingRestorer() {
+        mTabStateStore.onNativeLibraryReady();
+        when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
+
+        when(mRegularData.getLoadedTabStates())
+                .thenReturn(new LoadedTabState[] {new LoadedTabState(1, new TabState())});
+
+        mTabStateStore.loadState(
+                /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
+        verify(mTabStateStorageService, times(2))
+                .loadAllData(eq(WINDOW_TAG), anyBoolean(), mCallbackCaptor.capture());
+        List<Callback<StorageLoadedData>> callbacks = mCallbackCaptor.getAllValues();
+        callbacks.get(0).onResult(mRegularData);
+        callbacks.get(1).onResult(mIncognitoData);
+
+        mTabStateStore.destroy();
+
+        // Cancelling regular restorer synchronously finishes 0-tab incognito restorer first.
+        InOrder inOrder = inOrder(mModelTrackingOrchestrator, mIncognitoData, mRegularData);
+        inOrder.verify(mModelTrackingOrchestrator).destroy();
+        inOrder.verify(mIncognitoData).destroy();
+        inOrder.verify(mRegularData).destroy();
+        verify(mModelTrackingOrchestrator, never()).onRestoredForModel(anyBoolean());
+    }
 }

@@ -880,17 +880,21 @@ public class ModelTrackingOrchestrator {
             if (clearUnpersistedTabs) {
                 getUnpersistedTabs(mIncognito).clear();
             }
-            if (mIncognito) {
-                if (mIncognitoSynchronizer != null) {
-                    mIncognitoSynchronizer.destroy();
-                    mIncognitoSynchronizer = null;
+            StorageCollectionSynchronizer synchronizer =
+                    mIncognito ? mIncognitoSynchronizer : mRegularSynchronizer;
+            if (synchronizer != null) {
+                if (mIsAuthoritative && mState == SynchronizerState.RESTORING) {
+                    synchronizer.cancelRestore();
                 }
-                mLoadIncognitoTabsOnStart = false;
-            } else {
-                if (mRegularSynchronizer != null) {
-                    mRegularSynchronizer.destroy();
+                synchronizer.destroy();
+                if (mIncognito) {
+                    mIncognitoSynchronizer = null;
+                } else {
                     mRegularSynchronizer = null;
                 }
+            }
+            if (mIncognito) {
+                mLoadIncognitoTabsOnStart = false;
             }
             getTabModel(mIncognito)
                     .removeTabGroupObserver(

@@ -151,7 +151,7 @@ public class TabStateStore implements TabPersistentStore {
 
                 @Override
                 public void onRestoredForModel(boolean incognito) {
-                    if (!mIsAuthoritative) return;
+                    if (mIsDestroyed || !mIsAuthoritative) return;
                     assumeNonNull(mModelTrackingManager).onRestoredForModel(incognito);
                 }
 
@@ -519,6 +519,16 @@ public class TabStateStore implements TabPersistentStore {
             mTabRegistrationObserver.destroy();
         }
 
+        mTabModelSelector.getModel(false).removeObserver(mTabModelObserver);
+        mTabModelSelector.getModel(true).removeObserver(mTabModelObserver);
+
+        // Destroy collection tracking before cancelling mCombinedTabRestorer so C++
+        // StorageRestoreOrchestrator unregisters from StorageLoadedData (owned by
+        // StorageLoadedDataAndroid) before mData.destroy() destroys it.
+        if (mModelTrackingManager != null) {
+            mModelTrackingManager.destroy();
+        }
+
         if (mCombinedTabRestorer != null) {
             mCombinedTabRestorer.cancel();
             mCombinedTabRestorer = null;
@@ -529,13 +539,6 @@ public class TabStateStore implements TabPersistentStore {
             mMergeCombinedTabRestorer = null;
             // Reset if an ongoing merge gets cancelled.
             mTabPersistencePolicy.setMergeInProgress(false);
-        }
-
-        mTabModelSelector.getModel(false).removeObserver(mTabModelObserver);
-        mTabModelSelector.getModel(true).removeObserver(mTabModelObserver);
-
-        if (mModelTrackingManager != null) {
-            mModelTrackingManager.destroy();
         }
     }
 

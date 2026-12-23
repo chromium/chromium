@@ -933,6 +933,20 @@ public class ModelTrackingOrchestratorUnitTest {
     }
 
     @Test
+    public void testReset_WhileRestoring_CancelsRestoreBeforeDestroyingSynchronizer() {
+        stubRegularModelForTracking();
+        when(mIncognitoTabModel.getTabModelType()).thenReturn(TabModelType.EMPTY);
+        createOrchestrator(/* hasSessionStateCryptor= */ true, /* isAuthoritative= */ true);
+
+        mOrchestrator.onDataLoaded(createLoadedData(1), /* incognito= */ false);
+        mOrchestrator.reset();
+
+        InOrder inOrder = inOrder(mRegularSynchronizer);
+        inOrder.verify(mRegularSynchronizer).cancelRestore();
+        inOrder.verify(mRegularSynchronizer).destroy();
+    }
+
+    @Test
     public void testEmptyRegularModel() {
         when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         stubIncognitoModelForTracking();
@@ -1589,6 +1603,8 @@ public class ModelTrackingOrchestratorUnitTest {
                 mRegularSynchronizer, mIncognitoSynchronizer, mRegularTabModel, mIncognitoTabModel);
 
         mOrchestrator.reset();
+        verify(mRegularSynchronizer, never()).cancelRestore();
+        verify(mIncognitoSynchronizer, never()).cancelRestore();
         verify(mRegularSynchronizer).destroy();
         verify(mIncognitoSynchronizer).destroy();
         verify(mRegularTabModel).removeTabGroupObserver(any());
