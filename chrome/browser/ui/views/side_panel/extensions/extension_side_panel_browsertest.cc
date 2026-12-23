@@ -93,7 +93,10 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/events/event.h"
 #include "ui/events/event_utils.h"
+#include "ui/events/types/event_type.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_dialog_factory.h"
@@ -4082,6 +4085,52 @@ IN_PROC_BROWSER_TEST_F(AgentExtensionSidePanelViewsToolbarBrowserTest,
   UnloadExtension(agent_ext_a->id());
   WaitForSidePanelClose();
   EXPECT_FALSE(SidePanelUI::From(browser())->IsSidePanelShowing());
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+}
+
+IN_PROC_BROWSER_TEST_F(AgentExtensionSidePanelViewsToolbarBrowserTest,
+                       UnpinnedAgentSidePanelPopsOutAgentButton) {
+  auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  browser_view->side_panel()->DisableAnimationsForTesting();
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetBoolean(prefs::kSidePanelHorizontalAlignment, true);
+
+  TestExtensionDir agent_dir;
+  const Extension* agent_ext =
+      LoadSidePanelExtension(agent_dir, "Unpinned Agent", /*is_agent=*/true);
+  ASSERT_TRUE(agent_ext);
+
+  agents::AgentToolbarButtonsContainer* container =
+      browser_view->toolbar()->agent_buttons_container_for_testing();
+  ASSERT_TRUE(container);
+  agents::AgentToolbarButton* agent_button =
+      GetAgentToolbarButton(agent_ext->id());
+  ASSERT_TRUE(agent_button);
+  EXPECT_TRUE(agent_button->GetVisible());
+
+  // Unpinning the agent hides its button and the now-empty container.
+  agents::prefs::SetAgentPinned(prefs, agent_ext->id(), false);
+  EXPECT_FALSE(agent_button->GetVisible());
+  EXPECT_FALSE(container->GetVisible());
+
+  // Opening the unpinned agent's side panel pops out and highlights its button
+  // instead of showing the extensions container close button.
+  ShowEntryAndWait(GetKey(agent_ext->id()));
+  WaitForSidePanelToolbarCloseButtonVisibility(false);
+  EXPECT_TRUE(container->GetVisible());
+  EXPECT_TRUE(agent_button->GetVisible());
+  EXPECT_TRUE(agent_button->is_side_panel_active());
+
+  // Clicking the popped-out button closes the side panel and hides it again.
+  views::test::ButtonTestApi(agent_button)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
+  WaitForSidePanelClose();
+  EXPECT_FALSE(SidePanelUI::From(browser())->IsSidePanelShowing());
+  EXPECT_FALSE(agent_button->is_side_panel_active());
+  EXPECT_FALSE(agent_button->GetVisible());
+  EXPECT_FALSE(container->GetVisible());
   WaitForSidePanelToolbarCloseButtonVisibility(false);
 }
 

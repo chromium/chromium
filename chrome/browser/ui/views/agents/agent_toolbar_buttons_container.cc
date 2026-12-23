@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -96,6 +97,11 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
         base::BindRepeating(&AgentToolbarButtonsContainer::
                                 UpdateNotificationCenterButtonPreference,
                             base::Unretained(this)));
+    pref_change_registrar_.Add(
+        prefs::kAgentsUnpinnedExtensionIds,
+        base::BindRepeating(
+            &AgentToolbarButtonsContainer::UpdateButtonVisibilities,
+            base::Unretained(this)));
   }
   UpdateButtons();
   UpdateVisibility();
@@ -199,11 +205,9 @@ void AgentToolbarButtonsContainer::CloseFlyout() {
   flyout_.Close();
 }
 
-bool AgentToolbarButtonsContainer::HasButtonFor(
+bool AgentToolbarButtonsContainer::HandlesAgent(
     const extensions::ExtensionId& extension_id) const {
-  return std::ranges::any_of(buttons_, [&](const AgentButtonBase* button) {
-    return button->extension_id() == extension_id;
-  });
+  return agent_service_->GetAgent(extension_id) != nullptr;
 }
 
 void AgentToolbarButtonsContainer::SetActiveSidePanelExtensionId(
@@ -212,6 +216,7 @@ void AgentToolbarButtonsContainer::SetActiveSidePanelExtensionId(
     return;
   }
   active_side_panel_extension_id_ = std::move(extension_id);
+  UpdateButtonVisibilities();
   UpdateActiveSidePanelButton();
 }
 
@@ -235,8 +240,12 @@ void AgentToolbarButtonsContainer::OnBoundsChanged(
 }
 
 void AgentToolbarButtonsContainer::UpdateVisibility() {
+  const bool has_visible_agent_button =
+      std::ranges::any_of(buttons_, [](AgentButtonBase* button) {
+        return button->GetLabelButton()->GetVisible();
+      });
   SetVisible(can_show_ &&
-             (!buttons_.empty() ||
+             (has_visible_agent_button ||
               notification_center_button_->GetLabelButton()->GetVisible()));
 }
 
@@ -332,6 +341,7 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
   buttons_ = std::move(new_buttons);
   UpdateNotificationCenterButtonPosition();
   UpdateNotificationCenterButton();
+  UpdateButtonVisibilities();
   UpdateVisibility();
   UpdateActiveSidePanelButton();
   PreferredSizeChanged();
@@ -413,6 +423,36 @@ void AgentToolbarButtonsContainer::HandleNotificationCenterButtonPressed(
     return;
   }
   flyout_.ShowAll(notification_center_button_->GetLabelButton());
+}
+
+bool AgentToolbarButtonsContainer::ShouldShowAgentButton(
+    const extensions::ExtensionId& extension_id) const {
+  return prefs::IsAgentPinned(pref_change_registrar_.prefs(), extension_id) ||
+         active_side_panel_extension_id_ == extension_id;
+}
+
+void AgentToolbarButtonsContainer::UpdateButtonVisibilities() {
+  bool any_changed = false;
+  for (AgentButtonBase* button : buttons_) {
+    const bool should_show = ShouldShowAgentButton(button->extension_id());
+    views::LabelButton* label_button = button->GetLabelButton();
+    if (label_button->GetVisible() == should_show) {
+      continue;
+    }
+    if (!should_show) {
+      button->CancelPendingFlyout();
+      if (flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::ForAgent(
+              button->extension_id()))) {
+        flyout_.Close();
+      }
+    }
+    label_button->SetVisible(should_show);
+    any_changed = true;
+  }
+  if (any_changed) {
+    UpdateVisibility();
+    PreferredSizeChanged();
+  }
 }
 
 BEGIN_METADATA(AgentToolbarButtonsContainer)

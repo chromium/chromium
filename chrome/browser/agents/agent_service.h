@@ -34,6 +34,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
+#include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/extension_id.h"
 
 class GURL;
@@ -624,6 +625,10 @@ class AgentService : public KeyedService,
   void ClearAgentCreatedTab(tabs::TabHandle tab);
   void PruneAgentCreatedTabObservers();
 
+  // Removes IDs that are no longer installed from the unpinned list pref once
+  // extensions are ready.
+  void PruneUnpinnedExtensionIds();
+
   // KeyedService:
   void Shutdown() override;
 
@@ -633,6 +638,9 @@ class AgentService : public KeyedService,
   void OnExtensionUnloaded(content::BrowserContext* browser_context,
                            const extensions::Extension* extension,
                            extensions::UnloadedExtensionReason reason) override;
+  void OnExtensionUninstalled(content::BrowserContext* browser_context,
+                              const extensions::Extension* extension,
+                              extensions::UninstallReason reason) override;
 
   const raw_ptr<content::BrowserContext> context_;
   // Sorted by extension ID.
