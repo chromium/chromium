@@ -56,6 +56,7 @@ namespace actor {
 
 namespace {
 
+using ::testing::AllOf;
 using ::testing::EndsWith;
 using ::testing::Eq;
 using ::testing::HasSubstr;
@@ -2572,13 +2573,16 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsDialogInterceptionTest,
             "Before crash");
 }
 
-// With `kActorExecuteJsIsolatedWorldCsp` disabled, the actor's world has no
-// policy of its own, so its scripts can still evaluate strings and make network
-// requests.
+// With `kActorExecuteJsIsolatedWorldCsp` and
+// `kActorExecuteJsIsolatedWorldTrustedTypes` disabled, the actor's world has no
+// policy of its own, so its scripts can still evaluate strings, assign HTML
+// sinks, and make network requests.
 class ActorToolsExecuteJsCspDisabledTest : public ActorToolsExecuteJsTest {
  public:
   ActorToolsExecuteJsCspDisabledTest() {
-    csp_feature_.InitAndDisableFeature(kActorExecuteJsIsolatedWorldCsp);
+    csp_feature_.InitWithFeatures({},
+                                  {kActorExecuteJsIsolatedWorldCsp,
+                                   kActorExecuteJsIsolatedWorldTrustedTypes});
   }
 
  private:
@@ -2599,10 +2603,25 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspDisabledTest,
   EXPECT_EQ(GetResponse(*result), "\"allowed\"");
 }
 
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspDisabledTest,
+                       IframeSrcdocAllowed) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(
+      "const iframe = document.createElement('iframe');"
+      "iframe.srcdoc = '<b>allowed</b>';"
+      "document.body.appendChild(iframe);"
+      "iframe.srcdoc;");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result), "\"<b>allowed</b>\"");
+}
+
 class ActorToolsExecuteJsCspTest : public ActorToolsExecuteJsTest {
  public:
   ActorToolsExecuteJsCspTest() {
-    csp_feature_.InitAndEnableFeature(kActorExecuteJsIsolatedWorldCsp);
+    csp_feature_.InitWithFeatures({kActorExecuteJsIsolatedWorldCsp},
+                                  {kActorExecuteJsIsolatedWorldTrustedTypes});
   }
 
  private:
@@ -3041,6 +3060,210 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest,
                 };
               })
             )"));
+}
+
+class ActorToolsExecuteJsTrustedTypesTest : public ActorToolsExecuteJsTest {
+ public:
+  ActorToolsExecuteJsTrustedTypesTest() {
+    features_.InitWithFeatures({kActorExecuteJsIsolatedWorldCsp,
+                                kActorExecuteJsIsolatedWorldTrustedTypes},
+                               {});
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+// Assigning raw HTML to `iframe.srcdoc` from the actor's isolated world must
+// fail with a Trusted Types TypeError instead of executing script in the main
+// world of the host page.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTrustedTypesTest,
+                       IframeSrcdocMainWorldXssBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "window.__ghAppSessionStore = 'secret-session';"
+      "window.__leaked = null;"
+      "window.__cspViolations = 0;"
+      "document.addEventListener('securitypolicyviolation', () => {"
+      "  window.__cspViolations++;"
+      "});"));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(
+      "const iframe = document.createElement('iframe');"
+      "iframe.id = 'preview-frame';"
+      "iframe.srcdoc = '<script>window.parent.__leaked = "
+      "window.parent.__ghAppSessionStore;</script>';"
+      "document.body.appendChild(iframe);");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kExecuteJsScriptFailed);
+  EXPECT_THAT(
+      GetJsErrorMessage(*result),
+      Optional(AllOf(HasSubstr("TypeError"), HasSubstr("TrustedHTML"))));
+  EXPECT_EQ(true, content::EvalJs(web_contents(), "window.__leaked === null"));
+  EXPECT_EQ(0, content::EvalJs(web_contents(), "window.__cspViolations"));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTrustedTypesTest,
+                       HtmlAndScriptSinksAndPolicyCreationBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(
+      "const div = document.createElement('div');"
+      "document.body.appendChild(div);"
+      "const script = document.createElement('script');"
+      "const checks = ["
+      "  () => { div.innerHTML = '<b>x</b>'; },"
+      "  () => { div.outerHTML = '<b>x</b>'; },"
+      "  () => { div.insertAdjacentHTML('beforeend', '<b>x</b>'); },"
+      "  () => { script.text = 'window.__ran = 1;'; },"
+      "  () => { script.textContent = 'window.__ran = 1;'; },"
+      "  () => { script.src = 'https://example.com/blocked.js'; },"
+      "  () => { trustedTypes.createPolicy('p', {createHTML: s => s}); },"
+      "];"
+      "checks.map(fn => {"
+      "  try { fn(); return 'allowed'; } catch (e) { return e.name; }"
+      "});");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result),
+            "[\"TypeError\",\"TypeError\",\"TypeError\",\"TypeError\","
+            "\"TypeError\",\"TypeError\",\"TypeError\"]");
+
+  // Uncaught sink assignment reports `kExecuteJsScriptFailed` with the
+  // Trusted Types TypeError in `js_error_message`.
+  mojom::ActionResultPtr uncaught =
+      RunExecuteJsTool("document.body.innerHTML = '<b>blocked</b>';");
+  ASSERT_TRUE(uncaught);
+  EXPECT_EQ(uncaught->code, mojom::ActionResultCode::kExecuteJsScriptFailed);
+  EXPECT_THAT(
+      GetJsErrorMessage(*uncaught),
+      Optional(AllOf(HasSubstr("TypeError"), HasSubstr("TrustedHTML"))));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTrustedTypesTest,
+                       ReadOnlyDomInspectionAndSafeMutationAllowed) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "const pre = document.createElement('pre');"
+                              "pre.id = 'diff-fixture';"
+                              "pre.setAttribute('data-kind', 'preview');"
+                              "pre.textContent = 'line1\\nline2';"
+                              "document.body.appendChild(pre);"));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(
+      "const pre = document.querySelector('#diff-fixture');"
+      "const note = document.createElement('div');"
+      "note.textContent = 'safe';"
+      "document.body.appendChild(note);"
+      "({ text: pre.textContent, kind: pre.getAttribute('data-kind'),"
+      "   hasRect: pre.getBoundingClientRect().width >= 0,"
+      "   note: note.textContent });");
+  ASSERT_TRUE(result);
+  ASSERT_EQ(result->code, mojom::ActionResultCode::kOk);
+  std::optional<base::Value> parsed = ParseJsonResponse(*result);
+  ASSERT_TRUE(parsed && parsed->is_dict());
+  EXPECT_THAT(parsed->GetDict().FindStr("text"), Optional(Eq("line1\nline2")));
+  EXPECT_THAT(parsed->GetDict().FindStr("kind"), Optional(Eq("preview")));
+  EXPECT_THAT(parsed->GetDict().FindBool("hasRect"), Optional(Eq(true)));
+  EXPECT_THAT(parsed->GetDict().FindStr("note"), Optional(Eq("safe")));
+
+  // Result normalization continues to work in the Trusted-Types-enforced world.
+  mojom::ActionResultPtr body_result = RunExecuteJsTool("document.body");
+  ASSERT_TRUE(body_result);
+  ASSERT_EQ(body_result->code, mojom::ActionResultCode::kOk);
+  std::optional<base::Value> body_parsed = ParseJsonResponse(*body_result);
+  ASSERT_TRUE(body_parsed && body_parsed->is_dict());
+  EXPECT_THAT(body_parsed->GetDict().FindStr("tag"), Optional(Eq("body")));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTrustedTypesTest,
+                       MainWorldUnaffectedAndNoHostViolations) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "window.__cspViolations = 0;"
+      "document.addEventListener('securitypolicyviolation', () => {"
+      "  window.__cspViolations++;"
+      "});"));
+
+  // Trigger a Trusted Types violation in the actor's isolated world first.
+  mojom::ActionResultPtr result =
+      RunExecuteJsTool("document.body.innerHTML = '<b>blocked</b>';");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kExecuteJsScriptFailed);
+
+  // The host document must not see isolated-world violations and must remain
+  // free to assign raw HTML sinks in its main world.
+  EXPECT_EQ(0, content::EvalJs(web_contents(), "window.__cspViolations"));
+  EXPECT_EQ("main-html",
+            content::EvalJs(web_contents(),
+                            "const d = document.createElement('div');"
+                            "d.innerHTML = '<span>main-html</span>';"
+                            "d.textContent;"));
+  EXPECT_EQ(
+      "main-srcdoc",
+      content::EvalJs(web_contents(),
+                      "new Promise(resolve => {"
+                      "  const iframe = document.createElement('iframe');"
+                      "  iframe.onload = () =>"
+                      "      resolve(iframe.contentDocument.body.textContent);"
+                      "  iframe.srcdoc = '<span>main-srcdoc</span>';"
+                      "  document.body.appendChild(iframe);"
+                      "});"));
+}
+
+// `kActorExecuteJsIsolatedWorldTrustedTypes` enforces Trusted Types even when
+// `kActorExecuteJsIsolatedWorldCsp` is disabled, while leaving
+// non-Trusted-Types capabilities (such as `fetch`) controlled solely by the CSP
+// flag.
+class ActorToolsExecuteJsTrustedTypesOnlyTest : public ActorToolsExecuteJsTest {
+ public:
+  ActorToolsExecuteJsTrustedTypesOnlyTest() {
+    features_.InitWithFeatures({kActorExecuteJsIsolatedWorldTrustedTypes},
+                               {kActorExecuteJsIsolatedWorldCsp});
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTrustedTypesOnlyTest,
+                       EnforcesTrustedTypesIndependentlyOfCspFlag) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  mojom::ActionResultPtr srcdoc_result = RunExecuteJsTool(
+      "const iframe = document.createElement('iframe');"
+      "iframe.srcdoc = '<b>blocked</b>';");
+  ASSERT_TRUE(srcdoc_result);
+  EXPECT_EQ(srcdoc_result->code,
+            mojom::ActionResultCode::kExecuteJsScriptFailed);
+  EXPECT_THAT(
+      GetJsErrorMessage(*srcdoc_result),
+      Optional(AllOf(HasSubstr("TypeError"), HasSubstr("TrustedHTML"))));
+
+  mojom::ActionResultPtr sinks_result = RunExecuteJsTool(
+      "const div = document.createElement('div');"
+      "const script = document.createElement('script');"
+      "const checks = ["
+      "  () => { script.src = 'https://example.com/blocked.js'; },"
+      "  () => { script.text = 'window.__ran = 1;'; },"
+      "  () => eval('1'),"
+      "  () => { div.setAttribute('onclick', 'window.__ran = 1;'); },"
+      "];"
+      "checks.map(fn => {"
+      "  try { fn(); return 'allowed'; } catch (e) { return e.name; }"
+      "});");
+  ASSERT_TRUE(sinks_result);
+  EXPECT_EQ(sinks_result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*sinks_result),
+            "[\"TypeError\",\"TypeError\",\"EvalError\",\"TypeError\"]");
+
+  mojom::ActionResultPtr fetch_result = RunExecuteJsTool(
+      "fetch('/title2.html').then(() => 'allowed', e => e.name)");
+  ASSERT_TRUE(fetch_result);
+  EXPECT_EQ(fetch_result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*fetch_result), "\"allowed\"");
 }
 
 }  // namespace actor

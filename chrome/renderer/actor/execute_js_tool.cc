@@ -459,42 +459,68 @@ void BindCanceller(mojo::PendingReceiver<mojom::ExecuteJsCanceller> receiver,
       std::move(receiver));
 }
 
-// The Content Security Policy of the actor's isolated world. It applies to what
-// script in the world does directly: the script can't evaluate strings as code,
-// add scripts, load other resources or make network requests. It doesn't apply
-// to what runs or loads outside the world later, e.g. workers, navigations of
-// the page or URLs in styles. It only has directives that isolated worlds at
-// least partially enforce; add more as isolated worlds support them.
+// The base Content Security Policy of the actor's isolated world, applied when
+// `kActorExecuteJsIsolatedWorldCsp` is enabled. It applies to what script in
+// the world does directly: the script can't evaluate strings as code, add
+// scripts, load other resources or make network requests. It doesn't apply to
+// what runs or loads outside the world later, e.g. workers, navigations of the
+// page or URLs in styles. It only has directives that isolated worlds at least
+// partially enforce; add more as isolated worlds support them.
 constexpr char kActorIsolatedWorldCsp[] =
     "default-src 'none'; script-src 'none'; connect-src 'none';";
 
 // The human-readable name of the actor's isolated world, e.g. in DevTools.
 constexpr char kActorIsolatedWorldName[] = "Chrome Actor";
 
-// Sets up the actor's isolated world if `kActorExecuteJsIsolatedWorldCsp` is
-// enabled and this renderer process hasn't set it up yet. This must run before
-// the world's first context is created, since parts of its Content Security
-// Policy (e.g. whether eval is allowed) are applied then.
+// Sets up the actor's isolated world if `kActorExecuteJsIsolatedWorldCsp` or
+// `kActorExecuteJsIsolatedWorldTrustedTypes` is enabled and this renderer
+// process hasn't set it up yet. This must run before the world's first context
+// is created, since parts of its Content Security Policy (e.g. whether eval is
+// allowed) are applied then.
 void MaybeSetUpActorIsolatedWorld() {
   // Only accessed on the render main thread.
   static bool is_set_up = false;
-  if (!base::FeatureList::IsEnabled(kActorExecuteJsIsolatedWorldCsp) ||
-      is_set_up) {
+  if (is_set_up) {
+    return;
+  }
+
+  const bool enable_csp =
+      base::FeatureList::IsEnabled(kActorExecuteJsIsolatedWorldCsp);
+  const bool enable_trusted_types =
+      base::FeatureList::IsEnabled(kActorExecuteJsIsolatedWorldTrustedTypes);
+  if (!enable_csp && !enable_trusted_types) {
     return;
   }
   is_set_up = true;
+
+  std::string csp;
+  if (enable_csp) {
+    csp = kActorIsolatedWorldCsp;
+  }
+  if (enable_trusted_types) {
+    // Trusted Types directives for the actor's isolated world. They block raw
+    // string assignments to HTML/script DOM sinks (such as `innerHTML` and
+    // `iframe.srcdoc`) and forbid creating Trusted Types policies.
+    static constexpr char kActorIsolatedWorldTrustedTypesCsp[] =
+        "require-trusted-types-for 'script'; trusted-types 'none';";
+    if (!csp.empty()) {
+      csp.push_back(' ');
+    }
+    csp.append(kActorIsolatedWorldTrustedTypesCsp);
+  }
 
   blink::WebIsolatedWorldInfo info;
   // Isolated worlds with a policy need a security origin. This world runs in
   // whatever page the actor acts on and has no origin of its own, so it gets
   // an opaque one. 'self' in its policy matches nothing.
   info.security_origin = blink::WebSecurityOrigin(url::Origin());
-  info.content_security_policy =
-      blink::WebString::FromUtf8(kActorIsolatedWorldCsp);
+  info.content_security_policy = blink::WebString::FromUtf8(csp);
   // The world runs agent-generated script, so it's restricted: the script also
   // can't add inline event handlers (which would run in the main world) or
-  // access cookies with document.cookie or the Cookie Store API.
-  info.is_restricted = true;
+  // access cookies with document.cookie or the Cookie Store API. Keep this
+  // gated on `kActorExecuteJsIsolatedWorldCsp` so the two flags remain
+  // independent kill switches.
+  info.is_restricted = enable_csp;
   info.human_readable_name =
       blink::WebString::FromUtf8(kActorIsolatedWorldName);
   blink::SetIsolatedWorldInfo(ISOLATED_WORLD_ID_ACTOR, info);
