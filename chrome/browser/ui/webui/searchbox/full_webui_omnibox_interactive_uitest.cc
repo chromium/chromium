@@ -5684,10 +5684,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       // Click the bookmark button situated directly beneath the Omnibox.
       InContext(browser_context, MoveMouseTo(kBookmarkButtonName)),
       InPopupContext(ClickMouse()),
-      // Verify the popup closes, navigation occurs, and Omnibox loses focus.
-      WaitForPopupHidden(),
-      InContext(browser_context,
-                WaitForWebContentsNavigation(kTab1, bookmark_url)),
+      WaitForWebContentsNavigation(kTab1, bookmark_url), WaitForPopupHidden(),
       WaitForOmniboxFocus(false));
   // Reset the process-wide animation state for subsequent tests.
   BookmarkBarView::DisableAnimationsForTesting(false);
