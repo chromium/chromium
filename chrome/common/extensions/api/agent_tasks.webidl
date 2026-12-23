@@ -203,7 +203,9 @@ dictionary TabState {
 };
 
 // Self-critic decision returned to
-// <code>chrome.agent.tasks.respondToNavigationReview()</code>.
+// <code>chrome.agent.tasks.respondToNavigationReview()</code>. Chrome decides
+// whether to block or prompt for its own boundaries; agents that want
+// additional user confirmation handle it in their own UI.
 enum NavigationReviewDecision {
   // Allow the navigation and grant its origin to the active task for the rest
   // of the task.
@@ -211,9 +213,7 @@ enum NavigationReviewDecision {
   // decision in addition to origin-scoped task grants.
   "allow",
   // Block and cancel the navigation.
-  "deny",
-  // Ask Chrome to prompt the user for permission.
-  "prompt"
+  "deny"
 };
 
 // Source that initiated a reviewed primary main-frame navigation.
