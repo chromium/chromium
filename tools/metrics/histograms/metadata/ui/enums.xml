@@ -1483,6 +1483,7 @@ chromium-metrics-reviews@google.com.
   <int value="131" label="Other device tabs sync history"/>
   <int value="132" label="Other device tabs manage visibility"/>
   <int value="133" label="Other device tabs sign in on phone"/>
+  <int value="134" label="Show other device tabs"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toolbar/app_menu_model.h:AppMenuAction) -->

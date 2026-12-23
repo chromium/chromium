@@ -1290,6 +1290,11 @@ void AppMenu::WillShowMenu(MenuItemView* menu) {
     UMA_HISTOGRAM_ENUMERATION("WrenchMenu.MenuAction",
                               MENU_ACTION_SHOW_SKILLS_AND_EXTENSIONS,
                               LIMIT_MENU_ACTION);
+  } else if (menu->GetCommand() ==
+             AppMenuModel::kOtherDeviceTabsMenuPlaceholder) {
+    UMA_HISTOGRAM_ENUMERATION("WrenchMenu.MenuAction",
+                              MENU_ACTION_SHOW_OTHER_DEVICE_TABS,
+                              LIMIT_MENU_ACTION);
   } else if (IsTabGroupsCommand(menu->GetCommand())) {
     stg_everything_menu_->PopulateTabGroupSubMenu(menu);
   } else if (menu == bookmark_menu_) {

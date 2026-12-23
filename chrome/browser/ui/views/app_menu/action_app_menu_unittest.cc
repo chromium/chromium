@@ -37,6 +37,7 @@
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/actions/actions_util.h"
@@ -105,7 +106,10 @@
 #include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/sessions/core/session_id.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/sync/base/features.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -5773,6 +5777,37 @@ TEST_F(ActionAppMenuTest, MenuOpenAndCommandExecutionMetrics) {
                                      1);
   histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction.Print", 1);
   histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+}
+
+TEST_F(ActionAppMenuTest, OtherDeviceTabsSubmenuOpenMetrics) {
+  base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(profile_.get()), "test@example.com",
+      signin::ConsentLevel::kSignin);
+
+  base::HistogramTester histogram_tester;
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  views::MenuItemView* root = menu.root_menu_item_for_testing();
+  ASSERT_TRUE(root);
+
+  views::MenuItemView* other_device_tabs_item =
+      root->GetMenuItemByID(kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  menu.WillShowMenu(other_device_tabs_item);
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SHOW_OTHER_DEVICE_TABS, 1);
+
+  menu.WillShowMenu(other_device_tabs_item);
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SHOW_OTHER_DEVICE_TABS, 2);
 
   EXPECT_CALL(on_menu_closed, Run()).Times(1);
   menu.CloseMenu();

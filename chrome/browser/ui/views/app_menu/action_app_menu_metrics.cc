@@ -73,6 +73,8 @@ void ActionAppMenuMetrics::OnWillShowSubMenu(actions::BaseAction* base_action) {
         base::StrCat({kTimeToActionPrefix, "ShowSkillsAndExtensions"}),
         menu_opened_timer_.Elapsed());
     LogMenuActionHistogram(MENU_ACTION_SHOW_SKILLS_AND_EXTENSIONS);
+  } else if (action_id == kActionOtherDeviceTabsSubmenu) {
+    LogMenuActionHistogram(MENU_ACTION_SHOW_OTHER_DEVICE_TABS);
   } else if (base_action->GetParent() &&
              base_action->GetParent()->GetActionItem()->GetActionId() ==
                  kActionSavedTabGroupsSubmenu) {

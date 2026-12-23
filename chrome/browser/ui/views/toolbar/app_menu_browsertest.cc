@@ -25,6 +25,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/time/time_override.h"
@@ -1079,6 +1080,35 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsBrowserTest,
     }
   }
   EXPECT_THAT(titles, testing::ElementsAreArray(expected_titles));
+
+  app_menu_test_accessor().CloseMenu();
+}
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsSubmenuOpenMetrics) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  base::HistogramTester histogram_tester;
+  app_menu_test_accessor().ShowMenu(views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(app_menu_test_accessor().IsMenuShowing());
+
+  views::MenuItemView* root = app_menu_test_accessor().GetRootMenuItemView();
+  ASSERT_TRUE(root);
+  auto* app_menu = static_cast<AppMenu*>(root->GetDelegate());
+  ASSERT_TRUE(app_menu);
+
+  views::MenuItemView* other_device_tabs_item =
+      root->GetMenuItemByID(AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(other_device_tabs_item);
+
+  app_menu->WillShowMenu(other_device_tabs_item);
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SHOW_OTHER_DEVICE_TABS, 1);
+
+  app_menu->WillShowMenu(other_device_tabs_item);
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SHOW_OTHER_DEVICE_TABS, 2);
 
   app_menu_test_accessor().CloseMenu();
 }
