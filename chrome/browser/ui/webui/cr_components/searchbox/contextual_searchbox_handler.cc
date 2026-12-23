@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_handler.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -42,6 +43,7 @@
 #include "chrome/browser/feature_engagement/non_iph_promo.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -2858,6 +2860,11 @@ void ContextualSearchboxHandler::OpenUrl(
     content::OpenURLParams params =
         content::OpenURLParams::CreateBrowserInitiated(
             url, disposition, ui::PAGE_TRANSITION_GENERATED);
+    if (std::optional<page_load_metrics::NavigationInitiator> initiator =
+            GetNavigationInitiator()) {
+      params.navigation_ui_data =
+          std::make_unique<ChromeNavigationUIData>(*initiator);
+    }
     auto* tab_list = TabListInterface::From(browser_window_interface);
     auto* active_tab = tab_list ? tab_list->GetActiveTab() : nullptr;
     auto* active_web_contents =
@@ -2879,10 +2886,21 @@ void ContextualSearchboxHandler::OpenUrl(
 
   // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
   // not run on this stack; see `OpenUrlAsync()`.
-  OpenUrlAsync(web_contents_,
-               content::OpenURLParams::CreateBrowserInitiated(
-                   url, disposition, ui::PAGE_TRANSITION_LINK),
+  content::OpenURLParams params =
+      content::OpenURLParams::CreateBrowserInitiated(url, disposition,
+                                                     ui::PAGE_TRANSITION_LINK);
+  if (std::optional<page_load_metrics::NavigationInitiator> initiator =
+          GetNavigationInitiator()) {
+    params.navigation_ui_data =
+        std::make_unique<ChromeNavigationUIData>(*initiator);
+  }
+  OpenUrlAsync(web_contents_, std::move(params),
                std::move(navigation_handle_callback));
+}
+
+std::optional<page_load_metrics::NavigationInitiator>
+ContextualSearchboxHandler::GetNavigationInitiator() const {
+  return std::nullopt;
 }
 
 std::optional<base::Uuid> ContextualSearchboxHandler::GetTaskId() const {

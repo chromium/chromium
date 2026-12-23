@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_screenshare_controller.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -52,6 +53,10 @@ class ComposeboxOmniboxClient : public ContextualOmniboxClient {
       const std::u16string& text,
       const AutocompleteMatch& match,
       const AutocompleteMatch& alternative_nav_match) override;
+
+  // SearchboxOmniboxClient:
+  std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator()
+      const override;
 
  private:
   raw_ptr<ComposeboxHandler> composebox_handler_;
@@ -151,6 +156,8 @@ class ComposeboxHandler : public composebox::mojom::PageHandler,
   void ProcessContextAndOpenUrl(
       GURL url,
       const ui::mojom::WindowOpenDisposition disposition) override;
+  std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator()
+      const override;
 
  private:
   ClearSessionHandleCallback clear_session_callback_;

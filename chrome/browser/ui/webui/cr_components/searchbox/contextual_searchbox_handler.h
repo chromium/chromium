@@ -42,6 +42,7 @@
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/common/input_state.h"
 #include "components/omnibox/composebox/composebox_query.mojom.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/sessions/core/session_id.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/tabs/public/tab_interface.h"
@@ -429,6 +430,11 @@ class ContextualSearchboxHandler
 
   virtual contextual_tasks::ContextualTasksUIInterface*
   GetContextualTasksUiInterface();
+
+  // Returns the `NavigationInitiator` to attach to navigations opened via
+  // `OpenUrl()`, if any.
+  virtual std::optional<page_load_metrics::NavigationInitiator>
+  GetNavigationInitiator() const;
 
   void ContextualizeQueryAndOpenUrl(
       const std::string& query_text,

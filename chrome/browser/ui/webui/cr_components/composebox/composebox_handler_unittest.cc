@@ -23,6 +23,8 @@
 #include "base/version_info/channel.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/webui/searchbox/contextual_searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
@@ -662,4 +664,49 @@ TEST_F(ComposeboxHandlerTest, SubmitQuery_NullInputStateModel) {
 
   // This should not crash and should return early.
   test_handler->SubmitQuery("test query", 1, false, false, false, false, false);
+}
+
+TEST_F(ComposeboxHandlerTest,
+       SubmitQuery_AttachesNewTabPageAiModeNavigationInitiator) {
+  class CallbackWebContentsDelegate : public content::WebContentsDelegate {
+   public:
+    explicit CallbackWebContentsDelegate(
+        base::OnceCallback<void(const content::OpenURLParams&)> callback)
+        : callback_(std::move(callback)) {}
+
+    content::WebContents* OpenURLFromTab(
+        content::WebContents* source,
+        const content::OpenURLParams& params,
+        base::OnceCallback<void(content::NavigationHandle&)>
+        /*navigation_handle_callback*/) override {
+      if (callback_) {
+        std::move(callback_).Run(params);
+      }
+      return source;
+    }
+
+    bool callback_consumed() const { return !callback_; }
+
+   private:
+    base::OnceCallback<void(const content::OpenURLParams&)> callback_;
+  };
+
+  base::RunLoop run_loop;
+  CallbackWebContentsDelegate callback_delegate(base::BindLambdaForTesting(
+      [&run_loop](const content::OpenURLParams& params) {
+        ASSERT_TRUE(params.navigation_ui_data);
+        const auto* ui_data = static_cast<const ChromeNavigationUIData*>(
+            params.navigation_ui_data.get());
+        EXPECT_EQ(chrome_navigation_initiator::kNewTabPageAiMode,
+                  ui_data->navigation_initiator());
+        run_loop.Quit();
+      }));
+  web_contents()->SetDelegate(&callback_delegate);
+
+  handler().SubmitQuery(kQueryText, 1, false, false, false, false,
+                        /*is_voice_search=*/false);
+  run_loop.Run();
+
+  EXPECT_TRUE(callback_delegate.callback_consumed());
+  web_contents()->SetDelegate(nullptr);
 }

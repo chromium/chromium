@@ -14,6 +14,7 @@ source_set("composebox") {
   deps = [
     "//base",
     "//chrome/browser/contextual_tasks",
+    "//chrome/browser/page_load_metrics",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/omnibox",
     "//chrome/browser/ui/webui:webui_util",
@@ -54,6 +55,8 @@ if (!is_android) {
       "//base/test:test_support",
       "//chrome/browser/contextual_search",
       "//chrome/browser/contextual_tasks",
+      "//chrome/browser/page_load_metrics",
+      "//chrome/browser/renderer_host",
       "//chrome/browser/ui/webui/searchbox:searchbox_test_utils",
       "//components/contextual_search:public",
       "//components/contextual_search:test_support",

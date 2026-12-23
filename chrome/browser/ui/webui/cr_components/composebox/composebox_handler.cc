@@ -12,6 +12,7 @@
 #include "base/json/values_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
@@ -87,6 +88,14 @@ void ComposeboxOmniboxClient::OnAutocompleteAccept(
       GetAimEntryPoint(GetPageClassification(/*is_prefetch=*/false),
                        composebox_handler_->GetContextualSessionHandle()),
       additional_params, /*is_voice_search=*/false);
+}
+
+std::optional<page_load_metrics::NavigationInitiator>
+ComposeboxOmniboxClient::GetNavigationInitiator() const {
+  // TODO(crbug.com/517725655): Revisit renaming or splitting
+  // `kNewTabPageAiMode` (e.g., to `kNewTabPageComposebox`) as Composebox
+  // queries increasingly route to SRP rather than AI Mode.
+  return chrome_navigation_initiator::kNewTabPageAiMode;
 }
 
 ComposeboxHandler::ComposeboxHandler(
@@ -217,6 +226,12 @@ void ComposeboxHandler::NavigateUrl(const GURL& url) {
           ui::PAGE_TRANSITION_LINK);
   browser_window_interface->OpenURL(std::move(params),
                                     /*navigation_handle_callback=*/{});
+}
+
+std::optional<page_load_metrics::NavigationInitiator>
+ComposeboxHandler::GetNavigationInitiator() const {
+  return static_cast<const SearchboxOmniboxClient*>(client())
+      ->GetNavigationInitiator();
 }
 
 void ComposeboxHandler::CloseLensOverlayFromWebUI(

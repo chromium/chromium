@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/omnibox_everywhere/composebox_everywhere_handler.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -38,6 +40,14 @@ class ComposeboxEverywhereClient final : public ComposeboxOmniboxClient {
   metrics::OmniboxEventProto::PageClassification GetPageClassification(
       bool is_prefetch) const override {
     return metrics::OmniboxEventProto::COMPOSEBOX_EVERYWHERE;
+  }
+
+  // Override ComposeboxOmniboxClient so Omnibox Everywhere does not inherit
+  // the NTP initiator; Omnibox Everywhere opens navigations through
+  // OmniboxEverywhereService.
+  std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator()
+      const override {
+    return std::nullopt;
   }
 };
 

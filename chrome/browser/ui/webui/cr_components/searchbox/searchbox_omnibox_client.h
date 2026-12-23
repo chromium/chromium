@@ -80,15 +80,16 @@ class SearchboxOmniboxClient : public OmniboxClient {
                ui::mojom::WindowOpenDisposition disposition) override;
   base::WeakPtr<OmniboxClient> AsWeakPtr() override;
 
- protected:
   // Returns the `NavigationInitiator` to attach to navigations initiated via
-  // `OnAutocompleteAccept()` or `OpenUrl()`, if any.
+  // `OnAutocompleteAccept()`, `OpenUrl()`, or the owning searchbox handler, if
+  // any.
   //
   // TODO(crbug.com/589816516): Make this pure virtual once all subclasses
   // specify their `NavigationInitiator` (or explicitly opt out).
   virtual std::optional<page_load_metrics::NavigationInitiator>
   GetNavigationInitiator() const;
 
+ protected:
   // Returns an optional stateless callback to pass to `OpenUrlAsync()` for a
   // navigation initiated via `OnAutocompleteAccept()`. Callbacks MUST NOT
   // capture `this`, `profile_`, or `web_contents_` because the hosting WebUI
@@ -97,7 +98,6 @@ class SearchboxOmniboxClient : public OmniboxClient {
   GetAutocompleteAcceptNavigationCallback(
       ui::mojom::WindowOpenDisposition disposition,
       omnibox::AutocompleteMatchType match_type) const;
-
   raw_ptr<Profile> profile_;
   raw_ptr<content::WebContents> web_contents_;
 
