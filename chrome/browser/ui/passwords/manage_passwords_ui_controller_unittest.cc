@@ -263,6 +263,8 @@ class TestManagePasswordsUIController : public ManagePasswordsUIController {
   page_actions::MockPageActionController page_action_controller_;
   ManagePasswordsPageActionController manage_passwords_page_action_controller_;
   std::unique_ptr<actions::ActionItem> passwords_action_item_;
+  base::WeakPtrFactory<TestManagePasswordsUIController> test_weak_ptr_factory_{
+      this};
 };
 
 TestManagePasswordsUIController::TestManagePasswordsUIController(
@@ -283,9 +285,11 @@ void TestManagePasswordsUIController::UpdateBubbleAndIconVisibility() {
   OnUpdateBubbleAndIconVisibility();
   // Manually invoke this because `OnUpdateBubbleAndIconVisibility()` skips it
   // due to the lack of a browser.
+  base::WeakPtr<TestManagePasswordsUIController> weak_this =
+      test_weak_ptr_factory_.GetWeakPtr();
   UpdatePasswordIconAndBubbleState(&manage_passwords_page_action_controller_,
                                    passwords_action_item_.get());
-  if (opened_automatic_bubble_) {
+  if (weak_this && opened_automatic_bubble_) {
     OnBubbleShown();
   }
 }
@@ -1563,6 +1567,150 @@ TEST_F(ManagePasswordsUIControllerTest, ChooseCredentialLocal) {
       *dialog_controller->GetLocalForms()[0],
       password_manager::CredentialType::CREDENTIAL_TYPE_PASSWORD);
   EXPECT_EQ(password_manager::ui::MANAGE_STATE, controller()->GetState());
+}
+
+// Regression test for crbug.com/598941584: verifies that if the credentials
+// callback synchronously destroys `ManagePasswordsUIController` (for example,
+// via showing the auto sign-in first-run dialog closing the tab),
+// `ChooseCredential()` exits cleanly without touching freed state or updating
+// the bubble/icon.
+TEST_F(ManagePasswordsUIControllerTest,
+       ChooseCredentialControllerDestroyedInCallback) {
+  // Open the account chooser with a callback that destroys the controller.
+  std::vector<std::unique_ptr<PasswordForm>> local_credentials;
+  local_credentials.push_back(
+      std::make_unique<PasswordForm>(test_local_form()));
+  url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
+  CredentialManagerDialogController* dialog_controller = nullptr;
+  auto prompt = std::make_unique<CredentialManagementDialogPromptMock>();
+  auto* prompt_ptr = prompt.get();
+  EXPECT_CALL(*controller(), CreateAccountChooser(_))
+      .WillOnce(
+          DoAll(SaveArg<0>(&dialog_controller), Return(std::move(prompt))));
+  EXPECT_CALL(*prompt_ptr, ShowAccountChooser());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility());
+  EXPECT_CALL(*controller(), HasBrowserWindow()).WillOnce(Return(true));
+  bool callback_ran = false;
+  ASSERT_TRUE(controller()->OnChooseCredentials(
+      std::move(local_credentials), origin,
+      base::BindLambdaForTesting([&](const PasswordForm* form) {
+        callback_ran = true;
+        EXPECT_THAT(form, Pointee(test_local_form()));
+        ResetController();
+      })));
+
+  // Accept the credential: post-callback UI updates must be skipped after
+  // synchronous controller destruction.
+  EXPECT_CALL(*prompt_ptr, ControllerGone());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility()).Times(0);
+  dialog_controller->OnChooseCredentials(
+      *dialog_controller->GetLocalForms()[0],
+      password_manager::CredentialType::CREDENTIAL_TYPE_PASSWORD);
+  EXPECT_TRUE(callback_ran);
+  EXPECT_EQ(controller(), nullptr);
+}
+
+// Regression test for crbug.com/598941584: verifies that if the credentials
+// callback destroys `WebContents` (running `Cleanup()` and clearing
+// `web_contents()` while the controller instance is still alive),
+// `ChooseCredential()` bails out before calling
+// `UpdateBubbleAndIconVisibility()`.
+TEST_F(ManagePasswordsUIControllerTest,
+       ChooseCredentialWebContentsDestroyedInCallback) {
+  // Open the account chooser with a callback that tears down `WebContents`.
+  std::vector<std::unique_ptr<PasswordForm>> local_credentials;
+  local_credentials.push_back(
+      std::make_unique<PasswordForm>(test_local_form()));
+  url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
+  CredentialManagerDialogController* dialog_controller = nullptr;
+  auto prompt = std::make_unique<CredentialManagementDialogPromptMock>();
+  auto* prompt_ptr = prompt.get();
+  EXPECT_CALL(*controller(), CreateAccountChooser(_))
+      .WillOnce(
+          DoAll(SaveArg<0>(&dialog_controller), Return(std::move(prompt))));
+  EXPECT_CALL(*prompt_ptr, ShowAccountChooser());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility());
+  EXPECT_CALL(*controller(), HasBrowserWindow()).WillOnce(Return(true));
+  TestManagePasswordsUIController* const ui_controller = controller();
+  ASSERT_TRUE(ui_controller->OnChooseCredentials(
+      std::move(local_credentials), origin,
+      base::BindLambdaForTesting(
+          [&](const PasswordForm* form) { DeleteContents(); })));
+
+  // Accept the credential: once `web_contents()` is cleared, no post-callback
+  // UI update may run.
+  EXPECT_CALL(*prompt_ptr, ControllerGone());
+  EXPECT_CALL(*ui_controller, OnUpdateBubbleAndIconVisibility()).Times(0);
+  dialog_controller->OnChooseCredentials(
+      *dialog_controller->GetLocalForms()[0],
+      password_manager::CredentialType::CREDENTIAL_TYPE_PASSWORD);
+  EXPECT_EQ(ui_controller->web_contents(), nullptr);
+}
+
+// Verifies that if the credentials callback synchronously navigates and moves
+// `passwords_data_` out of `CREDENTIAL_REQUEST_STATE` (into `INACTIVE_STATE`),
+// `ChooseCredential()` skips `TransitionToState(MANAGE_STATE)` instead of
+// hitting `CHECK_NE(INACTIVE_STATE, state_)` or overwriting the new state.
+TEST_F(ManagePasswordsUIControllerTest,
+       ChooseCredentialStateChangedInCallback) {
+  // Open the account chooser with a callback that commits a navigation.
+  std::vector<std::unique_ptr<PasswordForm>> local_credentials;
+  local_credentials.push_back(
+      std::make_unique<PasswordForm>(test_local_form()));
+  url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
+  CredentialManagerDialogController* dialog_controller = nullptr;
+  auto prompt = std::make_unique<CredentialManagementDialogPromptMock>();
+  auto* prompt_ptr = prompt.get();
+  EXPECT_CALL(*controller(), CreateAccountChooser(_))
+      .WillOnce(
+          DoAll(SaveArg<0>(&dialog_controller), Return(std::move(prompt))));
+  EXPECT_CALL(*prompt_ptr, ShowAccountChooser());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility());
+  EXPECT_CALL(*controller(), HasBrowserWindow()).WillOnce(Return(true));
+  ASSERT_TRUE(controller()->OnChooseCredentials(
+      std::move(local_credentials), origin,
+      base::BindLambdaForTesting([&](const PasswordForm* form) {
+        content::NavigationSimulator::NavigateAndCommitFromBrowser(
+            web_contents(), GURL("http://other.example.com"));
+      })));
+
+  // Accept the credential: `PrimaryPageChanged()` triggers one UI update and
+  // sets `INACTIVE_STATE`; `ChooseCredential()` must not trigger a second
+  // update or transition back to `MANAGE_STATE`.
+  EXPECT_CALL(*prompt_ptr, ControllerGone());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility());
+  dialog_controller->OnChooseCredentials(
+      *dialog_controller->GetLocalForms()[0],
+      password_manager::CredentialType::CREDENTIAL_TYPE_PASSWORD);
+  EXPECT_EQ(controller()->GetState(), password_manager::ui::INACTIVE_STATE);
+}
+
+// Verifies that if activating the account chooser dialog synchronously
+// destroys `ManagePasswordsUIController`, `OnChooseCredentials()` skips
+// `UpdateBubbleAndIconVisibility()` and still returns `true` so callers do not
+// fall back to touching freed tab-owned state.
+TEST_F(ManagePasswordsUIControllerTest,
+       OnChooseCredentialsControllerDestroyedWhileShowingDialog) {
+  std::vector<std::unique_ptr<PasswordForm>> local_credentials;
+  local_credentials.push_back(
+      std::make_unique<PasswordForm>(test_local_form()));
+  url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
+  auto prompt = std::make_unique<CredentialManagementDialogPromptMock>();
+  auto* prompt_ptr = prompt.get();
+  EXPECT_CALL(*controller(), CreateAccountChooser(_))
+      .WillOnce(Return(std::move(prompt)));
+  // Simulate synchronous tab destruction during modal widget activation.
+  EXPECT_CALL(*prompt_ptr, ShowAccountChooser()).WillOnce([this]() {
+    ResetController();
+  });
+  EXPECT_CALL(*prompt_ptr, ControllerGone());
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility()).Times(0);
+  EXPECT_CALL(*controller(), HasBrowserWindow()).WillOnce(Return(true));
+
+  base::MockCallback<ManagePasswordsState::CredentialsCallback> choose_callback;
+  EXPECT_TRUE(controller()->OnChooseCredentials(std::move(local_credentials),
+                                                origin, choose_callback.Get()));
+  EXPECT_EQ(controller(), nullptr);
 }
 
 TEST_F(ManagePasswordsUIControllerTest, ChooseCredentialLocalButFederated) {
@@ -3655,4 +3803,143 @@ TEST_F(ManagePasswordsUIControllerFullscreenSuppressionDisabledTest,
   EXPECT_CALL(manager, RequestShowController(_, false));
   controller()->OnPasswordSubmitted(
       CreateFormManagerWithBestMatches({}, &submitted_form()));
+}
+
+// Verifies that if `BubbleManager::RequestShowController()` synchronously
+// destroys `ManagePasswordsUIController`, `UpdatePasswordIconAndBubbleState()`
+// and `OnPasswordSubmitted()` unwind cleanly without touching freed state.
+TEST_F(ManagePasswordsUIControllerTest,
+       UpdatePasswordIconAndBubbleStateControllerDestroyedInBubbleManager) {
+  testing::NiceMock<autofill::MockBubbleManager> manager;
+  ui::ScopedUnownedUserData<autofill::BubbleManager> scoped(
+      mock_tab().GetUnownedUserDataHost(), manager);
+  // Destroy the controller when `QueueOrShowBubble()` hands off to
+  // `BubbleManager`.
+  EXPECT_CALL(manager, RequestShowController(_, false))
+      .WillOnce(
+          [this](autofill::BubbleControllerBase&, bool) { ResetController(); });
+
+  controller()->OnPasswordSubmitted(
+      CreateFormManagerWithBestMatches({}, &submitted_form()));
+  EXPECT_EQ(controller(), nullptr);
+}
+
+// Verifies that if closing this tab's open password bubble on a state
+// transition in `UpdatePasswordIconAndBubbleState()` synchronously destroys
+// `ManagePasswordsUIController` via `BubbleManager::OnBubbleHiddenByController`
+// (even on the `kExplicitlyBlocklisted` path of `OnPasswordSubmitted()`), both
+// frames bail out cleanly without dereferencing `this` or `web_contents()`.
+// Note: `TestManagePasswordsUIController::HideBubble()` is a no-op stub, so
+// `OnPasswordSubmitted()` bypasses `DestroyPopups()` and exercises
+// `CloseBubbleIfOwnedByThisTab()` directly.
+TEST_F(ManagePasswordsUIControllerTest,
+       OnPasswordSubmittedBlocklistedControllerDestroyedClosingBubble) {
+  std::optional<ChromeLayoutProvider> layout_provider;
+  if (!views::LayoutProvider::Get()) {
+    layout_provider.emplace();
+  }
+  testing::NiceMock<autofill::MockBubbleManager> manager;
+  ui::ScopedUnownedUserData<autofill::BubbleManager> scoped(
+      mock_tab().GetUnownedUserDataHost(), manager);
+
+  // Open a password bubble owned by this tab in a different state so the
+  // subsequent `OnPasswordSubmitted()` hits the state-change close path.
+  controller()->OnPasskeyDeleted();
+  std::unique_ptr<views::View> bubble(PasswordBubbleViewBase::CreateBubble(
+      web_contents(), views::BubbleAnchor(),
+      LocationBarBubbleDelegateView::AUTOMATIC));
+  base::ScopedClosureRunner close_bubble(base::BindOnce([]() {
+    if (PasswordBubbleViewBase::manage_password_bubble()) {
+      PasswordBubbleViewBase::CloseCurrentBubble();
+    }
+  }));
+  ASSERT_EQ(PasswordBubbleViewBase::manage_password_bubble(), bubble.get());
+
+  // Simulate `BubbleManager` destroying the controller while showing the next
+  // queued bubble after this tab's bubble closes.
+  EXPECT_CALL(manager, OnBubbleHiddenByController(_, true))
+      .WillOnce(
+          [this](autofill::BubbleControllerBase&, bool) { ResetController(); });
+  EXPECT_CALL(manager, RequestShowController).Times(0);
+
+  controller()->OnPasswordSubmitted(CreateFormManagerWithBestMatches(
+      {}, &submitted_form(), /*is_blocklisted=*/true));
+  EXPECT_EQ(controller(), nullptr);
+  EXPECT_EQ(PasswordBubbleViewBase::manage_password_bubble(), nullptr);
+}
+
+// Verifies that if closing this tab's open password bubble inside the
+// `show_bubble` branch of `UpdatePasswordIconAndBubbleState()` (same state,
+// re-showing) synchronously destroys `ManagePasswordsUIController`, it returns
+// before invalidating weak pointers or calling `QueueOrShowBubble()`.
+TEST_F(ManagePasswordsUIControllerTest,
+       UpdatePasswordIconAndBubbleStateControllerDestroyedClosingBubble) {
+  std::optional<ChromeLayoutProvider> layout_provider;
+  if (!views::LayoutProvider::Get()) {
+    layout_provider.emplace();
+  }
+  testing::NiceMock<autofill::MockBubbleManager> manager;
+  ui::ScopedUnownedUserData<autofill::BubbleManager> scoped(
+      mock_tab().GetUnownedUserDataHost(), manager);
+
+  // Open a password bubble in `PASSKEY_DELETED_CONFIRMATION_STATE`.
+  controller()->OnPasskeyDeleted();
+  std::unique_ptr<views::View> bubble(PasswordBubbleViewBase::CreateBubble(
+      web_contents(), views::BubbleAnchor(),
+      LocationBarBubbleDelegateView::AUTOMATIC));
+  base::ScopedClosureRunner close_bubble(base::BindOnce([]() {
+    if (PasswordBubbleViewBase::manage_password_bubble()) {
+      PasswordBubbleViewBase::CloseCurrentBubble();
+    }
+  }));
+  ASSERT_EQ(PasswordBubbleViewBase::manage_password_bubble(), bubble.get());
+
+  // Re-triggering the same state skips the state-change close and hits the
+  // `show_bubble` `CloseBubbleIfOwnedByThisTab()` call.
+  EXPECT_CALL(manager, OnBubbleHiddenByController(_, true))
+      .WillOnce(
+          [this](autofill::BubbleControllerBase&, bool) { ResetController(); });
+  EXPECT_CALL(manager, RequestShowController).Times(0);
+
+  controller()->OnPasskeyDeleted();
+  EXPECT_EQ(controller(), nullptr);
+  EXPECT_EQ(PasswordBubbleViewBase::manage_password_bubble(), nullptr);
+}
+
+// Verifies that if closing this tab's open password bubble in a direct
+// `QueueOrShowBubble(/*user_action=*/true)` call synchronously destroys
+// `ManagePasswordsUIController`, it returns without touching `this` or calling
+// `BubbleManager::RequestShowController()`.
+TEST_F(ManagePasswordsUIControllerTest,
+       QueueOrShowBubbleControllerDestroyedClosingBubble) {
+  std::optional<ChromeLayoutProvider> layout_provider;
+  if (!views::LayoutProvider::Get()) {
+    layout_provider.emplace();
+  }
+  testing::NiceMock<autofill::MockBubbleManager> manager;
+  ui::ScopedUnownedUserData<autofill::BubbleManager> scoped(
+      mock_tab().GetUnownedUserDataHost(), manager);
+
+  // Open a password bubble owned by this tab.
+  controller()->OnPasskeyDeleted();
+  std::unique_ptr<views::View> bubble(PasswordBubbleViewBase::CreateBubble(
+      web_contents(), views::BubbleAnchor(),
+      LocationBarBubbleDelegateView::AUTOMATIC));
+  base::ScopedClosureRunner close_bubble(base::BindOnce([]() {
+    if (PasswordBubbleViewBase::manage_password_bubble()) {
+      PasswordBubbleViewBase::CloseCurrentBubble();
+    }
+  }));
+  ASSERT_EQ(PasswordBubbleViewBase::manage_password_bubble(), bubble.get());
+
+  // Direct user-initiated `QueueOrShowBubble()` closes the existing bubble
+  // first; destroying `this` there must short-circuit before queuing.
+  EXPECT_CALL(manager, OnBubbleHiddenByController(_, true))
+      .WillOnce(
+          [this](autofill::BubbleControllerBase&, bool) { ResetController(); });
+  EXPECT_CALL(manager, RequestShowController).Times(0);
+
+  controller()->QueueOrShowBubble(/*user_action=*/true);
+  EXPECT_EQ(controller(), nullptr);
+  EXPECT_EQ(PasswordBubbleViewBase::manage_password_bubble(), nullptr);
 }

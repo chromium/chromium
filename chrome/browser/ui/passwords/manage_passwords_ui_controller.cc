@@ -355,7 +355,14 @@ void ManagePasswordsUIController::OnPasswordSubmitted(
   if (saving_prompt_status == SavingPromptStatus::kCanShow) {
     bubble_status_ = BubbleStatus::SHOULD_POP_UP;
   }
+  // Updating the bubble or icon may synchronously close or show a bubble that
+  // destroys `this` (or runs `Cleanup()`).
+  base::WeakPtr<ManagePasswordsUIController> weak_this =
+      lifecycle_weak_ptr_factory_.GetWeakPtr();
   UpdateBubbleAndIconVisibility();
+  if (!weak_this || !web_contents()) {
+    return;
+  }
   const GURL url = web_contents()->GetLastCommittedURL();
   if (saving_prompt_status == SavingPromptStatus::kExplicitlyBlocklisted &&
       ChromePasswordManagerClient::CanShowBubbleOnURL(url)) {
@@ -448,7 +455,7 @@ void ManagePasswordsUIController::OnOpenPasswordDetailsBubble(
   AuthenticateUserWithMessage(
       message, base::BindOnce(&ManagePasswordsUIController::
                                   OnOpenPasswordDetailsBubbleAuthCompleted,
-                              auth_weak_ptr_factory_.GetWeakPtr(), form));
+                              lifecycle_weak_ptr_factory_.GetWeakPtr(), form));
 }
 
 void ManagePasswordsUIController::OnOpenPasswordDetailsBubbleAuthCompleted(
@@ -487,8 +494,17 @@ bool ManagePasswordsUIController::OnChooseCredentials(
   auto* raw_controller = new CredentialManagerDialogControllerImpl(
       Profile::FromBrowserContext(web_contents()->GetBrowserContext()), this);
   dialog_controller_.reset(raw_controller);
+  // Showing the account chooser activates a web-modal dialog, which can
+  // synchronously close this tab and destroy `this` (or run `Cleanup()`).
+  // Return `true` if destroyed so callers do not fall back to touching freed
+  // tab-owned state.
+  base::WeakPtr<ManagePasswordsUIController> weak_this =
+      lifecycle_weak_ptr_factory_.GetWeakPtr();
   raw_controller->ShowAccountChooser(CreateAccountChooser(raw_controller),
                                      std::move(local_credentials));
+  if (!weak_this || !web_contents()) {
+    return true;
+  }
   UpdateBubbleAndIconVisibility();
   return true;
 }
@@ -1199,11 +1215,22 @@ void ManagePasswordsUIController::ChooseCredential(
   CHECK(dialog_controller_);
   CHECK_EQ(password_manager::CredentialType::CREDENTIAL_TYPE_PASSWORD,
            credential_type);
-  // Copy the argument before destroying the controller. |form| is a member of
-  // |dialog_controller_|.
+  // Copy the argument before destroying the controller. `form` is a member of
+  // `dialog_controller_`.
   password_manager::PasswordForm copy_form = form;
   dialog_controller_.reset();
+  // Running the credential callback may synchronously trigger UI (such as the
+  // auto sign-in first-run dialog) whose activation can close this tab and
+  // destroy `this` (or run `Cleanup()`).
+  base::WeakPtr<ManagePasswordsUIController> weak_this =
+      lifecycle_weak_ptr_factory_.GetWeakPtr();
   passwords_data_.ChooseCredential(&copy_form);
+  if (!weak_this || !web_contents() ||
+      passwords_data_.state() !=
+          password_manager::ui::CREDENTIAL_REQUEST_STATE ||
+      (dialog_controller_ && dialog_controller_->IsShowingAccountChooser())) {
+    return;
+  }
   ClearPopUpFlagForBubble();
   passwords_data_.TransitionToState(password_manager::ui::MANAGE_STATE);
   UpdateBubbleAndIconVisibility();
@@ -1237,12 +1264,12 @@ void ManagePasswordsUIController::NavigateToPasswordCheckup(
 
 void ManagePasswordsUIController::OnDialogHidden() {
   dialog_controller_.reset();
+  passwords_data_.clear_selected_password();
   if (GetState() == password_manager::ui::CREDENTIAL_REQUEST_STATE) {
     ClearPopUpFlagForBubble();
     passwords_data_.TransitionToState(password_manager::ui::MANAGE_STATE);
     UpdateBubbleAndIconVisibility();
   }
-  passwords_data_.clear_selected_password();
 }
 
 void ManagePasswordsUIController::OnLeakDialogHidden() {
@@ -1304,7 +1331,7 @@ void ManagePasswordsUIController::AuthenticateUserWithMessage(
 #else
   base::OnceClosure on_reauth_completed =
       base::BindOnce(&ManagePasswordsUIController::OnReauthCompleted,
-                     auth_weak_ptr_factory_.GetWeakPtr());
+                     lifecycle_weak_ptr_factory_.GetWeakPtr());
 
   CancelAnyOngoingBiometricAuth();
   biometric_authenticator_ = passwords_data_.client()->GetDeviceAuthenticator();
@@ -1422,7 +1449,14 @@ void ManagePasswordsUIController::UpdatePasswordIconAndBubbleState(
   // close the bubble on a state transition if it belongs to this tab, so
   // background tab updates do not dismiss another tab's or window's bubble.
   if (state != last_page_action_state_) {
+    // Closing this tab's bubble notifies `BubbleManager`, which may show the
+    // next queued bubble and synchronously destroy `this` (or run `Cleanup()`).
+    base::WeakPtr<ManagePasswordsUIController> weak_this =
+        lifecycle_weak_ptr_factory_.GetWeakPtr();
     CloseBubbleIfOwnedByThisTab();
+    if (!weak_this || !web_contents()) {
+      return;
+    }
   }
   // Update the last known state.
   last_page_action_state_ = state;
@@ -1455,10 +1489,20 @@ void ManagePasswordsUIController::UpdatePasswordIconAndBubbleState(
     // transitions into an auto-pop-up state (`show_bubble == true`), its
     // request will be queued by `BubbleManager` and must not dismiss the active
     // tab's open bubble first.
+    base::WeakPtr<ManagePasswordsUIController> weak_this =
+        lifecycle_weak_ptr_factory_.GetWeakPtr();
     CloseBubbleIfOwnedByThisTab();
+    if (!weak_this || !web_contents()) {
+      return;
+    }
     // This will detach any existing bubble so OnBubbleHidden() isn't called.
     weak_ptr_factory_.InvalidateWeakPtrs();
+    // Showing or queuing a bubble via `BubbleManager` may synchronously destroy
+    // `this`.
     QueueOrShowBubble(/*user_action=*/false);
+    if (!weak_this || !web_contents()) {
+      return;
+    }
     // If the bubble appeared then the status is updated in OnBubbleShown().
     ClearPopUpFlagForBubble();
   }
@@ -1628,7 +1672,7 @@ void ManagePasswordsUIController::WebContentsDestroyed() {
 void ManagePasswordsUIController::Cleanup() {
   ResetAutoSaveAfterErrorResolution(
       SaveWithTrustedVaultErrorOutcome::kTabDestroyed);
-  auth_weak_ptr_factory_.InvalidateWeakPtrs();
+  lifecycle_weak_ptr_factory_.InvalidateWeakPtrs();
   biometric_authenticator_.reset();
   if (!web_contents()) {
     return;
@@ -1733,7 +1777,7 @@ void ManagePasswordsUIController::ShowBubble() {
     // synchronously destroy this controller or its tab. Capture `weak_this` to
     // verify this controller is still alive before calling
     // `UpdateBubbleAndIconVisibility()` below.
-    auto weak_this = weak_ptr_factory_.GetWeakPtr();
+    auto weak_this = lifecycle_weak_ptr_factory_.GetWeakPtr();
     if (auto* manager =
             autofill::BubbleManager::GetForWebContents(web_contents())) {
       manager->OnBubbleHiddenByController(
@@ -1973,8 +2017,15 @@ void ManagePasswordsUIController::QueueOrShowBubble(bool user_action) {
 
   // `QueueOrShowBubble()` may be called on a background tab (where
   // `BubbleManager` queues the request until tab activation), so only close an
-  // existing bubble if it belongs to this tab.
+  // existing bubble if it belongs to this tab. Closing it notifies
+  // `BubbleManager`, which may synchronously destroy `this` (or run
+  // `Cleanup()`).
+  base::WeakPtr<ManagePasswordsUIController> weak_this =
+      lifecycle_weak_ptr_factory_.GetWeakPtr();
   CloseBubbleIfOwnedByThisTab();
+  if (!weak_this || !web_contents()) {
+    return;
+  }
   if (ShouldBeSuppressedDueToFullscreen(web_contents())) {
     ClearPopUpFlagForBubble();
     return;

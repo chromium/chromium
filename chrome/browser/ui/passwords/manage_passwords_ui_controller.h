@@ -525,7 +525,9 @@ class ManagePasswordsUIController
   base::WeakPtrFactory<ManagePasswordsUIController> weak_ptr_factory_{this};
 
   // Invalidated only on `Cleanup()` and destruction (not bubble detachment).
-  base::WeakPtrFactory<ManagePasswordsUIController> auth_weak_ptr_factory_{
+  // Used for async callbacks (such as device auth) and synchronous
+  // destruction/cleanup guards across re-entrant calls.
+  base::WeakPtrFactory<ManagePasswordsUIController> lifecycle_weak_ptr_factory_{
       this};
 };
 
