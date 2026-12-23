@@ -103,6 +103,10 @@ android_library("java") {
   ]
 
   resources_package = "org.chromium.chrome.browser.reader_mode"
+
+  # Java deps resolve through subtargets, so assert on the header jar rather
+  # than the //chrome/android:chrome_java group.
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
 }
 
 robolectric_library("junit") {
