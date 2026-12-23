@@ -9,6 +9,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/browser_process.h"
@@ -33,6 +34,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 
 namespace safe_browsing {
@@ -607,6 +609,85 @@ IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest,
   ASSERT_TRUE(controller);
   EXPECT_TRUE(controller->HasDialogViewForTesting());
   EXPECT_TRUE(initial_rfh.WaitUntilRenderFrameDeleted());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SuspiciousSiteBrowserTest,
+    WarningPersistsWhenStalledPendingFlaggedNavCanceledByBlob) {
+  base::HistogramTester histogram_tester;
+  net::EmbeddedTestServer stalled_server;
+  net::test_server::ControllableHttpResponse stalled_response(&stalled_server,
+                                                              "/stalled");
+  ASSERT_TRUE(stalled_server.Start());
+
+  GURL suspicious_url =
+      embedded_test_server()->GetURL("suspicious.test", "/title1.html");
+  GURL stalled_url = stalled_server.GetURL("suspicious.test", "/stalled");
+  SetURLThreatType(suspicious_url,
+                   SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+  SetURLThreatType(stalled_url,
+                   SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+
+  base::test::TestFuture<void> shown_future;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      shown_future.GetCallback());
+
+  content::NavigateToURLBlockUntilNavigationsComplete(
+      GetActiveWebContents(), suspicious_url,
+      /*number_of_navigations=*/1);
+
+  ASSERT_TRUE(shown_future.Wait());
+  auto* initial_controller =
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents());
+  ASSERT_TRUE(initial_controller);
+
+  // Start a stalled navigation to a second flagged URL and wait until its
+  // Safe Browsing verdict has stashed pending_resource_ pre-commit.
+  content::ExecuteScriptAsync(
+      GetActiveWebContents(),
+      content::JsReplace("location.href = $1;", stalled_url));
+  stalled_response.WaitForRequest();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* current = SuspiciousSiteControllerAndroid::FromWebContents(
+        GetActiveWebContents());
+    return current != initial_controller ||
+           current->HasPendingResourceForTesting();
+  }));
+
+  ASSERT_EQ(
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents()),
+      initial_controller);
+
+  // Cancel the stalled navigation with a same-origin blob: replacement.
+  content::TestNavigationObserver blob_observer(GetActiveWebContents());
+  content::ExecuteScriptAsync(GetActiveWebContents(), R"(
+    const blob = new Blob(['<html><body>spoof</body></html>'],
+                          {type: 'text/html'});
+    location.replace(URL.createObjectURL(blob));
+  )");
+  blob_observer.Wait();
+
+  EXPECT_TRUE(GetActiveWebContents()->GetLastCommittedURL().SchemeIsBlob());
+  ASSERT_EQ(
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents()),
+      initial_controller);
+  EXPECT_FALSE(initial_controller->HasPendingResourceForTesting());
+  EXPECT_TRUE(initial_controller->HasDialogViewForTesting());
+
+  std::unique_ptr<security_state::VisibleSecurityState> security_state =
+      chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
+  ASSERT_TRUE(security_state);
+  EXPECT_EQ(security_state->malicious_content_status,
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kShown, 1);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kManualNavigation, 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
 }
 
 }  // namespace safe_browsing

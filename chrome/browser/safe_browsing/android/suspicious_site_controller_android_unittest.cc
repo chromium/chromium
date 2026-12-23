@@ -48,7 +48,9 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1443,8 +1445,8 @@ TEST_F(
   EXPECT_EQ(after_dismissed_verdict, controller);
   EXPECT_EQ(shown_count, 1);
 
-  // An uncommitted newer navigation (`nav_3`) must still be allowed to replace
-  // the controller so its warning displays once `nav_3` commits.
+  // An uncommitted newer navigation (`nav_3`) is staged on the existing
+  // controller and promoted so its warning displays once `nav_3` commits.
   const GURL third_url("https://suspicious.example.com/third");
   auto nav_3 = content::NavigationSimulator::CreateRendererInitiated(
       third_url, main_rfh());
@@ -1455,13 +1457,16 @@ TEST_F(
       base::BindOnce([](int* count) { (*count)++; }, &shown_count));
   SuspiciousSiteControllerAndroid* pending_controller =
       MakeController(nav_id_3, third_url);
-  ASSERT_NE(pending_controller, nullptr);
-  EXPECT_FALSE(HasShown(pending_controller));
+  ASSERT_EQ(pending_controller, controller);
+  EXPECT_TRUE(controller->HasPendingResourceForTesting());
   EXPECT_EQ(shown_count, 1);
 
   nav_3->Commit();
   EXPECT_EQ(shown_count, 2);
-  EXPECT_TRUE(HasShown(pending_controller));
+  SuspiciousSiteControllerAndroid* promoted_controller =
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents());
+  ASSERT_NE(promoted_controller, nullptr);
+  EXPECT_TRUE(HasShown(promoted_controller));
 }
 
 TEST_F(SuspiciousSiteControllerAndroidTest,
@@ -2184,6 +2189,221 @@ TEST_F(
   EXPECT_EQ(report.url(), flagged_url.spec());
   EXPECT_EQ(report.page_url(), flagged_url.spec());
   EXPECT_TRUE(report.referrer_url().empty());
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       StalledPendingFlaggedNavigationDoesNotDropActiveWarning) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kSuspiciousSiteWarningSurvey);
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating(&BuildMockHatsService)));
+
+  base::HistogramTester histogram_tester;
+  const GURL first_url("https://suspicious.com/p1");
+  const GURL stalled_url("https://suspicious.com/p2");
+  const GURL blob_url("blob:https://suspicious.com/1234-5678");
+  const GURL next_url("https://suspicious.com/p4");
+  const GURL error_url("https://suspicious.com/p5");
+  const GURL redirect_flagged_url("https://suspicious.com/redirect");
+  const GURL clean_dest_url("https://clean.com/landing");
+
+  SuspiciousSiteControllerAndroid* controller =
+      AttachWindowAndCommitFlaggedNavigation(first_url);
+  ASSERT_NE(controller, nullptr);
+
+  // 1. Stalled flagged navigation canceled by a same-origin blob: keeps the
+  // active warning intact and re-shows the dialog.
+  controller->CloseDialog(ui::ModalDialogWrapper::DismissalCause::NAVIGATE);
+  auto stalled_nav = content::NavigationSimulator::CreateRendererInitiated(
+      stalled_url, web_contents()->GetPrimaryMainFrame());
+  stalled_nav->Start();
+  EXPECT_EQ(
+      MakeController(stalled_nav->GetNavigationHandle()->GetNavigationId(),
+                     stalled_url),
+      controller);
+  EXPECT_TRUE(controller->HasPendingResourceForTesting());
+
+  bool reshown = false;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      base::BindOnce([](bool* reshown) { *reshown = true; }, &reshown));
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  EXPECT_TRUE(reshown);
+  EXPECT_EQ(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()),
+            controller);
+  EXPECT_FALSE(controller->HasPendingResourceForTesting());
+  EXPECT_EQ(chrome_security_state::GetMaliciousContentStatus(web_contents()),
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerAndroid::UserInteraction::kManualNavigation, 0);
+
+  // 2. When a stashed pending flagged navigation commits on its flagged host,
+  // the controller flushes kManualNavigation/kAdhered without firing HaTS over
+  // the incoming warning dialog and promotes the new controller.
+  EXPECT_CALL(*mock_hats_service,
+              LaunchSurveyForWebContents(testing::_, testing::_, testing::_,
+                                         testing::_, testing::_, testing::_,
+                                         testing::_, testing::_))
+      .Times(0);
+  SetIsSuspended(controller, false);
+  controller->CloseDialog(ui::ModalDialogWrapper::DismissalCause::NAVIGATE);
+  auto next_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      next_url, web_contents());
+  next_nav->Start();
+  EXPECT_EQ(MakeController(next_nav->GetNavigationHandle()->GetNavigationId(),
+                           next_url),
+            controller);
+  next_nav->Commit();
+  SuspiciousSiteControllerAndroid* next_controller =
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents());
+  ASSERT_NE(next_controller, nullptr);
+  EXPECT_TRUE(HasShown(next_controller));
+  EXPECT_FALSE(next_controller->HasPendingResourceForTesting());
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerAndroid::UserInteraction::kShown, 2);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerAndroid::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerAndroid::WarningOutcome::kAdhered, 1);
+  testing::Mock::VerifyAndClearExpectations(mock_hats_service);
+
+  // 3. When a stashed pending flagged navigation commits an error page, the
+  // controller tears down, records kManualNavigation / kAdhered, and triggers
+  // HaTS.
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::_, testing::_, testing::_, testing::_, testing::_))
+      .Times(1);
+  SetIsSuspended(next_controller, false);
+  controller = next_controller;
+  controller->CloseDialog(ui::ModalDialogWrapper::DismissalCause::NAVIGATE);
+  auto error_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      error_url, web_contents());
+  error_nav->Start();
+  EXPECT_EQ(MakeController(error_nav->GetNavigationHandle()->GetNavigationId(),
+                           error_url),
+            controller);
+  error_nav->Fail(net::ERR_CONNECTION_REFUSED);
+  error_nav->CommitErrorPage();
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerAndroid::UserInteraction::kManualNavigation, 2);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerAndroid::WarningOutcome::kAdhered, 2);
+  testing::Mock::VerifyAndClearExpectations(mock_hats_service);
+
+  // 4. When a stashed pending flagged hop redirects to a clean host before
+  // committing, do not promote it: tear down, log kManualNavigation / kAdhered,
+  // and fire HaTS on the clean destination.
+  SuspiciousSiteControllerAndroid* third_controller =
+      AttachWindowAndCommitFlaggedNavigation(first_url);
+  ASSERT_NE(third_controller, nullptr);
+
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::_, testing::_, testing::_, testing::_, testing::_))
+      .Times(1);
+  third_controller->CloseDialog(
+      ui::ModalDialogWrapper::DismissalCause::NAVIGATE);
+  auto redirect_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      redirect_flagged_url, web_contents());
+  redirect_nav->Start();
+  EXPECT_EQ(
+      MakeController(redirect_nav->GetNavigationHandle()->GetNavigationId(),
+                     redirect_flagged_url),
+      third_controller);
+  redirect_nav->Redirect(clean_dest_url);
+  redirect_nav->Commit();
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerAndroid::UserInteraction::kManualNavigation, 3);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerAndroid::WarningOutcome::kAdhered, 3);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       KillSwitchDisablesPendingResourceStaging) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{kSuspiciousSiteWarningSurvey},
+      /*disabled_features=*/{kSuspiciousSiteWarningPersistOnNonHttpNavigation});
+
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating(&BuildMockHatsService)));
+  EXPECT_CALL(*mock_hats_service,
+              LaunchSurveyForWebContents(testing::_, testing::_, testing::_,
+                                         testing::_, testing::_, testing::_,
+                                         testing::_, testing::_))
+      .Times(0);
+
+  base::HistogramTester histogram_tester;
+  const GURL first_url("https://suspicious.com/p1");
+  const GURL second_url("https://suspicious.com/p2");
+
+  SuspiciousSiteControllerAndroid* first_controller =
+      AttachWindowAndCommitFlaggedNavigation(first_url);
+  ASSERT_NE(first_controller, nullptr);
+
+  auto second_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      second_url, web_contents());
+  second_nav->Start();
+  SuspiciousSiteControllerAndroid* second_controller = MakeController(
+      second_nav->GetNavigationHandle()->GetNavigationId(), second_url);
+  ASSERT_NE(second_controller, nullptr);
+  EXPECT_FALSE(HasShown(second_controller));
+  EXPECT_FALSE(second_controller->HasPendingResourceForTesting());
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerAndroid::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerAndroid::WarningOutcome::kAdhered, 1);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest, PrerenderedFrameResourceIsIgnored) {
+  content::test::ScopedPrerenderFeatureList prerender_feature_list;
+  content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
+      *web_contents());
+
+  const GURL initial_url("https://example.com/");
+  const GURL prerender_url("https://example.com/prerender");
+
+  NavigateAndCommit(initial_url);
+  content::RenderFrameHost* prerender_rfh =
+      content::WebContentsTester::For(web_contents())
+          ->AddPrerenderAndCommitNavigation(prerender_url);
+  ASSERT_NE(prerender_rfh, nullptr);
+
+  security_interstitials::UnsafeResource resource;
+  resource.url = prerender_url;
+  resource.threat_type = SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+  resource.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource.is_async_check = true;
+  resource.navigation_id = 12345;
+  resource.rfh_locator =
+      security_interstitials::UnsafeResourceLocator::CreateForFrameTreeNodeId(
+          prerender_rfh->GetFrameTreeNodeId().value());
+
+  SuspiciousSiteControllerAndroid::ShowForWebContents(web_contents(), resource);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
 }
 
 }  // namespace safe_browsing

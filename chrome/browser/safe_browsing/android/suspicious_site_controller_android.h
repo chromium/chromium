@@ -95,6 +95,9 @@ class SuspiciousSiteControllerAndroid
   static void SetDialogShownCallbackForTesting(base::OnceClosure callback);
   static void SetDialogDismissedCallbackForTesting(base::OnceClosure callback);
   bool HasDialogViewForTesting() const { return dialog_view_ != nullptr; }
+  bool HasPendingResourceForTesting() const {
+    return pending_resource_.has_value();
+  }
 
  private:
   friend class content::WebContentsUserData<SuspiciousSiteControllerAndroid>;
@@ -118,6 +121,10 @@ class SuspiciousSiteControllerAndroid
 
   // Validates all preconditions and triggers ShowDialog if all gates pass.
   void MaybeShowDialog();
+
+  // Records `kManualNavigation` / `kAdhered` if the warning outcome is still
+  // undecided, optionally triggering the HaTS survey.
+  void RecordManualNavigationIfPending(bool trigger_hats);
 
   // Restores the warning dialog after an aborted navigation once
   // `FrameTreeNode` has finished discarding any speculative RenderFrameHost or
@@ -179,6 +186,11 @@ class SuspiciousSiteControllerAndroid
   // std::nullopt when the controller is first created, before
   // ShowForWebContents() is called for a specific navigation.
   std::optional<security_interstitials::UnsafeResource> resource_;
+
+  // Incoming uncommitted flagged navigation observed while `resource_` is
+  // already committed, promoted only if it commits without error on its
+  // flagged host.
+  std::optional<security_interstitials::UnsafeResource> pending_resource_;
 
   // Navigation ID of the main frame navigation that triggered the suspicious
   // site warning. This is std::nullopt when the controller is first created,

@@ -35,6 +35,7 @@
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -102,6 +103,10 @@ SuspiciousSiteControllerAndroid::~SuspiciousSiteControllerAndroid() {
 void SuspiciousSiteControllerAndroid::ShowForWebContents(
     content::WebContents* web_contents,
     const security_interstitials::UnsafeResource& resource) {
+  if (web_contents->IsPrerenderedFrame(
+          content::FrameTreeNodeId(resource.rfh_locator.frame_tree_node_id))) {
+    return;
+  }
   auto* tracker = AsyncCheckTracker::FromWebContents(web_contents);
   if (auto* existing = FromWebContents(web_contents)) {
     // Do not let a verdict for an already-committed navigation (such as a
@@ -118,6 +123,14 @@ void SuspiciousSiteControllerAndroid::ShowForWebContents(
         existing->navigation_committed_) {
       return;
     }
+    if (base::FeatureList::IsEnabled(
+            kSuspiciousSiteWarningPersistOnNonHttpNavigation) &&
+        existing->navigation_committed_ && resource.navigation_id.has_value() &&
+        resource.navigation_id != existing->navigation_id_) {
+      existing->pending_resource_ = resource;
+      return;
+    }
+    existing->RecordManualNavigationIfPending(/*trigger_hats=*/false);
     web_contents->RemoveUserData(UserDataKey());
   }
   CreateForWebContents(web_contents);
@@ -139,8 +152,15 @@ void SuspiciousSiteControllerAndroid::DidFinishNavigation(
     return;
   }
 
+  const bool is_pending_resource_nav =
+      pending_resource_.has_value() &&
+      pending_resource_->navigation_id == navigation_handle->GetNavigationId();
+
   if (navigation_handle->IsSameDocument() ||
       !navigation_handle->HasCommitted()) {
+    if (!navigation_handle->HasCommitted() && is_pending_resource_nav) {
+      pending_resource_.reset();
+    }
     if (state_ == DialogState::kDismissedByNavigation &&
         !web_contents()->IsBeingDestroyed()) {
       // Defer checking for an in-flight navigation until after FrameTreeNode
@@ -153,6 +173,32 @@ void SuspiciousSiteControllerAndroid::DidFinishNavigation(
                          weak_ptr_factory_.GetWeakPtr()));
     }
     return;
+  }
+
+  if (!navigation_handle->IsErrorPage() && is_pending_resource_nav) {
+    const GURL& committed_url = navigation_handle->GetURL();
+    const bool matches_pending_host =
+        committed_url.is_valid() && committed_url.has_host() &&
+        pending_resource_->url.is_valid() &&
+        pending_resource_->url.has_host() &&
+        committed_url.host() == pending_resource_->url.host();
+    if (matches_pending_host) {
+      security_interstitials::UnsafeResource next_resource =
+          std::move(*pending_resource_);
+      pending_resource_.reset();
+      RecordManualNavigationIfPending(/*trigger_hats=*/false);
+      content::WebContents* contents = web_contents();
+      contents->RemoveUserData(UserDataKey());
+      ShowForWebContents(contents, next_resource);
+      if (auto* next_controller = FromWebContents(contents);
+          next_controller && !next_controller->navigation_committed_) {
+        next_controller->MarkFlaggedNavigationCommitted(
+            *navigation_handle->GetRenderFrameHost());
+        next_controller->MaybeShowDialog();
+      }
+      return;
+    }
+    pending_resource_.reset();
   }
 
   if (navigation_committed_ && !navigation_handle->IsErrorPage() &&
@@ -168,25 +214,25 @@ void SuspiciousSiteControllerAndroid::DidFinishNavigation(
     return;
   }
 
-  // If this navigation failed or if a different navigation completed, clean up.
+  // If this navigation failed or if a different navigation completed, clean
+  // up.
   if (navigation_handle->IsErrorPage() || !navigation_id_.has_value() ||
       navigation_handle->GetNavigationId() != navigation_id_.value()) {
-    // Record manual navigation if the outcome is still undecided. This covers
-    // both deferred DismissalCause::NAVIGATE (when the persistence feature is
-    // enabled) and fallback cases where the dialog was not dismissed on
-    // navigation start (e.g., navigation already in flight when shown, or no
-    // tab-modal lifetime handler).
-    if (has_shown_ &&
-        (state_ == DialogState::kShowing ||
-         state_ == DialogState::kDismissedByNavigation) &&
-        warning_outcome_ == WarningOutcome::kUnknown) {
-      warning_outcome_ = WarningOutcome::kAdhered;
-      base::UmaHistogramEnumeration(
-          "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
-          UserInteraction::kManualNavigation);
-      MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
-    }
+    RecordManualNavigationIfPending(/*trigger_hats=*/true);
     web_contents()->RemoveUserData(UserDataKey());
+    return;
+  }
+
+  // `WebContentsImpl::observers_` uses `ObserverListPolicy::ALL`, so a
+  // controller promoted from `pending_resource_` above will also receive this
+  // in-progress `DidFinishNavigation()` broadcast. Avoid calling `ShowDialog()`
+  // a second time if it already showed, while still retrying if
+  // `MaybeShowDialog()` was deferred (e.g., if `AsyncCheckTracker` observed
+  // commit after the old controller).
+  if (navigation_committed_) {
+    if (!has_shown_) {
+      MaybeShowDialog();
+    }
     return;
   }
 
@@ -234,8 +280,8 @@ void SuspiciousSiteControllerAndroid::MaybeShowDialog() {
     return;
   }
 
-  // 1. Interstitials take precedence: suppress and clean up if an interstitial
-  // is pending/active.
+  // 1. Interstitials take precedence: suppress and clean up if an
+  // interstitial is pending/active.
   auto* interstitial_helper =
       security_interstitials::SecurityInterstitialTabHelper::FromWebContents(
           web_contents());
@@ -366,8 +412,9 @@ void SuspiciousSiteControllerAndroid::ShowDialog() {
     // Add the suspicious site URL to AllowlistUrlSet with pending=true.
     // AllowlistUrlSet stores the threat type for WebContents, enabling
     // the chrome_security_state computation to return
-    // MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE so the red warning icon
-    // remains active in the Omnibox and Page Info even if the dialog is closed.
+    // MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE so the red warning
+    // icon remains active in the Omnibox and Page Info even if the dialog is
+    // closed.
     sb_service->ui_manager()->AddToAllowlistUrlSet(
         current_suspicious_url_, navigation_id_, web_contents(),
         /*is_pending=*/true,
@@ -511,6 +558,27 @@ void SuspiciousSiteControllerAndroid::HandleBackNavigation(
   // NOTE: Calling RemoveUserData synchronously destroys this object, so there
   // must be no member accesses after this point.
   contents->RemoveUserData(UserDataKey());
+}
+
+void SuspiciousSiteControllerAndroid::RecordManualNavigationIfPending(
+    bool trigger_hats) {
+  // Record manual navigation if the outcome is still undecided. This covers
+  // both deferred DismissalCause::NAVIGATE (when the persistence feature is
+  // enabled) and fallback cases where the dialog was not dismissed on
+  // navigation start (e.g., navigation already in flight when shown, or no
+  // tab-modal lifetime handler).
+  if (has_shown_ &&
+      (state_ == DialogState::kShowing ||
+       state_ == DialogState::kDismissedByNavigation) &&
+      warning_outcome_ == WarningOutcome::kUnknown) {
+    warning_outcome_ = WarningOutcome::kAdhered;
+    base::UmaHistogramEnumeration(
+        "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+        UserInteraction::kManualNavigation);
+    if (trigger_hats) {
+      MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
+    }
+  }
 }
 
 void SuspiciousSiteControllerAndroid::
