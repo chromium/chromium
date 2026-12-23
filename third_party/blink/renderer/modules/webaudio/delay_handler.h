@@ -52,14 +52,14 @@ class MODULES_EXPORT DelayHandler final : public AudioHandler {
   void PullInputs(uint32_t frames_to_process) override;
 
   unsigned number_of_channels_;
-  float sample_rate_;
-  unsigned render_quantum_frames_;
+  const float sample_rate_;
+  const unsigned render_quantum_frames_;
 
   Vector<std::unique_ptr<Delay>> kernels_ GUARDED_BY(process_lock_);
   mutable base::Lock process_lock_;
 
-  scoped_refptr<AudioParamHandler> delay_time_;
-  double max_delay_time_;
+  const scoped_refptr<AudioParamHandler> delay_time_;
+  const double max_delay_time_;
 
   AudioFloatArray delay_time_sample_accurate_values_;
 };

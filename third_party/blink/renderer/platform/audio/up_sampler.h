@@ -61,7 +61,7 @@ class PLATFORM_EXPORT UpSampler final {
   size_t LatencyFrames() const;
 
  private:
-  unsigned input_block_size_;
+  const unsigned input_block_size_;
 
   // Computes the odd sample-frames of the output.  The convolution method
   // will be selected based on the input block size.

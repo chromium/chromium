@@ -184,10 +184,10 @@ class MODULES_EXPORT OscillatorHandler final
   uint8_t type_;
 
   // Frequency value in Hertz.
-  scoped_refptr<AudioParamHandler> frequency_;
+  const scoped_refptr<AudioParamHandler> frequency_;
 
   // Detune value (deviating from the frequency) in Cents.
-  scoped_refptr<AudioParamHandler> detune_;
+  const scoped_refptr<AudioParamHandler> detune_;
 
   bool first_render_ = true;
 

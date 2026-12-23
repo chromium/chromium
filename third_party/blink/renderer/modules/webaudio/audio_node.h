@@ -138,7 +138,7 @@ class MODULES_EXPORT AudioNode : public EventTarget,
   bool DisconnectFromOutputIfConnected(unsigned output_index, AudioParam&);
 
   Member<BaseAudioContext> context_;
-  scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
+  const scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
   scoped_refptr<AudioHandler> handler_;
 
   // Represents audio node graph with Oilpan references. N-th HeapHashSet

@@ -164,8 +164,8 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   // Channel views for the source buffer.
   base::HeapArray<base::raw_span<const float>> source_channels_;
 
-  scoped_refptr<AudioParamHandler> playback_rate_;
-  scoped_refptr<AudioParamHandler> detune_;
+  const scoped_refptr<AudioParamHandler> playback_rate_;
+  const scoped_refptr<AudioParamHandler> detune_;
 
   // If `is_looping_` is false, then this node will be done playing and become
   // inactive after it reaches the end of the sample data in the buffer.  If

@@ -67,7 +67,7 @@ class AudioSummingJunction {
   bool IsAudioThread() const;
   uint32_t RenderQuantumFrames() const;
 
-  scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
+  const scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
 
   // `outputs_` contains the AudioNodeOutputs representing current connections
   // which are not disabled.  The rendering code should never use this

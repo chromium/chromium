@@ -39,7 +39,7 @@ class MediaStreamAudioSourceHandler final : public AudioHandler {
   // AudioHandler: MediaStreamAudioSourceNode never propagates silence.
   bool PropagatesSilence() const override { return false; }
 
-  std::unique_ptr<AudioSourceProvider> audio_source_provider_;
+  const std::unique_ptr<AudioSourceProvider> audio_source_provider_;
 
   base::Lock process_lock_;
   unsigned source_number_of_channels_ GUARDED_BY(process_lock_) = 0;

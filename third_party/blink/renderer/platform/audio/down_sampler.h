@@ -61,7 +61,7 @@ class PLATFORM_EXPORT DownSampler final {
   size_t LatencyFrames() const;
 
  private:
-  unsigned input_block_size_;
+  const unsigned input_block_size_;
 
   // Half-band filter for the odd output sample-frames.  One of the two
   // convolution methods will be selected based on the input block size.

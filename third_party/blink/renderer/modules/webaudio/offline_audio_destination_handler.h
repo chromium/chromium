@@ -157,15 +157,15 @@ class OfflineAudioDestinationHandler final : public AudioDestinationHandler {
   // yielded because `is_paused_` was set.
   bool is_paused_in_render_loop_ = false;
 
-  unsigned number_of_channels_;
-  float sample_rate_;
+  const unsigned number_of_channels_;
+  const float sample_rate_;
 
   // The rendering thread for the non-AudioWorklet mode. For the AudioWorklet
   // node, AudioWorkletThread will drive the rendering.
   std::unique_ptr<NonMainThread> render_thread_;
 
   scoped_refptr<base::SingleThreadTaskRunner> render_thread_task_runner_;
-  scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner_;
+  const scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner_;
 
   base::WeakPtrFactory<OfflineAudioDestinationHandler> weak_factory_{this};
 };

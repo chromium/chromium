@@ -50,7 +50,7 @@ class PLATFORM_EXPORT DirectConvolver final {
   size_t ConvolutionKernelSize() const { return convolution_kernel_.size(); }
 
  private:
-  size_t input_block_size_;
+  const size_t input_block_size_;
 
   AudioFloatArray buffer_;
   AudioFloatArray convolution_kernel_;

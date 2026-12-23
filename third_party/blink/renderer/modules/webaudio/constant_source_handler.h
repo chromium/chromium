@@ -41,7 +41,7 @@ class ConstantSourceHandler final : public AudioScheduledSourceHandler {
 
   base::WeakPtr<AudioScheduledSourceHandler> AsWeakPtr() override;
 
-  scoped_refptr<AudioParamHandler> offset_;
+  const scoped_refptr<AudioParamHandler> offset_;
   AudioFloatArray sample_accurate_values_;
 
   base::WeakPtrFactory<AudioScheduledSourceHandler> weak_ptr_factory_{this};

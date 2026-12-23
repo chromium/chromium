@@ -493,7 +493,7 @@ class MODULES_EXPORT AudioContext final
   // https://webaudio.github.io/web-audio-api/#dom-audiocontext-suspended-by-user-slot
   bool suspended_by_user_ = false;
 
-  uint32_t context_id_;
+  const uint32_t context_id_;
   Member<ScriptPromiseResolver<IDLUndefined>> close_resolver_;
 
   // Protected by the graph lock.
@@ -686,7 +686,7 @@ class MODULES_EXPORT AudioContext final
   // the main thread. Cleared by the main thread task once it has run.
   bool has_posted_cleanup_pending_resume_task_ = false;
 
-  std::unique_ptr<StatsUpdateRestrictor> stats_update_restrictor_;
+  const std::unique_ptr<StatsUpdateRestrictor> stats_update_restrictor_;
 
   SEQUENCE_CHECKER(main_thread_sequence_checker_);
 };

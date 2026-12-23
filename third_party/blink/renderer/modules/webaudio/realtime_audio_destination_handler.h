@@ -147,7 +147,7 @@ class MODULES_EXPORT RealtimeAudioDestinationHandler final
   // the audio thread only reads this.
   std::atomic_bool allow_pulling_audio_graph_;
 
-  scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+  const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 
   // Represents the current condition of silence detection. By default, the
   // silence detection is active. Access only from the audio render thread.

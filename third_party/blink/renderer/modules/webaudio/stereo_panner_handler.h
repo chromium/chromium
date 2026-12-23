@@ -40,7 +40,7 @@ class StereoPannerHandler final : public AudioHandler {
   StereoPannerHandler(AudioNode&, float sample_rate, AudioParamHandler& pan);
 
   std::unique_ptr<StereoPanner> stereo_panner_;
-  scoped_refptr<AudioParamHandler> pan_;
+  const scoped_refptr<AudioParamHandler> pan_;
 
   AudioFloatArray sample_accurate_pan_values_;
 

@@ -57,12 +57,12 @@ class MODULES_EXPORT DynamicsCompressorHandler final : public AudioHandler {
   double LatencyTime() const override;
 
   std::unique_ptr<DynamicsCompressor> dynamics_compressor_;
-  scoped_refptr<AudioParamHandler> threshold_;
-  scoped_refptr<AudioParamHandler> knee_;
-  scoped_refptr<AudioParamHandler> ratio_;
+  const scoped_refptr<AudioParamHandler> threshold_;
+  const scoped_refptr<AudioParamHandler> knee_;
+  const scoped_refptr<AudioParamHandler> ratio_;
   std::atomic<float> reduction_;
-  scoped_refptr<AudioParamHandler> attack_;
-  scoped_refptr<AudioParamHandler> release_;
+  const scoped_refptr<AudioParamHandler> attack_;
+  const scoped_refptr<AudioParamHandler> release_;
 
   // A buffer for sample-accurate parameter values.
   AudioFloatArray param_values_;

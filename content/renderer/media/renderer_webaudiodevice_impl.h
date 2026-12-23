@@ -163,13 +163,13 @@ class CONTENT_EXPORT RendererWebAudioDeviceImpl
   scoped_refptr<base::SingleThreadTaskRunner> silent_sink_task_runner_;
 
   // Mainly to bubble up the OnRenderError to the Blink WebAudio module.
-  scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner_;
+  const scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner_;
 
   // Used to trigger one single textlog indicating that rendering started as
   // intended. Set to true once in the first call to the Render callback.
   bool is_rendering_ = false;
 
-  CreateSilentSinkCallback create_silent_sink_cb_;
+  const CreateSilentSinkCallback create_silent_sink_cb_;
 
   bool is_stopped_ = true;
 

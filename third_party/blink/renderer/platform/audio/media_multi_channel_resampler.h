@@ -74,7 +74,7 @@ class PLATFORM_EXPORT MediaMultiChannelResampler final {
 
   // The callback using a blink::AudioBus that will be called by
   // ProvideResamplerInput().
-  ReadCB read_cb_;
+  const ReadCB read_cb_;
 };
 
 }  // namespace blink

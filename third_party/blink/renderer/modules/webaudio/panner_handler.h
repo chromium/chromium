@@ -142,12 +142,12 @@ class PannerHandler final : public AudioHandler {
   float cached_distance_cone_gain_ = 1.0f;
   bool is_distance_cone_gain_dirty_ = true;
 
-  scoped_refptr<AudioParamHandler> position_x_;
-  scoped_refptr<AudioParamHandler> position_y_;
-  scoped_refptr<AudioParamHandler> position_z_;
-  scoped_refptr<AudioParamHandler> orientation_x_;
-  scoped_refptr<AudioParamHandler> orientation_y_;
-  scoped_refptr<AudioParamHandler> orientation_z_;
+  const scoped_refptr<AudioParamHandler> position_x_;
+  const scoped_refptr<AudioParamHandler> position_y_;
+  const scoped_refptr<AudioParamHandler> position_z_;
+  const scoped_refptr<AudioParamHandler> orientation_x_;
+  const scoped_refptr<AudioParamHandler> orientation_y_;
+  const scoped_refptr<AudioParamHandler> orientation_z_;
 
   scoped_refptr<AudioListenerHandler> listener_handler_;
 

@@ -196,7 +196,7 @@ class MODULES_EXPORT OfflineAudioContext final : public BaseAudioContext {
   bool is_rendering_started_ = false;
 
   // Total render sample length. A null value represents indefinite rendering.
-  std::optional<uint32_t> total_render_frames_;
+  const std::optional<uint32_t> total_render_frames_;
 
   // Tracks the total frames committed to queued startRendering calls. Used to
   // clamp buffer sizes when multiple startRendering calls are made

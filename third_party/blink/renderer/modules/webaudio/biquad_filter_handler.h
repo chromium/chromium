@@ -79,10 +79,10 @@ class BiquadFilterHandler final : public AudioHandler {
 
   V8BiquadFilterType::Enum type_ = V8BiquadFilterType::Enum::kLowpass;
 
-  scoped_refptr<AudioParamHandler> parameter_cutoff_frequency_;
-  scoped_refptr<AudioParamHandler> parameter_q_;
-  scoped_refptr<AudioParamHandler> parameter_gain_;
-  scoped_refptr<AudioParamHandler> parameter_detune_;
+  const scoped_refptr<AudioParamHandler> parameter_cutoff_frequency_;
+  const scoped_refptr<AudioParamHandler> parameter_q_;
+  const scoped_refptr<AudioParamHandler> parameter_gain_;
+  const scoped_refptr<AudioParamHandler> parameter_detune_;
 
   bool has_just_reset_ GUARDED_BY(process_lock_) = true;
 

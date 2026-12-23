@@ -84,12 +84,12 @@ class ScriptProcessorHandler final : public AudioHandler {
   Vector<std::unique_ptr<SharedAudioBuffer>> shared_output_buffers_
       GUARDED_BY(buffer_lock_);
 
-  uint32_t buffer_size_;
+  const uint32_t buffer_size_;
   uint32_t buffer_read_write_index_ = 0;
-  uint32_t number_of_input_channels_;
-  uint32_t number_of_output_channels_;
+  const uint32_t number_of_input_channels_;
+  const uint32_t number_of_output_channels_;
 
-  scoped_refptr<AudioBus> internal_input_bus_;
+  const scoped_refptr<AudioBus> internal_input_bus_;
 
   scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 

@@ -96,7 +96,7 @@ class PLATFORM_EXPORT Delay final {
 
   // Time is usually best kept as a double, but AudioParams are inherently
   // floats, so make this a float to keep everything consistent.
-  float max_delay_time_;
+  const float max_delay_time_;
 
   size_t write_index_ = 0;
   double desired_delay_frames_ = 0;
@@ -107,7 +107,7 @@ class PLATFORM_EXPORT Delay final {
   // needed.
   AudioFloatArray temp_buffer_;
 
-  float sample_rate_;
+  const float sample_rate_;
 };
 
 }  // namespace blink

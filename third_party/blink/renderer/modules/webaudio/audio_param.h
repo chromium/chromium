@@ -119,7 +119,7 @@ class MODULES_EXPORT AudioParam final : public ScriptWrappable,
 
   scoped_refptr<AudioParamHandler> handler_;
   Member<BaseAudioContext> context_;
-  scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
+  const scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
 };
 
 }  // namespace blink

@@ -35,7 +35,7 @@ class SimpleFFTConvolver final {
  private:
   unsigned FftSize() const { return frame_.FftSize(); }
 
-  uint32_t convolution_kernel_size_;
+  const uint32_t convolution_kernel_size_;
   FFTFrame fft_kernel_;
   FFTFrame frame_;
 

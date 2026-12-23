@@ -40,7 +40,7 @@ class GainHandler final : public AudioHandler {
  private:
   GainHandler(AudioNode&, float sample_rate, AudioParamHandler& gain);
 
-  scoped_refptr<AudioParamHandler> gain_;
+  const scoped_refptr<AudioParamHandler> gain_;
 
   AudioFloatArray sample_accurate_gain_values_;
 };
