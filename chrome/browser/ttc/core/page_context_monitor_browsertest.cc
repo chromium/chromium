@@ -135,10 +135,6 @@ class PageContextMonitorBrowserTest : public TtcCoreBrowserTestBase {
       // on the mock conversation.
       testing::Mock::VerifyAndClearExpectations(conversation());
     }
-    // SafetyListManager is a process-wide singleton; clear any lists a test
-    // set.
-    actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
-                                    "{}");
     TtcCoreBrowserTestBase::TearDownOnMainThread();
   }
 

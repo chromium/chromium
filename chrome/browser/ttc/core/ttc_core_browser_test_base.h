@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_TTC_CORE_TTC_CORE_BROWSER_TEST_BASE_H_
 
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -30,6 +31,7 @@ class CommandLine;
 
 namespace content {
 class BrowserContext;
+class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
@@ -58,6 +60,7 @@ class TtcCoreBrowserTestBase : public PlatformBrowserTest {
   void SetUpBrowserContextKeyedServices(
       content::BrowserContext* context) override;
   void SetUpOnMainThread() override;
+  void TearDownOnMainThread() override;
 
   Profile* profile();
   content::WebContents* web_contents();
@@ -143,14 +146,27 @@ class TtcCoreBrowserTestBase : public PlatformBrowserTest {
   // and waits for it to be sent to the conversation.
   void RefreshPageContext();
 
+  // Returns the first tab in `tab_list()` whose `WebContents` differs from
+  // `source_contents`, or nullptr if none exists.
+  content::WebContents* FindNewTabContents(
+      content::WebContents* source_contents);
+
+  // Waits until a single background tab opens with `expected_url` while
+  // `source_contents` remains active.
+  void ExpectBackgroundTabOpened(content::WebContents* source_contents,
+                                 int initial_tab_count,
+                                 const GURL& expected_url);
+
+  // Appends an `<iframe>` pointing to `url` inside `parent_frame`, waits for it
+  // to load, and returns its newly added direct child `RenderFrameHost`.
+  content::RenderFrameHost* AppendIframe(content::RenderFrameHost* parent_frame,
+                                         const GURL& url,
+                                         std::string_view id = "",
+                                         std::string_view style = "");
+
   // The conversation belonging to the service's current session, or null if
   // there's no session or it has no conversation.
   MockConversation* conversation();
-
-  // Passes `tool_request` to `session_controller` as a batch of one call.
-  static void ProcessToolCall(SessionController* session_controller,
-                              ToolRequest tool_request,
-                              ToolResponseCallback callback);
 
  private:
   static std::unique_ptr<Conversation> MakeMockConversation(

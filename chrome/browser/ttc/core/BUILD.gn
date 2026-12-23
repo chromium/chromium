@@ -424,8 +424,12 @@ source_set("test_support") {
   deps = [
     ":impl",
     "//base/test:test_support",
+    "//chrome/browser/actor",
+    "//components/actor/core",
+    "//components/optimization_guide/content/browser",
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/optimization_guide/content/browser:page_context_eligibility_api",
+    "//content/public/browser",
   ]
 }
 
@@ -606,6 +610,7 @@ source_set("browser_test_support") {
     "//chrome/browser/tab_list",
     "//chrome/services/speech/buildflags",
     "//chrome/test/base:chrome_test_utils",
+    "//components/actor/core",
     "//components/keyed_service/core",
     "//components/tabs:public",
     "//content/public/common",

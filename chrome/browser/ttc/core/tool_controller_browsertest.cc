@@ -27,7 +27,6 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -36,7 +35,6 @@
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/test/values_test_util.h"
-#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/values.h"
@@ -184,8 +182,8 @@ ToolResponse RunTypeOnNodeId(SessionController* session_controller,
   tool_request.arguments.Set(actor::TypeToolRequest::kTextParam, text);
   tool_request.arguments.Set(actor::TypeToolRequest::kFollowByEnterParam,
                              follow_by_enter);
-  TtcCoreBrowserTestBase::ProcessToolCall(
-      session_controller, std::move(tool_request), future.GetCallback());
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
   ToolResponse response = future.Take();
   EXPECT_TRUE(response.Ok())
       << "code "
@@ -245,73 +243,12 @@ std::optional<ToolResponse> RunTypeOnSelector(
                            follow_by_enter);
 }
 
-// Makes the safety list load triggered by the next URL check block until
-// `allow_safety_check` is signaled. `started` is resolved once the load has
-// begun, i.e. once the URL check is in flight. If `finished` is provided, it
-// is resolved after `allow_safety_check.Wait()` returns so callers can ensure
-// the worker thread has finished using `allow_safety_check` before destroying
-// it.
-void BlockSafetyListLoad(base::WaitableEvent& allow_safety_check,
-                         base::test::TestFuture<void>& started,
-                         base::test::TestFuture<void>* finished = nullptr) {
-  base::OnceClosure finished_callback =
-      finished ? finished->GetSequenceBoundCallback() : base::DoNothing();
-  actor::SafetyListManager::GetInstance()->SetLoadSafetyListsClosure(
-      base::BindOnce(
-          [](base::WaitableEvent* allow_safety_check, base::OnceClosure started,
-             base::OnceClosure finished) -> std::optional<std::string> {
-            std::move(started).Run();
-            base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
-            allow_safety_check->Wait();
-            std::move(finished).Run();
-            return "{}";
-          },
-          base::Unretained(&allow_safety_check),
-          started.GetSequenceBoundCallback(), std::move(finished_callback)));
-}
-
 ToolRequest MakeOpenUrlRequest(const GURL& url) {
   ToolRequest tool_request;
   tool_request.name = std::string(actor::OpenUrlToolRequest::kModelFacingName);
   tool_request.arguments.Set(actor::OpenUrlToolRequest::kUrlParam, url.spec());
   tool_request.arguments.Set(actor::OpenUrlToolRequest::kNewTabParam, false);
   return tool_request;
-}
-
-ToolRequest MakeClickElementRequest(std::string_view document_id,
-                                    int dom_node_id,
-                                    std::optional<bool> new_tab = false) {
-  ToolRequest tool_request;
-  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
-  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
-                             base::DictValue()
-                                 .Set("document_id", document_id)
-                                 .Set("dom_node_id", dom_node_id));
-  if (new_tab.has_value()) {
-    tool_request.arguments.Set("new_tab", *new_tab);
-  }
-  return tool_request;
-}
-
-ToolResponse RunClickElement(SessionController* session_controller,
-                             std::string_view document_id,
-                             int dom_node_id,
-                             std::optional<bool> new_tab = false) {
-  // Start a fresh model turn so prior tool errors do not cancel this call.
-  session_controller->OnModelTurnStarted();
-  base::test::TestFuture<ToolResponse> future;
-  TtcCoreBrowserTestBase::ProcessToolCall(
-      session_controller,
-      MakeClickElementRequest(document_id, dom_node_id, new_tab),
-      future.GetCallback());
-  return future.Take();
-}
-
-ToolResponse RunClickElement(SessionController* session_controller,
-                             const actor::DomNode& node,
-                             std::optional<bool> new_tab = false) {
-  return RunClickElement(session_controller, node.document_identifier,
-                         node.node_id, new_tab);
 }
 
 class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
@@ -329,12 +266,6 @@ class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
     ASSERT_TRUE(embedded_https_test_server().Start());
   }
 
-  void TearDownOnMainThread() override {
-    actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
-                                    "{}");
-    TtcCoreBrowserTestBase::TearDownOnMainThread();
-  }
-
  protected:
   actor::ActorTask& session_actor_task() {
     auto& session_controller_impl = static_cast<SessionControllerImpl&>(
@@ -343,29 +274,6 @@ class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
         CHECK_DEREF(actor::ActorKeyedService::Get(profile()));
     return CHECK_DEREF(
         actor_service.GetTask(session_controller_impl.GetActorTaskId()));
-  }
-
-  content::WebContents* FindNewTabContents(
-      content::WebContents* source_contents) {
-    for (int i = 0; i < tab_list()->GetTabCount(); ++i) {
-      if (tab_list()->GetTab(i)->GetContents() != source_contents) {
-        return tab_list()->GetTab(i)->GetContents();
-      }
-    }
-    return nullptr;
-  }
-
-  void ExpectBackgroundTabOpened(content::WebContents* source_contents,
-                                 int initial_tab_count,
-                                 const GURL& expected_url) {
-    ASSERT_TRUE(base::test::RunUntil(
-        [&]() { return tab_list()->GetTabCount() == initial_tab_count + 1; }));
-    ASSERT_TRUE(tab_list()->GetActiveTab());
-    EXPECT_EQ(tab_list()->GetActiveTab()->GetContents(), source_contents);
-    content::WebContents* new_contents = FindNewTabContents(source_contents);
-    ASSERT_NE(new_contents, nullptr);
-    ASSERT_TRUE(content::WaitForLoadStop(new_contents));
-    EXPECT_EQ(new_contents->GetLastCommittedURL(), expected_url);
   }
 
   void ExpectNewTabBlockedBeforeOpening(
@@ -393,7 +301,7 @@ class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
     ASSERT_TRUE(link);
 
     ToolResponse response =
-        RunClickElement(session_controller, *link, /*new_tab=*/true);
+        RunClick(session_controller, *link, /*new_tab=*/true);
     EXPECT_TOOL_ERROR(response, expected_code);
     ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
     EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
@@ -2560,8 +2468,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
       actor::GetDomNodeOnPage(*source_contents->GetPrimaryMainFrame(), "#link");
   ASSERT_TRUE(link);
 
-  ASSERT_TRUE(
-      RunClickElement(session_controller, *link, /*new_tab=*/true).Ok());
+  ASSERT_TRUE(RunClick(session_controller, *link, /*new_tab=*/true).Ok());
   EXPECT_EQ(source_contents->GetLastCommittedURL(), start_url);
   ExpectBackgroundTabOpened(source_contents, initial_tab_count, dest_url);
 }
@@ -2573,13 +2480,13 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   ASSERT_TRUE(session_controller);
 
   ToolResponse missing_response =
-      RunClickElement(session_controller, "doc", 1, std::nullopt);
+      RunClick(session_controller, "doc", 1, std::nullopt);
   EXPECT_TOOL_ERROR(missing_response,
                     actor::mojom::ActionResultCode::kArgumentsInvalid);
 
   session_controller->OnModelTurnStarted();
   base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request = MakeClickElementRequest("doc", 1, std::nullopt);
+  ToolRequest tool_request = MakeClickRequest("doc", 1, std::nullopt);
   tool_request.arguments.Set("new_tab", "true");
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
@@ -2617,7 +2524,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
     ASSERT_TRUE(node);
 
     ToolResponse response =
-        RunClickElement(session_controller, *node, /*new_tab=*/true);
+        RunClick(session_controller, *node, /*new_tab=*/true);
     EXPECT_TOOL_ERROR(response,
                       actor::mojom::ActionResultCode::kArgumentsInvalid);
     EXPECT_EQ(response.error().message,
@@ -2660,8 +2567,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
       *web_contents()->GetPrimaryMainFrame(), "#disabled_link");
   ASSERT_TRUE(link);
 
-  ToolResponse response =
-      RunClickElement(session_controller, *link, /*new_tab=*/true);
+  ToolResponse response = RunClick(session_controller, *link, /*new_tab=*/true);
   EXPECT_TOOL_ERROR(response, actor::mojom::ActionResultCode::kElementDisabled);
   ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
@@ -2717,8 +2623,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
       actor::GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#link");
   ASSERT_TRUE(link);
 
-  ASSERT_TRUE(
-      RunClickElement(session_controller, *link, /*new_tab=*/false).Ok());
+  ASSERT_TRUE(RunClick(session_controller, *link, /*new_tab=*/false).Ok());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return web_contents()->GetLastCommittedURL() == dest_url; }));
   EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
@@ -2775,7 +2680,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
       actor::GetDomNodeOnPage(*source_contents->GetPrimaryMainFrame(), "#link");
   ASSERT_TRUE(link);
   ToolResponse blocked_response =
-      RunClickElement(session_controller, *link, /*new_tab=*/true);
+      RunClick(session_controller, *link, /*new_tab=*/true);
   EXPECT_TOOL_ERROR(blocked_response,
                     actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
   ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
@@ -2783,8 +2688,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   ASSERT_TRUE(content::ExecJs(
       source_contents, content::JsReplace("setLink($1);", pair_allowed_url)));
   RefreshPageContext();
-  ASSERT_TRUE(
-      RunClickElement(session_controller, *link, /*new_tab=*/true).Ok());
+  ASSERT_TRUE(RunClick(session_controller, *link, /*new_tab=*/true).Ok());
   ExpectBackgroundTabOpened(source_contents, initial_tab_count,
                             pair_allowed_url);
 }
@@ -2813,8 +2717,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
       actor::GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#link");
   ASSERT_TRUE(link);
 
-  ToolResponse response =
-      RunClickElement(session_controller, *link, /*new_tab=*/true);
+  ToolResponse response = RunClick(session_controller, *link, /*new_tab=*/true);
   EXPECT_TOOL_ERROR(response,
                     actor::mojom::ActionResultCode::kActionsBlockedForScheme);
   ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
@@ -2834,20 +2737,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   const GURL dest_url =
       embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), top_url));
-  ASSERT_TRUE(content::ExecJs(
-      web_contents(),
-      content::JsReplace("new Promise(resolve => {"
-                         "  const f = document.createElement('iframe');"
-                         "  f.id = 'same-origin-frame';"
-                         "  f.style.width = '500px';"
-                         "  f.style.height = '400px';"
-                         "  f.src = $1;"
-                         "  f.onload = resolve;"
-                         "  document.body.appendChild(f);"
-                         "});",
-                         iframe_url)));
   content::RenderFrameHost* subframe =
-      content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+      AppendIframe(web_contents()->GetPrimaryMainFrame(), iframe_url,
+                   "same-origin-frame", "width: 500px; height: 400px;");
   ASSERT_TRUE(subframe);
   ASSERT_TRUE(
       content::ExecJs(subframe, content::JsReplace("setLink($1);", dest_url)));
@@ -2855,18 +2747,12 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 
   const int initial_tab_count = tab_list()->GetTabCount();
   content::WebContents* source_contents = web_contents();
-  std::optional<int> link_id = content::GetDOMNodeIdFromLocalSubframe(
-      *source_contents->GetPrimaryMainFrame(), "iframe#same-origin-frame",
-      "#link");
-  ASSERT_TRUE(link_id);
-  const std::string subframe_doc_id =
-      optimization_guide::DocumentIdentifierUserData::
-          GetOrCreateForCurrentDocument(subframe)
-              ->serialized_token();
+  std::optional<actor::DomNode> link =
+      actor::GetDomNodeInIframe(*source_contents->GetPrimaryMainFrame(),
+                                *subframe, "iframe#same-origin-frame", "#link");
+  ASSERT_TRUE(link);
 
-  ASSERT_TRUE(RunClickElement(session_controller, subframe_doc_id, *link_id,
-                              /*new_tab=*/true)
-                  .Ok());
+  ASSERT_TRUE(RunClick(session_controller, *link, /*new_tab=*/true).Ok());
   EXPECT_EQ(source_contents->GetLastCommittedURL(), top_url);
   ExpectBackgroundTabOpened(source_contents, initial_tab_count, dest_url);
 }
@@ -2892,22 +2778,18 @@ IN_PROC_BROWSER_TEST_F(
       actor::GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#link");
   ASSERT_TRUE(link);
 
-  base::WaitableEvent allow_safety_check;
-  base::test::TestFuture<void> safety_check_started;
-  BlockSafetyListLoad(allow_safety_check, safety_check_started);
+  ScopedBlockedSafetyListLoad blocked_safety_list;
 
   base::test::TestFuture<ToolResponse> future;
-  ProcessToolCall(session_controller,
-                  MakeClickElementRequest(link->document_identifier,
-                                          link->node_id, /*new_tab=*/true),
+  ProcessToolCall(session_controller, MakeClickRequest(*link, /*new_tab=*/true),
                   future.GetCallback());
-  ASSERT_TRUE(safety_check_started.Wait());
+  ASSERT_TRUE(blocked_safety_list.WaitUntilStarted());
 
   // Destroying the session while `GetPageRestrictionForNavigation()` is in
   // flight must drop `pending_click_callback_` before `AggregatedJournal`
   // tears down and must not open a new tab once the load completes.
   ttc_service().EndSession();
-  allow_safety_check.Signal();
+  blocked_safety_list.Release();
 
   base::test::TestFuture<actor::SafetyListManager::Decision> flush_future;
   actor::SafetyListManager::GetInstance()->Find(start_url, dest_url,
@@ -3761,9 +3643,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
   browser()->GetWindow()->Activate();
   ui_test_utils::WaitForBrowserSetLastActive(browser());
 
-  base::WaitableEvent allow_safety_check;
-  base::test::TestFuture<void> safety_check_started;
-  BlockSafetyListLoad(allow_safety_check, safety_check_started);
+  ScopedBlockedSafetyListLoad blocked_safety_list;
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
@@ -3772,11 +3652,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
   // The batch runs asynchronously, so wait until the URL check has started.
-  ASSERT_TRUE(safety_check_started.Wait());
+  ASSERT_TRUE(blocked_safety_list.WaitUntilStarted());
 
   CloseBrowserSynchronously(browser());
 
-  allow_safety_check.Signal();
+  blocked_safety_list.Release();
 
   // Focus has moved to the other window's tab, so the captured page is gone.
   ToolResponse response = future.Take();
@@ -3797,11 +3677,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
       embedded_https_test_server().GetURL("example.com", "/title1.html")));
   content::WaitForCopyableViewInWebContents(web_contents());
 
-  base::WaitableEvent allow_safety_check;
-  base::test::TestFuture<void> safety_check_started;
-  base::test::TestFuture<void> safety_check_finished;
-  BlockSafetyListLoad(allow_safety_check, safety_check_started,
-                      &safety_check_finished);
+  ScopedBlockedSafetyListLoad blocked_safety_list;
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
@@ -3811,15 +3687,12 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
                   future.GetCallback());
   // The tool call runs asynchronously, so wait until the URL check has
   // started.
-  ASSERT_TRUE(safety_check_started.Wait());
+  ASSERT_TRUE(blocked_safety_list.WaitUntilStarted());
 
   ASSERT_TRUE(
       content::NavigateToURL(web_contents(), GURL(url::kAboutBlankURL)));
 
-  allow_safety_check.Signal();
-  // Wait for the worker thread to finish `Wait()` before `allow_safety_check`
-  // is destroyed, since `future` already resolved on user navigation.
-  ASSERT_TRUE(safety_check_finished.Wait());
+  blocked_safety_list.Release();
 
   // Browser-initiated user navigation cancels the in-flight TTC action.
   ToolResponse response = future.Take();
@@ -3838,9 +3711,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
       embedded_https_test_server().GetURL("example.com", "/title1.html")));
   content::WaitForCopyableViewInWebContents(web_contents());
 
-  base::WaitableEvent allow_safety_check;
-  base::test::TestFuture<void> safety_check_started;
-  BlockSafetyListLoad(allow_safety_check, safety_check_started);
+  ScopedBlockedSafetyListLoad blocked_safety_list;
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
@@ -3850,7 +3721,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
                   future.GetCallback());
   // The tool call runs asynchronously, so wait until the URL check has
   // started.
-  ASSERT_TRUE(safety_check_started.Wait());
+  ASSERT_TRUE(blocked_safety_list.WaitUntilStarted());
 
   // Use `CrashTab()` (`RESULT_CODE_KILLED`) rather than `Shutdown(0)`: on
   // Windows a zero exit code counts as a normal exit, so `IsCrashed()` would
@@ -3858,7 +3729,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
   content::CrashTab(web_contents());
   ASSERT_TRUE(web_contents()->IsCrashed());
 
-  allow_safety_check.Signal();
+  blocked_safety_list.Release();
 
   ToolResponse response = future.Take();
   EXPECT_TOOL_ERROR(response, actor::mojom::ActionResultCode::kRendererCrashed);

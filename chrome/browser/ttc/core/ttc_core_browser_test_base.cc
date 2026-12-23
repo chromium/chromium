@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 
+#include <string_view>
 #include <utility>
-#include <vector>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
@@ -22,11 +24,14 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
 #include "chrome/services/speech/buildflags/buildflags.h"
 #include "chrome/test/base/chrome_test_utils.h"
+#include "components/actor/core/safety_list_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -94,6 +99,13 @@ void TtcCoreBrowserTestBase::SetUpOnMainThread() {
 #endif
 }
 
+void TtcCoreBrowserTestBase::TearDownOnMainThread() {
+  // SafetyListManager is a process-wide singleton; clear any lists a test set.
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
+                                  "{}");
+  PlatformBrowserTest::TearDownOnMainThread();
+}
+
 Profile* TtcCoreBrowserTestBase::profile() {
   return chrome_test_utils::GetProfile(this);
 }
@@ -155,6 +167,62 @@ void TtcCoreBrowserTestBase::RefreshPageContext() {
                             ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
 }
 
+content::WebContents* TtcCoreBrowserTestBase::FindNewTabContents(
+    content::WebContents* source_contents) {
+  for (int i = 0; i < tab_list()->GetTabCount(); ++i) {
+    if (tab_list()->GetTab(i)->GetContents() != source_contents) {
+      return tab_list()->GetTab(i)->GetContents();
+    }
+  }
+  return nullptr;
+}
+
+void TtcCoreBrowserTestBase::ExpectBackgroundTabOpened(
+    content::WebContents* source_contents,
+    int initial_tab_count,
+    const GURL& expected_url) {
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_list()->GetTabCount() == initial_tab_count + 1; }));
+  ASSERT_TRUE(tab_list()->GetActiveTab());
+  EXPECT_EQ(tab_list()->GetActiveTab()->GetContents(), source_contents);
+  content::WebContents* new_contents = FindNewTabContents(source_contents);
+  ASSERT_NE(new_contents, nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(new_contents));
+  EXPECT_EQ(new_contents->GetLastCommittedURL(), expected_url);
+}
+
+content::RenderFrameHost* TtcCoreBrowserTestBase::AppendIframe(
+    content::RenderFrameHost* parent_frame,
+    const GURL& url,
+    std::string_view id,
+    std::string_view style) {
+  CHECK(parent_frame);
+  base::flat_set<content::RenderFrameHost*> existing_children;
+  parent_frame->ForEachRenderFrameHost([&](content::RenderFrameHost* rfh) {
+    if (rfh->GetParent() == parent_frame) {
+      existing_children.insert(rfh);
+    }
+  });
+  EXPECT_TRUE(content::ExecJs(
+      parent_frame,
+      content::JsReplace("new Promise(resolve => {"
+                         "  const f = document.createElement('iframe');"
+                         "  if ($1) f.id = $1;"
+                         "  if ($2) f.style.cssText = $2;"
+                         "  f.src = $3;"
+                         "  f.onload = resolve;"
+                         "  document.body.appendChild(f);"
+                         "});",
+                         id, style, url)));
+  content::RenderFrameHost* added = nullptr;
+  parent_frame->ForEachRenderFrameHost([&](content::RenderFrameHost* rfh) {
+    if (rfh->GetParent() == parent_frame && !existing_children.contains(rfh)) {
+      added = rfh;
+    }
+  });
+  return added;
+}
+
 MockConversation* TtcCoreBrowserTestBase::conversation() {
   auto* session_controller =
       static_cast<SessionControllerImpl*>(ttc_service().session_controller());
@@ -162,16 +230,6 @@ MockConversation* TtcCoreBrowserTestBase::conversation() {
     return nullptr;
   }
   return static_cast<MockConversation*>(&session_controller->conversation());
-}
-
-// static
-void TtcCoreBrowserTestBase::ProcessToolCall(
-    SessionController* session_controller,
-    ToolRequest tool_request,
-    ToolResponseCallback callback) {
-  std::vector<PendingToolCall> batch;
-  batch.emplace_back(std::move(tool_request), std::move(callback));
-  session_controller->ProcessToolCallBatch(std::move(batch));
 }
 
 // static

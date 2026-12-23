@@ -93,12 +93,6 @@ class TtcSitePolicyBrowserTest : public TtcCoreBrowserTestBase {
         base::Unretained(&embedded_https_test_server())));
     ASSERT_TRUE(embedded_https_test_server().Start());
   }
-
-  void TearDownOnMainThread() override {
-    actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
-                                    "{}");
-    TtcCoreBrowserTestBase::TearDownOnMainThread();
-  }
 };
 
 class TtcSitePolicyGetScreenshotBrowserTest : public TtcSitePolicyBrowserTest {
