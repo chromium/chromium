@@ -1718,22 +1718,23 @@ void AXRelationCache::UpdateRelatedText(Node* node) {
     return;
   }
 
-  // Walk up ancestor chain from node and refresh text of any related content.
-  while ((obj = obj->ParentObjectIncludedInTree()) != nullptr &&
-         obj->IsUsedForLabelOrDescription()) {
-    Element* ancestor_element = obj->GetElement();
-    if (!ancestor_element) {
-      // Can occur in the CSS column case.
+  // Walk up ancestor chain from `node` (inclusive) and refresh text of any
+  // related content.
+  do {
+    Element* element = obj->GetElement();
+    if (!element) {
+      // Can occur for non-Element nodes (such as Text) or in the CSS column
+      // case.
       continue;
     }
     // Reverse relations via aria-labelledby, aria-describedby, interestfor,
     // aria-owns.
     HeapVector<Member<AXObject>> related_sources;
-    GetRelationSourcesById(ancestor_element->GetIdAttribute(),
+    GetRelationSourcesById(element->GetIdAttribute(),
                            aria_text_relations_id_map_, related_sources);
-    GetRelationSourcesByElementReference(
-        DOMNodeIds::ExistingIdForNode(ancestor_element),
-        aria_text_relations_node_map_, related_sources);
+    GetRelationSourcesByElementReference(DOMNodeIds::ExistingIdForNode(element),
+                                         aria_text_relations_node_map_,
+                                         related_sources);
     for (AXObject* related : related_sources) {
       if (related && related->IsIncludedInTree() &&
           !related->NeedsToUpdateChildren()) {
@@ -1743,7 +1744,7 @@ void AXRelationCache::UpdateRelatedText(Node* node) {
 
     // The role of an interestfor target popover depends on whether its
     // contents are plain. See AXObject::HasRichHintMinimumRole().
-    if (auto* popover = DynamicTo<HTMLElement>(ancestor_element);
+    if (auto* popover = DynamicTo<HTMLElement>(element);
         popover && popover->IsPopover() && !obj->NeedsToUpdateChildren() &&
         HasInterestInvoker(*popover)) {
       object_cache_->MarkAXObjectDirtyWithCleanLayout(obj);
@@ -1751,18 +1752,18 @@ void AXRelationCache::UpdateRelatedText(Node* node) {
 
     // Ancestors that may derive their accessible name from descendant content
     // should also handle text changed events when descendant content changes.
-    if ((!obj->IsIgnored() || obj->CanSetFocusAttribute()) &&
+    if (element != node && (!obj->IsIgnored() || obj->CanSetFocusAttribute()) &&
         obj->SupportsNameFromContents(/*recursive=*/false) &&
         !obj->NeedsToUpdateChildren()) {
       object_cache_->MarkAXObjectDirtyWithCleanLayout(obj);
     }
 
     // Forward relation via <label for="[id]">.
-    if (HTMLLabelElement* label =
-            DynamicTo<HTMLLabelElement>(ancestor_element)) {
+    if (HTMLLabelElement* label = DynamicTo<HTMLLabelElement>(element)) {
       object_cache_->MarkElementDirtyWithCleanLayout(LabelChanged(*label));
     }
-  }
+  } while ((obj = obj->ParentObjectIncludedInTree()) != nullptr &&
+           obj->IsUsedForLabelOrDescription());
 }
 
 void AXRelationCache::MarkOldAndNewRelationSourcesDirty(

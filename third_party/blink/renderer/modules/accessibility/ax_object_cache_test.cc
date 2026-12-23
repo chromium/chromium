@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -2913,15 +2914,17 @@ TEST_F(AccessibilityTest, AriaRadioGroupCacheClearedOnThaw) {
   }
 }
 
-// Commits and serializes all pending updates. Returns the number of
-// radioGroupIds serialized for `radio_id`, or nullopt if that object was not
-// part of the serialized updates. If `serialize_root` is true, the root is
-// queued for serialization, which guarantees a serializer exists afterwards so
-// that later calls only serialize objects that were marked dirty.
-static std::optional<size_t> SerializeAndGetRadioGroupSize(
+namespace {
+
+// Commits and serializes all pending updates. Returns the AXNodeData
+// serialized for `target_id`, or nullopt if that object was not part of the
+// serialized updates. If `serialize_root` is true, the root is queued for
+// serialization, which guarantees a serializer exists afterwards so that later
+// calls only serialize objects that were marked dirty.
+std::optional<ui::AXNodeData> SerializeAndGetNodeData(
     AXObjectCacheImpl& cache,
     Document& document,
-    AXID radio_id,
+    AXID target_id,
     bool serialize_root = false) {
   cache.CommitAXUpdates(document, /*force=*/true);
   if (serialize_root) {
@@ -2939,18 +2942,44 @@ static std::optional<size_t> SerializeAndGetRadioGroupSize(
   cache.ClearObjectsPendingSerializationForTesting();
   cache.ResetLifecycleForTesting();
 
-  std::optional<size_t> radio_group_size;
+  std::optional<ui::AXNodeData> result;
   for (const ui::AXTreeUpdate& update : updates) {
     for (const ui::AXNodeData& node : update.nodes) {
-      if (node.id == radio_id) {
-        radio_group_size = node.GetIntListAttribute(
-                                   ax::mojom::IntListAttribute::kRadioGroupIds)
-                               .size();
+      if (node.id == target_id) {
+        result = node;
       }
     }
   }
-  return radio_group_size;
+  return result;
 }
+
+std::optional<size_t> SerializeAndGetRadioGroupSize(
+    AXObjectCacheImpl& cache,
+    Document& document,
+    AXID radio_id,
+    bool serialize_root = false) {
+  std::optional<ui::AXNodeData> node =
+      SerializeAndGetNodeData(cache, document, radio_id, serialize_root);
+  if (!node) {
+    return std::nullopt;
+  }
+  return node->GetIntListAttribute(ax::mojom::IntListAttribute::kRadioGroupIds)
+      .size();
+}
+
+std::optional<std::string> SerializeAndGetName(AXObjectCacheImpl& cache,
+                                               Document& document,
+                                               AXID target_id,
+                                               bool serialize_root = false) {
+  std::optional<ui::AXNodeData> node =
+      SerializeAndGetNodeData(cache, document, target_id, serialize_root);
+  if (!node) {
+    return std::nullopt;
+  }
+  return node->GetStringAttribute(ax::mojom::StringAttribute::kName);
+}
+
+}  // namespace
 
 // When an ARIA radiogroup's membership changes, every radio in the group must
 // be re-serialized, since each one's radioGroupIds lists all of its peers.
@@ -3067,6 +3096,58 @@ TEST_F(AccessibilityTest,
   GetDocument().View()->UpdateAllLifecyclePhasesForTest();
 
   EXPECT_EQ(1u, SerializeAndGetRadioGroupSize(cache, GetDocument(), r1_id));
+}
+
+TEST_F(AccessibilityTest,
+       AriaLabelledBySerializedWhenTargetTextEmptiedAndRestored) {
+  SetBodyInnerHTML(R"HTML(
+      <div id="label" aria-hidden="true">Access point name</div>
+      <div id="subLabel" aria-hidden="true">ATT Broadband</div>
+      <button id="icon" aria-labelledby="label subLabel"></button>
+  )HTML");
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  cache.SetAXMode(ui::kAXModeComplete);
+  AXObject* ax_icon = GetAXObjectByElementId("icon");
+  ASSERT_NE(nullptr, ax_icon);
+  AXID icon_id = ax_icon->AXObjectID();
+  ASSERT_EQ(std::optional<std::string>("Access point name ATT Broadband"),
+            SerializeAndGetName(cache, GetDocument(), icon_id,
+                                /*serialize_root=*/true));
+
+  Element* sub_label = GetElementById("subLabel");
+  ASSERT_NE(nullptr, sub_label);
+  ASSERT_NE(nullptr, sub_label->firstChild());
+  To<Text>(sub_label->firstChild())->setData("");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(std::optional<std::string>("Access point name"),
+            SerializeAndGetName(cache, GetDocument(), icon_id));
+
+  To<Text>(sub_label->firstChild())->setData("Verizon");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(std::optional<std::string>("Access point name Verizon"),
+            SerializeAndGetName(cache, GetDocument(), icon_id));
+}
+
+TEST_F(AccessibilityTest, LabelForTargetSerializedWhenLabelTextEmptied) {
+  SetBodyInnerHTML(R"HTML(
+      <label id="label" for="input">Username</label>
+      <input id="input">
+  )HTML");
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  cache.SetAXMode(ui::kAXModeComplete);
+  AXObject* ax_input = GetAXObjectByElementId("input");
+  ASSERT_NE(nullptr, ax_input);
+  AXID input_id = ax_input->AXObjectID();
+  ASSERT_EQ(std::optional<std::string>("Username"),
+            SerializeAndGetName(cache, GetDocument(), input_id,
+                                /*serialize_root=*/true));
+
+  Element* label = GetElementById("label");
+  ASSERT_NE(nullptr, label);
+  label->setTextContent("");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(std::optional<std::string>(""),
+            SerializeAndGetName(cache, GetDocument(), input_id));
 }
 
 TEST_F(AccessibilityTest,
