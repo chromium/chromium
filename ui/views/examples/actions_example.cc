@@ -43,6 +43,7 @@
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/textfield/textfield_model.h"
 #include "ui/views/examples/example_combobox_model.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_action_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout_view.h"
@@ -239,10 +240,10 @@ ActionsExample::~ActionsExample() {
 
 void ActionsExample::CreateExampleView(View* container) {
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(
-          Builder<BoxLayoutView>()
+          CreateFillingExampleLayout()
               .SetOrientation(BoxLayout::Orientation::kHorizontal)
+              .SetBetweenChildSpacing(kActionExampleLeftPadding)
               .AddChildren(
                   Builder<BoxLayoutView>()
                       .CopyAddressTo(&action_panel_)
@@ -256,9 +257,6 @@ void ActionsExample::CreateExampleView(View* container) {
                   Builder<BoxLayoutView>()
                       .CopyAddressTo(&control_panel_)
                       .SetOrientation(BoxLayout::Orientation::kVertical)
-                      .SetInsideBorderInsets(
-                          gfx::Insets::VH(kActionExampleVerticalSpacing,
-                                          kActionExampleLeftPadding))
                       .SetBetweenChildSpacing(kActionExampleVerticalSpacing)))
       .BuildChildren();
 

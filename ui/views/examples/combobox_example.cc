@@ -10,13 +10,11 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/editable_combobox/editable_combobox.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/box_layout_view.h"
-#include "ui/views/layout/fill_layout.h"
 
 namespace views::examples {
 
@@ -46,14 +44,9 @@ ComboboxExample::ComboboxExample() {}
 ComboboxExample::~ComboboxExample() = default;
 
 void ComboboxExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<FillLayout>());
-
-  auto view =
-      Builder<BoxLayoutView>()
-          .SetOrientation(BoxLayout::Orientation::kVertical)
-          .SetInsideBorderInsets(gfx::Insets::VH(10, 0))
-          .SetBetweenChildSpacing(5)
-          .AddChildren(
+  Builder<View>(container)
+      .AddChild(
+          CreateFillingExampleLayout().SetBetweenChildSpacing(5).AddChildren(
               Builder<Combobox>()
                   .CopyAddressTo(&combobox_)
                   .SetOwnedModel(std::make_unique<ComboboxModelExample>())
@@ -78,10 +71,8 @@ void ComboboxExample::CreateExampleView(View* container) {
                       l10n_util::GetStringUTF16(IDS_COMBOBOX_NAME_2))
                   .SetCallback(base::BindRepeating(
                       &ComboboxExample::EditableValueChanged,
-                      base::Unretained(this))))
-          .Build();
-
-  container->AddChildView(std::move(view));
+                      base::Unretained(this)))))
+      .BuildChildren();
 }
 
 void ComboboxExample::ValueChanged() {

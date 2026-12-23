@@ -16,6 +16,7 @@
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/link.h"
 #include "ui/views/controls/menu/menu_item_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/metadata/view_factory.h"
@@ -31,8 +32,6 @@ BadgeExample::BadgeExample() = default;
 BadgeExample::~BadgeExample() = default;
 
 void BadgeExample::CreateExampleView(View* container) {
-  container->SetUseDefaultFillLayout(true);
-
   auto show_menu = [](BadgeExample* example) {
     // Create a menu item view.
     auto menu_item_view =
@@ -58,25 +57,17 @@ void BadgeExample::CreateExampleView(View* container) {
                                      ui::mojom::MenuSourceType::kNone);
   };
 
-  auto view =
-      Builder<BoxLayoutView>()
-          .SetOrientation(BoxLayout::Orientation::kVertical)
-          .SetInsideBorderInsets(gfx::Insets(10))
-          .SetBetweenChildSpacing(10)
-          .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kStart)
-          .AddChildren(
-              Builder<BoxLayoutView>().SetBetweenChildSpacing(10).AddChildren(
-                  Builder<Link>().SetText(GetStringUTF16(IDS_BADGE_LINK_TEXT)),
-                  Builder<Badge>().SetText(
-                      GetStringUTF16(IDS_BADGE_BADGE_TEXT))),
-              Builder<MdTextButton>()
-                  .CopyAddressTo(&menu_button_)
-                  .SetText(GetStringUTF16(IDS_BADGE_MENU_BUTTON))
-                  .SetCallback(
-                      base::BindRepeating(show_menu, base::Unretained(this))))
-          .Build();
-
-  container->AddChildView(std::move(view));
+  Builder<View>(container)
+      .AddChild(CreateExampleLayout().SetBetweenChildSpacing(10).AddChildren(
+          Builder<BoxLayoutView>().SetBetweenChildSpacing(10).AddChildren(
+              Builder<Link>().SetText(GetStringUTF16(IDS_BADGE_LINK_TEXT)),
+              Builder<Badge>().SetText(GetStringUTF16(IDS_BADGE_BADGE_TEXT))),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&menu_button_)
+              .SetText(GetStringUTF16(IDS_BADGE_MENU_BUTTON))
+              .SetCallback(
+                  base::BindRepeating(show_menu, base::Unretained(this)))))
+      .BuildChildren();
 }
 
 }  // namespace views::examples

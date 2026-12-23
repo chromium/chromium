@@ -4,18 +4,16 @@
 
 #include "ui/views/examples/typography_example.h"
 
-#include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/table_layout_view.h"
 #include "ui/views/metadata/view_factory.h"
-#include "ui/views/view_class_properties.h"
 
 namespace views::examples {
 
@@ -24,14 +22,12 @@ TypographyExample::TypographyExample() = default;
 TypographyExample::~TypographyExample() = default;
 
 void TypographyExample::CreateExampleView(View* container) {
-  container->SetUseDefaultFillLayout(true);
-
   std::u16string headline_text =
       l10n_util::GetStringUTF16(IDS_TYPOGRAPHY_HEADLINE_PLACEHOLDER_TEXT);
   std::u16string body_text =
       l10n_util::GetStringUTF16(IDS_TYPOGRAPHY_BODY_PLACEHOLDER_TEXT);
 
-  auto headlines =
+  Builder<TableLayoutView> headlines =
       Builder<TableLayoutView>()
           .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStart,
                      TableLayout::kFixedSize,
@@ -77,12 +73,9 @@ void TypographyExample::CreateExampleView(View* container) {
                   .SetText(headline_text)
                   .SetMultiLine(true)
                   .SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_LEFT)
-                  .SetTextStyle(style::STYLE_HEADLINE_5))
-          .Build();
+                  .SetTextStyle(style::STYLE_HEADLINE_5));
 
-  headlines->SetProperty(kMarginsKey, gfx::Insets().set_bottom(10));
-
-  auto bodies =
+  Builder<TableLayoutView> bodies =
       Builder<TableLayoutView>()
           .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStart,
                      TableLayout::kFixedSize,
@@ -199,18 +192,16 @@ void TypographyExample::CreateExampleView(View* container) {
                   .SetText(body_text)
                   .SetMultiLine(true)
                   .SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_LEFT)
-                  .SetTextStyle(style::STYLE_CAPTION_BOLD))
-          .Build();
+                  .SetTextStyle(style::STYLE_CAPTION_BOLD));
 
-  auto wrapper = std::make_unique<BoxLayoutView>();
-  wrapper->SetOrientation(BoxLayout::Orientation::kVertical);
-  wrapper->AddChildView(std::move(headlines));
-  wrapper->AddChildView(std::move(bodies));
-  wrapper->SizeToPreferredSize();
-
-  auto scroll_view = std::make_unique<ScrollView>();
-  scroll_view->SetContents(std::move(wrapper));
-  container->AddChildView(std::move(scroll_view));
+  Builder<View>(container)
+      .AddChild(Builder<ScrollView>().SetContents(
+          CreateExampleLayout()
+              .SetBetweenChildSpacing(10)
+              .AddChildren(std::move(headlines), std::move(bodies))
+              .AfterBuild(base::BindOnce(
+                  [](View* contents) { contents->SizeToPreferredSize(); }))))
+      .BuildChildren();
 }
 
 }  // namespace views::examples

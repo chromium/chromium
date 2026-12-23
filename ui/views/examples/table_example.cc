@@ -17,11 +17,11 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/scroll_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/examples_window.h"
-#include "ui/views/layout/flex_layout.h"
-#include "ui/views/layout/flex_layout_types.h"
-#include "ui/views/layout/flex_layout_view.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/view_class_properties.h"
 
 using base::ASCIIToUTF16;
@@ -57,32 +57,25 @@ TableExample::~TableExample() {
 }
 
 void TableExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<views::FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kVertical);
   observer_.Observe(container);
 
-  auto full_flex = FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                     MaximumFlexSizeRule::kUnbounded)
-                       .WithWeight(1);
-
-  const auto make_checkbox =
-      [](const std::u16string& label, int id, raw_ptr<TableView>* table,
-         raw_ptr<Checkbox>* checkbox, FlexSpecification full_flex) {
-        return Builder<Checkbox>()
-            .CopyAddressTo(checkbox)
-            .SetText(label)
-            .SetCallback(base::BindRepeating(
-                [](int id, raw_ptr<TableView>* table, Checkbox* checkbox) {
-                  (*table)->SetColumnVisibility(id, checkbox->GetChecked());
-                },
-                id, table, *checkbox))
-            .SetChecked(true)
-            .SetProperty(kFlexBehaviorKey, full_flex);
-      };
+  const auto make_checkbox = [](const std::u16string& label, int id,
+                                raw_ptr<TableView>* table,
+                                raw_ptr<Checkbox>* checkbox) {
+    return Builder<Checkbox>()
+        .CopyAddressTo(checkbox)
+        .SetText(label)
+        .SetCallback(base::BindRepeating(
+            [](int id, raw_ptr<TableView>* table, Checkbox* checkbox) {
+              (*table)->SetColumnVisibility(id, checkbox->GetChecked());
+            },
+            id, table, *checkbox))
+        .SetChecked(true);
+  };
 
   // Make table
   Builder<View>(container)
-      .AddChildren(
+      .AddChild(CreateFillingExampleLayout().AddChildren(
           TableView::CreateScrollViewBuilderWithTable(
               Builder<TableView>(
                   std::make_unique<TableView>(
@@ -97,21 +90,16 @@ void TableExample::CreateExampleView(View* container) {
                   .CopyAddressTo(&table_)
                   .SetGrouper(this)
                   .SetObserver(this))
-              .SetProperty(kFlexBehaviorKey, full_flex),
-          Builder<FlexLayoutView>()
-              .SetOrientation(LayoutOrientation::kHorizontal)
-              .AddChildren(make_checkbox(u"Fruit column visible", 0, &table_,
-                                         &column1_visible_checkbox_, full_flex),
-                           make_checkbox(u"Color column visible", 1, &table_,
-                                         &column2_visible_checkbox_, full_flex),
-                           make_checkbox(u"Origin column visible", 2, &table_,
-                                         &column3_visible_checkbox_, full_flex),
-                           make_checkbox(u"Price column visible", 3, &table_,
-                                         &column4_visible_checkbox_, full_flex))
-              .SetProperty(views::kFlexBehaviorKey,
-                           FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                             MaximumFlexSizeRule::kUnbounded)
-                               .WithWeight(1)))
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification()),
+          Builder<BoxLayoutView>().SetDefaultFlex(1).AddChildren(
+              make_checkbox(u"Fruit column visible", 0, &table_,
+                            &column1_visible_checkbox_),
+              make_checkbox(u"Color column visible", 1, &table_,
+                            &column2_visible_checkbox_),
+              make_checkbox(u"Origin column visible", 2, &table_,
+                            &column3_visible_checkbox_),
+              make_checkbox(u"Price column visible", 3, &table_,
+                            &column4_visible_checkbox_))))
       .BuildChildren();
 }
 

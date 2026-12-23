@@ -12,7 +12,6 @@
 #include "base/time/time.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -21,6 +20,7 @@
 #include "ui/views/animation/ink_drop_state.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/metadata/view_factory.h"
@@ -34,74 +34,33 @@ InkDropExample::InkDropExample() = default;
 InkDropExample::~InkDropExample() = default;
 
 void InkDropExample::CreateExampleView(View* container) {
-  BoxLayoutView* box_layout_view = nullptr;
-  auto get_callback = [this](InkDropState state) {
-    return base::BindRepeating(&InkDropExample::SetInkDropState,
-                               base::Unretained(this), state);
+  auto state_button = [this](InkDropState state) {
+    return Builder<MdTextButton>()
+        .SetText(base::ASCIIToUTF16(ToString(state)))
+        .SetCallback(base::BindRepeating(&InkDropExample::SetInkDropState,
+                                         base::Unretained(this), state));
   };
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(
-          Builder<BoxLayoutView>()
-              .CopyAddressTo(&box_layout_view)
-              .SetOrientation(BoxLayout::Orientation::kVertical)
-              .SetMainAxisAlignment(BoxLayout::MainAxisAlignment::kEnd)
-              .AddChildren(
-                  Builder<View>()
-                      .CopyAddressTo(&ink_drop_view_)
-                      .SetBorder(CreateRoundedRectBorder(
-                          1, 4, ExamplesColorIds::kColorInkDropExampleBorder))
-                      .SetProperty(kMarginsKey, gfx::Insets(10)),
-                  Builder<BoxLayoutView>()
-                      .SetOrientation(BoxLayout::Orientation::kHorizontal)
-                      .SetCrossAxisAlignment(
-                          BoxLayout::CrossAxisAlignment::kCenter)
-                      .SetPreferredSize(gfx::Size(0, 50))
-                      .AddChildren(
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(
-                                  ToString(InkDropState::HIDDEN)))
-                              .SetCallback(get_callback(InkDropState::HIDDEN))
-                              .SetProperty(kMarginsKey, gfx::Insets::VH(0, 5)),
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(
-                                  ToString(InkDropState::ACTION_PENDING)))
-                              .SetCallback(
-                                  get_callback(InkDropState::ACTION_PENDING))
-                              .SetProperty(kMarginsKey, gfx::Insets::VH(0, 5)),
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(
-                                  ToString(InkDropState::ACTION_TRIGGERED)))
-                              .SetCallback(
-                                  get_callback(InkDropState::ACTION_TRIGGERED))
-                              .SetProperty(kMarginsKey, gfx::Insets::VH(0, 5)),
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(ToString(
-                                  InkDropState::ALTERNATE_ACTION_PENDING)))
-                              .SetCallback(get_callback(
-                                  InkDropState::ALTERNATE_ACTION_PENDING))
-                              .SetProperty(kMarginsKey, gfx::Insets::VH(0, 5)),
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(ToString(
-                                  InkDropState::ALTERNATE_ACTION_TRIGGERED)))
-                              .SetCallback(get_callback(
-                                  InkDropState::ALTERNATE_ACTION_TRIGGERED))
-                              .SetProperty(kMarginsKey, gfx::Insets::VH(0, 5)),
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(
-                                  ToString(InkDropState::ACTIVATED)))
-                              .SetCallback(
-                                  get_callback(InkDropState::ACTIVATED))
-                              .SetProperty(kMarginsKey, gfx::Insets::VH(0, 5)),
-                          Builder<MdTextButton>()
-                              .SetText(base::ASCIIToUTF16(
-                                  ToString(InkDropState::DEACTIVATED)))
-                              .SetCallback(
-                                  get_callback(InkDropState::DEACTIVATED))
-                              .SetProperty(kMarginsKey,
-                                           gfx::Insets::VH(0, 5)))))
+          CreateFillingExampleLayout().SetBetweenChildSpacing(10).AddChildren(
+              Builder<View>()
+                  .CopyAddressTo(&ink_drop_view_)
+                  .SetBorder(CreateRoundedRectBorder(
+                      1, 4, ExamplesColorIds::kColorInkDropExampleBorder))
+                  .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification()),
+              Builder<BoxLayoutView>()
+                  .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kCenter)
+                  .SetBetweenChildSpacing(10)
+                  .SetPreferredSize(gfx::Size(0, 50))
+                  .AddChildren(
+                      state_button(InkDropState::HIDDEN),
+                      state_button(InkDropState::ACTION_PENDING),
+                      state_button(InkDropState::ACTION_TRIGGERED),
+                      state_button(InkDropState::ALTERNATE_ACTION_PENDING),
+                      state_button(InkDropState::ALTERNATE_ACTION_TRIGGERED),
+                      state_button(InkDropState::ACTIVATED),
+                      state_button(InkDropState::DEACTIVATED))))
       .BuildChildren();
-  box_layout_view->SetFlexForView(ink_drop_view_, 1);
   CreateInkDrop();
   InkDrop::Get(ink_drop_view_)
       ->SetBaseColor(ExamplesColorIds::kColorInkDropExampleBase);

@@ -22,7 +22,6 @@
 #include "cc/paint/skottie_wrapper.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/lottie/animation.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/animated_image_view.h"
@@ -30,10 +29,13 @@
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
+#include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
-#include "ui/views/layout/fill_layout.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 
 namespace views::examples {
 
@@ -47,11 +49,8 @@ class AnimationGallery : public BoxLayoutView, public TextfieldController {
 
  public:
   AnimationGallery() {
-    View* image_view_container = nullptr;
-    BoxLayoutView* file_container = nullptr;
     Builder<BoxLayoutView>(this)
         .SetOrientation(BoxLayout::Orientation::kVertical)
-        .SetInsideBorderInsets(gfx::Insets(10))
         .SetBetweenChildSpacing(10)
         .AddChildren(
             Builder<Textfield>()
@@ -59,30 +58,26 @@ class AnimationGallery : public BoxLayoutView, public TextfieldController {
                 .SetPlaceholderText(u"Size in dip (Empty for default)")
                 .SetController(this),
             Builder<View>()
-                .CopyAddressTo(&image_view_container)
                 .SetUseDefaultFillLayout(true)
+                .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification())
                 .AddChild(
                     Builder<AnimatedImageView>()
                         .CopyAddressTo(&animated_image_view_)
                         .SetBorder(CreateSolidBorder(
                             1, ExamplesColorIds::
                                    kColorAnimatedImageViewExampleBorder))),
-            Builder<BoxLayoutView>()
-                .CopyAddressTo(&file_container)
-                .SetInsideBorderInsets(gfx::Insets(10))
-                .SetBetweenChildSpacing(10)
-                .AddChildren(
-                    Builder<Textfield>()
-                        .CopyAddressTo(&file_chooser_)
-                        .SetPlaceholderText(u"Enter path to lottie JSON file"),
-                    Builder<MdTextButton>()
-                        .SetCallback(base::BindRepeating(
-                            &AnimationGallery::ButtonPressed,
-                            base::Unretained(this)))
-                        .SetText(u"Render")))
+            Builder<BoxLayoutView>().SetBetweenChildSpacing(10).AddChildren(
+                Builder<Textfield>()
+                    .CopyAddressTo(&file_chooser_)
+                    .SetPlaceholderText(u"Enter path to lottie JSON file")
+                    .SetProperty(kBoxLayoutFlexKey,
+                                 BoxLayoutFlexSpecification()),
+                Builder<MdTextButton>()
+                    .SetCallback(
+                        base::BindRepeating(&AnimationGallery::ButtonPressed,
+                                            base::Unretained(this)))
+                    .SetText(u"Render")))
         .BuildChildren();
-    SetFlexForView(image_view_container, 1);
-    file_container->SetFlexForView(file_chooser_, 1);
   }
 
   AnimationGallery(const AnimationGallery&) = delete;
@@ -147,8 +142,11 @@ AnimatedImageViewExample::AnimatedImageViewExample() = default;
 AnimatedImageViewExample::~AnimatedImageViewExample() = default;
 
 void AnimatedImageViewExample::CreateExampleView(View* container) {
-  container->SetUseDefaultFillLayout(true);
-  container->AddChildView(std::make_unique<AnimationGallery>());
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChild(
+          Builder<View>(std::make_unique<AnimationGallery>())
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification())))
+      .BuildChildren();
 }
 
 }  // namespace views::examples

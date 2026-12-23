@@ -27,12 +27,10 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/button/md_text_button_with_down_arrow.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/box_layout.h"
-#include "ui/views/layout/box_layout_view.h"
-#include "ui/views/layout/fill_layout.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/resources/grit/views_resources.h"
 #include "ui/views/style/platform_style.h"
@@ -190,102 +188,92 @@ ButtonExample::ButtonExample() {
 ButtonExample::~ButtonExample() = default;
 
 void ButtonExample::CreateExampleView(View* container) {
-  container->SetUseDefaultFillLayout(true);
-
-  auto view =
-      Builder<BoxLayoutView>()
-          .SetOrientation(BoxLayout::Orientation::kVertical)
-          .SetInsideBorderInsets(gfx::Insets(10))
-          .SetBetweenChildSpacing(10)
-          .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kCenter)
-          .AddChildren(Builder<LabelButton>()
-                           .CopyAddressTo(&label_button_)
-                           .SetText(kLabelButton)
-                           .SetRequestFocusOnPress(true)
-                           .SetMinSize(gfx::Size(150, 36))
-                           .SetHorizontalAlignment(gfx::ALIGN_CENTER)
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::LabelButtonPressed,
-                               base::Unretained(this), label_button_)),
-                       Builder<MdTextButton>()
-                           .CopyAddressTo(&md_button_)
-                           .SetText(u"Material Design")
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), md_button_)),
-                       Builder<MdTextButton>()
-                           .CopyAddressTo(&md_disabled_button_)
-                           .SetText(u"Material Design Disabled Button")
-                           .SetState(Button::STATE_DISABLED)
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), md_disabled_button_)),
-                       Builder<MdTextButton>()
-                           .CopyAddressTo(&md_default_button_)
-                           .SetText(u"Default")
-                           .SetIsDefault(true)
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), md_default_button_)),
-                       Builder<MdTextButton>()
-                           .CopyAddressTo(&md_tonal_button_)
-                           .SetStyle(ui::ButtonStyle::kTonal)
-                           .SetText(u"Tonal")
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), md_tonal_button_)),
-                       Builder<MdTextButton>()
-                           .CopyAddressTo(&md_text_button_)
-                           .SetStyle(ui::ButtonStyle::kText)
-                           .SetText(u"Material Text")
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), md_text_button_)),
-                       Builder<MdTextButton>()
-                           .CopyAddressTo(&md_icon_text_button_)
-                           .SetText(u"Material Text with Icon")
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), md_icon_text_button_)),
-                       Builder<FabButton>()
-                           .CopyAddressTo(&fab_button_)
-                           .SetText(u"Fab Prototype")
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::MdButtonPressed,
-                               base::Unretained(this), fab_button_)),
-                       Builder<ImageButton>()
-                           .CopyAddressTo(&image_button_)
-                           .SetAccessibleName(l10n_util::GetStringUTF16(
-                               IDS_BUTTON_IMAGE_BUTTON_AX_LABEL))
-                           .SetRequestFocusOnPress(true)
-                           .SetCallback(base::BindRepeating(
-                               &ButtonExample::ImageButtonPressed,
-                               base::Unretained(this))))
-          .Build();
-  md_icon_text_button_->SetImageModel(
-      views::Button::ButtonState::STATE_NORMAL,
-      ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled() ? kInfoIcon : views::kInfoOldIcon));
-
-  view->AddChildView(ImageButton::CreateIconButton(
-      base::BindRepeating(&ButtonExample::ImageButtonPressed,
-                          base::Unretained(this)),
-      features::IsRoundedIconsEnabled() ? kOpenInNewIcon
-                                        : views::kLaunchOldIcon,
-      u"Icon button"));
-  view->AddChildView(std::make_unique<views::MdTextButtonWithDownArrow>(
-      base::BindRepeating(&ButtonExample::ImageButtonPressed,
-                          base::Unretained(this)),
-      u"TextButton with down arrow"));
-
-  image_button_->SetImageModel(ImageButton::STATE_NORMAL,
-                               ui::ImageModel::FromResourceId(IDR_CLOSE));
-  image_button_->SetImageModel(ImageButton::STATE_HOVERED,
-                               ui::ImageModel::FromResourceId(IDR_CLOSE_H));
-  image_button_->SetImageModel(ImageButton::STATE_PRESSED,
-                               ui::ImageModel::FromResourceId(IDR_CLOSE_P));
-
-  container->AddChildView(std::move(view));
+  Builder<View>(container)
+      .AddChild(CreateExampleLayout().SetBetweenChildSpacing(10).AddChildren(
+          Builder<LabelButton>()
+              .CopyAddressTo(&label_button_)
+              .SetText(kLabelButton)
+              .SetRequestFocusOnPress(true)
+              .SetMinSize(gfx::Size(150, 36))
+              .SetHorizontalAlignment(gfx::ALIGN_CENTER)
+              .SetCallback(
+                  base::BindRepeating(&ButtonExample::LabelButtonPressed,
+                                      base::Unretained(this), label_button_)),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&md_button_)
+              .SetText(u"Material Design")
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               md_button_)),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&md_disabled_button_)
+              .SetText(u"Material Design Disabled Button")
+              .SetState(Button::STATE_DISABLED)
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               md_disabled_button_)),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&md_default_button_)
+              .SetText(u"Default")
+              .SetIsDefault(true)
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               md_default_button_)),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&md_tonal_button_)
+              .SetStyle(ui::ButtonStyle::kTonal)
+              .SetText(u"Tonal")
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               md_tonal_button_)),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&md_text_button_)
+              .SetStyle(ui::ButtonStyle::kText)
+              .SetText(u"Material Text")
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               md_text_button_)),
+          Builder<MdTextButton>()
+              .CopyAddressTo(&md_icon_text_button_)
+              .SetText(u"Material Text with Icon")
+              .SetImageModel(
+                  Button::STATE_NORMAL,
+                  ui::ImageModel::FromVectorIcon(
+                      features::IsRoundedIconsEnabled() ? kInfoIcon
+                                                        : views::kInfoOldIcon))
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               md_icon_text_button_)),
+          Builder<FabButton>()
+              .CopyAddressTo(&fab_button_)
+              .SetText(u"Fab Prototype")
+              .SetCallback(base::BindRepeating(&ButtonExample::MdButtonPressed,
+                                               base::Unretained(this),
+                                               fab_button_)),
+          Builder<ImageButton>()
+              .CopyAddressTo(&image_button_)
+              .SetAccessibleName(
+                  l10n_util::GetStringUTF16(IDS_BUTTON_IMAGE_BUTTON_AX_LABEL))
+              .SetRequestFocusOnPress(true)
+              .SetCallback(base::BindRepeating(
+                  &ButtonExample::ImageButtonPressed, base::Unretained(this)))
+              .SetImageModel(Button::STATE_NORMAL,
+                             ui::ImageModel::FromResourceId(IDR_CLOSE))
+              .SetImageModel(Button::STATE_HOVERED,
+                             ui::ImageModel::FromResourceId(IDR_CLOSE_H))
+              .SetImageModel(Button::STATE_PRESSED,
+                             ui::ImageModel::FromResourceId(IDR_CLOSE_P)),
+          Builder<ImageButton>(ImageButton::CreateIconButton(
+              base::BindRepeating(&ButtonExample::ImageButtonPressed,
+                                  base::Unretained(this)),
+              features::IsRoundedIconsEnabled() ? kOpenInNewIcon
+                                                : views::kLaunchOldIcon,
+              u"Icon button")),
+          Builder<MdTextButton>(std::make_unique<MdTextButtonWithDownArrow>(
+              base::BindRepeating(&ButtonExample::ImageButtonPressed,
+                                  base::Unretained(this)),
+              u"TextButton with down arrow"))))
+      .BuildChildren();
 }
 
 void ButtonExample::LabelButtonPressed(LabelButton* label_button,

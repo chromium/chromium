@@ -21,6 +21,7 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/widget/widget.h"
@@ -145,20 +146,15 @@ DialogModelExample::DialogModelExample() = default;
 DialogModelExample::~DialogModelExample() = default;
 
 void DialogModelExample::CreateExampleView(View* container) {
-  container->SetUseDefaultFillLayout(true);
-
   // Add a "Show Dialog" button that invokes `ShowDialog()` when clicked.
-  auto view = Builder<BoxLayoutView>()
-                  .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kStart)
-                  .AddChildren(Builder<MdTextButton>()
-                                   .CopyAddressTo(&show_dialog_button_)
-                                   .SetText(u"Show Dialog")
-                                   .SetCallback(base::BindRepeating(
-                                       &DialogModelExample::ShowDialog,
-                                       base::Unretained(this))))
-                  .Build();
-
-  container->AddChildView(std::move(view));
+  Builder<View>(container)
+      .AddChild(CreateExampleLayout().AddChild(
+          Builder<MdTextButton>()
+              .CopyAddressTo(&show_dialog_button_)
+              .SetText(u"Show Dialog")
+              .SetCallback(base::BindRepeating(&DialogModelExample::ShowDialog,
+                                               base::Unretained(this)))))
+      .BuildChildren();
 }
 
 void DialogModelExample::ShowDialog() {
