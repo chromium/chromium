@@ -173,4 +173,83 @@ TEST_F(ScriptMessageValueTest, MoveOperations) {
   EXPECT_TRUE(moved_assigned.GetValue().GetBool());
 }
 
+// Tests that `Clone()` copies a NONE value without consuming the original.
+TEST_F(ScriptMessageValueTest, CloneNone) {
+  const ScriptMessageValue original;
+  const ScriptMessageValue cloned = original.Clone();
+  EXPECT_EQ(base::Value::Type::NONE, original.type());
+  EXPECT_EQ(base::Value::Type::NONE, cloned.type());
+  EXPECT_EQ(base::Value(), cloned.GetValue());
+}
+
+// Tests that `Clone()` copies a boolean value without consuming the original.
+TEST_F(ScriptMessageValueTest, CloneBool) {
+  const ScriptMessageValue original(true);
+  const ScriptMessageValue cloned = original.Clone();
+  ASSERT_EQ(base::Value::Type::BOOLEAN, original.type());
+  ASSERT_EQ(base::Value::Type::BOOLEAN, cloned.type());
+  EXPECT_TRUE(original.GetValue().GetBool());
+  EXPECT_TRUE(cloned.GetValue().GetBool());
+}
+
+// Tests that `Clone()` copies an integer value without consuming the original.
+TEST_F(ScriptMessageValueTest, CloneInt) {
+  const ScriptMessageValue original(42);
+  const ScriptMessageValue cloned = original.Clone();
+  ASSERT_EQ(base::Value::Type::INTEGER, original.type());
+  ASSERT_EQ(base::Value::Type::INTEGER, cloned.type());
+  EXPECT_EQ(42, original.GetValue().GetInt());
+  EXPECT_EQ(42, cloned.GetValue().GetInt());
+}
+
+// Tests that `Clone()` copies a double value without consuming the original.
+TEST_F(ScriptMessageValueTest, CloneDouble) {
+  const ScriptMessageValue original(3.14);
+  const ScriptMessageValue cloned = original.Clone();
+  ASSERT_EQ(base::Value::Type::DOUBLE, original.type());
+  ASSERT_EQ(base::Value::Type::DOUBLE, cloned.type());
+  EXPECT_EQ(3.14, original.GetValue().GetDouble());
+  EXPECT_EQ(3.14, cloned.GetValue().GetDouble());
+}
+
+// Tests that `Clone()` copies a string value without consuming the original.
+TEST_F(ScriptMessageValueTest, CloneString) {
+  const ScriptMessageValue original(std::string("hello"));
+  const ScriptMessageValue cloned = original.Clone();
+  ASSERT_EQ(base::Value::Type::STRING, original.type());
+  ASSERT_EQ(base::Value::Type::STRING, cloned.type());
+  EXPECT_EQ("hello", original.GetIfStr());
+  EXPECT_EQ("hello", cloned.GetIfStr());
+}
+
+// Tests that `Clone()` copies a dictionary value and isolates the copy from
+// mutations to an underlying mutable dictionary.
+TEST_F(ScriptMessageValueTest, CloneDict) {
+  NSMutableDictionary* mutable_dict =
+      [NSMutableDictionary dictionaryWithDictionary:@{@"key" : @"value"}];
+  const ScriptMessageValue original(mutable_dict);
+  const ScriptMessageValue cloned = original.Clone();
+  mutable_dict[@"key"] = @"mutated";
+
+  ASSERT_EQ(base::Value::Type::DICT, cloned.type());
+  EXPECT_EQ("value", cloned.GetDict().FindString("key"));
+}
+
+// Tests that `Clone()` copies a list value and isolates the copy from mutations
+// to an underlying mutable array.
+TEST_F(ScriptMessageValueTest, CloneList) {
+  NSMutableArray* mutable_array =
+      [NSMutableArray arrayWithArray:@[ @"first", @"second" ]];
+  const ScriptMessageValue original(mutable_array);
+  const ScriptMessageValue cloned = original.Clone();
+  mutable_array[0] = @"mutated";
+  [mutable_array addObject:@"third"];
+
+  ASSERT_EQ(base::Value::Type::LIST, cloned.type());
+  EXPECT_EQ(2u, cloned.GetList().size());
+  std::optional<ScriptMessageValue> front = cloned.GetList().front();
+  ASSERT_TRUE(front.has_value());
+  EXPECT_EQ("first", front->GetIfStr());
+}
+
 }  // namespace web

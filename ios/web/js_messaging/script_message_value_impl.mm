@@ -44,6 +44,24 @@ ScriptMessageValue::ScriptMessageValue(ScriptMessageListValue value)
 
 ScriptMessageValue::~ScriptMessageValue() = default;
 
+ScriptMessageValue ScriptMessageValue::Clone() const {
+  if (std::holds_alternative<std::monostate>(data_)) {
+    return ScriptMessageValue();
+  }
+  if (const auto* value = std::get_if<base::Value>(&data_)) {
+    ScriptMessageValue clone;
+    clone.data_ = value->Clone();
+    return clone;
+  }
+  if (const auto* dict = std::get_if<ScriptMessageDictValue>(&data_)) {
+    return ScriptMessageValue(dict->Clone());
+  }
+  if (const auto* list = std::get_if<ScriptMessageListValue>(&data_)) {
+    return ScriptMessageValue(list->Clone());
+  }
+  NOTREACHED();
+}
+
 base::Value::Type ScriptMessageValue::type() const {
   if (std::holds_alternative<std::monostate>(data_)) {
     return base::Value::Type::NONE;

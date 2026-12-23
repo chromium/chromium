@@ -44,6 +44,10 @@ class ScriptMessageValue {
   explicit ScriptMessageValue(NSArray* value);
 
   ~ScriptMessageValue();
+
+  // Creates a copy of this value.
+  ScriptMessageValue Clone() const;
+
   // Type checker functions.
   base::Value::Type type() const;
 
