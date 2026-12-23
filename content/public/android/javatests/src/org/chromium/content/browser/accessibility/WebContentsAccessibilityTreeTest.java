@@ -1267,14 +1267,42 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_ariaSubscript() {
         performAriaTest("aria-subscript.html");
     }
 
     @Test
     @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_ariaSubscript_newClass() {
+        performAriaTest("aria-subscript.html", "aria-subscript-new-class-feature");
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_ariaSuperscript() {
         performAriaTest("aria-superscript.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_ariaSuperscript_newClass() {
+        performAriaTest("aria-superscript.html", "aria-superscript-new-class-feature");
     }
 
     @Test
@@ -3926,8 +3954,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_sub() {
         performHtmlTest("sub.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_sub_newClass() {
+        performHtmlTest("sub.html", "sub-new-class-feature");
     }
 
     @Test
@@ -3946,8 +3988,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_sup() {
         performHtmlTest("sup.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_sup_newClass() {
+        performHtmlTest("sup.html", "sup-new-class-feature");
     }
 
     @Test

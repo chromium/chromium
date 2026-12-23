@@ -543,10 +543,18 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
                  ? kAXStrongClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kSubscript:
+      return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
+                 ? kAXSubscriptSpanClassname
+                 : kAXViewClassname;
     case ax::mojom::Role::kSuggestion:
       return features::
                      IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()
                  ? kAXSuggestionClassname
+                 : kAXViewClassname;
+    case ax::mojom::Role::kSuperscript:
+      return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
+                 ? kAXSuperscriptSpanClassname
                  : kAXViewClassname;
     case ax::mojom::Role::kTerm:
       return features::

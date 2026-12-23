@@ -2560,6 +2560,8 @@ data/accessibility/aria/aria-subscript-expected-blink.txt
 data/accessibility/aria/aria-subscript-expected-mac.txt
 data/accessibility/aria/aria-subscript-expected-uia-win.txt
 data/accessibility/aria/aria-subscript-expected-win.txt
+data/accessibility/aria/aria-subscript-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-subscript-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-subscript.html
 data/accessibility/aria/aria-superscript-expected-android-assist-data.txt
 data/accessibility/aria/aria-superscript-expected-android-external.txt
@@ -2569,6 +2571,8 @@ data/accessibility/aria/aria-superscript-expected-blink.txt
 data/accessibility/aria/aria-superscript-expected-mac.txt
 data/accessibility/aria/aria-superscript-expected-uia-win.txt
 data/accessibility/aria/aria-superscript-expected-win.txt
+data/accessibility/aria/aria-superscript-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-superscript-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-superscript.html
 data/accessibility/aria/aria-switch-expected-android-assist-data.txt
 data/accessibility/aria/aria-switch-expected-android-external.txt
@@ -6778,6 +6782,8 @@ data/accessibility/html/sub-expected-fuchsia.txt
 data/accessibility/html/sub-expected-mac.txt
 data/accessibility/html/sub-expected-uia-win.txt
 data/accessibility/html/sub-expected-win.txt
+data/accessibility/html/sub-new-class-feature-expected-android-external.txt
+data/accessibility/html/sub-new-class-feature-expected-android.txt
 data/accessibility/html/sub.html
 data/accessibility/html/summary-as-heading-expected-android.txt
 data/accessibility/html/summary-as-heading-expected-auralinux.txt
@@ -6807,6 +6813,8 @@ data/accessibility/html/sup-expected-fuchsia.txt
 data/accessibility/html/sup-expected-mac.txt
 data/accessibility/html/sup-expected-uia-win.txt
 data/accessibility/html/sup-expected-win.txt
+data/accessibility/html/sup-new-class-feature-expected-android-external.txt
+data/accessibility/html/sup-new-class-feature-expected-android.txt
 data/accessibility/html/sup.html
 data/accessibility/html/svg-and-math-elements-expected-auralinux.txt
 data/accessibility/html/svg-and-math-elements-expected-blink.txt

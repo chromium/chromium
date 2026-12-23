@@ -54,7 +54,10 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSearchViewClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSectionFooterClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSectionHeaderClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSeekBarClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSubscriptSpanClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSuggestionClassname[];
+COMPONENT_EXPORT(AX_PLATFORM)
+extern const char kAXSuperscriptSpanClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSwitchClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSpinnerClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXStrongClassname[];
