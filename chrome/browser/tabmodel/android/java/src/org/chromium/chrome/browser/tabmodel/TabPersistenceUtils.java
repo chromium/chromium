@@ -8,11 +8,15 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabStateAttributes.DirtinessState;
+import org.chromium.chrome.browser.tab.WebContentsState.WebContentsStateMetadata;
 import org.chromium.components.embedder_support.util.UrlUtilities;
+import org.chromium.url.GURL;
 
 /** Utility class for tab persistence. */
 @NullMarked
 public class TabPersistenceUtils {
+    private TabPersistenceUtils() {}
+
     /**
      * Returns true if the tab should be skipped when persisting tabs.
      *
@@ -20,14 +24,13 @@ public class TabPersistenceUtils {
      * @param isRecreating Whether the current activity is recreating.
      */
     public static boolean shouldSkipTab(Tab tab, boolean isRecreating) {
-        // Don't skip the tab if it is pinned or the activity is recreating.
-        if (isRecreating || tab.getIsPinned()) return false;
-
-        boolean isNtp = tab.isNativePage() && UrlUtilities.isNtpUrl(tab.getUrl());
-        if (!isNtp) return false;
-
-        // Only skip NTP tabs that are not in a tab group.
-        return tab.getTabGroupId() == null;
+        if (isRecreating || tab.getIsPinned() || tab.getTabGroupId() != null) {
+            return false;
+        }
+        return tab.isNativePage()
+                && UrlUtilities.isNtpUrl(tab.getUrl())
+                && !tab.canGoBack()
+                && !tab.canGoForward();
     }
 
     /**
@@ -36,14 +39,27 @@ public class TabPersistenceUtils {
      * @param tabState The tab state to check.
      */
     public static boolean shouldSkipTab(TabState tabState) {
-        if (tabState.isPinned || tabState.tabGroupId != null) {
+        // Restrict skipping to chrome-native:// NTPs to conservatively preserve WebUI/overridden
+        // chrome:// NTPs (which do not use isNativePage()), and check cheap fields before JNI
+        // getMetadata().
+        GURL url = tabState.url;
+        if (tabState.isPinned || tabState.tabGroupId != null || url == null) {
             return false;
         }
+        if (!isNativeNtpUrl(url)) {
+            return false;
+        }
+        if (tabState.contentsState == null) {
+            return true;
+        }
 
-        // We only want to skip NTPs.
-        if (tabState.url == null) return false;
-
-        return UrlUtilities.isNtpUrl(tabState.url);
+        WebContentsStateMetadata metadata = tabState.contentsState.getMetadata();
+        // Preserve tabs with history, unreadable state buffers, or a non-NTP committed URL
+        // (e.g., a pending NTP navigation on a committed web tab).
+        return metadata != null
+                && metadata.entryCount == 1
+                && (url.getSpec().equals(metadata.virtualUrl)
+                        || isNativeNtpUrl(new GURL(metadata.virtualUrl)));
     }
 
     /**
@@ -60,5 +76,7 @@ public class TabPersistenceUtils {
                 && !tab.canGoBack();
     }
 
-    private TabPersistenceUtils() {}
+    private static boolean isNativeNtpUrl(GURL url) {
+        return UrlUtilities.isChromeNativeUrl(url) && UrlUtilities.isNtpUrl(url);
+    }
 }

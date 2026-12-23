@@ -211,7 +211,7 @@ class TabRestorer {
                 loadedTabState.tabId,
                 tabCount,
                 /* isActiveTab= */ true,
-                mIsFromRecreating);
+                /* allowSkip= */ false);
         mCachedRestoredActiveTabId = loadedTabState.tabId;
     }
 
@@ -261,8 +261,9 @@ class TabRestorer {
      * <p>This should only be called after {@link #onDataLoaded(StorageLoadedData)} has been called.
      *
      * @param restoreActiveTabImmediately Whether the active tab should be restored immediately. If
-     *     false another tab may have already been created and activated so this should just restore
-     *     the active tab as if it were any other tab.
+     *     false another tab may have already been created and activated so this restores the
+     *     persisted active tab in batch order without changing UI selection, while still exempting
+     *     it from NTP skip filtering.
      */
     public void start(boolean restoreActiveTabImmediately) {
         mRestoreActiveTabImmediately = restoreActiveTabImmediately;
@@ -418,7 +419,11 @@ class TabRestorer {
         for (int i = mIndex; i < loadedTabStates.length; i++) {
             LoadedTabState loadedTabState = loadedTabStates[i];
             if (!mTabIdsToIgnore.get(loadedTabState.tabId) && predicate.test(loadedTabState)) {
-                restoreTab(loadedTabState, i, /* isActive= */ false);
+                restoreTab(
+                        loadedTabState,
+                        /* loadedIndex= */ i,
+                        /* isActive= */ false,
+                        /* allowSkip= */ false);
                 return true;
             }
         }
@@ -444,7 +449,11 @@ class TabRestorer {
                         ? activeTabIndex
                         : 0;
         LoadedTabState activeTabState = loadedTabStates[restoredActiveTabIndex];
-        restoreTab(activeTabState, restoredActiveTabIndex, /* isActive= */ true);
+        restoreTab(
+                activeTabState,
+                restoredActiveTabIndex,
+                /* isActive= */ true,
+                /* allowSkip= */ false);
 
         if (loadedTabStates.length == 1) {
             postTaskToFinish();
@@ -457,10 +466,12 @@ class TabRestorer {
      * Restores a single tab.
      *
      * @param loadedTabState The tab state to restore.
-     * @param index The index of the tab to restore.
-     * @param isActive Whether the tab is the active tab.
+     * @param loadedIndex The index of the tab in {@link #mData}.
+     * @param isActive Whether the tab should be selected as the active tab.
+     * @param allowSkip Whether skippable clean NTPs may be filtered out during restore.
      */
-    private void restoreTab(LoadedTabState loadedTabState, int index, boolean isActive) {
+    private void restoreTab(
+            LoadedTabState loadedTabState, int loadedIndex, boolean isActive, boolean allowSkip) {
         assert mState == State.RESTORING;
 
         @TabId int tabId = loadedTabState.tabId;
@@ -470,15 +481,26 @@ class TabRestorer {
         mTabIdsToIgnore.put(tabId, true);
         assert mCachedRestoredActiveTabId == null || tabId != mCachedRestoredActiveTabId;
 
+        assert loadedIndex >= mRestoreFilteredTabCount;
+        boolean isPersistedActiveTab = isActive || loadedIndex == mData.getActiveTabIndex();
+        // Place the active tab at index 0 ahead of batch restoration (matching
+        // TabPersistentStoreImpl) so pre- and post-active batch tabs stay in relative order
+        // around it after preceding NTP filtering, even when startup tabs already exist.
+        int targetIndex = isActive ? 0 : loadedIndex - mRestoreFilteredTabCount;
         Tab tab =
-                maybeRestoreTab(loadedTabState.tabState, tabId, index, isActive, mIsFromRecreating);
+                maybeRestoreTab(
+                        loadedTabState.tabState,
+                        tabId,
+                        targetIndex,
+                        isActive,
+                        allowSkip && !isPersistedActiveTab);
         if (tab == null) {
             return;
         }
 
         boolean isIncognito = mIncognito;
         mDelegate.onDetailsRead(
-                index,
+                targetIndex,
                 tabId,
                 tab.getUrl().getSpec(),
                 /* isStandardActiveIndex= */ !isIncognito && isActive,
@@ -501,11 +523,12 @@ class TabRestorer {
         LoadedTabState[] loadedTabStates = mData.getLoadedTabStates();
         int finalIndex = loadedTabStates.length;
 
+        boolean allowSkip = canSkipNtpTabs();
         try (ScopedStorageBatch batch = mBatchFactory.get()) {
             while (batchSize > 0 && mIndex < finalIndex) {
                 LoadedTabState loadedTabState = loadedTabStates[mIndex];
                 if (!mTabIdsToIgnore.get(loadedTabState.tabId)) {
-                    restoreTab(loadedTabState, mIndex, /* isActive= */ false);
+                    restoreTab(loadedTabState, mIndex, /* isActive= */ false, allowSkip);
                 }
 
                 mIndex++;
@@ -525,7 +548,7 @@ class TabRestorer {
      * could not be restored.
      */
     private @Nullable Tab maybeRestoreTab(
-            TabState tabState, int tabId, int index, boolean isActiveTab, boolean isRecreating) {
+            TabState tabState, int tabId, int index, boolean isActiveTab, boolean allowSkip) {
         boolean isReparenting = mTabCreator.isReparenting(tabId);
         if (isReparenting) {
             Tab tab =
@@ -544,12 +567,9 @@ class TabRestorer {
             return tab;
         }
 
-        if (!isActiveTab) {
-            // If activity is recreating, we restore non-active NTPs.
-            if (!isRecreating && shouldSkipTab(tabState)) {
-                mRestoreFilteredTabCount++;
-                return null;
-            }
+        if (allowSkip && shouldSkipTab(tabState)) {
+            mRestoreFilteredTabCount++;
+            return null;
         }
 
         tabState.contentsState = normalizeContentsState(tabState.contentsState);
@@ -650,6 +670,12 @@ class TabRestorer {
 
     private boolean wasActiveTabRestoredFromCache() {
         return mCachedRestoredActiveTabId != null;
+    }
+
+    private boolean canSkipNtpTabs() {
+        // Recreating restores non-active NTPs; archived models contain frozen tabs that legacy
+        // persistence never skips.
+        return !mIsFromRecreating && mOrchestratorType != TabOrchestratorType.ARCHIVED;
     }
 
     private static @Nullable WebContentsState normalizeContentsState(

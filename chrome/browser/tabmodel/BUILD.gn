@@ -168,6 +168,7 @@ robolectric_library("junit") {
     "android/java/src/org/chromium/chrome/browser/tabmodel/TabModelSelectorTabObserverUnitTest.java",
     "android/java/src/org/chromium/chrome/browser/tabmodel/TabModelSelectorTabRegistrationObserverUnitTest.java",
     "android/java/src/org/chromium/chrome/browser/tabmodel/TabModelUtilsUnitTest.java",
+    "android/java/src/org/chromium/chrome/browser/tabmodel/TabPersistenceUtilsUnitTest.java",
     "android/java/src/org/chromium/chrome/browser/tabmodel/TabPinnerActionListenerUnitTest.java",
     "android/java/src/org/chromium/chrome/browser/tabmodel/TabReparentingParamsUnitTest.java",
     "android/java/src/org/chromium/chrome/browser/tabmodel/undo/UndoBarCallbackHostUnitTest.java",

@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -36,6 +37,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.BackgroundPoolTab;
 import org.chromium.chrome.browser.actor.BackgroundTabPool;
@@ -47,10 +49,12 @@ import org.chromium.chrome.browser.tab.ScopedStorageBatch;
 import org.chromium.chrome.browser.tab.StorageLoadedData;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.WebContentsState;
+import org.chromium.chrome.browser.tab.WebContentsState.WebContentsStateMetadata;
 import org.chromium.chrome.browser.tab.WebContentsStateJni;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -635,6 +639,7 @@ public class TabRestorerUnitTest {
         tabState.url = new GURL(UrlConstants.NTP_URL);
         LoadedTabState[] states = new LoadedTabState[] {new LoadedTabState(1, tabState)};
         when(mStorageLoadedData.getLoadedTabStates()).thenReturn(states);
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
 
         mRestorer.onDataLoaded(mStorageLoadedData);
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
@@ -1211,6 +1216,237 @@ public class TabRestorerUnitTest {
         verify(mBackgroundTabPool).cleanupPostRestore();
     }
 
+    @Test
+    public void testStartFalse_ActiveCleanNtpPreserved_NonActiveCleanNtpSkipped() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
+        LoadedTabState nonActiveNtp = createLoadedTabStateWithoutContents(1, UrlConstants.NTP_URL);
+        LoadedTabState activeNtp = createLoadedTabStateWithoutContents(2, UrlConstants.NTP_URL);
+        LoadedTabState webState = createLoadedTabStateWithoutContents(3, UrlConstants.GOOGLE_URL);
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(new LoadedTabState[] {nonActiveNtp, activeNtp, webState});
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(1);
+        stubCreateFrozenTab(activeNtp.tabState, 2, 0, UrlConstants.NTP_URL);
+        stubCreateFrozenTab(webState.tabState, 3, 1, UrlConstants.GOOGLE_URL);
+
+        HistogramWatcher histogram =
+                HistogramWatcher.newSingleRecordWatcher("Tabs.TabStateStore.FilteredTabCount", 1);
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ false);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator, never())
+                .createFrozenTab(eq(nonActiveNtp.tabState), anyInt(), anyInt(), anyInt());
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(activeNtp.tabState), eq(2), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(webState.tabState), eq(3), eq(1), eq(TabLaunchType.FROM_RESTORE));
+        // start(false) must preserve the active NTP without stealing UI selection.
+        verify(mTabModel, never()).setIndex(anyInt(), anyInt());
+        verify(mDelegate, never()).onActiveTabRestored(anyBoolean());
+        verify(mDelegate).onFinished(eq(false));
+        histogram.assertExpected();
+    }
+
+    @Test
+    public void testStartTrue_NonActiveCleanNtpBeforeActiveTab_AdjustsBatchIndex() {
+        LoadedTabState nonActiveNtp = createLoadedTabStateWithoutContents(1, UrlConstants.NTP_URL);
+        LoadedTabState activeState = createLoadedTabState(2, UrlConstants.GOOGLE_URL);
+        LoadedTabState postWebState = createLoadedTabState(3, UrlConstants.CHROME_DINO_URL);
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(new LoadedTabState[] {nonActiveNtp, activeState, postWebState});
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(1);
+        stubCreateFrozenTab(activeState.tabState, 2, 0, UrlConstants.GOOGLE_URL);
+        stubCreateFrozenTab(postWebState.tabState, 3, 1, UrlConstants.CHROME_DINO_URL);
+
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ true);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator, never())
+                .createFrozenTab(eq(nonActiveNtp.tabState), anyInt(), anyInt(), anyInt());
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(activeState.tabState), eq(2), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(postWebState.tabState), eq(3), eq(1), eq(TabLaunchType.FROM_RESTORE));
+        verify(mDelegate)
+                .onDetailsRead(
+                        eq(0),
+                        eq(2),
+                        eq(UrlConstants.GOOGLE_URL),
+                        /* isStandardActiveIndex= */ eq(true),
+                        /* isIncognitoActiveIndex= */ eq(false),
+                        /* isIncognito= */ eq(false),
+                        /* fromMerge= */ eq(false));
+        verify(mDelegate)
+                .onDetailsRead(
+                        eq(1),
+                        eq(3),
+                        eq(UrlConstants.CHROME_DINO_URL),
+                        /* isStandardActiveIndex= */ eq(false),
+                        /* isIncognitoActiveIndex= */ eq(false),
+                        /* isIncognito= */ eq(false),
+                        /* fromMerge= */ eq(false));
+        verify(mDelegate).onActiveTabRestored(eq(false));
+        verify(mDelegate).onFinished(eq(false));
+    }
+
+    @Test
+    public void testStartTrue_PreAndPostActiveTabsWithFilteredNtp_PreservesOrder() {
+        LoadedTabState preWebState = createLoadedTabState(1, UrlConstants.CHROME_DINO_URL);
+        LoadedTabState nonActiveNtp = createLoadedTabStateWithoutContents(2, UrlConstants.NTP_URL);
+        LoadedTabState activeState = createLoadedTabState(3, UrlConstants.GOOGLE_URL);
+        LoadedTabState postWebState = createLoadedTabState(4, "https://www.example.com/");
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(
+                        new LoadedTabState[] {
+                            preWebState, nonActiveNtp, activeState, postWebState,
+                        });
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(2);
+        stubCreateFrozenTab(activeState.tabState, 3, 0, UrlConstants.GOOGLE_URL);
+        stubCreateFrozenTab(preWebState.tabState, 1, 0, UrlConstants.CHROME_DINO_URL);
+        stubCreateFrozenTab(postWebState.tabState, 4, 2, "https://www.example.com/");
+
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ true);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(activeState.tabState), eq(3), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(preWebState.tabState), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator, never())
+                .createFrozenTab(eq(nonActiveNtp.tabState), anyInt(), anyInt(), anyInt());
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(postWebState.tabState), eq(4), eq(2), eq(TabLaunchType.FROM_RESTORE));
+        verify(mDelegate).onActiveTabRestored(eq(false));
+        verify(mDelegate).onFinished(eq(false));
+    }
+
+    @Test
+    public void testStartFalse_ArchivedOrchestrator_PreservesCleanNtps() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
+        mRestorer = createRestorerForOrchestrator(TabOrchestratorType.ARCHIVED);
+
+        LoadedTabState ntpState = createLoadedTabStateWithoutContents(1, UrlConstants.NTP_URL);
+        when(mStorageLoadedData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {ntpState});
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(-1);
+        stubCreateFrozenTab(ntpState.tabState, 1, 0, UrlConstants.NTP_URL);
+
+        HistogramWatcher histogram =
+                HistogramWatcher.newSingleRecordWatcher("Tabs.TabStateStore.FilteredTabCount", 0);
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ false);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(ntpState.tabState), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        histogram.assertExpected();
+    }
+
+    @Test
+    public void testStartFalse_HeadlessOrchestrator_SkipsCleanNtps() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
+        mRestorer = createRestorerForOrchestrator(TabOrchestratorType.HEADLESS);
+
+        LoadedTabState nonActiveNtp = createLoadedTabStateWithoutContents(1, UrlConstants.NTP_URL);
+        LoadedTabState activeNtp = createLoadedTabStateWithoutContents(2, UrlConstants.NTP_URL);
+        LoadedTabState webState = createLoadedTabStateWithoutContents(3, UrlConstants.GOOGLE_URL);
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(new LoadedTabState[] {nonActiveNtp, activeNtp, webState});
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(1);
+        stubCreateFrozenTab(activeNtp.tabState, 2, 0, UrlConstants.NTP_URL);
+        stubCreateFrozenTab(webState.tabState, 3, 1, UrlConstants.GOOGLE_URL);
+
+        HistogramWatcher histogram =
+                HistogramWatcher.newSingleRecordWatcher("Tabs.TabStateStore.FilteredTabCount", 1);
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ false);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator, never())
+                .createFrozenTab(eq(nonActiveNtp.tabState), anyInt(), anyInt(), anyInt());
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(activeNtp.tabState), eq(2), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(webState.tabState), eq(3), eq(1), eq(TabLaunchType.FROM_RESTORE));
+        histogram.assertExpected();
+    }
+
+    @Test
+    public void testStartFalse_NavigableAndWebUiAndCleanNtpFiltering() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
+        LoadedTabState navigableNtp =
+                createLoadedTabStateWithEntryCount(1, UrlConstants.NTP_URL, /* entryCount= */ 2);
+        LoadedTabState webUiNtp =
+                createLoadedTabStateWithoutContents(2, UrlConstants.NTP_NON_NATIVE_URL);
+        LoadedTabState singleEntryCleanNtp =
+                createLoadedTabStateWithEntryCount(3, UrlConstants.NTP_URL, /* entryCount= */ 1);
+        LoadedTabState activeWebTab = createLoadedTabState(4, UrlConstants.GOOGLE_URL);
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(
+                        new LoadedTabState[] {
+                            navigableNtp, webUiNtp, singleEntryCleanNtp, activeWebTab,
+                        });
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(3);
+        stubCreateFrozenTab(navigableNtp.tabState, 1, 0, UrlConstants.NTP_URL);
+        stubCreateFrozenTab(webUiNtp.tabState, 2, 1, UrlConstants.NTP_NON_NATIVE_URL);
+        stubCreateFrozenTab(activeWebTab.tabState, 4, 2, UrlConstants.GOOGLE_URL);
+
+        HistogramWatcher histogram =
+                HistogramWatcher.newSingleRecordWatcher("Tabs.TabStateStore.FilteredTabCount", 1);
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ false);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(navigableNtp.tabState), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(webUiNtp.tabState), eq(2), eq(1), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator, never())
+                .createFrozenTab(eq(singleEntryCleanNtp.tabState), anyInt(), anyInt(), anyInt());
+        verify(mTabCreator)
+                .createFrozenTab(
+                        eq(activeWebTab.tabState), eq(4), eq(2), eq(TabLaunchType.FROM_RESTORE));
+        histogram.assertExpected();
+    }
+
+    @Test
+    public void testRestoreTabStateForId_CleanNonActiveNtpNotSkippedWhenRequested() {
+        stubSynthesizeWebContentsState(ByteBuffer.allocateDirect(16));
+        LoadedTabState cleanNtp = createLoadedTabStateWithoutContents(1, UrlConstants.NTP_URL);
+        LoadedTabState webState = createLoadedTabState(2, UrlConstants.GOOGLE_URL);
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(new LoadedTabState[] {cleanNtp, webState});
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(1);
+        stubCreateFrozenTab(cleanNtp.tabState, 1, 0, UrlConstants.NTP_URL);
+        stubCreateFrozenTab(webState.tabState, 2, 1, UrlConstants.GOOGLE_URL);
+
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ false);
+        assertTrue(mRestorer.restoreTabStateForId(1));
+        assertFalse(mRestorer.restoreTabStateForId(1));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabCreator, times(1))
+                .createFrozenTab(
+                        eq(cleanNtp.tabState), eq(1), eq(0), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabCreator, times(1))
+                .createFrozenTab(
+                        eq(webState.tabState), eq(2), eq(1), eq(TabLaunchType.FROM_RESTORE));
+    }
+
     private TabRestorer createRestorer(boolean incognito, boolean isAuthoritative) {
         return new TabRestorer(
                 TabOrchestratorType.TABBED,
@@ -1241,5 +1477,45 @@ public class TabRestorerUnitTest {
         mRestorer.start(/* restoreActiveTabImmediately= */ false);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         return tabState;
+    }
+
+    private TabRestorer createRestorerForOrchestrator(@TabOrchestratorType int orchestratorType) {
+        return new TabRestorer(
+                orchestratorType,
+                /* incognito= */ false,
+                mDelegate,
+                mTabCreator,
+                () -> mBatch,
+                mTabModelSelector,
+                /* isFromRecreating= */ false,
+                /* isAuthoritative= */ true);
+    }
+
+    private static LoadedTabState createLoadedTabStateWithoutContents(@TabId int id, String url) {
+        TabState tabState = new TabState();
+        tabState.url = new GURL(url);
+        return new LoadedTabState(id, tabState);
+    }
+
+    private LoadedTabState createLoadedTabStateWithEntryCount(
+            @TabId int id, String url, int entryCount) {
+        TabState tabState = new TabState();
+        tabState.url = new GURL(url);
+        ByteBuffer buffer = ByteBuffer.allocateDirect(1);
+        when(mWebContentsStateJni.getMetadata(same(buffer), anyInt()))
+                .thenReturn(
+                        new WebContentsStateMetadata(
+                                "New Tab", url, /* isOffTheRecord= */ false, entryCount));
+        tabState.contentsState =
+                new WebContentsState(buffer, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+        return new LoadedTabState(id, tabState);
+    }
+
+    private void stubCreateFrozenTab(TabState tabState, @TabId int tabId, int index, String url) {
+        Tab tab = mock(Tab.class);
+        when(tab.getUrl()).thenReturn(new GURL(url));
+        when(mTabCreator.createFrozenTab(
+                        eq(tabState), eq(tabId), eq(index), eq(TabLaunchType.FROM_RESTORE)))
+                .thenReturn(tab);
     }
 }
