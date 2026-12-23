@@ -1,5 +1,8 @@
 ---
 name: context-hub/prefer-test-future-over-run-loop
+description: >-
+  Use when a change adds or modifies Context Hub C++ unit or browser tests
+  that wait on asynchronous callbacks (e.g. using base::RunLoop).
 rubric: testing
 severity: should_fix
 ---

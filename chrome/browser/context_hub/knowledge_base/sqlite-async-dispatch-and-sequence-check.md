@@ -1,5 +1,8 @@
 ---
 name: context-hub/sqlite-async-dispatch-and-sequence-check
+description: >-
+  Use when a change adds or modifies ContextHubDatabase methods or callers
+  dispatching database operations via db_task_runner_ / ContextHubBackendImpl.
 rubric: safety
 severity: blocking
 ---

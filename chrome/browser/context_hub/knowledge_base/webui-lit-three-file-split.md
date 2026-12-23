@@ -1,5 +1,8 @@
 ---
 name: context-hub/webui-lit-three-file-split
+description: >-
+  Use when a change adds or modifies Context Hub WebUI CrLitElement components
+  or defines Lit html templates / css styles in .ts files.
 rubric: design
 severity: should_fix
 ---

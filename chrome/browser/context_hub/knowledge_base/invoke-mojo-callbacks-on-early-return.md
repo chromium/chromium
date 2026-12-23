@@ -1,5 +1,9 @@
 ---
 name: context-hub/invoke-mojo-callbacks-on-early-return
+description: >-
+  Use when a change adds or modifies Context Hub Mojo receiver methods (e.g.
+  ContextHubPageHandler) that accept a response callback, especially methods
+  with early-return or error paths.
 rubric: safety
 severity: blocking
 ---

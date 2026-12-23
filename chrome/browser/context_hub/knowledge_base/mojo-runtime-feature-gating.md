@@ -1,5 +1,8 @@
 ---
 name: context-hub/mojo-runtime-feature-gating
+description: >-
+  Use when a change adds interfaces or methods to context_hub.mojom for a
+  Context Hub sub-feature.
 rubric: correctness
 severity: blocking
 ---

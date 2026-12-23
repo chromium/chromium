@@ -1,5 +1,8 @@
 ---
 name: context-hub/sqlite-parameterized-statements
+description: >-
+  Use when a change adds or modifies SQL in Context Hub SQLite table classes
+  (e.g. MemoryBankTable), especially queries built from dynamic values.
 rubric: security
 severity: blocking
 ---
