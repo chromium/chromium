@@ -511,6 +511,46 @@ class CastRemotingModeTest(unittest.TestCase):
             sleep_mock.call_args_list,
         )
 
+    def test_run_performance_test_records_quality_without_fuchsia(self):
+        driver = mock.MagicMock()
+        driver.execute_cdp_cmd.return_value = {}
+        args = mock.MagicMock(
+            receiver='Sabrina-Lab',
+            receiver_type=remoting_test.RECEIVER_TYPE_CAST,
+            fullscreen=False,
+        )
+
+        with (
+            mock.patch.object(remoting_test, 'WebDriverWait'),
+            mock.patch.object(
+                remoting_test, '_wait_js_condition', return_value=True
+            ),
+            mock.patch.object(remoting_test.common, 'StartProcess'),
+            mock.patch.object(remoting_test.time, 'sleep'),
+            mock.patch.object(
+                remoting_test.common.video_analyzer,
+                'from_original_video',
+                return_value={'smoothness': 99.0},
+            ),
+            mock.patch.object(remoting_test.common, 'calculate_psnr_ssim'),
+            mock.patch.object(remoting_test, 'FUCHSIA_INFRA_AVAILABLE', False),
+            mock.patch.object(
+                remoting_test.os.path, 'exists', return_value=False
+            ),
+            mock.patch.object(remoting_test.common, 'measures') as measures,
+        ):
+            remoting_test.run_performance_test('1080p60fps.mp4', driver, args)
+
+        measures.average.assert_any_call(
+            '1080p60fps.mp4', 'video_perf', 'smoothness'
+        )
+        recorded = {
+            c.args[2]: c
+            for c in measures.average.call_args_list
+            if c.args[1] == 'video_perf' and len(c.args) == 3
+        }
+        self.assertEqual(set(recorded), set(remoting_test.common.METRICS))
+
     def test_request_video_fullscreen_raises_on_exception_details(self):
         driver = mock.MagicMock()
         driver.execute_cdp_cmd.return_value = {

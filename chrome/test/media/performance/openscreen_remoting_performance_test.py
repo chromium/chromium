@@ -738,10 +738,12 @@ def run_performance_test(
         raise RuntimeError("Missing video analyzer results.")
 
     def record(key: str) -> None:
+        value = results.get(key, common.FAIL_CODE)
+        # Upload with the test results, like the Cast test and PSNR/SSIM, so
+        # the lab dashboards see remoting quality on every sender.
+        common.measures.average(video_file, 'video_perf', key).record(value)
         if FUCHSIA_INFRA_AVAILABLE:
-            monitors.average(video_file, 'playback', key).record(
-                results.get(key, common.FAIL_CODE)
-            )
+            monitors.average(video_file, 'playback', key).record(value)
 
     for metric in common.METRICS:
         record(metric)
