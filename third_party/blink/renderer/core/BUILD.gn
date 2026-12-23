@@ -1453,9 +1453,6 @@ target(core_generated_target_type, "core_generated") {
     "//v8",
   ]
 
-  allow_circular_includes_from =
-      [ "//third_party/blink/renderer/core/probe:probe" ]
-
   configs += [ ":core_include_dirs" ]
 
   cflags = []
