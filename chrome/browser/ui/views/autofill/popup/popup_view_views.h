@@ -214,13 +214,6 @@ class PopupViewViews : public PopupBaseView,
   // Automatically selects the first interactive row in the popup.
   void AutoSelectFirstSuggestion();
 
-  // If the current suggestions are for password recovery, announces it to the
-  // user.
-  void MaybeAnnouncePasswordRecoveryPopup();
-
-  // If the current suggestions are for loading, announces it to the user.
-  void MaybeAnnounceLoadingState();
-
   // Announces the first non-empty `a11y_announcement` found in the current
   // suggestions.
   void MaybeAnnounceA11yOverride();

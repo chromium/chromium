@@ -496,8 +496,6 @@ bool PopupViewViews::Show(
   }
 
   MaybeAnnounceCurrentTabAndFootnote();
-  MaybeAnnouncePasswordRecoveryPopup();
-  MaybeAnnounceLoadingState();
   MaybeAnnounceA11yOverride();
   MaybeA11yFocusInformationalSuggestion();
 
@@ -930,8 +928,6 @@ bool PopupViewViews::OnSuggestionsChanged(bool prefer_prev_arrow_side) {
     return false;
   }
 
-  MaybeAnnouncePasswordRecoveryPopup();
-  MaybeAnnounceLoadingState();
   MaybeAnnounceA11yOverride();
   MaybeA11yFocusInformationalSuggestion();
   ShowIPHFeaturePromos();
@@ -1143,39 +1139,13 @@ void PopupViewViews::ShowIPHFeaturePromos() {
   }
 }
 
-void PopupViewViews::MaybeAnnouncePasswordRecoveryPopup() {
-  if (!controller_ || controller_->GetSuggestions().empty()) {
-    return;
-  }
-
-  if (controller_->GetSuggestionAt(0).type ==
-      SuggestionType::kBackupPasswordEntry) {
-    a11y_announcer_.Run(
-        l10n_util::GetStringUTF16(
-            IDS_PASSWORD_MANAGER_UI_PASSWORD_RECOVERY_SHOWN_A11Y_ANNOUNCEMENT),
-        /*polite=*/true);
-  }
-}
-
-void PopupViewViews::MaybeAnnounceLoadingState() {
-  if (!controller_ || controller_->GetSuggestions().empty()) {
-    return;
-  }
-
-  if (controller_->GetSuggestionAt(0).type ==
-      SuggestionType::kLoadingThrobber) {
-    a11y_announcer_.Run(l10n_util::GetStringUTF16(
-                            IDS_AUTOFILL_BNPL_PROGRESS_DIALOG_LOADING_MESSAGE),
-                        /*polite=*/true);
-  }
-}
-
 void PopupViewViews::MaybeAnnounceA11yOverride() {
   if (!controller_) {
     return;
   }
   for (const Suggestion& suggestion : controller_->GetSuggestions()) {
-    if (suggestion.a11y_announcement) {
+    if (suggestion.a11y_announcement &&
+        !suggestion.a11y_announcement->empty()) {
       a11y_announcer_.Run(*suggestion.a11y_announcement, /*polite=*/true);
       break;
     }

@@ -214,15 +214,17 @@ Matcher<Suggestion> EqualsBackupPasswordSuggestion(
     const std::u16string& main_text,
     const std::u16string& backup_password,
     const Suggestion::Payload& payload) {
-  return AllOf(EqualsSuggestion(SuggestionType::kBackupPasswordEntry, main_text,
-                                Suggestion::Icon::kRecoveryPassword, payload),
-               Field("labels", &Suggestion::labels,
-                     ElementsAre(ElementsAre(Suggestion::Text(std::u16string(
-                         backup_password.length(),
-                         constants::kPasswordReplacementChar))))),
-               Field("additional_label", &Suggestion::additional_label,
-                     l10n_util::GetStringUTF16(
-                         IDS_PASSWORD_MANAGER_UI_BACKUP_PASSWORD_TAG)));
+  return AllOf(
+      EqualsSuggestion(SuggestionType::kBackupPasswordEntry, main_text,
+                       Suggestion::Icon::kRecoveryPassword, payload),
+      Field("labels", &Suggestion::labels,
+            ElementsAre(ElementsAre(Suggestion::Text(
+                std::u16string(backup_password.length(),
+                               constants::kPasswordReplacementChar))))),
+      Field("additional_label", &Suggestion::additional_label,
+            l10n_util::GetStringUTF16(
+                IDS_PASSWORD_MANAGER_UI_BACKUP_PASSWORD_TAG)),
+      Field("a11y_announcement", &Suggestion::a11y_announcement, std::nullopt));
 }
 
 Matcher<Suggestion> EqualsProactiveRecoverySuggestion(
@@ -237,6 +239,12 @@ Matcher<Suggestion> EqualsProactiveRecoverySuggestion(
       Field("additional_label", &Suggestion::additional_label,
             std::u16string(backup_password.length(),
                            constants::kPasswordReplacementChar)),
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+      Field(
+          "a11y_announcement", &Suggestion::a11y_announcement,
+          l10n_util::GetStringUTF16(
+              IDS_PASSWORD_MANAGER_UI_PASSWORD_RECOVERY_SHOWN_A11Y_ANNOUNCEMENT)),
+#endif
       Field("voice_over", &Suggestion::voice_over,
             l10n_util::GetStringUTF16(
                 IDS_PASSWORD_MANAGER_UI_PROACTIVE_RECOVERY_SUGGESTION) +

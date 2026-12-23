@@ -511,6 +511,8 @@ Suggestion GetLoadingSuggestionForPayLaterTab(
   loading_suggestion.expected_number_of_suggestions =
       expected_number_of_suggestions;
   loading_suggestion.tab_index = kPayLaterSuggestionTabIndex;
+  loading_suggestion.a11y_announcement = l10n_util::GetStringUTF16(
+      IDS_AUTOFILL_BNPL_PROGRESS_DIALOG_LOADING_MESSAGE);
   return loading_suggestion;
 }
 

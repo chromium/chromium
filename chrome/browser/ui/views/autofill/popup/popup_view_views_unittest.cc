@@ -3479,113 +3479,6 @@ TEST_F(PopupViewViewsTest, WarningOnShowA11yFocus) {
   EXPECT_EQ(1, counter.GetCount(ax::mojom::Event::kFocus, *row_view));
 }
 
-TEST_F(PopupViewViewsTest, Show_A11yAnnouncesPasswordRecovery) {
-  const std::vector<Suggestion> suggestions = {
-      Suggestion(SuggestionType::kBackupPasswordEntry),
-      Suggestion(SuggestionType::kPasswordEntry)};
-  controller().set_suggestions(suggestions);
-  CreateView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(
-      announcement,
-      Run(l10n_util::GetStringUTF16(
-              IDS_PASSWORD_MANAGER_UI_PASSWORD_RECOVERY_SHOWN_A11Y_ANNOUNCEMENT),
-          true));
-  ShowView(&view(), widget());
-}
-
-TEST_F(PopupViewViewsTest, Show_A11yDoesNotAnnounceNonPasswordRecovery) {
-  const std::vector<Suggestion> suggestions = {
-      Suggestion(SuggestionType::kPasswordEntry),
-      Suggestion(SuggestionType::kPasswordEntry)};
-  controller().set_suggestions(suggestions);
-  CreateView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(announcement, Run).Times(0);
-  ShowView(&view(), widget());
-}
-
-TEST_F(PopupViewViewsTest, OnSuggestionsChanged_A11yAnnouncesPasswordRecovery) {
-  const std::vector<Suggestion> suggestions = {
-      Suggestion(SuggestionType::kBackupPasswordEntry),
-      Suggestion(SuggestionType::kPasswordEntry)};
-  controller().set_suggestions({Suggestion(SuggestionType::kAddressEntry)});
-  CreateAndShowView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(
-      announcement,
-      Run(l10n_util::GetStringUTF16(
-              IDS_PASSWORD_MANAGER_UI_PASSWORD_RECOVERY_SHOWN_A11Y_ANNOUNCEMENT),
-          true));
-  controller().set_suggestions(suggestions);
-  static_cast<AutofillPopupView&>(view()).OnSuggestionsChanged(false);
-}
-
-TEST_F(PopupViewViewsTest,
-       OnSuggestionsChanged_A11yDoesNotAnnounceNonPasswordRecovery) {
-  const std::vector<Suggestion> suggestions = {
-      Suggestion(SuggestionType::kPasswordEntry),
-      Suggestion(SuggestionType::kPasswordEntry)};
-  controller().set_suggestions({Suggestion(SuggestionType::kAddressEntry)});
-  CreateAndShowView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(announcement, Run).Times(0);
-  controller().set_suggestions(suggestions);
-  static_cast<AutofillPopupView&>(view()).OnSuggestionsChanged(false);
-}
-
-TEST_F(PopupViewViewsTest, Show_A11yAnnouncesLoadingState) {
-  controller().set_suggestions({SuggestionType::kLoadingThrobber});
-  CreateView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(announcement,
-              Run(l10n_util::GetStringUTF16(
-                      IDS_AUTOFILL_BNPL_PROGRESS_DIALOG_LOADING_MESSAGE),
-                  true));
-  ShowView(&view(), widget());
-}
-
-TEST_F(PopupViewViewsTest, Show_A11yDoesNotAnnounceLoadingStateForOtherTypes) {
-  controller().set_suggestions({SuggestionType::kCreditCardEntry});
-  CreateView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(announcement, Run).Times(0);
-  ShowView(&view(), widget());
-}
-
-TEST_F(PopupViewViewsTest, OnSuggestionsChanged_A11yAnnouncesLoadingState) {
-  controller().set_suggestions({SuggestionType::kCreditCardEntry});
-  CreateAndShowView();
-  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
-      announcement;
-  test_api(view()).SetA11yAnnouncer(announcement.Get());
-
-  EXPECT_CALL(announcement,
-              Run(l10n_util::GetStringUTF16(
-                      IDS_AUTOFILL_BNPL_PROGRESS_DIALOG_LOADING_MESSAGE),
-                  true));
-  controller().set_suggestions({SuggestionType::kLoadingThrobber});
-  static_cast<AutofillPopupView&>(view()).OnSuggestionsChanged(false);
-}
-
 // Tests that showing the popup triggers an announcement when
 // `a11y_announcement` is set.
 TEST_F(PopupViewViewsTest, Show_A11yAnnouncesWhenSet) {
@@ -3598,6 +3491,42 @@ TEST_F(PopupViewViewsTest, Show_A11yAnnouncesWhenSet) {
   test_api(view()).SetA11yAnnouncer(announcement.Get());
 
   EXPECT_CALL(announcement, Run(Eq(u"announcement text"), true));
+  ShowView(&view(), widget());
+}
+
+// Tests that showing the popup does not trigger an announcement when
+// `a11y_announcement` is not set.
+TEST_F(PopupViewViewsTest, Show_A11yDoesNotAnnounceWhenUnset) {
+  controller().set_suggestions({SuggestionType::kAddressEntry});
+  CreateView();
+  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
+      announcement;
+  test_api(view()).SetA11yAnnouncer(announcement.Get());
+
+  EXPECT_CALL(announcement, Run).Times(0);
+  ShowView(&view(), widget());
+}
+
+// Tests that showing the popup announces only the first non-empty
+// `a11y_announcement` across all suggestions, including at non-zero indices.
+TEST_F(PopupViewViewsTest, Show_A11yAnnouncesFirstNonEmpty) {
+  Suggestion unset_suggestion(u"Unset", SuggestionType::kAddressEntry);
+  Suggestion empty_suggestion(u"Empty", SuggestionType::kAddressEntry);
+  empty_suggestion.a11y_announcement = u"";
+  Suggestion first_suggestion(u"First", SuggestionType::kAddressEntry);
+  first_suggestion.a11y_announcement = u"first announcement";
+  Suggestion second_suggestion(u"Second", SuggestionType::kAddressEntry);
+  second_suggestion.a11y_announcement = u"second announcement";
+
+  controller().set_suggestions(
+      {std::move(unset_suggestion), std::move(empty_suggestion),
+       std::move(first_suggestion), std::move(second_suggestion)});
+  CreateView();
+  base::MockCallback<base::RepeatingCallback<void(const std::u16string&, bool)>>
+      announcement;
+  test_api(view()).SetA11yAnnouncer(announcement.Get());
+
+  EXPECT_CALL(announcement, Run(Eq(u"first announcement"), true));
   ShowView(&view(), widget());
 }
 
