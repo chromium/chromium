@@ -3024,6 +3024,16 @@ Called by update_extension_histograms.py.-->
   <int value="2058" label="AGENT_HEADLESSTABS_TOTAB"/>
   <int value="2059" label="AGENT_HEADLESSTABS_GET"/>
   <int value="2060" label="AGENT_HEADLESSTABS_QUERY"/>
+  <int value="2061" label="AGENT_TASKS_STARTTASK"/>
+  <int value="2062" label="AGENT_TASKS_SETTASKPERMISSIONS"/>
+  <int value="2063" label="AGENT_TASKS_QUERYTASKPERMISSIONS"/>
+  <int value="2064" label="AGENT_TASKS_GETTASKPERMISSIONS"/>
+  <int value="2065" label="AGENT_TASKS_GETTASKS"/>
+  <int value="2066" label="AGENT_TASKS_STOPTASK"/>
+  <int value="2067" label="AGENT_TASKS_ATTACHSESSION"/>
+  <int value="2068" label="AGENT_TASKS_SETTABSTATES"/>
+  <int value="2069" label="AGENT_TASKS_SETTABINPUTLOCKED"/>
+  <int value="2070" label="AGENT_TASKS_RESPONDTONAVIGATIONREVIEW"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->

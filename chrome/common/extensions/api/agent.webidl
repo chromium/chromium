@@ -2,6 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// DEPRECATED (crbug.com/593046030): The legacy flat `chrome.agent.*` APIs in
+// this file are being replaced by the v4 sub-namespaces (`chrome.agent.action`,
+// `chrome.agent.headlessTabs`, `chrome.agent.notifications`,
+// `chrome.agent.panes`, and `chrome.agent.tasks`) and will be removed once
+// callers migrate.
+
 // Represents the current status of a conversation between the user and an
 // agent.
 enum ConversationStatus {

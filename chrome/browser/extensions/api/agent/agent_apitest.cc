@@ -2901,4 +2901,53 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsSubNamespaceAvailable) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+// Tests that `chrome.agent.tasks` is exposed alongside legacy flat
+// `chrome.agent` methods and its stubs reject with "Not implemented.".
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ(
+      true,
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          "chrome.test.sendScriptResult("
+          "typeof chrome.agent.startTask === 'function' && "
+          "typeof chrome.agent.tasks === 'object' && "
+          "typeof chrome.agent.tasks.onTaskStopped?.addListener === "
+          "'function' && "
+          "typeof chrome.agent.tasks.onTaskPermissionsChanged?.addListener === "
+          "'function' && "
+          "typeof chrome.agent.tasks.onNavigationReviewRequested?.addListener "
+          "=== 'function');"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.startTask",
+                              "'t1', {title: 'Test'}"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.setTaskPermissions",
+                              "'t1', {}"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.queryTaskPermissions",
+                              "'t1', {}"));
+  EXPECT_EQ(
+      "Not implemented.",
+      CallAgentFunction(extension->id(), "tasks.getTaskPermissions", "'t1'"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.getTasks", ""));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
+  EXPECT_EQ(
+      "Not implemented.",
+      CallAgentFunction(extension->id(), "tasks.attachSession", "'s1', 't1'"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.setTabStates", "[]"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
+                              "'t1', 1, false"));
+  EXPECT_EQ(
+      "Not implemented.",
+      CallAgentFunction(extension->id(), "tasks.respondToNavigationReview",
+                        "'req-1', 'allow'"));
+}
+
 }  // namespace extensions

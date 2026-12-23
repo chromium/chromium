@@ -75,6 +75,11 @@
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"]
   },
+  "agent.tasks": {
+    "noparent": true,
+    "dependencies": ["manifest:agent"],
+    "contexts": ["privileged_extension"]
+  },
   "agentProvider": {
     "dependencies": ["permission:agentProvider"],
     "contexts": ["privileged_extension"]

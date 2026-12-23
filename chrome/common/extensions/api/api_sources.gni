@@ -19,6 +19,7 @@ schema_sources_ = [
   "agent_headless_tabs.webidl",
   "agent_notifications.webidl",
   "agent_panes.webidl",
+  "agent_tasks.webidl",
   "apc_private.webidl",
   "bookmarks.json",
   "content_settings.json",
