@@ -7,11 +7,17 @@
 #include <vector>
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/scheme_registry.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_connection_allowlist_disposition.h"
+#include "third_party/blink/renderer/core/frame/connection_allowlist_violation_report_body.h"
 #include "third_party/blink/renderer/core/frame/csp/csp_hash_report_body.h"
 #include "third_party/blink/renderer/core/frame/document_policy_violation_report_body.h"
 #include "third_party/blink/renderer/core/frame/location_report_body.h"
 #include "third_party/blink/renderer/core/frame/permissions_policy_violation_report_body.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 namespace {
@@ -132,6 +138,32 @@ TEST(ReportTest, CSPHashExtensionURLsAreNotReported) {
                       MakeGarbageCollected<CSPHashReportBody>(
                           "chrome-extension", "hash", "type", "destination"))
                    .ShouldSendReport());
+}
+
+// Regression test for crbug.com/575309650.
+TEST(ReportTest, ConnectionAllowlistExtensionURLsAreNotReported) {
+  static constexpr char kExtensionScheme[] = "chrome-extension";
+  CommonSchemeRegistry::RegisterURLSchemeAsExtension(kExtensionScheme);
+  absl::Cleanup remove_scheme = [] {
+    CommonSchemeRegistry::RemoveURLSchemeAsExtensionForTest(kExtensionScheme);
+  };
+  const Vector<String> allowlist = {"https://example.com"};
+  const V8ConnectionAllowlistDisposition disposition(
+      V8ConnectionAllowlistDisposition::Enum::kReport);
+  // A report for a web URL should be sent.
+  EXPECT_TRUE(
+      Report(ReportType::kConnectionAllowlistViolation, "https://example.com/",
+             MakeGarbageCollected<ConnectionAllowlistViolationReportBody>(
+                 "https://example.com/", "https://other.example/resource.png",
+                 allowlist, disposition, nullptr))
+          .ShouldSendReport());
+  // A report for an extension URL should not be sent.
+  EXPECT_FALSE(
+      Report(ReportType::kConnectionAllowlistViolation, "https://example.com/",
+             MakeGarbageCollected<ConnectionAllowlistViolationReportBody>(
+                 "https://example.com/", kExtensionScheme, allowlist,
+                 disposition, nullptr))
+          .ShouldSendReport());
 }
 
 }  // namespace

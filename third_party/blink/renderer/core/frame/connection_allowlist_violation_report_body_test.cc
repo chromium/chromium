@@ -8,6 +8,11 @@
 #include <vector>
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "third_party/blink/public/common/scheme_registry.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_connection_allowlist_disposition.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 namespace {
@@ -98,6 +103,59 @@ TEST(ConnectionAllowlistViolationReportBodyMatchIdTest,
                 enforce, nullptr)
                 .MatchId(),
             0u);
+}
+
+TEST(ConnectionAllowlistViolationReportBodyTest, ExtensionURLsAreIdentified) {
+  const V8ConnectionAllowlistDisposition report(
+      V8ConnectionAllowlistDisposition::Enum::kReport);
+  const Vector<String> allowlist = {"https://example.com"};
+  static constexpr char kHttpsUrl[] = "https://example.com/Path";
+  static constexpr char kOtherHttpsUrl[] = "https://other.example/Resource.png";
+  static constexpr char kWebRtc[] = "webrtc";
+  static constexpr char kExtensionScheme[] = "chrome-extension";
+  static constexpr char kUpperExtensionScheme[] = "CHROME-EXTENSION";
+  static constexpr char kExtensionUrl[] =
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop/icon.png";
+  static constexpr char kMixedCaseExtensionUrl[] =
+      "CHROME-EXTENSION://abcdefghijklmnopabcdefghijklmnop/Icon.png";
+
+  const auto IsExtensionSource = [&](const String& url,
+                                     const String& connection) -> bool {
+    return ConnectionAllowlistViolationReportBody(url, connection, allowlist,
+                                                  report, nullptr)
+        .IsExtensionSource();
+  };
+
+  CommonSchemeRegistry::RemoveURLSchemeAsExtensionForTest(kExtensionScheme);
+  absl::Cleanup remove_scheme = [] {
+    CommonSchemeRegistry::RemoveURLSchemeAsExtensionForTest(kExtensionScheme);
+  };
+
+  EXPECT_FALSE(IsExtensionSource(kHttpsUrl, kExtensionScheme));
+  EXPECT_FALSE(IsExtensionSource(kHttpsUrl, kExtensionUrl));
+  EXPECT_FALSE(IsExtensionSource(kExtensionScheme, kHttpsUrl));
+  EXPECT_FALSE(IsExtensionSource(kExtensionUrl, kHttpsUrl));
+
+  CommonSchemeRegistry::RegisterURLSchemeAsExtension(kExtensionScheme);
+
+  // Standard web URLs (including mixed-case paths), `"webrtc"`, and empty
+  // strings are not extension sources.
+  EXPECT_FALSE(IsExtensionSource(kHttpsUrl, kOtherHttpsUrl));
+  EXPECT_FALSE(IsExtensionSource(kHttpsUrl, kWebRtc));
+  EXPECT_FALSE(IsExtensionSource("", ""));
+  EXPECT_FALSE(IsExtensionSource(kHttpsUrl, ""));
+  EXPECT_FALSE(IsExtensionSource("", kHttpsUrl));
+
+  // Bare and full extension URLs (lowercase and mixed/uppercase) in
+  // `connection_` or `url_` are identified as extension sources.
+  EXPECT_TRUE(IsExtensionSource(kHttpsUrl, kExtensionScheme));
+  EXPECT_TRUE(IsExtensionSource(kHttpsUrl, kUpperExtensionScheme));
+  EXPECT_TRUE(IsExtensionSource(kHttpsUrl, kExtensionUrl));
+  EXPECT_TRUE(IsExtensionSource(kHttpsUrl, kMixedCaseExtensionUrl));
+  EXPECT_TRUE(IsExtensionSource(kExtensionScheme, kHttpsUrl));
+  EXPECT_TRUE(IsExtensionSource(kUpperExtensionScheme, kHttpsUrl));
+  EXPECT_TRUE(IsExtensionSource(kExtensionUrl, kHttpsUrl));
+  EXPECT_TRUE(IsExtensionSource(kMixedCaseExtensionUrl, kHttpsUrl));
 }
 
 }  // namespace

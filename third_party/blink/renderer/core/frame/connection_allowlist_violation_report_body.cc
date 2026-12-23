@@ -4,14 +4,33 @@
 
 #include "third_party/blink/renderer/core/frame/connection_allowlist_violation_report_body.h"
 
+#include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
+#include "third_party/blink/renderer/core/frame/location_report_body.h"
 #include "third_party/blink/renderer/core/frame/policy_container.h"
 #include "third_party/blink/renderer/core/frame/report.h"
 #include "third_party/blink/renderer/core/frame/reporting_context.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/hash_functions.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
+
+namespace {
+
+bool IsExtensionURLOrScheme(const String& url_or_scheme) {
+  KURL url(url_or_scheme);
+  if (url.IsValid()) {
+    return CommonSchemeRegistry::IsExtensionScheme(url.Protocol().Utf8());
+  }
+  // In production, non-`http`/`https`/`ws`/`wss` URLs are stripped to just
+  // their scheme by `ContentSecurityPolicy::StripURLForUseInReport()`.
+  return CommonSchemeRegistry::IsExtensionScheme(
+      url_or_scheme.ToAsciiLower().Utf8());
+}
+
+}  // namespace
 
 // static
 void ConnectionAllowlistViolationReportBody::QueueWebRTCReport(
@@ -47,6 +66,11 @@ unsigned ConnectionAllowlistViolationReportBody::MatchId() const {
   }
   hash = HashInts(hash, disposition().AsString().Impl()->GetHash());
   return hash;
+}
+
+bool ConnectionAllowlistViolationReportBody::IsExtensionSource() const {
+  return LocationReportBody::IsExtensionSource() ||
+         IsExtensionURLOrScheme(url_) || IsExtensionURLOrScheme(connection_);
 }
 
 ConnectionAllowlistViolationReportBody::ConnectionAllowlistViolationReportBody(

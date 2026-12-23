@@ -48,6 +48,8 @@ class CORE_EXPORT ConnectionAllowlistViolationReportBody
 
   unsigned MatchId() const override;
 
+  bool IsExtensionSource() const override;
+
   // Builds the Connection Allowlist report body provided to QueueReport.
   // The entry point for constructing reports should be a static Queue*Report
   // method defined above, but this needs to be public for MakeGarbageCollected.
