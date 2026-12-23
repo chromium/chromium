@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_NTP_CUSTOMIZATION_NTP_SYNCED_THEME_BRIDGE_H_
 #define CHROME_BROWSER_NTP_CUSTOMIZATION_NTP_SYNCED_THEME_BRIDGE_H_
 
+#include "chrome/browser/ntp_customization/jni_headers/NtpSyncedThemeBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
@@ -31,7 +32,8 @@ class NtpSyncedThemeBridge {
   virtual ~NtpSyncedThemeBridge();
 
   // Returns the Java peer owned by this bridge.
-  const jni_zero::ScopedJavaGlobalRef<jobject>& java_object() const {
+  const jni_zero::ScopedJavaGlobalRef<JNtpSyncedThemeBridge>& java_object()
+      const {
     return j_java_obj_;
   }
 
@@ -59,7 +61,7 @@ class NtpSyncedThemeBridge {
   NtpSyncedThemeBridge();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JNtpSyncedThemeBridge> j_java_obj_;
 };
 
 #endif  // CHROME_BROWSER_NTP_CUSTOMIZATION_NTP_SYNCED_THEME_BRIDGE_H_

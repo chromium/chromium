@@ -19,7 +19,6 @@
 namespace finds {
 
 static void JNI_FindsService_OnCheckAreFindsNotificationsEnabled(
-    JNIEnv* env,
     int64_t callbackId,
     bool result) {
   auto* callback =
@@ -33,7 +32,7 @@ void FindsServiceAndroid::CheckAreFindsNotificationsEnabledAndroid(
     base::OnceCallback<void(bool)> callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* callback_ptr = new base::OnceCallback<void(bool)>(std::move(callback));
-  Java_FindsService_checkAreFindsNotificationsEnabled(
+  FindsServiceJni::checkAreFindsNotificationsEnabled(
       env, reinterpret_cast<intptr_t>(callback_ptr));
 }
 
@@ -42,30 +41,31 @@ FindsServiceAndroid::FindsServiceAndroid(FindsService* service)
   service_->AddObserver(this);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(
-      Java_FindsService_create(env, reinterpret_cast<intptr_t>(this)));
+      FindsServiceJni::create(env, reinterpret_cast<intptr_t>(this)));
 }
 
 FindsServiceAndroid::~FindsServiceAndroid() {
   service_->RemoveObserver(this);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (java_ref_) {
-    Java_FindsService_clearNativePtr(env, java_ref_);
+    java_ref_->clearNativePtr(env);
     java_ref_.Reset();
   }
 }
 
 void FindsServiceAndroid::OnOptInCriteriaFulfilled() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FindsService_onOptInCriteriaFulfilled(env, GetJavaObject());
+  java_ref_->onOptInCriteriaFulfilled(env);
 }
 
-void FindsServiceAndroid::MaybeRescheduleNotifications(JNIEnv* env) {
+void FindsServiceAndroid::MaybeRescheduleNotifications() {
   CHECK(service_);
   service_->MaybeRescheduleNotifications();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> FindsServiceAndroid::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+jni_zero::ScopedJavaLocalRef<JFindsService>
+FindsServiceAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JFindsService>(java_ref_);
 }
 
 }  // namespace finds

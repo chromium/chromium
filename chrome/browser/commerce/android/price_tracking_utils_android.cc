@@ -20,7 +20,6 @@
 namespace commerce {
 
 static void JNI_PriceTrackingUtils_SetPriceTrackingStateForBookmark(
-    JNIEnv* env,
     Profile* profile,
     int64_t bookmark_id,
     bool enabled,
@@ -44,7 +43,6 @@ static void JNI_PriceTrackingUtils_SetPriceTrackingStateForBookmark(
 }
 
 static void JNI_PriceTrackingUtils_IsBookmarkPriceTracked(
-    JNIEnv* env,
     Profile* profile,
     int64_t bookmark_id,
     base::OnceCallback<void(bool)> callback) {

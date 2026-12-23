@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/feed/android/feed_reliability_logging_bridge.h"
+#include "chrome/browser/feed/android/jni_headers/FeedSurfaceRendererBridge_shared_jni.h"
 #include "components/feed/core/v2/public/feed_api.h"
 #include "components/feed/core/v2/public/surface_renderer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -27,7 +28,7 @@ namespace feed::android {
 class FeedSurfaceRendererBridge : public ::feed::SurfaceRenderer {
  public:
   explicit FeedSurfaceRendererBridge(
-      jni_zero::JavaRef<jobject> j_this,
+      jni_zero::JavaRef<JFeedSurfaceRendererBridge> j_this,
       Profile* profile,
       int32_t stream_kind,
       FeedReliabilityLoggingBridge* reliability_logging_bridge);
@@ -51,12 +52,12 @@ class FeedSurfaceRendererBridge : public ::feed::SurfaceRenderer {
 
   void ManualRefresh(base::OnceCallback<void(bool)> callback);
 
-  void SurfaceOpened(JNIEnv* env);
-  void SurfaceClosed(JNIEnv* env);
-  int GetSurfaceId(JNIEnv* env);
+  void SurfaceOpened();
+  void SurfaceClosed();
+  int GetSurfaceId();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JFeedSurfaceRendererBridge> java_ref_;
   raw_ptr<FeedApi> feed_stream_api_;
   SurfaceId surface_id_;
   bool attached_ = false;

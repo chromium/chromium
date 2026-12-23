@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stdint.h>
+
 #include <string>
 #include <vector>
 
@@ -39,7 +41,7 @@ static FeedApi* GetFeedApi(Profile* profile) {
 jni_zero::ScopedJavaLocalRef<
     JFeedSurfaceScopeDependencyProviderImpl_NetworkResponse>
 ToJava(JNIEnv* env, const NetworkResponse& response) {
-  return Java_NetworkResponse_Constructor(
+  return FeedSurfaceScopeDependencyProviderImpl_NetworkResponseJni::New(
       env, response.status_code == 200, response.status_code,
       base::android::ToJavaArrayOfStrings(
           env, response.response_header_names_and_values),
@@ -63,7 +65,7 @@ static void JNI_FeedSurfaceScopeDependencyProviderImpl_FetchResource(
     const GURL& url,
     const std::string& method,
     const std::vector<std::string>& header_name_and_values,
-    jni_zero::JavaRef<jbyteArray> j_post_data,
+    jni_zero::JavaRef<JArray<int8_t>> j_post_data,
     jni_zero::JavaRef<
         JCallback<JFeedSurfaceScopeDependencyProviderImpl_NetworkResponse>>
         callback_obj) {

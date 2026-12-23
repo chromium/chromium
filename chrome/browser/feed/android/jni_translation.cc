@@ -4,6 +4,8 @@
 
 #include "chrome/browser/feed/android/jni_translation.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/logging.h"
@@ -14,7 +16,7 @@ namespace android {
 
 LoggingParameters ToNativeLoggingParameters(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> logging_parameters) {
+    jni_zero::JavaRef<JArray<int8_t>> logging_parameters) {
   std::string bytes;
   base::android::JavaByteArrayToString(env, logging_parameters, &bytes);
   feedui::LoggingParameters logging_parameters_value;

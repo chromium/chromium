@@ -9,8 +9,8 @@
 
 #include <string>
 
-#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/ntp_customization/jni_headers/NtpThemeCollectionBridge_shared_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/themes/ntp_background_service_observer.h"
 #include "components/themes/ntp_custom_background_service_observer.h"
@@ -29,9 +29,9 @@ class NtpThemeCollectionBridge : public NtpBackgroundServiceObserver,
                                  public NtpCustomBackgroundServiceObserver {
  public:
   // Creates an instance of NtpThemeCollectionBridge.
-  NtpThemeCollectionBridge(JNIEnv* env,
-                           Profile* profile,
-                           jni_zero::JavaRef<jobject> j_java_obj);
+  NtpThemeCollectionBridge(
+      Profile* profile,
+      jni_zero::JavaRef<JNtpThemeCollectionBridge> j_java_obj);
 
   NtpThemeCollectionBridge(const NtpThemeCollectionBridge&) = delete;
   NtpThemeCollectionBridge& operator=(const NtpThemeCollectionBridge&) = delete;
@@ -41,7 +41,6 @@ class NtpThemeCollectionBridge : public NtpBackgroundServiceObserver,
   // Fetches the list of background collections. The `j_callback` will be
   // invoked with the list of `BackgroundCollection` objects.
   void GetBackgroundCollections(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JArray<jobject>>> j_callback);
 
   // Fetches the list of images for a given collection. The `j_callback` will be
@@ -71,7 +70,8 @@ class NtpThemeCollectionBridge : public NtpBackgroundServiceObserver,
 
   // Fetches the current custom background information (e.g., URL, collection
   // ID) from the NtpAndroidCustomBackgroundService.
-  jni_zero::ScopedJavaLocalRef<jobject> GetCustomBackgroundInfo(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JCustomBackgroundInfo> GetCustomBackgroundInfo(
+      JNIEnv* env);
 
   // Disconnects from the custom background service when the service is
   // destroyed.
@@ -97,7 +97,7 @@ class NtpThemeCollectionBridge : public NtpBackgroundServiceObserver,
       j_background_collections_callback_;
   jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>
       j_background_images_callback_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JNtpThemeCollectionBridge> j_java_obj_;
 };
 
 #endif  // CHROME_BROWSER_NTP_CUSTOMIZATION_NTP_THEME_COLLECTION_BRIDGE_H_

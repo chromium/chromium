@@ -68,7 +68,6 @@ class AuxiliarySearchTopSiteProviderBridgeTest : public ::testing::Test {
 };
 
 TEST_F(AuxiliarySearchTopSiteProviderBridgeTest, AddAndRemoveObservers) {
-  auto j_ref = jni_zero::JavaRef<jobject>();
   MockMostVisitedSites* mock_most_visited_sites =
       static_cast<MockMostVisitedSites*>(
           auxiliary_search_top_site_provider_bridge_->most_visited_sites_
@@ -79,8 +78,8 @@ TEST_F(AuxiliarySearchTopSiteProviderBridgeTest, AddAndRemoveObservers) {
   EXPECT_CALL(*mock_most_visited_sites,
               AddMostVisitedURLsObserver(testing::_, kMaxNumMostVisitedSites))
       .Times(1);
-  auxiliary_search_top_site_provider_bridge_->SetObserverAndTrigger(nullptr,
-                                                                    j_ref);
+  auxiliary_search_top_site_provider_bridge_->SetObserverAndTrigger(
+      /*j_ref_obj=*/nullptr);
 
   // Verifies stop observing most visited sites after destroy.
   EXPECT_CALL(*mock_most_visited_sites,

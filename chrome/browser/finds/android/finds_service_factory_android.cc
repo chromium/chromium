@@ -4,8 +4,6 @@
 
 #include "chrome/browser/finds/finds_service_factory.h"
 
-#include <jni.h>
-
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/finds/android/finds_service_android.h"
 #include "chrome/browser/profiles/profile.h"
@@ -21,8 +19,8 @@ const char kFindsServiceAndroidKey[] = "finds_service_android";
 namespace finds {
 
 // static
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_FindsServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JFindsService>
+JNI_FindsServiceFactory_GetForProfile(Profile* profile) {
   finds::FindsService* service =
       finds::FindsServiceFactory::GetForProfile(profile);
   if (!service) {

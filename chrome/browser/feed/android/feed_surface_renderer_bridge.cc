@@ -4,6 +4,8 @@
 
 #include "chrome/browser/feed/android/feed_surface_renderer_bridge.h"
 
+#include <stdint.h>
+
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,7 +33,6 @@
 
 using base::android::ToJavaByteArray;
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace feed::android {
 namespace {
@@ -49,8 +50,7 @@ SurfaceId FromJavaSurfaceId(int32_t surface_id) {
 
 static jni_zero::JniUniquePtr<FeedSurfaceRendererBridge>
 JNI_FeedSurfaceRendererBridge_Init(
-    JNIEnv* env,
-    JavaRef<jobject> j_this,
+    JavaRef<JFeedSurfaceRendererBridge> j_this,
     Profile* profile,
     int32_t stream_kind,
     FeedReliabilityLoggingBridge* reliability_logging_bridge) {
@@ -59,7 +59,7 @@ JNI_FeedSurfaceRendererBridge_Init(
 }
 
 FeedSurfaceRendererBridge::FeedSurfaceRendererBridge(
-    JavaRef<jobject> j_this,
+    JavaRef<JFeedSurfaceRendererBridge> j_this,
     Profile* profile,
     int32_t stream_kind,
     FeedReliabilityLoggingBridge* reliability_logging_bridge)
@@ -97,22 +97,21 @@ void FeedSurfaceRendererBridge::StreamUpdate(
 
   std::vector<uint8_t> data(data_size);
   stream_update.SerializeToArray(data.data(), data_size);
-  ScopedJavaLocalRef<jbyteArray> j_data = ToJavaByteArray(env, data);
-  Java_FeedSurfaceRendererBridge_onStreamUpdated(env, java_ref_, j_data);
+  java_ref_->onStreamUpdated(env, ToJavaByteArray(env, data));
 }
 
 void FeedSurfaceRendererBridge::ReplaceDataStoreEntry(std::string_view key,
                                                       std::string_view data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FeedSurfaceRendererBridge_replaceDataStoreEntry(
-      env, java_ref_, base::android::ConvertUTF8ToJavaString(env, key),
+  java_ref_->replaceDataStoreEntry(
+      env, base::android::ConvertUTF8ToJavaString(env, key),
       base::android::ToJavaByteArray(env, base::as_byte_span(data)));
 }
 
 void FeedSurfaceRendererBridge::RemoveDataStoreEntry(std::string_view key) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FeedSurfaceRendererBridge_removeDataStoreEntry(
-      env, java_ref_, base::android::ConvertUTF8ToJavaString(env, key));
+  java_ref_->removeDataStoreEntry(
+      env, base::android::ConvertUTF8ToJavaString(env, key));
 }
 
 void FeedSurfaceRendererBridge::LoadMore(
@@ -134,8 +133,8 @@ void FeedSurfaceRendererBridge::ManualRefresh(
 static void JNI_FeedSurfaceRendererBridge_ProcessThereAndBackAgain(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jbyteArray> data,
-    JavaRef<jbyteArray> logging_parameters) {
+    JavaRef<JArray<int8_t>> data,
+    JavaRef<JArray<int8_t>> logging_parameters) {
   FeedApi* feed_api = GetFeedApi(profile);
   if (!feed_api) {
     return;
@@ -150,7 +149,7 @@ static int JNI_FeedSurfaceRendererBridge_ExecuteEphemeralChange(
     JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
-    JavaRef<jbyteArray> data) {
+    JavaRef<JArray<int8_t>> data) {
   FeedApi* feed_api = GetFeedApi(profile);
   if (!feed_api) {
     return 0;
@@ -164,7 +163,6 @@ static int JNI_FeedSurfaceRendererBridge_ExecuteEphemeralChange(
 }
 
 static void JNI_FeedSurfaceRendererBridge_CommitEphemeralChange(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int change_id) {
@@ -177,7 +175,6 @@ static void JNI_FeedSurfaceRendererBridge_CommitEphemeralChange(
 }
 
 static void JNI_FeedSurfaceRendererBridge_DiscardEphemeralChange(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int change_id) {
@@ -189,14 +186,14 @@ static void JNI_FeedSurfaceRendererBridge_DiscardEphemeralChange(
                                   EphemeralChangeId(change_id));
 }
 
-void FeedSurfaceRendererBridge::SurfaceOpened(JNIEnv* env) {
+void FeedSurfaceRendererBridge::SurfaceOpened() {
   if (feed_stream_api_ && !attached_) {
     attached_ = true;
     feed_stream_api_->AttachSurface(surface_id_, this);
   }
 }
 
-void FeedSurfaceRendererBridge::SurfaceClosed(JNIEnv* env) {
+void FeedSurfaceRendererBridge::SurfaceClosed() {
   if (feed_stream_api_ && attached_) {
     attached_ = false;
     feed_stream_api_->DetachSurface(surface_id_);
@@ -218,7 +215,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportOpenAction(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportOpenVisitComplete(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int64_t visitTimeMs) {
@@ -231,7 +227,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportOpenVisitComplete(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportSliceViewed(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     const std::string& slice_id) {
@@ -242,8 +237,7 @@ static void JNI_FeedSurfaceRendererBridge_ReportSliceViewed(
   feed_api->ReportSliceViewed(FromJavaSurfaceId(surface_id), slice_id);
 }
 
-static void JNI_FeedSurfaceRendererBridge_ReportFeedViewed(JNIEnv* env,
-                                                           Profile* profile,
+static void JNI_FeedSurfaceRendererBridge_ReportFeedViewed(Profile* profile,
                                                            int32_t surface_id) {
   FeedApi* feed_api = GetFeedApi(profile);
   if (!feed_api) {
@@ -253,7 +247,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportFeedViewed(JNIEnv* env,
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportStreamScrolled(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int distance_dp) {
@@ -265,7 +258,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportStreamScrolled(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportStreamScrollStart(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id) {
   FeedApi* feed_api = GetFeedApi(profile);
@@ -276,7 +268,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportStreamScrollStart(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportOtherUserAction(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int action_type) {
@@ -288,12 +279,11 @@ static void JNI_FeedSurfaceRendererBridge_ReportOtherUserAction(
                                   static_cast<FeedUserActionType>(action_type));
 }
 
-int FeedSurfaceRendererBridge::GetSurfaceId(JNIEnv* env) {
+int FeedSurfaceRendererBridge::GetSurfaceId() {
   return surface_id_.GetUnsafeValue();
 }
 
 static int64_t JNI_FeedSurfaceRendererBridge_GetLastFetchTimeMs(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id) {
   FeedApi* feed_api = GetFeedApi(profile);
@@ -305,7 +295,6 @@ static int64_t JNI_FeedSurfaceRendererBridge_GetLastFetchTimeMs(
 }
 
 static std::vector<std::string> JNI_FeedSurfaceRendererBridge_GetFeedUrls(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id) {
   FeedApi* feed_api = GetFeedApi(profile);
@@ -316,7 +305,6 @@ static std::vector<std::string> JNI_FeedSurfaceRendererBridge_GetFeedUrls(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportInfoCardTrackViewStarted(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int info_card_type) {
@@ -329,7 +317,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportInfoCardTrackViewStarted(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportInfoCardViewed(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int info_card_type,
@@ -343,7 +330,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportInfoCardViewed(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportInfoCardClicked(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int info_card_type) {
@@ -356,7 +342,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportInfoCardClicked(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ReportInfoCardDismissedExplicitly(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int info_card_type) {
@@ -369,7 +354,6 @@ static void JNI_FeedSurfaceRendererBridge_ReportInfoCardDismissedExplicitly(
 }
 
 static void JNI_FeedSurfaceRendererBridge_ResetInfoCardStates(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int info_card_type) {
@@ -381,7 +365,6 @@ static void JNI_FeedSurfaceRendererBridge_ResetInfoCardStates(
 }
 
 static void JNI_FeedSurfaceRendererBridge_InvalidateContentCacheFor(
-    JNIEnv* env,
     Profile* profile,
     int32_t stream_kind) {
   FeedApi* feed_api = GetFeedApi(profile);
@@ -391,8 +374,7 @@ static void JNI_FeedSurfaceRendererBridge_InvalidateContentCacheFor(
   feed_api->InvalidateContentCacheFor((static_cast<StreamKind>(stream_kind)));
 }
 
-static void JNI_FeedSurfaceRendererBridge_ContentViewed(JNIEnv* env,
-                                                        Profile* profile,
+static void JNI_FeedSurfaceRendererBridge_ContentViewed(Profile* profile,
                                                         int32_t surface_id,
                                                         int64_t docid) {
   FeedApi* feed_api = GetFeedApi(profile);
@@ -404,7 +386,6 @@ static void JNI_FeedSurfaceRendererBridge_ContentViewed(JNIEnv* env,
 
 static void
 JNI_FeedSurfaceRendererBridge_ReportContentSliceVisibleTimeForGoodVisits(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int64_t elapsed_ms) {

@@ -12,9 +12,11 @@ source_set("merchant_signal_db") {
     "merchant_signal_db.h",
   ]
 
+  public_deps =
+      [ "//chrome/browser/commerce/merchant_viewer/android:jni_headers" ]
+
   deps = [
     "//base",
-    "//chrome/browser/commerce/merchant_viewer/android:jni_headers",
     "//chrome/browser/persisted_state_db",
     "//components/commerce/core:merchant_signal_db_proto",
     "//components/commerce/core:persisted_state_db_content_proto",

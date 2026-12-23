@@ -22,10 +22,12 @@ using jni_zero::JavaRef;
 namespace feed {
 namespace {
 
-void OnFetchFinished(JNIEnv* env,
-                     jni_zero::ScopedJavaGlobalRef<jobject> callback,
-                     NetworkResponse response) {
-  Java_FeedImageFetchClient_onHttpResponse(
+void OnFetchFinished(
+    JNIEnv* env,
+    jni_zero::ScopedJavaGlobalRef<JImageFetchClient_HttpResponseConsumer>
+        callback,
+    NetworkResponse response) {
+  FeedImageFetchClientJni::onHttpResponse(
       env, callback, response.status_code,
       base::android::ToJavaByteArray(env, response.response_bytes));
 }
@@ -47,10 +49,11 @@ FeedApi* GetFeedStream() {
 static int32_t JNI_FeedImageFetchClient_SendRequest(
     JNIEnv* env,
     const std::string& url,
-    JavaRef<jobject> j_response_callback) {
+    JavaRef<JImageFetchClient_HttpResponseConsumer> j_response_callback) {
   // Keep the callback as a ScopedJavaGlobalRef to enable binding it for use
   // with OnFetchFinished.
-  jni_zero::ScopedJavaGlobalRef<jobject> callback(j_response_callback);
+  jni_zero::ScopedJavaGlobalRef<JImageFetchClient_HttpResponseConsumer>
+      callback(j_response_callback);
 
   FeedApi* stream = GetFeedStream();
   if (!stream) {
@@ -64,7 +67,7 @@ static int32_t JNI_FeedImageFetchClient_SendRequest(
       .GetUnsafeValue();
 }
 
-static void JNI_FeedImageFetchClient_Cancel(JNIEnv* env, int32_t j_request_id) {
+static void JNI_FeedImageFetchClient_Cancel(int32_t j_request_id) {
   FeedApi* stream = GetFeedStream();
   if (!stream)
     return;

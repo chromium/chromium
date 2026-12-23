@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_FINDS_ANDROID_FINDS_SERVICE_ANDROID_H_
 #define CHROME_BROWSER_FINDS_ANDROID_FINDS_SERVICE_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "chrome/browser/finds/android/jni_headers/FindsService_shared_jni.h"
 #include "chrome/browser/finds/core/finds_service.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -32,13 +31,13 @@ class FindsServiceAndroid : public FindsService::Observer,
   void OnOptInCriteriaFulfilled() override;
 
   // JNI method called by Java to potentially reschedule pending notifications.
-  void MaybeRescheduleNotifications(JNIEnv* env);
+  void MaybeRescheduleNotifications();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JFindsService> GetJavaObject();
 
  private:
   raw_ptr<FindsService> service_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JFindsService> java_ref_;
 };
 
 }  // namespace finds

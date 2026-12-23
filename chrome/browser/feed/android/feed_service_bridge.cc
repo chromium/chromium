@@ -25,14 +25,14 @@
 
 namespace feed {
 
-static bool JNI_FeedServiceBridge_IsEnabled(JNIEnv* env, Profile* profile) {
+static bool JNI_FeedServiceBridge_IsEnabled(Profile* profile) {
   if (!profile) {
     return false;
   }
   return FeedService::IsEnabled(*profile->GetPrefs());
 }
 
-static void JNI_FeedServiceBridge_Startup(JNIEnv* env, Profile* profile) {
+static void JNI_FeedServiceBridge_Startup(Profile* profile) {
   if (!profile) {
     return;
   }
@@ -41,21 +41,19 @@ static void JNI_FeedServiceBridge_Startup(JNIEnv* env, Profile* profile) {
   FeedServiceFactory::GetForBrowserContext(profile);
 }
 
-static int JNI_FeedServiceBridge_GetLoadMoreTriggerLookahead(JNIEnv* env) {
+static int JNI_FeedServiceBridge_GetLoadMoreTriggerLookahead() {
   return GetFeedConfig().load_more_trigger_lookahead;
 }
 
-static int JNI_FeedServiceBridge_GetLoadMoreTriggerScrollDistanceDp(
-    JNIEnv* env) {
+static int JNI_FeedServiceBridge_GetLoadMoreTriggerScrollDistanceDp() {
   return GetFeedConfig().load_more_trigger_scroll_distance_dp;
 }
 
-static int64_t JNI_FeedServiceBridge_GetReliabilityLoggingId(JNIEnv* env) {
+static int64_t JNI_FeedServiceBridge_GetReliabilityLoggingId() {
   return FeedServiceBridge::GetReliabilityLoggingId();
 }
 
-static void JNI_FeedServiceBridge_ReportOtherUserAction(JNIEnv* env,
-                                                        Profile* profile,
+static void JNI_FeedServiceBridge_ReportOtherUserAction(Profile* profile,
                                                         int32_t action) {
   if (!profile) {
     return;
@@ -71,7 +69,7 @@ static void JNI_FeedServiceBridge_ReportOtherUserAction(JNIEnv* env,
   api->ReportOtherUserAction(static_cast<FeedUserActionType>(action));
 }
 
-static bool JNI_FeedServiceBridge_IsSignedIn(JNIEnv* env, Profile* profile) {
+static bool JNI_FeedServiceBridge_IsSignedIn(Profile* profile) {
   if (!profile) {
     return false;
   }
@@ -84,14 +82,14 @@ static bool JNI_FeedServiceBridge_IsSignedIn(JNIEnv* env, Profile* profile) {
 
 std::string FeedServiceBridge::GetLanguageTag() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_FeedServiceBridge_getLanguageTag(env);
+  return FeedServiceBridgeJni::getLanguageTag(env);
 }
 
 DisplayMetrics FeedServiceBridge::GetDisplayMetrics() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<double> numbers;
   base::android::JavaDoubleArrayToDoubleVector(
-      env, Java_FeedServiceBridge_getDisplayMetrics(env), &numbers);
+      env, FeedServiceBridgeJni::getDisplayMetrics(env), &numbers);
   CHECK_EQ(3UL, numbers.size(), base::NotFatalUntil::M161);
   DisplayMetrics result;
   result.density = numbers[0];
@@ -102,12 +100,12 @@ DisplayMetrics FeedServiceBridge::GetDisplayMetrics() {
 
 void FeedServiceBridge::ClearAll(Profile& profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FeedServiceBridge_clearAll(env, &profile);
+  FeedServiceBridgeJni::clearAll(env, &profile);
 }
 
 void FeedServiceBridge::PrefetchImage(const GURL& url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FeedServiceBridge_prefetchImage(env, url.spec());
+  FeedServiceBridgeJni::prefetchImage(env, url.spec());
 }
 
 uint64_t FeedServiceBridge::GetReliabilityLoggingId() {

@@ -14,12 +14,12 @@ source_set("price_tracking_notification_bridge") {
   public = [ "price_tracking_notification_bridge.h" ]
   sources = [ "price_tracking_notification_bridge.cc" ]
   public_deps = [
+    ":jni_headers",
     "//base",
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
   ]
   deps = [
-    ":jni_headers",
     "//chrome/browser/profiles",
     "//content/public/browser",
   ]

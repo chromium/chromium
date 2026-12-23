@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_AUXILIARY_SEARCH_AUXILIARY_SEARCH_TOP_SITE_PROVIDER_BRIDGE_H_
 #define CHROME_BROWSER_AUXILIARY_SEARCH_AUXILIARY_SEARCH_TOP_SITE_PROVIDER_BRIDGE_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/containers/flat_set.h"
 #include "base/gtest_prod_util.h"
+#include "chrome/browser/auxiliary_search/jni_headers/AuxiliarySearchTopSiteProviderBridge_shared_jni.h"
 #include "components/ntp_tiles/most_visited_sites.h"
 #include "components/ntp_tiles/ntp_tile.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -34,10 +33,11 @@ class AuxiliarySearchTopSiteProviderBridge
 
   // Sets an observer and immediately fetches the current most visited sites
   // suggestions.
-  void SetObserverAndTrigger(JNIEnv* env, jni_zero::JavaRef<jobject> j_ref_obj);
+  void SetObserverAndTrigger(
+      jni_zero::JavaRef<JAuxiliarySearchTopSiteProviderBridge> j_ref_obj);
 
   // Starts a fetch of the current most visited sites suggestions.
-  void GetMostVisitedSites(JNIEnv* env) const;
+  void GetMostVisitedSites() const;
 
  private:
   FRIEND_TEST_ALL_PREFIXES(AuxiliarySearchTopSiteProviderBridgeTest,
@@ -52,7 +52,8 @@ class AuxiliarySearchTopSiteProviderBridge
           sections) override;
   void OnIconMadeAvailable(const GURL& site_url) override;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> observer_;
+  jni_zero::ScopedJavaGlobalRef<JAuxiliarySearchTopSiteProviderBridge>
+      observer_;
   bool is_observing_ = false;
 
   std::unique_ptr<ntp_tiles::MostVisitedSites> most_visited_sites_;

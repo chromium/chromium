@@ -9,7 +9,7 @@
 
 namespace finds::android {
 
-static int64_t JNI_FindsFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_FindsFeatureMap_GetNativeMap() {
   static const base::Feature* const kFeaturesExposedToJava[] = {
       &features::kChromeFinds};
   static base::NoDestructor<base::android::FeatureMap> kFeatureMap(

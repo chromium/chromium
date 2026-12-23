@@ -32,7 +32,7 @@ PriceTrackingNotificationBridge::GetForBrowserContext(
 PriceTrackingNotificationBridge::PriceTrackingNotificationBridge(
     Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(env, Java_PriceTrackingNotificationBridge_create(
+  java_obj_.Reset(env, PriceTrackingNotificationBridgeJni::create(
                            env, reinterpret_cast<intptr_t>(this),
                            profile->GetJavaObject()));
 }
@@ -50,8 +50,8 @@ void PriceTrackingNotificationBridge::OnNotificationPayload(
 
   // Pass the payload to Java.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PriceTrackingNotificationBridge_showNotification(
-      env, java_obj_, base::android::ToJavaByteArray(env, payload.value()));
+  java_obj_->showNotification(
+      env, base::android::ToJavaByteArray(env, payload.value()));
 }
 
 DEFINE_JNI(PriceTrackingNotificationBridge)

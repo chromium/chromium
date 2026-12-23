@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/self_deleting.h"
+#include "chrome/browser/commerce/merchant_viewer/android/jni_headers/MerchantTrustSignalsEventStorage_shared_jni.h"
 #include "components/commerce/core/proto/merchant_signal_db_content.pb.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/leveldb_proto/public/proto_database.h"
@@ -31,31 +32,28 @@ class MerchantSignalDB : public base::SelfDeleting {
   MerchantSignalDB& operator=(const MerchantSignalDB&) = delete;
 
   // Save signal for key.
-  void Save(JNIEnv* env,
-            const std::string& key,
+  void Save(const std::string& key,
             const int64_t jtimestamp,
-            jni_zero::JavaRef<jobject> jcallback);
+            jni_zero::JavaRef<JRunnable> jcallback);
 
   // Load signal corresponding to key.
-  void Load(JNIEnv* env,
-            const std::string& key,
-            jni_zero::JavaRef<jobject> jcallback);
+  void Load(const std::string& key,
+            jni_zero::JavaRef<JCallback<JMerchantTrustSignalsEvent>> jcallback);
 
   // Load signal whose keys have specific prefix.
-  void LoadWithPrefix(JNIEnv* env,
-                      const std::string& prefix,
-                      jni_zero::JavaRef<jobject> jcallback);
+  void LoadWithPrefix(
+      const std::string& prefix,
+      jni_zero::JavaRef<JCallback<JList<JMerchantTrustSignalsEvent>>>
+          jcallback);
 
   // Delete entry corresponding to key.
-  void Delete(JNIEnv* env,
-              const std::string& key,
-              jni_zero::JavaRef<jobject> jcallback);
+  void Delete(const std::string& key, jni_zero::JavaRef<JRunnable> jcallback);
 
   // Delete all entries in the database.
-  void DeleteAll(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
+  void DeleteAll(jni_zero::JavaRef<JRunnable> jcallback);
 
   // Destroys this object.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
  private:
   ~MerchantSignalDB();

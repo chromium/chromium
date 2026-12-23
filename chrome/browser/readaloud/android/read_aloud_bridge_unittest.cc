@@ -33,20 +33,19 @@ TEST_F(ReadAloudBridgeTest, SetPlaybackMode) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ReadAloudBridge bridge(env, nullptr, &service_);
 
-  bridge.SetPlaybackMode(env, kJavaPlaybackModeOverview);
+  bridge.SetPlaybackMode(kJavaPlaybackModeOverview);
   EXPECT_EQ(service_.playback_mode(),
             ReadAloudService::PlaybackMode::kOverview);
 
-  bridge.SetPlaybackMode(env, kJavaPlaybackModeClassic);
+  bridge.SetPlaybackMode(kJavaPlaybackModeClassic);
   EXPECT_EQ(service_.playback_mode(),
             ReadAloudService::PlaybackMode::kClassic);
 
-  bridge.SetPlaybackMode(env, kJavaPlaybackModeUnspecified);
+  bridge.SetPlaybackMode(kJavaPlaybackModeUnspecified);
   EXPECT_EQ(service_.playback_mode(),
             ReadAloudService::PlaybackMode::kUnspecified);
 
-  EXPECT_DEATH_IF_SUPPORTED(bridge.SetPlaybackMode(env, kInvalidPlaybackMode),
-                            "");
+  EXPECT_DEATH_IF_SUPPORTED(bridge.SetPlaybackMode(kInvalidPlaybackMode), "");
 }
 
 TEST_F(ReadAloudBridgeTest, SendAiPlaybackFeedbackDropsWithoutWebContents) {
@@ -60,11 +59,11 @@ TEST_F(ReadAloudBridgeTest, SendAiPlaybackFeedbackDropsWithoutWebContents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ReadAloudBridge bridge(env, nullptr, &service_);
 
-  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(/*web_contents=*/nullptr,
                                              kJavaFeedbackTypeNone, {}));
-  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(/*web_contents=*/nullptr,
                                              kJavaFeedbackTypePositive, {}));
-  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+  EXPECT_FALSE(bridge.SendAiPlaybackFeedback(/*web_contents=*/nullptr,
                                              kJavaFeedbackTypeNegative,
                                              {kJavaReasonBadVoice}));
 }
@@ -79,11 +78,11 @@ TEST_F(ReadAloudBridgeTest, SendAiPlaybackFeedbackCrashesOnUnknownValues) {
   ReadAloudBridge bridge(env, nullptr, &service_);
 
   EXPECT_DEATH_IF_SUPPORTED(
-      bridge.SendAiPlaybackFeedback(env, /*web_contents=*/nullptr,
+      bridge.SendAiPlaybackFeedback(/*web_contents=*/nullptr,
                                     kInvalidFeedbackType, {}),
       "");
   EXPECT_DEATH_IF_SUPPORTED(bridge.SendAiPlaybackFeedback(
-                                env, /*web_contents=*/nullptr,
+                                /*web_contents=*/nullptr,
                                 kJavaFeedbackTypeNegative, {kInvalidReason}),
                             "");
 }

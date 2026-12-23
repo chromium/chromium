@@ -218,7 +218,7 @@ void FetchAndRankHelper::OnRanked(URLVisitsMetadata url_visits_metadata,
                 return;
               }
 
-              entries.push_back(Java_FetchAndRankHelper_addDataEntry(
+              entries.push_back(FetchAndRankHelperJni::addDataEntry(
                   env, static_cast<int>(AuxiliarySearchEntryType::kTab),
                   tab_data.last_active_tab.visit.url,
                   tab_data.last_active_tab.visit.title,
@@ -239,7 +239,7 @@ void FetchAndRankHelper::OnRanked(URLVisitsMetadata url_visits_metadata,
                 return;
               }
 
-              entries.push_back(Java_FetchAndRankHelper_addDataEntry(
+              entries.push_back(FetchAndRankHelperJni::addDataEntry(
                   env, static_cast<int>(AuxiliarySearchEntryType::kCustomTab),
                   history_data.last_visited.url_row.url(),
                   history_data.last_visited.url_row.title(),

@@ -16,9 +16,8 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace reader_mode::android {
 
-ScopedJavaLocalRef<jobject> ReaderModeServiceFactoryAndroid::GetForProfile(
-    JNIEnv* env,
-    Profile* profile) {
+ScopedJavaLocalRef<JWebDistillerService>
+ReaderModeServiceFactoryAndroid::GetForProfile(Profile* profile) {
   web_distiller::WebDistillerService* service =
       reader_mode::ReaderModeServiceFactory::GetForBrowserContext(profile);
   web_distiller::android::WebDistillerServiceAndroid* service_android =
@@ -26,10 +25,9 @@ ScopedJavaLocalRef<jobject> ReaderModeServiceFactoryAndroid::GetForProfile(
   return service_android->GetJavaObject();
 }
 
-static ScopedJavaLocalRef<jobject> JNI_ReaderModeServiceFactory_GetForProfile(
-    JNIEnv* env,
-    Profile* profile) {
-  return ReaderModeServiceFactoryAndroid::GetForProfile(env, profile);
+static ScopedJavaLocalRef<JWebDistillerService>
+JNI_ReaderModeServiceFactory_GetForProfile(Profile* profile) {
+  return ReaderModeServiceFactoryAndroid::GetForProfile(profile);
 }
 
 }  // namespace reader_mode::android

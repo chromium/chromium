@@ -22,7 +22,8 @@ namespace feed {
 namespace {
 using jni_zero::JavaRef;
 
-std::string JavaByteArrayToString(JNIEnv* env, JavaRef<jbyteArray> byte_array) {
+std::string JavaByteArrayToString(JNIEnv* env,
+                                  JavaRef<JArray<int8_t>> byte_array) {
   std::string result;
   base::android::JavaByteArrayToString(env, byte_array, &result);
   return result;
@@ -32,7 +33,7 @@ void OnLookupFinished(
     JNIEnv* env,
     jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int8_t>>> callback,
     PersistentKeyValueStore::Result result) {
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_result;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_result;
   if (result.get_result) {
     j_result = base::android::ToJavaByteArray(env, *result.get_result);
   }
@@ -65,10 +66,8 @@ PersistentKeyValueStore* GetStore() {
 
 static void JNI_FeedPersistentKeyValueCache_Lookup(
     JNIEnv* env,
-    JavaRef<jbyteArray> j_key,
-    JavaRef<jobject> j_response_callback) {
-  // FeedPersistentKeyValueCache.Natives.lookup declares `Object` in Java and
-  // always passes a Callback<byte[]>.
+    JavaRef<JArray<int8_t>> j_key,
+    JavaRef<JCallback<JArray<int8_t>>> j_response_callback) {
   jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int8_t>>> callback(
       j_response_callback);
 
@@ -83,11 +82,9 @@ static void JNI_FeedPersistentKeyValueCache_Lookup(
 }
 
 static void JNI_FeedPersistentKeyValueCache_Put(JNIEnv* env,
-                                                JavaRef<jbyteArray> j_key,
-                                                JavaRef<jbyteArray> j_value,
+                                                JavaRef<JArray<int8_t>> j_key,
+                                                JavaRef<JArray<int8_t>> j_value,
                                                 JavaRef<JRunnable> j_runnable) {
-  jni_zero::ScopedJavaGlobalRef<jobject> callback(j_runnable);
-
   PersistentKeyValueStore* store = GetStore();
   if (!store) {
     if (j_runnable) {
@@ -103,10 +100,8 @@ static void JNI_FeedPersistentKeyValueCache_Put(JNIEnv* env,
 
 static void JNI_FeedPersistentKeyValueCache_Evict(
     JNIEnv* env,
-    JavaRef<jbyteArray> j_key,
+    JavaRef<JArray<int8_t>> j_key,
     JavaRef<JRunnable> j_runnable) {
-  jni_zero::ScopedJavaGlobalRef<jobject> callback(j_runnable);
-
   PersistentKeyValueStore* store = GetStore();
   if (!store) {
     if (j_runnable) {

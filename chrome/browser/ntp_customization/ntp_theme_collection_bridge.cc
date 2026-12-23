@@ -26,23 +26,22 @@ using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 static jni_zero::JniUniquePtr<NtpThemeCollectionBridge>
-JNI_NtpThemeCollectionBridge_Init(JNIEnv* env,
-                                  JavaRef<JProfile> j_profile,
-                                  JavaRef<jobject> j_java_obj) {
+JNI_NtpThemeCollectionBridge_Init(
+    JavaRef<JProfile> j_profile,
+    JavaRef<JNtpThemeCollectionBridge> j_java_obj) {
   Profile* profile = Profile::FromJavaObject(j_profile);
-  return jni_zero::MakeUnique<NtpThemeCollectionBridge>(env, profile,
-                                                        j_java_obj);
+  return jni_zero::MakeUnique<NtpThemeCollectionBridge>(profile, j_java_obj);
 }
 
-NtpThemeCollectionBridge::NtpThemeCollectionBridge(JNIEnv* env,
-                                                   Profile* profile,
-                                                   JavaRef<jobject> j_java_obj)
+NtpThemeCollectionBridge::NtpThemeCollectionBridge(
+    Profile* profile,
+    JavaRef<JNtpThemeCollectionBridge> j_java_obj)
     : profile_(profile),
       ntp_background_service_(
           NtpAndroidBackgroundServiceFactory::GetForProfile(profile)),
       ntp_custom_background_service_(
           NtpAndroidCustomBackgroundServiceFactory::GetForProfile(profile)),
-      j_java_obj_(env, j_java_obj) {
+      j_java_obj_(j_java_obj) {
   CHECK(ntp_background_service_);
   CHECK(ntp_custom_background_service_);
   ntp_background_service_->AddObserver(this);
@@ -64,7 +63,6 @@ NtpThemeCollectionBridge::~NtpThemeCollectionBridge() {
 }
 
 void NtpThemeCollectionBridge::GetBackgroundCollections(
-    JNIEnv* env,
     JavaRef<JCallback<JArray<jobject>>> j_callback) {
   if (j_background_collections_callback_) {
     base::android::RunObjectCallbackAndroid(j_background_collections_callback_,
@@ -106,13 +104,10 @@ void NtpThemeCollectionBridge::OnCollectionInfoAvailable() {
   std::vector<ScopedJavaLocalRef<jobject>> j_collections;
 
   for (const auto& collection : ntp_background_service_->collection_info()) {
-    ScopedJavaLocalRef<jobject> j_collection =
-        Java_NtpThemeCollectionBridge_createCollection(
-            env, collection.collection_id, collection.collection_name,
-            collection.preview_image_url,
-            static_cast<int32_t>(
-                base::PersistentHash(collection.collection_id)));
-    j_collections.push_back(j_collection);
+    j_collections.push_back(NtpThemeCollectionBridgeJni::createCollection(
+        env, collection.collection_id, collection.collection_name,
+        collection.preview_image_url,
+        static_cast<int32_t>(base::PersistentHash(collection.collection_id))));
   }
 
   base::android::RunObjectCallbackAndroid(
@@ -130,12 +125,9 @@ void NtpThemeCollectionBridge::OnCollectionImagesAvailable() {
   std::vector<ScopedJavaLocalRef<jobject>> j_images;
 
   for (const auto& image : ntp_background_service_->collection_images()) {
-    ScopedJavaLocalRef<jobject> j_image =
-        Java_NtpThemeCollectionBridge_createImage(
-            env, image.collection_id, image.image_url,
-            image.thumbnail_image_url, image.attribution,
-            image.attribution_action_url);
-    j_images.push_back(j_image);
+    j_images.push_back(NtpThemeCollectionBridgeJni::createImage(
+        env, image.collection_id, image.image_url, image.thumbnail_image_url,
+        image.attribution, image.attribution_action_url));
   }
 
   base::android::RunObjectCallbackAndroid(
@@ -151,8 +143,8 @@ void NtpThemeCollectionBridge::OnNtpBackgroundServiceShuttingDown() {
   ntp_background_service_ = nullptr;
 }
 
-ScopedJavaLocalRef<jobject> NtpThemeCollectionBridge::GetCustomBackgroundInfo(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JCustomBackgroundInfo>
+NtpThemeCollectionBridge::GetCustomBackgroundInfo(JNIEnv* env) {
   if (!ntp_custom_background_service_) {
     return nullptr;
   }
@@ -162,7 +154,7 @@ ScopedJavaLocalRef<jobject> NtpThemeCollectionBridge::GetCustomBackgroundInfo(
     return nullptr;
   }
 
-  return Java_NtpThemeCollectionBridge_createCustomBackgroundInfo(
+  return NtpThemeCollectionBridgeJni::createCustomBackgroundInfo(
       env, background->custom_background_url, background->collection_id,
       background->is_uploaded_image, background->daily_refresh_enabled,
       background->custom_background_attribution_line_1,
@@ -172,8 +164,7 @@ ScopedJavaLocalRef<jobject> NtpThemeCollectionBridge::GetCustomBackgroundInfo(
 
 void NtpThemeCollectionBridge::OnCustomBackgroundImageUpdated() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NtpThemeCollectionBridge_onCustomBackgroundImageUpdated(env,
-                                                               j_java_obj_);
+  j_java_obj_->onCustomBackgroundImageUpdated(env);
 }
 
 void NtpThemeCollectionBridge::SetThemeCollectionImage(

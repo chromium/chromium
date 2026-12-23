@@ -4,6 +4,8 @@
 
 #include "auxiliary_search_top_site_provider_bridge.h"
 
+#include <jni.h>
+
 #include <utility>
 #include <vector>
 
@@ -72,9 +74,8 @@ AuxiliarySearchTopSiteProviderBridge::~AuxiliarySearchTopSiteProviderBridge() {
 }
 
 void AuxiliarySearchTopSiteProviderBridge::SetObserverAndTrigger(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_ref_obj) {
-  observer_ = jni_zero::ScopedJavaGlobalRef<jobject>(j_ref_obj);
+    jni_zero::JavaRef<JAuxiliarySearchTopSiteProviderBridge> j_ref_obj) {
+  observer_.Reset(j_ref_obj);
 
   CHECK(most_visited_sites_);
   most_visited_sites_->AddMostVisitedURLsObserver(this,
@@ -82,8 +83,7 @@ void AuxiliarySearchTopSiteProviderBridge::SetObserverAndTrigger(
   is_observing_ = true;
 }
 
-void AuxiliarySearchTopSiteProviderBridge::GetMostVisitedSites(
-    JNIEnv* env) const {
+void AuxiliarySearchTopSiteProviderBridge::GetMostVisitedSites() const {
   CHECK(most_visited_sites_);
 
   most_visited_sites_->RefreshTiles();
@@ -121,7 +121,7 @@ void AuxiliarySearchTopSiteProviderBridge::OnURLsAvailable(
       continue;
     }
 
-    entries.push_back(Java_AuxiliarySearchTopSiteProviderBridge_addDataEntry(
+    entries.push_back(AuxiliarySearchTopSiteProviderBridgeJni::addDataEntry(
         env, static_cast<int>(AuxiliarySearchEntryType::kTopSite), tile.url,
         tile.title, tile.last_visit_time.InMillisecondsSinceUnixEpoch(),
         kInvalidTabId,
@@ -130,19 +130,17 @@ void AuxiliarySearchTopSiteProviderBridge::OnURLsAvailable(
         convertSiteSuggestionScore(index++)));
   }
 
-  Java_AuxiliarySearchTopSiteProviderBridge_onMostVisitedSitesURLsAvailable(
-      env, observer_, entries);
+  observer_->onMostVisitedSitesURLsAvailable(env, entries);
 }
 
 void AuxiliarySearchTopSiteProviderBridge::OnIconMadeAvailable(
     const GURL& site_url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AuxiliarySearchTopSiteProviderBridge_onIconMadeAvailable(env, observer_,
-                                                                site_url);
+  observer_->onIconMadeAvailable(env, site_url);
 }
 
 static jni_zero::JniUniquePtr<AuxiliarySearchTopSiteProviderBridge>
-JNI_AuxiliarySearchTopSiteProviderBridge_Init(JNIEnv* env, Profile* profile) {
+JNI_AuxiliarySearchTopSiteProviderBridge_Init(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
 
   return jni_zero::MakeUnique<AuxiliarySearchTopSiteProviderBridge>(

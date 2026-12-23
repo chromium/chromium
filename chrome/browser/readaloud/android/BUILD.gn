@@ -424,7 +424,6 @@ static_library("native") {
   ]
 
   deps = [
-    ":jni_headers",
     "//base",
     "//chrome/common:constants",
     "//components/pref_registry",
@@ -435,6 +434,7 @@ static_library("native") {
 
   public_deps = [
     ":features_jni_headers",
+    ":jni_headers",
     "//chrome/browser/readaloud",
     "//chrome/browser/readaloud:impl",
   ]

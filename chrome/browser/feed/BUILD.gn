@@ -19,6 +19,7 @@ if (is_android) {
 
     public_deps = [
       "//base",
+      "//chrome/browser/feed/android:jni_headers",
       "//chrome/browser/profiles",
       "//chrome/browser/ui/tabs:tab_enums",
       "//components/background_task_scheduler",

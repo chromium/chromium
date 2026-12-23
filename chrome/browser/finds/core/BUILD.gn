@@ -24,6 +24,8 @@ static_library("core") {
     "../android/finds_service_android.h",
   ]
 
+  public_deps = [ "//chrome/browser/finds/android:jni_headers" ]
+
   deps = [
     "//base",
     "//chrome/app:generated_resources",

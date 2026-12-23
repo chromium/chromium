@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_READER_MODE_READER_MODE_SERVICE_FACTORY_ANDROID_H_
 #define CHROME_BROWSER_READER_MODE_READER_MODE_SERVICE_FACTORY_ANDROID_H_
 
+#include "chrome/browser/reader_mode/android/jni_headers/ReaderModeServiceFactory_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
@@ -15,8 +16,8 @@ namespace reader_mode::android {
 // ReaderModeServiceFactory.
 class ReaderModeServiceFactoryAndroid {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> GetForProfile(JNIEnv* env,
-                                                             Profile* profile);
+  static jni_zero::ScopedJavaLocalRef<JWebDistillerService> GetForProfile(
+      Profile* profile);
 };
 
 }  // namespace reader_mode::android

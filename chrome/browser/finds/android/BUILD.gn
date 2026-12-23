@@ -54,8 +54,8 @@ source_set("android") {
     "finds_service_android.h",
     "finds_service_factory_android.cc",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//chrome/browser/finds",
     "//chrome/browser/finds/core",

@@ -36,13 +36,13 @@ source_set("ntp_customization") {
     "ntp_theme_collection_bridge.cc",
   ]
   public_deps = [
+    ":jni_headers",
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/themes",
   ]
   deps = [
     ":color_payload_utils",
-    ":jni_headers",
     "//build:android_buildflags",
     "//chrome/browser:browser_process",
     "//chrome/browser:global_features",

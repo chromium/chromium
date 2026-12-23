@@ -24,6 +24,7 @@ source_set("reader_mode") {
       "reader_mode_ui_handle_android.h",
     ]
     public_deps += [
+      "//chrome/browser/reader_mode/android:jni_headers",
       "//components/web_distiller/core/eligibility",
       "//content/public/browser",
     ]

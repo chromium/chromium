@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/logging.h"
@@ -24,8 +26,8 @@ namespace android {
 static void JNI_FeedProcessScopeDependencyProvider_ProcessViewAction(
     JNIEnv* env,
     Profile* profile,
-    jni_zero::JavaRef<jbyteArray> action_data,
-    jni_zero::JavaRef<jbyteArray> logging_parameters) {
+    jni_zero::JavaRef<JArray<int8_t>> action_data,
+    jni_zero::JavaRef<JArray<int8_t>> logging_parameters) {
   if (!profile) {
     return;
   }
@@ -40,7 +42,7 @@ static void JNI_FeedProcessScopeDependencyProvider_ProcessViewAction(
       action_data_string, ToNativeLoggingParameters(env, logging_parameters));
 }
 
-static jni_zero::ScopedJavaLocalRef<jintArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
 JNI_FeedProcessScopeDependencyProvider_GetExperimentIds(JNIEnv* env) {
   auto* variations_ids_provider =
       variations::VariationsIdsProvider::GetInstance();
@@ -65,7 +67,7 @@ JNI_FeedProcessScopeDependencyProvider_GetExperimentIds(JNIEnv* env) {
   return base::android::ToJavaIntArray(env, experiment_ids);
 }
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_FeedProcessScopeDependencyProvider_GetFeedLaunchCuiMetadata(JNIEnv* env) {
   std::string feed_launch_cui_metadata;
   FeedService* service = FeedServiceFactory::GetForBrowserContext(

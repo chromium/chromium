@@ -39,7 +39,7 @@ void OnLoadCallbackSingleEntry(
   MerchantSignalProto proto = std::move(data.at(0).second);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JMerchantTrustSignalsEvent> signal =
-      Java_MerchantTrustSignalsEvent_Constructor(
+      MerchantTrustSignalsEventJni::New(
           env, proto.key() /*key*/,
           proto.trust_signals_message_displayed_timestamp() /*timestamp*/);
   base::android::RunObjectCallbackAndroid(jcallback, signal);
@@ -52,10 +52,10 @@ void OnLoadCallbackMultipleEntry(
   DCHECK(success) << "There was an error loading from MerchantSignalDB";
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JList<JMerchantTrustSignalsEvent>> jlist =
-      Java_MerchantTrustSignalsEvent_createEventList(env);
+      MerchantTrustSignalsEventJni::createEventList(env);
   for (SessionProtoDB<MerchantSignalProto>::KeyAndValue& kv : data) {
     MerchantSignalProto proto = std::move(kv.second);
-    Java_MerchantTrustSignalsEvent_createEventAndAddToList(
+    MerchantTrustSignalsEventJni::createEventAndAddToList(
         env, jlist, proto.key() /*key*/,
         proto.trust_signals_message_displayed_timestamp() /*timestamp*/);
   }
@@ -77,10 +77,9 @@ MerchantSignalDB::MerchantSignalDB(content::BrowserContext* browser_context,
                     ->GetForProfile(browser_context)) {}
 MerchantSignalDB::~MerchantSignalDB() = default;
 
-void MerchantSignalDB::Save(JNIEnv* env,
-                            const std::string& key,
+void MerchantSignalDB::Save(const std::string& key,
                             const int64_t jtimestamp,
-                            jni_zero::JavaRef<jobject> jcallback) {
+                            jni_zero::JavaRef<JRunnable> jcallback) {
   MerchantSignalProto proto;
   proto.set_key(key);
   proto.set_trust_signals_message_displayed_timestamp(jtimestamp);
@@ -90,9 +89,9 @@ void MerchantSignalDB::Save(JNIEnv* env,
                      jni_zero::ScopedJavaGlobalRef<JRunnable>(jcallback)));
 }
 
-void MerchantSignalDB::Load(JNIEnv* env,
-                            const std::string& key,
-                            jni_zero::JavaRef<jobject> jcallback) {
+void MerchantSignalDB::Load(
+    const std::string& key,
+    jni_zero::JavaRef<JCallback<JMerchantTrustSignalsEvent>> jcallback) {
   proto_db_->LoadOneEntry(
       key,
       base::BindOnce(
@@ -101,9 +100,9 @@ void MerchantSignalDB::Load(JNIEnv* env,
               jcallback)));
 }
 
-void MerchantSignalDB::LoadWithPrefix(JNIEnv* env,
-                                      const std::string& prefix,
-                                      jni_zero::JavaRef<jobject> jcallback) {
+void MerchantSignalDB::LoadWithPrefix(
+    const std::string& prefix,
+    jni_zero::JavaRef<JCallback<JList<JMerchantTrustSignalsEvent>>> jcallback) {
   proto_db_->LoadContentWithPrefix(
       prefix, base::BindOnce(&OnLoadCallbackMultipleEntry,
                              jni_zero::ScopedJavaGlobalRef<
@@ -112,9 +111,8 @@ void MerchantSignalDB::LoadWithPrefix(JNIEnv* env,
 }
 
 void MerchantSignalDB::Delete(
-    JNIEnv* env,
     const std::string& key,
-    jni_zero::JavaRef<jobject> joncomplete_for_testing) {
+    jni_zero::JavaRef<JRunnable> joncomplete_for_testing) {
   proto_db_->DeleteOneEntry(
       key, base::BindOnce(&OnUpdateCallback,
                           jni_zero::ScopedJavaGlobalRef<JRunnable>(
@@ -122,25 +120,23 @@ void MerchantSignalDB::Delete(
 }
 
 void MerchantSignalDB::DeleteAll(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> joncomplete_for_testing) {
+    jni_zero::JavaRef<JRunnable> joncomplete_for_testing) {
   proto_db_->DeleteAllContent(base::BindOnce(
       &OnUpdateCallback,
       jni_zero::ScopedJavaGlobalRef<JRunnable>(joncomplete_for_testing)));
 }
 
-void MerchantSignalDB::Destroy(JNIEnv* env) {
+void MerchantSignalDB::Destroy() {
   delete this;
 }
 
 static void JNI_MerchantTrustSignalsEventStorage_Init(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JMerchantTrustSignalsEventStorage> obj,
     jni_zero::JavaRef<JBrowserContextHandle> jprofile) {
-  Java_MerchantTrustSignalsEventStorage_setNativePtr(
-      env, obj,
-      reinterpret_cast<intptr_t>(base::MakeSelfDeleting<MerchantSignalDB>(
-          content::BrowserContextFromJavaHandle(jprofile))));
+  obj->setNativePtr(
+      env, reinterpret_cast<intptr_t>(base::MakeSelfDeleting<MerchantSignalDB>(
+               content::BrowserContextFromJavaHandle(jprofile))));
 }
 
 DEFINE_JNI(MerchantTrustSignalsEventStorage)

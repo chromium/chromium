@@ -43,7 +43,7 @@ NtpAndroidCustomBackgroundService* GetService(Profile* profile) {
 
 NtpSyncedThemeBridge::NtpSyncedThemeBridge(Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  j_java_obj_.Reset(Java_NtpSyncedThemeBridge_create(env, profile));
+  j_java_obj_.Reset(NtpSyncedThemeBridgeJni::create(env, profile));
 }
 
 NtpSyncedThemeBridge::NtpSyncedThemeBridge() = default;
@@ -53,15 +53,14 @@ NtpSyncedThemeBridge::~NtpSyncedThemeBridge() = default;
 void NtpSyncedThemeBridge::OnChromeColorSynced(int color_id,
                                                bool daily_refresh_enabled) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NtpSyncedThemeBridge_onChromeColorSynced(env, j_java_obj_, color_id,
-                                                daily_refresh_enabled);
+  j_java_obj_->onChromeColorSynced(env, color_id, daily_refresh_enabled);
 }
 
 void NtpSyncedThemeBridge::OnCustomColorSynced(
     const AndroidCustomThemeColors& colors) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NtpSyncedThemeBridge_onCustomColorSynced(
-      env, j_java_obj_, static_cast<int32_t>(colors.primary_light),
+  j_java_obj_->onCustomColorSynced(
+      env, static_cast<int32_t>(colors.primary_light),
       static_cast<int32_t>(colors.primary_dark),
       static_cast<int32_t>(colors.background_light),
       static_cast<int32_t>(colors.background_dark));
@@ -69,24 +68,23 @@ void NtpSyncedThemeBridge::OnCustomColorSynced(
 
 void NtpSyncedThemeBridge::OnDefaultThemeSynced() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NtpSyncedThemeBridge_onDefaultThemeSynced(env, j_java_obj_);
+  j_java_obj_->onDefaultThemeSynced(env);
 }
 
 void NtpSyncedThemeBridge::OnThemeSyncReady() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NtpSyncedThemeBridge_onThemeSyncReady(env, j_java_obj_);
+  j_java_obj_->onThemeSyncReady(env);
 }
 
 void NtpSyncedThemeBridge::OnThemeCollectionUpdated(bool is_sync) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NtpSyncedThemeBridge_onThemeCollectionUpdated(env, j_java_obj_, is_sync);
+  j_java_obj_->onThemeCollectionUpdated(env, is_sync);
 }
 
 // Returns the Java NtpSyncedThemeBridge of `profile`, creating its C++ bridge
 // on first use.
-static ScopedJavaLocalRef<jobject> JNI_NtpSyncedThemeBridge_GetForProfile(
-    JNIEnv* env,
-    Profile* profile) {
+static ScopedJavaLocalRef<JNtpSyncedThemeBridge>
+JNI_NtpSyncedThemeBridge_GetForProfile(JNIEnv* env, Profile* profile) {
   return GetService(profile)
       ->GetOrCreateSyncedThemeBridge()
       ->java_object()
@@ -95,14 +93,13 @@ static ScopedJavaLocalRef<jobject> JNI_NtpSyncedThemeBridge_GetForProfile(
 
 // Fetches the next image for a theme collection with daily refresh enabled.
 static void JNI_NtpSyncedThemeBridge_FetchNextThemeCollectionImage(
-    JNIEnv* env,
     Profile* profile) {
   GetService(profile)->RefreshBackgroundIfNeeded();
 }
 
 // Fetches the current custom background information (e.g., URL, collection ID)
 // from NtpAndroidCustomBackgroundService.
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JNtpSyncedThemeBridge_SyncedBackgroundInfo>
 JNI_NtpSyncedThemeBridge_GetCustomBackgroundInfo(JNIEnv* env,
                                                  Profile* profile) {
   std::optional<CustomBackground> background =
@@ -111,7 +108,7 @@ JNI_NtpSyncedThemeBridge_GetCustomBackgroundInfo(JNIEnv* env,
     return nullptr;
   }
 
-  return Java_NtpSyncedThemeBridge_createCustomBackgroundInfo(
+  return NtpSyncedThemeBridgeJni::createCustomBackgroundInfo(
       env, background->custom_background_url, background->collection_id,
       background->is_uploaded_image, background->daily_refresh_enabled,
       background->custom_background_attribution_line_1,
@@ -124,21 +121,18 @@ JNI_NtpSyncedThemeBridge_GetCustomBackgroundInfo(JNIEnv* env,
 // Delivers the theme stored in preferences to the bridge of `profile` as if it
 // had just arrived from sync.
 static void JNI_NtpSyncedThemeBridge_GetStoredContinuousThemeAndNotify(
-    JNIEnv* env,
     Profile* profile) {
   GetService(profile)->GetStoredContinuousThemeAndNotify();
 }
 
 // Exposes whether the underlying Android theme sync bridge is ready.
-static bool JNI_NtpSyncedThemeBridge_IsThemeSyncReady(JNIEnv* env,
-                                                      Profile* profile) {
+static bool JNI_NtpSyncedThemeBridge_IsThemeSyncReady(Profile* profile) {
   return GetService(profile)->IsThemeSyncReady();
 }
 
 // Sets the Chrome color ID and whether it is refreshed daily on
 // NtpAndroidCustomBackgroundService.
 static void JNI_NtpSyncedThemeBridge_SetChromeColor(
-    JNIEnv* env,
     Profile* profile,
     int color_id,
     bool daily_refresh_enabled) {
@@ -147,15 +141,13 @@ static void JNI_NtpSyncedThemeBridge_SetChromeColor(
 
 // Resets the custom background on NtpAndroidCustomBackgroundService.
 static void JNI_NtpSyncedThemeBridge_ResetCustomBackgroundInfo(
-    JNIEnv* env,
     Profile* profile) {
   GetService(profile)->ResetCustomBackgroundInfo();
 }
 
 // Marks the current theme as local to the device on
 // NtpAndroidCustomBackgroundService.
-static void JNI_NtpSyncedThemeBridge_SelectLocalTheme(JNIEnv* env,
-                                                      Profile* profile) {
+static void JNI_NtpSyncedThemeBridge_SelectLocalTheme(Profile* profile) {
   GetService(profile)->SelectLocalBackgroundImage(base::FilePath());
 }
 
@@ -163,7 +155,6 @@ static void JNI_NtpSyncedThemeBridge_SelectLocalTheme(JNIEnv* env,
 // attribution action URL, primary color, and daily refresh state, and notifies
 // the sync bridge.
 static void JNI_NtpSyncedThemeBridge_UpdateCustomBackgroundPrefsWithColor(
-    JNIEnv* env,
     Profile* profile,
     const GURL& url,
     const std::string& collection_id,

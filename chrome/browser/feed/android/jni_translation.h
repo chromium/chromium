@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_FEED_ANDROID_JNI_TRANSLATION_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include "components/feed/core/v2/public/logging_parameters.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -16,7 +17,7 @@ namespace android {
 
 LoggingParameters ToNativeLoggingParameters(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> logging_parameters);
+    jni_zero::JavaRef<JArray<int8_t>> logging_parameters);
 }
 
 }  // namespace feed

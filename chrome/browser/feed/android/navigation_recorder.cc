@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/feed/feed_service_factory.h"
@@ -31,7 +31,6 @@ SurfaceId FromJavaSurfaceId(int32_t surface_id) {
 
 // Records how long a user visits a Feeds card when the Tab was foreground.
 static void JNI_NavigationRecorder_ReportOpenVisitComplete(
-    JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
     int64_t visitTimeMs) {

@@ -159,9 +159,10 @@ ReadAloudService::NegativeFeedbackReason FromJavaNegativeFeedbackReason(
 
 }  // namespace
 
-ReadAloudBridge::ReadAloudBridge(JNIEnv* env,
-                                 JavaRef<jobject> j_native_bridge,
-                                 ReadAloudService* service)
+ReadAloudBridge::ReadAloudBridge(
+    JNIEnv* env,
+    JavaRef<JReadAloudNativeBridge> j_native_bridge,
+    ReadAloudService* service)
     : weak_java_native_bridge_(env, j_native_bridge), service_(service) {}
 
 ReadAloudBridge::~ReadAloudBridge() {
@@ -175,39 +176,38 @@ ReadAloudBridge::~ReadAloudBridge() {
 void ReadAloudBridge::OnMetadataAvailable(std::string_view title,
                                           std::string_view publisher) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onMetadataAvailable(
-      env, j_bridge, std::string(title), std::string(publisher));
+  j_bridge->onMetadataAvailable(env, std::string(title),
+                                std::string(publisher));
 }
 
 void ReadAloudBridge::OnPlaybackProgressUpdated(base::TimeDelta elapsed,
                                                 base::TimeDelta duration) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onPlaybackProgressUpdated(
-      env, j_bridge, elapsed.InNanoseconds(), duration.InNanoseconds());
+  j_bridge->onPlaybackProgressUpdated(env, elapsed.InNanoseconds(),
+                                      duration.InNanoseconds());
 }
 
 void ReadAloudBridge::OnPlaybackStateChanged(
     read_aloud::mojom::PlaybackState playback_state) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onPlaybackStateChanged(
-      env, j_bridge, ToJavaPlaybackState(playback_state));
+  j_bridge->onPlaybackStateChanged(env, ToJavaPlaybackState(playback_state));
 }
 
 void ReadAloudBridge::OnVoicesAvailable(base::span<const VoiceInfo> voices) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
@@ -233,86 +233,83 @@ void ReadAloudBridge::OnVoicesAvailable(base::span<const VoiceInfo> voices) {
     tones.push_back(ToJavaVoiceTone(voice.tone));
   }
 
-  Java_ReadAloudNativeBridge_onVoicesAvailable(
-      env, j_bridge, ids, display_names, langs, regions, pitches, tones);
+  j_bridge->onVoicesAvailable(env, ids, display_names, langs, regions, pitches,
+                              tones);
 }
 
 void ReadAloudBridge::OnWordHighlightUpdated(int absolute_start_index,
                                              int absolute_end_index) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onWordHighlightUpdated(
-      env, j_bridge, absolute_start_index, absolute_end_index);
+  j_bridge->onWordHighlightUpdated(env, absolute_start_index,
+                                   absolute_end_index);
 }
 
 void ReadAloudBridge::OnTextChunked(const std::vector<std::u16string>& chunks) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onTextChunked(env, j_bridge, chunks);
+  j_bridge->onTextChunked(env, chunks);
 }
 
 void ReadAloudBridge::OnHighlightingSupported(bool supported) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onHighlightingSupported(env, j_bridge, supported);
+  j_bridge->onHighlightingSupported(env, supported);
 }
 
 void ReadAloudBridge::OnFallbackEngaged() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onFallbackEngaged(env, j_bridge);
+  j_bridge->onFallbackEngaged(env);
 }
 
 void ReadAloudBridge::OnPlaybackError(std::string_view error_message) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onPlaybackError(env, j_bridge,
-                                             std::string(error_message));
+  j_bridge->onPlaybackError(env, std::string(error_message));
 }
 
 void ReadAloudBridge::OnVoicePreviewPlaybackStateChanged(
     std::string_view voice_id,
     read_aloud::mojom::PlaybackState playback_state) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onVoicePreviewPlaybackStateChanged(
-      env, j_bridge, std::string(voice_id),
-      ToJavaPlaybackState(playback_state));
+  j_bridge->onVoicePreviewPlaybackStateChanged(
+      env, std::string(voice_id), ToJavaPlaybackState(playback_state));
 }
 
 void ReadAloudBridge::OnReadabilityResult(const GURL& url, bool is_readable) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (!j_bridge) {
     return;
   }
-  Java_ReadAloudNativeBridge_onReadabilityResult(env, j_bridge, url,
-                                                 is_readable);
+  j_bridge->onReadabilityResult(env, url, is_readable);
 }
 
 void ReadAloudBridge::OnNativeDestroyed() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_bridge = weak_java_native_bridge_.get(env);
+  ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge = GetJavaBridge(env);
   if (j_bridge) {
-    Java_ReadAloudNativeBridge_onNativeDestroyed(env, j_bridge);
+    j_bridge->onNativeDestroyed(env);
   }
   weak_java_native_bridge_.reset();
   service_ = nullptr;
@@ -325,7 +322,7 @@ void ReadAloudBridge::OnNativeDestroyed() {
 static jni_zero::JniRawPtr<ReadAloudBridge> JNI_ReadAloudNativeBridge_Init(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_native_bridge) {
+    JavaRef<JReadAloudNativeBridge> j_native_bridge) {
   if (!profile) {
     return nullptr;
   }
@@ -340,104 +337,99 @@ static jni_zero::JniRawPtr<ReadAloudBridge> JNI_ReadAloudNativeBridge_Init(
   return jni_zero::MakeRaw(bridge_ptr);
 }
 
-void ReadAloudBridge::InitializeSession(JNIEnv* env,
-                                        content::WebContents* web_contents) {
+void ReadAloudBridge::InitializeSession(content::WebContents* web_contents) {
   if (service_) {
     service_->Initialize(web_contents);
   }
 }
 
-void ReadAloudBridge::Play(JNIEnv* env, content::WebContents* web_contents) {
+void ReadAloudBridge::Play(content::WebContents* web_contents) {
   if (service_) {
     service_->Play(web_contents);
   }
 }
 
-void ReadAloudBridge::Pause(JNIEnv* env) {
+void ReadAloudBridge::Pause() {
   if (service_) {
     service_->Pause();
   }
 }
 
-void ReadAloudBridge::Stop(JNIEnv* env) {
+void ReadAloudBridge::Stop() {
   if (service_) {
     service_->Stop();
   }
 }
 
-void ReadAloudBridge::SeekToWord(JNIEnv* env,
-                                 int32_t segment_index,
+void ReadAloudBridge::SeekToWord(int32_t segment_index,
                                  int32_t character_offset) {
   if (service_) {
     service_->SeekToWord(segment_index, character_offset);
   }
 }
 
-void ReadAloudBridge::Seek(JNIEnv* env, jlong absolute_time_nanos) {
+void ReadAloudBridge::Seek(int64_t absolute_time_nanos) {
   if (service_ && absolute_time_nanos >= 0) {
     service_->Seek(base::Nanoseconds(absolute_time_nanos));
   }
 }
 
-void ReadAloudBridge::SeekRelative(JNIEnv* env, jlong offset_nanos) {
+void ReadAloudBridge::SeekRelative(int64_t offset_nanos) {
   if (service_) {
     service_->SeekRelative(base::Nanoseconds(offset_nanos));
   }
 }
 
-void ReadAloudBridge::SetPlaybackRate(JNIEnv* env, jfloat rate) {
+void ReadAloudBridge::SetPlaybackRate(float rate) {
   if (service_) {
     service_->SetPlaybackRate(rate);
   }
 }
 
-void ReadAloudBridge::SetVoice(JNIEnv* env, const std::string& voice_id) {
+void ReadAloudBridge::SetVoice(const std::string& voice_id) {
   if (service_) {
     service_->SetVoice(voice_id);
   }
 }
 
-void ReadAloudBridge::SetLanguageCode(JNIEnv* env,
-                                      const std::string& language_code) {
+void ReadAloudBridge::SetLanguageCode(const std::string& language_code) {
   if (service_) {
     service_->SetLanguageCode(language_code);
   }
 }
 
-void ReadAloudBridge::PreviewVoice(JNIEnv* env,
-                                   const std::string& voice_id,
+void ReadAloudBridge::PreviewVoice(const std::string& voice_id,
                                    const std::u16string& preview_text) {
   if (service_) {
     service_->PreviewVoice(voice_id, preview_text);
   }
 }
 
-void ReadAloudBridge::PauseVoicePreview(JNIEnv* env) {
+void ReadAloudBridge::PauseVoicePreview() {
   if (service_) {
     service_->PauseVoicePreview();
   }
 }
 
-void ReadAloudBridge::StopVoicePreview(JNIEnv* env) {
+void ReadAloudBridge::StopVoicePreview() {
   if (service_) {
     service_->StopVoicePreview();
   }
 }
 
-void ReadAloudBridge::SetPlaybackMode(JNIEnv* env, int32_t mode) {
+void ReadAloudBridge::SetPlaybackMode(int32_t mode) {
   if (service_) {
     service_->SetPlaybackMode(FromJavaPlaybackMode(mode));
   }
 }
 
-void ReadAloudBridge::SetHighlightingEnabled(JNIEnv* env, jboolean enabled) {
+void ReadAloudBridge::SetHighlightingEnabled(bool enabled) {
   if (service_) {
     service_->SetHighlightingEnabled(enabled);
   }
 }
 
 bool ReadAloudBridge::SendAiPlaybackFeedback(
-    JNIEnv* env,
     content::WebContents* web_contents,
     int32_t feedback_type,
     const std::vector<int32_t>& reasons) {
@@ -455,27 +447,33 @@ bool ReadAloudBridge::SendAiPlaybackFeedback(
       /*other_text=*/{});
 }
 
-void ReadAloudBridge::CheckReadability(JNIEnv* env, const GURL& url) {
+void ReadAloudBridge::CheckReadability(const GURL& url) {
   if (service_) {
     service_->CheckReadability(url);
   }
 }
 
-void ReadAloudBridge::InitVoices(JNIEnv* env) {
+void ReadAloudBridge::InitVoices() {
   if (service_) {
     service_->InitVoices();
   }
 }
 
 void ReadAloudBridge::Destroy(JNIEnv* env) {
-  if (ScopedJavaLocalRef<jobject> j_bridge =
-          weak_java_native_bridge_.get(env)) {
-    Java_ReadAloudNativeBridge_releaseNativePtr(env, j_bridge);
+  if (ScopedJavaLocalRef<JReadAloudNativeBridge> j_bridge =
+          GetJavaBridge(env)) {
+    j_bridge->releaseNativePtr(env);
   }
   weak_java_native_bridge_.reset();
   if (service_) {
     service_->SetDelegate(nullptr);
   }
+}
+
+ScopedJavaLocalRef<JReadAloudNativeBridge> ReadAloudBridge::GetJavaBridge(
+    JNIEnv* env) const {
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  return weak_java_native_bridge_.get(env).As<JReadAloudNativeBridge>();
 }
 
 }  // namespace readaloud

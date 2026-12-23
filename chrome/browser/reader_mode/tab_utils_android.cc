@@ -28,7 +28,6 @@ using jni_zero::JavaRef;
 namespace reader_mode::android {
 
 static void JNI_ReaderModeTabUtils_DistillCurrentPageAndViewIfSuccessful(
-    JNIEnv* env,
     JavaRef<JWebContents> j_web_contents,
     base::OnceCallback<void(bool)> callback) {
   content::WebContents* web_contents =
@@ -37,7 +36,6 @@ static void JNI_ReaderModeTabUtils_DistillCurrentPageAndViewIfSuccessful(
 }
 
 static void JNI_ReaderModeTabUtils_DistillCurrentPage(
-    JNIEnv* env,
     JavaRef<JWebContents> j_source_web_contents) {
   content::WebContents* source_web_contents =
       content::WebContents::FromJavaWebContents(j_source_web_contents);
@@ -45,7 +43,6 @@ static void JNI_ReaderModeTabUtils_DistillCurrentPage(
 }
 
 static void JNI_ReaderModeTabUtils_DistillAndView(
-    JNIEnv* env,
     JavaRef<JWebContents> j_source_web_contents,
     JavaRef<JWebContents> j_destination_web_contents) {
   content::WebContents* source_web_contents =
@@ -74,7 +71,7 @@ JNI_ReaderModeTabUtils_GetFormattedUrlFromOriginalDistillerUrl(
                                   nullptr);
 }
 
-static int32_t JNI_ReaderModeTabUtils_GetDistillerHeuristics(JNIEnv* env) {
+static int32_t JNI_ReaderModeTabUtils_GetDistillerHeuristics() {
   return static_cast<int32_t>(web_distiller::GetDistillerHeuristicsType());
 }
 

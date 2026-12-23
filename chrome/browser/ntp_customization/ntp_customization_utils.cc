@@ -95,7 +95,6 @@ bool IsEnterpriseShortcutsVisible(const PrefService& prefs) {
 // Decodes raw image bytes safely in an isolated utility sandbox process to
 // prevent in-process memory corruption and satisfy Chromium's Rule of 2.
 static void JNI_NtpCustomizationUtils_DecodeImage(
-    JNIEnv* env,
     const std::vector<uint8_t>& data,
     jni_zero::JavaRef<JCallback<JBitmap>> j_callback) {
   data_decoder::DecodeImageIsolated(
@@ -106,7 +105,7 @@ static void JNI_NtpCustomizationUtils_DecodeImage(
       gfx::Size(kMaxImageSize, kMaxImageSize),
       base::BindOnce(
           &OnImageDecoded,
-          jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>(env, j_callback)));
+          jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>(j_callback)));
 }
 
 }  // namespace ntp_customization

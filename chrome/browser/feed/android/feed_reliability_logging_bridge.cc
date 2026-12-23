@@ -101,58 +101,56 @@ int CombinedNetworkStatusCodeToCanonicalStatus(
 }  // namespace
 
 static jni_zero::JniUniquePtr<FeedReliabilityLoggingBridge>
-JNI_FeedReliabilityLoggingBridge_Init(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> j_this) {
+JNI_FeedReliabilityLoggingBridge_Init(
+    jni_zero::JavaRef<JFeedReliabilityLoggingBridge> j_this) {
   return jni_zero::MakeUnique<FeedReliabilityLoggingBridge>(j_this);
 }
 
 FeedReliabilityLoggingBridge::FeedReliabilityLoggingBridge(
-    jni_zero::JavaRef<jobject> j_this)
+    jni_zero::JavaRef<JFeedReliabilityLoggingBridge> j_this)
     : java_ref_(j_this) {}
 
 FeedReliabilityLoggingBridge::~FeedReliabilityLoggingBridge() = default;
 
 void FeedReliabilityLoggingBridge::LogFeedLaunchOtherStart(
     base::TimeTicks timestamp) {
-  Java_FeedReliabilityLoggingBridge_logOtherLaunchStart(
-      jni_zero::AttachCurrentThread(), java_ref_, ConvertTimestamp(timestamp));
+  java_ref_->logOtherLaunchStart(jni_zero::AttachCurrentThread(),
+                                 ConvertTimestamp(timestamp));
 }
 
 void FeedReliabilityLoggingBridge::LogCacheReadStart(
     base::TimeTicks timestamp) {
-  Java_FeedReliabilityLoggingBridge_logCacheReadStart(
-      jni_zero::AttachCurrentThread(), java_ref_, ConvertTimestamp(timestamp));
+  java_ref_->logCacheReadStart(jni_zero::AttachCurrentThread(),
+                               ConvertTimestamp(timestamp));
 }
 
 void FeedReliabilityLoggingBridge::LogCacheReadEnd(
     base::TimeTicks timestamp,
     feedwire::DiscoverCardReadCacheResult result) {
-  Java_FeedReliabilityLoggingBridge_logCacheReadEnd(
-      jni_zero::AttachCurrentThread(), java_ref_, ConvertTimestamp(timestamp),
-      result);
+  java_ref_->logCacheReadEnd(jni_zero::AttachCurrentThread(),
+                             ConvertTimestamp(timestamp), result);
 }
 
 void FeedReliabilityLoggingBridge::LogFeedRequestStart(
     NetworkRequestId id,
     base::TimeTicks timestamp) {
-  Java_FeedReliabilityLoggingBridge_logFeedRequestStart(
-      jni_zero::AttachCurrentThread(), java_ref_, id.GetUnsafeValue(),
-      ConvertTimestamp(timestamp));
+  java_ref_->logFeedRequestStart(jni_zero::AttachCurrentThread(),
+                                 id.GetUnsafeValue(),
+                                 ConvertTimestamp(timestamp));
 }
 
 void FeedReliabilityLoggingBridge::LogActionsUploadRequestStart(
     NetworkRequestId id,
     base::TimeTicks timestamp) {
-  Java_FeedReliabilityLoggingBridge_logActionsUploadRequestStart(
-      jni_zero::AttachCurrentThread(), java_ref_, id.GetUnsafeValue(),
-      ConvertTimestamp(timestamp));
+  java_ref_->logActionsUploadRequestStart(jni_zero::AttachCurrentThread(),
+                                          id.GetUnsafeValue(),
+                                          ConvertTimestamp(timestamp));
 }
 
 void FeedReliabilityLoggingBridge::LogRequestSent(NetworkRequestId id,
                                                   base::TimeTicks timestamp) {
-  Java_FeedReliabilityLoggingBridge_logRequestSent(
-      jni_zero::AttachCurrentThread(), java_ref_, id.GetUnsafeValue(),
-      ConvertTimestamp(timestamp));
+  java_ref_->logRequestSent(jni_zero::AttachCurrentThread(),
+                            id.GetUnsafeValue(), ConvertTimestamp(timestamp));
 }
 
 void FeedReliabilityLoggingBridge::LogResponseReceived(
@@ -160,8 +158,8 @@ void FeedReliabilityLoggingBridge::LogResponseReceived(
     int64_t server_receive_timestamp_ns,
     int64_t server_send_timestamp_ns,
     base::TimeTicks client_receive_timestamp) {
-  Java_FeedReliabilityLoggingBridge_logResponseReceived(
-      jni_zero::AttachCurrentThread(), java_ref_, id.GetUnsafeValue(),
+  java_ref_->logResponseReceived(
+      jni_zero::AttachCurrentThread(), id.GetUnsafeValue(),
       server_receive_timestamp_ns, server_send_timestamp_ns,
       ConvertTimestamp(client_receive_timestamp));
 }
@@ -170,72 +168,67 @@ void FeedReliabilityLoggingBridge::LogRequestFinished(
     NetworkRequestId id,
     base::TimeTicks timestamp,
     int combined_network_status_code) {
-  Java_FeedReliabilityLoggingBridge_logRequestFinished(
-      jni_zero::AttachCurrentThread(), java_ref_, id.GetUnsafeValue(),
+  java_ref_->logRequestFinished(
+      jni_zero::AttachCurrentThread(), id.GetUnsafeValue(),
       ConvertTimestamp(timestamp),
       CombinedNetworkStatusCodeToCanonicalStatus(combined_network_status_code));
 }
 
 void FeedReliabilityLoggingBridge::LogLoadingIndicatorShown(
     base::TimeTicks timestamp) {
-  Java_FeedReliabilityLoggingBridge_logLoadingIndicatorShown(
-      jni_zero::AttachCurrentThread(), java_ref_, ConvertTimestamp(timestamp));
+  java_ref_->logLoadingIndicatorShown(jni_zero::AttachCurrentThread(),
+                                      ConvertTimestamp(timestamp));
 }
 
 void FeedReliabilityLoggingBridge::LogAboveTheFoldRender(
     base::TimeTicks timestamp,
     feedwire::DiscoverAboveTheFoldRenderResult result) {
-  Java_FeedReliabilityLoggingBridge_logAboveTheFoldRender(
-      jni_zero::AttachCurrentThread(), java_ref_, ConvertTimestamp(timestamp),
-      result);
+  java_ref_->logAboveTheFoldRender(jni_zero::AttachCurrentThread(),
+                                   ConvertTimestamp(timestamp), result);
 }
 
 void FeedReliabilityLoggingBridge::LogLaunchFinishedAfterStreamUpdate(
     feedwire::DiscoverLaunchResult result) {
-  Java_FeedReliabilityLoggingBridge_logLaunchFinishedAfterStreamUpdate(
-      jni_zero::AttachCurrentThread(), java_ref_, result);
+  java_ref_->logLaunchFinishedAfterStreamUpdate(jni_zero::AttachCurrentThread(),
+                                                result);
 }
 
 void FeedReliabilityLoggingBridge::LogLoadMoreStarted() {
-  Java_FeedReliabilityLoggingBridge_logLoadMoreStarted(
-      jni_zero::AttachCurrentThread(), java_ref_);
+  java_ref_->logLoadMoreStarted(jni_zero::AttachCurrentThread());
 }
 
 void FeedReliabilityLoggingBridge::LogLoadMoreActionUploadRequestStarted() {
-  Java_FeedReliabilityLoggingBridge_logLoadMoreActionUploadRequestStarted(
-      jni_zero::AttachCurrentThread(), java_ref_);
+  java_ref_->logLoadMoreActionUploadRequestStarted(
+      jni_zero::AttachCurrentThread());
 }
 
 void FeedReliabilityLoggingBridge::LogLoadMoreRequestSent() {
-  Java_FeedReliabilityLoggingBridge_logLoadMoreRequestSent(
-      jni_zero::AttachCurrentThread(), java_ref_);
+  java_ref_->logLoadMoreRequestSent(jni_zero::AttachCurrentThread());
 }
 
 void FeedReliabilityLoggingBridge::LogLoadMoreResponseReceived(
     int64_t server_receive_timestamp_ns,
     int64_t server_send_timestamp_ns) {
-  Java_FeedReliabilityLoggingBridge_logLoadMoreResponseReceived(
-      jni_zero::AttachCurrentThread(), java_ref_, server_receive_timestamp_ns,
-      server_send_timestamp_ns);
+  java_ref_->logLoadMoreResponseReceived(jni_zero::AttachCurrentThread(),
+                                         server_receive_timestamp_ns,
+                                         server_send_timestamp_ns);
 }
 
 void FeedReliabilityLoggingBridge::LogLoadMoreRequestFinished(
     int combined_network_status_code) {
-  Java_FeedReliabilityLoggingBridge_logLoadMoreRequestFinished(
-      jni_zero::AttachCurrentThread(), java_ref_,
+  java_ref_->logLoadMoreRequestFinished(
+      jni_zero::AttachCurrentThread(),
       CombinedNetworkStatusCodeToCanonicalStatus(combined_network_status_code));
 }
 
 void FeedReliabilityLoggingBridge::LogLoadMoreEnded(bool success) {
-  Java_FeedReliabilityLoggingBridge_logLoadMoreEnded(
-      jni_zero::AttachCurrentThread(), java_ref_, success);
+  java_ref_->logLoadMoreEnded(jni_zero::AttachCurrentThread(), success);
 }
 
 void FeedReliabilityLoggingBridge::ReportExperiments(
     const std::vector<int32_t>& experiment_ids) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FeedReliabilityLoggingBridge_reportExperiments(env, java_ref_,
-                                                      experiment_ids);
+  java_ref_->reportExperiments(env, experiment_ids);
 }
 
 }  // namespace android

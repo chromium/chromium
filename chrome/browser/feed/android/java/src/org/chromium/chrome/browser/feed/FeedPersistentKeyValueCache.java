@@ -23,9 +23,9 @@ public class FeedPersistentKeyValueCache implements PersistentKeyValueCache {
         FeedPersistentKeyValueCacheJni.get()
                 .lookup(
                         key,
-                        new Callback<byte[]>() {
+                        new Callback<byte @Nullable []>() {
                             @Override
-                            public void onResult(byte[] result) {
+                            public void onResult(byte @Nullable [] result) {
                                 consumer.run(result);
                             }
                         });
@@ -45,7 +45,7 @@ public class FeedPersistentKeyValueCache implements PersistentKeyValueCache {
 
     @NativeMethods
     interface Natives {
-        void lookup(byte[] key, Object consumer);
+        void lookup(byte[] key, Callback<byte @Nullable []> consumer);
 
         void put(byte[] key, byte[] value, @Nullable Runnable onComplete);
 

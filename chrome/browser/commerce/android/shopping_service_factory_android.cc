@@ -18,8 +18,8 @@ const char kShoppingServiceBridgeKey[] = "shopping-service-jni-bridge-key";
 
 namespace commerce {
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_ShoppingServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JShoppingService>
+JNI_ShoppingServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile);
 
   ShoppingService* service =
@@ -35,7 +35,7 @@ JNI_ShoppingServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
 
   CHECK(bridge);
 
-  return jni_zero::ScopedJavaLocalRef<jobject>(bridge->java_ref());
+  return jni_zero::ScopedJavaLocalRef<JShoppingService>(bridge->java_ref());
 }
 
 }  // namespace commerce

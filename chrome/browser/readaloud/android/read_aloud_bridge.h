@@ -13,6 +13,7 @@
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "chrome/browser/readaloud/android/jni_headers/ReadAloudNativeBridge_shared_jni.h"
 #include "chrome/browser/readaloud/read_aloud_service.h"
 #include "chrome/browser/readaloud/read_aloud_voice_catalog.h"
 #include "content/public/browser/web_contents.h"
@@ -42,7 +43,7 @@ namespace readaloud {
 class ReadAloudBridge : public ReadAloudService::Delegate {
  public:
   ReadAloudBridge(JNIEnv* env,
-                  jni_zero::JavaRef<jobject> j_native_bridge,
+                  jni_zero::JavaRef<JReadAloudNativeBridge> j_native_bridge,
                   ReadAloudService* service);
 
   ReadAloudBridge(const ReadAloudBridge&) = delete;
@@ -71,35 +72,36 @@ class ReadAloudBridge : public ReadAloudService::Delegate {
   void OnNativeDestroyed() override;
 
   // JNI Zero instance method dispatch targets (Java -> C++ Commands):
-  void InitializeSession(JNIEnv* env, content::WebContents* web_contents);
-  void Play(JNIEnv* env, content::WebContents* web_contents);
-  void Pause(JNIEnv* env);
-  void Stop(JNIEnv* env);
-  void SeekToWord(JNIEnv* env, int32_t segment_index, int32_t character_offset);
-  void Seek(JNIEnv* env, jlong absolute_time_nanos);
-  void SeekRelative(JNIEnv* env, jlong offset_nanos);
-  void SetPlaybackRate(JNIEnv* env, jfloat rate);
-  void SetVoice(JNIEnv* env, const std::string& voice_id);
-  void SetLanguageCode(JNIEnv* env, const std::string& language_code);
-  void PreviewVoice(JNIEnv* env,
-                    const std::string& voice_id,
+  void InitializeSession(content::WebContents* web_contents);
+  void Play(content::WebContents* web_contents);
+  void Pause();
+  void Stop();
+  void SeekToWord(int32_t segment_index, int32_t character_offset);
+  void Seek(int64_t absolute_time_nanos);
+  void SeekRelative(int64_t offset_nanos);
+  void SetPlaybackRate(float rate);
+  void SetVoice(const std::string& voice_id);
+  void SetLanguageCode(const std::string& language_code);
+  void PreviewVoice(const std::string& voice_id,
                     const std::u16string& preview_text);
-  void PauseVoicePreview(JNIEnv* env);
-  void StopVoicePreview(JNIEnv* env);
-  void SetPlaybackMode(JNIEnv* env, int32_t mode);
-  void SetHighlightingEnabled(JNIEnv* env, jboolean enabled);
+  void PauseVoicePreview();
+  void StopVoicePreview();
+  void SetPlaybackMode(int32_t mode);
+  void SetHighlightingEnabled(bool enabled);
   // TODO(b/593028949): `web_contents` is currently only accepted if it matches
   // the single tab observed by `ReadAloudService`. Revisit once multiple
   // concurrent playbacks are supported (e.g. use it to look up the session).
-  bool SendAiPlaybackFeedback(JNIEnv* env,
-                              content::WebContents* web_contents,
+  bool SendAiPlaybackFeedback(content::WebContents* web_contents,
                               int32_t feedback_type,
                               const std::vector<int32_t>& reasons);
-  void CheckReadability(JNIEnv* env, const GURL& url);
-  void InitVoices(JNIEnv* env);
+  void CheckReadability(const GURL& url);
+  void InitVoices();
   void Destroy(JNIEnv* env);
 
  private:
+  jni_zero::ScopedJavaLocalRef<JReadAloudNativeBridge> GetJavaBridge(
+      JNIEnv* env) const;
+
   // Weak global reference to Java ReadAloudNativeBridge to prevent Activity
   // leaks.
   jni_zero::ScopedJavaGlobalWeakRef weak_java_native_bridge_;
