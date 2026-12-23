@@ -273,18 +273,6 @@ static_assert(
     std::is_same_v<CountingRawPtrUninitialized<int>::Impl, RawPtrCountingImpl>);
 
 template <typename T>
-using CountingRawPtrUnprotectedInRelease =
-    raw_ptr<T,
-            base::RawPtrTraits::kUseCountingImplForTest |
-                base::RawPtrTraits::kAllowPtrArithmetic |
-                base::RawPtrTraits::kIsUnprotectedInRelease>;
-
-// Ensure that the `kUseCountingImplForTest` flag selects the test impl even in
-// the presence of `kIsUnprotectedInRelease`.
-static_assert(std::is_same_v<CountingRawPtrUnprotectedInRelease<int>::Impl,
-                             RawPtrCountingImpl>);
-
-template <typename T>
 using CountingRawPtrUnprotectedInReleaseForPerformance =
     raw_ptr<T,
             base::RawPtrTraits::kUseCountingImplForTest |
@@ -2894,7 +2882,7 @@ TEST(DanglingPtrTest, DetectAndDestructor) {
 
 TEST(DanglingPtrTest, ReportIfDanglingOnNoOpImpl) {
   // Ensure ReportIfDangling compiles cleanly when RawPtrNoOpImpl is selected,
-  // such as for UnprotectedInRelease on non-BRP release builds.
+  // such as for UnprotectedInReleaseForPerformance on non-BRP release builds.
   int x = 42;
   raw_ptr<int, base::RawPtrTraits::kNoOpImpl> no_op_ptr = &x;
   no_op_ptr.ReportIfDangling();
@@ -3272,14 +3260,18 @@ static_assert(std::is_same_v<raw_ptr<char, DanglingUntriaged>,
 static_assert(
     std::is_same_v<
         uintptr_t,
-        RawPtrIfPtrT<uintptr_t, AllowPtrArithmetic | UnprotectedInRelease>>);
-static_assert(std::is_same_v<
-              raw_ptr<char, AllowPtrArithmetic | UnprotectedInRelease>,
-              RawPtrIfPtrT<char*, AllowPtrArithmetic | UnprotectedInRelease>>);
+        RawPtrIfPtrT<uintptr_t,
+                     AllowPtrArithmetic | UnprotectedInReleaseForPerformance>>);
 static_assert(
-    std::is_same_v<raw_ptr<char, AllowPtrArithmetic | UnprotectedInRelease>,
-                   RawPtrIfPtrT<raw_ptr<char>,
-                                AllowPtrArithmetic | UnprotectedInRelease>>);
+    std::is_same_v<
+        raw_ptr<char, AllowPtrArithmetic | UnprotectedInReleaseForPerformance>,
+        RawPtrIfPtrT<char*,
+                     AllowPtrArithmetic | UnprotectedInReleaseForPerformance>>);
+static_assert(
+    std::is_same_v<
+        raw_ptr<char, AllowPtrArithmetic | UnprotectedInReleaseForPerformance>,
+        RawPtrIfPtrT<raw_ptr<char>,
+                     AllowPtrArithmetic | UnprotectedInReleaseForPerformance>>);
 
 TEST_F(RawPtrTest, SentinelPointersWithHighBits) {
   // `raw_ptr.md` explicitly allows sentinel values such as

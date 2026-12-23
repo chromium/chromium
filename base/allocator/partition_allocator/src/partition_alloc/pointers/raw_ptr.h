@@ -131,28 +131,20 @@ enum class RawPtrTraits : unsigned {
   // Forces RawPtrNoOpImpl regardless of the compile-time raw_ptr
   // implementation.
   //
-  // Don't use directly, use UnprotectedInRelease instead.
+  // Don't use directly, use UnprotectedInReleaseForPerformance instead.
   kNoOpImpl = (1 << 6),
-
-  // Marks the pointer as unprotected-in-release: it gets no protection in
-  // builds that ship to users (it resolves to RawPtrNoOpImpl), but it stays
-  // instrumented in builds that enable
-  // PA_BUILDFLAG(ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR) (debug/dcheck
-  // and BRP-ASan) so that dangling-pointer detection still covers it.
-  //
-  // Unlike kNoOpImpl, this trait is preserved on the type even when the pointer
-  // is instrumented, so the instrumentation (e.g. BRP-ASan) can tell that the
-  // field is *not* protected in a release build and report accordingly.
-  //
-  // Don't use directly, use UnprotectedInRelease instead.
-  kIsUnprotectedInRelease = (1 << 7),
 
   // Marks the pointer as unprotected-in-release for performance reasons:
   // it identifies fields that are verified performance hotspots on
   // competitive benchmarks (e.g. Speedometer 3) and must remain unprotected
-  // in release builds even when REMOVE_UNPROTECTED_IN_RELEASE_TRAIT is enabled.
-  // In debug/dcheck builds, it remains protected when
-  // ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR is enabled.
+  // in release builds. In builds that enable
+  // PA_BUILDFLAG(ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR) (debug/dcheck
+  // and BRP-ASan), it stays instrumented so that dangling-pointer detection
+  // still covers it.
+  //
+  // Unlike kNoOpImpl, this trait is preserved on the type even when the pointer
+  // is instrumented, so the instrumentation (e.g. BRP-ASan) can tell that the
+  // field is *not* protected in a release build and report accordingly.
   //
   // Don't use directly, use UnprotectedInReleaseForPerformance instead.
   kIsUnprotectedInReleaseForPerformance = (1 << 8),
@@ -173,7 +165,7 @@ enum class RawPtrTraits : unsigned {
   kDummyForTest = (1 << 11),
 
   kAllMask = kMayDangle | kDisableHooks | kAllowPtrArithmetic |
-             kAllowUninitialized | kNoOpImpl | kIsUnprotectedInRelease |
+             kAllowUninitialized | kNoOpImpl |
              kIsUnprotectedInReleaseForPerformance | kUseCountingImplForTest |
              kDummyForTest,
 };
@@ -284,11 +276,7 @@ using UnderlyingImplForTraits = internal::RawPtrHookableImpl<
         RawPtrTraits::kDisableHooks),
     /*IsUnprotectedInRelease=*/partition_alloc::internal::ContainsFlags(
         Traits,
-        RawPtrTraits::kIsUnprotectedInReleaseForPerformance) ||
-        (partition_alloc::internal::ContainsFlags(
-             Traits,
-             RawPtrTraits::kIsUnprotectedInRelease) &&
-         !PA_BUILDFLAG(REMOVE_UNPROTECTED_IN_RELEASE_TRAIT))>;
+        RawPtrTraits::kIsUnprotectedInReleaseForPerformance)>;
 
 #else
 template <RawPtrTraits Traits>
@@ -308,22 +296,14 @@ constexpr bool IsPtrArithmeticAllowed([[maybe_unused]] RawPtrTraits Traits) {
 // raw_ptr as a thin wrapper, that directs calls to ImplForTraits. ImplForTraits
 // may be different from UnderlyingImplForTraits, because it may select a
 // test impl instead.
-// A pointer marked kIsUnprotectedInRelease falls back to RawPtrNoOpImpl unless
-// this build opted into instrumenting such pointers (debug/dcheck and
-// BRP-ASan), or the trait has been removed via
-// REMOVE_UNPROTECTED_IN_RELEASE_TRAIT. A pointer marked
-// kIsUnprotectedInReleaseForPerformance always falls back to RawPtrNoOpImpl in
-// release builds, but stays instrumented in debug/dcheck builds (via
-// ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR) for bug detection.
+// A pointer marked kIsUnprotectedInReleaseForPerformance falls back to
+// RawPtrNoOpImpl in release builds, but stays instrumented in builds that
+// enable PA_BUILDFLAG(ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR)
+// (debug/dcheck and BRP-ASan) for bug detection.
 constexpr bool UnprotectedInReleaseResolvesToNoOp(RawPtrTraits Traits) {
-  if (partition_alloc::internal::ContainsFlags(
-          Traits, RawPtrTraits::kIsUnprotectedInReleaseForPerformance)) {
-    return !PA_BUILDFLAG(ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR);
-  }
   return partition_alloc::internal::ContainsFlags(
-             Traits, RawPtrTraits::kIsUnprotectedInRelease) &&
-         !PA_BUILDFLAG(ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR) &&
-         !PA_BUILDFLAG(REMOVE_UNPROTECTED_IN_RELEASE_TRAIT);
+             Traits, RawPtrTraits::kIsUnprotectedInReleaseForPerformance) &&
+         !PA_BUILDFLAG(ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR);
 }
 
 template <RawPtrTraits Traits>
@@ -1202,23 +1182,14 @@ constexpr inline auto AllowUninitialized =
 // This is not meant to be added manually. You can ignore this flag.
 constexpr inline auto LeakedDanglingUntriaged = base::RawPtrTraits::kMayDangle;
 
-// Marks the pointer as unprotected-in-release. The trait is always present on
-// the type; how it resolves depends on the
-// ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR build flag (see
-// `raw_ptr_traits::ImplForTraits`):
-//   - flag off (release): resolves to RawPtrNoOpImpl, i.e. no protection.
-//   - flag on (debug/dcheck and BRP-ASan): stays instrumented so dangling
-//     pointer detection still covers it, while the instrumentation can tell
-//     that the field is unprotected in a release build.
-constexpr inline auto UnprotectedInRelease =
-    base::RawPtrTraits::kIsUnprotectedInRelease;
-
 // Marks the pointer as unprotected-in-release for performance reasons:
 // it identifies fields that are verified performance hotspots on
 // competitive benchmarks (e.g. Speedometer 3) and must remain unprotected
-// in release builds even when REMOVE_UNPROTECTED_IN_RELEASE_TRAIT is enabled.
-// In debug/dcheck builds, it remains protected when
-// ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR is enabled.
+// in release builds. In builds where
+// ENABLE_BRP_FOR_UNPROTECTED_IN_RELEASE_RAW_PTR is enabled (debug/dcheck and
+// BRP-ASan), it stays instrumented so dangling-pointer detection still covers
+// it, while the instrumentation can tell that the field is unprotected in a
+// release build.
 constexpr inline auto UnprotectedInReleaseForPerformance =
     base::RawPtrTraits::kIsUnprotectedInReleaseForPerformance;
 
