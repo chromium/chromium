@@ -1161,8 +1161,14 @@ class QuicNetworkTransactionTest
                                     false, goaway_buffer));
       mock_quic_data1.AddWrite(
           SYNCHRONOUS, ConstructClientAckPacket(write_packet_number1++, 4, 1));
-      mock_quic_data1.AddReadPause();
-      mock_quic_data1.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+      mock_quic_data1.AddReadPauseForever();
+      mock_quic_data1.AddWrite(
+          SYNCHRONOUS,
+          client_maker_->Packet(write_packet_number1++)
+              .AddAckFrame(1, 4, 1)
+              .AddConnectionCloseFrame(quic::QUIC_PEER_GOING_AWAY,
+                                       "Going away with no active streams")
+              .Build());
     }
     mock_quic_data1.AddSocketDataToFactory(&socket_factory_);
 
@@ -1252,9 +1258,6 @@ class QuicNetworkTransactionTest
     histogram_tester.ExpectTotalCount(
         "Net.NetworkTransaction.RetryOnConnectionErrors", 0);
 
-    if (!coalesce_connection_close) {
-      mock_quic_data1.Resume();
-    }
     mock_quic_data2.Resume();
     ASSERT_TRUE(base::test::RunUntil([&] {
       return mock_quic_data1.AllReadDataConsumed() &&

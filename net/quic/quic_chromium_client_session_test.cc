@@ -1779,6 +1779,249 @@ TEST_P(QuicChromiumClientSessionTest,
       IsError(ERR_CONNECTION_CLOSED));
 }
 
+TEST_P(QuicChromiumClientSessionTest, CloseGoingAwaySessionWhenIdle) {
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                      .AddConnectionCloseFrame(
+                                          quic::QUIC_PEER_GOING_AWAY,
+                                          "Going away with no active streams")
+                                      .Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+  Initialize();
+  CompleteCryptoHandshake();
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->OnHttp3GoAway(0);
+  // Closing is posted asynchronously so GOAWAY handling completes first.
+  EXPECT_TRUE(session_->connection()->connected());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !session_->connection()->connected(); }));
+  EXPECT_EQ(quic::QUIC_PEER_GOING_AWAY, session_->error());
+  quic_data.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       CloseGoingAwaySessionWhenLastStreamCloses) {
+  const quic::QuicStreamId stream_id_0 =
+      GetNthClientInitiatedBidirectionalStreamId(0);
+  const quic::QuicStreamId stream_id_1 =
+      GetNthClientInitiatedBidirectionalStreamId(1);
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(2)
+          .AddStopSendingFrame(stream_id_0, quic::QUIC_RST_ACKNOWLEDGEMENT)
+          .AddRstStreamFrame(stream_id_0, quic::QUIC_RST_ACKNOWLEDGEMENT)
+          .Build());
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(3)
+          .AddStopSendingFrame(stream_id_1, quic::QUIC_RST_ACKNOWLEDGEMENT)
+          .AddRstStreamFrame(stream_id_1, quic::QUIC_RST_ACKNOWLEDGEMENT)
+          .Build());
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(4)
+                                      .AddConnectionCloseFrame(
+                                          quic::QUIC_PEER_GOING_AWAY,
+                                          "Going away with no active streams")
+                                      .Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+  Initialize();
+  CompleteCryptoHandshake();
+
+  QuicChromiumClientStream* stream_0 =
+      QuicChromiumClientSessionPeer::CreateOutgoingStream(session_.get());
+  ASSERT_TRUE(stream_0);
+  EXPECT_EQ(stream_id_0, stream_0->id());
+
+  QuicChromiumClientStream* stream_1 =
+      QuicChromiumClientSessionPeer::CreateOutgoingStream(session_.get());
+  ASSERT_TRUE(stream_1);
+  EXPECT_EQ(stream_id_1, stream_1->id());
+
+  // GOAWAY for a later stream ID leaves existing streams active, so the
+  // session must remain open until all of them close.
+  session_->OnHttp3GoAway(GetNthClientInitiatedBidirectionalStreamId(2));
+  // Flush pending tasks to assert that the session stays connected.
+  RunUntilIdle();
+  EXPECT_TRUE(session_->connection()->connected());
+  EXPECT_EQ(2u, session_->GetNumActiveStreams());
+
+  // Closing the first stream leaves one active stream, so the session stays
+  // open.
+  session_->ResetStream(stream_id_0, quic::QUIC_RST_ACKNOWLEDGEMENT);
+  quic::QuicRstStreamFrame rst_0(quic::kInvalidControlFrameId, stream_id_0,
+                                 quic::QUIC_STREAM_NO_ERROR, 0);
+  session_->OnRstStream(rst_0);
+  EXPECT_EQ(1u, session_->GetNumActiveStreams());
+  // Flush pending tasks to assert that the session stays connected.
+  RunUntilIdle();
+  EXPECT_TRUE(session_->connection()->connected());
+
+  // Closing the last active stream triggers asynchronous connection close.
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->ResetStream(stream_id_1, quic::QUIC_RST_ACKNOWLEDGEMENT);
+  quic::QuicRstStreamFrame rst_1(quic::kInvalidControlFrameId, stream_id_1,
+                                 quic::QUIC_STREAM_NO_ERROR, 0);
+  session_->OnRstStream(rst_1);
+  EXPECT_EQ(0u, session_->GetNumActiveStreams());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !session_->connection()->connected(); }));
+  EXPECT_EQ(quic::QUIC_PEER_GOING_AWAY, session_->error());
+  quic_data.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       GoingAwayIdleSessionNotClosedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kQuicCloseGoingAwayIdleSessions);
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+  Initialize();
+  CompleteCryptoHandshake();
+
+  session_->OnHttp3GoAway(0);
+  // Flush pending tasks to assert that the idle session stays connected.
+  RunUntilIdle();
+  EXPECT_TRUE(session_->connection()->connected());
+  quic_data.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       MarkGoingAwaySetsGoingAwayAndClosesWhenIdle) {
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                      .AddConnectionCloseFrame(
+                                          quic::QUIC_PEER_GOING_AWAY,
+                                          "Going away with no active streams")
+                                      .Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+  Initialize();
+  CompleteCryptoHandshake();
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> handle =
+      session_->CreateHandle(destination_);
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->MarkGoingAway();
+  EXPECT_TRUE(
+      QuicChromiumClientSessionPeer::GetSessionGoingAway(session_.get()));
+
+  TestCompletionCallback callback;
+  EXPECT_THAT(
+      handle->RequestStream(/*requires_confirmation=*/false,
+                            callback.callback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_CONNECTION_CLOSED));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !session_->connection()->connected(); }));
+  EXPECT_EQ(quic::QUIC_PEER_GOING_AWAY, session_->error());
+  quic_data.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       MarkGoingAwayCancelsPendingStreamRequests) {
+  base::HistogramTester histogram_tester;
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(2)
+          .AddStreamsBlockedFrame(/*control_frame_id=*/1, /*stream_count=*/50,
+                                  /*unidirectional=*/false)
+          .Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+  const size_t kMaxOpenStreams = GetMaxAllowedOutgoingBidirectionalStreams();
+  for (size_t i = 0; i < kMaxOpenStreams; i++) {
+    EXPECT_TRUE(
+        QuicChromiumClientSessionPeer::CreateOutgoingStream(session_.get()));
+  }
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> handle =
+      session_->CreateHandle(destination_);
+  TestCompletionCallback callback;
+  ASSERT_THAT(
+      handle->RequestStream(/*requires_confirmation=*/false,
+                            callback.callback(), TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_IO_PENDING));
+
+  session_->MarkGoingAway();
+  EXPECT_THAT(callback.WaitForResult(), IsError(ERR_CONNECTION_CLOSED));
+  // Active streams remain open, so the session stays connected, while new
+  // handshake confirmation checks reject the going-away session.
+  EXPECT_TRUE(session_->connection()->connected());
+  EXPECT_EQ(kMaxOpenStreams, session_->GetNumActiveStreams());
+  TestCompletionCallback confirm_callback;
+  EXPECT_THAT(
+      session_->WaitForHandshakeConfirmation(confirm_callback.callback()),
+      IsError(ERR_CONNECTION_CLOSED));
+  quic_data.ExpectAllWriteDataConsumed();
+
+  // Closing the session later must not count the already-canceled pending
+  // stream request as aborted.
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->CloseSessionOnError(ERR_ABORTED, quic::QUIC_INTERNAL_ERROR,
+                                quic::ConnectionCloseBehavior::SILENT_CLOSE);
+  histogram_tester.ExpectUniqueSample(
+      "Net.QuicSession.AbortedPendingStreamRequests", 0, 1);
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       MarkGoingAwayCancelsRequestWaitingForConfirmation) {
+  crypto_client_stream_factory_.set_handshake_mode(
+      MockCryptoClientStream::ZERO_RTT);
+  client_maker_.SetEncryptionLevel(quic::ENCRYPTION_ZERO_RTT);
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                      .AddConnectionCloseFrame(
+                                          quic::QUIC_PEER_GOING_AWAY,
+                                          "Going away with no active streams")
+                                      .Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+  ASSERT_FALSE(session_->OneRttKeysAvailable());
+
+  std::unique_ptr<QuicChromiumClientSession::Handle> handle =
+      session_->CreateHandle(destination_);
+  TestCompletionCallback callback;
+  ASSERT_THAT(
+      handle->RequestStream(/*requires_confirmation=*/true, callback.callback(),
+                            TRAFFIC_ANNOTATION_FOR_TESTS),
+      IsError(ERR_IO_PENDING));
+
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
+  session_->MarkGoingAway();
+  EXPECT_THAT(callback.WaitForResult(), IsError(ERR_CONNECTION_CLOSED));
+  EXPECT_FALSE(session_->connection()->connected());
+  quic_data.ExpectAllWriteDataConsumed();
+}
+
 TEST_P(QuicChromiumClientSessionTest,
        MalformedGoAwayClosesConnectionWithoutRetryableError) {
   MockQuicData quic_data(version_);
@@ -1862,6 +2105,11 @@ TEST_P(QuicChromiumClientSessionTest,
 
   MockQuicData quic_data(version_);
   quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                      .AddConnectionCloseFrame(
+                                          quic::QUIC_PEER_GOING_AWAY,
+                                          "Going away with no active streams")
+                                      .Build());
   quic_data.AddRead(ASYNC, ERR_IO_PENDING);
   quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
   quic_data.AddSocketDataToFactory(&socket_factory_);
@@ -1878,6 +2126,7 @@ TEST_P(QuicChromiumClientSessionTest,
                             TRAFFIC_ANNOTATION_FOR_TESTS),
       IsError(ERR_IO_PENDING));
 
+  EXPECT_CALL(*session_, UnregisterQuicConnectionClosePayload());
   session_->OnHttp3GoAway(0);
   EXPECT_THAT(callback.WaitForResult(),
               IsError(ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED));

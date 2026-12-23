@@ -2485,6 +2485,11 @@ EVENT_TYPE(QUIC_SESSION_POOL_CANNOT_POOL_WITH_EXISTING_SESSIONS)
 //   }
 EVENT_TYPE(QUIC_SESSION_POOL_CLOSE_ALL_SESSIONS)
 
+// Emitted when all active QUIC sessions in the pool are marked as going away.
+// The event parameters are:
+//   {
+//     "reason": <String describing why sessions are marked going away>,
+//   }
 EVENT_TYPE(QUIC_SESSION_POOL_MARK_ALL_ACTIVE_SESSIONS_GOING_AWAY)
 
 // ------------------------------------------------------------------------

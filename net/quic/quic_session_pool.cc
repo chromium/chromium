@@ -2821,20 +2821,23 @@ void QuicSessionPool::NotifyActiveJobsOfSessionActivation(
 
 void QuicSessionPool::MarkAllActiveSessionsGoingAway(
     AllActiveSessionsGoingAwayReason reason) {
-  net_log_.AddEvent(
-      NetLogEventType::QUIC_SESSION_POOL_MARK_ALL_ACTIVE_SESSIONS_GOING_AWAY);
+  net_log_.AddEventWithStringParams(
+      NetLogEventType::QUIC_SESSION_POOL_MARK_ALL_ACTIVE_SESSIONS_GOING_AWAY,
+      "reason", AllActiveSessionsGoingAwayReasonToString(reason));
   base::UmaHistogramCounts10000(
       base::StrCat({"Net.QuicActiveSessionCount.",
                     AllActiveSessionsGoingAwayReasonToString(reason)}),
       active_sessions_.size());
   while (!active_sessions_.empty()) {
+    size_t initial_size = active_sessions_.size();
     QuicChromiumClientSession* session = active_sessions_.begin()->second;
     // If IP address change is detected, disable session's connectivity
     // monitoring by remove the Delegate.
     if (reason == kIPAddressChanged) {
       connectivity_monitor_.OnSessionGoingAwayOnIPAddressChange(session);
     }
-    OnSessionGoingAway(session);
+    session->MarkGoingAway();
+    CHECK_NE(initial_size, active_sessions_.size());
   }
 }
 

@@ -97,6 +97,8 @@ namespace net {
 
 namespace features {
 
+BASE_FEATURE(kQuicCloseGoingAwayIdleSessions, base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kQuicMigrationIgnoreDisconnectSignalDuringProbing,
              "kQuicMigrationIgnoreDisconnectSignalDuringProbing",
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1571,6 +1573,10 @@ int QuicChromiumClientSession::WaitForHandshakeConfirmation(
     return ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED;
   }
 
+  if (going_away_) {
+    return ERR_CONNECTION_CLOSED;
+  }
+
   if (OneRttKeysAvailable()) {
     return OK;
   }
@@ -1938,6 +1944,7 @@ void QuicChromiumClientSession::OnStreamClosed(quic::QuicStreamId stream_id) {
                                        stream->num_duplicate_frames_received());
   }
   quic::QuicSpdyClientSessionBase::OnStreamClosed(stream_id);
+  MaybeCloseGoingAwaySession();
 }
 
 bool QuicChromiumClientSession::ShouldKeepConnectionAlive() const {
@@ -3615,6 +3622,12 @@ void QuicChromiumClientSession::CloseSessionOnErrorLater(
   NotifyFactoryOfSessionClosedLater();
 }
 
+void QuicChromiumClientSession::MarkGoingAway() {
+  NotifyFactoryOfSessionGoingAway();
+  CancelAllRequests(ERR_CONNECTION_CLOSED);
+  NotifyRequestsOfConfirmation(ERR_CONNECTION_CLOSED);
+}
+
 void QuicChromiumClientSession::NotifyAllStreamsOfError(int net_error) {
   PerformActionOnActiveStreams([net_error](quic::QuicStream* stream) {
     static_cast<QuicChromiumClientStreamBase*>(stream)->OnError(net_error);
@@ -4452,6 +4465,31 @@ void QuicChromiumClientSession::NotifyFactoryOfSessionGoingAway() {
   if (session_pool_) {
     session_pool_->OnSessionGoingAway(this);
   }
+  MaybeCloseGoingAwaySession();
+}
+
+void QuicChromiumClientSession::MaybeCloseGoingAwaySession() {
+  if (!going_away_ || close_if_idle_pending_ || !connection()->connected() ||
+      HasActiveRequestStreams() ||
+      !base::FeatureList::IsEnabled(
+          features::kQuicCloseGoingAwayIdleSessions)) {
+    return;
+  }
+  close_if_idle_pending_ = true;
+  task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(&QuicChromiumClientSession::CloseIfGoingAwayAndIdle,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void QuicChromiumClientSession::CloseIfGoingAwayAndIdle() {
+  close_if_idle_pending_ = false;
+  if (!going_away_ || !connection()->connected() || HasActiveRequestStreams()) {
+    return;
+  }
+  connection()->CloseConnection(
+      quic::QUIC_PEER_GOING_AWAY, "Going away with no active streams",
+      quic::ConnectionCloseBehavior::SEND_CONNECTION_CLOSE_PACKET);
 }
 
 void QuicChromiumClientSession::NotifyFactoryOfSessionClosedLater() {

@@ -4654,6 +4654,12 @@ TEST_P(QuicSessionPoolTest, GoAwaySessionsOnIPAddressChanged) {
       ASYNC, ConstructOkResponsePacket(
                  1, GetNthClientInitiatedBidirectionalStreamId(0), true));
   quic_data1.AddReadPauseForever();
+  quic_data1.AddWrite(SYNCHRONOUS, client_maker_.Packet(packet_num++)
+                                       .AddAckFrame(1, 1, 1)
+                                       .AddConnectionCloseFrame(
+                                           quic::QUIC_PEER_GOING_AWAY,
+                                           "Going away with no active streams")
+                                       .Build());
   quic_data1.AddSocketDataToFactory(socket_factory_.get());
 
   client_maker_.Reset();
@@ -4680,8 +4686,9 @@ TEST_P(QuicSessionPoolTest, GoAwaySessionsOnIPAddressChanged) {
                                          CompletionOnceCallback()));
 
   // Ensure that session is alive and active.
-  QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+  base::WeakPtr<QuicChromiumClientSession> session =
+      GetActiveSession(kDefaultDestination)->GetWeakPtr();
+  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session.get()));
   EXPECT_TRUE(HasActiveSession(kDefaultDestination));
 
   // Send GET request on stream.
@@ -4695,7 +4702,9 @@ TEST_P(QuicSessionPoolTest, GoAwaySessionsOnIPAddressChanged) {
 
   // The connection should still be alive, but marked as going away.
   EXPECT_FALSE(HasActiveSession(kDefaultDestination));
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session.get()));
+  EXPECT_TRUE(
+      QuicChromiumClientSessionPeer::GetSessionGoingAway(session.get()));
   EXPECT_EQ(1u, session->GetNumActiveStreams());
 
   // Resume the data, response should be read from the original connection.
@@ -4711,9 +4720,9 @@ TEST_P(QuicSessionPoolTest, GoAwaySessionsOnIPAddressChanged) {
   std::unique_ptr<HttpStream> stream2 = CreateStream(&builder2.request);
   EXPECT_TRUE(stream2.get());
 
-  // Check an active session exists for the destination.
+  // Once the last active stream completes, the going-away session is closed.
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session; }));
   EXPECT_TRUE(HasActiveSession(kDefaultDestination));
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
   QuicChromiumClientSession* session2 = GetActiveSession(kDefaultDestination);
   EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session2));
 
@@ -4723,6 +4732,173 @@ TEST_P(QuicSessionPoolTest, GoAwaySessionsOnIPAddressChanged) {
   quic_data1.ExpectAllWriteDataConsumed();
   quic_data2.ExpectAllReadDataConsumed();
   quic_data2.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicSessionPoolTest,
+       MarkAllActiveSessionsGoingAwayClosesIdleSessionAndLogsReason) {
+  quic_params_->goaway_sessions_on_ip_change = true;
+  quic_params_->migrate_sessions_on_network_change_v2 = false;
+  Initialize();
+  ProofVerifyDetailsChromium verify_details = DefaultProofVerifyDetails();
+  crypto_client_stream_factory_.AddProofVerifyDetails(&verify_details);
+
+  MockQuicData socket_data(version_);
+  socket_data.AddReadPauseForever();
+  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket(1));
+  socket_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                        .AddConnectionCloseFrame(
+                                            quic::QUIC_PEER_GOING_AWAY,
+                                            "Going away with no active streams")
+                                        .Build());
+  socket_data.AddSocketDataToFactory(socket_factory_.get());
+
+  RequestBuilder builder(this);
+  EXPECT_EQ(ERR_IO_PENDING, builder.CallRequest());
+  EXPECT_THAT(callback_.WaitForResult(), IsOk());
+  std::unique_ptr<HttpStream> stream = CreateStream(&builder.request);
+  ASSERT_TRUE(stream);
+
+  base::WeakPtr<QuicChromiumClientSession> session =
+      GetActiveSession(kDefaultDestination)->GetWeakPtr();
+  ASSERT_TRUE(session);
+  EXPECT_EQ(0u, session->GetNumActiveStreams());
+
+  RecordingNetLogObserver net_log_observer(net_log_.net_log(),
+                                           NetLogCaptureMode::kDefault);
+  NotifyIPAddressChanged();
+
+  EXPECT_FALSE(HasActiveSession(kDefaultDestination));
+  EXPECT_FALSE(session);
+  EXPECT_EQ(0u, QuicSessionPoolPeer::GetNumLiveSessions(pool_.get()));
+
+  auto entries = net_log_observer.GetEntriesWithType(
+      NetLogEventType::QUIC_SESSION_POOL_MARK_ALL_ACTIVE_SESSIONS_GOING_AWAY);
+  ASSERT_EQ(1u, entries.size());
+  const std::string* reason = entries[0].params.FindString("reason");
+  ASSERT_TRUE(reason);
+  EXPECT_EQ("IPAddressChanged", *reason);
+
+  stream.reset();
+  socket_data.ExpectAllReadDataConsumed();
+  socket_data.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicSessionPoolTest,
+       MarkAllActiveSessionsGoingAwaySetsGoingAwayWhileStreamActive) {
+  quic_params_->goaway_sessions_on_ip_change = true;
+  quic_params_->migrate_sessions_on_network_change_v2 = false;
+  Initialize();
+  ProofVerifyDetailsChromium verify_details = DefaultProofVerifyDetails();
+  crypto_client_stream_factory_.AddProofVerifyDetails(&verify_details);
+
+  MockQuicData socket_data(version_);
+  int packet_num = 1;
+  socket_data.AddWrite(SYNCHRONOUS,
+                       ConstructInitialSettingsPacket(packet_num++));
+  socket_data.AddWrite(
+      SYNCHRONOUS,
+      ConstructGetRequestPacket(
+          packet_num++, GetNthClientInitiatedBidirectionalStreamId(0), true));
+  socket_data.AddReadPause();
+  socket_data.AddRead(
+      ASYNC, ConstructOkResponsePacket(
+                 1, GetNthClientInitiatedBidirectionalStreamId(0), true));
+  socket_data.AddReadPauseForever();
+  socket_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(packet_num++)
+                                        .AddAckFrame(1, 1, 1)
+                                        .AddConnectionCloseFrame(
+                                            quic::QUIC_PEER_GOING_AWAY,
+                                            "Going away with no active streams")
+                                        .Build());
+  socket_data.AddSocketDataToFactory(socket_factory_.get());
+
+  RequestBuilder builder(this);
+  EXPECT_EQ(ERR_IO_PENDING, builder.CallRequest());
+  EXPECT_THAT(callback_.WaitForResult(), IsOk());
+  std::unique_ptr<HttpStream> stream = CreateStream(&builder.request);
+  ASSERT_TRUE(stream);
+
+  HttpRequestInfo request_info;
+  request_info.method = "GET";
+  request_info.url = GURL(kDefaultUrl);
+  request_info.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+  stream->RegisterRequest(&request_info);
+  EXPECT_EQ(OK, stream->InitializeStream(true, DEFAULT_PRIORITY, net_log_,
+                                         CompletionOnceCallback()));
+
+  base::WeakPtr<QuicChromiumClientSession> session =
+      GetActiveSession(kDefaultDestination)->GetWeakPtr();
+  ASSERT_TRUE(session);
+  std::unique_ptr<QuicChromiumClientSession::Handle> handle =
+      session->CreateHandle(kDefaultDestination);
+
+  HttpResponseInfo response;
+  HttpRequestHeaders request_headers;
+  EXPECT_EQ(OK, stream->SendRequest(request_headers, &response,
+                                    callback_.callback()));
+
+  NotifyIPAddressChanged();
+
+  // While the stream is still active, the session stays live but rejects new
+  // streams because `going_away_` is set.
+  ASSERT_TRUE(session);
+  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session.get()));
+  EXPECT_TRUE(
+      QuicChromiumClientSessionPeer::GetSessionGoingAway(session.get()));
+  TestCompletionCallback stream_callback;
+  EXPECT_THAT(handle->RequestStream(/*requires_confirmation=*/false,
+                                    stream_callback.callback(),
+                                    TRAFFIC_ANNOTATION_FOR_TESTS),
+              IsError(ERR_CONNECTION_CLOSED));
+
+  // Completing the last stream closes the going-away session.
+  socket_data.Resume();
+  EXPECT_EQ(OK, stream->ReadResponseHeaders(callback_.callback()));
+  EXPECT_EQ(200, response.headers->response_code());
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session; }));
+  EXPECT_EQ(0u, QuicSessionPoolPeer::GetNumLiveSessions(pool_.get()));
+
+  handle.reset();
+  stream.reset();
+  socket_data.ExpectAllReadDataConsumed();
+  socket_data.ExpectAllWriteDataConsumed();
+}
+
+TEST_P(QuicSessionPoolTest,
+       MarkAllActiveSessionsGoingAwayIdleSessionNotClosedWhenFeatureDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      features::kQuicCloseGoingAwayIdleSessions);
+  quic_params_->goaway_sessions_on_ip_change = true;
+  quic_params_->migrate_sessions_on_network_change_v2 = false;
+  Initialize();
+  ProofVerifyDetailsChromium verify_details = DefaultProofVerifyDetails();
+  crypto_client_stream_factory_.AddProofVerifyDetails(&verify_details);
+
+  MockQuicData socket_data(version_);
+  socket_data.AddReadPauseForever();
+  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket(1));
+  socket_data.AddSocketDataToFactory(socket_factory_.get());
+
+  RequestBuilder builder(this);
+  EXPECT_EQ(ERR_IO_PENDING, builder.CallRequest());
+  EXPECT_THAT(callback_.WaitForResult(), IsOk());
+  std::unique_ptr<HttpStream> stream = CreateStream(&builder.request);
+  ASSERT_TRUE(stream);
+
+  QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
+  ASSERT_TRUE(session);
+  EXPECT_EQ(0u, session->GetNumActiveStreams());
+
+  NotifyIPAddressChanged();
+
+  EXPECT_FALSE(HasActiveSession(kDefaultDestination));
+  EXPECT_TRUE(QuicChromiumClientSessionPeer::GetSessionGoingAway(session));
+  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+
+  stream.reset();
+  socket_data.ExpectAllReadDataConsumed();
+  socket_data.ExpectAllWriteDataConsumed();
 }
 
 TEST_P(QuicSessionPoolTest, OnIPAddressChangedWithConnectionMigration) {
@@ -17056,7 +17232,12 @@ TEST_P(QuicSessionPoolTest, OnCertDBChanged) {
 
   MockQuicData socket_data(version_);
   socket_data.AddReadPauseForever();
-  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket());
+  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket(1));
+  socket_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                        .AddConnectionCloseFrame(
+                                            quic::QUIC_PEER_GOING_AWAY,
+                                            "Going away with no active streams")
+                                        .Build());
   socket_data.AddSocketDataToFactory(socket_factory_.get());
 
   client_maker_.Reset();
@@ -17071,15 +17252,16 @@ TEST_P(QuicSessionPoolTest, OnCertDBChanged) {
   EXPECT_THAT(callback_.WaitForResult(), IsOk());
   std::unique_ptr<HttpStream> stream = CreateStream(&builder.request);
   EXPECT_TRUE(stream);
-  QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
+  base::WeakPtr<QuicChromiumClientSession> session =
+      GetActiveSession(kDefaultDestination)->GetWeakPtr();
 
-  // Synthesize a CertDatabase change notification and verify that stream saw
-  // the event.
+  // Synthesize a CertDatabase change notification and verify that the idle
+  // session is marked going away and closed.
   CertDatabase::GetInstance()->NotifyObserversTrustStoreChanged();
   base::RunLoop().RunUntilIdle();
 
   EXPECT_TRUE(pool_->has_quic_ever_worked_on_current_network());
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+  EXPECT_FALSE(session);
   EXPECT_FALSE(HasActiveSession(kDefaultDestination));
 
   // Now attempting to request a stream to the same origin should create
@@ -17093,8 +17275,6 @@ TEST_P(QuicSessionPoolTest, OnCertDBChanged) {
   EXPECT_TRUE(stream2);
   QuicChromiumClientSession* session2 = GetActiveSession(kDefaultDestination);
   EXPECT_TRUE(HasActiveSession(kDefaultDestination));
-  EXPECT_NE(session, session2);
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
   EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session2));
 
   stream2.reset();
@@ -17114,7 +17294,12 @@ TEST_P(QuicSessionPoolTest, OnCertVerifierChanged) {
 
   MockQuicData socket_data(version_);
   socket_data.AddReadPauseForever();
-  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket());
+  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket(1));
+  socket_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                        .AddConnectionCloseFrame(
+                                            quic::QUIC_PEER_GOING_AWAY,
+                                            "Going away with no active streams")
+                                        .Build());
   socket_data.AddSocketDataToFactory(socket_factory_.get());
 
   client_maker_.Reset();
@@ -17129,15 +17314,16 @@ TEST_P(QuicSessionPoolTest, OnCertVerifierChanged) {
   EXPECT_THAT(callback_.WaitForResult(), IsOk());
   std::unique_ptr<HttpStream> stream = CreateStream(&builder.request);
   EXPECT_TRUE(stream);
-  QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
+  base::WeakPtr<QuicChromiumClientSession> session =
+      GetActiveSession(kDefaultDestination)->GetWeakPtr();
 
-  // Synthesize a CertVerifier change notification and verify that stream saw
-  // the event.
+  // Synthesize a CertVerifier change notification and verify that the idle
+  // session is marked going away and closed.
   cert_verifier_->SimulateOnCertVerifierChanged();
   base::RunLoop().RunUntilIdle();
 
   EXPECT_TRUE(pool_->has_quic_ever_worked_on_current_network());
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+  EXPECT_FALSE(session);
   EXPECT_FALSE(HasActiveSession(kDefaultDestination));
 
   // Now attempting to request a stream to the same origin should create
@@ -17151,8 +17337,6 @@ TEST_P(QuicSessionPoolTest, OnCertVerifierChanged) {
   EXPECT_TRUE(stream2);
   QuicChromiumClientSession* session2 = GetActiveSession(kDefaultDestination);
   EXPECT_TRUE(HasActiveSession(kDefaultDestination));
-  EXPECT_NE(session, session2);
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
   EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session2));
 
   stream2.reset();
@@ -22409,7 +22593,12 @@ TEST_P(QuicSessionPoolTest, OnSSLContextConfigChanged) {
 
   MockQuicData socket_data(version_);
   socket_data.AddReadPauseForever();
-  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket());
+  socket_data.AddWrite(SYNCHRONOUS, ConstructInitialSettingsPacket(1));
+  socket_data.AddWrite(SYNCHRONOUS, client_maker_.Packet(2)
+                                        .AddConnectionCloseFrame(
+                                            quic::QUIC_PEER_GOING_AWAY,
+                                            "Going away with no active streams")
+                                        .Build());
   socket_data.AddSocketDataToFactory(socket_factory_.get());
 
   client_maker_.Reset();
@@ -22423,7 +22612,8 @@ TEST_P(QuicSessionPoolTest, OnSSLContextConfigChanged) {
   EXPECT_THAT(callback_.WaitForResult(), IsOk());
   std::unique_ptr<HttpStream> stream = CreateStream(&builder.request);
   EXPECT_TRUE(stream);
-  QuicChromiumClientSession* session = GetActiveSession(kDefaultDestination);
+  base::WeakPtr<QuicChromiumClientSession> session =
+      GetActiveSession(kDefaultDestination)->GetWeakPtr();
 
   SSLContextConfig ssl_config;
   ssl_config.tls13_cipher_prefer_aes_256 = true;
@@ -22431,8 +22621,11 @@ TEST_P(QuicSessionPoolTest, OnSSLContextConfigChanged) {
 
   histogram_tester.ExpectUniqueSample(
       "Net.QuicActiveSessionCount.SSLContextConfigChanged", 1, 1);
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session.get()));
   EXPECT_FALSE(HasActiveSession(kDefaultDestination));
+
+  // Once posted tasks run, the idle going-away session is closed.
+  ASSERT_TRUE(base::test::RunUntil([&] { return !session; }));
 
   // A new request to the same origin creates a new session.
   RequestBuilder builder2(this);
@@ -22441,8 +22634,7 @@ TEST_P(QuicSessionPoolTest, OnSSLContextConfigChanged) {
   std::unique_ptr<HttpStream> stream2 = CreateStream(&builder2.request);
   EXPECT_TRUE(stream2);
   QuicChromiumClientSession* session2 = GetActiveSession(kDefaultDestination);
-  EXPECT_NE(session, session2);
-  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session));
+  EXPECT_TRUE(QuicSessionPoolPeer::IsLiveSession(pool_.get(), session2));
 
   stream2.reset();
   stream.reset();

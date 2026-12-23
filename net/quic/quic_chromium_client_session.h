@@ -903,6 +903,11 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
                                 quic::QuicErrorCode quic_error,
                                 quic::ConnectionCloseBehavior behavior);
 
+  // Marks this session as going away, notifies the session pool, cancels any
+  // pending stream or confirmation requests, and schedules closing the
+  // connection if there are no active request streams.
+  void MarkGoingAway();
+
   base::DictValue GetInfoAsValue(const std::set<HostPortPair>& aliases);
 
   const NetLogWithSource& net_log() const { return net_log_; }
@@ -1236,6 +1241,14 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
   // streams, because closing a stream may cause a new stream to be created.
   void NotifyFactoryOfSessionGoingAway();
 
+  // Schedules closing the connection if this session is going away and has no
+  // active request streams.
+  void MaybeCloseGoingAwaySession();
+
+  // Closes the connection if this session is still going away, connected, and
+  // has no active request streams.
+  void CloseIfGoingAwayAndIdle();
+
   // Posts a task to notify the factory that this session has been closed.
   void NotifyFactoryOfSessionClosedLater();
 
@@ -1373,6 +1386,9 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
   // True when the session is going away, and streams may no longer be created
   // on this session. Existing stream will continue to be processed.
   bool going_away_ = false;
+  // True when a task has been posted to close this going-away session if it
+  // remains idle.
+  bool close_if_idle_pending_ = false;
   // True when a valid HTTP/3 GOAWAY frame has been received from the peer.
   bool http3_goaway_received_ = false;
   // The pool's IP address change count when this session's socket was created.
@@ -1509,6 +1525,10 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
 };
 
 namespace features {
+
+// When enabled, a QUIC session that is going away is closed once it has no
+// active request streams.
+NET_EXPORT BASE_DECLARE_FEATURE(kQuicCloseGoingAwayIdleSessions);
 
 // When enabled, network disconnect signals don't trigger immediate migration
 // when there is an ongoing migration with probing.
