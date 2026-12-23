@@ -38,7 +38,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -165,7 +164,6 @@ public class GlicExternalTriggerIntegrationTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/596232777")
     public void testTriggerBeforeFirstRun_IsReplayedAfterFirstRunWithoutCaller() throws Exception {
         // First run is checked before the external trigger, so the launcher hands the trigger to
         // first run as a PendingIntent and dispatches nothing yet. Chrome sends that PendingIntent
@@ -173,12 +171,6 @@ public class GlicExternalTriggerIntegrationTest {
         // signature check today.
         // TODO(crbug.com/585203398): Update this expectation once the routing migration decides how
         // such a trigger is handled.
-        // Clear persisted FRE state left by earlier tests in the shard so FirstRunActivity opens.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    FirstRunStatus.setFirstRunFlowComplete(false);
-                    FirstRunStatus.setFirstRunSkippedByPolicy(false);
-                });
         FirstRunActivity firstRun = null;
         try {
             var whileFirstRunShows =
@@ -198,6 +190,10 @@ public class GlicExternalTriggerIntegrationTest {
                                                                     Intent
                                                                             .FLAG_ACTIVITY_NEW_TASK)));
 
+            // Until first run is displayed, its launch transition is still collecting, and the
+            // replay and the finish below fold into it. That transition then ends with no changes
+            // and leaves every activity in it finishing but never destroyed.
+            CriteriaHelper.pollUiThread(firstRun::hasWindowFocus);
             whileFirstRunShows.assertExpected();
             PendingIntent replay =
                     IntentUtils.safeGetParcelableExtra(
@@ -217,11 +213,7 @@ public class GlicExternalTriggerIntegrationTest {
             if (firstRun != null) {
                 ApplicationTestUtils.finishActivity(firstRun);
             }
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> {
-                        FirstRunStatus.setFirstRunFlowComplete(false);
-                        FirstRunStatus.setFirstRunSkippedByPolicy(false);
-                    });
+            ThreadUtils.runOnUiThreadBlocking(() -> FirstRunStatus.setFirstRunFlowComplete(false));
         }
     }
 
