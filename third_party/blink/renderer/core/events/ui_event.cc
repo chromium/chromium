@@ -146,24 +146,39 @@ void UIEvent::Trace(Visitor* visitor) const {
   Event::Trace(visitor);
 }
 
-void UIEvent::CheckCrossOriginRelatedTarget(const Node& target,
-                                            EventTarget* related_target) {
+void UIEvent::ClearCrossOriginRelatedTarget(const Node& target) {
   if (!RuntimeEnabledFeatures::ClearCrossOriginRelatedTargetEnabled() ||
-      !related_target) {
+      !isTrusted()) {
+    return;
+  }
+  EventTarget* related_target = relatedTarget();
+  if (!related_target) {
     return;
   }
   const ExecutionContext* target_context = target.GetExecutionContext();
   const ExecutionContext* related_context =
       related_target->GetExecutionContext();
-  CHECK_EQ(!target_context, !related_context);
   // Normally we should expect the target and related target to be in the same
   // document.  However, it's possible that one of them has moved since we
   // prepared to dispatch the event.  However, any such moving must have been
   // within the same origin.
-  if (target_context != related_context) {
-    const SecurityOrigin* target_origin = target_context->GetSecurityOrigin();
-    const SecurityOrigin* related_origin = related_context->GetSecurityOrigin();
-    CHECK(target_origin->CanAccess(related_origin));
+  if (target_context && related_context) {
+    if (target_context != related_context) {
+      const SecurityOrigin* target_origin = target_context->GetSecurityOrigin();
+      const SecurityOrigin* related_origin =
+          related_context->GetSecurityOrigin();
+      if (!target_origin->CanAccess(related_origin)) {
+        SetRelatedTarget(nullptr);
+      }
+    }
+  } else {
+    // If either context is null, allow only if they are both Nodes in the same
+    // document.
+    const Node* related_node = related_target->ToNode();
+    if (!related_node ||
+        &target.GetDocument() != &related_node->GetDocument()) {
+      SetRelatedTarget(nullptr);
+    }
   }
 }
 

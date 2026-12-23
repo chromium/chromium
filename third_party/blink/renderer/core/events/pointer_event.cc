@@ -240,7 +240,7 @@ DispatchEventResult PointerEvent::DispatchEvent(EventDispatcher& dispatcher) {
 
   DCHECK(!RawTarget() || RawTarget() != relatedTarget());
 
-  CheckCrossOriginRelatedTarget(dispatcher.GetNode(), relatedTarget());
+  ClearCrossOriginRelatedTarget(dispatcher.GetNode());
   GetEventPath().AdjustForRelatedTarget(dispatcher.GetNode(), relatedTarget());
 
   return dispatcher.Dispatch();

@@ -429,7 +429,7 @@ void MouseEvent::Trace(Visitor* visitor) const {
 }
 
 DispatchEventResult MouseEvent::DispatchEvent(EventDispatcher& dispatcher) {
-  CheckCrossOriginRelatedTarget(dispatcher.GetNode(), related_target_);
+  ClearCrossOriginRelatedTarget(dispatcher.GetNode());
   // TODO(mustaq): Move click-specific code to `PointerEvent::DispatchEvent`.
   GetEventPath().AdjustForRelatedTarget(dispatcher.GetNode(), relatedTarget());
 

@@ -103,10 +103,9 @@ class CORE_EXPORT UIEvent : public Event {
   void Trace(Visitor*) const override;
 
  protected:
-  // Defense in depth: an event must never hand an EventTarget of a
+  // Defense in depth: a trusted event must never hand an EventTarget of a
   // cross-origin ExecutionContext to the target's context via `relatedTarget`.
-  void CheckCrossOriginRelatedTarget(const Node& target,
-                                     EventTarget* related_target);
+  void ClearCrossOriginRelatedTarget(const Node& target);
 
  private:
   Member<AbstractView> view_;
