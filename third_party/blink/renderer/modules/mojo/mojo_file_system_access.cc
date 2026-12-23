@@ -4,31 +4,13 @@
 
 #include "third_party/blink/renderer/modules/mojo/mojo_file_system_access.h"
 
-#include "third_party/blink/public/mojom/file_system_access/file_system_access_file_handle.mojom-blink.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/system/handle.h"
 #include "third_party/blink/renderer/core/mojo/mojo_handle.h"
 #include "third_party/blink/renderer/modules/file_system_access/file_system_file_handle.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace blink {
-
-const char MojoFileSystemAccess::kSupplementName[] = "MojoFileSystemAccess";
-
-MojoFileSystemAccess::MojoFileSystemAccess(Mojo& mojo)
-    : Supplement<Mojo>(mojo) {}
-
-// static
-MojoFileSystemAccess& MojoFileSystemAccess::From(Mojo& mojo) {
-  MojoFileSystemAccess* supplement =
-      Supplement<Mojo>::From<MojoFileSystemAccess>(mojo);
-  if (!supplement) {
-    supplement = MakeGarbageCollected<MojoFileSystemAccess>(mojo);
-    ProvideTo(mojo, supplement);
-  }
-  return *supplement;
-}
-
-void MojoFileSystemAccess::Trace(Visitor* visitor) const {
-  Supplement<Mojo>::Trace(visitor);
-}
 
 // static
 MojoHandle* MojoFileSystemAccess::getFileSystemAccessTransferToken(
