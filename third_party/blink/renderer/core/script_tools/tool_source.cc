@@ -23,7 +23,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
-#include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
 
 namespace blink {
@@ -60,16 +60,6 @@ Vector<const mojom::blink::ExposedScriptTool*> GetVisibleTools(
     }
   }
   return visible_tools;
-}
-
-// Returns the IDs of the tools in `tools`.
-HashSet<ScriptToolToken> GetToolIds(const FrozenArray<Tool>& tools) {
-  HashSet<ScriptToolToken> tool_ids;
-  tool_ids.ReserveCapacityForSize(tools.size());
-  for (const Tool* tool : tools) {
-    tool_ids.insert(tool->ToolId());
-  }
-  return tool_ids;
 }
 
 // Creates the `Tool`s for `visible_tools` in the realm of `script_state`.
@@ -196,11 +186,17 @@ void ToolSource::MaybeUpdateTools(
       GetVisibleTools(exposed_tools,
                       *GetExecutionContext()->GetSecurityOrigin(),
                       from_origins_);
+  std::ranges::sort(
+      visible_tools, [](const mojom::blink::ExposedScriptTool* a,
+                        const mojom::blink::ExposedScriptTool* b) {
+        return CodeUnitCompareLessThan(a->tool->name, b->tool->name);
+      });
   FrozenArray<Tool>* tools = CreateTools(*script_state_, visible_tools);
   // Compare the created tools, not `visible_tools`: a tool that can't be
   // created (e.g. whose schema doesn't parse) isn't in `tools_`, and must not
-  // make every update look like a change.
-  if (GetToolIds(*tools) == GetToolIds(*tools_)) {
+  // make every update look like a change. Both arrays are sorted by name, so
+  // the same tools appear in the same order.
+  if (std::ranges::equal(*tools, *tools_, {}, &Tool::ToolId, &Tool::ToolId)) {
     return;
   }
   tools_ = tools;

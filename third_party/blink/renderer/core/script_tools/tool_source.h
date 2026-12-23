@@ -53,8 +53,9 @@ class ToolSourceManager;
 // tracking the source frame and passes its tools to this object, which filters
 // them and updates `tools_`.
 //
-// `tools_` always starts empty, and `change` only fires when `tools_` changes:
-// a `ToolSource` whose source has no tools never fires `change`.
+// `tools_` always starts empty, is kept sorted by tool name in ascending code
+// unit order, and `change` only fires when `tools_` changes: a `ToolSource`
+// whose source has no tools never fires `change`.
 class CORE_EXPORT ToolSource final : public EventTarget,
                                      public ActiveScriptWrappable<ToolSource>,
                                      public ExecutionContextLifecycleObserver,

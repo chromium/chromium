@@ -313,23 +313,44 @@ TEST_F(ToolSourceManagerTest, FromOriginsFilter) {
   )");
   SendTools(MainToken(),
             {"https://example.com", "https://b.test", "https://c.test"});
-  EXPECT_EQ("example.com,b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("b.test,example.com", EvalString("updates.join(';')"));
   EXPECT_EQ("example.com", EvalString("c_updates.join(';')"));
 
   // A new tool that neither can see doesn't fire `change`.
   SendTools(MainToken(), {"https://example.com", "https://b.test",
                           "https://c.test", "https://d.test"});
-  EXPECT_EQ("example.com,b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("b.test,example.com", EvalString("updates.join(';')"));
   EXPECT_EQ("example.com", EvalString("c_updates.join(';')"));
 
   // The same tools again don't fire `change`.
   SendTools(MainToken(), {"https://example.com", "https://b.test",
                           "https://c.test", "https://d.test"});
-  EXPECT_EQ("example.com,b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("b.test,example.com", EvalString("updates.join(';')"));
 
   SendTools(MainToken(), {"https://b.test"});
-  EXPECT_EQ("example.com,b.test;b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("b.test,example.com;b.test", EvalString("updates.join(';')"));
   EXPECT_EQ("example.com;", EvalString("c_updates.join(';')"));
+}
+
+// Test that `tools` is sorted by name in ascending code-unit order, and that
+// receiving the same tools in a different order doesn't fire `change`.
+TEST_F(ToolSourceManagerTest, ToolsSortedByName) {
+  Run(CreateObserverA().c_str());
+  SendTools(MainToken(), {"https://example.com/z", "https://example.com/a",
+                          "https://example.com/_", "https://example.com/B",
+                          "https://example.com/0", "https://example.com/.",
+                          "https://example.com/-"});
+  EXPECT_EQ(
+      "example.com/-,example.com/.,example.com/0,example.com/B,"
+      "example.com/_,example.com/a,example.com/z",
+      EvalString("updates.join(';')"));
+
+  // Receiving the same tools in a different order doesn't fire `change`.
+  SendTools(MainToken(), {"https://example.com/-", "https://example.com/z",
+                          "https://example.com/.", "https://example.com/_",
+                          "https://example.com/a", "https://example.com/0",
+                          "https://example.com/B"});
+  EXPECT_EQ(1, EvalInt("updates.length"));
 }
 
 // Test that a tool that can't be created doesn't make every update of the
@@ -493,7 +514,7 @@ TEST_F(ToolSourceManagerTest, SwapLocalToRemoteDropsOldTokenNotifications) {
   SendTools(remote_token, {"https://example.com"});
   EXPECT_EQ("example.com", EvalString("updates.join(';')"));
   SendTools(remote_token, {"https://example.com", "https://b.test"});
-  EXPECT_EQ("example.com;example.com,b.test", EvalString("updates.join(';')"));
+  EXPECT_EQ("example.com;b.test,example.com", EvalString("updates.join(';')"));
 }
 
 // Test that a ToolSource created after a swap, before the tools of the new
