@@ -381,6 +381,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="4720851490453439956">Interne Google Updater-service</translation>
 <translation id="4724676981607797757">De installatie is mislukt vanwege een fout met een niet-ondersteund protocol.</translation>
 <translation id="4728575227883772061">De installatie is mislukt wegens een onbekende fout. Als Google Chrome momenteel actief is, sluit je het programma af en probeer je het opnieuw.</translation>
+<translation id="473367911429858317">Zoeken met Chrome (Bèta) openen</translation>
 <translation id="4737281654364167024">Als je wilt doorgaan, log je in bij Chrome als <ph name="EMAIL" />. Zo weet je zeker dat het beleid van je organisatie wordt toegepast.</translation>
 <translation id="4741235124132242877">Vastgezet. Gebruik Google Lens opnieuw via de werkbalk</translation>
 <translation id="475321580758063259">Update Chrome om de Chrome-gegevens in je Google-account <ph name="ACCOUNT_EMAIL" /> te blijven gebruiken</translation>
@@ -556,6 +557,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="6357670763064300993">Gemini Enterprise in Chrome</translation>
 <translation id="6360449101159168105">Terwijl dit tabblad inactief was, is er geheugen vrijgemaakt om Chrome snel te houden. Je kunt ervoor kiezen deze site altijd uit te sluiten van inactiviteit.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> is al ingelogd. Als je je browsegegevens gescheiden wilt houden, log je in Chrome in op je eigen profiel als <ph name="USER_EMAIL_ADDRESS" />. Je kunt ook onder andere je leeslijst op al je apparaten gebruiken.</translation>
+<translation id="6366302786628407111">Zoeken met Chrome (Canary) openen</translation>
 <translation id="6401458660421980302">Als je dit tabblad naar een ander apparaat wilt sturen, log je hier in bij Chrome</translation>
 <translation id="6412673304250309937">Controleert URL's aan de hand van een lijst met onveilige sites die is opgeslagen in Chrome. Als een site je wachtwoord probeert te stelen of als je een schadelijk bestand downloadt, kan Chrome ook URL's, inclusief delen van de paginacontent, naar Safe Browsing sturen.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Je organisatie sluit Chrome automatisch als deze 1 minuut niet wordt gebruikt. Browsegegevens worden verwijderd. Dit kunnen onder andere de geschiedenis, gegevens voor automatisch invullen en downloads zijn.}other{Je organisatie sluit Chrome automatisch als deze # minuten niet wordt gebruikt. Browsegegevens worden verwijderd. Dit kunnen onder andere de geschiedenis, gegevens voor automatisch invullen en downloads zijn.}}</translation>
@@ -636,6 +638,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="7033785662379319359">Een nieuwe, compactere versie van AI op het apparaat is klaar voor gebruik voor taken zoals samenvattingen en proeflezen</translation>
 <translation id="7047386856539490735">Zijn deze resultaten nuttig?</translation>
 <translation id="7051685429025310665">Je bent hier niet recent geweest. Chrome heeft <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> en <ph name="PERMISSION_3" /> verwijderd.</translation>
+<translation id="7059905507071208031">Zoeken met Chrome (Dev) openen</translation>
 <translation id="7059914902409643750">Chrome personaliseren</translation>
 <translation id="7060643578009939353">Deze video doorzoeken met Google Lens</translation>
 <translation id="7071827361006050863">Chrome verwijdert zo meteen browsegegevens</translation>
@@ -688,6 +691,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="7596160425942761210">Je kunt Chrome gebruiken als je op links in berichten, documenten en andere apps klikt</translation>
 <translation id="7627609214560473136">Ter bescherming van je gegevens kun je Chrome de rechten laten verwijderen voor sites die je niet recent hebt bezocht.</translation>
 <translation id="7641148173327520642">Je systeembeheerder heeft Google Chrome geconfigureerd om <ph name="ALTERNATIVE_BROWSER_NAME" /> te openen voor toegang tot <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Zoeken met Chrome (Dev) openen</translation>
 <translation id="7649070708921625228">Hulp</translation>
 <translation id="7651907282515937834">Chrome Enterprise-logo</translation>
 <translation id="76531479118467370">Chrome heeft deze download geblokkeerd, omdat je Safe Browsing hebt uitgezet en het bestand niet kan worden geverifieerd</translation>
@@ -755,6 +759,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="8177472873527554730">Kan content niet vinden op pagina</translation>
 <translation id="818985547157682832">De knop AI-modus van Google Zoeken op de werkbalk heeft een nieuw icoon. Klik erop om vragen te stellen terwijl je browst met de AI-modus van Google Zoeken.</translation>
 <translation id="8196526165798579689">Zoeken met Chrome Dev</translation>
+<translation id="8209232955360150691">Zoeken met Chrome (Canary) openen</translation>
 <translation id="8221491193165283816">Meestal blokkeer je meldingen. Klik hier om toe te staan dat deze site meldingen stuurt.</translation>
 <translation id="8227493674161801700">Zoeken met Chrome Bèta</translation>
 <translation id="8233224921566021881">Chrome heeft toegang tot je lokale netwerk nodig om apparaten in de buurt te vinden en te gebruiken</translation>
@@ -816,6 +821,7 @@ Je kunt pas nieuwe bookmarks opslaan in je account als je er een paar hebt verwi
 <translation id="8656634243791296665">Gemini in Chrome Dev openen</translation>
 <translation id="8669527147644353129">Google Chrome Helper</translation>
 <translation id="8679801911857917785">Hiermee wordt ook gecontroleerd welke pagina wordt getoond wanneer je Chrome start.</translation>
+<translation id="8687492176758920082">Zoeken met Chrome (bèta) openen</translation>
 <translation id="8689408573494410517">De knop Google Zoeken in zijvenster op de werkbalk heeft een nieuw icoon. Klik erop om vragen te stellen terwijl je browst met Google Zoeken in het zijvenster.</translation>
 <translation id="8699232386626916686">Chrome updaten om beveiligd te blijven</translation>
 <translation id="8712637175834984815">Begrepen</translation>

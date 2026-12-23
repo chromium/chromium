@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Marraztu, nabarmendu edo sakatu pantailako edozer bilatzeko</translation>
 <translation id="1678855624321223424">Zure erakundearen gidalerroen arabera, baliteke fitxategi honek kontuzko informazioa izatea</translation>
 <translation id="1689333818294560261">Goitizena</translation>
+<translation id="1689639016934054624">Itzuli kontrola</translation>
 <translation id="169048873465870056">Fitxa kendu, eta taldea ezabatu nahi duzu?</translation>
 <translation id="1692115862433274081">Erabili beste kontu bat</translation>
 <translation id="1692775886887472370">Berrikusi arakatze automatikoko plana</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Helbidea gailutik ezabatuko da.}other{Helbideak gailutik ezabatuko dira.}}</translation>
 <translation id="2297989278479054870">Saioa amaitu ondoren, Google-ko kontuko laster-markak, pasahitzak eta bestelako elementuak kendu egingo dira gailu honetatik.</translation>
 <translation id="2299218006564889602">Pasahitzak gailuan bertan enkriptatzen dira Google-ren Pasahitz-kudeatzailea zerbitzuan gorde aurretik.</translation>
+<translation id="2306203494839222173">Itzuli zeregina</translation>
 <translation id="2306265833370324042">Erakutsi <ph name="SEARCH_ENGINE_NAME" /> bilatzailearen xehetasunak</translation>
 <translation id="2309265394777270359">Itxi fitxa</translation>
 <translation id="2310789833878085574">Gorde eta bete automatikoki</translation>
@@ -1495,6 +1497,7 @@
 <translation id="565364728543769472">Grabatu bideo bat</translation>
 <translation id="5656431592348714536">Egutegi hobetua</translation>
 <translation id="5659593005791499971">Helbide elektronikoa</translation>
+<translation id="5662313186118174711">Kontrola hartzen ari zara</translation>
 <translation id="5666313630530585305">Hasi saioa webgune batean.</translation>
 <translation id="5669335982068190158">iPhone-a berrezarri duzunez, saioa amaitu zaizu. Saioa hasteko, sakatu aurrera egiteko aukera.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@
 <translation id="6406506848690869874">Sinkronizazioa</translation>
 <translation id="6410390304316730527">Arakatze seguruaren helburua zu balizko erasotzaileen aurrean babestea da, litekeena baita halakoek, azpikeriaz, zu zerbait arriskutsua egitera bultzatzea; esate baterako, software gaiztoa instalatu edo informazio pertsonala ezagutzera eman (adibidez, pasahitzak, telefono-zenbakiak edo kreditu-txartelak). Arakatze segurua desaktibatuz gero, tentuz ibili ezagunak edo izen onekoak ez diren webguneak arakatzean.</translation>
 <translation id="6410883413783534063">Erabili fitxak aldi berean webgune bat baino gehiago ikusteko</translation>
+<translation id="6411025555607159333">Jarraitu zereginarekin</translation>
 <translation id="6412195388778525440">Kendu fitxa</translation>
 <translation id="6417468503703810114">Jokaera lehenetsia</translation>
 <translation id="6418346271604475326">Prestatzen</translation>
@@ -2517,6 +2521,7 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="8739546376441802490">Ainguratutako webgunea lehendik dago</translation>
 <translation id="8741627442233023406">{count,plural, =1{Berrikusi fitxa…}other{Berrikusi fitxa guztiak…}}</translation>
 <translation id="8741995161408053644">Google-ko kontuko arakatze-historiaren bestelako datu batzuk gera litezke <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> webgunean.</translation>
+<translation id="8745049112258139560">Erantzun</translation>
 <translation id="8748678031495824833">Ireki orriko AA bidezko tresnak</translation>
 <translation id="8750037785291841318">Zure fitxak aurkituko dituzu hemen</translation>
 <translation id="8751126814549746156">Historia automatikoki ezabatzen da 18 hilabeteren buruan. Denbora tarte hori aldatzeko, joan Ezarpenak atalera. Zerbitzu-hornitzaileek berrikusitako elkarrizketak zure kontutik bereizten dira, eta gehienez 3 urtez gordetzen. Edonoiz <ph name="BEGIN_LINK" />desaktiba<ph name="END_LINK" /> dezakezu historiaren ezarpena.</translation>

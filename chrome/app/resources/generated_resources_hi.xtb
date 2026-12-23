@@ -533,6 +533,7 @@
 <translation id="1571738973904005196">टैब देखें: <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (मेहमान)</translation>
 <translation id="1573127087832371028">समस्या के बारे में बताएं</translation>
+<translation id="1573165005366479329">टैब ग्रुप का नाम बदलकर <ph name="GROUP_TITLE" /> किया गया.</translation>
 <translation id="1573415331092567032">इस शॉर्टकट का इस्तेमाल, Chrome के बाहर करें</translation>
 <translation id="1574335334663388774"><ph name="APP_NAME" /> का वर्शन <ph name="APP_VERSION" />, इस डिवाइस पर पहले से इंस्टॉल है</translation>
 <translation id="1578488449637163638">गहरे रंग वाला मोड</translation>
@@ -589,6 +590,7 @@
 <translation id="1632293440289326475">बैटरी लाइफ़ बढ़ाने के लिए, एनर्जी सेवर की सुविधा चालू करें</translation>
 <translation id="1634783886312010422">क्या आपने <ph name="WEBSITE" /> पर पहले ही पासवर्ड बदल दिया है?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{क्या टैब को हटाकर ग्रुप मिटाना है?}=1{क्या टैब को हटाकर ग्रुप मिटाना है?}one{क्या टैब को हटाकर ग्रुप मिटाना है?}other{क्या टैब हटाकर ग्रुप मिटाने हैं?}}</translation>
+<translation id="1637172880850650134">फ़िलहाल, कोई टैब ग्रुप उपलब्ध नहीं है</translation>
 <translation id="1637765355341780467">आपकी प्रोफ़ाइल खोलते समय कुछ गलत हो गया. हो सकता है कि कुछ सुविधाएं अनुपलब्ध हों.</translation>
 <translation id="1640672724030957280">डाउनलोड हो रहा है...</translation>
 <translation id="1641113438599504367">सुरक्षित ब्राउज़िंग</translation>
@@ -862,6 +864,7 @@
 <translation id="1921544956190977703">नुकसान पहुंचाने वाली वेबसाइटों, डाउनलोड, और एक्सटेंशन से बचने के लिए, आपके पास Chrome की सबसे मज़बूत सुरक्षा है</translation>
 <translation id="1921584744613111023"><ph name="DPI" /> dpi</translation>
 <translation id="1921600948984918136">"<ph name="NAME" />" सिर्फ़ इस डिवाइस में सेव है. अपने अन्य डिवाइसों पर इसका इस्तेमाल करने के लिए, इसे अपने खाते में सेव करें.</translation>
+<translation id="1922266179035888350"><ph name="GROUP_TITLE" /> बंद किया गया, <ph name="TAB_COUNT_TEXT" /></translation>
 <translation id="1924725605995508501"><ph name="PORT_NAME" /> (<ph name="SERVICE_NAME" />)</translation>
 <translation id="192494336144674234">इसके साथ खोलें</translation>
 <translation id="1925017091976104802">चिपकाने के लिए <ph name="MODIFIER_KEY_DESCRIPTION" /> दबाएं</translation>
@@ -1657,6 +1660,7 @@
 <translation id="2805646850212350655">Microsoft Encrypting File System</translation>
 <translation id="2805756323405976993">ऐप्लिकेशन</translation>
 <translation id="2806891468525657116">शॉर्टकट पहले से मौजूद है</translation>
+<translation id="2806942297059026841"><ph name="TITLE" />, <ph name="META" />. <ph name="ACTION" /></translation>
 <translation id="2807517655263062534">आपकी डाउनलोड की गई फ़ाइलें यहां दिखाई देती हैं</translation>
 <translation id="2814489978934728345">इस पेज को लोड करना रोकें</translation>
 <translation id="281678554528702272">ध्यान दें: साइट ऐक्सेस की इन सेटिंग को एंटरप्राइज़ नीतियों या बेहतर एपीआई से बदला जा सकता है.</translation>
@@ -2105,6 +2109,7 @@
 <translation id="3285218179623157680"><ph name="WINDOW_TITLE" /> - सबसे नीचे का व्यू</translation>
 <translation id="3285329711156774325">स्किल खोजें</translation>
 <translation id="3285969135399641759">नई स्किल सीखें</translation>
+<translation id="3287942014983548982">यहां खोलें</translation>
 <translation id="3289856944988573801">अपडेट की जाँच करने के लिए, कृपया Ethernet या वाई-फ़ाई का उपयोग करें.</translation>
 <translation id="3290249595466894471">नए खतरों का पता लगाने के लिए, पेज के नमूने, डाउनलोड, एक्सटेंशन की गतिविधि, और सिस्टम की जानकारी भी भेजी जाती है</translation>
 <translation id="3292966601422448005"><ph name="APP_NAME" /> को दी जाने वाली अनुमतियां, इंस्टॉल किए गए उससे जुड़े अन्य ऐप्लिकेशन पर भी अपने-आप लागू हो जाएंगी.</translation>
@@ -2583,6 +2588,7 @@
 <translation id="3761733456040768239"><ph name="CARD_DESCRIPTION" /> के लिए ज़्यादा कार्रवाइयां. सीवीसी सेव किया गया</translation>
 <translation id="3763549179847864476">निजता गाइड वाले पेज से, सेटिंग पर ले जाने वाला बटन</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{किसी USB डिवाइस से संचार करें}one{# USB डिवाइस से संचार करें}other{# USB डिवाइस से संचार करें}}</translation>
+<translation id="376496549735496273">किसी दूसरी विंडो में खोलें</translation>
 <translation id="3765055238058255342">इस तरह का कार्ड</translation>
 <translation id="3765841986579723851">इसमें, आज बदलाव किया गया था</translation>
 <translation id="3767835232661747729">फ़िलहाल, सिर्फ़ फ़ैमिली ग्रुप के सदस्यों के साथ पासवर्ड शेयर किए जा सकते हैं. अपने ग्रुप में शामिल करने के लिए, <ph name="BEGIN_LINK" />फ़ैमिली ग्रुप के सदस्यों को न्योता भेजें<ph name="END_LINK" />. इससे आपको Google के सभी प्लैटफ़ॉर्म पर ली गई सदस्यताओं और प्रॉडक्ट का ज़्यादा से ज़्यादा फ़ायदा मिलेगा.</translation>
@@ -3053,6 +3059,7 @@
 <translation id="4285418559658561636">पासवर्ड अपडेट करें</translation>
 <translation id="4285498937028063278">अनपिन करें</translation>
 <translation id="428565720843367874">इस फ़ाइल को स्कैन करते समय एंटी-वायरस साफ़्टवेयर अनपेक्षित रूप से विफल रहा.</translation>
+<translation id="4286544264592359864">ग्रुप पर जाएं</translation>
 <translation id="4287502603002637393">{MUTED_NOTIFICATIONS_COUNT,plural, =1{दिखाएं}one{सूचना का पूरा कॉन्टेंट दिखाएं}other{सूचनाओं का पूरा कॉन्टेंट दिखाएं}}</translation>
 <translation id="4289540628985791613">संक्षिप्त विवरण</translation>
 <translation id="428963538941819373"><ph name="HOST" /> को ब्राउज़ करते समय, ये साइटें आपके बारे में सेव की गई जानकारी का इस्तेमाल कर सकती हैं</translation>
@@ -3243,6 +3250,7 @@
 <translation id="4492544090316143330">पासवर्ड अपने फ़ोन पर पाएं</translation>
 <translation id="4493167769966437077"><ph name="LANGUAGE_NAME" /> के लिए अनुवाद करने की सुविधा कभी भी न दें</translation>
 <translation id="4495002167047709180">क्या <ph name="SITE" /> पर इस एक्सटेंशन को चलाने की अनुमति देनी है?</translation>
+<translation id="449985388460202621">नाम बदलें…</translation>
 <translation id="4500055235123625757">आपने <ph name="LINK_BEGIN" />कुछ वेबसाइटों<ph name="LINK_END" /> पर जो वीडियो या ऑडियो चलाया है, Gemini उनसे जुड़े सवालों के जवाब दे सकता है.</translation>
 <translation id="4500647907053779331">चुने गए टेक्स्ट का <ph name="LANGUAGE" /> में अनुवाद करें</translation>
 <translation id="4502477450742595012">टैब पर दायां क्लिक करें और "टैब को नए ग्रुप में जोड़ें" चुनें</translation>
@@ -3838,6 +3846,7 @@
 <translation id="5135533361271311778">बुकमार्क आइटम नहीं बना सका.</translation>
 <translation id="5136529877787728692">F7</translation>
 <translation id="5138227688689900538">कम दिखाएं</translation>
+<translation id="5138869617125822374">अलग-अलग प्रोफ़ाइलों या मोड वाली विंडो के बीच, किसी टैब का डुप्लीकेट नहीं बनाया जा सकता.</translation>
 <translation id="5139823398361067371">अपनी सुरक्षा कुंजी का पिन डालें. अगर आपको पिन नहीं पता है, तो सुरक्षा कुंजी रीसेट करनी होगी.</translation>
 <translation id="5139955368427980650">&amp;खोलें</translation>
 <translation id="5140852400507269896">{BOOKMARKS_COUNT,plural, =1{# एक्सटेंशन}one{# एक्सटेंशन}other{# एक्सटेंशन}}</translation>
@@ -4251,6 +4260,7 @@
 <translation id="5601503069213153581">पिन</translation>
 <translation id="5601833336918638013">साइटों को ब्लूटूथ डिवाइस खोजने की अनुमति न दें</translation>
 <translation id="5602586420788540146">नए टैब ग्रुप में खोलें</translation>
+<translation id="5606765675032947"><ph name="GROUP_TITLE" /> को फिर से खोला गया.</translation>
 <translation id="5606849116180480101">{NUM_EXTENSIONS,plural, =1{इस एक्सटेंशन को ब्लॉक किया गया है}one{इस एक्सटेंशन को ब्लॉक किया गया है}other{इन एक्सटेंशन को ब्लॉक किया गया है}}</translation>
 <translation id="5610867721023328944">फिर से कोशिश करें या इनमें से किसी एक थीम को चुनें.</translation>
 <translation id="5611398002774823980">खाते में सेव करें</translation>
@@ -5670,6 +5680,7 @@
 <translation id="7181329571386134105">आने वाले समय में, <ph name="CHILD_NAME" /> को आपकी अनुमति के बिना एक्सटेंशन इंस्टॉल करने की अनुमति देने के लिए, अपने डिवाइस पर Family Link ऐप्लिकेशन खोलें और <ph name="CHILD_NAME" /> के लिए Google Chrome की सेटिंग अपडेट करें.</translation>
 <translation id="7181976109296206547">लोगो, नाम, और यूआरएल में हुए बदलावों की समीक्षा करें</translation>
 <translation id="7182051712900867547">किसी दूसरे खाते का इस्तेमाल करें</translation>
+<translation id="7182605417842233439">{COUNT,plural, =1{1 ग्रुप}one{# ग्रुप}other{# ग्रुप}}</translation>
 <translation id="7182791023900310535">अपने पासवर्ड को खाते में ले जाएं</translation>
 <translation id="7184054569440068670">एआई प्लेबैक की सुविधा चालू करें</translation>
 <translation id="718427252411067142">आपका पासवर्ड अन्य लोग इस्तेमाल न कर सकें, इसके लिए ऐप्लिकेशन खोलें और अपना पासवर्ड बदलें</translation>
@@ -5721,6 +5732,7 @@
 <translation id="7222335051802562841">अपडेट पूरा करें</translation>
 <translation id="7222513457790351522"><ph name="DEVICE" /> में मौजूद अपना ब्राउज़िंग इतिहास ऐक्सेस करने के लिए, <ph name="EMAIL" /> से साइन इन करें. इसके बाद, इसके साथ इतिहास और टैब सिंक करें. इससे आपको अपने सभी डिवाइसों पर रीडिंग लिस्ट वगैरह का भी ऐक्सेस मिलेगा. सेटिंग में जाकर, सिंक करने की सुविधा को कभी भी बंद किया जा सकता है. Google आपके ब्राउज़िंग इतिहास के आधार पर, Search और अन्य सेवाओं में आपकी दिलचस्पी के मुताबिक अनुभव दे सकता है.</translation>
 <translation id="7223027547122518521">कोई ऐसी फ़ाइल चुनें जिसे देखने की अनुमति इस साइट को देनी है</translation>
+<translation id="7223425852288154590">यहां जाएं</translation>
 <translation id="7225082563376899794">पासवर्ड डालते समय, Windows Hello का इस्तेमाल करें</translation>
 <translation id="7226163413959353072">एआई असिस्टेंट, जो अहम जानकारी देता है, कॉन्सेप्ट के बारे में साफ़ तौर पर बताता है, जवाब ढूंढता है, और अन्य काम करता है</translation>
 <translation id="7227391850294393931">पेज से हटाएं</translation>
@@ -5943,6 +5955,7 @@
 <translation id="7458168200501453431">स्पेलिंग जांचने के लिए उसी सुविधा का इस्तेमाल करती है जिसका इस्तेमाल Google Search में किया जाता है. ब्रॉउज़र में जो कुछ भी लिखा जाता है उसे Google को भेजा जाता है.</translation>
 <translation id="7458933488302148148">इंटरनेट पर सुरक्षित रहने और अपने डिवाइस की सुरक्षा को मज़बूत बनाने के लिए, अपने सेव किए गए पासवर्ड की जांच करें</translation>
 <translation id="7460045493116006516">आपकी इंस्टॉल की हुई मौजूदा थीम</translation>
+<translation id="7461044771824938426"><ph name="GROUP_TITLE" /> बंद किया गया. यह सेव रहेगा.</translation>
 <translation id="7461924472993315131">पिन करें</translation>
 <translation id="7462644385455960321">टैब हॉरिज़ॉन्टल तरीके से दिखाने के लिए, फ़ुल स्क्रीन मोड से बाहर निकलें</translation>
 <translation id="7463985990119325874">आपका संगठन यह मैनेज करता है कि इन सुविधाओं से इकट्ठा किया गया डेटा कैसे इस्तेमाल किया जा सकता है.</translation>
@@ -6393,6 +6406,7 @@
 <translation id="7972837668077967426">कैनवस</translation>
 <translation id="7973776233567882054">इनमें से कौनसा विकल्प आपके नेटवर्क के बारे में बेहतर तरीके से बताता है?</translation>
 <translation id="7974713334845253259">डिफ़ॉल्ट रंग</translation>
+<translation id="7975364595067428880"><ph name="TAB_COUNT" /> · <ph name="STATUS" /></translation>
 <translation id="7977029776654598145">इस्तेमाल करने पर</translation>
 <translation id="7978100757563451333">ज़्यादा काम के जवाब देने के लिए, टैब शेयर किए जाते हैं. Google, शेयर किए गए टैब का कॉन्टेंट और यूआरएल इस्तेमाल करता है. नई चैट शुरू करने पर, आपका मौजूदा टैब शेयर हो जाता है. इस सेटिंग को किसी भी समय बदला जा सकता है.</translation>
 <translation id="7978324202327430335">यह लाइव ऑडियो ट्रांसक्रिप्शन की सुविधा देने वाली साइटों पर काम करती है</translation>
@@ -6602,6 +6616,7 @@
 <translation id="8188389033983459049">अपनी डिवाइस सेटिंग जांचें और जारी रखने के लिए उसे चालू करें</translation>
 <translation id="8188742492803591566">स्क्रीन को कास्ट करने के लिए, Chromecast या टीवी पर दिख रहा ऐक्सेस कोड डालें.</translation>
 <translation id="8189257540098107776">Google Password Manager को ऐक्सेस नहीं किया जा सका</translation>
+<translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> और 1 अन्य}one{<ph name="TAB_TITLES" /> और # अन्य}other{<ph name="TAB_TITLES" /> और # अन्य}}</translation>
 <translation id="8191230140820435481">अपने ऐप्स , एक्सटेंशन, और थीम प्रबंधित करें</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> आपकी स्क्रीन पर मौजूद कॉन्टेंट शेयर करना चाहता है.</translation>
 <translation id="8192987867137903606">वॉइस इनपुट की सुविधा बंद करें</translation>
@@ -6671,6 +6686,7 @@
 <translation id="8256319818471787266">स्‍पार्की</translation>
 <translation id="8257950718085972371">कैमरे की एक्सेस ब्लॉक करना जारी रखें</translation>
 <translation id="8258027225380843424">इंपोर्ट हो गया है!</translation>
+<translation id="8259757625041639445">इस विंडो में फिर से खोलें</translation>
 <translation id="8260177673299865994">डाउनलोड सुरक्षा सेवा को बेहतर बनाएं</translation>
 <translation id="8261378640211443080">यह एक्सटेंशन <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> में सूचीबद्ध नहीं है और यह आपकी जानकारी के बिना जोड़ा गया हो सकता है.</translation>
 <translation id="8261506727792406068">मिटाएं</translation>
@@ -7013,6 +7029,7 @@
 <translation id="8636500887554457830">साइटों को पॉप-अप भेजने या रीडायरेक्ट इस्तेमाल करने की अनुमति न दें</translation>
 <translation id="8636514272606969031">साइड पैनल पिन किया गया</translation>
 <translation id="8638719155236856752">ChromeOS नेटवर्क की हेल्थ</translation>
+<translation id="8639831693148653623">यह विंडो</translation>
 <translation id="8639963783467694461">ऑटोमैटिक भरना की सेटिंग...</translation>
 <translation id="8640575194957831802">पिछली बार खोला गया</translation>
 <translation id="8644655801811752511">यह सुरक्षा कुंजी रीसेट नहीं हो पा रही है. कुंजी डालने के तुरंत बाद इसे रीसेट करके देखें.</translation>
@@ -7160,6 +7177,7 @@
 <translation id="8781834595282316166">ग्रुप में नया टैब जोड़ें</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, शॉर्टकट को मूव करने के लिए, लेफ़्ट और राइट ऐरो बटन का इस्तेमाल करें. पूरा करने के लिए, Enter या Escape बटन को दबाएं.</translation>
 <translation id="8783171585655659524">स्‍क्रीनशॉट शामिल करें</translation>
+<translation id="8787333017219138436">अभी-अभी बंद किया गया</translation>
 <translation id="8791157330927639737">अपडेट करने के बारे में ज़्यादा जानें</translation>
 <translation id="8791534160414513928">अपने ब्राउज़िंग ट्रैफ़िक के साथ "Do Not Track" अनुरोध भेजें</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (आइसोलेटेड)</translation>
@@ -7219,6 +7237,7 @@
 <translation id="8855242995793521265">आपके ब्राउज़र या डिवाइस को धीमा नहीं करती.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{क्या आपको ऐप्लिकेशन इंस्टॉल करना है?}one{क्या आपको ऐप्लिकेशन इंस्टॉल करना है?}other{क्या आपको ऐप्लिकेशन इंस्टॉल करने हैं?}}</translation>
 <translation id="8858449624332155432">नीति को कई सोर्स से अलग-अलग वैल्यू के साथ कॉन्फ़िगर किया गया है.</translation>
+<translation id="8859293592923559423">किसी टैब पर राइट क्लिक करें और 'टैब को नए ग्रुप में जोड़ें' को चुनें. आपके ग्रुप बंद करने के बाद भी, यहां सेव रहते हैं.</translation>
 <translation id="8859662783913000679">अभिभावक का खाता</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} खाता}one{{COUNT} खाता}other{{COUNT} खाते}}</translation>
 <translation id="8862171793076850931">कास्ट करने की अनुमति अस्वीकार की गई. ज़्यादा जानने के लिए, नए टैब में सहायता केंद्र लेख खोलें.</translation>
@@ -7510,6 +7529,7 @@
 <translation id="9180847522826713506">अपना पासवर्ड देखने या उसके बारे में कोई नोट जोड़ने के लिए, 'की' आइकॉन पर क्लिक करें</translation>
 <translation id="9185698642371842814">एआई मोड में पूछें</translation>
 <translation id="9188384082572831687"><ph name="DEVICE_NAME" /> पर कोई भी टैब खुला नहीं है</translation>
+<translation id="9192978590238483919">टैब का डुप्लीकेट नहीं बनाया जा सकता.</translation>
 <translation id="919840898042157087">स्टैटिक मूवमेंट</translation>
 <translation id="9199503643457729322">निजता गाइड वाले पेज से बाहर आने के लिए क्लिक करें.</translation>
 <translation id="9199695835892108985">क्या आपको सीरियल पोर्ट की सभी अनुमतियां रीसेट करनी हैं?</translation>

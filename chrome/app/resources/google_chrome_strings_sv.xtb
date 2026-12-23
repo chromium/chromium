@@ -382,6 +382,7 @@ Om sidan inte fungerar som förväntat kan du testa att tillåta optimering.</tr
 <translation id="4720851490453439956">Intern tjänst för Google-uppdatering</translation>
 <translation id="4724676981607797757">Installationen misslyckades på grund av ett protokollfel som inte stöds.</translation>
 <translation id="4728575227883772061">Installationen misslyckades på grund av ett ospecificerat fel. Stäng Google Chrome, om det är igång, och försök sedan igen.</translation>
+<translation id="473367911429858317">Öppna sökning med Chrome (Beta)</translation>
 <translation id="4737281654364167024">Logga in i Chrome som <ph name="EMAIL" /> om du vill fortsätta. Detta säkerställer att du har organisationens policyer.</translation>
 <translation id="4741235124132242877">Fäst! Använd Google Lens igen från verktygsfältet</translation>
 <translation id="475321580758063259">Uppdatera Chrome för att fortsätta använda Chrome-data i Google-kontot, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -559,6 +560,7 @@ Google Chrome kan inte återställa dina inställningar.</translation>
 <translation id="6357670763064300993">Gemini Enterprise i Chrome</translation>
 <translation id="6360449101159168105">När den här fliken var inaktiv frigjordes minne för att hålla Chrome snabbt. Du kan välja att aldrig inaktivera den här webbplatsen.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> är redan inloggad. Om du vill hålla isär webbinformationen loggar du in i Chrome i din egen profil med <ph name="USER_EMAIL_ADDRESS" />. Du får även din läslista med mera på alla dina enheter.</translation>
+<translation id="6366302786628407111">Öppna sökning med Chrome (Canary)</translation>
 <translation id="6401458660421980302">Om du vill skicka den här fliken till en annan enhet loggar du in i Chrome på den enheten</translation>
 <translation id="6412673304250309937">Kontrollera webbadresser mot en lista över osäkra webbplatser i Chrome. Om du utsätts för försök att kapa ditt lösenord på en webbplats eller om du laddar ned en skadlig fil kan webbadresserna skickas från Chrome till Säker webbsökning tillsammans med delar av sidinnehållet.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Organisationen avslutar Chrome automatiskt när det inte har använts på 1 minut. Webbinformation raderas. Detta kan innefatta historik, autofyll och nedladdningar.}other{Organisationen avslutar Chrome automatiskt när det inte har använts på # minuter. Webbinformation raderas. Detta kan innefatta historik, autofyll och nedladdningar.}}</translation>
@@ -639,6 +641,7 @@ Google Chrome kan inte återställa dina inställningar.</translation>
 <translation id="7033785662379319359">En ny, mer kompakt version av AI på enheten är redo att användas för uppgifter som sammanfattningar, korrekturläsning med mera</translation>
 <translation id="7047386856539490735">Är de här resultaten användbara?</translation>
 <translation id="7051685429025310665">Du har inte besökt webbplatsen på sistone. Chrome har tagit bort <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> och <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Öppna sökning med Chrome (Dev)</translation>
 <translation id="7059914902409643750">Anpassa Chrome</translation>
 <translation id="7060643578009939353">Sök i den här videon med Google Lens</translation>
 <translation id="7071827361006050863">Webbinformation raderas snart i Chrome</translation>
@@ -691,6 +694,7 @@ Google Chrome kan inte återställa dina inställningar.</translation>
 <translation id="7596160425942761210">Du kan använda Chrome varje gång du klickar på länkar i meddelanden, dokument och andra appar</translation>
 <translation id="7627609214560473136">Låt Chrome ta bort behörigheter från webbplatser som du inte har besökt nyligen för att skydda din data.</translation>
 <translation id="7641148173327520642">Systemadministratören har konfigurerat Google Chrome så att <ph name="TARGET_URL_HOSTNAME" /> öppnas i <ph name="ALTERNATIVE_BROWSER_NAME" />.</translation>
+<translation id="7641653663372172285">Öppna sökning med Chrome (Dev)</translation>
 <translation id="7649070708921625228">Hjälp</translation>
 <translation id="7651907282515937834">Logotyp för Chrome Enterprise</translation>
 <translation id="76531479118467370">Den här nedladdningen blockerades av Chrome eftersom du har inaktiverat Säker webbsökning och filen inte kan verifieras</translation>
@@ -758,6 +762,7 @@ Google Chrome kan inte återställa dina inställningar.</translation>
 <translation id="8177472873527554730">Det gick inte att hitta innehåll på sidan</translation>
 <translation id="818985547157682832">Knappen AI-läge i Google Sök i verktygsfältet har en ny ikon. Klicka på den för att ställa frågor medan du surfar med AI-läget i Google Sök.</translation>
 <translation id="8196526165798579689">Sök med Chrome Dev</translation>
+<translation id="8209232955360150691">Öppna sökning med Chrome (Canary)</translation>
 <translation id="8221491193165283816">Du blockerar aviseringar. Klicka här om du vill tillåta aviseringar från webbplatsen.</translation>
 <translation id="8227493674161801700">Sök med Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome behöver åtkomst till ditt lokala nätverk för att upptäcka och använda enheter i närheten</translation>
@@ -819,6 +824,7 @@ Nya bokmärken kan inte sparas i ditt konto förrän du har raderat några. Om d
 <translation id="8656634243791296665">Öppna Gemini i Chrome Dev</translation>
 <translation id="8669527147644353129">Google Chrome Helper</translation>
 <translation id="8679801911857917785">Det styr också vilken sida som visas när du startar Chrome.</translation>
+<translation id="8687492176758920082">Öppna sökning med Chrome (Beta)</translation>
 <translation id="8689408573494410517">Knappen Google Sök i sidopanelen i verktygsfältet har en ny ikon. Klicka på den för att ställa frågor medan du surfar med Google Sök i sidopanelen.</translation>
 <translation id="8699232386626916686">Uppdatera Chrome för att skydda dig</translation>
 <translation id="8712637175834984815">Uppfattat</translation>

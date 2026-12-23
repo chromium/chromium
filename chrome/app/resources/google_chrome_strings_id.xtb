@@ -378,6 +378,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="4720851490453439956">Layanan Internal Google Updater</translation>
 <translation id="4724676981607797757">Penginstalan gagal karena error protokol yang tidak didukung.</translation>
 <translation id="4728575227883772061">Penginstalan gagal karena kesalahan yang tidak diketahui. Jika Google Chrome sedang berjalan; tutup, lalu ulang kembali.</translation>
+<translation id="473367911429858317">Buka Penelusuran dengan Chrome (Beta)</translation>
 <translation id="4737281654364167024">Untuk melanjutkan, login ke Chrome sebagai <ph name="EMAIL" />. Langkah ini memastikan bahwa Anda telah memahami kebijakan organisasi Anda.</translation>
 <translation id="4741235124132242877">Disematkan. Gunakan Google Lens lagi dari toolbar</translation>
 <translation id="475321580758063259">Update Chrome untuk terus menggunakan data Chrome di Akun Google Anda, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -551,6 +552,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="6357670763064300993">Gemini Enterprise di Chrome</translation>
 <translation id="6360449101159168105">Saat tab ini tidak aktif, memori akan dikosongkan agar Chrome tetap cepat. Anda dapat memilih untuk selalu mengecualikan situs ini agar tetap aktif.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> sudah login. Agar penjelajahan Anda tetap terpisah, login ke Chrome di profil Anda sendiri sebagai <ph name="USER_EMAIL_ADDRESS" />. Anda juga akan mendapatkan daftar bacaan dan data lainnya di semua perangkat Anda.</translation>
+<translation id="6366302786628407111">Buka Penelusuran dengan Chrome (Canary)</translation>
 <translation id="6401458660421980302">Untuk mengirim tab ini ke perangkat lain, login ke Chrome di sana</translation>
 <translation id="6412673304250309937">Memeriksa kesesuaian URL dengan daftar situs tidak aman yang disimpan di Chrome. Jika situs berusaha mencuri sandi Anda, atau jika Anda mendownload file berbahaya, Chrome mungkin juga mengirim URL, termasuk bit konten halaman, ke Safe Browsing.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Organisasi akan otomatis menutup Chrome jika tidak digunakan selama 1 menit. Data penjelajahan akan dihapus. Data ini dapat mencakup histori, isi otomatis, dan download.}other{Organisasi akan otomatis menutup Chrome jika tidak digunakan selama # menit. Data penjelajahan akan dihapus. Data ini dapat mencakup histori, isi otomatis, dan download.}}</translation>
@@ -631,6 +633,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="7033785662379319359">Versi baru AI di perangkat yang lebih ringkas siap digunakan untuk berbagai tugas seperti membuat ringkasan, pemeriksaan tata bahasa, dan lainnya</translation>
 <translation id="7047386856539490735">Apakah hasil ini bermanfaat?</translation>
 <translation id="7051685429025310665">Anda tidak membuka situs ini baru-baru ini. Chrome menghapus izin <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Buka penelusuran dengan Chrome (Dev)</translation>
 <translation id="7059914902409643750">Sesuaikan Chrome dengan Selera Anda</translation>
 <translation id="7060643578009939353">Telusuri video ini dengan Google Lens</translation>
 <translation id="7071827361006050863">Chrome akan segera menghapus data penjelajahan</translation>
@@ -683,6 +686,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="7596160425942761210">Anda dapat menggunakan Chrome kapan saja dengan mengklik link di pesan, dokumen, dan aplikasi lainnya</translation>
 <translation id="7627609214560473136">Untuk melindungi data Anda, izinkan Chrome menghapus izin dari situs yang tidak Anda kunjungi baru-baru ini.</translation>
 <translation id="7641148173327520642">Administrator sistem Anda telah mengonfigurasi Google Chrome untuk membuka <ph name="ALTERNATIVE_BROWSER_NAME" /> guna mengakses <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Buka Penelusuran dengan Chrome (Dev)</translation>
 <translation id="7649070708921625228">Bantuan</translation>
 <translation id="7651907282515937834">Logo Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome memblokir download ini karena Anda menonaktifkan Safe Browsing dan file tidak dapat diverifikasi</translation>
@@ -748,6 +752,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="8177472873527554730">Tidak dapat menemukan konten di halaman</translation>
 <translation id="818985547157682832">Tombol "Mode AI Google Penelusuran" di toolbar kini memiliki ikon baru. Klik untuk mengajukan pertanyaan saat Anda menjelajah dengan Mode AI Google Penelusuran.</translation>
 <translation id="8196526165798579689">Telusuri dengan Chrome Dev</translation>
+<translation id="8209232955360150691">Buka penelusuran dengan Chrome (Canary)</translation>
 <translation id="8221491193165283816">Anda biasanya memblokir notifikasi. Untuk mengizinkan situs ini memberi Anda notifikasi, klik di sini.</translation>
 <translation id="8227493674161801700">Telusuri dengan Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome memerlukan akses ke jaringan lokal Anda untuk menemukan dan menggunakan perangkat di sekitar</translation>
@@ -809,6 +814,7 @@ Bookmark baru tidak dapat disimpan di akun hingga Anda menghapus beberapa bookma
 <translation id="8656634243791296665">Buka Gemini di Chrome Dev</translation>
 <translation id="8669527147644353129">Pembantu Google Chrome</translation>
 <translation id="8679801911857917785">Juga mengontrol halaman apa yang ditampilkan saat Anda memulai Chrome.</translation>
+<translation id="8687492176758920082">Buka penelusuran dengan Chrome (Beta)</translation>
 <translation id="8689408573494410517">Tombol "Google Penelusuran di panel samping" di toolbar kini memiliki ikon baru. Klik ikon tersebut untuk mengajukan pertanyaan saat menjelajah dengan Google Penelusuran di panel samping.</translation>
 <translation id="8699232386626916686">Update Chrome agar tetap aman</translation>
 <translation id="8712637175834984815">Mengerti</translation>

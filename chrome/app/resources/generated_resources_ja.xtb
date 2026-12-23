@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">ナビゲーション ショートカット</translation>
 <translation id="1070705170564860382"><ph name="COUNTDOWN_SECONDS" /> 秒後に代替ブラウザで開きます</translation>
 <translation id="1071661533099313342">ビューを分離</translation>
+<translation id="1075535527496902840">最近使用したタブはありません</translation>
 <translation id="1076176485976385390">テキスト カーソルを使ってページ内を移動する</translation>
 <translation id="1076730357641144594">保存したパスキーは <ph name="GOOGLE_PASSWORD_MANAGER" /> で確認、管理できます</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -466,6 +467,7 @@
 <translation id="1500297251995790841">不明なデバイス [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">サポートされていない Chrome アプリの詳細</translation>
 <translation id="1501480321619201731">グループを削除</translation>
+<translation id="1501778651322630490">他のデバイスで最近アクセスしたタブがここに表示されます</translation>
 <translation id="150411034776756821"><ph name="SITE" /> を削除</translation>
 <translation id="1504253885059472207">分割表示を固定</translation>
 <translation id="1505494256539862015">パスワードをエクスポート</translation>
@@ -895,6 +897,7 @@
 <translation id="1956167375087861299">識別子の使用と保護されたコンテンツの再生を許可しないサイト</translation>
 <translation id="1956390763342388273">「<ph name="FOLDER_PATH" />」のすべてのファイルがアップロードされます。この操作は、サイトを信頼できる場合にのみ行ってください。</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{1 件の拡張機能が審査されました}other{{NUM_EXTENSIONS} 件の拡張機能が審査されました}}</translation>
+<translation id="1957456240506625455">今日</translation>
 <translation id="1960211333621141174">崖</translation>
 <translation id="1962356719152496092">キーボード ショートカットをここでカスタマイズします</translation>
 <translation id="1963976881984600709">標準保護機能</translation>
@@ -1543,6 +1546,7 @@
 <translation id="2694330288297637442">タスクを処理しています。Gemini に相談</translation>
 <translation id="2695943520968279338">拡張機能を見る</translation>
 <translation id="2696675923413008404">このサイトのコンテンツ（URL を含む）は Google に送信され、この機能を改善する目的で人間のレビュアーによる確認が行われる場合があります</translation>
+<translation id="2698054069012763064">他 <ph name="COUNT" /> 件</translation>
 <translation id="269941332914175387">プロファイル データを読み込み、暗号化された状態を維持するには、ブラウザを再起動してください</translation>
 <translation id="2699911226086014512">PIN の操作に失敗しました。コード: <ph name="RETRIES" /></translation>
 <translation id="2701960282717219666">ネットワークの MAC アドレス</translation>
@@ -1846,6 +1850,7 @@
 <translation id="3022978424994383087">聞き取れませんでした。</translation>
 <translation id="3023204744987201088">連絡先情報(&amp;C)</translation>
 <translation id="3025905136198521738">分割表示を変更 - 左側のビューがアクティブ</translation>
+<translation id="3026804959530722774">それ以前</translation>
 <translation id="3028445648481691885">ダウンロードをキャンセルしました</translation>
 <translation id="3030772324014024606">編集</translation>
 <translation id="3030795534674718505">あなたに関する保存済みの情報の使用を許可するサイト</translation>
@@ -3830,6 +3835,7 @@
 <translation id="5133035646508467110">このデバイスを他のユーザーと共有している場合、保存したパスワードを使用するたびに指紋認証で本人確認を行うことができます</translation>
 <translation id="5135533361271311778">ブックマークの項目を作成できませんでした。</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">デバイスのタブの表示設定を管理</translation>
 <translation id="5138227688689900538">一部を表示</translation>
 <translation id="5138869617125822374">プロファイルやモードが異なるウィンドウ間でタブを複製することはできません。</translation>
 <translation id="5139823398361067371">セキュリティ キーの PIN を入力してください。PIN がわからない場合は、セキュリティ キーをリセットする必要があります。</translation>
@@ -4903,6 +4909,7 @@
 <translation id="637135143619858508">広くする</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">再試行</translation>
+<translation id="6376209904393658617">同じアカウントでログインして、履歴とタブを同期してください</translation>
 <translation id="637642201764944055">古いバージョンの Chrome アプリを Linux デバイスで使用できるのは、2022 年 12 月までです。管理者にお問い合わせのうえ、新しいバージョンに更新するか、アプリを削除してください。</translation>
 <translation id="6377268785556383139">「<ph name="SEARCH_TEXT" />」に対する 1 件の検索結果</translation>
 <translation id="6379228010899751161">アカウント「<ph name="ACCOUNT_EMAIL" />」のパスワードを常に使用できるようにするには、本人確認を行ってください</translation>
@@ -6647,6 +6654,7 @@
 <translation id="8236802542508794819">このタブは他のタブとリソースを共有するため、デバッグに支障をきたす可能性があります。</translation>
 <translation id="8236917170563564587">代わりにこのタブを共有</translation>
 <translation id="8237647586961940482">暗いピンクと赤</translation>
+<translation id="8238545236258408939">すべてのタブを表示</translation>
 <translation id="8239932336306009582">通知の送信を許可しないサイト</translation>
 <translation id="8241040075392580210">シェイディ</translation>
 <translation id="8241338426526905580">証明書がありません</translation>

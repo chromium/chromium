@@ -382,6 +382,7 @@ Ako ova stranica ne funkcionira kako se očekuje, pokušajte dozvoliti optimizac
 <translation id="4720851490453439956">Interna usluga za ažuriranje Googlea</translation>
 <translation id="4724676981607797757">Instalacija nije uspjela zbog greške s nepodržanim protokolom.</translation>
 <translation id="4728575227883772061">Instalacija nije uspjela zbog neodređene greške. Ako je Google Chrome trenutno pokrenut, zatvorite ga i pokušajte ponovo.</translation>
+<translation id="473367911429858317">Otvorite pretraživanje u Chromeu (Beta)</translation>
 <translation id="4737281654364167024">Da nastavite, prijavite se u Chrome kao <ph name="EMAIL" />. Ovo osigurava da se pravila organizacije primjenjuju.</translation>
 <translation id="4741235124132242877">Zakačeno! Ponovo koristite Google Objektiv putem alatne trake</translation>
 <translation id="475321580758063259">Ažurirajte Chrome da nastavite koristiti podatke Chromea na Google računu <ph name="ACCOUNT_EMAIL" /></translation>
@@ -559,6 +560,7 @@ Google Chrome ne može vratiti vaše postavke.</translation>
 <translation id="6357670763064300993">Gemini Enterprise u Chromeu</translation>
 <translation id="6360449101159168105">Dok je ova kartica bila neaktivna, memorija je oslobođena kako bi Chrome ostao brz. Možete odabrati da uvijek izuzmete ovu web lokaciju iz neaktivnosti.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> je već prijavljen(a). Da vaše pregledanje ostane odvojeno, prijavite se u Chrome na vlastitom profilu kao <ph name="USER_EMAIL_ADDRESS" />. Također ćete dobiti listu za čitanje i druge stavke na svim svojim uređajima.</translation>
+<translation id="6366302786628407111">Otvorite pretraživanje u Chromeu (Canary)</translation>
 <translation id="6401458660421980302">Da pošaljete ovu karticu na drugi uređaj, prijavite se na Chrome tamo</translation>
 <translation id="6412673304250309937">Provjerava URL-ove s listom nesigurnih web lokacija pohranjenih u Chromeu. Ako web lokacija pokuša ukrasti vašu lozinku, ili kada preuzimate štetan fajl, Chrome može slati i URL-ove, uključujući dijelove sadržaja stranice, u Sigurno pregledanje.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Organizacija automatski zatvara Chrome kada se ne koristi 1 minutu. Podaci o pregledanju se brišu. Ovo može uključivati historiju, automatsko popunjavanje i preuzimanja.}one{Organizacija automatski zatvara Chrome kada se ne koristi # minutu. Podaci o pregledanju se brišu. Ovo može uključivati historiju, automatsko popunjavanje i preuzimanja.}few{Organizacija automatski zatvara Chrome kada se ne koristi # minute. Podaci o pregledanju se brišu. Ovo može uključivati historiju, automatsko popunjavanje i preuzimanja.}other{Organizacija automatski zatvara Chrome kada se ne koristi # minuta. Podaci o pregledanju se brišu. Ovo može uključivati historiju, automatsko popunjavanje i preuzimanja.}}</translation>
@@ -639,6 +641,7 @@ Google Chrome ne može vratiti vaše postavke.</translation>
 <translation id="7033785662379319359">Nova, kompaktnija verzija AI-ja na uređaju je spremna za korištenje za zadatke kao što su sažeci, lektura i drugo</translation>
 <translation id="7047386856539490735">Jesu li ovi rezultati korisni?</translation>
 <translation id="7051685429025310665">Niste je posjetili već neko vrijeme. Chrome je uklonio odobrenja "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" i "<ph name="PERMISSION_3" />".</translation>
+<translation id="7059905507071208031">Otvorite pretraživanje u Chromeu (Dev)</translation>
 <translation id="7059914902409643750">Prilagodite Chrome sebi</translation>
 <translation id="7060643578009939353">Pretražite ovaj videozapis putem Google Objektiva</translation>
 <translation id="7071827361006050863">Chrome će uskoro izbrisati podatke o pregledanju</translation>
@@ -691,6 +694,7 @@ Google Chrome ne može vratiti vaše postavke.</translation>
 <translation id="7596160425942761210">Možete koristiti Chrome svaki put kada kliknete na linkove u porukama, dokumentima i drugim aplikacijama</translation>
 <translation id="7627609214560473136">Da zaštitite podatke, omogućite Chromeu da ukloni odobrenja s web lokacija koje u posljednje vrijeme niste posjetili.</translation>
 <translation id="7641148173327520642">Administrator sistema je konfigurirao da se Google Chrome otvara u pregledniku <ph name="ALTERNATIVE_BROWSER_NAME" /> da bi pristupio linku <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Otvorite pretraživanje u Chromeu (Dev)</translation>
 <translation id="7649070708921625228">Pomoć</translation>
 <translation id="7651907282515937834">Logotip Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome je blokirao ovo preuzimanje jer ste isključili Sigurno pregledanje i fajl se ne može potvrditi</translation>
@@ -758,6 +762,7 @@ Google Chrome ne može vratiti vaše postavke.</translation>
 <translation id="8177472873527554730">Nije moguće pronaći sadržaj na stranici</translation>
 <translation id="818985547157682832">Dugme "AI način rada u Google Pretraživanju" na alatnoj traci ima novu ikonu. Kliknite da postavljate pitanja dok pregledate uz AI način rada u Google Pretraživanju.</translation>
 <translation id="8196526165798579689">Pretražujte putem Chrome Deva</translation>
+<translation id="8209232955360150691">Otvorite pretraživanje u Chromeu (Canary)</translation>
 <translation id="8221491193165283816">Obično blokirate obavještenja. Da dozvolite ovoj web lokaciji da vas obavještava, kliknite ovdje.</translation>
 <translation id="8227493674161801700">Pretražujte putem Chrome Bete</translation>
 <translation id="8233224921566021881">Chrome treba pristup lokalnoj mreži da otkrije i koristi uređaje u blizini</translation>
@@ -819,6 +824,7 @@ Nove oznake se ne mogu sačuvati na vaš račun dok ne izbrišete neke. Ako se s
 <translation id="8656634243791296665">Otvorite Gemini u Chrome Devu</translation>
 <translation id="8669527147644353129">Google Chrome Helper</translation>
 <translation id="8679801911857917785">Također kontrolira koja stranica se prikazuje kada pokrenete Chrome.</translation>
+<translation id="8687492176758920082">Otvorite pretraživanje u Chromeu (Beta)</translation>
 <translation id="8689408573494410517">Dugme "Google Pretraživanje na bočnoj ploči" na alatnoj traci ima novu ikonu. Kliknite na njega da postavljate pitanja dok pregledate putem Google Pretraživanja na bočnoj ploči.</translation>
 <translation id="8699232386626916686">Ažurirajte Chrome da se zaštitite</translation>
 <translation id="8712637175834984815">Razumijem</translation>

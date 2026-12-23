@@ -807,6 +807,9 @@ Si la règle n'est pas configurée, son comportement est déterminé par la règ
 <translation id="1523587744262636189">port 10080 (peut être débloqué jusqu'au 01/04/2022)</translation>
 <translation id="1523774894176285446">Navigateur secondaire à lancer pour les sites Web configurés.</translation>
 <translation id="152657506688053119">Liste d'URL alternatives pour le moteur de recherche par défaut</translation>
+<translation id="1531695173928612601">Cette règle active ou désactive le mode Haute efficacité. Avec ce paramètre, les onglets sont supprimés en arrière-plan après un certain temps afin de récupérer de la mémoire.
+
+Si cette règle n'est pas configurée, l'utilisateur final peut contrôler ce paramètre dans chrome://settings/performance sur ordinateur et ChromeOS. Sur Android, il n'existe aucun paramètre visible par l'utilisateur. Par conséquent, si cette règle n'est pas configurée, le mode Haute efficacité est désactivé.</translation>
 <translation id="1533353321560451784">Vids (compatible depuis la version 143)</translation>
 <translation id="1534007181698071943">Autoriser les gestionnaires d'événements "unload" à être désactivés par défaut pendant le processus d'abandon</translation>
 <translation id="1534485784652519884">Cette règle permet de lister les formats d'URL pour lesquels les sites peuvent exécuter JavaScript.

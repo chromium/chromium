@@ -532,6 +532,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="1571738973904005196">Ver pestaña: <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (invitado)</translation>
 <translation id="1573127087832371028">Describe el problema</translation>
+<translation id="1573165005366479329">Nombre del grupo de pestañas cambiado a <ph name="GROUP_TITLE" />.</translation>
 <translation id="1573415331092567032">Usa este acceso directo fuera de Chrome</translation>
 <translation id="1574335334663388774">La versión <ph name="APP_VERSION" /> de <ph name="APP_NAME" /> ya está instalada en este dispositivo</translation>
 <translation id="1578488449637163638">Oscuro</translation>
@@ -588,6 +589,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="1632293440289326475">¿Activar Ahorro de energía para que la batería dure más?</translation>
 <translation id="1634783886312010422">¿Has cambiado esta contraseña en <ph name="WEBSITE" />?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{¿Eliminar la pestaña y el grupo?}=1{¿Eliminar la pestaña y el grupo?}other{¿Eliminar pestañas y grupos?}}</translation>
+<translation id="1637172880850650134">Aún no hay grupos de pestañas</translation>
 <translation id="1637765355341780467">Se ha producido un error al abrir tu perfil. Es posible que algunas funciones no estén disponibles.</translation>
 <translation id="1640672724030957280">Descargando...</translation>
 <translation id="1641113438599504367">Navegación segura</translation>
@@ -852,6 +854,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="1921544956190977703">Tienes la seguridad más potente de Chrome frente a descargas, extensiones y sitios web peligrosos</translation>
 <translation id="1921584744613111023"><ph name="DPI" /> PPP</translation>
 <translation id="1921600948984918136">"<ph name="NAME" />" solo se guarda en este dispositivo. Para usarla en tus otros dispositivos, guárdala en tu cuenta de Google.</translation>
+<translation id="1922266179035888350"><ph name="GROUP_TITLE" /> cerrado, <ph name="TAB_COUNT_TEXT" /></translation>
 <translation id="1924725605995508501"><ph name="PORT_NAME" /> (<ph name="SERVICE_NAME" />)</translation>
 <translation id="192494336144674234">Abrir con</translation>
 <translation id="1925017091976104802">Pulsa <ph name="MODIFIER_KEY_DESCRIPTION" /> para pegar</translation>
@@ -1645,6 +1648,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="2805646850212350655">Sistema de archivos de cifrado de Microsoft</translation>
 <translation id="2805756323405976993">Aplicaciones</translation>
 <translation id="2806891468525657116">El acceso directo ya existe</translation>
+<translation id="2806942297059026841"><ph name="TITLE" />, <ph name="META" />. <ph name="ACTION" /></translation>
 <translation id="2807517655263062534">Los archivos que descargues aparecen aquí</translation>
 <translation id="2814489978934728345">Interrumpir la carga de esta página</translation>
 <translation id="281678554528702272">Nota: Estos ajustes de acceso a sitios pueden anularse mediante políticas de empresa o APIs potentes.</translation>
@@ -1844,6 +1848,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="3022978424994383087">No te he entendido.</translation>
 <translation id="3023204744987201088">Información de &amp;contacto</translation>
 <translation id="3025905136198521738">Disponer vista dividida: vista izquierda activa</translation>
+<translation id="3026804959530722774">Anteriores</translation>
 <translation id="3028445648481691885">Descarga cancelada</translation>
 <translation id="3030772324014024606">Edición</translation>
 <translation id="3030795534674718505">Con permiso para usar la información que han guardado sobre ti</translation>
@@ -2093,6 +2098,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="3285218179623157680"><ph name="WINDOW_TITLE" />: vista inferior</translation>
 <translation id="3285329711156774325">Buscar habilidades</translation>
 <translation id="3285969135399641759">Adquirir una nueva habilidad</translation>
+<translation id="3287942014983548982">Abierto aquí</translation>
 <translation id="3289856944988573801">Para comprobar si hay actualizaciones, utiliza una conexión Ethernet o Wi-Fi.</translation>
 <translation id="3290249595466894471">También envía una pequeña muestra de páginas, descargas, actividad de extensiones e información del sistema para ayudar a detectar nuevas amenazas.</translation>
 <translation id="3292966601422448005">Los permisos que concedas a <ph name="APP_NAME" /> también se concederán a sus aplicaciones instaladas.</translation>
@@ -2571,6 +2577,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="3761733456040768239">Más acciones para <ph name="CARD_DESCRIPTION" /> (CVC guardado)</translation>
 <translation id="3763549179847864476">Botón para volver de la guía de privacidad</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{Comunicarse con un dispositivo USB}other{Comunicarse con # dispositivos USB}}</translation>
+<translation id="376496549735496273">Abierto en otra ventana</translation>
 <translation id="3765055238058255342">este tipo de tarjeta</translation>
 <translation id="3765841986579723851">Editado hoy</translation>
 <translation id="3767835232661747729">Por ahora, solo puedes compartir contraseñas con miembros de la familia. <ph name="BEGIN_LINK" />Invita a miembros de la familia<ph name="END_LINK" /> a unirse a tu grupo y saca más partido a tus productos y suscripciones de Google.</translation>
@@ -3041,6 +3048,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="4285418559658561636">Actualizar contraseña</translation>
 <translation id="4285498937028063278">Desfijar</translation>
 <translation id="428565720843367874">Se ha producido un error inesperado del programa antivirus al analizar este archivo.</translation>
+<translation id="4286544264592359864">Ir al grupo</translation>
 <translation id="4287502603002637393">{MUTED_NOTIFICATIONS_COUNT,plural, =1{Mostrar}other{Mostrar todo}}</translation>
 <translation id="4289540628985791613">Vista general</translation>
 <translation id="428963538941819373">Estos sitios pueden usar información que hayan guardado sobre ti cuando navegas por <ph name="HOST" /></translation>
@@ -3231,6 +3239,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="4492544090316143330">Accede a tus contraseñas en tu teléfono</translation>
 <translation id="4493167769966437077">Quitar <ph name="LANGUAGE_NAME" /> de la lista de idiomas para los que nunca se ofrecen traducciones</translation>
 <translation id="4495002167047709180">¿Permitir esta extensión en <ph name="SITE" />?</translation>
+<translation id="449985388460202621">Cambiar nombre…</translation>
 <translation id="4500055235123625757">Gemini puede responder preguntas sobre el vídeo o el audio que hayas reproducido en <ph name="LINK_BEGIN" />algunos sitios web<ph name="LINK_END" />.</translation>
 <translation id="4500647907053779331">&amp;Traducir selección al <ph name="LANGUAGE" /></translation>
 <translation id="4502477450742595012">Haz clic con el botón derecho en una pestaña y selecciona Añadir pestaña al nuevo grupo</translation>
@@ -3826,6 +3835,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="5135533361271311778">No se ha podido crear un elemento de marcador.</translation>
 <translation id="5136529877787728692">F7</translation>
 <translation id="5138227688689900538">Mostrar menos</translation>
+<translation id="5138869617125822374">No se puede duplicar una pestaña entre ventanas con perfiles o modos diferentes.</translation>
 <translation id="5139823398361067371">Introduce el PIN de tu llave de seguridad. Si no sabes cuál es el PIN, tendrás que restablecer la llave de seguridad.</translation>
 <translation id="5139955368427980650">&amp;Abrir</translation>
 <translation id="5140852400507269896">{BOOKMARKS_COUNT,plural, =1{# extensión}other{# extensiones}}</translation>
@@ -4239,6 +4249,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="5601503069213153581">PIN</translation>
 <translation id="5601833336918638013">No permitir que los sitios busquen dispositivos Bluetooth</translation>
 <translation id="5602586420788540146">Abrir en un nuevo grupo de pestañas</translation>
+<translation id="5606765675032947"><ph name="GROUP_TITLE" /> se ha vuelto a abrir.</translation>
 <translation id="5606849116180480101">{NUM_EXTENSIONS,plural, =1{Esta extensión está bloqueada}other{Estas extensiones están bloqueadas}}</translation>
 <translation id="5610867721023328944">Vuelve a intentarlo o selecciona uno de los temas disponibles que aparecen abajo.</translation>
 <translation id="5611398002774823980">Guardar en la cuenta</translation>
@@ -5656,6 +5667,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7181329571386134105">Para permitir que <ph name="CHILD_NAME" /> instale extensiones sin tu aprobación en el futuro, abre la aplicación Family Link en tu dispositivo y actualiza los ajustes de Google Chrome de <ph name="CHILD_NAME" />.</translation>
 <translation id="7181976109296206547">Revisar actualizaciones de logotipo, nombre y URL</translation>
 <translation id="7182051712900867547">Usar otra cuenta</translation>
+<translation id="7182605417842233439">{COUNT,plural, =1{1 grupo}other{# grupos}}</translation>
 <translation id="7182791023900310535">Mover tu contraseña</translation>
 <translation id="7184054569440068670">Activar reproducción con IA</translation>
 <translation id="718427252411067142">Para impedir que otros usuarios usen tu contraseña, abre la aplicación para cambiarla</translation>
@@ -5707,6 +5719,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7222335051802562841">Finalizar actualización</translation>
 <translation id="7222513457790351522">Para acceder al historial de <ph name="DEVICE" />, inicia sesión y sincroniza tu historial y tus pestañas con <ph name="EMAIL" />. También tendrás tu lista de lectura y otra información en todos tus dispositivos. Puedes detener la sincronización en cualquier momento desde la configuración. Google puede personalizar la Búsqueda y otros servicios en función de tu historial.</translation>
 <translation id="7223027547122518521">Selecciona un archivo que este sitio pueda leer</translation>
+<translation id="7223425852288154590">Ir a</translation>
 <translation id="7225082563376899794">Usar Windows Hello al rellenar contraseñas</translation>
 <translation id="7226163413959353072">Asistente de IA que ofrece información clave, aclara conceptos, encuentra respuestas y mucho más</translation>
 <translation id="7227391850294393931">Quitar de la página</translation>
@@ -5929,6 +5942,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7458168200501453431">Usa el mismo corrector ortográfico que se usa en la Búsqueda de Google. El texto que escribas en el navegador se enviará a Google.</translation>
 <translation id="7458933488302148148">Comprueba tus contraseñas guardadas para reforzar tu seguridad y mejorar tu protección online</translation>
 <translation id="7460045493116006516">Tema instalado actualmente</translation>
+<translation id="7461044771824938426"><ph name="GROUP_TITLE" /> cerrado. Permanecerá guardado.</translation>
 <translation id="7461924472993315131">Fijar</translation>
 <translation id="7462644385455960321">Sal de la pantalla completa para mostrar las pestañas en horizontal</translation>
 <translation id="7463985990119325874">Tu organización gestiona cómo se pueden usar los datos recogidos por estas funciones.</translation>
@@ -6379,6 +6393,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7972837668077967426">Canvas</translation>
 <translation id="7973776233567882054">¿Cuál de las siguientes respuestas describe mejor tu red?</translation>
 <translation id="7974713334845253259">Color predeterminado</translation>
+<translation id="7975364595067428880"><ph name="TAB_COUNT" /> · <ph name="STATUS" /></translation>
 <translation id="7977029776654598145">Cuándo se usa</translation>
 <translation id="7978100757563451333">Las pestañas se comparten para obtener respuestas más pertinentes. Google usa el contenido y la URL de las pestañas compartidas. Tu pestaña actual se comparte en las conversaciones nuevas. Puedes cambiar este ajuste en cualquier momento.</translation>
 <translation id="7978324202327430335">Funciona en sitios que admiten la transcripción de audio en tiempo real</translation>
@@ -6588,6 +6603,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="8188389033983459049">Comprueba los ajustes del dispositivo y actívalo para continuar</translation>
 <translation id="8188742492803591566">Introduce el código de acceso mostrado en el Chromecast o en la televisión para empezar a enviar tu pantalla.</translation>
 <translation id="8189257540098107776">No se puede acceder al Gestor de contraseñas de Google</translation>
+<translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> y 1 más}other{<ph name="TAB_TITLES" /> y # más}}</translation>
 <translation id="8191230140820435481">Gestionar tus aplicaciones, extensiones y temas</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> quiere compartir el contenido de tu pantalla.</translation>
 <translation id="8192987867137903606">Detener entrada de voz</translation>
@@ -6657,6 +6673,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="8256319818471787266">Perrito</translation>
 <translation id="8257950718085972371">Seguir bloqueando el acceso a la cámara</translation>
 <translation id="8258027225380843424">Importación finalizada correctamente.</translation>
+<translation id="8259757625041639445">Volver a abrir en esta ventana</translation>
 <translation id="8260177673299865994">Mejora la protección de las descargas</translation>
 <translation id="8261378640211443080">Esta extensión no aparece en <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> y se podría haber añadido sin tu conocimiento.</translation>
 <translation id="8261506727792406068">Eliminar</translation>
@@ -6999,6 +7016,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="8636500887554457830">No permitir que los sitios envíen ventanas emergentes ni utilicen redirecciones</translation>
 <translation id="8636514272606969031">Panel lateral fijado</translation>
 <translation id="8638719155236856752">Estado de red de ChromeOS</translation>
+<translation id="8639831693148653623">Esta ventana</translation>
 <translation id="8639963783467694461">Configuración de Autocompletar</translation>
 <translation id="8640575194957831802">Abiertos por última vez</translation>
 <translation id="8644655801811752511">No se puede restablecer esta llave de seguridad. Intenta restablecer la llave de seguridad inmediatamente después de introducirla.</translation>
@@ -7146,6 +7164,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="8781834595282316166">Nueva pestaña en el grupo</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, usa las teclas de flecha hacia la izquierda y hacia la derecha para mover el acceso directo. Pulsa Intro o Esc para finalizar.</translation>
 <translation id="8783171585655659524">Incluir captura de pantalla</translation>
+<translation id="8787333017219138436">Cerrado hace un momento</translation>
 <translation id="8791157330927639737">Más información sobre actualizaciones</translation>
 <translation id="8791534160414513928">Enviar una solicitud "Do Not Track" con tu tráfico de navegación</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (aislado)</translation>
@@ -7205,6 +7224,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="8855242995793521265">No ralentiza de forma significativa tu navegador ni tu dispositivo.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{¿Instalar aplicación?}other{¿Instalar aplicaciones?}}</translation>
 <translation id="8858449624332155432">Política configurada con valores en conflicto de varias fuentes.</translation>
+<translation id="8859293592923559423">Haz clic con el botón derecho en una pestaña y selecciona Añadir pestaña a nuevo grupo. Tus grupos se quedan aquí, incluso después de cerrarlos.</translation>
 <translation id="8859662783913000679">Cuenta parental</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} cuenta}other{{COUNT} cuentas}}</translation>
 <translation id="8862171793076850931">Se ha rechazado el permiso para enviar contenido. Abre un artículo del Centro de Ayuda en una pestaña nueva para obtener más información.</translation>
@@ -7496,6 +7516,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="9180847522826713506">Para ver tu contraseña o añadir una nota sobre ella, haz clic en el icono de la llave</translation>
 <translation id="9185698642371842814">Preguntar en Modo IA</translation>
 <translation id="9188384082572831687">No hay pestañas abiertas en <ph name="DEVICE_NAME" /></translation>
+<translation id="9192978590238483919">La pestaña no se puede duplicar.</translation>
 <translation id="919840898042157087">Movimiento estático</translation>
 <translation id="9199503643457729322">Haz clic para salir de la guía de privacidad.</translation>
 <translation id="9199695835892108985">¿Restablecer todos los permisos del puerto serie?</translation>

@@ -2373,6 +2373,22 @@ Jika kebijakan ini ditetapkan, pengguna tidak dapat mengganti nilainya.
 
 Jika kebijakan ini tidak ditetapkan, layar privasi mula-mula akan dinonaktifkan tetapi dapat dikontrol oleh pengguna.</translation>
 <translation id="2413899611035194909">Tampilkan opsi aksesibilitas di menu area notifikasi layar login</translation>
+<translation id="2414296226525933804">Kebijakan ini mengontrol apakah konten web latar belakang dipaksa berjalan pada
+prioritas latar depan.
+
+Secara default, browser mengoptimalkan resource dengan menurunkan prioritas konten di
+tab latar belakang. Mengaktifkan kebijakan ini akan mengganti perilaku tersebut,
+sehingga tab latar belakang dijadwalkan dengan cara yang sama seperti tab aktif.
+
+Perhatikan bahwa memaksa konten latar belakang untuk berjalan pada prioritas latar depan
+dapat sedikit memengaruhi responsivitas tab aktif.
+
+Jika kebijakan ini disetel ke Aktif, semua konten web akan berjalan pada prioritas latar depan
+terlepas dari status visibilitasnya.
+
+Jika kebijakan ini disetel ke Nonaktif atau tidak disetel, browser akan menentukan prioritas
+berdasarkan heuristik standar (misalnya, menurunkan prioritas konten yang tidak
+terlihat, tidak memutar audio, tidak sedang dalam panggilan video…).</translation>
 <translation id="2414712434655365347">Konfigurasi Injeksi Header HTTP untuk pola URL tertentu</translation>
 <translation id="2415715982424988916">Jelajahi (didukung sejak versi 91)</translation>
 <translation id="2420958105721932612">Menentukan bagaimana aplikasi diinstal. AVAILABLE: Aplikasi tidak otomatis diinstal, tetapi pengguna dapat menginstalnya. Ini adalah setelan default jika kebijakan ini tidak ditentukan. FORCE_INSTALLED: Aplikasi otomatis diinstal dan pengguna tidak dapat meng-uninstalnya. BLOCKED: Aplikasi diblokir dan tidak dapat diinstal. Jika aplikasi diinstal berdasarkan kebijakan sebelumnya, aplikasi akan di-uninstal.</translation>
@@ -4609,6 +4625,17 @@ Transfer data dengan Takeout juga harus diaktifkan agar aplikasi Transfer konten
 <translation id="3711895659073496551">Tangguhkan</translation>
 <translation id="3712861436661566358">Menerapkan pemisahan profil</translation>
 <translation id="3719826155360621982">Beranda</translation>
+<translation id="3720566628264200106">Mengonfigurasi daftar domain tempat <ph name="PRODUCT_NAME" /> harus menonaktifkan <ph name="PASSWORD_MANAGER_NAME" />. Artinya, alur kerja Simpan dan Isi Otomatis akan dinonaktifkan, sehingga sandi untuk situs tersebut tidak dapat disimpan atau diisi otomatis ke formulir web.
+
+Jika domain tercantum dalam daftar, <ph name="PASSWORD_MANAGER_NAME" /> akan dinonaktifkan untuk domain tersebut.
+
+Jika domain tidak tercantum dalam daftar, <ph name="PASSWORD_MANAGER_NAME" /> akan tersedia untuk domain tersebut.
+
+Jika kebijakan ini tidak disetel, <ph name="PASSWORD_MANAGER_NAME" /> akan tersedia untuk semua domain.
+
+Untuk mengetahui informasi selengkapnya tentang pola <ph name="URL_LABEL" /> yang valid, lihat https://support.google.com/chrome/a?p=url_blocklist_filter_format.
+
+Di <ph name="ANDROID_NAME" />, kebijakan ini hanya berlaku untuk <ph name="PASSWORD_MANAGER_NAME" /> bawaan. Kebijakan ini tidak berpengaruh saat pengguna beralih ke pengelola sandi pihak ketiga, yang dapat dicegah oleh kebijakan <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" />.</translation>
 <translation id="3724039569609354541">Gunakan perilaku default saat menentukan apakah situs dapat membuat permintaan ke endpoint jaringan</translation>
 <translation id="3726715125055227414">Kebijakan ini mengonfigurasi <ph name="PRODUCT_OS_NAME" /> untuk mengurutkan algoritma perjanjian kunci pilihannya (grup yang didukung) di TLS 1.3 agar sesuai dengan algoritma yang telah disetujui berdasarkan skema kepatuhan tertentu, saat membuat permintaan jaringan dari layar login.
 
@@ -8707,6 +8734,21 @@ Untuk informasi selengkapnya tentang pola <ph name="URL_LABEL" /> yang valid, li
 <translation id="6203715554101884845">Menyetel kebijakan memungkinkan Anda menetapkan daftar URL yang menentukan situs mana yang otomatis diizinkan untuk mengakses perangkat HID dengan ID vendor dan ID produk yang ditetapkan di layar login. Setiap item dalam daftar memerlukan kolom <ph name="DEVICES_FIELD_NAME" /> dan <ph name="URLS_FIELD_NAME" /> agar item menjadi valid. Jika tidak, item akan diabaikan. Setiap item di kolom <ph name="DEVICES_FIELD_NAME" /> harus memiliki kolom <ph name="VENDOR_ID_FIELD_NAME" /> dan dapat memiliki kolom <ph name="PRODUCT_ID_FIELD_NAME" />. Jika kolom <ph name="PRODUCT_ID_FIELD_NAME" /> tidak ada, kebijakan akan cocok dengan perangkat apa pun yang memiliki ID vendor tertentu. Item yang memiliki kolom <ph name="PRODUCT_ID_FIELD_NAME" /> tanpa kolom <ph name="VENDOR_ID_FIELD_NAME" /> menjadi tidak valid dan akan diabaikan.
 
 Jika kebijakan tidak disetel, nilai default global akan digunakan untuk semua situs (tidak ada akses otomatis).</translation>
+<translation id="6206931465239817290">Kebijakan ini mengontrol enkripsi header RTP sebagaimana ditentukan dalam RFC 9335 ("cryptex")
+untuk WebRTC.
+
+Jika kebijakan ini disetel ke Aktif, enkripsi header RTP akan dinegosiasikan untuk
+WebRTC, kecuali jika situs menyetel opsi rtpHeaderEncryptionPolicy konfigurasi
+WebRTC-nya ke "disable".
+
+Jika kebijakan ini disetel ke Nonaktif, enkripsi header RTP tidak akan ditawarkan
+atau diterima untuk WebRTC, kecuali jika situs menyetel opsi rtpHeaderEncryptionPolicy
+konfigurasi WebRTC-nya ke "require".
+
+Jika kebijakan ini tidak disetel, nilainya akan disetel oleh proses peluncuran default
+untuk enkripsi header RTP bagi WebRTC.
+
+Kebijakan ini merupakan tindakan sementara dan akan dihapus setelah beberapa versi.</translation>
 <translation id="6207607210601267301">Nonaktifkan autentikasi tanpa PIN untuk host akses jarak jauh</translation>
 <translation id="6207673917710036736">Aktifkan dialog ulasan dan link rating ekstensi native</translation>
 <translation id="6219841576688651072">Jangan izinkan pengelompokan jendela ringkasan AI Generatif.</translation>

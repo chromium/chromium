@@ -1547,7 +1547,7 @@
 <translation id="2675160405921703214">Chrome-এ Gemini-র সাথে পরিচিত হন</translation>
 <translation id="2676084251379299915">এই এক্সটেনশন এন্টারপ্রাইজ নীতি অনুযায়ী বন্ধ করা হয়েছে কারণ এটি আর Chrome ওয়েব স্টোরে উপলভ্য নেই।</translation>
 <translation id="2676780859508944670">কাজ করছে...</translation>
-<translation id="2677256636249554916"><ph name="PRESET_NAME" /> ডিফল্টে রিসেট করুন</translation>
+<translation id="2677256636249554916"><ph name="PRESET_NAME" /> ডিফল্টে রিসেট করা হয়েছে</translation>
 <translation id="2677748264148917807">ছেড়ে চলে যান</translation>
 <translation id="268053382412112343">Hi&amp;story</translation>
 <translation id="2683638487103917598">ফোল্ডার সাজানো হয়েছে</translation>
@@ -6014,7 +6014,7 @@
 <translation id="7508707215237589321">"<ph name="CERT_NAME" />" মুছবেন?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{ট্যাব বন্ধ করে গ্রুপ মুছে দেবেন?}=1{ট্যাব বন্ধ করে গ্রুপ মুছে দেবেন?}one{ট্যাব বন্ধ করে গ্রুপ মুছে দেবেন?}other{ট্যাব বন্ধ করে গ্রুপগুলি মুছে দেবেন?}}</translation>
 <translation id="7509539379068593709">অ্যাপ আনইনস্টল করুন</translation>
-<translation id="7511089201454813690">আমার পৃষ্ঠা যেমন আছে তেমনই রাখুন</translation>
+<translation id="7511089201454813690">পৃষ্ঠা যেমন আছে তেমনই রাখুন</translation>
 <translation id="7513438205469584978">আপনার <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google অ্যাক্টিভিটি<ph name="END_LINK_GOOGLE_ACTIVITY" />র ভিত্তিতে সাজেশন দেখানো হচ্ছে</translation>
 <translation id="7514365320538308">ডাউনলোড করুন</translation>
 <translation id="7515139121338932179">আপনার উইন্ডো শেয়ার করতে সিস্টেমের উইন্ডো পিকার ব্যবহার করুন</translation>

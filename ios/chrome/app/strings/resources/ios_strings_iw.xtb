@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">גלישה פרטית</translation>
 <translation id="1053651653201045802">החשבון לא מחובר. כדי להשתמש בסימניות, בסיסמאות ובפרטים נוספים בחשבון שלך, עליך להיכנס שוב לחשבון.</translation>
 <translation id="1054745118061919935">לחיצה על המשך מבטאת הסכמה ל<ph name="BEGIN_LINK" />תנאים ולהגבלות<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">הסרה של החשבון <ph name="USER_EMAIL" /> מהמכשיר</translation>
 <translation id="10614374240317010">פריטים שאף פעם לא יישמרו</translation>
 <translation id="1062138828266376352">קוד האימות לא השתנה. מומלץ לבדוק את החיבור לאינטרנט ולנסות שוב</translation>
 <translation id="1063070031224282617">צריך לבחור מיקום לשמירת הקובץ "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -647,6 +648,7 @@
 <translation id="2957817184363338604">‏השיחות שלך יישמרו בהיסטוריית הפעילות ב-Gemini. ההיסטוריה כוללת את אודיו, סרטונים ומסכים ששיתפת עם Gemini Live ודברים ששיתפת עם Gemini (כמו פרומפטים, <ph name="BEGIN_LINK" />קבצים מצורפים<ph name="END_LINK" /> ו<ph name="BEGIN_LINK" />צילומי מסך<ph name="END_LINK" />), התשובות של Gemini, משימות ש-Gemini עושה וקריאות API שהוא שולח לכלים, משוב, מידע מאתרים שביקרת בהם עם Gemini, נתוני שימוש במוצרים, המיקום הכללי של המכשיר, כתובת ה-IP, והכתובת בבית או בעבודה שרשומה בחשבון Google. ההיסטוריה כוללת גם נתונים מאפליקציות שקישרת ל-Gemini.</translation>
 <translation id="2962516096219646456">הצגת כל נתוני המילוי האוטומטי</translation>
 <translation id="2965594942405840553">לא תהיה לך אפשרות לבטל את המחיקה</translation>
+<translation id="2966390291095181124">{count,plural, =1{‏קבוצת כרטיסיות, {title}, כרטיסייה אחת. ‫Gemini פועל בקבוצה הזו.}one{‏קבוצת כרטיסיות, {title}, ‏{count} כרטיסיות. ‫Gemini פועל בקבוצה הזו.}two{‏קבוצת כרטיסיות, {title}, ‏{count} כרטיסיות. ‫Gemini פועל בקבוצה הזו.}other{‏קבוצת כרטיסיות, {title}, ‏{count} כרטיסיות. ‫Gemini פועל בקבוצה הזו.}}</translation>
 <translation id="2969979262385602596">לא ניתן היה להיכנס לחשבון. יש לנסות שוב מאוחר יותר.</translation>
 <translation id="2975761176769946178">‏נדרשת כתובת URL</translation>
 <translation id="2976021065742004496">הדרך הפשוטה לקנות, לתכנן ולשאול שאלות על כל מה שקורה בדף</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">‏אפשר לצלם תמונות ולשתף אותן עם Gemini כדי ליצור ולערוך תמונות.</translation>
 <translation id="3622175633937495219">חיפוש בהיסטוריה (התקבלו <ph name="COUNT" /> תוצאות)</translation>
 <translation id="3622367523017909177">‏‫Gemini צריך עזרה ממך בשלב הזה</translation>
+<translation id="3623571857570510177">הוספה</translation>
 <translation id="3625008969091706597">אפשר להחליק את הקצה כדי לעבור אחורה.</translation>
 <translation id="362709345066740529">כאן אפשר להתאים אישית את הכרטיסים, הפיד ועוד</translation>
 <translation id="3630104167004786843">לא רוצה לקבל עדכונים</translation>

@@ -840,6 +840,9 @@ Si no estableces la política, su comportamiento se determina según la polític
 <translation id="1523587744262636189">puerto 10080 (puede desbloquearse hasta el 01/04/2022)</translation>
 <translation id="1523774894176285446">Navegador alternativo que se inicia para sitios web configurados</translation>
 <translation id="152657506688053119">Lista de las URL alternativas para el proveedor de búsqueda predeterminado</translation>
+<translation id="1531695173928612601">Esta política habilita o inhabilita la configuración del modo de alta eficiencia. Con esta configuración, las pestañas se descartan después de permanecer un tiempo en segundo plano para recuperar memoria.
+
+Si no estableces esta política, el usuario final podrá controlar esta configuración desde chrome://settings/performance en computadoras y ChromeOS. En Android, no hay una configuración para el usuario, por lo que, si no estableces esta política, se inhabilita el modo de alta eficiencia.</translation>
 <translation id="1533353321560451784">Vids (compatible a partir de la versión 143)</translation>
 <translation id="1534007181698071943">Permitir que los controladores del evento de descarga estén inhabilitados de forma predeterminada durante la baja</translation>
 <translation id="1534485784652519884">Si estableces la política, podrás especificar una lista de patrones de URL que indiquen los sitios que pueden ejecutar JavaScript.

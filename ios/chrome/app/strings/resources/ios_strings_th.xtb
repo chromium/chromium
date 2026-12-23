@@ -502,7 +502,7 @@
 <translation id="2482878487686419369">การแจ้งเตือน</translation>
 <translation id="2484459871750294497">ฉันจะเปิดใช้ฟีเจอร์นี้ได้อย่างไร</translation>
 <translation id="2485534095078940149">ไฟล์แนบ {title}</translation>
-<translation id="2493269659028026145">ล็อกทันทีด้วย <ph name="BIOMETRIC_AUTHENITCATION_TYPE" /></translation>
+<translation id="2493269659028026145">ล็อกทันทีด้วย<ph name="BIOMETRIC_AUTHENITCATION_TYPE" /></translation>
 <translation id="2496180316473517155">ประวัติการท่องเว็บ</translation>
 <translation id="2496626742194544812">ไปที่แท็บแรก</translation>
 <translation id="2499505845365628575">คุณดูประวัติการท่องเว็บทั้งหมดได้จาก "<ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />"</translation>
@@ -759,7 +759,7 @@
 <translation id="3312300514034250578">Safe Browsing พร้อมการปกป้องที่ดียิ่งขึ้น</translation>
 <translation id="3315786055700307152">ตอนนี้สินค้าที่คุณติดตามอยู่ลดราคา 15%</translation>
 <translation id="3324193307694657476">ที่อยู่ 2</translation>
-<translation id="3328801116991980348">ข้อมูลไซต์</translation>
+<translation id="3328801116991980348">ข้อมูลเว็บไซต์</translation>
 <translation id="333229797575847124">วิธีเปิดใช้ฟีเจอร์นี้</translation>
 <translation id="334004756946755423">อธิบายให้ฉันฟังหน่อย:</translation>
 <translation id="3344233834747405775">ชื่อผู้ถือบัตรไม่ถูกต้อง</translation>
@@ -1195,7 +1195,7 @@
 <translation id="4744428388659507035">หากต้องการรับบุ๊กมาร์กในอุปกรณ์ทุกเครื่อง ให้เปิด "บุ๊กมาร์ก" ในการตั้งค่า</translation>
 <translation id="4746926359847517643">คุณกู้คืนแท็บเหล่านี้ได้เสมอในประวัติการเข้าชม</translation>
 <translation id="4749529195026091676">{count,plural, =1{นำเข้าบัตร {count} ใบแล้ว}other{นำเข้าบัตร {count} ใบแล้ว}}</translation>
-<translation id="4751645464639803239">แท็บไม่ระบุตัวตนใหม่</translation>
+<translation id="4751645464639803239">แท็บใหม่ที่ไม่ระบุตัวตน</translation>
 <translation id="4752348350801431746">ปิดการแจ้งเตือนการตรวจสอบความปลอดภัย…</translation>
 <translation id="4759238208242260848">ดาวน์โหลด</translation>
 <translation id="4764612367328936189">องค์กรอนุญาตให้คุณลงชื่อเข้าใช้ด้วยบัญชีบางบัญชีเท่านั้น ระบบซ่อนบัญชีที่ไม่ได้รับอนุญาตไว้ <ph name="BEGIN_LINK" />ดูข้อมูลเพิ่มเติม<ph name="END_LINK" /></translation>

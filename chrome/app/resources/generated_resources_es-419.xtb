@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">Acceso directo de navegación</translation>
 <translation id="1070705170564860382">Abriendo en otro navegador en <ph name="COUNTDOWN_SECONDS" /> segundos</translation>
 <translation id="1071661533099313342">Vistas separadas</translation>
+<translation id="1075535527496902840">Aún no hay pestañas recientes</translation>
 <translation id="1076176485976385390">Navegar páginas con un cursor de texto</translation>
 <translation id="1076730357641144594">Puedes ver y administrar las llaves de acceso guardadas en <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -466,6 +467,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1500297251995790841">Dispositivo desconocido [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Más información sobre las Apps de Chrome no compatibles</translation>
 <translation id="1501480321619201731">Borrar grupo</translation>
+<translation id="1501778651322630490">Las pestañas que visitaste recientemente en tus dispositivos aparecen aquí</translation>
 <translation id="150411034776756821">Quitar <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Fijar vista dividida</translation>
 <translation id="1505494256539862015">exportar contraseñas</translation>
@@ -893,6 +895,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1956167375087861299">No puede usar identificadores para reproducir contenido protegido.</translation>
 <translation id="1956390763342388273">Esta acción cargará todos los archivos de "<ph name="FOLDER_PATH" />". Hazlo únicamente si el sitio es de confianza.</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{Se revisó 1 extensión}other{Se revisaron {NUM_EXTENSIONS} extensiones}}</translation>
+<translation id="1957456240506625455">Hoy más temprano</translation>
 <translation id="1960211333621141174">Acantilado</translation>
 <translation id="1962356719152496092">Personaliza la combinación de teclas aquí</translation>
 <translation id="1963976881984600709">Protección estándar</translation>
@@ -1541,6 +1544,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2694330288297637442">Trabajando en la tarea. Preguntarle a Gemini</translation>
 <translation id="2695943520968279338">Descubrir extensiones</translation>
 <translation id="2696675923413008404">El contenido de este sitio, incluida su URL, se envía a Google y es posible que los revisores humanos lo vean para mejorar esta función</translation>
+<translation id="2698054069012763064"><ph name="COUNT" /> más</translation>
 <translation id="269941332914175387">Vuelve a iniciar el navegador para cargar los datos de tu perfil y mantenerlos encriptados</translation>
 <translation id="2699911226086014512">No se pudo realizar la operación del PIN con el código <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">Dirección MAC de la red</translation>
@@ -1843,6 +1847,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3022978424994383087">No entendí.</translation>
 <translation id="3023204744987201088">&amp;Información de contacto</translation>
 <translation id="3025905136198521738">Organizar la vista dividida: vista izquierda activa</translation>
+<translation id="3026804959530722774">Anteriores</translation>
 <translation id="3028445648481691885">Se canceló la descarga</translation>
 <translation id="3030772324014024606">Edición</translation>
 <translation id="3030795534674718505">Pueden usar la información que guardaron sobre ti</translation>
@@ -3826,6 +3831,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5133035646508467110">Si compartes este dispositivo con otras personas, puedes usar tu huella dactilar para verificar tu identidad cada vez que uses una contraseña guardada</translation>
 <translation id="5135533361271311778">No se pudo crear el elemento de marcador.</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">Administrar la visibilidad de las pestañas de dispositivos</translation>
 <translation id="5138227688689900538">Mostrar menos</translation>
 <translation id="5139823398361067371">Ingresa el PIN para tu llave de seguridad. Si no lo conoces, restablece la llave.</translation>
 <translation id="5139955368427980650">&amp;Abrir</translation>
@@ -4899,6 +4905,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="637135143619858508">Separado</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">Volver a intentar</translation>
+<translation id="6376209904393658617">Accede con la misma cuenta y sincroniza tu historial y tus pestañas</translation>
 <translation id="637642201764944055">Las versiones anteriores de las Apps de Chrome dejarán de funcionar en dispositivos con Linux después de diciembre de 2022. Comunícate con el administrador para que quite esta app o la actualice a una versión nueva.</translation>
 <translation id="6377268785556383139">1 resultado para "<ph name="SEARCH_TEXT" />"</translation>
 <translation id="6379228010899751161">Verifica tu identidad para asegurarte de que siempre puedas usar las contraseñas en tu cuenta, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -6638,6 +6645,7 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8236802542508794819">Esta pestaña comparte recursos con otras pestañas, lo que podría interferir con la depuración.</translation>
 <translation id="8236917170563564587">Compartir esta pestaña</translation>
 <translation id="8237647586961940482">Rosa oscuro y rojo</translation>
+<translation id="8238545236258408939">Ver todas las pestañas</translation>
 <translation id="8239932336306009582">No pueden enviar notificaciones</translation>
 <translation id="8241040075392580210">Nublado</translation>
 <translation id="8241338426526905580">No hay certificados</translation>

@@ -532,6 +532,7 @@
 <translation id="1571738973904005196">ดูแท็บ <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (ผู้มาเยือน)</translation>
 <translation id="1573127087832371028">อธิบายปัญหา</translation>
+<translation id="1573165005366479329">เปลี่ยนชื่อกลุ่มแท็บเป็น <ph name="GROUP_TITLE" /> แล้ว</translation>
 <translation id="1573415331092567032">ใช้แป้นพิมพ์ลัดนี้นอก Chrome</translation>
 <translation id="1574335334663388774">ติดตั้ง <ph name="APP_NAME" /> เวอร์ชัน <ph name="APP_VERSION" /> ในอุปกรณ์นี้แล้ว</translation>
 <translation id="1578488449637163638">มืด</translation>
@@ -588,6 +589,7 @@
 <translation id="1632293440289326475">เปิดโหมดประหยัดพลังงานเพื่อยืดอายุการใช้งานแบตเตอรี่</translation>
 <translation id="1634783886312010422">คุณเปลี่ยนรหัสผ่านนี้ใน <ph name="WEBSITE" /> แล้วใช่ไหม</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{นําแท็บออกและลบกลุ่มใช่ไหม}=1{นําแท็บออกและลบกลุ่มใช่ไหม}other{นําแท็บออกและลบกลุ่มใช่ไหม}}</translation>
+<translation id="1637172880850650134">ยังไม่มีกลุ่มแท็บ</translation>
 <translation id="1637765355341780467">เกิดข้อผิดพลาดขณะเปิดโปรไฟล์ ฟีเจอร์บางอย่างอาจไม่พร้อมใช้งาน</translation>
 <translation id="1640672724030957280">กำลังดาวน์โหลด...</translation>
 <translation id="1641113438599504367">Google Safe Browsing</translation>
@@ -852,6 +854,7 @@
 <translation id="1921544956190977703">คุณมีการรักษาความปลอดภัยที่เข้มงวดที่สุดของ Chrome จากเว็บไซต์ การดาวน์โหลด และส่วนขยายที่เป็นอันตราย</translation>
 <translation id="1921584744613111023"><ph name="DPI" /> dpi</translation>
 <translation id="1921600948984918136">"<ph name="NAME" />" จะบันทึกไว้ในอุปกรณ์นี้เท่านั้น หากต้องการใช้งานในอุปกรณ์อื่นๆ ให้บันทึกไว้ในบัญชีของคุณ</translation>
+<translation id="1922266179035888350"><ph name="GROUP_TITLE" /> ปิดแล้ว <ph name="TAB_COUNT_TEXT" /></translation>
 <translation id="1924725605995508501"><ph name="PORT_NAME" /> (<ph name="SERVICE_NAME" />)</translation>
 <translation id="192494336144674234">เปิดด้วย</translation>
 <translation id="1925017091976104802">กด <ph name="MODIFIER_KEY_DESCRIPTION" /> เพื่อวาง</translation>
@@ -1644,6 +1647,7 @@
 <translation id="2805646850212350655">ระบบไฟล์การเข้ารหัสของ Microsoft</translation>
 <translation id="2805756323405976993">แอป</translation>
 <translation id="2806891468525657116">มีทางลัดนี้อยู่แล้ว</translation>
+<translation id="2806942297059026841"><ph name="TITLE" /> <ph name="META" /> <ph name="ACTION" /></translation>
 <translation id="2807517655263062534">ไฟล์ที่คุณดาวน์โหลดจะปรากฏที่นี่</translation>
 <translation id="2814489978934728345">หยุดโหลดหน้านี้</translation>
 <translation id="281678554528702272">หมายเหตุ: นโยบายองค์กรหรือ API ที่มีประสิทธิภาพอาจลบล้างการตั้งค่าการเข้าถึงเว็บไซต์เหล่านี้</translation>
@@ -2090,6 +2094,7 @@
 <translation id="3285218179623157680"><ph name="WINDOW_TITLE" /> - มุมมองด้านล่าง</translation>
 <translation id="3285329711156774325">ค้นหาทักษะ</translation>
 <translation id="3285969135399641759">เรียนรู้ทักษะใหม่</translation>
+<translation id="3287942014983548982">เปิดที่นี่</translation>
 <translation id="3289856944988573801">ในการตรวจหาการอัปเดต โปรดใช้อีเทอร์เน็ตหรือ WiFi</translation>
 <translation id="3290249595466894471">รวมถึงส่งตัวอย่างส่วนเล็กๆ ของหน้าเว็บ การดาวน์โหลด กิจกรรมของส่วนขยาย และข้อมูลระบบเพื่อช่วยค้นหาภัยคุกคามใหม่ๆ</translation>
 <translation id="3292966601422448005">สิทธิ์ที่คุณให้กับ <ph name="APP_NAME" /> จะให้แก่แอปที่แอปดังกล่าวติดตั้งด้วย</translation>
@@ -2568,6 +2573,7 @@
 <translation id="3761733456040768239">การดำเนินการเพิ่มเติมสำหรับ <ph name="CARD_DESCRIPTION" /> บันทึก CVC แล้ว</translation>
 <translation id="3763549179847864476">ปุ่มย้อนกลับของคู่มือความเป็นส่วนตัว</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{สื่อสารกับอุปกรณ์ USB 1 เครื่อง}other{สื่อสารกับอุปกรณ์ USB # เครื่อง}}</translation>
+<translation id="376496549735496273">เปิดในหน้าต่างอื่น</translation>
 <translation id="3765055238058255342">การ์ดประเภทนี้</translation>
 <translation id="3765841986579723851">แก้ไขวันนี้</translation>
 <translation id="3767835232661747729">ตอนนี้คุณจะแชร์รหัสผ่านกับสมาชิกในครอบครัวได้เท่านั้น <ph name="BEGIN_LINK" />เชิญสมาชิกในครอบครัว<ph name="END_LINK" />เข้าร่วมกลุ่ม และรับประโยชน์เพิ่มเติมจากผลิตภัณฑ์และการสมัครใช้บริการต่างๆ ของ Google</translation>
@@ -3039,6 +3045,7 @@
 <translation id="4285418559658561636">อัปเดตรหัสผ่าน</translation>
 <translation id="4285498937028063278">เลิกปักหมุด</translation>
 <translation id="428565720843367874">ซอฟต์แวร์ป้องกันไวรัสล้มเหลวอย่างไม่คาดคิดในขณะสแกนไฟล์นี้</translation>
+<translation id="4286544264592359864">ไปที่กลุ่ม</translation>
 <translation id="4287502603002637393">{MUTED_NOTIFICATIONS_COUNT,plural, =1{แสดง}other{แสดงทั้งหมด}}</translation>
 <translation id="4289540628985791613">ภาพรวม</translation>
 <translation id="428963538941819373">เว็บไซต์เหล่านี้สามารถใช้ข้อมูลที่บันทึกไว้เกี่ยวกับตัวคุณขณะที่คุณเรียกดู <ph name="HOST" /></translation>
@@ -3229,6 +3236,7 @@
 <translation id="4492544090316143330">รับรหัสผ่านในโทรศัพท์</translation>
 <translation id="4493167769966437077">นําภาษา<ph name="LANGUAGE_NAME" />ออกจากภาษาที่ไม่ต้องเสนอการแปล</translation>
 <translation id="4495002167047709180">อนุญาตให้ใช้ส่วนขยายนี้ใน <ph name="SITE" /> ไหม</translation>
+<translation id="449985388460202621">เปลี่ยนชื่อ…</translation>
 <translation id="4500055235123625757">Gemini สามารถตอบคำถามเกี่ยวกับวิดีโอหรือเสียงที่คุณเล่นใน<ph name="LINK_BEGIN" />บางเว็บไซต์<ph name="LINK_END" /></translation>
 <translation id="4500647907053779331">แปลรายการที่เลือกเป็นภาษา<ph name="LANGUAGE" /></translation>
 <translation id="4502477450742595012">คลิกขวาที่แท็บแล้วเลือก "เพิ่มแท็บไปยังกลุ่มใหม่"</translation>
@@ -3824,6 +3832,7 @@
 <translation id="5135533361271311778">ไม่สามารถสร้างรายการบุ๊กมาร์ก</translation>
 <translation id="5136529877787728692">F7</translation>
 <translation id="5138227688689900538">แสดงน้อยลง</translation>
+<translation id="5138869617125822374">ไม่สามารถทำซ้ำแท็บระหว่างหน้าต่างที่มีโปรไฟล์หรือโหมดต่างกัน</translation>
 <translation id="5139823398361067371">ป้อน PIN ของคีย์ความปลอดภัย หากไม่ทราบ PIN คุณจะต้องรีเซ็ตคีย์ความปลอดภัย</translation>
 <translation id="5139955368427980650">เ&amp;ปิด</translation>
 <translation id="5140852400507269896">{BOOKMARKS_COUNT,plural, =1{ส่วนขยาย # รายการ}other{ส่วนขยาย # รายการ}}</translation>
@@ -4237,6 +4246,7 @@
 <translation id="5601503069213153581">PIN</translation>
 <translation id="5601833336918638013">ไม่อนุญาตให้เว็บไซต์ค้นหาอุปกรณ์บลูทูธ</translation>
 <translation id="5602586420788540146">เปิดในกลุ่มแท็บใหม่</translation>
+<translation id="5606765675032947">เปิด <ph name="GROUP_TITLE" /> อีกครั้งแล้ว</translation>
 <translation id="5606849116180480101">{NUM_EXTENSIONS,plural, =1{ส่วนขยายนี้ถูกบล็อก}other{ส่วนขยายเหล่านี้ถูกบล็อก}}</translation>
 <translation id="5610867721023328944">ลองอีกครั้งหรือเลือกจากธีมใดธีมหนึ่งที่มีอยู่ด้านล่าง</translation>
 <translation id="5611398002774823980">บันทึกในบัญชี</translation>
@@ -5651,6 +5661,7 @@
 <translation id="7181329571386134105">หากต้องการอนุญาตให้ <ph name="CHILD_NAME" /> ติดตั้งส่วนขยายในอนาคตโดยไม่ต้องให้คุณอนุมัติ ให้เปิดแอป Family Link ในอุปกรณ์และอัปเดตการตั้งค่า Google Chrome ของ <ph name="CHILD_NAME" /></translation>
 <translation id="7181976109296206547">ตรวจสอบการอัปเดตโลโก้ ชื่อ และ URL</translation>
 <translation id="7182051712900867547">ใช้บัญชีอื่น</translation>
+<translation id="7182605417842233439">{COUNT,plural, =1{1 กลุ่ม}other{# กลุ่ม}}</translation>
 <translation id="7182791023900310535">ย้ายรหัสผ่าน</translation>
 <translation id="7184054569440068670">เปิดการเล่นด้วย AI</translation>
 <translation id="718427252411067142">หากไม่ต้องการให้ผู้อื่นใช้รหัสผ่านของคุณ ให้เปิดแอปเพื่อเปลี่ยนรหัสผ่าน</translation>
@@ -5702,6 +5713,7 @@
 <translation id="7222335051802562841">อัปเดตให้เสร็จสิ้น</translation>
 <translation id="7222513457790351522">ลงชื่อเข้าใช้และซิงค์ประวัติการเข้าชมและแท็บกับ <ph name="EMAIL" /> เพื่อรับประวัติการเข้าชมจาก <ph name="DEVICE" /> นอกจากนี้ คุณยังรับเรื่องรออ่านและข้อมูลอื่นๆ ในอุปกรณ์ทุกเครื่องได้ด้วย คุณหยุดการซิงค์ได้ทุกเมื่อในการตั้งค่า Google อาจปรับเปลี่ยน Search และบริการอื่นๆ ให้เหมาะกับคุณโดยอิงจากประวัติการเข้าชม</translation>
 <translation id="7223027547122518521">เลือกไฟล์ที่เว็บไซต์นี้อ่านได้</translation>
+<translation id="7223425852288154590">ไปที่</translation>
 <translation id="7225082563376899794">ใช้ Windows Hello เมื่อป้อนรหัสผ่าน</translation>
 <translation id="7226163413959353072">ผู้ช่วย AI ที่ให้ประเด็นสำคัญ อธิบายแนวคิด หาคำตอบ และอื่นๆ</translation>
 <translation id="7227391850294393931">นำออกจากหน้าเว็บ</translation>
@@ -5924,6 +5936,7 @@
 <translation id="7458168200501453431">ใช้โปรแกรมตรวจตัวสะกดแบบเดียวกับ Google Search ข้อความที่คุณพิมพ์ในเบราว์เซอร์จะส่งไปยัง Google</translation>
 <translation id="7458933488302148148">ตรวจสอบรหัสผ่านที่บันทึกไว้เพื่อเสริมความปลอดภัยในโลกออนไลน์ให้มากยิ่งขึ้น</translation>
 <translation id="7460045493116006516">ธีมที่คุณติดตั้งอยู่ตอนนี้</translation>
+<translation id="7461044771824938426">ปิด <ph name="GROUP_TITLE" /> แล้ว โดยจะยังคงบันทึกไว้</translation>
 <translation id="7461924472993315131">ปักหมุด</translation>
 <translation id="7462644385455960321">ออกจากโหมดเต็มหน้าจอเพื่อแสดงแท็บในแนวนอน</translation>
 <translation id="7463985990119325874">องค์กรของคุณเป็นผู้จัดการวิธีใช้ข้อมูลที่ฟีเจอร์เหล่านี้เก็บรวบรวม</translation>
@@ -6374,6 +6387,7 @@
 <translation id="7972837668077967426">Canvas</translation>
 <translation id="7973776233567882054">ข้อใดต่อไปนี้อธิบายเครือข่ายของคุณได้ดีที่สุด</translation>
 <translation id="7974713334845253259">สีเริ่มต้น</translation>
+<translation id="7975364595067428880"><ph name="TAB_COUNT" /> · <ph name="STATUS" /></translation>
 <translation id="7977029776654598145">เมื่อใช้</translation>
 <translation id="7978100757563451333">ระบบจะแชร์แท็บเพื่อให้ได้คำตอบที่เกี่ยวข้องมากขึ้น Google จะใช้เนื้อหาและ URL ของแท็บที่แชร์ ระบบจะแชร์แท็บปัจจุบันในแชทใหม่ คุณเปลี่ยนแปลงการตั้งค่านี้ได้ทุกเมื่อ</translation>
 <translation id="7978324202327430335">ใช้ได้กับเว็บไซต์ที่รองรับการถอดเสียงเป็นคำแบบเรียลไทม์</translation>
@@ -6583,6 +6597,7 @@
 <translation id="8188389033983459049">ตรวจสอบการตั้งค่าอุปกรณ์และเปิดบลูทูธเพื่อดำเนินการต่อ</translation>
 <translation id="8188742492803591566">ป้อนรหัสการเข้าถึงที่แสดงใน Chromecast หรือทีวีเพื่อเริ่มแคสต์หน้าจอ</translation>
 <translation id="8189257540098107776">เข้าถึงเครื่องมือจัดการรหัสผ่านบน Google ไม่ได้</translation>
+<translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> และอีก 1 แท็บ}other{<ph name="TAB_TITLES" /> และอีก # แท็บ}}</translation>
 <translation id="8191230140820435481">จัดการแอปพลิเคชัน ส่วนขยาย และธีมของคุณ</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> ต้องการแชร์เนื้อหาในหน้าจอของคุณ</translation>
 <translation id="8192987867137903606">หยุดป้อนข้อมูลด้วยเสียง</translation>
@@ -6652,6 +6667,7 @@
 <translation id="8256319818471787266">สปาร์กกี้</translation>
 <translation id="8257950718085972371">บล็อกการเข้าถึงกล้องต่อไป</translation>
 <translation id="8258027225380843424">นำเข้าเสร็จเรียบร้อย</translation>
+<translation id="8259757625041639445">เปิดอีกครั้งในหน้าต่างนี้</translation>
 <translation id="8260177673299865994">ปรับปรุงการป้องกันการดาวน์โหลด</translation>
 <translation id="8261378640211443080">ส่วนขยายนี้ไม่ได้ระบุไว้ใน <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> และอาจถูกเพิ่มเข้ามาโดยที่คุณไม่รู้ตัว</translation>
 <translation id="8261506727792406068">ลบ</translation>
@@ -6994,6 +7010,7 @@
 <translation id="8636500887554457830">ไม่อนุญาตให้เว็บไซต์ส่งป๊อปอัปหรือใช้การเปลี่ยนเส้นทาง</translation>
 <translation id="8636514272606969031">ปักหมุดแผงด้านข้างแล้ว</translation>
 <translation id="8638719155236856752">สถานภาพเครือข่าย ChromeOS</translation>
+<translation id="8639831693148653623">หน้าต่างนี้</translation>
 <translation id="8639963783467694461">การตั้งค่าป้อนอัตโนมัติ</translation>
 <translation id="8640575194957831802">เปิดล่าสุด</translation>
 <translation id="8644655801811752511">รีเซ็ตคีย์ความปลอดภัยนี้ไม่ได้ ลองรีเซ็ตคีย์ทันทีหลังจากเสียบคีย์แล้ว</translation>
@@ -7141,6 +7158,7 @@
 <translation id="8781834595282316166">แท็บใหม่ในกลุ่ม</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" /> ใช้ปุ่มลูกศรซ้ายและขวาเพื่อย้ายทางลัด กด Enter หรือ Escape เพื่อเสร็จสิ้น</translation>
 <translation id="8783171585655659524">รวมภาพหน้าจอ</translation>
+<translation id="8787333017219138436">เพิ่งปิดเมื่อสักครู่</translation>
 <translation id="8791157330927639737">ดูข้อมูลเพิ่มเติมเกี่ยวกับการอัปเดต</translation>
 <translation id="8791534160414513928">ส่งคำขอ "ไม่ติดตาม" พร้อมกับการเข้าชมของคุณ</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (แยก)</translation>
@@ -7200,6 +7218,7 @@
 <translation id="8855242995793521265">ไม่ทำให้เบราว์เซอร์หรืออุปกรณ์ของคุณทำงานช้าลงอย่างเห็นได้ชัด</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{ติดตั้งแอปไหม}other{ติดตั้งแอปไหม}}</translation>
 <translation id="8858449624332155432">นโยบายที่กำหนดค่าไว้มีค่าที่ขัดแย้งกันจากแหล่งที่มาหลายแห่ง</translation>
+<translation id="8859293592923559423">คลิกขวาที่แท็บแล้วเลือก "เพิ่มแท็บไปยังกลุ่มใหม่" กลุ่มของคุณจะยังคงอยู่ที่นี่ แม้ว่าคุณจะปิดกลุ่มไปแล้วก็ตาม</translation>
 <translation id="8859662783913000679">บัญชีผู้ปกครอง</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} บัญชี}other{{COUNT} บัญชี}}</translation>
 <translation id="8862171793076850931">สิทธิ์ในการแคสต์ถูกปฏิเสธ โปรดเปิดบทความในศูนย์ช่วยเหลือในแท็บใหม่เพื่อดูข้อมูลเพิ่มเติม</translation>
@@ -7491,6 +7510,7 @@
 <translation id="9180847522826713506">หากต้องการดูรหัสผ่านหรือเพิ่มหมายเหตุ ให้คลิกไอคอนรูปลูกกุญแจ</translation>
 <translation id="9185698642371842814">ถามในโหมด AI</translation>
 <translation id="9188384082572831687">ไม่มีแท็บที่เปิดอยู่ใน <ph name="DEVICE_NAME" /></translation>
+<translation id="9192978590238483919">ทำซ้ำแท็บไม่ได้</translation>
 <translation id="919840898042157087">การเคลื่อนไหวแบบคงที่</translation>
 <translation id="9199503643457729322">คลิกเพื่อออกจากคู่มือความเป็นส่วนตัว</translation>
 <translation id="9199695835892108985">รีเซ็ตสิทธิ์ทั้งหมดของพอร์ตอนุกรมไหม</translation>

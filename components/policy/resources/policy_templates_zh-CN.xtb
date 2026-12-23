@@ -2253,6 +2253,15 @@ IPv4 地址的前缀为 0010；IPv6 地址的前缀为 0020。对于双栈网络
 
 如果您未设置此政策，那么隐私保护屏最初会处于停用状态，但用户可以控制该功能。</translation>
 <translation id="2413899611035194909">在登录屏幕的系统任务栏菜单中显示无障碍选项</translation>
+<translation id="2414296226525933804">此政策用于控制是否强制以前台优先级运行后台 Web 内容。
+
+默认情况下，浏览器会降低后台标签页中内容的优先级，以此优化资源利用。启用此政策会覆盖以上行为，导致后台标签页的调度方式与活动标签页相同。
+
+请注意，强制以前台优先级运行后台内容，可能会略微影响活动标签页的响应速度。
+
+如果启用此政策，所有 Web 内容都将以前台优先级运行，无论其可见性状态如何。
+
+如果停用或不设置此政策，浏览器会根据标准启发法来确定优先级。例如，降低不可见、不播放音频、不参与视频通话等内容的优先级。</translation>
 <translation id="2414712434655365347">为特定网址格式配置 HTTP 标头注入</translation>
 <translation id="2415715982424988916">探索（自 91 版起受支持）</translation>
 <translation id="2420958105721932612">指定相应应用的安装方式。AVAILABLE：系统不会自动安装该应用，但用户可以安装它。如果您未指定此政策，该选项即是默认设置。FORCE_INSTALLED：系统会自动安装该应用，而且用户无法卸载它。BLOCKED：该应用已被屏蔽且无法安装。如果已根据先前的政策安装了该应用，系统会卸载它。</translation>
@@ -4385,6 +4394,17 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="3711895659073496551">暂停</translation>
 <translation id="3712861436661566358">强制执行资料分离</translation>
 <translation id="3719826155360621982">首页</translation>
+<translation id="3720566628264200106">配置网域列表，指定 <ph name="PRODUCT_NAME" /> 应针对哪些网域停用<ph name="PASSWORD_MANAGER_NAME" />。这意味着保存和填充工作流程将被停用，以确保无法保存这些网站的密码，也无法将这些网站的密码自动填充到网页表单中。
+
+如果某个网域在列表中，系统将针对该网域停用<ph name="PASSWORD_MANAGER_NAME" />。
+
+如果某个网域不在列表中，则该网域可以使用<ph name="PASSWORD_MANAGER_NAME" />。
+
+如果此政策未设置，则所有网域均可使用<ph name="PASSWORD_MANAGER_NAME" />。
+
+如需详细了解有效的 <ph name="URL_LABEL" /> 格式，请访问 https://support.google.com/chrome/a?p=url_blocklist_filter_format。
+
+在 <ph name="ANDROID_NAME" /> 上，此政策仅适用于内置的<ph name="PASSWORD_MANAGER_NAME" />。如果用户已改用第三方密码管理工具，此政策将不会生效，但您可以通过 <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" /> 政策阻止用户改用第三方密码管理工具。</translation>
 <translation id="3724039569609354541">在确定网站能否向网络端点发送请求时使用默认行为</translation>
 <translation id="3726715125055227414">此政策可将 <ph name="PRODUCT_OS_NAME" /> 配置为，在从登录界面发出网络请求时，对 TLS 1.3 中的首选密钥协议算法（受支持的群组）进行排序，以反映对特定合规制度所批准的算法的偏好程度。
 
@@ -8299,6 +8319,15 @@ IP 地址空间覆盖有两种形式：
 <translation id="6203715554101884845">通过设置此政策，您可以罗列一些网址，从而指定自动授权哪些网站在登录界面上访问具有给定供应商 ID 和产品 ID 的 HID 设备。列表中的每一项都必须同时包含“<ph name="DEVICES_FIELD_NAME" />”和“<ph name="URLS_FIELD_NAME" />”字段才有效，否则该项便无效。“<ph name="DEVICES_FIELD_NAME" />”字段中的每一项都必须包含“<ph name="VENDOR_ID_FIELD_NAME" />”字段且可以包含“<ph name="PRODUCT_ID_FIELD_NAME" />”字段。如果您省略“<ph name="PRODUCT_ID_FIELD_NAME" />”字段，系统将会创建一项与所有具有给定供应商 ID 的设备都匹配的政策。包含“<ph name="PRODUCT_ID_FIELD_NAME" />”字段但不含“<ph name="VENDOR_ID_FIELD_NAME" />”字段的项无效，会被忽略。
 
 如果未设置此政策，系统会对所有网站使用全局默认值（不自动授予访问权限）。</translation>
+<translation id="6206931465239817290">此政策用于控制 WebRTC 的 RTP 标头加密（如 RFC 9335 [“cryptex”] 中所定义）。
+
+如果此政策设为“已启用”，系统会为 WebRTC 协商 RTP 标头加密，除非网站将其 WebRTC 配置的 rtpHeaderEncryptionPolicy 选项设置为“disable”。
+
+如果此政策设为“已停用”，则除非网站将其 WebRTC 配置的 rtpHeaderEncryptionPolicy 选项设置为“require”，否则系统不会为 WebRTC 提供或接受 RTP 标头加密。
+
+如果未设置此政策，系统将会按照 WebRTC 的 RTP 标头加密默认发布流程来设置相应的值。
+
+此政策是一项临时措施，将在几个版本后移除。</translation>
 <translation id="6207607210601267301">针对远程访问主机停用无 PIN 码身份验证</translation>
 <translation id="6207673917710036736">启用原生扩展程序评价提示和评分链接</translation>
 <translation id="6219841576688651072">不允许使用生成式 AI 概览窗口分组功能。</translation>
