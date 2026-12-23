@@ -30,5 +30,5 @@ supported_on:
 - chrome.mac:159-
 - chrome.linux:159-
 - chrome_os:159-
-- android:162-
+- android:161-
 tags: []
