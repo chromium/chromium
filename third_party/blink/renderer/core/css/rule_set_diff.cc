@@ -7,6 +7,7 @@
 #include "third_party/blink/renderer/core/css/media_query_evaluator.h"
 #include "third_party/blink/renderer/core/css/rule_set.h"
 #include "third_party/blink/renderer/core/css/style_rule.h"
+#include "third_party/blink/renderer/core/css/style_rule_nested_declarations.h"
 #include "v8/include/cppgc/garbage-collected.h"
 
 namespace blink {
@@ -40,11 +41,20 @@ void RuleSetDiff::AddRules(StyleRuleBase* rule) {
     for (StyleRuleBase* child_rule : group_rule->ChildRules()) {
       AddRules(child_rule);
     }
+  } else if (auto* nested_declarations =
+                 DynamicTo<StyleRuleNestedDeclarations>(rule)) {
+    // Normally, a `StyleRuleNestedDeclarations`'s selector is effectively
+    // the same as the selector list from the nearest enclosing `StyleRule`,
+    // and so adding it would be redundant. However, `@scope` rules _act_
+    // as this "nearest enclosing style rule" [1], and so directly-held
+    // `StyleRuleNestedDeclarations` [2] do not have a real `StyleRule`
+    // to piggy-back for invalidation purposes. We therefore need to add this
+    // inner rule as well.
+    //
+    // [1] https://drafts.csswg.org/css-cascade-6/#scope-effects
+    // [2] https://drafts.csswg.org/css-cascade-6/#scoped-declarations
+    AddRules(nested_declarations->InnerStyleRule());
   }
-  // Note that StyleRuleNestedDeclarations holds an inner StyleRule
-  // which is not reachable by the two branches above. However, adding
-  // that rule here would be redundant since its selector list is always
-  // a copy of the parent rule's selector list.
 }
 
 RuleSet* RuleSetDiff::CreateDiffRuleset() const {
