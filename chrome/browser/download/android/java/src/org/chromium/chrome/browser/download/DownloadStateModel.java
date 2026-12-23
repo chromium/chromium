@@ -399,11 +399,12 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
 
     /**
      * Returns whether {@code item} ended in a state the download UI lists: completed, or
-     * interrupted and awaiting a retry, and not dangerous. As on the Downloads page ({@code
-     * InvalidStateOfflineItemFilter}), cancelled and failed ones aren't.
+     * interrupted and awaiting a retry, and neither dangerous nor externally removed. As on the
+     * Downloads page ({@code InvalidStateOfflineItemFilter}), cancelled, failed, and externally
+     * removed ones aren't.
      */
     public static boolean isListedWhenEnded(OfflineItem item) {
-        if (isDangerous(item)) {
+        if (isDangerous(item) || item.externallyRemoved) {
             return false;
         }
         return item.state == OfflineItemState.COMPLETE

@@ -114,6 +114,10 @@ class DownloadManagerService
                             const std::string& download_guid,
                             ProfileKey* profile_key);
 
+  // Checks whether any completed downloads for |profile_key| have been
+  // removed outside Chrome.
+  void CheckForExternallyRemovedDownloads(JNIEnv* env, ProfileKey* profile_key);
+
   // AllDownloadEventNotifier::Observer methods.
   void OnDownloadsInitialized(
       download::SimpleDownloadManagerCoordinator* coordinator,

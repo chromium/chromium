@@ -36,6 +36,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import org.chromium.base.TimeUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -349,6 +351,37 @@ public class DownloadTrayCoordinatorTest {
                 anchorLocation[1] + 2 * mAnchor.getHeight());
         assertNull(mCoordinator.getPopupForTesting());
         noCloseReason.assertExpected();
+    }
+
+    @Test
+    public void testFullTray_dismissesOnWindowFocusLoss() {
+        completeDownload();
+        ShadowLooper.idleMainLooper();
+        // The non-focusable completion popup does not observe window focus.
+        View completionContent = shownContent();
+        // ViewTreeObserver.dispatchOnWindowFocusChange is @hide, so invoke via reflection.
+        ReflectionHelpers.callInstanceMethod(
+                completionContent.getViewTreeObserver(),
+                "dispatchOnWindowFocusChange",
+                ClassParameter.from(boolean.class, false));
+        assertNotNull(mCoordinator.getPopupForTesting());
+
+        mCoordinator.toggleFullTray(/* openedByTouch= */ false);
+        ShadowLooper.idleMainLooper();
+        View content = shownContent();
+
+        // Gaining window focus leaves the tray open; losing it (e.g. Alt+Tab) dismisses it.
+        ReflectionHelpers.callInstanceMethod(
+                content.getViewTreeObserver(),
+                "dispatchOnWindowFocusChange",
+                ClassParameter.from(boolean.class, true));
+        assertNotNull(mCoordinator.getPopupForTesting());
+
+        ReflectionHelpers.callInstanceMethod(
+                content.getViewTreeObserver(),
+                "dispatchOnWindowFocusChange",
+                ClassParameter.from(boolean.class, false));
+        assertNull(mCoordinator.getPopupForTesting());
     }
 
     @Test

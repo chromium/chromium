@@ -32,8 +32,10 @@ import org.chromium.chrome.browser.download.tray.DownloadTrayMetrics.Action;
 import org.chromium.chrome.browser.download.tray.DownloadTrayMetrics.CompletionPopupCloseReason;
 import org.chromium.chrome.browser.download.tray.DownloadTrayMetrics.CompletionPopupNotShownReason;
 import org.chromium.chrome.browser.download.tray.DownloadTrayMetrics.Surface;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.components.browser_ui.util.DownloadUtils;
 import org.chromium.components.offline_items_collection.ContentId;
+import org.chromium.components.offline_items_collection.LegacyHelpers;
 import org.chromium.components.offline_items_collection.OfflineItem;
 import org.chromium.components.offline_items_collection.OfflineItemProgressUnit;
 import org.chromium.components.offline_items_collection.OfflineItemState;
@@ -207,8 +209,10 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         // As on desktop, opening the tray resets the completion popup's minimum interval.
         mLastShownTimeMs = -MIN_SHOW_INTERVAL_MS;
 
+        boolean isIncognitoSelected = mIsIncognitoSelected.getAsBoolean();
+        List<OfflineItem> recent = mModel.getRecentEndedItems(isIncognitoSelected);
         Map<ContentId, ListItem> rowsById = new ArrayMap<>();
-        ModelList rows = buildFullTrayRows(rowsById);
+        ModelList rows = buildFullTrayRows(isIncognitoSelected, recent, rowsById);
         if (rows.isEmpty()) {
             DownloadTrayMetrics.recordFullTrayRowCount(0);
             openDownloadHistory();
@@ -223,7 +227,8 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         mShownList = rows;
         mShownRows.putAll(rowsById);
         mIsFullTrayShowing = true;
-        mModel.markAllCompletionsActioned(mIsIncognitoSelected.getAsBoolean());
+        mModel.markAllCompletionsActioned(isIncognitoSelected);
+        checkForExternallyRemovedDownloads(recent);
         DownloadTrayMetrics.recordShown(Surface.FULL_TRAY);
         DownloadTrayMetrics.recordFullTrayRowCount(rows.size());
     }
@@ -259,7 +264,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
                 // A shown row follows its download, e.g. as it progresses, ends or is renamed.
                 updateRow(shownRow.model, item, previous);
             } else {
-                // E.g. cancelled or flagged as dangerous, as if removed.
+                // E.g. cancelled, flagged as dangerous, or deleted outside Chrome, as if removed.
                 removeShownRow(id);
             }
         }
@@ -317,8 +322,8 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
             // Only the full tray lists downloads in progress; the completion popup doesn't.
             return mIsFullTrayShowing;
         }
-        // Ended: completed and interrupted non-dangerous downloads are listed; cancelled, failed
-        // and dangerous ones aren't.
+        // Ended: completed and interrupted non-dangerous downloads are listed; cancelled, failed,
+        // dangerous, and externally removed ones aren't.
         return DownloadStateModel.isListedWhenEnded(item);
     }
 
@@ -399,12 +404,41 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
     }
 
     /**
+     * Checks for externally removed files only for profiles with a completed legacy download shown
+     * in the tray.
+     */
+    private void checkForExternallyRemovedDownloads(List<OfflineItem> recent) {
+        boolean hasCompletedRegularDownload = false;
+        boolean hasCompletedIncognitoDownload = false;
+        for (OfflineItem item : recent) {
+            // recent may extend past MAX_RECENT_ITEMS when active rows fill the tray.
+            if (item.state == OfflineItemState.COMPLETE
+                    && mShownRows.containsKey(item.id)
+                    && LegacyHelpers.isLegacyDownload(item.id)) {
+                if (item.isOffTheRecord) {
+                    hasCompletedIncognitoDownload = true;
+                } else {
+                    hasCompletedRegularDownload = true;
+                }
+            }
+        }
+        if (hasCompletedRegularDownload) {
+            mDelegate.checkForExternallyRemovedDownloads(/* otrProfileId= */ null);
+        }
+        if (hasCompletedIncognitoDownload) {
+            mDelegate.checkForExternallyRemovedDownloads(OtrProfileId.getPrimaryOtrProfileId());
+        }
+    }
+
+    /**
      * Builds the full tray's rows, as desktop's main view: the downloads in progress this window
      * shows, then its recent completed and interrupted ones, acted on or not.
      */
-    private ModelList buildFullTrayRows(Map<ContentId, ListItem> rowsById) {
+    private ModelList buildFullTrayRows(
+            boolean isIncognitoSelected,
+            List<OfflineItem> recent,
+            Map<ContentId, ListItem> rowsById) {
         // The downloads in progress that this window shows, in desktop's order.
-        boolean isIncognitoSelected = mIsIncognitoSelected.getAsBoolean();
         List<OfflineItem> active = new ArrayList<>(mModel.getActiveItems());
         active.removeIf(item -> !DownloadStateModel.isVisibleInWindow(item, isIncognitoSelected));
         active.sort(DownloadTrayMediator::compareActiveRows);
@@ -414,7 +448,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         ModelList rows = new ModelList();
         Predicate<ContentId> listAll = _ -> true;
         addRows(rows, active, listAll, rowsById);
-        addRows(rows, getRecentEndedItems(), listAll, rowsById);
+        addRows(rows, recent, listAll, rowsById);
         return rows;
     }
 

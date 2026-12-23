@@ -570,6 +570,31 @@ public class DownloadStateModelTest {
     }
 
     @Test
+    public void testExternallyRemovedItems_excludedFromSnapshotAndRecent() {
+        OfflineItem snapRemoved = createCompletedItem("snapRemoved", /* startedAgoMs= */ 0);
+        snapRemoved.externallyRemoved = true;
+        onAllItemsRetrieved(snapRemoved);
+        assertTrue(recentItems().isEmpty());
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
+        assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
+
+        // A completed item later marked externally removed leaves recentItems() and linger state.
+        mModel.onItemsAdded(List.of(createItem("a", OfflineItemState.IN_PROGRESS)));
+        mModel.onItemUpdated(
+                createCompletedItem("a", /* startedAgoMs= */ 0), /* updateDelta= */ null);
+        assertEquals(List.of(id("a")), ids(recentItems()));
+        assertTrue(mModel.isCompletionUnactioned(id("a")));
+
+        OfflineItem removed = createCompletedItem("a", /* startedAgoMs= */ 0);
+        removed.externallyRemoved = true;
+        mModel.onItemUpdated(removed, /* updateDelta= */ null);
+        assertTrue(recentItems().isEmpty());
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
+        assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
+        assertFalse(mModel.isCompletionUnactioned(id("a")));
+    }
+
+    @Test
     public void testDownloadActions_forwardToProvider() {
         ContentId itemId = id("a");
         mModel.pauseDownload(itemId);

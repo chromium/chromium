@@ -15,6 +15,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 
 import androidx.annotation.LayoutRes;
 import androidx.annotation.VisibleForTesting;
@@ -55,10 +56,27 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mAutoDismissRunnable = this::onAutoDismiss;
     private final Runnable mShowActionsForTouchRunnable = () -> setShowActionsForTouch(true);
+    private final ViewTreeObserver.OnWindowFocusChangeListener mWindowFocusChangeListener =
+            this::onPopupWindowFocusChanged;
+    private final View.OnAttachStateChangeListener mWindowFocusAttachListener =
+            new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    v.getViewTreeObserver()
+                            .addOnWindowFocusChangeListener(mWindowFocusChangeListener);
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    v.getViewTreeObserver()
+                            .removeOnWindowFocusChangeListener(mWindowFocusChangeListener);
+                }
+            };
 
     private @Nullable AnchoredPopupWindow mPopup;
     private @Nullable SimpleRecyclerViewAdapter mAdapter;
     private @Nullable RecyclerView mList;
+    private @Nullable View mWindowFocusObservedView;
     private boolean mShowActionsForTouch;
 
     /**
@@ -237,6 +255,9 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
         }
         // As desktop highlights its download button while the bubble it opened shows.
         anchor.setSelected(focusable);
+        if (focusable) {
+            observeWindowFocus(mPopup.getContentView());
+        }
         return true;
     }
 
@@ -248,6 +269,33 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
     private void onAutoDismiss() {
         mMediator.recordCompletionPopupClosed(CompletionPopupCloseReason.AUTO_DISMISSED);
         dismiss();
+    }
+
+    /**
+     * Dismisses the popup when focus leaves its window (e.g. Alt+Tab to another app, notification
+     * shade, or a dialog), matching desktop's download bubble ({@code close_on_deactivate}) so
+     * reopening refreshes externally removed downloads. Any future focus-taking UI launched from a
+     * tray row (e.g. a dialog or context menu) will also close the tray.
+     */
+    private void observeWindowFocus(@Nullable View popupContent) {
+        if (popupContent == null) {
+            return;
+        }
+        mWindowFocusObservedView = popupContent;
+        // Register/unregister on the live window ViewTreeObserver across attach/detach (including
+        // if AnchoredPopupWindow re-attaches popupContent on an above/below flip).
+        if (popupContent.isAttachedToWindow()) {
+            popupContent
+                    .getViewTreeObserver()
+                    .addOnWindowFocusChangeListener(mWindowFocusChangeListener);
+        }
+        popupContent.addOnAttachStateChangeListener(mWindowFocusAttachListener);
+    }
+
+    private void onPopupWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus) {
+            dismiss();
+        }
     }
 
     private boolean onPopupHover(View v, MotionEvent event) {
@@ -324,6 +372,13 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
     private void onPopupDismissed() {
         mHandler.removeCallbacks(mAutoDismissRunnable);
         mHandler.removeCallbacks(mShowActionsForTouchRunnable);
+        if (mWindowFocusObservedView != null) {
+            mWindowFocusObservedView.removeOnAttachStateChangeListener(mWindowFocusAttachListener);
+            mWindowFocusObservedView
+                    .getViewTreeObserver()
+                    .removeOnWindowFocusChangeListener(mWindowFocusChangeListener);
+            mWindowFocusObservedView = null;
+        }
         mShowActionsForTouch = false;
         mList = null;
         if (mAdapter != null) {

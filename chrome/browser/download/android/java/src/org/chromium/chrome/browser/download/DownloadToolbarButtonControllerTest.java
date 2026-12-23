@@ -689,6 +689,21 @@ public class DownloadToolbarButtonControllerTest {
     }
 
     @Test
+    public void testExternallyRemovedDownload_hidesButton() {
+        onAllItemsRetrieved();
+
+        // A lingering completion hides immediately when marked externally removed.
+        onItemAdded(createInProgressItem("a"));
+        onItemUpdated(createCompletedItem("a"));
+        assertTrue(state().shouldShow);
+
+        OfflineItem removed = createCompletedItem("a");
+        removed.externallyRemoved = true;
+        onItemUpdated(removed);
+        assertState(DownloadToolbarButtonState.HIDDEN);
+    }
+
+    @Test
     public void testState_notRepublishedWhenUnchanged() {
         onAllItemsRetrieved();
         AtomicInteger notifications = new AtomicInteger();

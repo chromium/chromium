@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -751,6 +752,74 @@ public class DownloadTrayMediatorTest {
     }
 
     @Test
+    public void testFullTray_skipsExternallyRemovedAndDropsRowWhenRemoved() {
+        runToState("present", OfflineItemState.COMPLETE);
+        OfflineItem alreadyRemoved = runToState("gone", OfflineItemState.COMPLETE);
+        alreadyRemoved.externallyRemoved = true;
+        mModel.onItemUpdated(alreadyRemoved, /* updateDelta= */ null);
+        dismissAndWait();
+
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        assertEquals(List.of("present.pdf"), titles(captureFullTrayRows()));
+        verify(mDelegate).checkForExternallyRemovedDownloads(/* otrProfileId= */ null);
+
+        // Marking the last shown row as externally removed drops it and closes the tray.
+        OfflineItem nowRemoved = createItem("present", OfflineItemState.COMPLETE);
+        nowRemoved.externallyRemoved = true;
+        mModel.onItemUpdated(nowRemoved, /* updateDelta= */ null);
+        assertEquals(0, captureFullTrayRows().size());
+        verify(mPopupController).dismiss();
+    }
+
+    @Test
+    public void testFullTray_checkForExternallyRemovedDownloads_scopedToCompletedLegacyRows() {
+        // Active, paused, interrupted, and completed non-legacy items do not trigger a check.
+        OfflineItem offlinePage = createItem("page", OfflineItemState.COMPLETE);
+        offlinePage.id = LegacyHelpers.buildLegacyContentId(/* isOfflinePage= */ true, "page");
+        OtrProfileId primary = OtrProfileId.getPrimaryOtrProfileId();
+        mGetAllItemsCallbackCaptor
+                .getValue()
+                .onResult(
+                        new ArrayList<>(
+                                List.of(
+                                        createItem("active", OfflineItemState.IN_PROGRESS),
+                                        createItem("paused", OfflineItemState.PAUSED),
+                                        createItem("interrupted", OfflineItemState.INTERRUPTED),
+                                        offlinePage,
+                                        createIncognitoItem(
+                                                "incog", OfflineItemState.COMPLETE, primary))));
+
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        verify(mDelegate, never()).checkForExternallyRemovedDownloads(nullable(OtrProfileId.class));
+        mMediator.onDismissed();
+
+        // In incognito mode with only an incognito completed legacy row, only primary OTR checks.
+        mIsIncognitoSelected = true;
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        verify(mDelegate).checkForExternallyRemovedDownloads(primary);
+        verify(mDelegate, never()).checkForExternallyRemovedDownloads(/* otrProfileId= */ null);
+        mMediator.onDismissed();
+        clearInvocations(mDelegate);
+
+        // Adding a regular completed legacy row: regular mode checks only regular; incognito
+        // checks both regular and primary OTR.
+        runToState("reg", OfflineItemState.COMPLETE);
+        mMediator.onDismissed();
+
+        mIsIncognitoSelected = false;
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        verify(mDelegate).checkForExternallyRemovedDownloads(/* otrProfileId= */ null);
+        verify(mDelegate, never()).checkForExternallyRemovedDownloads(primary);
+        mMediator.onDismissed();
+        clearInvocations(mDelegate);
+
+        mIsIncognitoSelected = true;
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        verify(mDelegate).checkForExternallyRemovedDownloads(/* otrProfileId= */ null);
+        verify(mDelegate).checkForExternallyRemovedDownloads(primary);
+    }
+
+    @Test
     public void testFullTray_replacesCompletionPopupAndClosesOnceEmpty() {
         runToState("a", OfflineItemState.COMPLETE);
 
@@ -851,6 +920,7 @@ public class DownloadTrayMediatorTest {
         mMediator.toggleFullTray(/* openedByTouch= */ false);
         assertTrue(mModel.isCompletionUnactioned(id("incog")));
         verify(mDelegate).showDownloadManager(/* isIncognito= */ false);
+        verify(mDelegate, never()).checkForExternallyRemovedDownloads(nullable(OtrProfileId.class));
 
         // Opening full history from an open tray clears completions that arrived while it was open,
         // still leaving incognito completions untouched.
@@ -901,6 +971,7 @@ public class DownloadTrayMediatorTest {
         assertFalse(titles(rows).contains("older.pdf"));
         assertFalse(mModel.isCompletionUnactioned(id("older")));
         verify(observer).onCompletionsActioned();
+        verify(mDelegate, never()).checkForExternallyRemovedDownloads(nullable(OtrProfileId.class));
     }
 
     @Test

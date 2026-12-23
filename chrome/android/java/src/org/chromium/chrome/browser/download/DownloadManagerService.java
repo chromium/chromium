@@ -1566,6 +1566,26 @@ public class DownloadManagerService implements DownloadServiceDelegate, ProfileM
                         IncognitoUtils.getProfileKeyFromOtrProfileId(otrProfileId));
     }
 
+    /**
+     * Asynchronously checks whether any completed downloads for {@code otrProfileId} have been
+     * deleted outside Chrome.
+     *
+     * @param otrProfileId The {@link OtrProfileId} to check, or null for the regular profile.
+     */
+    public void checkForExternallyRemovedDownloads(@Nullable OtrProfileId otrProfileId) {
+        if (!ProfileManager.isInitialized()) return;
+        // TODO(b/592731754): Pass the caller's Profile instead of using the last-used regular
+        // profile.
+        Profile profile = ProfileManager.getLastUsedRegularProfile();
+        if (otrProfileId != null) {
+            profile = profile.getOffTheRecordProfile(otrProfileId, /* createIfNeeded= */ false);
+            if (profile == null) return;
+        }
+        DownloadManagerServiceJni.get()
+                .checkForExternallyRemovedDownloads(
+                        getNativeDownloadManagerService(), profile.getProfileKey());
+    }
+
     @NativeMethods
     interface Natives {
         boolean isSupportedMimeType(@JniType("std::string") @Nullable String mimeType);
@@ -1612,6 +1632,9 @@ public class DownloadManagerService implements DownloadServiceDelegate, ProfileM
                 long nativeDownloadManagerService,
                 @JniType("std::string") String downloadGuid,
                 @JniType("ProfileKey*") ProfileKey profileKey);
+
+        void checkForExternallyRemovedDownloads(
+                long nativeDownloadManagerService, @JniType("ProfileKey*") ProfileKey profileKey);
 
         void onProfileAdded(
                 long nativeDownloadManagerService, @JniType("Profile*") Profile profile);

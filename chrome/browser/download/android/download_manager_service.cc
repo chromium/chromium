@@ -333,6 +333,19 @@ void DownloadManagerService::UpdateLastAccessTime(
     item->SetLastAccessTime(base::Time::Now());
 }
 
+void DownloadManagerService::CheckForExternallyRemovedDownloads(
+    JNIEnv* env,
+    ProfileKey* profile_key) {
+  if (!profile_key ||
+      (!is_manager_initialized_ && !profile_key->IsOffTheRecord())) {
+    return;
+  }
+  auto it = coordinators_.find(profile_key);
+  if (it != coordinators_.end() && it->second->initialized()) {
+    it->second->CheckForExternallyRemovedDownloads();
+  }
+}
+
 void DownloadManagerService::CancelDownload(JNIEnv* env,
                                             const std::string& download_guid,
                                             ProfileKey* profile_key) {

@@ -18,6 +18,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_url_parameters.h"
 #include "components/download/public/common/mock_download_item.h"
+#include "components/download/public/common/simple_download_manager.h"
 #include "components/download/public/common/simple_download_manager_coordinator.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/test/browser_task_environment.h"
@@ -343,4 +344,72 @@ TEST_F(DownloadManagerServiceTest,
 
   otr_coordinator.GetNotifier()->RemoveObserver(service_.get());
   coordinators().erase(otr_profile->GetProfileKey());
+}
+
+TEST_F(DownloadManagerServiceTest, CheckForExternallyRemovedDownloads) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  ProfileKey* regular_key = profile_.GetProfileKey();
+
+  auto init_otr_coordinator =
+      [&](Profile* otr_profile, NiceMock<content::MockDownloadManager>& manager,
+          download::SimpleDownloadManagerCoordinator& coordinator) {
+        coordinator.SetSimpleDownloadManager(&manager, false);
+        UpdateCoordinatorForTest(&coordinator, otr_profile->GetProfileKey());
+        static_cast<download::SimpleDownloadManager::Observer*>(&coordinator)
+            ->OnDownloadsInitialized();
+      };
+
+  Profile* primary_otr =
+      profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  NiceMock<content::MockDownloadManager> primary_otr_manager;
+  download::SimpleDownloadManagerCoordinator primary_otr_coordinator(
+      base::NullCallback());
+  init_otr_coordinator(primary_otr, primary_otr_manager,
+                       primary_otr_coordinator);
+
+  Profile* non_primary_otr = profile_.GetOffTheRecordProfile(
+      Profile::OTRProfileID::CreateUniqueForTesting(),
+      /*create_if_needed=*/true);
+  NiceMock<content::MockDownloadManager> non_primary_otr_manager;
+  download::SimpleDownloadManagerCoordinator non_primary_otr_coordinator(
+      base::NullCallback());
+  init_otr_coordinator(non_primary_otr, non_primary_otr_manager,
+                       non_primary_otr_coordinator);
+
+  auto check_and_verify = [&](ProfileKey* key, int regular,
+                              int primary_otr_calls,
+                              int non_primary_otr_calls) {
+    EXPECT_CALL(manager_, CheckForHistoryFilesRemoval()).Times(regular);
+    EXPECT_CALL(primary_otr_manager, CheckForHistoryFilesRemoval())
+        .Times(primary_otr_calls);
+    EXPECT_CALL(non_primary_otr_manager, CheckForHistoryFilesRemoval())
+        .Times(non_primary_otr_calls);
+    service_->CheckForExternallyRemovedDownloads(env, key);
+    testing::Mock::VerifyAndClearExpectations(&manager_);
+    testing::Mock::VerifyAndClearExpectations(&primary_otr_manager);
+    testing::Mock::VerifyAndClearExpectations(&non_primary_otr_manager);
+  };
+
+  // Before regular initialization, regular and null checks are no-ops, while an
+  // initialized OTR coordinator is still checked without touching others.
+  check_and_verify(regular_key, 0, 0, 0);
+  check_and_verify(nullptr, 0, 0, 0);
+  check_and_verify(primary_otr->GetProfileKey(), 0, 1, 0);
+
+  // Once regular is initialized, checking regular only checks regular.
+  static_cast<download::SimpleDownloadManager::Observer*>(&coordinator_)
+      ->OnDownloadsInitialized();
+  FinishInitialization(/*active_downloads_only=*/false);
+  check_and_verify(regular_key, 1, 0, 0);
+
+  // An unregistered ProfileKey is a no-op without creating a DownloadManager.
+  Profile* unregistered_otr = profile_.GetOffTheRecordProfile(
+      Profile::OTRProfileID::CreateUniqueForTesting(),
+      /*create_if_needed=*/true);
+  check_and_verify(unregistered_otr->GetProfileKey(), 0, 0, 0);
+
+  primary_otr_coordinator.GetNotifier()->RemoveObserver(service_.get());
+  coordinators().erase(primary_otr->GetProfileKey());
+  non_primary_otr_coordinator.GetNotifier()->RemoveObserver(service_.get());
+  coordinators().erase(non_primary_otr->GetProfileKey());
 }

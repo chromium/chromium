@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.app.download;
 import android.app.Activity;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.download.DownloadManagerService;
 import org.chromium.chrome.browser.download.DownloadOpenSource;
 import org.chromium.chrome.browser.download.DownloadUtils;
 import org.chromium.chrome.browser.download.tray.DownloadTrayDelegate;
@@ -46,5 +48,11 @@ public class DownloadTrayDelegateImpl implements DownloadTrayDelegate {
                 /* tab= */ null,
                 isIncognito ? OtrProfileId.getPrimaryOtrProfileId() : null,
                 DownloadOpenSource.DOWNLOAD_TRAY);
+    }
+
+    @Override
+    public void checkForExternallyRemovedDownloads(@Nullable OtrProfileId otrProfileId) {
+        DownloadManagerService.getDownloadManagerService()
+                .checkForExternallyRemovedDownloads(otrProfileId);
     }
 }
