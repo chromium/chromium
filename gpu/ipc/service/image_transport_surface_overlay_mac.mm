@@ -7,6 +7,7 @@
 #include <dawn/native/MetalBackend.h>
 #include <dawn/webgpu_cpp.h>
 
+#include <algorithm>
 #include <memory>
 #include <sstream>
 #include <utility>
@@ -360,6 +361,14 @@ void ImageTransportSurfaceOverlayMacEGL::SetVSyncDisplayID(int64_t display_id,
   supports_delayed_commit_ = SupportsDelayedCommit(has_post_vsync_latch_window);
 }
 
+void ImageTransportSurfaceOverlayMacEGL::UpdateVSyncSubsamplingFactor(
+    int vsync_subsampling_factor) {
+  vsync_subsampling_factor_ = std::max(1, vsync_subsampling_factor);
+  TRACE_EVENT1(
+      "gpu", "ImageTransportSurfaceOverlayMacEGL::UpdateVSyncSubsamplingFactor",
+      "vsync_subsampling_factor", vsync_subsampling_factor_);
+}
+
 base::TimeTicks ImageTransportSurfaceOverlayMacEGL::GetDisplaytime(
     base::TimeTicks latch_time) const {
   if (!display_link_mac_) {
@@ -458,10 +467,16 @@ void ImageTransportSurfaceOverlayMacEGL::CommitOrDelayPresentedFrameToCA() {
     return;
   }
 
-  // TODO(crbug.com/591709670): Commit immediately when the previous commit is
-  // more than one interval ago (`last_commit_time_ < latest_vsync_time -
-  // frame_interval_`), accounting for divided refresh rates in
-  // BeginFrameSource.
+  // Commit immediately if the previous commit was more than one subsampled
+  // frame interval ago (e.g., after an idle gap) to avoid unnecessary latency.
+  // Scale `frame_interval_` by `vsync_subsampling_factor_` so continuous
+  // throttled streams (such as 30 fps video) still avoid the post-VSync latch
+  // window.
+  if (last_commit_time_ <
+      (latest_vsync_time - frame_interval_ * vsync_subsampling_factor_)) {
+    CommitPresentedFrameToCA();
+    return;
+  }
 
   const base::TimeTicks safe_commit_time =
       latest_vsync_time + kPostVSyncLatchWindow;

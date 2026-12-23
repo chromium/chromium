@@ -49,6 +49,10 @@ bool Presenter::ScheduleCALayer(
 }
 #endif
 
+#if BUILDFLAG(IS_MAC)
+void Presenter::UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor) {}
+#endif
+
 #if BUILDFLAG(IS_WIN)
 void Presenter::ScheduleDCLayers(std::vector<DCLayerOverlayParams> overlays) {
   NOTIMPLEMENTED();

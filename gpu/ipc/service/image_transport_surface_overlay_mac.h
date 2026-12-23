@@ -72,8 +72,17 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
 #if BUILDFLAG(IS_MAC)
   // gl::Presenter
   void SetVSyncDisplayID(int64_t display_id, bool force_update) override;
+  void UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor) override;
 
   void OnVSyncPresentation(ui::VSyncParamsMac params);
+
+  int vsync_subsampling_factor_for_testing() const {
+    return vsync_subsampling_factor_;
+  }
+  void EnableDelayedCommitForTesting() {
+    supports_delayed_commit_ = true;
+    supports_vsync_aligned_scrolling_ = false;
+  }
 #endif
 
  private:
@@ -132,6 +141,10 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
   // True when scrolling frames wait for the next VSync callback before
   // committing (used with CVDisplayLink; disabled for CADisplayLink).
   bool supports_vsync_aligned_scrolling_ = false;
+
+  // VSync subsampling factor from ExternalBeginFrameSourceMac (1 for full
+  // display refresh rate, N > 1 for one BeginFrame every N VSyncs).
+  int vsync_subsampling_factor_ = 1;
 #endif
 
 #if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)

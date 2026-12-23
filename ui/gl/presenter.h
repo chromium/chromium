@@ -135,6 +135,12 @@ class GL_EXPORT Presenter : public base::RefCounted<Presenter> {
   virtual void SetMaxPendingSwaps(int max_pending_swaps) {}
 #endif
 
+#if BUILDFLAG(IS_MAC)
+  // Updates the VSync subsampling factor used by ExternalBeginFrameSourceMac
+  // (1 for full display refresh rate, N > 1 for one BeginFrame every N VSyncs).
+  virtual void UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor);
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
   // Sets preferred frame rate
   virtual void SetFrameRate(gfx::SurfaceControlFrameRate frame_rate) {}
