@@ -115,11 +115,9 @@ import org.chromium.ui.util.AccessibilityUtil;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Set;
 
 /**
  * This class holds a {@link CompositorView}. This level of indirection is needed to benefit from
@@ -305,10 +303,6 @@ public class CompositorViewHolder extends FrameLayout
 
     private @Nullable OnscreenContentProvider mOnscreenContentProvider;
 
-    private final Set<Runnable> mOnCompositorLayoutCallbacks = new HashSet<>();
-    private final Set<Runnable> mDidSwapFrameCallbacks = new HashSet<>();
-    private final Set<Runnable> mDidSwapBuffersCallbacks = new HashSet<>();
-
     private final CompositorTempBackgroundRemover mTempBackgroundRemover =
             new CompositorTempBackgroundRemover(
                     this, () -> mCompositorView, () -> mControlContainer);
@@ -321,7 +315,8 @@ public class CompositorViewHolder extends FrameLayout
                     () -> mNativeInitialized,
                     () -> mCanBeFocusable);
 
-    private boolean mHasDrawnOnce;
+    private final CompositorBufferSwapCallbackTracker mBufferSwapCallbackTracker =
+            new CompositorBufferSwapCallbackTracker(() -> mCompositorView);
 
     private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
 
@@ -898,7 +893,7 @@ public class CompositorViewHolder extends FrameLayout
 
     /** Perform any initialization necessary for showing a reparented tab. */
     public void prepareForTabReparenting() {
-        if (mHasDrawnOnce) return;
+        if (mBufferSwapCallbackTracker.hasDrawnOnce()) return;
 
         // Set the background to white while we wait for the first swap of buffers.
         mCompositorView.setBackgroundColor(Color.WHITE);
@@ -1891,9 +1886,7 @@ public class CompositorViewHolder extends FrameLayout
             mCompositorView.finalizeLayers(mLayoutManager);
         }
 
-        mDidSwapFrameCallbacks.addAll(mOnCompositorLayoutCallbacks);
-        mOnCompositorLayoutCallbacks.clear();
-        updateNeedsSwapBuffersCallback();
+        mBufferSwapCallbackTracker.recordCompositorLayout();
 
         TraceEvent.end("CompositorViewHolder:layout");
     }
@@ -1966,8 +1959,7 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public void requestRender(@Nullable Runnable onUpdateEffective) {
         if (onUpdateEffective != null) {
-            mOnCompositorLayoutCallbacks.add(onUpdateEffective);
-            updateNeedsSwapBuffersCallback();
+            mBufferSwapCallbackTracker.addCompositorLayoutCallback(onUpdateEffective);
         }
         for (FrameRequestObserver o : mFrameRequestObservers) {
             o.onFrameRequested();
@@ -1978,21 +1970,12 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public void didSwapFrame() {
         TraceEvent.instant("didSwapFrame");
-
-        mHasDrawnOnce = true;
-
-        mDidSwapBuffersCallbacks.addAll(mDidSwapFrameCallbacks);
-        mDidSwapFrameCallbacks.clear();
-        updateNeedsSwapBuffersCallback();
+        mBufferSwapCallbackTracker.recordFrameSwapped();
     }
 
     @Override
     public void didSwapBuffers() {
-        for (Runnable runnable : mDidSwapBuffersCallbacks) {
-            runnable.run();
-        }
-        mDidSwapBuffersCallbacks.clear();
-        updateNeedsSwapBuffersCallback();
+        mBufferSwapCallbackTracker.runBufferSwapCallbacks();
     }
 
     @Override
@@ -2041,14 +2024,13 @@ public class CompositorViewHolder extends FrameLayout
         return mBrowserControlsManager.getFullscreenManager();
     }
 
-    /** Add a callback to be run on the next didSwapBuffers. */
+    /**
+     * Runs {@code runnable} immediately if a compositor frame has already been drawn, or queues it
+     * to run on the next {@link #didSwapBuffers()}. See {@link CompositorBufferSwapCallbackTracker}
+     * for details.
+     */
     public void addDidSwapBuffersCallback(Runnable runnable) {
-        if (mHasDrawnOnce) {
-            runnable.run();
-            return;
-        }
-        mDidSwapBuffersCallbacks.add(runnable);
-        updateNeedsSwapBuffersCallback();
+        mBufferSwapCallbackTracker.addBufferSwapCallback(runnable);
     }
 
     /**
@@ -2447,16 +2429,6 @@ public class CompositorViewHolder extends FrameLayout
         } else {
             setFocus(view);
         }
-    }
-
-    // Should be called any time inputs used to compute `needsSwapCallback` changes.
-    private void updateNeedsSwapBuffersCallback() {
-        boolean needsSwapCallback =
-                !mHasDrawnOnce
-                        || !mOnCompositorLayoutCallbacks.isEmpty()
-                        || !mDidSwapFrameCallbacks.isEmpty()
-                        || !mDidSwapBuffersCallbacks.isEmpty();
-        mCompositorView.setRenderHostNeedsDidSwapBuffersCallback(needsSwapCallback);
     }
 
     void setCompositorViewForTesting(CompositorView compositorView) {
