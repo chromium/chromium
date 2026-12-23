@@ -141,5 +141,21 @@ TEST(TabStripServiceEventRecorderTest,
       received_batches[0][2]));
 }
 
+TEST(TabStripServiceEventRecorderTest,
+     PlayRecordingsWithoutEventsDoesNotNotify) {
+  bool notified = false;
+  TestableRecorder recorder(base::BindLambdaForTesting(
+      [&](const std::vector<Event>& event) { notified = true; }));
+
+  recorder.StopNotificationAndStartRecording();
+  recorder.PlayRecordingsAndStartNotification();
+
+  EXPECT_FALSE(notified);
+
+  // Passthrough mode should resume even when nothing was recorded.
+  recorder.Handle(mojom::OnTabsCreatedEvent::New());
+  EXPECT_TRUE(notified);
+}
+
 }  // namespace
 }  // namespace tabs_api::events
