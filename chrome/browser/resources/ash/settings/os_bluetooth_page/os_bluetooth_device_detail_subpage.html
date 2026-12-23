@@ -66,6 +66,8 @@
       <template is="dom-if" if="[[shouldShowForgetBtn_(device_.*)]]"
           restamp>
         <cr-button id="forgetBtn"
+            disabled$="[[!canModifyBluetooth_(
+                systemProperties.modificationState)]]"
             class="cancel-button"
             aria-label$="[[getForgetA11yLabel_(device_.*)]]"
             on-click="onForgetButtonClicked_">
@@ -75,7 +77,8 @@
       <template is="dom-if" if="[[shouldShowConnectDisconnectBtn_(device_.*)]]"
           restamp>
         <cr-button id="connectDisconnectBtn"
-            disabled$="[[isConnectDisconnectBtnDisabled(pageState_)]]"
+            disabled$="[[isConnectDisconnectBtnDisabled(
+                pageState_, systemProperties.modificationState)]]"
             class="action-button"
             on-click="onConnectDisconnectBtnClick_">
           [[getBluetoothConnectDisconnectBtnLabel_(isDeviceConnected_, pageState_)]]
@@ -108,6 +111,8 @@
       </div>
     </div>
     <cr-button id="changeNameBtn"
+        disabled$="[[!canModifyBluetooth_(
+            systemProperties.modificationState)]]"
         on-click="onChangeNameClick_"
         aria-label$="[[getChangeDeviceNameBtnA11yLabel_(device_.*)]]"
         class="layout end cancel-button">

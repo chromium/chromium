@@ -25,7 +25,7 @@ import './os_bluetooth_devices_subpage.js';
 import {getBluetoothConfig} from 'chrome://resources/ash/common/bluetooth/cros_bluetooth_config.js';
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import type {BluetoothSystemProperties} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {BluetoothSystemState, SystemPropertiesObserverReceiver} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothModificationState, BluetoothSystemState, SystemPropertiesObserverReceiver} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {Section} from '../mojom-webui/routes.mojom-webui.js';
@@ -92,9 +92,21 @@ export class SettingsBluetoothPageElement extends
    */
   onPropertiesUpdated(properties: BluetoothSystemProperties): void {
     this.systemProperties_ = properties;
+    if (!this.canModifyBluetooth_()) {
+      this.shouldShowPairingDialog_ = false;
+    }
+  }
+
+  private canModifyBluetooth_(): boolean {
+    return !!this.systemProperties_ &&
+        this.systemProperties_.modificationState ===
+        BluetoothModificationState.kCanModifyBluetooth;
   }
 
   private onStartPairing_(): void {
+    if (!this.canModifyBluetooth_()) {
+      return;
+    }
     this.shouldShowPairingDialog_ = true;
   }
 
@@ -103,11 +115,8 @@ export class SettingsBluetoothPageElement extends
   }
 
   private shouldShowPairNewDevice_(): boolean {
-    if (!this.systemProperties_) {
-      return false;
-    }
-
-    return this.systemProperties_.systemState === BluetoothSystemState.kEnabled;
+    return this.canModifyBluetooth_() &&
+        this.systemProperties_.systemState === BluetoothSystemState.kEnabled;
   }
 }
 

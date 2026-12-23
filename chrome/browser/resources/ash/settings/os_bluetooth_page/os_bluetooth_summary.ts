@@ -250,6 +250,9 @@ export class SettingsBluetoothSummaryElement extends
   }
 
   private onPairNewDeviceBtnClick_(): void {
+    if (!this.shouldShowPairNewDevice_()) {
+      return;
+    }
     this.dispatchEvent(new CustomEvent('start-pairing', {
       bubbles: true,
       composed: true,
@@ -281,7 +284,10 @@ export class SettingsBluetoothSummaryElement extends
       return false;
     }
 
-    return this.systemProperties.systemState === BluetoothSystemState.kEnabled;
+    return this.systemProperties.systemState ===
+        BluetoothSystemState.kEnabled &&
+        this.systemProperties.modificationState ===
+        BluetoothModificationState.kCanModifyBluetooth;
   }
 }
 

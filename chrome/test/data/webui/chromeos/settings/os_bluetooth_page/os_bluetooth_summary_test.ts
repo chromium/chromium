@@ -251,15 +251,19 @@ suite('<os-settings-bluetooth-summary>', () => {
             '#enableBluetoothToggle');
     const linkWrapper = bluetoothSummary.shadowRoot!.querySelector<HTMLElement>(
         '.link-wrapper');
+    const getPairNewDeviceBtn = () =>
+        bluetoothSummary.shadowRoot!.querySelector('#pairNewDeviceBtn');
     assertTrue(!!enableBluetoothToggle);
     assertTrue(!!linkWrapper);
     assertTrue(enableBluetoothToggle.checked);
     assertFalse(enableBluetoothToggle.disabled);
+    assertTrue(!!getPairNewDeviceBtn());
 
     bluetoothConfig.setModificationState(
         BluetoothModificationState.kCannotModifyBluetooth);
     await flushTasks();
     assertTrue(enableBluetoothToggle.disabled);
+    assertNull(getPairNewDeviceBtn());
     // Navigation remains available while Bluetooth is enabled but unmodifiable.
     assertTrue(
         !!bluetoothSummary.shadowRoot!.querySelector('#arrowIconButton'));
@@ -290,6 +294,9 @@ suite('<os-settings-bluetooth-summary>', () => {
     assertEquals(
         BluetoothSystemState.kEnabling,
         bluetoothSummary.systemProperties.systemState);
+    bluetoothConfig.completeSetBluetoothEnabledState(/*success=*/ true);
+    await flushTasks();
+    assertTrue(!!getPairNewDeviceBtn());
   });
 
   test('UI states test', async () => {

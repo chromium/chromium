@@ -10,7 +10,7 @@ import {Router, routes} from 'chrome://os-settings/os_settings.js';
 import {setBluetoothConfigForTesting} from 'chrome://resources/ash/common/bluetooth/cros_bluetooth_config.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {BluetoothSystemProperties, DeviceBatteryInfo, SystemPropertiesObserverInterface} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {AudioOutputCapability, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {AudioOutputCapability, BluetoothModificationState, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertFalse, assertNotEquals, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createDefaultBluetoothDevice, FakeBluetoothConfig} from 'chrome://webui-test/chromeos/bluetooth/fake_bluetooth_config.js';
@@ -48,6 +48,10 @@ suite('<os-settings-bluetooth-device-detail-subpage>', () => {
   teardown(() => {
     bluetoothDeviceDetailPage.remove();
     Router.getInstance().resetRouteForTesting();
+    // Clear the previous test's detail URL so `navigateToPreviousRoute()` in a
+    // later test does not pop back onto a stale `/bluetoothDeviceDetail` entry
+    // and trigger an extra async `popstate`.
+    window.history.replaceState(null, '', '/');
   });
 
   function getBluetoothForgetBtn(): HTMLButtonElement|null {
@@ -897,4 +901,74 @@ suite('<os-settings-bluetooth-device-detail-subpage>', () => {
     assertNull(bluetoothDeviceDetailPage.getDeviceForTest());
     assertEquals('', bluetoothDeviceDetailPage.getDeviceIdForTest());
   });
+
+  test(
+      'Disables mutation controls when Bluetooth cannot be modified',
+      async () => {
+        loadTimeData.overrideValues({'enableFastPairFlag': true});
+        init();
+        bluetoothConfig.setBluetoothEnabledState(/*enabled=*/ true);
+
+        const id = '12345/6789&';
+        const device = createDefaultBluetoothDevice(
+            id,
+            /*publicName=*/ 'BeatsX',
+            /*connectionState=*/
+            DeviceConnectionState.kNotConnected,
+            /*opt_nickname=*/ 'device1',
+            /*opt_audioCapability=*/
+            AudioOutputCapability.kCapableOfAudioOutput,
+            /*opt_deviceType=*/ DeviceType.kHeadset);
+        bluetoothConfig.appendToPairedDeviceList([device]);
+        await flushTasks();
+
+        navigateToDeviceDetailPage(id);
+        await flushTasks();
+
+        const forgetBtn = getBluetoothForgetBtn();
+        const connectBtn = getBluetoothConnectDisconnectBtn();
+        const changeNameBtn =
+            bluetoothDeviceDetailPage.shadowRoot!
+                .querySelector<HTMLButtonElement>('#changeNameBtn');
+        assertTrue(!!forgetBtn);
+        assertTrue(!!connectBtn);
+        assertTrue(!!changeNameBtn);
+        assertFalse(forgetBtn.disabled);
+        assertFalse(connectBtn.disabled);
+        assertFalse(changeNameBtn.disabled);
+
+        // Open rename dialog, then switch to unmodifiable state.
+        changeNameBtn.click();
+        await flushTasks();
+        assertTrue(!!bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+            '#changeDeviceNameDialog'));
+
+        bluetoothConfig.setModificationState(
+            BluetoothModificationState.kCannotModifyBluetooth);
+        await flushTasks();
+        assertNull(bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+            '#changeDeviceNameDialog'));
+        assertTrue(forgetBtn.disabled);
+        assertTrue(connectBtn.disabled);
+        assertTrue(changeNameBtn.disabled);
+
+        // Open forget dialog after restoring modification, then switch again.
+        bluetoothConfig.setModificationState(
+            BluetoothModificationState.kCanModifyBluetooth);
+        await flushTasks();
+        assertFalse(forgetBtn.disabled);
+        assertFalse(connectBtn.disabled);
+        assertFalse(changeNameBtn.disabled);
+
+        forgetBtn.click();
+        await flushTasks();
+        assertTrue(!!bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+            '#forgetDeviceDialog'));
+
+        bluetoothConfig.setModificationState(
+            BluetoothModificationState.kCannotModifyBluetooth);
+        await flushTasks();
+        assertNull(bluetoothDeviceDetailPage.shadowRoot!.querySelector(
+            '#forgetDeviceDialog'));
+      });
 });

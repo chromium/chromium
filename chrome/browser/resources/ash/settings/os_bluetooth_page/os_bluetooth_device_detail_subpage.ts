@@ -25,7 +25,7 @@ import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {BluetoothSystemProperties, PairedBluetoothDeviceProperties} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {AudioOutputCapability, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {AudioOutputCapability, BluetoothModificationState, DeviceConnectionState, DeviceType} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {RouteOriginMixin} from '../common/route_origin_mixin.js';
@@ -153,7 +153,18 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
         BluetoothUiSurface.SETTINGS_DEVICE_DETAIL_SUBPAGE);
   }
 
+  private canModifyBluetooth_(): boolean {
+    return !!this.systemProperties &&
+        this.systemProperties.modificationState ===
+        BluetoothModificationState.kCanModifyBluetooth;
+  }
+
   private onSystemPropertiesOrDeviceIdChanged_(): void {
+    if (this.systemProperties && !this.canModifyBluetooth_()) {
+      this.shouldShowChangeDeviceNameDialog_ = false;
+      this.shouldShowForgetDeviceDialog_ = false;
+    }
+
     if (!this.systemProperties || !this.deviceId_) {
       return;
     }
@@ -274,6 +285,9 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
   }
 
   private onChangeNameClick_(): void {
+    if (!this.canModifyBluetooth_()) {
+      return;
+    }
     this.shouldShowChangeDeviceNameDialog_ = true;
   }
 
@@ -445,6 +459,9 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
 
   private onConnectDisconnectBtnClick_(event: Event): void {
     event.stopPropagation();
+    if (!this.canModifyBluetooth_()) {
+      return;
+    }
     if (this.pageState_ === PageState.DISCONNECTED ||
         this.pageState_ === PageState.CONNECTION_FAILED) {
       this.connectDevice_();
@@ -477,7 +494,8 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
   }
 
   private isConnectDisconnectBtnDisabled(): boolean {
-    return this.pageState_ === PageState.CONNECTING ||
+    return !this.canModifyBluetooth_() ||
+        this.pageState_ === PageState.CONNECTING ||
         this.pageState_ === PageState.DISCONNECTING;
   }
 
@@ -512,6 +530,9 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
   }
 
   private onForgetButtonClicked_(): void {
+    if (!this.canModifyBluetooth_()) {
+      return;
+    }
     if (loadTimeData.getBoolean('enableFastPairFlag')) {
       this.shouldShowForgetDeviceDialog_ = true;
     } else {
@@ -524,6 +545,9 @@ export class SettingsBluetoothDeviceDetailSubpageElement extends
   }
 
   private forgetDeviceConfirmed_(): void {
+    if (!this.canModifyBluetooth_()) {
+      return;
+    }
     getBluetoothConfig().forget(this.deviceId_);
   }
 }

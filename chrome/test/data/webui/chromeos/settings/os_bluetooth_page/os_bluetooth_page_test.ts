@@ -8,7 +8,7 @@ import type {OsSettingsSubpageElement} from 'chrome://os-settings/lazy_load.js';
 import type {CrIconButtonElement, SettingsBluetoothPageElement} from 'chrome://os-settings/os_settings.js';
 import {Router, routes} from 'chrome://os-settings/os_settings.js';
 import {setBluetoothConfigForTesting} from 'chrome://resources/ash/common/bluetooth/cros_bluetooth_config.js';
-import {BluetoothSystemState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothModificationState, BluetoothSystemState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {FakeBluetoothConfig} from 'chrome://webui-test/chromeos/bluetooth/fake_bluetooth_config.js';
 import {flushTasks} from 'chrome://webui-test/chromeos/polymer_test_util.js';
@@ -89,6 +89,48 @@ suite('<os-settings-bluetooth-page>', () => {
 
     await flushTasks();
     assertTrue(!!getBluetoothPairingUi());
+  });
+
+  test('Hides pairing UI when Bluetooth cannot be modified', async () => {
+    await init();
+    const getBluetoothPairingUi = () => {
+      return bluetoothPage.shadowRoot!.querySelector(
+          'os-settings-bluetooth-pairing-dialog');
+    };
+    const getPairNewDevice = () => {
+      return bluetoothPage.shadowRoot!.querySelector<HTMLButtonElement>(
+          '#pairNewDevice');
+    };
+    const bluetoothSummary = bluetoothPage.shadowRoot!.querySelector(
+        'os-settings-bluetooth-summary');
+    assertTrue(!!bluetoothSummary);
+
+    Router.getInstance().navigateTo(routes.BLUETOOTH_DEVICES);
+    bluetoothConfig.setSystemState(BluetoothSystemState.kEnabled);
+    await flushTasks();
+
+    const pairNewDeviceButton = getPairNewDevice();
+    assertTrue(!!pairNewDeviceButton);
+    pairNewDeviceButton.click();
+    await flushTasks();
+    assertTrue(!!getBluetoothPairingUi());
+
+    // Switching to an unmodifiable state hides the button and closes any open
+    // pairing dialog.
+    bluetoothConfig.setModificationState(
+        BluetoothModificationState.kCannotModifyBluetooth);
+    await flushTasks();
+    assertNull(getPairNewDevice());
+    assertNull(getBluetoothPairingUi());
+
+    bluetoothSummary.dispatchEvent(new CustomEvent('start-pairing'));
+    await flushTasks();
+    assertNull(getBluetoothPairingUi());
+
+    bluetoothConfig.setModificationState(
+        BluetoothModificationState.kCanModifyBluetooth);
+    await flushTasks();
+    assertTrue(!!getPairNewDevice());
   });
 
   suite('back button on the landing page', () => {
