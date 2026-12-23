@@ -58,6 +58,25 @@ function isBrowserFileUpload(file: ContextualUpload):
   return 'token' in file && 'fileInfo' in file;
 }
 
+// Returns true when `state` matches a default-constructed `omnibox::InputState`
+// returned by `getInputState()` before an `InputStateModel` exists. Uses
+// optional chaining because some WebUI tests resolve `getInputState()` with
+// partial mock objects.
+function isUnpopulatedInputState(state: InputState): boolean {
+  return !(state.allowedModels?.length) && !(state.allowedTools?.length) &&
+      !(state.allowedInputTypes?.length) && !(state.disabledTools?.length) &&
+      !(state.disabledModels?.length) && !(state.disabledInputTypes?.length) &&
+      !(state.toolConfigs?.length) && !(state.modelConfigs?.length) &&
+      !(state.inputTypeConfigs?.length) && !state.toolsSectionConfig &&
+      !state.modelSectionConfig &&
+      (!state.maxInputsByType ||
+       Object.keys(state.maxInputsByType).length === 0) &&
+      (state.activeTool ?? ToolMode.kUnspecified) === ToolMode.kUnspecified &&
+      (state.activeModel ?? ModelMode.kUnspecified) ===
+      ModelMode.kUnspecified &&
+      !state.maxTotalInputs && !state.hintText;
+}
+
 export const ComposeboxEmbedderMixin =
     <T extends Constructor<CrLitElement>>(superClass: T): T&
     Constructor<I18nMixinLitInterface>&
@@ -398,6 +417,18 @@ export const ComposeboxEmbedderMixin =
         private pendingDelayedTabRequests_: Set<object> = new Set();
         private smartComposeAnnounceTimeout_: number|null = null;
         private pendingAimEntryFocus_: boolean = false;
+        // Incremented on `onInputStateChanged` pushes and disconnect so late
+        // `getInputState()` pulls cannot overwrite newer state or cross
+        // reconnect boundaries.
+        private inputStateVersion_: number = 0;
+        // Monotonic IDs for `getInputState()` pulls so out-of-order concurrent
+        // pulls cannot overwrite a newer pull without an aborted pull starving
+        // an earlier in-flight initialization pull.
+        private nextInputStatePullId_: number = 0;
+        private lastAppliedInputStatePullId_: number = 0;
+        // Incremented on disconnect so async flows spanning `await` abort on
+        // disconnect+reconnect.
+        private connectionGeneration_: number = 0;
         // <if expr="not is_android">
         private smartTabSharingUpdateGeneration_: number = 0;
         // </if>
@@ -481,17 +512,46 @@ export const ComposeboxEmbedderMixin =
           }
         }
 
+        // Applies an async `getInputState()` pull only for initial load and
+        // lazy uninitialized fetches. Prefer `onInputStateChanged` pushes for
+        // ongoing state updates so callers do not race across Mojo pipes.
+        // TODO(crbug.com/599508044): Remove the `getInputState()` pull path
+        // and this helper once WebUI embedders and reconnect flows are
+        // push-only over `onInputStateChanged`.
+        private applyPulledInputState_(
+            state: InputState, inputStateVersion: number, pullId: number) {
+          if (inputStateVersion !== this.inputStateVersion_ ||
+              pullId <= this.lastAppliedInputStatePullId_) {
+            return;
+          }
+          this.lastAppliedInputStatePullId_ = pullId;
+          // Ignore an empty default fallback (returned when no InputStateModel
+          // exists yet) so `this.inputState === null` keeps meaning
+          // "uninitialized" for tool-switch focus/autocomplete, lazy
+          // re-fetches, and pending menu opens.
+          if (!isUnpopulatedInputState(state)) {
+            this.inputState = state;
+          }
+        }
+
         private async initializeInitialState_() {
+          const inputStateVersion = this.inputStateVersion_;
+          const pullId = ++this.nextInputStatePullId_;
           const inputStateResponse =
               await this.getSearchboxHandler().getInputState();
-          if (inputStateResponse) {
-            this.inputState = inputStateResponse.state;
+          if (!this.isConnected || !inputStateResponse) {
+            return;
           }
+          this.applyPulledInputState_(
+              inputStateResponse.state, inputStateVersion, pullId);
         }
 
         override disconnectedCallback() {
           super.disconnectedCallback();
 
+          this.connectionGeneration_++;
+          this.inputStateVersion_++;
+          this.lastAppliedInputStatePullId_ = 0;
           this.getSearchboxHandler().notifySessionAbandoned();
 
           this.searchboxListenerIds.forEach(
@@ -943,6 +1003,7 @@ export const ComposeboxEmbedderMixin =
         }
 
         onInputStateChanged(inputState: InputState) {
+          this.inputStateVersion_++;
           this.inputState = inputState;
 
           const allowedTypes = this.inputState.allowedInputTypes;
@@ -1780,9 +1841,17 @@ export const ComposeboxEmbedderMixin =
             return;
           }
           if (!this.inputState) {
+            const connectionGeneration = this.connectionGeneration_;
+            const inputStateVersion = this.inputStateVersion_;
+            const pullId = ++this.nextInputStatePullId_;
             const response = await this.getSearchboxHandler().getInputState();
+            if (!this.isConnected ||
+                connectionGeneration !== this.connectionGeneration_) {
+              return;
+            }
             if (response) {
-              this.inputState = response.state;
+              this.applyPulledInputState_(
+                  response.state, inputStateVersion, pullId);
             }
           }
           this.shareTabsFlyoutOpen = true;
@@ -1814,16 +1883,23 @@ export const ComposeboxEmbedderMixin =
               this.requestUpdate();
             }
             try {
+              const connectionGeneration = this.connectionGeneration_;
+              const inputStateVersion = this.inputStateVersion_;
+              const pullId = ++this.nextInputStatePullId_;
               const inputStateResponse =
                   await this.getSearchboxHandler().getInputState();
-              // Check if a newer updateState is running and we can quit.
-              if (state !== this.state ||
+              // Check if disconnected or a newer updateState is running and we
+              // can quit.
+              if (!this.isConnected ||
+                  connectionGeneration !== this.connectionGeneration_ ||
+                  state !== this.state ||
                   (pendingRequest &&
                    !this.pendingDelayedTabRequests_.has(pendingRequest))) {
                 return;
               }
               if (inputStateResponse) {
-                this.inputState = inputStateResponse.state;
+                this.applyPulledInputState_(
+                    inputStateResponse.state, inputStateVersion, pullId);
               }
             } finally {
               if (pendingRequest) {

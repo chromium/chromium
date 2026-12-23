@@ -17,6 +17,7 @@ import type {ContextualEntrypointButtonElement} from 'chrome://resources/cr_comp
 import type {ComposeboxFileCarouselElement} from 'chrome://resources/cr_components/composebox/file_carousel.js';
 import {createAutocompleteMatch} from 'chrome://resources/cr_components/search/autocomplete_match_utils.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {InputSource, QueryActionOverride, SearchboxOverride, SuggestInventory} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
 import type {FuseboxAction} from 'chrome://resources/mojo/components/omnibox/browser/fusebox_action.mojom-webui.js';
 import {DriveDisclaimerStatus, DriveUploadError, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, TabAttachmentSource} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -4224,5 +4225,405 @@ suite('ComposeboxMixinTest', () => {
         assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
         assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
         assertFalse(element.willFulfillInAim);
+      });
+
+  test(
+      'late getInputState does not overwrite pushed onInputStateChanged state',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const resolver = new PromiseResolver<{state: InputState}>();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', resolver.promise);
+
+        const fresh = document.createElement('test-composebox-mixin');
+        fresh.queryZpsOnLoad = false;
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+
+        const pushedState = new MockInputState({
+          allowedTools: [ToolMode.kDeepSearch],
+          maxTotalInputs: 3,
+        });
+        searchboxCallbackRouterRemote.onInputStateChanged(pushedState);
+        await searchboxCallbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(3, fresh.inputState?.maxTotalInputs);
+        assertDeepEquals(
+            [ToolMode.kDeepSearch], fresh.inputState?.allowedTools);
+
+        // Resolve the earlier pull with a stale snapshot.
+        resolver.resolve({
+          state: new MockInputState({
+            allowedTools: [],
+            maxTotalInputs: 10,
+          }),
+        });
+        await microtasksFinished();
+
+        assertEquals(3, fresh.inputState?.maxTotalInputs);
+        assertDeepEquals(
+            [ToolMode.kDeepSearch], fresh.inputState?.allowedTools);
+        fresh.remove();
+      });
+
+  test(
+      'stale getInputState from prior connection is ignored after reconnect',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const firstResolver = new PromiseResolver<{state: InputState}>();
+        const secondResolver = new PromiseResolver<{state: InputState}>();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', firstResolver.promise);
+
+        const fresh = document.createElement('test-composebox-mixin');
+        fresh.queryZpsOnLoad = false;
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+
+        fresh.remove();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', secondResolver.promise);
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+
+        // Resolve the first connection's pull after reconnecting.
+        firstResolver.resolve({state: new MockInputState({maxTotalInputs: 1})});
+        await microtasksFinished();
+        assertEquals(null, fresh.inputState);
+
+        secondResolver.resolve(
+            {state: new MockInputState({maxTotalInputs: 7})});
+        await microtasksFinished();
+        assertEquals(7, fresh.inputState?.maxTotalInputs);
+        fresh.remove();
+      });
+
+  test(
+      'late updateState getInputState does not overwrite pushed state',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const initResolver = new PromiseResolver<{state: InputState}>();
+        const updateResolver = new PromiseResolver<{state: InputState}>();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', initResolver.promise);
+
+        const fresh = document.createElement('test-composebox-mixin');
+        fresh.queryZpsOnLoad = false;
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', updateResolver.promise);
+
+        const nextState = {
+          text: 'hello',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kUnspecified,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        };
+        fresh.state = nextState;
+        await searchboxHandler.whenCalled('getInputState');
+
+        const pushedState = new MockInputState({
+          allowedTools: [ToolMode.kImageGen],
+          maxTotalInputs: 4,
+        });
+        searchboxCallbackRouterRemote.onInputStateChanged(pushedState);
+        await searchboxCallbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        initResolver.resolve({state: new MockInputState({maxTotalInputs: 10})});
+        updateResolver.resolve(
+            {state: new MockInputState({maxTotalInputs: 9})});
+        await microtasksFinished();
+
+        assertEquals(4, fresh.inputState?.maxTotalInputs);
+        assertDeepEquals([ToolMode.kImageGen], fresh.inputState?.allowedTools);
+        assertEquals('hello', fresh.input);
+        fresh.remove();
+      });
+
+  test('openTabPicker ignores late getInputState after push', async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    searchboxHandler.setPromiseResolveFor('getRecentTabs', {tabs: []});
+    const initResolver = new PromiseResolver<{state: InputState}>();
+    const pickerResolver = new PromiseResolver<{state: InputState}>();
+    searchboxHandler.resetResolver('getInputState');
+    searchboxHandler.setResultFor('getInputState', initResolver.promise);
+
+    const fresh = document.createElement('test-composebox-mixin');
+    fresh.queryZpsOnLoad = false;
+    document.body.appendChild(fresh);
+    await searchboxHandler.whenCalled('getInputState');
+    await microtasksFinished();
+
+    searchboxHandler.resetResolver('getInputState');
+    searchboxHandler.setResultFor('getInputState', pickerResolver.promise);
+
+    const actionPromise = fresh.handleFuseboxAction(
+        createInputSourceRequest(InputSource.kInputSourceTabPicker));
+    await searchboxHandler.whenCalled('getInputState');
+
+    const pushedState = new MockInputState({
+      allowedTools: [ToolMode.kDeepSearch],
+      maxTotalInputs: 2,
+    });
+    searchboxCallbackRouterRemote.onInputStateChanged(pushedState);
+    await searchboxCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    pickerResolver.resolve({state: new MockInputState({maxTotalInputs: 8})});
+    initResolver.resolve({state: new MockInputState({maxTotalInputs: 9})});
+    await actionPromise;
+    await microtasksFinished();
+
+    assertEquals(2, fresh.inputState?.maxTotalInputs);
+    assertTrue(fresh.shareTabsFlyoutOpen);
+    fresh.remove();
+  });
+
+  test(
+      'openTabPicker aborts when disconnected or reconnected while awaiting ' +
+          'getInputState',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        searchboxHandler.setPromiseResolveFor('getRecentTabs', {tabs: []});
+        const initResolver = new PromiseResolver<{state: InputState}>();
+        const pickerResolver = new PromiseResolver<{state: InputState}>();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', initResolver.promise);
+
+        const detached = document.createElement('test-composebox-mixin');
+        detached.queryZpsOnLoad = false;
+        document.body.appendChild(detached);
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', pickerResolver.promise);
+        const detachedAction = detached.handleFuseboxAction(
+            createInputSourceRequest(InputSource.kInputSourceTabPicker));
+        await searchboxHandler.whenCalled('getInputState');
+
+        // Disconnect and immediately reconnect before the picker's pull
+        // resolves; the stale openTabPicker call must still abort.
+        const reconnectResolver = new PromiseResolver<{state: InputState}>();
+        detached.remove();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor(
+            'getInputState', reconnectResolver.promise);
+        document.body.appendChild(detached);
+        await searchboxHandler.whenCalled('getInputState');
+
+        initResolver.resolve({state: new MockInputState({maxTotalInputs: 5})});
+        pickerResolver.resolve(
+            {state: new MockInputState({maxTotalInputs: 6})});
+        await detachedAction;
+        await microtasksFinished();
+
+        assertEquals(null, detached.inputState);
+        assertFalse(detached.shareTabsFlyoutOpen);
+        detached.remove();
+      });
+
+  test(
+      'updateState aborts when disconnected while awaiting getInputState',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const initResolver = new PromiseResolver<{state: InputState}>();
+        const updateResolver = new PromiseResolver<{state: InputState}>();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', initResolver.promise);
+
+        const fresh = document.createElement('test-composebox-mixin');
+        fresh.queryZpsOnLoad = false;
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', updateResolver.promise);
+        searchboxHandler.resetResolver('queryAutocomplete');
+        searchboxHandler.resetResolver('setActiveModelMode');
+
+        // Assign `state` so Lit drives `updateState(this.state)` and
+        // `state === this.state` holds across the await.
+        fresh.state = {
+          text: 'hello',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kGeminiPro,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        };
+        await searchboxHandler.whenCalled('getInputState');
+
+        fresh.remove();
+        initResolver.resolve({state: new MockInputState({maxTotalInputs: 10})});
+        updateResolver.resolve({
+          state: new MockInputState({allowedModels: [ModelMode.kGeminiPro]}),
+        });
+        await microtasksFinished();
+
+        assertEquals(null, fresh.inputState);
+        assertEquals('', fresh.input);
+        assertEquals(0, searchboxHandler.getCallCount('queryAutocomplete'));
+        assertEquals(0, searchboxHandler.getCallCount('setActiveModelMode'));
+      });
+
+  test(
+      'unpopulated default getInputState keeps inputState null until real ' +
+          'state arrives',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        searchboxHandler.setPromiseResolveFor('getRecentTabs', {tabs: []});
+        const unpopulatedState = new MockInputState({
+          toolConfigs: [],
+          modelConfigs: [],
+          inputTypeConfigs: [],
+        });
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor(
+            'getInputState', Promise.resolve({state: unpopulatedState}));
+
+        const fresh = document.createElement('test-composebox-mixin');
+        fresh.queryZpsOnLoad = false;
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+
+        assertEquals(null, fresh.inputState);
+
+        // First real push with an active tool must not trigger a tool-switch
+        // autocomplete query.
+        searchboxHandler.resetResolver('queryAutocomplete');
+        searchboxCallbackRouterRemote.onInputStateChanged(new MockInputState({
+          allowedTools: [ToolMode.kDeepSearch],
+          activeTool: ToolMode.kDeepSearch,
+        }));
+        await searchboxCallbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        assertEquals(ToolMode.kDeepSearch, fresh.inputState?.activeTool);
+        assertEquals(0, searchboxHandler.getCallCount('queryAutocomplete'));
+        fresh.remove();
+
+        // When no push has arrived after an unpopulated initial pull,
+        // updateState re-fetches getInputState and applies the real state.
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor(
+            'getInputState', Promise.resolve({state: unpopulatedState}));
+        const retryEl = document.createElement('test-composebox-mixin');
+        retryEl.queryZpsOnLoad = false;
+        document.body.appendChild(retryEl);
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+        assertEquals(null, retryEl.inputState);
+
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', Promise.resolve({
+          state: new MockInputState({
+            allowedInputTypes: [InputType.kBrowserTab],
+            maxTotalInputs: 5,
+          }),
+        }));
+        retryEl.state = {
+          text: 'retry',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kUnspecified,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        };
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+        assertEquals(1, searchboxHandler.getCallCount('getInputState'));
+        assertEquals(5, retryEl.inputState?.maxTotalInputs);
+        retryEl.remove();
+
+        // Partial mock InputState objects (missing optional config fields) must
+        // not throw and must remain treated as unpopulated.
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', Promise.resolve({
+          state: {
+            allowedModels: [],
+            allowedTools: [],
+            allowedInputTypes: [],
+            activeModel: ModelMode.kUnspecified,
+            activeTool: ToolMode.kUnspecified,
+            disabledModels: [],
+            disabledTools: [],
+            disabledInputTypes: [],
+          } as unknown as InputState,
+        }));
+        const partialEl = document.createElement('test-composebox-mixin');
+        partialEl.queryZpsOnLoad = false;
+        document.body.appendChild(partialEl);
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+        assertEquals(null, partialEl.inputState);
+        partialEl.remove();
+
+        // A state carrying section configs is considered populated so
+        // subsequent activeTool changes still trigger autocomplete updates.
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', Promise.resolve({
+          state: new MockInputState({
+            toolConfigs: [],
+            toolsSectionConfig: {header: ''},
+            modelSectionConfig: {header: ''},
+          }),
+        }));
+        const sectionedEl = document.createElement('test-composebox-mixin');
+        sectionedEl.queryZpsOnLoad = false;
+        document.body.appendChild(sectionedEl);
+        await searchboxHandler.whenCalled('getInputState');
+        await microtasksFinished();
+        assertNotEquals(null, sectionedEl.inputState);
+        sectionedEl.remove();
+      });
+
+  test(
+      'out-of-order concurrent getInputState pulls do not overwrite newer pull',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const initResolver = new PromiseResolver<{state: InputState}>();
+        const updateResolver = new PromiseResolver<{state: InputState}>();
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', initResolver.promise);
+
+        const fresh = document.createElement('test-composebox-mixin');
+        fresh.queryZpsOnLoad = false;
+        document.body.appendChild(fresh);
+        await searchboxHandler.whenCalled('getInputState');
+
+        searchboxHandler.resetResolver('getInputState');
+        searchboxHandler.setResultFor('getInputState', updateResolver.promise);
+        fresh.state = {
+          text: 'hello',
+          files: [],
+          mode: ToolMode.kUnspecified,
+          model: ModelMode.kUnspecified,
+          // <if expr="not is_android">
+          smartTabSharingActive: false,
+          // </if>
+        };
+        await searchboxHandler.whenCalled('getInputState');
+
+        // Newer pull resolves first, then older initial pull resolves late.
+        updateResolver.resolve(
+            {state: new MockInputState({maxTotalInputs: 9})});
+        await microtasksFinished();
+        assertEquals(9, fresh.inputState?.maxTotalInputs);
+
+        initResolver.resolve({state: new MockInputState({maxTotalInputs: 2})});
+        await microtasksFinished();
+        assertEquals(9, fresh.inputState?.maxTotalInputs);
+        fresh.remove();
       });
 });
