@@ -43,8 +43,9 @@ struct SearchResult {
   // Match confidence in [0.0, 1.0]; higher is better.
   double score;
 
-  // Character ranges within `title` that matched the query for highlighting.
-  // Empty if the match came from a breadcrumb or a synonym rather than the
-  // title.
+  // Sorted, non-overlapping, non-empty UTF-16 ranges within `title` to
+  // highlight (see FuzzySearchResult::highlight_ranges). Empty when `title`
+  // has no contiguous match of the query or one of its words (e.g.
+  // fuzzy-only, synonym, or breadcrumb matches).
   array<gfx.mojom.Range> title_match_ranges;
 };
