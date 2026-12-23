@@ -7115,7 +7115,7 @@ Called by update_permissions_policy_enum.py.-->
   <int value="143" label="ManualText"/>
   <int value="144" label="LocalNetwork"/>
   <int value="145" label="LoopbackNetwork"/>
-  <int value="146" label="Tools"/>
+  <int value="146" label="Deprecated: Tools"/>
   <int value="147" label="WebNN"/>
   <int value="148" label="Haptics"/>
   <int value="149" label="PublicKeyCredentialsRemoteClientDataJson"/>

@@ -165,9 +165,8 @@ ScriptToolContinuationManager::ExternalExecution::~ExternalExecution() =
     default;
 
 // static
-bool ScriptToolContinuationManager::IsWebMCPContinuationsEnabled(
-    RenderFrameHost& rfh) {
-  return ScriptToolDocumentUserData::IsWebMCPEnabled(rfh) &&
+bool ScriptToolContinuationManager::IsWebMCPContinuationsEnabled() {
+  return base::FeatureList::IsEnabled(blink::features::kWebMCP) &&
          base::FeatureList::IsEnabled(blink::features::kWebMCPContinuations);
 }
 
@@ -237,7 +236,7 @@ std::optional<blink::ContinuationToken>
 ScriptToolContinuationManager::RequestContinuationToken(
     RenderFrameHost& rfh,
     const blink::ToolInvocationToken& invocation_id) {
-  if (!IsWebMCPContinuationsEnabled(rfh)) {
+  if (!IsWebMCPContinuationsEnabled()) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(
         rfh.GetProcess(), bad_message::RFHI_WEBMCP_INVALID_TOOL_CONTINUATION);

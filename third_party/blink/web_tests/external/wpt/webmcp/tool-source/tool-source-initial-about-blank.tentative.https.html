@@ -30,7 +30,6 @@ promise_test(async t => {
   t.add_cleanup(() => fetch(`${redirectUrl}&action=release`));
 
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools *';
   iframe.src = `${redirectUrl}&location=${encodeURIComponent(toolsFrameUrl(self.origin, []))}`;
   const ready = toolsFrameReady(() => iframe.contentWindow);
   document.body.appendChild(iframe);

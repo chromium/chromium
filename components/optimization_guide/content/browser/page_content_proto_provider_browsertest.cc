@@ -2228,17 +2228,11 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
                        SubframeToolCompositionPolicy) {
   LoadPage(https_server()->GetURL("a.com", "/iframe_cross_site.html"), nullptr);
 
-  // Both cross-origin frames get the `tools` policy, so they can register
-  // tools, but only `frame2` gets `tool-composition`.
+  // Only `frame2` gets `tool-composition`.
   content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
   ASSERT_TRUE(content::ExecJs(main_rfh, R"(
-    document.getElementById('frame1').setAttribute('allow', 'tools');
-    document.getElementById('frame2').setAttribute(
-        'allow', 'tools; tool-composition');
+    document.getElementById('frame2').setAttribute('allow', 'tool-composition');
   )"));
-  ASSERT_TRUE(content::NavigateIframeToURL(
-      web_contents(), "frame1",
-      https_server()->GetURL("b.com", "/title1.html")));
   ASSERT_TRUE(content::NavigateIframeToURL(
       web_contents(), "frame2",
       https_server()->GetURL("c.com", "/title1.html")));

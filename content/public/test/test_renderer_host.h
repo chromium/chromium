@@ -21,6 +21,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-forward.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-forward.h"
 #include "third_party/blink/public/mojom/hid/hid.mojom-forward.h"
 #include "third_party/blink/public/mojom/usb/web_usb_service.mojom-forward.h"
@@ -165,6 +166,13 @@ class RenderFrameHostTester {
 
   // Simulates the receipt of a manifest URL.
   virtual void SimulateManifestURLUpdate(const GURL& manifest_url) = 0;
+
+  // Makes `GetScriptToolsForHostedAgents()` return `tools`, instead of the
+  // tools that the current document registered. This applies to this frame host
+  // until it's destroyed, whatever document is current. Like the real
+  // implementation, every tool must have natural language properties.
+  virtual void SetScriptToolsForHostedAgents(
+      std::vector<blink::mojom::ScriptToolPtr> tools) = 0;
 
   // Creates and appends a fenced frame.
   virtual RenderFrameHost* AppendFencedFrame() = 0;

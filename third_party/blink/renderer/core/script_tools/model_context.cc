@@ -96,8 +96,6 @@ STATIC_ASSERT_ENUM(ScriptToolErrorCode::kToolCancelled,
 
 namespace {
 
-const char kPermissionPolicyNotEnabledErrorMessage[] =
-    "Access to the feature \"tools\" is disallowed by permissions policy.";
 const char kInactiveDocumentErrorMessage[] = "The document is not active.";
 const char kTargetFrameNotAccessibleErrorMessage[] =
     "Target frame is not accessible.";
@@ -1005,13 +1003,6 @@ DOMException* ModelContext::CheckCanRegisterTool(const String& name) const {
         DOMExceptionCode::kInvalidStateError, kInactiveDocumentErrorMessage);
   }
 
-  if (!document_->GetExecutionContext()->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    return MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kNotAllowedError,
-        kPermissionPolicyNotEnabledErrorMessage);
-  }
-
   if (FindToolDataByName(name)) {
     return MakeGarbageCollected<DOMException>(
         DOMExceptionCode::kInvalidStateError, "Duplicate tool name");
@@ -1150,14 +1141,6 @@ void ModelContext::WaitForToolsUntil(ScriptState* script_state,
     return;
   }
 
-  ExecutionContext* execution_context = document_->GetExecutionContext();
-  if (!execution_context->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kNotAllowedError,
-                                      kPermissionPolicyNotEnabledErrorMessage);
-    return;
-  }
-
   // An already-settled promise has nothing to wait for.
   if (promise.V8Promise()->State() != v8::Promise::kPending) {
     promise.MarkAsHandled();
@@ -1168,7 +1151,8 @@ void ModelContext::WaitForToolsUntil(ScriptState* script_state,
     model_context_host_remote_->SetScriptToolsReady(/*ready=*/false);
   }
   auto* pending = MakeGarbageCollected<PendingWaitForToolsPromise>(
-      this, task_runner_, CaptureSourceLocation(execution_context));
+      this, task_runner_,
+      CaptureSourceLocation(document_->GetExecutionContext()));
   pending_wait_for_tools_.insert(pending);
   promise.Then(script_state, pending, pending);
 }
@@ -1597,13 +1581,6 @@ bool ModelContext::RegisterDeclarativeTool(
     DeclarativeWebMCPTool* declarative_tool) {
   // The form code must ensure the document has a frame before calling this.
   // Frameless documents do not have a bound ModelContextHost.
-  if (!document_->GetExecutionContext()->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    // TODO(crbug.com/507724727) Surface an error if the `tools` permission
-    // policy is not enabled
-    return false;
-  }
-
   if (FindToolDataByName(declarative_tool->ToolName())) {
     return false;
   }
@@ -1919,14 +1896,6 @@ ScriptPromise<IDLSequence<Tool>> ModelContext::LegacyGetTools(
                                            kInactiveDocumentErrorMessage));
   }
 
-  if (!document_->GetExecutionContext()->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    return ScriptPromise<IDLSequence<Tool>>::RejectWithDOMException(
-        script_state, MakeGarbageCollected<DOMException>(
-                          DOMExceptionCode::kNotAllowedError,
-                          kPermissionPolicyNotEnabledErrorMessage));
-  }
-
   OriginList from_origins;
   if (options && options->hasFromOrigins()) {
     std::optional<OriginList> parsed_origins =
@@ -1985,14 +1954,6 @@ ScriptPromise<IDLResolvedType> ModelContext::ExecuteRemoteTool(
         script_state,
         MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
                                            kInactiveDocumentErrorMessage));
-  }
-
-  if (!document_->GetExecutionContext()->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    return ScriptPromise<IDLResolvedType>::RejectWithDOMException(
-        script_state, MakeGarbageCollected<DOMException>(
-                          DOMExceptionCode::kNotAllowedError,
-                          kPermissionPolicyNotEnabledErrorMessage));
   }
 
   // Per Web IDL, an omitted or explicitly-undefined optional argument is
@@ -2237,11 +2198,6 @@ ScriptPromise<IDLString> ModelContext::RequestContinuationToken(
                                            kInactiveDocumentErrorMessage));
   }
 
-  // The `kTools` permission has already been checked for `document_` when
-  // registering the tool.
-  CHECK(document_->GetExecutionContext()->IsFeatureEnabled(
-      network::mojom::PermissionsPolicyFeature::kTools));
-
   auto it = pending_executions_.find(invocation_id);
   if (it == pending_executions_.end()) {
     return ScriptPromise<IDLString>::RejectWithDOMException(
@@ -2319,14 +2275,6 @@ ScriptPromise<IDLUndefined> ModelContext::ResumeTool(
         script_state,
         MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
                                            kInactiveDocumentErrorMessage));
-  }
-
-  if (!document_->GetExecutionContext()->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    return ScriptPromise<IDLUndefined>::RejectWithDOMException(
-        script_state, MakeGarbageCollected<DOMException>(
-                          DOMExceptionCode::kNotAllowedError,
-                          kPermissionPolicyNotEnabledErrorMessage));
   }
 
   ContinuationToken token(base::Uuid::ParseLowercase(token_str.Utf8()));

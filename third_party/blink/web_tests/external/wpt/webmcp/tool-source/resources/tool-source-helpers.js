@@ -28,11 +28,9 @@ function toolsFrameReady(getWin) {
 }
 
 // Adds an iframe that loads the test frame at `url`, and waits for it to
-// register its tools. The frame has the `tools` permissions policy for any
-// origin it navigates to.
+// register its tools.
 async function addFrame(t, url) {
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools *';
   iframe.src = url;
   const ready = toolsFrameReady(() => iframe.contentWindow);
   document.body.appendChild(iframe);

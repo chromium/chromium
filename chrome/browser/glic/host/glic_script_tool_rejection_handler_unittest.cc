@@ -151,8 +151,7 @@ class GlicScriptToolRejectionHandlerTest
   base::test::ScopedFeatureList features_;
 };
 
-TEST_F(GlicScriptToolRejectionHandlerTest,
-       SubframePermissionsPolicyAndInnerWebContents) {
+TEST_F(GlicScriptToolRejectionHandlerTest, ReportsOnlyForPrimaryPageFrames) {
   content::RenderFrameHost* same_origin_subframe =
       content::RenderFrameHostTester::For(main_rfh())->AppendChild("same");
   same_origin_subframe =
@@ -182,12 +181,7 @@ TEST_F(GlicScriptToolRejectionHandlerTest,
   WebMCPRejectionIssueCollector cross_origin_issues(cross_origin_subframe);
   WebMCPRejectionIssueCollector inner_issues(inner_contents_ptr);
 
-  // Report disallowed targets first so non-site-isolated builds (e.g. Android),
-  // where `cross_origin_issues` aliases `page_issues`, still verify empty.
   std::vector<mojom::ScriptToolRejectionPtr> disallowed;
-  disallowed.push_back(
-      MakeRejection(mojom::ScriptToolRejectionReason::kSecurity,
-                    cross_origin_subframe, {"crossOriginTool"}));
   disallowed.push_back(
       MakeRejection(mojom::ScriptToolRejectionReason::kSecurity, inner_rfh,
                     {"innerWebContentsTool"}));
@@ -197,10 +191,11 @@ TEST_F(GlicScriptToolRejectionHandlerTest,
   EXPECT_THAT(cross_origin_issues.issues(), IsEmpty());
   EXPECT_THAT(inner_issues.issues(), IsEmpty());
 
-  std::vector<mojom::ScriptToolRejectionPtr> allowed;
-  allowed.push_back(MakeRejection(mojom::ScriptToolRejectionReason::kSecurity,
-                                  same_origin_subframe, {"sameOriginTool"}));
-  ReportScriptToolRejections(*profile(), allowed);
+  std::vector<mojom::ScriptToolRejectionPtr> same_origin;
+  same_origin.push_back(
+      MakeRejection(mojom::ScriptToolRejectionReason::kSecurity,
+                    same_origin_subframe, {"sameOriginTool"}));
+  ReportScriptToolRejections(*profile(), same_origin);
 
   EXPECT_THAT(
       page_issues.issues(),
@@ -208,6 +203,24 @@ TEST_F(GlicScriptToolRejectionHandlerTest,
           .reason = "Security",
           .frame_id = same_origin_subframe->GetDevToolsFrameToken().ToString(),
           .tool_names = {"sameOriginTool"}}));
+  EXPECT_THAT(inner_issues.issues(), IsEmpty());
+
+  // Clear before reporting `cross_origin_subframe` so non-site-isolated builds
+  // (where `cross_origin_issues` aliases `page_issues`) see only the
+  // cross-origin issue below.
+  cross_origin_issues.ClearIssues();
+  std::vector<mojom::ScriptToolRejectionPtr> cross_origin;
+  cross_origin.push_back(
+      MakeRejection(mojom::ScriptToolRejectionReason::kSecurity,
+                    cross_origin_subframe, {"crossOriginTool"}));
+  ReportScriptToolRejections(*profile(), cross_origin);
+
+  EXPECT_THAT(
+      cross_origin_issues.issues(),
+      ElementsAre(RecordedRejectionIssue{
+          .reason = "Security",
+          .frame_id = cross_origin_subframe->GetDevToolsFrameToken().ToString(),
+          .tool_names = {"crossOriginTool"}}));
   EXPECT_THAT(inner_issues.issues(), IsEmpty());
 }
 

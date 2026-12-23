@@ -201,8 +201,7 @@ export class WebMcpProcessor {
    *
    * `WebMCP.enable` only fails with "method not found" if the browser has no
    * CDP `WebMCP` domain, e.g. an older browser. It succeeds when the WebMCP
-   * feature is disabled: the frames then have no tools. It does not depend on
-   * the `tools` permissions policy either.
+   * feature is disabled: the frames then have no tools.
    */
   async #enableWebMcp(cdpTarget: CdpTarget): Promise<void> {
     try {

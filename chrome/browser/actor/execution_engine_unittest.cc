@@ -103,6 +103,7 @@
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -5134,6 +5135,15 @@ TEST_F(ExecutionEngineTest, ScriptToolHostStripsForgedExecuteJsResponse) {
   ForgedExecuteJsResponseRenderFrame fake_render_frame;
   fake_render_frame.set_populate_script_tool_response(true);
   fake_render_frame.OverrideBinder(main_rfh());
+
+  // The target document must expose the tool to the user agent.
+  std::vector<blink::mojom::ScriptToolPtr> tools;
+  tools.push_back(blink::mojom::ScriptTool::New());
+  tools.back()->name = "test_tool";
+  tools.back()->natural_language_properties =
+      blink::mojom::NaturalLanguageProperties::New();
+  content::RenderFrameHostTester::For(main_rfh())
+      ->SetScriptToolsForHostedAgents(std::move(tools));
 
   const base::UnguessableToken document_id =
       optimization_guide::DocumentIdentifierUserData::

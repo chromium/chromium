@@ -242,8 +242,8 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   bool CancelTool(ToolInvocationToken invocation_id);
 
   // Returns whether `tool` was registered. Registration is rejected if, e.g.,
-  // the `tools` permissions policy is disabled, or `tool`'s name is invalid or
-  // already taken. The caller must not unregister a rejected tool.
+  // `tool`'s name is invalid or already taken. The caller must not unregister a
+  // rejected tool.
   [[nodiscard]] bool RegisterDeclarativeTool(DeclarativeWebMCPTool* tool);
   // Unregisters the tool identified by `tool_id`, which must be registered.
   // Used for both imperative tools (when their `AbortSignal` aborts) and

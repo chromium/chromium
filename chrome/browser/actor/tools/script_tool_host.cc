@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/script_tool_host.h"
 
+#include <algorithm>
 #include <set>
 
 #include "base/feature_list.h"
@@ -29,9 +30,9 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "mojo/public/cpp/bindings/message.h"
-#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-shared.h"
 
 namespace actor {
@@ -105,23 +106,40 @@ mojom::ActionResultPtr ScriptToolHost::TimeOfUseValidation(
   }
 
   CHECK(base::FeatureList::IsEnabled(blink::features::kWebMCP));
-  if (!target_rfh->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    return MakeResult(mojom::ActionResultCode::kScriptToolInvocationFailed);
-  }
 
   if (base::FeatureList::IsEnabled(kActorScriptToolIdValidation)) {
     // Pin the action to the tool that the target document reported under this
-    // name in the last observed page content, so that the renderer fails rather
-    // than running a different tool the page has since registered under the
-    // same name. If the last observation has no such tool (e.g., no
-    // observation was made), leave `tool_id` unset, and the renderer looks the
-    // tool up by name.
+    // name in the last observed page content, so that the lookup below fails
+    // rather than running a different tool the page has since registered under
+    // the same name. If the last observation has no such tool (e.g., no
+    // observation was made), leave `tool_id` unset, and the tool is looked up
+    // by name.
     if (ActorTabData* tab_data = ActorTabData::From(actor_surface_handle_)) {
       mojom::ScriptToolActionPtr& script_tool = action_->get_script_tool();
       script_tool->tool_id = tab_data->GetLastObservedScriptToolId(
           target_document_id_, script_tool->name);
     }
+  }
+
+  // Only run tools that the target document permits browser-hosted agents to
+  // use. Other tools don't exist as far as the agent is concerned.
+  const mojom::ScriptToolActionPtr& script_tool = action_->get_script_tool();
+  if (std::ranges::none_of(target_rfh->GetScriptToolsForHostedAgents(),
+                           [&](const blink::mojom::ScriptToolPtr& tool) {
+                             return script_tool->tool_id
+                                        ? tool->tool_id == script_tool->tool_id
+                                        : tool->name == script_tool->name;
+                           })) {
+    // TODO(crbug.com/600127153): The renderer never sees this invocation, so
+    // DevTools doesn't get the WebMCP `toolInvoked` and `toolResponded` events
+    // that the renderer sends for tools it doesn't find. Send them from the
+    // browser.
+    return MakeResult(
+        mojom::ActionResultCode::kScriptToolInvalidName,
+        /*requires_page_stabilization=*/false,
+        script_tool->tool_id
+            ? std::string("The tool is no longer registered.")
+            : base::StrCat({"Tool not found: ", script_tool->name}));
   }
 
   target_frame_tree_node_id_ = target_rfh->GetFrameTreeNodeId();
@@ -153,8 +171,6 @@ void ScriptToolHost::Invoke(DeprecatedToolCallback callback) {
   auto* frame = target_document_.AsRenderFrameHostIfValid();
   CHECK(frame);
   CHECK(base::FeatureList::IsEnabled(blink::features::kWebMCP));
-  CHECK(frame->IsFeatureEnabled(
-      network::mojom::PermissionsPolicyFeature::kTools));
 
   // Provide transient user activation to the frame for the tool invocation.
   if (base::FeatureList::IsEnabled(
@@ -470,19 +486,6 @@ void ScriptToolHost::DidFinishNavigation(
     PostErrorResult(std::move(tool_done_callback_),
                     mojom::ActionResultCode::kScriptToolCrossOriginNavigation,
                     base::StrCat({"Cross-origin navigation to: ",
-                                  new_host->GetLastCommittedURL().spec()}));
-    return;
-  }
-
-  // The new document must also be allowed to use WebMCP. It may not be, even
-  // though it is same-origin with the original target document, if it was
-  // served with `Permissions-Policy: tools=()`, or if its embedder revoked
-  // `allow="tools"` before the navigation.
-  if (!new_host->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kTools)) {
-    PostErrorResult(std::move(tool_done_callback_),
-                    mojom::ActionResultCode::kScriptToolInvocationFailed,
-                    base::StrCat({"Tools permission disabled in new document: ",
                                   new_host->GetLastCommittedURL().spec()}));
     return;
   }

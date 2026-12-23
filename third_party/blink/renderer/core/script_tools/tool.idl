@@ -50,8 +50,8 @@ dictionary ToolExecuteOptions {
 
   // Executes this tool on behalf of the document of this `Tool`'s relevant
   // global object, and resolves with the tool's result as a JSON value (or
-  // null if a declarative tool's form submission navigated). Like
-  // `ModelContext#executeTool()`, this requires the `tools` permissions policy.
+  // null if a declarative tool's form submission navigated), like
+  // `ModelContext#executeTool()`.
   [CallWith=ScriptState, RuntimeEnabled=WebMCPv2] Promise<any> execute(
       optional object inputObject,
       optional ToolExecuteOptions options = {}

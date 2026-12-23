@@ -396,6 +396,22 @@ void TestRenderFrameHost::SimulateManifestURLUpdate(const GURL& manifest_url) {
   GetPage().UpdateManifestUrl(manifest_url);
 }
 
+std::vector<blink::mojom::ScriptToolPtr>
+TestRenderFrameHost::GetScriptToolsForHostedAgents() {
+  if (script_tools_for_user_agent_) {
+    return mojo::Clone(*script_tools_for_user_agent_);
+  }
+  return RenderFrameHostImpl::GetScriptToolsForHostedAgents();
+}
+
+void TestRenderFrameHost::SetScriptToolsForHostedAgents(
+    std::vector<blink::mojom::ScriptToolPtr> tools) {
+  for (const blink::mojom::ScriptToolPtr& tool : tools) {
+    CHECK(tool->natural_language_properties);
+  }
+  script_tools_for_user_agent_ = std::move(tools);
+}
+
 TestRenderFrameHost* TestRenderFrameHost::AppendFencedFrame() {
   return AppendChild("fenced_frame");
 }

@@ -80,12 +80,6 @@ blink::mojom::ExecuteRemoteScriptToolError ToExecuteRemoteScriptToolError(
 
 DOCUMENT_USER_DATA_KEY_IMPL(ScriptToolDocumentUserData);
 
-// static
-bool ScriptToolDocumentUserData::IsWebMCPEnabled(RenderFrameHost& rfh) {
-  return base::FeatureList::IsEnabled(blink::features::kWebMCP) &&
-         rfh.IsFeatureEnabled(network::mojom::PermissionsPolicyFeature::kTools);
-}
-
 ScriptToolDocumentUserData::ScriptToolDocumentUserData(RenderFrameHost* rfh)
     : DocumentUserData<ScriptToolDocumentUserData>(rfh) {}
 
@@ -234,7 +228,7 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
     blink::mojom::ScriptToolPtr tool,
     const std::vector<url::Origin>& exposed_origins,
     RegisterScriptToolCallback callback) {
-  if (!IsWebMCPEnabled(render_frame_host())) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
@@ -300,7 +294,7 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
 
 void ScriptToolDocumentUserData::UnregisterScriptTool(
     const blink::ScriptToolToken& tool_id) {
-  if (!IsWebMCPEnabled(render_frame_host())) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
@@ -329,7 +323,7 @@ void ScriptToolDocumentUserData::UnregisterScriptTool(
 void ScriptToolDocumentUserData::GetScriptTools(
     const std::vector<url::Origin>& from_origins,
     GetScriptToolsCallback callback) {
-  if (!IsWebMCPEnabled(render_frame_host())) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
@@ -358,11 +352,6 @@ void ScriptToolDocumentUserData::GetScriptTools(
       return RenderFrameHost::FrameIterationAction::kSkipChildren;
     }
 
-    if (!rfh->IsFeatureEnabled(
-            network::mojom::PermissionsPolicyFeature::kTools)) {
-      return RenderFrameHost::FrameIterationAction::kContinue;
-    }
-
     const url::Origin& tool_owner_origin = rfh->GetLastCommittedOrigin();
     if (!IsScriptToolOwnerRequestedByOrigin(tool_owner_origin, caller_origin,
                                             from_origins)) {
@@ -389,7 +378,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
     const url::Origin& expected_target_origin,
     blink::mojom::ScriptToolDataPtr input,
     ExecuteRemoteScriptToolCallback callback) {
-  if (!IsWebMCPEnabled(render_frame_host())) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
@@ -620,7 +609,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
 
 void ScriptToolDocumentUserData::CancelRemoteScriptTool(
     const blink::ToolInvocationToken& invocation_id) {
-  if (!IsWebMCPEnabled(render_frame_host())) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
@@ -640,7 +629,7 @@ void ScriptToolDocumentUserData::CancelRemoteScriptTool(
 }
 
 void ScriptToolDocumentUserData::SetScriptToolsReady(bool ready) {
-  if (!IsWebMCPEnabled(render_frame_host())) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     mojo::ReportBadMessage("WebMCP is not enabled.");
     return;
   }
@@ -671,8 +660,7 @@ void ScriptToolDocumentUserData::RedeemContinuationToken(
     RedeemContinuationTokenCallback callback) {
   // Check this before looking up `continuation_manager`, which doesn't exist
   // until a document requests a continuation token.
-  if (!ScriptToolContinuationManager::IsWebMCPContinuationsEnabled(
-          render_frame_host())) {
+  if (!ScriptToolContinuationManager::IsWebMCPContinuationsEnabled()) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(
         render_frame_host().GetProcess(),
@@ -708,11 +696,6 @@ void ScriptToolDocumentUserData::LegacyNotifyToolChangeToFrameTree(
   main_frame->ForEachRenderFrameHostWithAction([&](RenderFrameHost* frame) {
     if (frame->GetMainFrame() != main_frame) {
       return RenderFrameHost::FrameIterationAction::kSkipChildren;
-    }
-
-    if (!frame->IsFeatureEnabled(
-            network::mojom::PermissionsPolicyFeature::kTools)) {
-      return RenderFrameHost::FrameIterationAction::kContinue;
     }
 
     if (script_tools_utils::IsScriptToolExposedToOrigin(

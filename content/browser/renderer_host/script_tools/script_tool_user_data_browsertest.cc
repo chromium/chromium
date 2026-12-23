@@ -36,7 +36,6 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
-#include "mojo/public/cpp/bindings/lib/validation_context.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
@@ -125,7 +124,7 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
   // for its initial navigation to commit.
   [[nodiscard]] bool AddToolsSubframe(std::string_view id,
                                       const GURL& url,
-                                      std::string_view allow = "tools") {
+                                      std::string_view allow = "") {
     TestNavigationObserver observer(web_contents());
     if (!ExecJs(main_rfh(), JsReplace(R"(
         const iframe = document.createElement('iframe');
@@ -344,25 +343,6 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest, CrashedRenderer) {
   EXPECT_EQ(main_rfh()->GetScriptToolsReadyState(), ReadyState::kNoRenderer);
 }
 
-// Ensures that a frame where WebMCP is not enabled reports a bad message if it
-// updates its script tools ready state.
-IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
-                       FrameWithoutToolsPolicyIsKilled) {
-  // No `allow` attribute, so the `tools` permissions policy is disabled in
-  // this cross-origin iframe.
-  RenderFrameHost* child =
-      CreateSubframe(static_cast<WebContentsImpl*>(web_contents()), "child",
-                     embedded_test_server()->GetURL("b.test", "/title1.html"),
-                     /*wait_for_navigation=*/true);
-  ASSERT_TRUE(child);
-
-  mojo::FakeMessageDispatchContext fake_dispatch_context;
-  mojo::test::BadMessageObserver bad_message_observer;
-  ScriptToolDocumentUserData::GetOrCreateForCurrentDocument(child)
-      ->SetScriptToolsReady(false);
-  EXPECT_EQ(bad_message_observer.WaitForBadMessage(), "WebMCP is not enabled.");
-}
-
 namespace {
 
 std::vector<std::string> GetScriptToolNamesForHostedAgents(
@@ -424,7 +404,7 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
                                "tool-composition 'none'"));
   ASSERT_TRUE(AddToolsSubframe("cross_origin", cross_origin_url));
   ASSERT_TRUE(AddToolsSubframe("cross_origin_opted_in", cross_origin_url,
-                               "tools; tool-composition"));
+                               "tool-composition"));
 
   const std::vector<std::pair<std::string, bool>> expectations = {
       {"same_origin", true},
@@ -437,8 +417,6 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
     SCOPED_TRACE(name);
     RenderFrameHost* subframe = ChildFrameAt(main_rfh(), i);
     ASSERT_TRUE(subframe);
-    EXPECT_TRUE(subframe->IsFeatureEnabled(
-        network::mojom::PermissionsPolicyFeature::kTools));
     EXPECT_EQ(subframe->IsFeatureEnabled(
                   network::mojom::PermissionsPolicyFeature::kToolComposition),
               exposed);
@@ -451,6 +429,36 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
                   testing::IsEmpty());
     }
   }
+}
+
+class ScriptToolUserDataFeatureDisabledBrowserTest : public ContentBrowserTest {
+ public:
+  ScriptToolUserDataFeatureDisabledBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(blink::features::kWebMCP);
+  }
+
+  void SetUpOnMainThread() override {
+    ContentBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Ensures that a frame reports a bad message if it updates its script tools
+// ready state while WebMCP is disabled.
+IN_PROC_BROWSER_TEST_F(ScriptToolUserDataFeatureDisabledBrowserTest,
+                       SetScriptToolsReadyIsBadMessage) {
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  RenderFrameHost* main_rfh = shell()->web_contents()->GetPrimaryMainFrame();
+
+  mojo::FakeMessageDispatchContext fake_dispatch_context;
+  mojo::test::BadMessageObserver bad_message_observer;
+  ScriptToolDocumentUserData::GetOrCreateForCurrentDocument(main_rfh)
+      ->SetScriptToolsReady(false);
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(), "WebMCP is not enabled.");
 }
 
 class ScriptToolContinuationManagerBrowserTest : public ContentBrowserTest {
@@ -613,8 +621,6 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
   ASSERT_NE(
       static_cast<SiteInstanceImpl*>(child_rfh->GetSiteInstance())->group(),
       static_cast<SiteInstanceImpl*>(main_rfh()->GetSiteInstance())->group());
-  ASSERT_TRUE(child_rfh->IsFeatureEnabled(
-      network::mojom::PermissionsPolicyFeature::kTools));
 
   const url::Origin child_origin = child_rfh->GetLastCommittedOrigin();
   ASSERT_TRUE(RegisterScriptTool(child_rfh.get(), "child_tool",
@@ -695,10 +701,6 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
   ASSERT_TRUE(child2->IsActive());
   ASSERT_TRUE(child1->IsRenderFrameLive());
   ASSERT_TRUE(child2->IsRenderFrameLive());
-  ASSERT_TRUE(child1->IsFeatureEnabled(
-      network::mojom::PermissionsPolicyFeature::kTools));
-  ASSERT_TRUE(child2->IsFeatureEnabled(
-      network::mojom::PermissionsPolicyFeature::kTools));
 
   SiteInstanceGroup* child2_group =
       static_cast<SiteInstanceImpl*>(child2->GetSiteInstance())->group();

@@ -114,7 +114,7 @@ class CONTENT_EXPORT ContinuedToolExecution {
 class CONTENT_EXPORT ScriptToolContinuationManager
     : public WebContentsUserData<ScriptToolContinuationManager> {
  public:
-  static bool IsWebMCPContinuationsEnabled(RenderFrameHost& rfh);
+  static bool IsWebMCPContinuationsEnabled();
 
   static ScriptToolContinuationManager* GetForRenderFrameHost(
       RenderFrameHost& rfh);

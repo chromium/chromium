@@ -46,7 +46,6 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_navigation_throttle.h"
 #include "content/public/test/test_navigation_throttle_inserter.h"
-#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -377,13 +376,14 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, Histograms) {
   histogram_tester.ExpectUniqueSample("Actor.Tools.ScriptTool.OutputSizeBytes",
                                       std::string(R"("test")").size(), 1);
 
-  // Test a failure case.
-  const std::string input_arguments = R"JSON({})JSON";
+  // Test a failure case. Input that isn't a JSON object fails in the renderer.
+  const std::string input_arguments = "5";
   auto bad_action =
-      MakeScriptToolRequest(*main_frame(), "invalid", input_arguments);
+      MakeScriptToolRequest(*main_frame(), "echo", input_arguments);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(bad_action)), result.GetCallback());
-  ExpectErrorResult(result, mojom::ActionResultCode::kScriptToolInvalidName);
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kScriptToolInvalidInputArguments);
 
   histogram_tester.ExpectBucketCount("Actor.Tools.ScriptTool.InputSizeBytes",
                                      input_arguments.size(), 1);
@@ -391,7 +391,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, Histograms) {
                                      false, 1);
   histogram_tester.ExpectBucketCount(
       "Actor.Tools.ScriptTool.ActionResultCode",
-      mojom::ActionResultCode::kScriptToolInvalidName, 1);
+      mojom::ActionResultCode::kScriptToolInvalidInputArguments, 1);
 }
 
 // Input that doesn't parse to a JSON object never runs the tool, so the page
@@ -899,7 +899,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,
   content::RenderFrameHost& subframe = NavigateSubframe(
       embedded_https_test_server().GetURL("a.com", "/actor/simple_iframe.html"),
       embedded_https_test_server().GetURL("b.com", "/actor/script_tool.html"),
-      /*allow=*/"tools");
+      /*allow=*/"tool-composition");
   ASSERT_TRUE(subframe.IsCrossProcessSubframe());
 
   const std::string input_arguments =
@@ -925,7 +925,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, CrossOriginSubframeNavigates) {
       embedded_https_test_server().GetURL("a.com", "/actor/simple_iframe.html"),
       embedded_https_test_server().GetURL(
           "b.com", "/actor/script_tool_self_navigate.html"),
-      /*allow=*/"tools");
+      /*allow=*/"tool-composition");
   ASSERT_TRUE(subframe.IsCrossProcessSubframe());
 
   RunNavigatingScriptTool(subframe, "navigate",
@@ -939,7 +939,9 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,
                            "example.com", "/actor/simple_iframe.html"),
                        embedded_https_test_server().GetURL(
                            "example.com", "/actor/script_tool.html"),
-                       /*allow=*/"tools",
+                       // The sandboxed frame's opaque origin doesn't match the
+                       // `src` default allowlist.
+                       /*allow=*/"tool-composition *",
                        /*sandbox=*/"allow-scripts");
   EXPECT_TRUE(subframe.GetLastCommittedOrigin().opaque());
 
@@ -1061,9 +1063,10 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolSkipVoting, SkipVoting) {
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, PermissionsPolicyDisabled) {
-  // Embed a cross-origin iframe without `allow="tools"`. Since the default
-  // allowlist for `Permissions-Policy: tools` is `EnableForSelf`, the
-  // cross-origin iframe has `PermissionsPolicyFeature::kTools` disabled.
+  // Embed a cross-origin iframe without `allow="tool-composition"`. Since the
+  // default allowlist for `Permissions-Policy: tool-composition` is
+  // `EnableForSelf`, the cross-origin iframe doesn't expose its tools to
+  // browser-hosted agents.
   content::RenderFrameHost& subframe =
       NavigateSubframe(embedded_https_test_server().GetURL(
                            "example.com", "/actor/simple_iframe.html"),
@@ -1073,39 +1076,12 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, PermissionsPolicyDisabled) {
 
   auto action =
       MakeScriptToolRequest(subframe, "echo", R"JSON({"text": "test"})JSON");
-  RunScriptToolExpectingError(
-      std::move(action), mojom::ActionResultCode::kScriptToolInvocationFailed);
+  RunScriptToolExpectingError(std::move(action),
+                              mojom::ActionResultCode::kScriptToolInvalidName);
 
   // Ensure the browser process did not grant transient user activation to the
   // disallowed frame.
   EXPECT_FALSE(subframe.HasTransientUserActivation());
-}
-
-// A declarative tool whose result comes from a new, same-origin document must
-// fail if the new document has `PermissionsPolicyFeature::kTools` disabled.
-IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,
-                       PermissionsPolicyDisabledInCrossDocumentResult) {
-  // The same-origin iframe has `PermissionsPolicyFeature::kTools` enabled by
-  // default.
-  content::RenderFrameHost& subframe = NavigateSubframe(
-      embedded_https_test_server().GetURL("example.com",
-                                          "/actor/simple_iframe.html"),
-      embedded_https_test_server().GetURL(
-          "example.com", "/actor/declarative_script_tool_cross_document.html"));
-  ASSERT_TRUE(subframe.IsFeatureEnabled(
-      network::mojom::PermissionsPolicyFeature::kTools));
-
-  // Revoke `tools` from the iframe. The updated container policy only applies
-  // to the document created by the tool's form submission.
-  ASSERT_TRUE(
-      content::ExecJs(web_contents(),
-                      "document.getElementById('iframe').setAttribute('allow', "
-                      "\"tools 'none'\");"));
-
-  auto action = MakeScriptToolRequest(subframe, "declarative_tool",
-                                      R"JSON({"echo": "hello world"})JSON");
-  RunScriptToolExpectingError(
-      std::move(action), mojom::ActionResultCode::kScriptToolInvocationFailed);
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,

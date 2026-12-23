@@ -18,7 +18,6 @@ const hostInfo = get_host_info();
 async function registerCrossOriginRejectingTool(t, name, rejectsWith) {
   const iframe = document.createElement('iframe');
   iframe.src = `${hostInfo.HTTPS_REMOTE_ORIGIN}/webmcp/imperative/resources/iframe-register-tool.html`;
-  iframe.allow = 'tools *';
   const {promise: loaded, resolve: resolveLoaded} = Promise.withResolvers();
   iframe.onload = resolveLoaded;
   document.body.appendChild(iframe);

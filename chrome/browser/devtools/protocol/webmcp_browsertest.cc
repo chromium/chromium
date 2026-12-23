@@ -14,6 +14,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 
@@ -90,6 +91,42 @@ class TestDevToolsClient : public ::content::DevToolsAgentHostClient {
   std::vector<base::Value> responded_events_;
 };
 
+// Checks that `invoked_event` is a `toolInvoked` event for the registered tool
+// named `tool_name`, with `input`. Returns the event's invocation ID, or an
+// empty string if it has none.
+std::string CheckToolInvokedEvent(const base::Value& invoked_event,
+                                  std::string_view tool_name,
+                                  std::string_view input) {
+  const base::DictValue* params = invoked_event.GetDict().FindDict("params");
+  if (!params) {
+    ADD_FAILURE() << "toolInvoked has no params";
+    return std::string();
+  }
+  EXPECT_THAT(params->FindStr("toolName"), testing::Optional(tool_name));
+  std::optional<std::string_view> tool_id = params->FindStr("toolId");
+  EXPECT_TRUE(tool_id && !tool_id->empty());
+  EXPECT_THAT(params->FindStr("input"), testing::Optional(input));
+  return std::string(params->FindStr("invocationId").value_or(""));
+}
+
+// Checks that `responded_event` is a `toolResponded` event for
+// `invocation_id`, with `status`. Returns the event's params, or null if it has
+// none.
+const base::DictValue* CheckToolRespondedEvent(
+    const base::Value& responded_event,
+    std::string_view invocation_id,
+    std::string_view status) {
+  const base::DictValue* params = responded_event.GetDict().FindDict("params");
+  if (!params) {
+    ADD_FAILURE() << "toolResponded has no params";
+    return nullptr;
+  }
+  EXPECT_THAT(params->FindStr("invocationId"),
+              testing::Optional(invocation_id));
+  EXPECT_THAT(params->FindStr("status"), testing::Optional(status));
+  return params;
+}
+
 class DevToolsScriptToolTest : public actor::ActorToolsTest,
                                public testing::WithParamInterface<bool> {
  public:
@@ -160,39 +197,22 @@ IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest, EmitsCdpEvents) {
 
   client.WaitForInvokedEvent();
   ASSERT_EQ(client.invoked_events().size(), 1u);
-  const base::DictValue& invoked_event = client.invoked_events()[0].GetDict();
-  const base::DictValue* invoked_params = invoked_event.FindDict("params");
-  ASSERT_TRUE(invoked_params);
-  const std::string* tool_name = invoked_params->FindString("toolName");
-  ASSERT_TRUE(tool_name);
-  EXPECT_EQ(*tool_name, "echo");
-  const std::string* tool_id = invoked_params->FindString("toolId");
-  ASSERT_TRUE(tool_id);
-  EXPECT_FALSE(tool_id->empty());
-  const std::string* input = invoked_params->FindString("input");
-  ASSERT_TRUE(input);
-  EXPECT_EQ(*input, input_arguments);
-  const std::string* invocation_id = invoked_params->FindString("invocationId");
-  ASSERT_TRUE(invocation_id);
+  const std::string invocation_id = CheckToolInvokedEvent(
+      client.invoked_events()[0], "echo", input_arguments);
+  ASSERT_FALSE(invocation_id.empty());
 
   client.WaitForRespondedEvent();
   ASSERT_EQ(client.responded_events().size(), 1u);
-  const base::DictValue& responded_event =
-      client.responded_events()[0].GetDict();
-  const base::DictValue* responded_params = responded_event.FindDict("params");
-  ASSERT_TRUE(responded_params);
-  const std::string* responded_invocation_id =
-      responded_params->FindString("invocationId");
-  ASSERT_TRUE(responded_invocation_id);
-  EXPECT_EQ(*responded_invocation_id, *invocation_id);
-  const std::string* status = responded_params->FindString("status");
-  ASSERT_TRUE(status);
-  EXPECT_EQ(*status, "Completed");
+  CheckToolRespondedEvent(client.responded_events()[0], invocation_id,
+                          "Completed");
 
   client.Detach();
 }
 
-IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest, EmitsCdpEventsOnFailure) {
+// A tool invocation that fails in the renderer emits `toolInvoked`, then
+// `toolResponded` with the error.
+IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest,
+                       EmitsCdpEventsOnRendererFailure) {
   const GURL url = embedded_https_test_server().GetURL(
       "example.com", "/actor/script_tool.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
@@ -201,56 +221,66 @@ IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest, EmitsCdpEventsOnFailure) {
   client.AttachToAndEnableWebMCP(
       content::DevToolsAgentHost::GetOrCreateFor(web_contents()));
 
-  const std::string input_arguments = R"JSON({"text": "test_input"})JSON";
+  // Input that isn't a JSON object fails in the renderer.
+  const std::string input_arguments = "5";
   auto action =
-      actor::MakeScriptToolRequest(*main_frame(), "invalid", input_arguments);
+      actor::MakeScriptToolRequest(*main_frame(), "echo", input_arguments);
+  actor::ActResultFuture result;
+  actor_task().Act(actor::ToRequestList(std::move(action)),
+                   result.GetCallback());
+  ExpectErrorResult(
+      result, actor::mojom::ActionResultCode::kScriptToolInvalidInputArguments);
+
+  client.WaitForInvokedEvent();
+  ASSERT_EQ(client.invoked_events().size(), 1u);
+  const std::string invocation_id = CheckToolInvokedEvent(
+      client.invoked_events()[0], "echo", input_arguments);
+  ASSERT_FALSE(invocation_id.empty());
+
+  client.WaitForRespondedEvent();
+  ASSERT_EQ(client.responded_events().size(), 1u);
+  const base::DictValue* responded_params = CheckToolRespondedEvent(
+      client.responded_events()[0], invocation_id, "Error");
+  ASSERT_TRUE(responded_params);
+  EXPECT_THAT(
+      responded_params->FindStr("errorText"),
+      testing::Optional(std::string_view("Failed to parse input arguments")));
+
+  client.Detach();
+}
+
+// The browser rejects an actor request for a tool name that the document
+// doesn't expose to browser-hosted agents before it reaches the renderer, so it
+// doesn't emit CDP events.
+// TODO(crbug.com/600127153): Send the events from the browser.
+IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest, NoCdpEventsForUnknownToolName) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/script_tool.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  TestDevToolsClient client;
+  client.AttachToAndEnableWebMCP(
+      content::DevToolsAgentHost::GetOrCreateFor(web_contents()));
+
+  auto action = actor::MakeScriptToolRequest(
+      *main_frame(), "invalid", R"JSON({"text": "test_input"})JSON");
   actor::ActResultFuture result;
   actor_task().Act(actor::ToRequestList(std::move(action)),
                    result.GetCallback());
   ExpectErrorResult(result,
                     actor::mojom::ActionResultCode::kScriptToolInvalidName);
 
-  client.WaitForInvokedEvent();
-  ASSERT_EQ(client.invoked_events().size(), 1u);
-  const base::DictValue& invoked_event = client.invoked_events()[0].GetDict();
-  const base::DictValue* invoked_params = invoked_event.FindDict("params");
-  ASSERT_TRUE(invoked_params);
-  const std::string* tool_name = invoked_params->FindString("toolName");
-  ASSERT_TRUE(tool_name);
-  EXPECT_EQ(*tool_name, "invalid");
-  // No registered tool has this name, so there's no ID to report.
-  EXPECT_FALSE(invoked_params->Find("toolId"));
-  const std::string* input = invoked_params->FindString("input");
-  ASSERT_TRUE(input);
-  EXPECT_EQ(*input, input_arguments);
-  const std::string* invocation_id = invoked_params->FindString("invocationId");
-  ASSERT_TRUE(invocation_id);
-
-  client.WaitForRespondedEvent();
-  ASSERT_EQ(client.responded_events().size(), 1u);
-  const base::DictValue& responded_event =
-      client.responded_events()[0].GetDict();
-  const base::DictValue* responded_params = responded_event.FindDict("params");
-  ASSERT_TRUE(responded_params);
-  const std::string* responded_invocation_id =
-      responded_params->FindString("invocationId");
-  ASSERT_TRUE(responded_invocation_id);
-  EXPECT_EQ(*responded_invocation_id, *invocation_id);
-  const std::string* status = responded_params->FindString("status");
-  ASSERT_TRUE(status);
-  EXPECT_EQ(*status, "Error");
-  const std::string* error_text = responded_params->FindString("errorText");
-  ASSERT_TRUE(error_text);
-  EXPECT_EQ(*error_text, "Tool not found: invalid");
+  EXPECT_TRUE(client.invoked_events().empty());
+  EXPECT_TRUE(client.responded_events().empty());
 
   client.Detach();
 }
 
-// When the actor executes a tool by an ID that is no longer registered, there's
-// no name to report, so `toolInvoked` reports only the tool's ID, and omits
-// `toolName`.
+// Like `NoCdpEventsForUnknownToolName`, for an actor request pinned to the ID
+// of a tool that is no longer registered.
+// TODO(crbug.com/600127153): Send the events from the browser.
 IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest,
-                       EmitsCdpEventsForUnregisteredObservedTool) {
+                       NoCdpEventsForUnregisteredToolId) {
   const GURL url = embedded_https_test_server().GetURL(
       "example.com", "/actor/script_tool.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
@@ -287,24 +317,10 @@ IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest,
   ExpectErrorResult(result,
                     actor::mojom::ActionResultCode::kScriptToolInvalidName);
 
-  client.WaitForInvokedEvent();
-  ASSERT_EQ(client.invoked_events().size(), 1u);
-  const base::DictValue* invoked_params =
-      client.invoked_events()[0].GetDict().FindDict("params");
-  ASSERT_TRUE(invoked_params);
-  EXPECT_FALSE(invoked_params->Find("toolName"));
-  const std::string* tool_id = invoked_params->FindString("toolId");
-  ASSERT_TRUE(tool_id);
-  EXPECT_FALSE(tool_id->empty());
-
-  client.WaitForRespondedEvent();
-  ASSERT_EQ(client.responded_events().size(), 1u);
-  const base::DictValue* responded_params =
-      client.responded_events()[0].GetDict().FindDict("params");
-  ASSERT_TRUE(responded_params);
-  const std::string* error_text = responded_params->FindString("errorText");
-  ASSERT_TRUE(error_text);
-  EXPECT_EQ(*error_text, "The tool is no longer registered.");
+  EXPECT_EQ(result.Get()[0].tool_result.deprecated_action_result()->message,
+            "The tool is no longer registered.");
+  EXPECT_TRUE(client.invoked_events().empty());
+  EXPECT_TRUE(client.responded_events().empty());
 
   client.Detach();
 }

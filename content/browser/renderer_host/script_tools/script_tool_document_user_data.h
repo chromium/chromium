@@ -36,8 +36,6 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
     : public blink::mojom::ModelContextHost,
       public DocumentUserData<ScriptToolDocumentUserData> {
  public:
-  static bool IsWebMCPEnabled(RenderFrameHost& rfh);
-
   explicit ScriptToolDocumentUserData(RenderFrameHost* rfh);
   ~ScriptToolDocumentUserData() override;
 

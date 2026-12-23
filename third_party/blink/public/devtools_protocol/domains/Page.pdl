@@ -164,7 +164,6 @@ domain Page
       summarizer
       sync-xhr
       tool-composition
-      tools
       translator
       unbounded-element
       unload

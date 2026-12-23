@@ -330,9 +330,7 @@ enum PermissionsPolicyFeature {
   kLocalNetwork= 144,
   kLoopbackNetwork = 145,
 
-  // Controls whether WebMCP tools can be registered by the site, and exposed to
-  // the built-in agent and other origins.
-  kTools = 146,
+  // kTools = 146, Removed in M162.
 
   // Controls access to the Web Neural Network (WebNN) API.
   // See https://www.w3.org/TR/webnn/#permissions-policy-integration

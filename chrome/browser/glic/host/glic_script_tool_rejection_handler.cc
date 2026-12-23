@@ -24,7 +24,6 @@
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/script_tools/script_tool_utils.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
@@ -167,12 +166,10 @@ void ReportScriptToolRejections(
           optimization_guide::GetRenderFrameForDocumentIdentifier(
               *contents, doc->document_id.ToString());
       // Restrict to live frames in `contents`'s primary page (excluding fenced
-      // frames and inner WebContents) with `Permissions-Policy: tools` enabled.
+      // frames and inner WebContents).
       if (!target_rfh ||
           target_rfh->GetMainFrame() != contents->GetPrimaryMainFrame() ||
-          !target_rfh->IsRenderFrameLive() ||
-          !target_rfh->IsFeatureEnabled(
-              network::mojom::PermissionsPolicyFeature::kTools)) {
+          !target_rfh->IsRenderFrameLive()) {
         continue;
       }
       std::vector<std::string> tool_names =
