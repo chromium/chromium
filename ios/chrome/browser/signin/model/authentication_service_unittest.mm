@@ -429,6 +429,9 @@ TEST_F(AuthenticationServiceTest, HasPrimaryIdentityBackground) {
 // Tests that MDM errors are correctly cleared on foregrounding, sending
 // notifications that the state of error has changed.
 TEST_F(AuthenticationServiceTest, MDMErrorsClearedOnForeground) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   authentication_service()->SignIn(identity(0),
                                    signin_metrics::AccessPoint::kStartPage);
   EXPECT_EQ(identity_manager()->GetAccountsWithRefreshTokens().size(), 2UL);
@@ -486,6 +489,9 @@ TEST_F(AuthenticationServiceTest, MDMErrorsClearedOnSignout) {
 // Tests that MDM errors do not lead to seeding empty account ids.
 // Regression test for root cause of crbug.com/1482236
 TEST_F(AuthenticationServiceTest, MDMErrorsDontSeedEmptyAccountIds) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
   authentication_service()->SignIn(identity(0),
                                    signin_metrics::AccessPoint::kStartPage);
   ASSERT_EQ(identity_manager()->GetAccountsWithRefreshTokens().size(), 2UL);
@@ -518,6 +524,40 @@ TEST_F(AuthenticationServiceTest, MDMErrorsDontSeedEmptyAccountIds) {
   EXPECT_FALSE(
       identity_manager()->GetAccountsWithRefreshTokens()[1].account_id.empty());
   EXPECT_OCMOCK_VERIFY((id)mdm_error_mock);
+}
+
+// Tests that MDM errors are correctly cleared on foregrounding when
+// `kHandleMdmErrorsForDasherAccounts` is enabled, sending a notification that
+// the state of error has changed.
+TEST_F(
+    AuthenticationServiceTest,
+    MDMErrorsClearedOnForegroundWithHandleMdmErrorsForDasherAccountsEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      switches::kHandleMdmErrorsForDasherAccounts);
+
+  authentication_service()->SignIn(identity(0),
+                                   signin_metrics::AccessPoint::kStartPage);
+
+  auto details = std::make_unique<gaia::IOSDeviceManagementErrorDetails>(
+      @{@"info" : @"test"}, /*is_user_actionable=*/true);
+  GoogleServiceAuthError error =
+      GoogleServiceAuthError::FromDeviceManagementError(std::move(details));
+  signin::UpdatePersistentErrorOfRefreshTokenForAccount(
+      identity_manager(), GetAccountId(identity(0)), error);
+
+  bool notification_received = false;
+  signin::TestIdentityManagerObserver observer(identity_manager());
+  observer.SetOnErrorStateOfRefreshTokenUpdatedCallback(
+      base::BindLambdaForTesting([&]() { notification_received = true; }));
+
+  FireApplicationWillEnterForeground();
+  EXPECT_TRUE(notification_received);
+  EXPECT_EQ(identity(0).gaiaId,
+            observer.AccountFromErrorStateOfRefreshTokenUpdatedCallback().gaia);
+  EXPECT_EQ(GoogleServiceAuthError::AuthErrorNone(),
+            identity_manager()->GetErrorStateOfRefreshTokenForAccount(
+                GetAccountId(identity(0))));
 }
 
 // Tests that potential MDM notifications are correctly handled and dispatched

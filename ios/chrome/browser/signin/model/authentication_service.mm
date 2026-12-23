@@ -269,6 +269,23 @@ void AuthenticationService::OnApplicationWillEnterForeground() {
         [account_manager_service_->GetAllIdentities() count]);
   }
 
+  if (base::FeatureList::IsEnabled(
+          switches::kHandleMdmErrorsForDasherAccounts)) {
+    // The user may have fixed the MDM error outside of Chrome.
+    signin::DeviceAccountsSynchronizer* device_accounts_synchronizer =
+        identity_manager_->GetDeviceAccountsSynchronizer();
+    for (const CoreAccountInfo& account_info :
+         identity_manager_->GetAccountsWithRefreshTokens()) {
+      const CoreAccountId& account_id = account_info.account_id;
+      if (identity_manager_->GetErrorStateOfRefreshTokenForAccount(account_id)
+              .state() ==
+          GoogleServiceAuthError::State::DEVICE_MANAGEMENT_ERROR) {
+        device_accounts_synchronizer->ReloadAccountFromSystem(account_id);
+      }
+    }
+    return;
+  }
+
   // Clear signin errors on the accounts that had a specific MDM device status.
   // This will trigger services to fetch data for these accounts again.
   using std::swap;
