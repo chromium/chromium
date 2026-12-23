@@ -31,9 +31,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {BrowserProxyImpl} from './browser_proxy.js';
 import {getCss} from './history_item.css.js';
 import {getHtml} from './history_item.html.js';
-// <if expr="not is_android">
 import {eventToClickModifiers} from './mouse_event_util.js';
-// </if>
 
 // TODO(crbug.com/595528329): Remove the visit groups (this interface,
 // getCriticalActionGroups_() and their template and styles) once separate
@@ -415,7 +413,9 @@ export class HistoryItemElement extends HistoryItemElementBase {
             'HistoryPage.CriticalAction.Click', action.actionType,
             CriticalActionType.MAX_VALUE + 1);
       }
-      window.open(action.linkoutUrl, '_blank', 'noopener,noreferrer');
+      BrowserProxyImpl.getInstance().handler.navigateToUrl(
+          action.linkoutUrl, /*openInNewTab=*/ true,
+          eventToClickModifiers(e as MouseEvent));
     }
   }
 

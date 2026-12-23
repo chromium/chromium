@@ -236,9 +236,13 @@ suite('<history-item> android test', function() {
     document.body.appendChild(item);
     await microtasksFinished();
     const titleRect = rectOf(item, '.website-title');
+    const iconRect = rectOf(item, '.website-icon');
+    const actorIconRect = rectOf(item, '#title-and-domain #actor-icon');
     assertPx(titleRect.left, rectOf(item, '#domain').left);
-    assertTrue(
-        rectOf(item, '#title-and-domain #actor-icon').right <= titleRect.left);
+    assertTrue(actorIconRect.right <= titleRect.left);
+    assertPx(
+        (iconRect.top + iconRect.bottom) / 2,
+        (actorIconRect.top + actorIconRect.bottom) / 2);
   });
 
   function corners(item: HistoryItemElement, selector: string): string {
@@ -778,22 +782,41 @@ suite('<history-item> integration test', function() {
           icon.getAttribute('aria-label'));
     });
 
-    let openedUrl = '';
-    const originalOpen = window.open;
-    try {
-      window.open = (url) => {
-        openedUrl = url as string;
-        return null;
-      };
-      actionRows[0]!.click();
-      assertEquals(expectedCriticalActions[0]!.linkoutUrl, openedUrl);
-      assertEquals(
-          1,
-          testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
-              [CriticalActionType.kFormFill]);
-    } finally {
-      window.open = originalOpen;
-    }
+    actionRows[0]!.click();
+    const [url, openInNewTab, modifiers] =
+        await testProxy.handler.whenCalled('navigateToUrl');
+    assertEquals(expectedCriticalActions[0]!.linkoutUrl, url);
+    assertTrue(openInNewTab);
+    assertDeepEquals(
+        {
+          middleButton: false,
+          altKey: false,
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+        },
+        modifiers);
+    assertEquals(
+        1,
+        testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
+            [CriticalActionType.kFormFill]);
+
+    testProxy.handler.resetResolver('navigateToUrl');
+    actionRows[2]!.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    const [keyboardUrl, keyboardOpenInNewTab, keyboardModifiers] =
+        await testProxy.handler.whenCalled('navigateToUrl');
+    assertEquals(expectedCriticalActions[2]!.linkoutUrl, keyboardUrl);
+    assertTrue(keyboardOpenInNewTab);
+    assertDeepEquals(
+        {
+          middleButton: false,
+          altKey: false,
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+        },
+        keyboardModifiers);
 
     // Collapsing the item should restore the time gap separator.
     actorExpandBtn!.click();
@@ -1090,22 +1113,15 @@ suite('<history-item> integration test', function() {
           }
 
           // Clicking an action in a later visit uses its flat index.
-          let openedUrl = '';
-          const originalOpen = window.open;
-          try {
-            window.open = (url) => {
-              openedUrl = url as string;
-              return null;
-            };
-            rows[2]!.click();
-            assertEquals('chrome://downloads', openedUrl);
-            assertEquals(
-                1,
-                testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
-                    [CriticalActionType.kDownload]);
-          } finally {
-            window.open = originalOpen;
-          }
+          rows[2]!.click();
+          const [url, openInNewTab] =
+              await testProxy.handler.whenCalled('navigateToUrl');
+          assertEquals('chrome://downloads', url);
+          assertTrue(openInNewTab);
+          assertEquals(
+              1,
+              testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
+                  [CriticalActionType.kDownload]);
 
           // Collapsing shows the row's time again.
           await clickExpandButton(item);

@@ -23,6 +23,7 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/history/profile_based_browsing_history_driver.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -151,6 +152,11 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
                                 bool include_actor_visits,
                                 const std::vector<std::string>& client_ids,
                                 const std::string& domain);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Opens the native Android Password Manager UI. Virtual for testing.
+  virtual void ShowPasswordSettings();
+#endif
 
  private:
   FRIEND_TEST_ALL_PREFIXES(BrowsingHistoryHandlerTest,
