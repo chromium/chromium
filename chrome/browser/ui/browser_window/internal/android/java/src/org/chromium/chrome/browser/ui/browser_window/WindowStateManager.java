@@ -252,15 +252,17 @@ final class WindowStateManager {
     @RequiresApi(api = VERSION_CODES.R)
     private static @WindowState int getWindowStateInternal(
             Activity activity, Rect currentBoundsInPx, boolean isForInit) {
-        // As of Aug 24, 2026, Android does not create new windows in "minimized" or
-        // "fullscreen" states. The logic here relies on this assumption and uses "isForInit" to
-        // avoid IPC-induced ANRs during ChromeActivity startup.
-        // See https://crbug.com/525334878 for the IPCs involved.
-
-        if (!isForInit && isMinimized(activity)) {
+        // Always check isMinimized(), even during init: it reads cached ApplicationStatus state
+        // (zero Binder IPC), and the Activity can already be stopped before init runs (e.g.,
+        // launches while the screen is locked or slow cold starts backgrounded during library
+        // load).
+        if (isMinimized(activity)) {
             return WindowState.MINIMIZED;
         }
 
+        // As of Aug 24, 2026, Android does not create new windows in the "fullscreen" state. Skip
+        // isFullscreen() during init to avoid WindowMetrics#getWindowInsets() Binder IPC ANRs
+        // during ChromeActivity startup. See https://crbug.com/525334878.
         if (!isForInit && isFullscreen(activity)) {
             return WindowState.FULLSCREEN;
         }

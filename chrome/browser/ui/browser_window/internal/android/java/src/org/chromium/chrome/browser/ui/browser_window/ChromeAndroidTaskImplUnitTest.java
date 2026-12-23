@@ -65,6 +65,7 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.Promise;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -1132,6 +1133,51 @@ public class ChromeAndroidTaskImplUnitTest {
         assertTrue(initInfo.isVisible);
         assertEquals(DEFAULT_CURRENT_WINDOW_BOUNDS_IN_PX, initInfo.boundsInPx);
         assertEquals(displayId, initInfo.displayId);
+    }
+
+    @Test
+    public void addFeature_activityStoppedBeforeInit_reportsMinimizedAndNotVisible() {
+        // Arrange: Simulate an Activity stopped before ChromeAndroidTask initializes (e.g.,
+        // launched while keyguard is showing or backgrounded during slow library load).
+        int taskId = 1;
+        var activityWindowAndroidMocks =
+                ChromeAndroidTaskUnitTestSupport.createActivityWindowAndroidMocks(taskId);
+        ChromeAndroidTaskUnitTestSupport.mockDesktopWindowingMode(activityWindowAndroidMocks);
+        var activity = activityWindowAndroidMocks.mFakeActivity;
+        ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(activity, ActivityState.RESUMED);
+        ApplicationStatus.onStateChangeForTesting(activity, ActivityState.PAUSED);
+        ApplicationStatus.onStateChangeForTesting(activity, ActivityState.STOPPED);
+
+        var profile = mock(Profile.class);
+        var activityWindowAndroid = activityWindowAndroidMocks.mMockActivityWindowAndroid;
+        var activityScopedObjects =
+                ChromeAndroidTaskUnitTestSupport.createMockActivityScopedObjects(
+                        activityWindowAndroid, profile);
+        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
+
+        var chromeAndroidTaskTracker = ChromeAndroidTaskTrackerImpl.getInstance();
+        var chromeAndroidTask =
+                (ChromeAndroidTaskImpl)
+                        chromeAndroidTaskTracker.obtainTask(
+                                BrowserWindowType.NORMAL,
+                                activityScopedObjects,
+                                /* pendingId= */ null);
+        assertNonNull(chromeAndroidTask);
+        ResettersForTesting.register(chromeAndroidTaskTracker::removeAllForTesting);
+
+        // Act.
+        var testFeature = new TestChromeAndroidTaskFeature(chromeAndroidTask);
+        chromeAndroidTask.addFeature(
+                new ChromeAndroidTaskFeatureKey(
+                        TestChromeAndroidTaskFeature.class, profile, activityWindowAndroid),
+                () -> testFeature);
+
+        // Assert.
+        assertTrue(chromeAndroidTask.isMinimized());
+        assertFalse(chromeAndroidTask.isVisible());
+        assertEquals(1, testFeature.mInitInfoHistory.size());
+        assertFalse(testFeature.mInitInfoHistory.get(0).isVisible);
     }
 
     @Test

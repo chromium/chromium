@@ -802,6 +802,6 @@ public final class ChromeAndroidTaskUnitTestSupport {
                         .setVisible(WindowInsets.Type.statusBars(), true)
                         .build();
         var maxWindowMetrics = new WindowMetrics(fullScreenWindowBoundsInPx, maxWindowInsets);
-        when(mockWindowManager.getMaximumWindowMetrics()).thenReturn(maxWindowMetrics);
+        lenient().when(mockWindowManager.getMaximumWindowMetrics()).thenReturn(maxWindowMetrics);
     }
 }
