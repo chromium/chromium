@@ -44,7 +44,7 @@ SubKeyRequesterFactory::SubKeyRequesterFactory()
                         g_browser_process->GetFeatures()
                             ->application_locale_storage()
                             ->GetTag()
-                            .language_subtag()) {}
+                            .WithLanguageSubtagOnly()) {}
 
 SubKeyRequesterFactory::~SubKeyRequesterFactory() = default;
 

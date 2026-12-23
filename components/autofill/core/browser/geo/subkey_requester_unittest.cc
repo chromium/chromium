@@ -9,6 +9,7 @@
 #include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/task_environment.h"
@@ -30,7 +31,7 @@ using ::testing::IsEmpty;
 using ::testing::SizeIs;
 
 const char kLocale[] = "CA";
-const char kLanguage[] = "en";
+constexpr auto kLanguage = base::i18n::GetKnownLanguageTag("en");
 // For subkeys = "AB~BC~MB~NB~NL~NT~NS~NU~ON~PE~QC~SK~YT"
 const size_t kExpectedSubkeySize = 13;
 
@@ -63,7 +64,7 @@ class TestSubKeyRequester : public SubKeyRequester {
  public:
   TestSubKeyRequester(std::unique_ptr<::i18n::addressinput::Source> source,
                       std::unique_ptr<::i18n::addressinput::Storage> storage,
-                      const std::string& language)
+                      const base::i18n::LanguageTag& language)
       : SubKeyRequester(std::move(source), std::move(storage), language),
         should_load_rules_(true) {}
 

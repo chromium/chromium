@@ -7,10 +7,10 @@
 
 #include <memory>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "build/build_config.h"
 #include "third_party/libaddressinput/chromium/chrome_address_validator.h"
 
@@ -41,7 +41,7 @@ class SubKeyRequester : public LoadRulesListener {
 
   SubKeyRequester(std::unique_ptr<::i18n::addressinput::Source> source,
                   std::unique_ptr<::i18n::addressinput::Storage> storage,
-                  std::string_view language);
+                  const base::i18n::LanguageTag& language);
 
   SubKeyRequester(const SubKeyRequester&) = delete;
   SubKeyRequester& operator=(const SubKeyRequester&) = delete;
@@ -99,7 +99,7 @@ class SubKeyRequester : public LoadRulesListener {
   // The address validator used to load subkeys.
   AddressValidator address_validator_;
 
-  const std::string language_;
+  const base::i18n::LanguageTag language_;
 
 #if BUILDFLAG(IS_ANDROID)
   // Java-side version of the SubKeyRequester.

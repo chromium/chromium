@@ -6,13 +6,13 @@
 
 #include <memory>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/cancelable_callback.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -42,7 +42,7 @@ class SubKeyRequest : public SubKeyRequester::Request {
  public:
   // The |delegate| and |address_validator| need to outlive this Request.
   SubKeyRequest(const std::string& region_code,
-                const std::string& language,
+                const base::i18n::LanguageTag& language,
                 int timeout_seconds,
                 AddressValidator* address_validator,
                 SubKeyReceiverCallback on_subkeys_received)
@@ -68,8 +68,8 @@ class SubKeyRequest : public SubKeyRequester::Request {
       return;
     has_responded_ = true;
 
-    auto subkeys =
-        address_validator_->GetRegionSubKeys(region_code_, language_);
+    auto subkeys = address_validator_->GetRegionSubKeys(
+        region_code_, std::string(language_.tag_string()));
     std::vector<std::string> subkeys_codes;
     std::vector<std::string> subkeys_names;
     for (const auto& [code, name] : subkeys) {
@@ -81,7 +81,7 @@ class SubKeyRequest : public SubKeyRequester::Request {
 
  private:
   std::string region_code_;
-  std::string language_;
+  base::i18n::LanguageTag language_;
   // Not owned. Never null. Outlive this object.
   raw_ptr<AddressValidator> address_validator_;
 
@@ -106,9 +106,9 @@ void OnSubKeysReceived(
 
 SubKeyRequester::SubKeyRequester(std::unique_ptr<Source> source,
                                  std::unique_ptr<Storage> storage,
-                                 std::string_view language)
+                                 const base::i18n::LanguageTag& language)
     : address_validator_(std::move(source), std::move(storage), this),
-      language_(std::string(language)) {}
+      language_(language) {}
 
 SubKeyRequester::~SubKeyRequester() = default;
 
