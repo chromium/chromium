@@ -1288,6 +1288,8 @@ source_set("unit_tests") {
     "backup/dict_pref_backup_serializer_unittest.cc",
     "compositor/compositor_view_unittest.cc",
     "compositor/decoration_tab_title_unittest.cc",
+    "compositor/fake_resource_manager.cc",
+    "compositor/fake_resource_manager.h",
     "compositor/layer/content_layer_unittest.cc",
     "compositor/layer/tab_handle_layer_unittest.cc",
     "compositor/retry_strategy_unittest.cc",

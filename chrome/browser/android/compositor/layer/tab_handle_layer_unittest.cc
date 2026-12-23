@@ -7,14 +7,11 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
-#include "cc/resources/scoped_ui_resource.h"
-#include "cc/resources/ui_resource_bitmap.h"
-#include "cc/resources/ui_resource_manager.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/nine_patch_layer.h"
 #include "cc/slim/solid_color_layer.h"
 #include "cc/slim/ui_resource_layer.h"
+#include "chrome/browser/android/compositor/fake_resource_manager.h"
 #include "chrome/browser/android/compositor/layer_title_cache.h"
 #include "chrome/browser/tab/split_view_position.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -22,7 +19,6 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/nine_patch_resource.h"
 #include "ui/android/resources/resource.h"
-#include "ui/android/resources/resource_manager.h"
 #include "ui/base/l10n/l10n_util_android.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
@@ -59,44 +55,6 @@ constexpr int kEffectiveCloseWidth = kIconSize -
                                      static_cast<int>(kCloseButtonExtraOffset);
 constexpr float kDesktopMinTabWidth = 68.f;
 
-class StubResourceManager : public ui::ResourceManager {
- public:
-  explicit StubResourceManager(ui::Resource* resource) : resource_(resource) {}
-  ~StubResourceManager() override = default;
-
-  jni_zero::ScopedJavaLocalRef<JResourceManager> GetJavaObject() override {
-    return nullptr;
-  }
-  ui::Resource* GetResource(ui::AndroidResourceType res_type,
-                            int res_id) override {
-    return resource_;
-  }
-  ui::Resource* GetStaticResourceWithTint(int res_id,
-                                          SkColor tint_color) override {
-    return nullptr;
-  }
-  ui::Resource* GetStaticResourceWithTint(int res_id,
-                                          SkColor tint_color,
-                                          bool preserve_color_alpha) override {
-    return nullptr;
-  }
-  ui::Resource* GetAndRetainStaticResourceWithTint(
-      int res_id,
-      SkColor tint_color) override {
-    return nullptr;
-  }
-  void ReleaseStaticResource(int res_id) override {}
-  void PreloadResource(ui::AndroidResourceType res_type, int res_id) override {}
-  void OnFrameUpdatesFinished() override {}
-  base::WeakPtr<ui::ResourceManager> GetWeakPtr() override {
-    return weak_factory_.GetWeakPtr();
-  }
-
- private:
-  raw_ptr<ui::Resource> resource_;
-  base::WeakPtrFactory<StubResourceManager> weak_factory_{this};
-};
-
 }  // namespace
 
 class TabHandleLayerTest : public testing::Test {
@@ -123,18 +81,11 @@ class TabHandleLayerTest : public testing::Test {
                                  /*tab_underline_bottom_margin=*/4.f,
                                  kSplitSeamWidth);
 
-    constexpr gfx::Size kBitmapSize(kIconSize, kIconSize);
-    bitmap_res_.SetUIResource(
-        cc::ScopedUIResource::Create(
-            &ui_resource_manager_,
-            cc::UIResourceBitmap(kBitmapSize, /*is_opaque=*/false)),
-        kBitmapSize);
-    constexpr gfx::Size kNinePatchSize(kNinePatchWidth, 28);
-    tab_handle_res_.SetUIResource(
-        cc::ScopedUIResource::Create(
-            &ui_resource_manager_,
-            cc::UIResourceBitmap(kNinePatchSize, /*is_opaque=*/false)),
-        kNinePatchSize);
+    bitmap_res_ =
+        resource_manager_.SetDefaultResource(gfx::Size(kIconSize, kIconSize));
+    tab_handle_res_ = resource_manager_.CreateNinePatchResource(
+        gfx::Size(kNinePatchWidth, 28), gfx::Rect(26, 0, 7, 27),
+        gfx::Rect(kNinePatchSideMargin, 14, 1, 1));
 
     title_cache_ = std::make_unique<LayerTitleCache>(
         jni_zero::AttachCurrentThread(), jni_zero::JavaRef<jobject>(),
@@ -156,11 +107,11 @@ class TabHandleLayerTest : public testing::Test {
 
   void CallSetProperties(const Properties& props) {
     layer_->SetProperties(
-        props.id, &bitmap_res_, /*close_button_background_resource=*/nullptr,
+        props.id, bitmap_res_, /*close_button_background_resource=*/nullptr,
         /*is_close_keyboard_focused=*/false,
-        /*close_button_keyboard_focus_ring_resource=*/nullptr, &bitmap_res_,
-        &tab_handle_res_, &tab_handle_res_, /*foreground=*/true,
-        props.is_pinned, props.should_show_outline, /*close_pressed=*/false,
+        /*close_button_keyboard_focus_ring_resource=*/nullptr, bitmap_res_,
+        tab_handle_res_, tab_handle_res_, /*foreground=*/true, props.is_pinned,
+        props.should_show_outline, /*close_pressed=*/false,
         props.should_hide_favicon, /*should_show_alert_indicator=*/false,
         /*alert_indicator_resource=*/nullptr, /*alert_indicator_width=*/0.f,
         /*alert_indicator_spacing=*/0.f,
@@ -235,12 +186,10 @@ class TabHandleLayerTest : public testing::Test {
   }
   cc::slim::Layer* title_layer() { return layer_->title_layer_.get(); }
 
-  // Declared before resources so it outlives their cc::ScopedUIResource.
-  cc::UIResourceManager ui_resource_manager_;
-  ui::Resource bitmap_res_;
-  ui::NinePatchResource tab_handle_res_{
-      gfx::Rect(26, 0, 7, 27), gfx::Rect(kNinePatchSideMargin, 14, 1, 1)};
-  StubResourceManager resource_manager_{&bitmap_res_};
+  // Declared before raw_ptr members pointing to its owned resources.
+  FakeResourceManager resource_manager_;
+  raw_ptr<ui::Resource> bitmap_res_ = nullptr;
+  raw_ptr<ui::NinePatchResource> tab_handle_res_ = nullptr;
   std::unique_ptr<LayerTitleCache> title_cache_;
   scoped_refptr<TabHandleLayer> layer_;
 };

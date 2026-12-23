@@ -6,14 +6,10 @@
 
 #include <memory>
 
-#include "base/containers/flat_set.h"
-#include "base/memory/weak_ptr.h"
-#include "cc/resources/scoped_ui_resource.h"
-#include "cc/resources/ui_resource_bitmap.h"
-#include "cc/resources/ui_resource_manager.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/nine_patch_layer.h"
 #include "cc/slim/ui_resource_layer.h"
+#include "chrome/browser/android/compositor/fake_resource_manager.h"
 #include "chrome/browser/android/compositor/layer/group_indicator_layer.h"
 #include "chrome/browser/android/compositor/layer/tab_handle_layer.h"
 #include "chrome/browser/android/compositor/layer_title_cache.h"
@@ -22,9 +18,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
-#include "ui/android/resources/nine_patch_resource.h"
-#include "ui/android/resources/resource.h"
-#include "ui/android/resources/resource_manager.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -43,101 +36,17 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaSceneLayer(JNIEnv* env) {
       env, env->AllocObject(clazz.obj()));
 }
 
-class FakeResourceManager : public ui::ResourceManager {
- public:
-  FakeResourceManager()
-      : nine_patch_resource_(gfx::Rect(4, 4, 32, 32),
-                             gfx::Rect(10, 10, 20, 20)) {
-    constexpr gfx::Size kSize(40, 40);
-    cc::UIResourceBitmap bitmap(kSize, /*is_opaque=*/false);
-    bitmap_resource_.SetUIResource(
-        cc::ScopedUIResource::Create(&ui_resource_manager_, bitmap), kSize);
-    nine_patch_resource_.SetUIResource(
-        cc::ScopedUIResource::Create(&ui_resource_manager_, bitmap), kSize);
-  }
-
-  FakeResourceManager(const FakeResourceManager&) = delete;
-  FakeResourceManager& operator=(const FakeResourceManager&) = delete;
-  ~FakeResourceManager() override = default;
-
-  jni_zero::ScopedJavaLocalRef<JResourceManager> GetJavaObject() override {
-    return nullptr;
-  }
-
-  ui::Resource* GetResource(ui::AndroidResourceType res_type,
-                            int res_id) override {
-    RecordLookup(res_id);
-    return &LookupResource(res_id);
-  }
-
-  ui::Resource* GetStaticResourceWithTint(int res_id,
-                                          SkColor tint_color) override {
-    return GetStaticResourceWithTint(res_id, tint_color,
-                                     /*preserve_color_alpha=*/false);
-  }
-
-  ui::Resource* GetStaticResourceWithTint(int res_id,
-                                          SkColor tint_color,
-                                          bool preserve_color_alpha) override {
-    RecordLookup(res_id);
-    return &LookupResource(res_id);
-  }
-
-  ui::Resource* GetAndRetainStaticResourceWithTint(
-      int res_id,
-      SkColor tint_color) override {
-    return GetStaticResourceWithTint(res_id, tint_color);
-  }
-
-  void ReleaseStaticResource(int res_id) override {}
-  void PreloadResource(ui::AndroidResourceType res_type, int res_id) override {}
-  void OnFrameUpdatesFinished() override {}
-
-  base::WeakPtr<ui::ResourceManager> GetWeakPtr() override {
-    return weak_factory_.GetWeakPtr();
-  }
-
-  void ResetTracking() {
-    call_count_ = 0;
-    requested_res_ids_.clear();
-  }
-
-  int call_count() const { return call_count_; }
-  const base::flat_set<int>& requested_res_ids() const {
-    return requested_res_ids_;
-  }
-  bool WasRequested(int res_id) const {
-    return requested_res_ids_.contains(res_id);
-  }
-
- private:
-  void RecordLookup(int res_id) {
-    ++call_count_;
-    requested_res_ids_.insert(res_id);
-  }
-
-  ui::Resource& LookupResource(int res_id) {
-    if (res_id == kTabHandleResId || res_id == kTabOutlineResId ||
-        res_id == kFocusRingResId) {
-      return nine_patch_resource_;
-    }
-    return bitmap_resource_;
-  }
-
-  // Declared before resources so it outlives their cc::ScopedUIResource.
-  cc::UIResourceManager ui_resource_manager_;
-  ui::Resource bitmap_resource_;
-  ui::NinePatchResource nine_patch_resource_;
-  int call_count_ = 0;
-  base::flat_set<int> requested_res_ids_;
-  base::WeakPtrFactory<FakeResourceManager> weak_factory_{this};
-};
-
 }  // namespace
 
 class TabStripSceneLayerTest : public testing::Test {
  protected:
   void SetUp() override {
+    fake_resource_manager_.SetDefaultResource(gfx::Size(40, 40));
+    for (int res_id : {kTabHandleResId, kTabOutlineResId, kFocusRingResId}) {
+      fake_resource_manager_.AddNinePatchResource(res_id, gfx::Size(40, 40),
+                                                  gfx::Rect(4, 4, 32, 32),
+                                                  gfx::Rect(10, 10, 20, 20));
+    }
     JNIEnv* env = jni_zero::AttachCurrentThread();
     java_scene_layer_.Reset(CreateJavaSceneLayer(env));
     scene_layer_ = std::make_unique<TabStripSceneLayer>(env, java_scene_layer_);

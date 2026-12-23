@@ -4,3 +4,4 @@ mdjones@chromium.org
 per-file *tab_content_manager*=ckitagawa@chromium.org
 per-file *decoration*=file://chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/OWNERS
 per-file *layer_title_cache*=file://chrome/android/java/src/org/chromium/chrome/browser/compositor/overlays/strip/OWNERS
+per-file fake_resource_manager*=nemco@google.com
