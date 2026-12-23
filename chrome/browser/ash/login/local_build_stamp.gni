@@ -1,0 +1,31 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+declare_args() {
+  # For developers who build Chrome locally and deploy it to a device. Adds a
+  # line to the system info shown with Alt+V on the OOBE, login and lock
+  # screens, for example:
+  #
+  #   Local build: 2026-12-02 10:41 UTC | my-host | 0123456789ab (my-branch)
+  #
+  # It tells a locally built Chrome apart from the one that came with the OS
+  # image, and one local build from another.
+  #
+  # - The time is when the running binary was linked. It is read at runtime
+  #   from the modification time of the binary, which `deploy_chrome` keeps,
+  #   with or without `--nostrip`.
+  # - The build machine, commit and branch are compiled in. They are updated
+  #   when the checked out commit changes, which relinks chrome. Changes that
+  #   are not committed do not show up here, only in the time.
+  #
+  # The commit and branch need a git checkout. Without one the line says
+  # "unknown commit". In a git worktree they are not updated when the checked
+  # out commit changes.
+  enable_local_build_stamp = false
+}
+
+assert(
+    !enable_local_build_stamp || !is_official_build,
+    "enable_local_build_stamp puts the build machine's name into the binary. " +
+        "Do not use it in official builds.")

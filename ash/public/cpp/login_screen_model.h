@@ -134,12 +134,15 @@ class ASH_PUBLIC_EXPORT LoginScreenModel {
   // |os_version_label_text|:   The OS version.
   // |enterprise_info_text|:    The enterprise info.
   // |bluetooth_name|:          The name of the bluetooth adapter.
+  // |local_build_stamp|:       Describes a local developer build. Empty unless
+  //                            the build sets `enable_local_build_stamp`.
   // |adb_sideloading_enabled|: The device status of adb sideoading.
   virtual void SetSystemInfo(bool show,
                              bool enforced,
                              const std::string& os_version_label_text,
                              const std::string& enterprise_info_text,
                              const std::string& bluetooth_name,
+                             const std::string& local_build_stamp,
                              bool adb_sideloading_enabled) = 0;
 
   // Set the public session display name for user with |account_id|.

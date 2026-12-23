@@ -183,6 +183,12 @@ void CoreOobe::OnDeviceInfoUpdated(const std::string& bluetooth_name) {
   }
 }
 
+void CoreOobe::OnLocalBuildStampUpdated(const std::string& local_build_stamp) {
+  if (view_) {
+    view_->SetLocalBuildStamp(local_build_stamp);
+  }
+}
+
 void CoreOobe::OnKeyboardVisibilityChanged(bool shown) {
   if (view_) {
     view_->SetVirtualKeyboardShown(shown);

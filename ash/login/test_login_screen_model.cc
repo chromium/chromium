@@ -59,6 +59,7 @@ void TestLoginScreenModel::SetSystemInfo(
     const std::string& os_version_label_text,
     const std::string& enterprise_info_text,
     const std::string& bluetooth_name,
+    const std::string& local_build_stamp,
     bool adb_sideloading_enabled) {}
 void TestLoginScreenModel::SetPublicSessionDisplayName(
     const AccountId& account_id,

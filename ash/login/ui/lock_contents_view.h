@@ -174,6 +174,7 @@ class ASH_EXPORT LockContentsView
                            const std::string& os_version_label_text,
                            const std::string& enterprise_info_text,
                            const std::string& bluetooth_name,
+                           const std::string& local_build_stamp,
                            bool adb_sideloading_enabled) override;
   void OnPublicSessionDisplayNameChanged(
       const AccountId& account_id,

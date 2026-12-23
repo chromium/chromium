@@ -103,6 +103,7 @@ class CoreOobe : public VersionInfoUpdater::Delegate,
   void OnEnterpriseInfoUpdated(const std::string& message_text,
                                const std::string& asset_id) override {}
   void OnAdbSideloadStatusUpdated(bool enabled) override {}
+  void OnLocalBuildStampUpdated(const std::string& local_build_stamp) override;
 
   // ChromeKeyboardControllerClient::Observer:
   void OnKeyboardVisibilityChanged(bool visible) override;

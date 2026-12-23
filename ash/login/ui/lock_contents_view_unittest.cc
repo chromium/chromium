@@ -72,9 +72,11 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 using ::testing::_;
@@ -686,7 +688,8 @@ TEST_F(LockContentsViewUnitTest, SystemInfoViewBounds) {
   // note action button.
   DataDispatcher()->SetSystemInfo(
       true /*show*/, false /*enforced*/, "Best version ever", "Asset ID: 6666",
-      "Bluetooth adapter", false /*adb_sideloading_enabled*/);
+      "Bluetooth adapter", std::string() /*local_build_stamp*/,
+      false /*adb_sideloading_enabled*/);
   EXPECT_TRUE(test_api.system_info()->GetVisible());
   EXPECT_FALSE(test_api.bottom_status_indicator()->GetVisible());
 
@@ -711,7 +714,8 @@ TEST_F(LockContentsViewUnitTest, AltVTogglesHiddenSystemInfo) {
   // but show is false.
   DataDispatcher()->SetSystemInfo(
       false /*show*/, false /*enforced*/, "Best version ever", "Asset ID: 6666",
-      "Bluetooth adapter", false /*adb_sideloading_enabled*/);
+      "Bluetooth adapter", std::string() /*local_build_stamp*/,
+      false /*adb_sideloading_enabled*/);
   EXPECT_FALSE(test_api.system_info()->GetVisible());
 
   // Alt-V shows hidden system info.
@@ -724,6 +728,56 @@ TEST_F(LockContentsViewUnitTest, AltVTogglesHiddenSystemInfo) {
   // Alt-V again hides the system info.
   PressAndReleaseKey(ui::KeyboardCode::VKEY_V, ui::EF_ALT_DOWN);
   EXPECT_FALSE(test_api.system_info()->GetVisible());
+}
+
+// The stamp of a local developer build is the last line of the system info.
+TEST_F(LockContentsViewUnitTest, SystemInfoShowsLocalBuildStamp) {
+  auto* contents = new LockContentsView(
+      LockScreen::ScreenType::kLock, DataDispatcher(),
+      std::make_unique<FakeLoginDetachableBaseModel>(DataDispatcher()));
+  SetUserCount(1);
+
+  std::unique_ptr<views::Widget> widget = CreateWidgetWithContent(contents);
+  LockContentsViewTestApi test_api(contents);
+
+  DataDispatcher()->SetSystemInfo(
+      true /*show*/, false /*enforced*/, "Best version ever", "Asset ID: 6666",
+      "Bluetooth adapter", "Local build: test stamp",
+      false /*adb_sideloading_enabled*/);
+  views::test::RunScheduledLayout(widget.get());
+  ASSERT_TRUE(test_api.system_info()->GetVisible());
+
+  ASSERT_EQ(4u, test_api.system_info()->children().size());
+  const views::Label* stamp_label =
+      views::AsViewClass<views::Label>(test_api.system_info()->children()[3]);
+  ASSERT_TRUE(stamp_label);
+  EXPECT_TRUE(stamp_label->GetVisible());
+  EXPECT_EQ(u"Local build: test stamp", stamp_label->GetText());
+  // The line is below the other ones.
+  EXPECT_FALSE(stamp_label->bounds().IsEmpty());
+  EXPECT_GE(stamp_label->y(),
+            test_api.system_info()->children()[2]->bounds().bottom());
+}
+
+// Builds without a local build stamp do not get a line for it.
+TEST_F(LockContentsViewUnitTest, SystemInfoWithoutLocalBuildStamp) {
+  auto* contents = new LockContentsView(
+      LockScreen::ScreenType::kLock, DataDispatcher(),
+      std::make_unique<FakeLoginDetachableBaseModel>(DataDispatcher()));
+  SetUserCount(1);
+
+  std::unique_ptr<views::Widget> widget = CreateWidgetWithContent(contents);
+  LockContentsViewTestApi test_api(contents);
+
+  DataDispatcher()->SetSystemInfo(
+      true /*show*/, false /*enforced*/, "Best version ever", "Asset ID: 6666",
+      "Bluetooth adapter", std::string() /*local_build_stamp*/,
+      false /*adb_sideloading_enabled*/);
+  ASSERT_TRUE(test_api.system_info()->GetVisible());
+
+  ASSERT_EQ(4u, test_api.system_info()->children().size());
+  EXPECT_TRUE(test_api.system_info()->children()[2]->GetVisible());
+  EXPECT_FALSE(test_api.system_info()->children()[3]->GetVisible());
 }
 
 // Updating existing system info and setting show_=true later will
@@ -740,6 +794,7 @@ TEST_F(LockContentsViewUnitTest, ShowRevealsHiddenSystemInfo) {
   auto set_system_info = [&](bool show, bool enforced) {
     DataDispatcher()->SetSystemInfo(show, enforced, "Best version ever",
                                     "Asset ID: 6666", "Bluetooth adapter",
+                                    std::string() /*local_build_stamp*/,
                                     false /*adb_sideloading_enabled*/);
   };
 
@@ -780,7 +835,8 @@ TEST_F(LockContentsViewUnitTest, ShowStatusIndicatorIfAdbSideloadingEnabled) {
   // should be visible.
   DataDispatcher()->SetSystemInfo(
       false /*show*/, false /*enforced*/, "Best version ever", "Asset ID: 6666",
-      "Bluetooth adapter", true /*adb_sideloading_enabled*/);
+      "Bluetooth adapter", std::string() /*local_build_stamp*/,
+      true /*adb_sideloading_enabled*/);
   EXPECT_TRUE(test_api.bottom_status_indicator()->GetVisible());
 
   // bottom_status_indicator should always be visible when displaying ADB
@@ -863,7 +919,8 @@ TEST_F(LockContentsViewUnitTest, DoNotShowManagementDialogOnClickIfAdb) {
   // enrolled, the bottom status indicator should show the ADB warning.
   DataDispatcher()->SetSystemInfo(
       false /*show*/, false /*enforced*/, "Best version ever", "Asset ID: 6666",
-      "Bluetooth adapter", true /*adb_sideloading_enabled*/);
+      "Bluetooth adapter", std::string() /*local_build_stamp*/,
+      true /*adb_sideloading_enabled*/);
   EXPECT_TRUE(test_api.bottom_status_indicator()->GetVisible());
   EXPECT_EQ(test_api.bottom_status_indicator_status(),
             BottomIndicatorState::kAdbSideLoadingEnabled);

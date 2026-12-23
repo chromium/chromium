@@ -2,11 +2,39 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/buildflag_header.gni")
 import("//build/chromeos/crosier_tests.gni")
+import("//chrome/browser/ash/login/local_build_stamp.gni")
 import("//media/media_options.gni")
 import("//rlz/buildflags/buildflags.gni")
 
 assert(is_chromeos)
+
+buildflag_header("local_build_stamp_buildflags") {
+  header = "local_build_stamp_buildflags.h"
+  flags = [ "ENABLE_LOCAL_BUILD_STAMP=$enable_local_build_stamp" ]
+}
+
+if (enable_local_build_stamp) {
+  action("local_build_stamp_header") {
+    script = "write_local_build_stamp.py"
+
+    # This file changes whenever the checked out commit changes. It does not
+    # exist in checkouts without git and in git worktrees. There the header is
+    # only written once, and it says "unknown commit" if git cannot be asked.
+    _git_head_log = "//.git/logs/HEAD"
+    if (path_exists(_git_head_log)) {
+      inputs = [ _git_head_log ]
+    }
+    outputs = [ "$target_gen_dir/local_build_stamp_generated.h" ]
+    args = [
+      "--source-dir",
+      rebase_path("//", root_build_dir),
+      "--output",
+      rebase_path(outputs[0], root_build_dir),
+    ]
+  }
+}
 
 static_library("login") {
   sources = [
@@ -34,6 +62,8 @@ static_library("login") {
     "helper.h",
     "hwid_checker.cc",
     "hwid_checker.h",
+    "local_build_stamp.cc",
+    "local_build_stamp.h",
     "lock_screen_utils.cc",
     "lock_screen_utils.h",
     "login_auth_recorder.cc",
@@ -133,6 +163,7 @@ static_library("login") {
   ]
 
   deps = [
+    ":local_build_stamp_buildflags",
     "//ash",
     "//ash/constants",
     "//ash/login/resources:login_strings",
@@ -278,6 +309,10 @@ static_library("login") {
     "//chrome/browser/ash/policy/handlers",
     "//chrome/browser/ui/webui/help",
   ]
+
+  if (enable_local_build_stamp) {
+    deps += [ ":local_build_stamp_header" ]
+  }
 }
 
 static_library("test_support") {
@@ -586,6 +621,7 @@ source_set("unit_tests") {
     "existing_user_controller_auto_login_unittest.cc",
     "gaia_reauth_token_fetcher_unittest.cc",
     "hwid_checker_unittest.cc",
+    "local_build_stamp_unittest.cc",
     "login_client_cert_usage_observer_unittest.cc",
     "oobe_configuration_unittest.cc",
     "profile_auth_data_unittest.cc",

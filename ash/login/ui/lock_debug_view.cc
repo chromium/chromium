@@ -596,6 +596,7 @@ class LockDebugViewDataDispatcherTransformer
                      bool adb_sideloading_enabled) {
     debug_dispatcher_.SetSystemInfo(true /*show*/, false /*enforced*/,
                                     os_version, enterprise_info, bluetooth_name,
+                                    std::string() /*local_build_stamp*/,
                                     adb_sideloading_enabled);
   }
 

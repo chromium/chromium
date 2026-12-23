@@ -50,6 +50,12 @@ class VersionInfoUpdater {
 
     // Called when ADB sideloading status should be updated.
     virtual void OnAdbSideloadStatusUpdated(bool enabled) = 0;
+
+    // Called with the stamp of a local developer build, see
+    // local_build_stamp.h. Only called in builds that set the GN arg
+    // `enable_local_build_stamp`.
+    virtual void OnLocalBuildStampUpdated(
+        const std::string& local_build_stamp) = 0;
   };
 
   // `browser_policy_connector_ash` must be non-null and must outlive `this`.
@@ -98,6 +104,9 @@ class VersionInfoUpdater {
   void OnQueryAdbSideload(
       SessionManagerClient::AdbSideloadResponseCode response_code,
       bool enabled);
+
+  // Callback from `ReadLocalBuildStamp()`.
+  void OnLocalBuildStamp(const std::string& local_build_stamp);
 
   const raw_ref<policy::BrowserPolicyConnectorAsh>
       browser_policy_connector_ash_;

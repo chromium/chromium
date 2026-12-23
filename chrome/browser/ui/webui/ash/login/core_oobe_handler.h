@@ -76,6 +76,7 @@ class CoreOobeView {
   virtual void SetVirtualKeyboardShown(bool shown) = 0;
   virtual void SetOsVersionLabelText(const std::string& label_text) = 0;
   virtual void SetBluetoothDeviceInfo(const std::string& bluetooth_name) = 0;
+  virtual void SetLocalBuildStamp(const std::string& local_build_stamp) = 0;
 
   // Gets a WeakPtr to the instance.
   virtual base::WeakPtr<CoreOobeView> AsWeakPtr() = 0;
@@ -123,6 +124,7 @@ class CoreOobeHandler final : public BaseWebUIHandler,
   void SetVirtualKeyboardShown(bool shown) override;
   void SetOsVersionLabelText(const std::string& label_text) override;
   void SetBluetoothDeviceInfo(const std::string& bluetooth_name) override;
+  void SetLocalBuildStamp(const std::string& local_build_stamp) override;
   // ---- END --- CoreOobeView
 
   // ---- Handlers for JS WebUI messages.

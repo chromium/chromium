@@ -35,6 +35,7 @@ class MojoSystemInfoDispatcher : public VersionInfoUpdater::Delegate {
                                const std::string& asset_id) override;
   void OnDeviceInfoUpdated(const std::string& bluetooth_name) override;
   void OnAdbSideloadStatusUpdated(bool enabled) override;
+  void OnLocalBuildStampUpdated(const std::string& local_build_stamp) override;
 
  private:
   // Sends a new mojo call based on the currently stored system information.
@@ -48,6 +49,7 @@ class MojoSystemInfoDispatcher : public VersionInfoUpdater::Delegate {
   std::string os_version_label_text_;
   std::string enterprise_info_;
   std::string bluetooth_name_;
+  std::string local_build_stamp_;
   bool adb_sideloading_enabled_ = false;
 };
 

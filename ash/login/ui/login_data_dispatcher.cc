@@ -81,6 +81,7 @@ void LoginDataDispatcher::Observer::OnSystemInfoChanged(
     const std::string& os_version_label_text,
     const std::string& enterprise_info_text,
     const std::string& bluetooth_name,
+    const std::string& local_build_stamp,
     bool adb_sideloading_enabled) {}
 
 void LoginDataDispatcher::Observer::OnPublicSessionDisplayNameChanged(
@@ -252,11 +253,12 @@ void LoginDataDispatcher::SetSystemInfo(
     const std::string& os_version_label_text,
     const std::string& enterprise_info_text,
     const std::string& bluetooth_name,
+    const std::string& local_build_stamp,
     bool adb_sideloading_enabled) {
   for (auto& observer : observers_) {
     observer.OnSystemInfoChanged(show, enforced, os_version_label_text,
                                  enterprise_info_text, bluetooth_name,
-                                 adb_sideloading_enabled);
+                                 local_build_stamp, adb_sideloading_enabled);
   }
 }
 

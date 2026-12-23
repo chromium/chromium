@@ -124,6 +124,7 @@ class ASH_EXPORT LoginDataDispatcher : public LoginScreenModel {
                                      const std::string& os_version_label_text,
                                      const std::string& enterprise_info_text,
                                      const std::string& bluetooth_name,
+                                     const std::string& local_build_stamp,
                                      bool adb_sideloading_enabled);
 
     // Called when public session display name is changed for user with
@@ -219,6 +220,7 @@ class ASH_EXPORT LoginDataDispatcher : public LoginScreenModel {
                      const std::string& os_version_label_text,
                      const std::string& enterprise_info_text,
                      const std::string& bluetooth_name,
+                     const std::string& local_build_stamp,
                      bool adb_sideloading_enabled) override;
   void SetPublicSessionDisplayName(const AccountId& account_id,
                                    const std::string& display_name) override;

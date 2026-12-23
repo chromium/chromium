@@ -173,6 +173,10 @@ void CoreOobeHandler::SetBluetoothDeviceInfo(
   CallJS("cr.ui.Oobe.setBluetoothDeviceInfo", bluetooth_name);
 }
 
+void CoreOobeHandler::SetLocalBuildStamp(const std::string& local_build_stamp) {
+  CallJS("cr.ui.Oobe.setLabelText", "local-build-stamp", local_build_stamp);
+}
+
 base::WeakPtr<CoreOobeView> CoreOobeHandler::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }

@@ -13,11 +13,13 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
+#include "chrome/browser/ash/login/screens/core_oobe.h"
 #include "chrome/browser/ash/login/test/feature_parameter_interface.h"
 #include "chrome/browser/ash/login/test/oobe_base_test.h"
 #include "chrome/browser/ash/login/test/oobe_screen_waiter.h"
 #include "chrome/browser/ash/login/test/oobe_screens_utils.h"
 #include "chrome/browser/ash/login/test/session_manager_state_waiter.h"
+#include "chrome/browser/ash/login/version_info_updater.h"
 #include "chrome/browser/ash/login/wizard_context.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_requisition_manager.h"
@@ -25,6 +27,7 @@
 #include "chrome/browser/ui/ash/login/login_display_host_webui.h"
 #include "chrome/browser/ui/webui/ash/login/enrollment_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/gaia_screen_handler.h"
+#include "chrome/browser/ui/webui/ash/login/oobe_ui.h"
 #include "chrome/browser/ui/webui/ash/login/update_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/welcome_screen_handler.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
@@ -182,6 +185,29 @@ class InvalidPendingScreenTest : public OobeBaseTest {
 
 IN_PROC_BROWSER_TEST_F(InvalidPendingScreenTest, WelcomeScreenShown) {
   test::WaitForWelcomeScreen();
+}
+
+// The stamp of a local developer build is part of the system info that Alt+V
+// toggles. See `enable_local_build_stamp`.
+using OobeLocalBuildStampTest = OobeBaseTest;
+
+IN_PROC_BROWSER_TEST_F(OobeLocalBuildStampTest, StampInSystemInfo) {
+  test::WaitForWelcomeScreen();
+
+  // `VersionInfoUpdater` only reports a stamp in builds with the GN arg.
+  VersionInfoUpdater::Delegate* delegate =
+      LoginDisplayHost::default_host()->GetOobeUI()->GetCoreOobe();
+  delegate->OnLocalBuildStampUpdated("Local build: test stamp");
+
+  test::OobeJS()
+      .CreateWaiter(
+          "document.getElementById('local-build-stamp').textContent "
+          "=== 'Local build: test stamp'")
+      ->Wait();
+  // The stamp is inside the element that Alt+V shows and hides.
+  test::OobeJS().ExpectTrue(
+      "document.getElementById('version-labels').contains("
+      "document.getElementById('local-build-stamp'))");
 }
 
 class MeetDeviceDisplayOobeTest

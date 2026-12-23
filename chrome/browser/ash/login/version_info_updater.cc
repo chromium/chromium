@@ -22,6 +22,7 @@
 #include "base/task/thread_pool.h"
 #include "base/version_info/version_info_values.h"
 #include "build/util/LASTCHANGE_commit_position.h"
+#include "chrome/browser/ash/login/local_build_stamp_buildflags.h"
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
 #include "chrome/browser/ash/policy/core/device_cloud_policy_manager_ash.h"
 #include "chrome/grit/branded_strings.h"
@@ -35,6 +36,11 @@
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/chromeos/devicetype_utils.h"
+
+#if BUILDFLAG(ENABLE_LOCAL_BUILD_STAMP)
+#include "chrome/browser/ash/login/local_build_stamp.h"
+#include "chrome/browser/ash/login/local_build_stamp_generated.h"
+#endif  // BUILDFLAG(ENABLE_LOCAL_BUILD_STAMP)
 
 namespace ash {
 namespace {
@@ -161,6 +167,15 @@ void VersionInfoUpdater::StartUpdate(bool is_chrome_branded) {
         base::BindOnce(&VersionInfoUpdater::OnQueryAdbSideload,
                        weak_pointer_factory_.GetWeakPtr()));
   }
+
+#if BUILDFLAG(ENABLE_LOCAL_BUILD_STAMP)
+  // Reads the file of the running binary, so not on this thread.
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&ReadLocalBuildStamp, std::string(kLocalBuildStampSource)),
+      base::BindOnce(&VersionInfoUpdater::OnLocalBuildStamp,
+                     weak_pointer_factory_.GetWeakPtr()));
+#endif  // BUILDFLAG(ENABLE_LOCAL_BUILD_STAMP)
 }
 
 std::optional<bool> VersionInfoUpdater::IsSystemInfoEnforced() const {
@@ -268,6 +283,13 @@ void VersionInfoUpdater::OnQueryAdbSideload(
 
   if (delegate_) {
     delegate_->OnAdbSideloadStatusUpdated(enabled);
+  }
+}
+
+void VersionInfoUpdater::OnLocalBuildStamp(
+    const std::string& local_build_stamp) {
+  if (delegate_) {
+    delegate_->OnLocalBuildStampUpdated(local_build_stamp);
   }
 }
 

@@ -1242,6 +1242,7 @@ void LockContentsView::OnSystemInfoChanged(
     const std::string& os_version_label_text,
     const std::string& enterprise_info_text,
     const std::string& bluetooth_name,
+    const std::string& local_build_stamp,
     bool adb_sideloading_enabled) {
   // Helper function to create a label for the system info view.
   auto create_info_label = []() {
@@ -1255,7 +1256,7 @@ void LockContentsView::OnSystemInfoChanged(
 
   // Initialize the system info view.
   if (system_info_->children().empty()) {
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
       system_info_->AddChildView(create_info_label());
     }
     UpdateSystemInfoColors();
@@ -1280,6 +1281,7 @@ void LockContentsView::OnSystemInfoChanged(
   update_label(0, os_version_label_text);
   update_label(1, enterprise_info_text);
   update_label(2, bluetooth_name);
+  update_label(3, local_build_stamp);
 
   top_header_->InvalidateLayout();
 

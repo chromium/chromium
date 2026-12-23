@@ -56,6 +56,12 @@ void MojoSystemInfoDispatcher::OnAdbSideloadStatusUpdated(bool enabled) {
   OnSystemInfoUpdated();
 }
 
+void MojoSystemInfoDispatcher::OnLocalBuildStampUpdated(
+    const std::string& local_build_stamp) {
+  local_build_stamp_ = local_build_stamp;
+  OnSystemInfoUpdated();
+}
+
 void MojoSystemInfoDispatcher::OnSystemInfoUpdated() {
   const std::optional<bool> policy_show =
       version_info_updater_.IsSystemInfoEnforced();
@@ -70,7 +76,7 @@ void MojoSystemInfoDispatcher::OnSystemInfoUpdated() {
   }
   LoginScreen::Get()->GetModel()->SetSystemInfo(
       show, enforced, os_version_label_text_, enterprise_info_, bluetooth_name_,
-      adb_sideloading_enabled_);
+      local_build_stamp_, adb_sideloading_enabled_);
 }
 
 }  // namespace ash
