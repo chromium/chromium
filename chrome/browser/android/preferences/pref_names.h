@@ -60,6 +60,42 @@ inline constexpr char kCrossDeviceImportFinishedAllSettings[] =
 inline constexpr char kCrossDeviceImportFinishedNonNtpSettings[] =
     "cross_device_import.finished_non_ntp_settings";
 
+// String containing the package name of the client app of the last launched
+// Custom Tab, or empty if unknown. Used for Custom Tabs retainable session
+// metrics. Migrated from the Android SharedPreferences key
+// "Chrome.CustomTabs.LastClientPackage".
+inline constexpr char kCustomTabsLastClientPackage[] =
+    "custom_tabs.last_client_package";
+
+// Boolean that is true if the user interacted with the last closed Custom Tab.
+// Used for Custom Tabs retainable session metrics. Migrated from the Android
+// SharedPreferences key "Chrome.CustomTabs.LastCloseTabInteraction".
+inline constexpr char kCustomTabsLastCloseTabInteraction[] =
+    "custom_tabs.last_close_tab_interaction";
+
+// Int64 containing the SystemClock.uptimeMillis() when the last Custom Tab was
+// closed, or 0 if unset. Used for Custom Tabs retainable session metrics.
+// Migrated from the Android SharedPreferences key
+// "Chrome.CustomTabs.LastCloseTimestamp".
+inline constexpr char kCustomTabsLastCloseTimestamp[] =
+    "custom_tabs.last_close_timestamp";
+
+// String containing the referrer of the last launched Custom Tab, if it had no
+// client package name. Used for Custom Tabs retainable session metrics.
+// Migrated from the Android SharedPreferences key
+// "Chrome.CustomTabs.LastReferrer".
+inline constexpr char kCustomTabsLastReferrer[] = "custom_tabs.last_referrer";
+
+// Integer containing the Android task ID of the last launched Custom Tab. Used
+// for Custom Tabs retainable session metrics. Migrated from the Android
+// SharedPreferences key "Chrome.CustomTabs.LastTaskId".
+inline constexpr char kCustomTabsLastTaskId[] = "custom_tabs.last_task_id";
+
+// String containing the URL of the last launched Custom Tab. Used for Custom
+// Tabs metrics. Migrated from the Android SharedPreferences key
+// "pref_last_custom_tab_url".
+inline constexpr char kCustomTabsLastUrl[] = "custom_tabs.last_url";
+
 // String token identifying the OS-level search engine choice that was last
 // successfully applied as this profile's default search engine. The token is
 // opaque and only compared for equality. Empty if no OS choice has been

@@ -103,7 +103,6 @@ import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
@@ -156,8 +155,7 @@ import org.chromium.chrome.browser.lifecycle.InflationObserver;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.night_mode.SystemNightModeMonitor;
 import org.chromium.chrome.browser.page_load_metrics.PageLoadMetrics;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
@@ -301,15 +299,20 @@ public class CustomTabActivityTest {
     @After
     public void tearDown() {
         ThreadUtils.runOnUiThreadBlocking(() -> FirstRunStatus.setFirstRunFlowComplete(false));
-        SharedPreferencesManager pref = ChromeSharedPreferences.getInstance();
-        pref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID);
-        pref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_URL);
-        pref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
-
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
+        // The test class is batched, so clear the prefs that a Custom Tab launch records.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (!ProfileManager.isInitialized()) return;
+                    for (Profile profile : ProfileManager.getLoadedProfiles()) {
+                        PrefService prefs = UserPrefs.get(profile);
+                        prefs.clearPref(Pref.CUSTOM_TABS_LAST_TASK_ID);
+                        prefs.clearPref(Pref.CUSTOM_TABS_LAST_URL);
+                        prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
+                        prefs.clearPref(Pref.CUSTOM_TABS_LAST_REFERRER);
+                        prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION);
+                        prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
+                    }
+                });
 
         // finish() is called on a non-UI thread by the testing harness. Must hide the menu
         // first, otherwise the UI is manipulated on a non-UI thread.
@@ -948,15 +951,6 @@ public class CustomTabActivityTest {
     public void testRecordRetainableSession_WithCctSession() throws Exception {
         Activity emptyActivity = startBlankUiTestActivity();
 
-        // Write shared pref as it there's a previous CCT launch with sessions.
-        SharedPreferencesManager pref = ChromeSharedPreferences.getInstance();
-        pref.writeString(ChromePreferenceKeys.CUSTOM_TABS_LAST_URL, mTestPage);
-        pref.writeString(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE, TEST_PACKAGE);
-        pref.writeInt(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID, emptyActivity.getTaskId());
-        pref.writeLong(
-                ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP, SystemClock.uptimeMillis());
-        pref.writeBoolean(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true);
-
         Intent intent =
                 CustomTabsIntentTestUtils.createCustomTabIntent(
                         ApplicationProvider.getApplicationContext(),
@@ -968,11 +962,30 @@ public class CustomTabActivityTest {
         connection.newSession(token);
         intent.setData(Uri.parse(mTestPage));
 
+        // Launch a first CCT with the session, so that it is recorded as the previous launch.
         CustomTabActivity cctActivity =
                 ApplicationTestUtils.waitForActivityWithClass(
                         CustomTabActivity.class,
                         Stage.CREATED,
                         () -> emptyActivity.startActivity(intent));
+        mCustomTabActivityTestRule.setActivity(cctActivity);
+        mCustomTabActivityTestRule.waitForActivityCompletelyLoaded();
+        PrefService prefs =
+                ThreadUtils.runOnUiThreadBlocking(() -> getOriginalProfilePrefs(getActivity()));
+        cctActivity.finish();
+        ApplicationTestUtils.waitForActivityState(cctActivity, Stage.DESTROYED);
+
+        // Write prefs as if the last CCT session saw tab interactions.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> prefs.setBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true));
+
+        // Start another CCT with the same intent right away.
+        Intent newIntent = new Intent(intent);
+        cctActivity =
+                ApplicationTestUtils.waitForActivityWithClass(
+                        CustomTabActivity.class,
+                        Stage.CREATED,
+                        () -> emptyActivity.startActivity(newIntent));
         mCustomTabActivityTestRule.setActivity(cctActivity);
         mCustomTabActivityTestRule.waitForActivityCompletelyLoaded();
 
@@ -1013,12 +1026,14 @@ public class CustomTabActivityTest {
                 ClientIdentifierType.REFERRER, "", mTestPage, cctActivity.getTaskId(), false);
 
         Activity activity = getActivity();
+        PrefService prefs =
+                ThreadUtils.runOnUiThreadBlocking(() -> getOriginalProfilePrefs(getActivity()));
         activity.finish();
         ApplicationTestUtils.waitForActivityState(activity, Stage.DESTROYED);
 
-        // Write shared prefs as it the last CCT session has saw tab interactions.
-        SharedPreferencesManager pref = ChromeSharedPreferences.getInstance();
-        pref.writeBoolean(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true);
+        // Write prefs as if the last CCT session saw tab interactions.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> prefs.setBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true));
 
         // Start another CCT with same intent right away.
         Intent newIntent = new Intent(intent);
@@ -2011,6 +2026,8 @@ public class CustomTabActivityTest {
         mCustomTabActivityTestRule.startCustomTabActivityWithIntent(
                 CustomTabsIntentTestUtils.createMinimalCustomTabIntent(context, mTestPage));
 
+        PrefService prefs =
+                ThreadUtils.runOnUiThreadBlocking(() -> getOriginalProfilePrefs(getActivity()));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     final CustomTabActivity activity = mCustomTabActivityTestRule.getActivity();
@@ -2018,14 +2035,15 @@ public class CustomTabActivityTest {
                 });
         CriteriaHelper.pollUiThread(() -> getActivity().isDestroyed());
 
-        Assert.assertTrue(
-                "CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION not recorded.",
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
-        Assert.assertTrue(
-                "CUSTOM_TABS_LAST_CLOSE_TIMESTAMP not recorded.",
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            "CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION not recorded.",
+                            prefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+                    Assert.assertTrue(
+                            "CUSTOM_TABS_LAST_CLOSE_TIMESTAMP not recorded.",
+                            prefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+                });
         Assert.assertEquals(
                 1,
                 RecordHistogram.getHistogramTotalCountForTesting(
@@ -2971,26 +2989,34 @@ public class CustomTabActivityTest {
             String url,
             int taskId,
             boolean umaRecorded) {
-        SharedPreferencesManager pref = ChromeSharedPreferences.getInstance();
         String histogramName =
                 "CustomTabs.RetainableSessionsV2.TimeBetweenLaunch" + histogramSuffix;
 
-        Assert.assertEquals(
-                "Client package name in shared pref is different.",
-                clientPackage,
-                pref.readString(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE, ""));
-        Assert.assertEquals(
-                "Url in shared pref is different.",
-                url,
-                pref.readString(ChromePreferenceKeys.CUSTOM_TABS_LAST_URL, ""));
-        Assert.assertEquals(
-                "Task id in shared pref is different.",
-                taskId,
-                pref.readInt(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID, 0));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    PrefService prefs = getOriginalProfilePrefs(getActivity());
+                    Assert.assertEquals(
+                            "Client package name in prefs is different.",
+                            clientPackage,
+                            prefs.getString(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE));
+                    Assert.assertEquals(
+                            "Url in prefs is different.",
+                            url,
+                            prefs.getString(Pref.CUSTOM_TABS_LAST_URL));
+                    Assert.assertEquals(
+                            "Task id in prefs is different.",
+                            taskId,
+                            prefs.getInteger(Pref.CUSTOM_TABS_LAST_TASK_ID));
+                });
         Assert.assertEquals(
                 String.format("<%s> not recorded correctly.", histogramName),
                 umaRecorded ? 1 : 0,
                 RecordHistogram.getHistogramTotalCountForTesting(histogramName));
+    }
+
+    /** Returns the prefs of the regular profile used by the given Custom Tab activity. */
+    private static PrefService getOriginalProfilePrefs(CustomTabActivity activity) {
+        return UserPrefs.get(activity.getProfileProviderSupplier().get().getOriginalProfile());
     }
 
     @Test

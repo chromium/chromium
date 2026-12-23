@@ -19,12 +19,13 @@ import org.jni_zero.NativeMethods;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Locale;
 
@@ -92,13 +93,16 @@ public class TabInteractionRecorder {
 
     /**
      * Notify this recorder tab is being closed. Record whether this instance has seen any
-     * interaction, and the timestamp when the tab is closed, into SharedPreferences.
+     * interaction, and the timestamp when the tab is closed, into the profile prefs. Nothing is
+     * persisted for off-the-record profiles.
      *
-     * This class works correctly assuming there will be only one tab opened throughout the lifetime
-     * of a given CCT session. If CCT ever changed into serving multiple tabs, this recorder will
-     * only works for the last tab being closed.
+     * <p>This class works correctly assuming there will be only one tab opened throughout the
+     * lifetime of a given CCT session. If CCT ever changed into serving multiple tabs, this
+     * recorder will only works for the last tab being closed.
+     *
+     * @param profile The profile of the closing tab.
      */
-    public void onTabClosing() {
+    public void onTabClosing(Profile profile) {
         long timestamp = SystemClock.uptimeMillis();
         boolean hadInteraction = hadInteraction();
         boolean hadFormInteractionInSession = hadFormInteractionInSession();
@@ -113,11 +117,11 @@ public class TabInteractionRecorder {
                         timestamp,
                         hadInteraction));
 
-        SharedPreferencesManager pref = ChromeSharedPreferences.getInstance();
-        pref.writeLong(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP, timestamp);
-
-        pref.writeBoolean(
-                ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, hadInteraction);
+        if (!profile.isOffTheRecord()) {
+            PrefService prefs = UserPrefs.get(profile);
+            prefs.setLong(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP, timestamp);
+            prefs.setBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, hadInteraction);
+        }
         RecordHistogram.recordBooleanHistogram(
                 "CustomTabs.HadInteractionOnClose.Form", hadFormInteractionInSession);
         RecordHistogram.recordBooleanHistogram(
@@ -173,11 +177,16 @@ public class TabInteractionRecorder {
         return TabInteractionRecorderJni.get().didGetUserInteraction(mNativeTabInteractionRecorder);
     }
 
-    /** Remove all the shared preferences related to tab interactions. */
-    public static void resetTabInteractionRecords() {
-        SharedPreferencesManager pref = ChromeSharedPreferences.getInstance();
-        pref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
-        pref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION);
+    /**
+     * Remove all the profile prefs related to tab interactions.
+     *
+     * @param profile The regular profile whose prefs are reset.
+     */
+    public static void resetTabInteractionRecords(Profile profile) {
+        if (profile.isOffTheRecord()) return;
+        PrefService prefs = UserPrefs.get(profile);
+        prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
+        prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION);
     }
 
     public static void setInstanceForTesting(TabInteractionRecorder instance) {

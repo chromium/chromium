@@ -220,24 +220,6 @@ public final class ChromePreferenceKeys {
     public static final String CUSTOM_TABS_ALWAYS_OPEN_IN_BROWSER =
             "Chrome.CustomTabs.AlwaysOpenInBrowser";
 
-    /** Package name of the client app that uses CCT service of the last launched CCT. */
-    public static final String CUSTOM_TABS_LAST_CLIENT_PACKAGE =
-            "Chrome.CustomTabs.LastClientPackage";
-
-    public static final String CUSTOM_TABS_LAST_CLOSE_TIMESTAMP =
-            "Chrome.CustomTabs.LastCloseTimestamp";
-    public static final String CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION =
-            "Chrome.CustomTabs.LastCloseTabInteraction";
-
-    /** The referrer URI string of the last launched CCT. */
-    public static final String CUSTOM_TABS_LAST_REFERRER = "Chrome.CustomTabs.LastReferrer";
-
-    /** {@link Activity#getTaskId()} of the last launched CCT. */
-    public static final String CUSTOM_TABS_LAST_TASK_ID = "Chrome.CustomTabs.LastTaskId";
-
-    /** Uri of the last launched CCT. */
-    public static final String CUSTOM_TABS_LAST_URL = "pref_last_custom_tab_url";
-
     public static final String CUSTOM_TABS_MISMATCH_NOTICE_SUPPRESSION_PERIOD_START =
             "Chrome.CustomTabs.MismatchNoticeSuppressionPeriodStart";
 
@@ -870,11 +852,16 @@ public final class ChromePreferenceKeys {
                 // Migrated 12/2026 to ntp_prefs::kNtpMvtAiModeTileIndex.
                 "Chrome.NtpAurora.AiModeTileIndex",
                 CUSTOM_TABS_ALWAYS_OPEN_IN_BROWSER,
-                CUSTOM_TABS_LAST_CLIENT_PACKAGE,
-                CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION,
-                CUSTOM_TABS_LAST_CLOSE_TIMESTAMP,
-                CUSTOM_TABS_LAST_REFERRER,
-                CUSTOM_TABS_LAST_TASK_ID,
+                // Migrated 12/2026 to prefs::kCustomTabsLastClientPackage.
+                "Chrome.CustomTabs.LastClientPackage",
+                // Migrated 12/2026 to prefs::kCustomTabsLastCloseTabInteraction.
+                "Chrome.CustomTabs.LastCloseTabInteraction",
+                // Migrated 12/2026 to prefs::kCustomTabsLastCloseTimestamp.
+                "Chrome.CustomTabs.LastCloseTimestamp",
+                // Migrated 12/2026 to prefs::kCustomTabsLastReferrer.
+                "Chrome.CustomTabs.LastReferrer",
+                // Migrated 12/2026 to prefs::kCustomTabsLastTaskId.
+                "Chrome.CustomTabs.LastTaskId",
                 CUSTOM_TABS_MISMATCH_NOTICE_SUPPRESSION_PERIOD_START,
                 DEFAULT_BROWSER_PROMO_LAST_SESSION_COUNT,
                 DEFAULT_BROWSER_PROMO_LAST_PROMO_TIME,
@@ -1071,7 +1058,8 @@ public final class ChromePreferenceKeys {
                 CRASH_UPLOAD_SUCCESS_GPU,
                 CRASH_UPLOAD_SUCCESS_OTHER,
                 CRASH_UPLOAD_SUCCESS_RENDERER,
-                CUSTOM_TABS_LAST_URL,
+                // Migrated 12/2026 to prefs::kCustomTabsLastUrl.
+                "pref_last_custom_tab_url",
                 DEPRECATED_HOMEPAGE_CUSTOM_URI,
                 DOWNLOAD_FOREGROUND_SERVICE_OBSERVERS,
                 DOWNLOAD_NEXT_DOWNLOAD_NOTIFICATION_ID,

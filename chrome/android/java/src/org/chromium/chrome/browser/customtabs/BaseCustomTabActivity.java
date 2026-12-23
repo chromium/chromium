@@ -811,7 +811,11 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         new CustomTabActivityClientConnectionKeeper(mIntentDataProvider, getLifecycleDispatcher());
 
         new CustomTabActivityLifecycleUmaTracker(
-                this, mIntentDataProvider, this::getSavedInstanceState, getLifecycleDispatcher());
+                this,
+                mIntentDataProvider,
+                this::getSavedInstanceState,
+                getProfileProviderSupplier(),
+                getLifecycleDispatcher());
 
         super.performPreInflationStartup();
 

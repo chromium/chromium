@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.customtabs;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -17,7 +19,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
+import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
@@ -25,8 +27,11 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.customtabs.features.TabInteractionRecorder;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -55,6 +60,7 @@ public class CustomTabActivityLifecycleUmaTracker implements PauseResumeWithNati
 
     private final BrowserServicesIntentDataProvider mIntentDataProvider;
     private final Supplier<@Nullable Bundle> mSavedInstanceStateSupplier;
+    private final OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
     private final Activity mActivity;
 
     private boolean mIsInitialResume = true;
@@ -88,10 +94,12 @@ public class CustomTabActivityLifecycleUmaTracker implements PauseResumeWithNati
             Activity activity,
             BrowserServicesIntentDataProvider intentDataProvider,
             Supplier<@Nullable Bundle> savedInstanceStateSupplier,
+            OneshotSupplier<ProfileProvider> profileProviderSupplier,
             ActivityLifecycleDispatcher lifecycleDispatcher) {
         mIntentDataProvider = intentDataProvider;
         mActivity = activity;
         mSavedInstanceStateSupplier = savedInstanceStateSupplier;
+        mProfileProviderSupplier = profileProviderSupplier;
 
         lifecycleDispatcher.register(this);
     }
@@ -105,24 +113,12 @@ public class CustomTabActivityLifecycleUmaTracker implements PauseResumeWithNati
                 RecordUserAction.record("CustomTabs.StartedReopened");
             }
         } else {
-            SharedPreferencesManager preferences = ChromeSharedPreferences.getInstance();
-            String lastUrl =
-                    preferences.readString(ChromePreferenceKeys.CUSTOM_TABS_LAST_URL, null);
-            String urlToLoad = mIntentDataProvider.getUrlToLoad();
-            boolean launchWithSameUrl = lastUrl != null && lastUrl.equals(urlToLoad);
-            if (launchWithSameUrl) {
-                RecordUserAction.record("CustomTabsMenuOpenSameUrl");
-            } else {
-                preferences.writeString(ChromePreferenceKeys.CUSTOM_TABS_LAST_URL, urlToLoad);
+            // Off-the-record (incognito and ephemeral) Custom Tabs don't persist their URL or
+            // session metadata, so they don't record the metrics that rely on it.
+            ProfileProvider profileProvider = mProfileProviderSupplier.get();
+            if (!mIntentDataProvider.isOffTheRecord() && profileProvider != null) {
+                recordForLastLaunch(profileProvider.getOriginalProfile());
             }
-
-            String clientPackage = mIntentDataProvider.getClientPackageName();
-            String referrer = getReferrerUriString(mActivity);
-            int taskId = mActivity.getTaskId();
-
-            recordForRetainableSessions(
-                    clientPackage, referrer, taskId, preferences, launchWithSameUrl);
-            TabInteractionRecorder.resetTabInteractionRecords();
 
             recordUserAction();
             recordMetrics();
@@ -134,33 +130,48 @@ public class CustomTabActivityLifecycleUmaTracker implements PauseResumeWithNati
     @Override
     public void onPauseWithNative() {}
 
+    private void recordForLastLaunch(Profile profile) {
+        PrefService prefs = UserPrefs.get(profile);
+        String lastUrl = prefs.getString(Pref.CUSTOM_TABS_LAST_URL);
+        String urlToLoad = mIntentDataProvider.getUrlToLoad();
+        boolean launchWithSameUrl = !TextUtils.isEmpty(lastUrl) && lastUrl.equals(urlToLoad);
+        if (launchWithSameUrl) {
+            RecordUserAction.record("CustomTabsMenuOpenSameUrl");
+        } else {
+            prefs.setString(Pref.CUSTOM_TABS_LAST_URL, urlToLoad == null ? "" : urlToLoad);
+        }
+
+        String clientPackage = mIntentDataProvider.getClientPackageName();
+        String referrer = getReferrerUriString(mActivity);
+        int taskId = mActivity.getTaskId();
+
+        recordForRetainableSessions(clientPackage, referrer, taskId, prefs, launchWithSameUrl);
+        TabInteractionRecorder.resetTabInteractionRecords(profile);
+    }
+
     /**
-     * Update shared preferences and record histogram when a retainable CCT session is launched back
-     * to back with same embedded app and URL, and user action was seen in the previous CCT.
+     * Update profile prefs and record histogram when a retainable CCT session is launched back to
+     * back with same embedded app and URL, and user action was seen in the previous CCT.
      *
      * @param clientPackage Package name get from CCT service
      * @param referrer Referrer of the CCT activity.
      * @param taskId The task Id of CCT activity.
-     * @param preferences Instance from {@link ChromeSharedPreferences#getInstance()}.
+     * @param prefs The profile prefs of the CCT's regular profile.
      */
     @VisibleForTesting
     static void recordForRetainableSessions(
             @Nullable String clientPackage,
             @Nullable String referrer,
             int taskId,
-            SharedPreferencesManager preferences,
+            PrefService prefs,
             boolean launchWithSameUrl) {
-        String prevClientPackage =
-                preferences.readString(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE, null);
-        String prevReferrer =
-                preferences.readString(ChromePreferenceKeys.CUSTOM_TABS_LAST_REFERRER, null);
-        int prevTaskId = preferences.readInt(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID);
+        String prevClientPackage = prefs.getString(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
+        String prevReferrer = prefs.getString(Pref.CUSTOM_TABS_LAST_REFERRER);
+        int prevTaskId = prefs.getInteger(Pref.CUSTOM_TABS_LAST_TASK_ID);
 
-        updateSessionPreferences(preferences, clientPackage, referrer, taskId);
+        updateSessionPreferences(prefs, clientPackage, referrer, taskId);
 
-        if (!launchWithSameUrl
-                || !preferences.readBoolean(
-                        ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, false)) {
+        if (!launchWithSameUrl || !prefs.getBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION)) {
             return;
         }
 
@@ -174,8 +185,7 @@ public class CustomTabActivityLifecycleUmaTracker implements PauseResumeWithNati
                         prevTaskId);
         String histogramPrefix = "CustomTabs.RetainableSessionsV2.TimeBetweenLaunch";
         long time = SystemClock.uptimeMillis();
-        long lastClosedTime =
-                preferences.readLong(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
+        long lastClosedTime = prefs.getLong(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
         if (lastClosedTime != 0 && lastClosedTime < time) {
             RecordHistogram.recordLongTimesHistogram(
                     histogramPrefix + histogramSuffix, time - lastClosedTime);
@@ -209,31 +219,30 @@ public class CustomTabActivityLifecycleUmaTracker implements PauseResumeWithNati
     }
 
     /**
-     * Updates the SharedPreferences for CCT session restore such that the current session is what
-     * will be compared back to as the previous session in the next potentially restorable
-     * Custom Tab activity.
+     * Updates the profile prefs for CCT session restore such that the current session is what will
+     * be compared back to as the previous session in the next potentially restorable Custom Tab
+     * activity.
      *
-     * @param preferences Instance from {@link ChromeSharedPreferences#getInstance()}.
+     * @param prefs The profile prefs of the CCT's regular profile.
      * @param clientPackage Package name from CCT service.
      * @param referrer Referrer of the CCT activity.
      * @param taskId The task Id of CCT activity.
      */
     static void updateSessionPreferences(
-            SharedPreferencesManager preferences,
+            PrefService prefs,
             @Nullable String clientPackage,
             @Nullable String referrer,
             int taskId) {
-        preferences.writeInt(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID, taskId);
+        prefs.setInteger(Pref.CUSTOM_TABS_LAST_TASK_ID, taskId);
         if (TextUtils.isEmpty(clientPackage) && TextUtils.isEmpty(referrer)) {
-            preferences.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
-            preferences.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_REFERRER);
+            prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
+            prefs.clearPref(Pref.CUSTOM_TABS_LAST_REFERRER);
         } else if (TextUtils.isEmpty(clientPackage)) {
-            preferences.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
-            preferences.writeString(ChromePreferenceKeys.CUSTOM_TABS_LAST_REFERRER, referrer);
+            prefs.clearPref(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
+            prefs.setString(Pref.CUSTOM_TABS_LAST_REFERRER, assumeNonNull(referrer));
         } else {
-            preferences.writeString(
-                    ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE, clientPackage);
-            preferences.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_REFERRER);
+            prefs.setString(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE, clientPackage);
+            prefs.clearPref(Pref.CUSTOM_TABS_LAST_REFERRER);
         }
     }
 

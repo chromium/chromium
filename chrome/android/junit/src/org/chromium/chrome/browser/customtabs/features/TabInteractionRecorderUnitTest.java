@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.customtabs.features;
 
+import static org.mockito.Mockito.when;
+
 import org.jni_zero.JniPtr;
 import org.junit.After;
 import org.junit.Assert;
@@ -15,12 +17,13 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.customtabs.features.TabInteractionRecorder.NativeTabInteractionRecorderAndroid;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Unit test for {@link TabInteractionRecorder} on the java side. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -28,16 +31,18 @@ public class TabInteractionRecorderUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock Tab mTab;
+    @Mock Profile mProfile;
 
     private TestNativeInteractionRecorder mTestNative;
     private TabInteractionRecorder mTestRecorder;
-    private SharedPreferencesManager mPref;
+    private PrefService mPrefs;
 
     @Before
     public void setup() {
         mTestNative = new TestNativeInteractionRecorder();
         TabInteractionRecorderJni.setInstanceForTesting(mTestNative);
-        mPref = ChromeSharedPreferences.getInstance();
+        mPrefs = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
 
         TabInteractionRecorder.createForTab(mTab);
         TabInteractionRecorder recorder = TabInteractionRecorder.getFromTab(mTab);
@@ -49,43 +54,39 @@ public class TabInteractionRecorderUnitTest {
         if (mTestRecorder != null) {
             mTestRecorder.onNativeDestroyed();
         }
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION);
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
     }
 
     @Test
     public void hadFormInteractionOnTabClosing() {
         mTestNative.paramHadFormInteractionInSession = true;
         mTestNative.paramHadFormInteractionInActivePage = true;
-        TabInteractionRecorder.getFromTab(mTab).onTabClosing();
+        TabInteractionRecorder.getFromTab(mTab).onTabClosing(mProfile);
 
         Assert.assertTrue(
-                "Shared pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is not recorded.",
-                mPref.contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+                "Pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is not recorded.",
+                mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
         Assert.assertTrue(
-                "Value of shared pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is wrong.",
-                mPref.readBoolean(
-                        ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, false));
+                "Value of pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is wrong.",
+                mPrefs.getBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
         Assert.assertTrue(
-                "Shared pref <CUSTOM_TABS_LAST_CLOSE_TIMESTAMP> is not recorded.",
-                mPref.contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+                "Pref <CUSTOM_TABS_LAST_CLOSE_TIMESTAMP> is not recorded.",
+                mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
     }
 
     @Test
     public void hadNavigationInteractionOnTabClosing() {
         mTestNative.paramHadNavigationInteraction = true;
-        TabInteractionRecorder.getFromTab(mTab).onTabClosing();
+        TabInteractionRecorder.getFromTab(mTab).onTabClosing(mProfile);
 
         Assert.assertTrue(
-                "Shared pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is not recorded.",
-                mPref.contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+                "Pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is not recorded.",
+                mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
         Assert.assertTrue(
-                "Value of shared pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is wrong.",
-                mPref.readBoolean(
-                        ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, false));
+                "Value of pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is wrong.",
+                mPrefs.getBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
         Assert.assertTrue(
-                "Shared pref <CUSTOM_TABS_LAST_CLOSE_TIMESTAMP> is not recorded.",
-                mPref.contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+                "Pref <CUSTOM_TABS_LAST_CLOSE_TIMESTAMP> is not recorded.",
+                mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
     }
 
     @Test
@@ -93,18 +94,38 @@ public class TabInteractionRecorderUnitTest {
         mTestNative.paramHadFormInteractionInSession = false;
         mTestNative.paramHadFormInteractionInActivePage = false;
         mTestNative.paramHadNavigationInteraction = false;
-        TabInteractionRecorder.getFromTab(mTab).onTabClosing();
+        TabInteractionRecorder.getFromTab(mTab).onTabClosing(mProfile);
 
         Assert.assertTrue(
-                "Shared pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is not recorded.",
-                mPref.contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+                "Pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is not recorded.",
+                mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
         Assert.assertFalse(
-                "Value of shared pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is wrong.",
-                mPref.readBoolean(
-                        ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, false));
+                "Value of pref <CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION> is wrong.",
+                mPrefs.getBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
         Assert.assertTrue(
-                "Shared pref <CUSTOM_TABS_LAST_CLOSE_TIMESTAMP> is not recorded.",
-                mPref.contains(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+                "Pref <CUSTOM_TABS_LAST_CLOSE_TIMESTAMP> is not recorded.",
+                mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+    }
+
+    @Test
+    public void offTheRecordTabClosingIsNotRecorded() {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        mTestNative.paramHadNavigationInteraction = true;
+        TabInteractionRecorder.getFromTab(mTab).onTabClosing(mProfile);
+
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+    }
+
+    @Test
+    public void resetTabInteractionRecords() {
+        mPrefs.setLong(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP, 1L);
+        mPrefs.setBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true);
+
+        TabInteractionRecorder.resetTabInteractionRecords(mProfile);
+
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
     }
 
     class TestNativeInteractionRecorder implements TabInteractionRecorder.Natives {

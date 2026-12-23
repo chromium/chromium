@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.customtabs;
 
+import static org.mockito.Mockito.when;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -13,19 +15,28 @@ import android.text.TextUtils;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.IntentHandler;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabActivityLifecycleUmaTracker.ClientIdentifierType;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.concurrent.TimeUnit;
 
@@ -39,35 +50,78 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     private static final String REFERRER_B = "android-app://" + PACKAGE_B;
     private static final int TASK_ID_123 = 123;
 
-    private SharedPreferencesManager mPref;
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+
+    @Mock private BrowserServicesIntentDataProvider mIntentDataProvider;
+    @Mock private ActivityLifecycleDispatcher mLifecycleDispatcher;
+    @Mock private ProfileProvider mProfileProvider;
+    @Mock private Profile mProfile;
+
+    private PrefService mPrefs;
 
     @Before
     public void setUp() {
-        mPref = ChromeSharedPreferences.getInstance();
-        mPref.writeLong(
-                ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP, SystemClock.uptimeMillis());
-        mPref.writeBoolean(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true);
+        mPrefs = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
+        when(mProfileProvider.getOriginalProfile()).thenReturn(mProfile);
+        mPrefs.setLong(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP, SystemClock.uptimeMillis());
+        mPrefs.setBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, true);
 
         ShadowSystemClock.advanceBy(1, TimeUnit.MINUTES);
     }
 
     @After
     public void tearDown() {
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION);
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE);
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP);
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_REFERRER);
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID);
-        mPref.removeKey(ChromePreferenceKeys.CUSTOM_TABS_LAST_URL);
-
         ShadowSystemClock.reset();
+    }
+
+    @Test
+    public void testOnResumeWithNative_RecordsLastLaunchInProfilePrefs() {
+        String url = "https://example.com/";
+        when(mIntentDataProvider.getUrlToLoad()).thenReturn(url);
+        when(mIntentDataProvider.getClientPackageName()).thenReturn(PACKAGE_A);
+
+        createTracker().onResumeWithNative();
+
+        Assert.assertEquals(url, mPrefs.getString(Pref.CUSTOM_TABS_LAST_URL));
+        Assert.assertEquals(PACKAGE_A, mPrefs.getString(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE));
+        Assert.assertTrue(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_TASK_ID));
+        // The tab interaction records are reset for the next launch.
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+    }
+
+    @Test
+    public void testOnResumeWithNative_OffTheRecordDoesNotUseProfilePrefs() {
+        when(mIntentDataProvider.isOffTheRecord()).thenReturn(true);
+        when(mIntentDataProvider.getUrlToLoad()).thenReturn("https://example.com/");
+        when(mIntentDataProvider.getClientPackageName()).thenReturn(PACKAGE_A);
+
+        createTracker().onResumeWithNative();
+
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_URL));
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE));
+        Assert.assertFalse(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_TASK_ID));
+        Assert.assertTrue(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TIMESTAMP));
+        Assert.assertTrue(mPrefs.hasPrefPath(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION));
+    }
+
+    private CustomTabActivityLifecycleUmaTracker createTracker() {
+        OneshotSupplierImpl<ProfileProvider> profileProviderSupplier = new OneshotSupplierImpl<>();
+        profileProviderSupplier.set(mProfileProvider);
+        return new CustomTabActivityLifecycleUmaTracker(
+                Robolectric.buildActivity(Activity.class).get(),
+                mIntentDataProvider,
+                () -> null,
+                profileProviderSupplier,
+                mLifecycleDispatcher);
     }
 
     @Test
     public void testRecord_SamePackageName() {
         recordPrefForTesting(PACKAGE_A, null, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                PACKAGE_A, REFERRER_A, TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                PACKAGE_A, REFERRER_A, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.PACKAGE_NAME);
     }
 
@@ -75,7 +129,7 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_DiffPackageName() {
         recordPrefForTesting(PACKAGE_A, null, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                PACKAGE_B, REFERRER_B, TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                PACKAGE_B, REFERRER_B, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.DIFFERENT);
     }
 
@@ -83,7 +137,7 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_SameReferrer() {
         recordPrefForTesting(null, REFERRER_A, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                null, REFERRER_A, TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                null, REFERRER_A, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.REFERRER);
     }
 
@@ -91,7 +145,7 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_DiffReferrer() {
         recordPrefForTesting(null, REFERRER_A, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                null, REFERRER_B, TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                null, REFERRER_B, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.DIFFERENT);
     }
 
@@ -99,7 +153,7 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_Mixed_ReferrerThenPackage() {
         recordPrefForTesting(null, REFERRER_A, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                PACKAGE_A, "Random referral", TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                PACKAGE_A, "Random referral", TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.MIXED);
     }
 
@@ -107,7 +161,7 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_Mixed_PackageThenReferrer() {
         recordPrefForTesting(PACKAGE_A, null, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                null, REFERRER_A, TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                null, REFERRER_A, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.MIXED);
     }
 
@@ -115,7 +169,7 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_DiffUri() {
         recordPrefForTesting(null, REFERRER_A, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                PACKAGE_A, REFERRER_A, TASK_ID_123, mPref, /* launchWithSameUrl= */ false);
+                PACKAGE_A, REFERRER_A, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ false);
         assertNoInteractionRecorded();
     }
 
@@ -123,17 +177,17 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     public void testRecord_DiffTaskId() {
         recordPrefForTesting(PACKAGE_A, null, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                PACKAGE_A, REFERRER_A, 99, mPref, /* launchWithSameUrl= */ true);
+                PACKAGE_A, REFERRER_A, 99, mPrefs, /* launchWithSameUrl= */ true);
         assertInteractionRecorded(ClientIdentifierType.PACKAGE_NAME);
     }
 
     @Test
     public void testRecord_NoInteraction() {
-        mPref.writeBoolean(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, false);
+        mPrefs.setBoolean(Pref.CUSTOM_TABS_LAST_CLOSE_TAB_INTERACTION, false);
 
         recordPrefForTesting(PACKAGE_A, null, TASK_ID_123);
         CustomTabActivityLifecycleUmaTracker.recordForRetainableSessions(
-                PACKAGE_A, REFERRER_A, TASK_ID_123, mPref, /* launchWithSameUrl= */ true);
+                PACKAGE_A, REFERRER_A, TASK_ID_123, mPrefs, /* launchWithSameUrl= */ true);
         assertNoInteractionRecorded();
     }
 
@@ -171,9 +225,17 @@ public class CustomTabActivityLifecycleUmaTrackerUnitTest {
     }
 
     private void recordPrefForTesting(String prefPackageName, String prefReferrer, int prefTaskId) {
-        mPref.writeString(ChromePreferenceKeys.CUSTOM_TABS_LAST_CLIENT_PACKAGE, prefPackageName);
-        mPref.writeString(ChromePreferenceKeys.CUSTOM_TABS_LAST_REFERRER, prefReferrer);
-        mPref.writeInt(ChromePreferenceKeys.CUSTOM_TABS_LAST_TASK_ID, prefTaskId);
+        setOrClearString(Pref.CUSTOM_TABS_LAST_CLIENT_PACKAGE, prefPackageName);
+        setOrClearString(Pref.CUSTOM_TABS_LAST_REFERRER, prefReferrer);
+        mPrefs.setInteger(Pref.CUSTOM_TABS_LAST_TASK_ID, prefTaskId);
+    }
+
+    private void setOrClearString(String pref, String value) {
+        if (value == null) {
+            mPrefs.clearPref(pref);
+        } else {
+            mPrefs.setString(pref, value);
+        }
     }
 
     private void assertInteractionRecorded(@ClientIdentifierType String expectedSuffix) {

@@ -466,7 +466,7 @@ public class CustomTabObserver implements TabObserver {
     @Override
     public void onDestroyed(Tab tab) {
         TabInteractionRecorder observer = TabInteractionRecorder.getFromTab(tab);
-        if (observer != null) observer.onTabClosing();
+        if (observer != null) observer.onTabClosing(tab.getProfile());
         destroy();
     }
 
