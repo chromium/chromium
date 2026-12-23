@@ -1623,23 +1623,20 @@ void ChromeShelfController::CloseWindowedAppsFromRemovedExtension(
   CHECK(!app_id.empty());
   // This function cannot rely on the controller's enumeration functionality
   // since the extension has already been unloaded.
-  std::vector<ash::BrowserDelegate*> browsers_to_close;
+  //
+  // Closing a browser can synchronously close others, which destroys their
+  // delegates, so close each browser from within ForEachBrowser() rather than
+  // collecting pointers first.
   ash::BrowserController::GetInstance()->ForEachBrowser(
-      ash::BrowserController::BrowserOrder::kAscendingActivationTime,
+      ash::BrowserController::BrowserOrder::kAscendingCreationTime,
       [&](ash::BrowserDelegate& browser) {
         if (IsAppBrowser(browser) && browser.GetAppId() == app_id &&
-            profile == browser.GetBrowser().GetProfile()) {
-          browsers_to_close.push_back(&browser);
+            profile == browser.GetBrowser().GetProfile() &&
+            browser.GetWebContentsCount()) {
+          browser.CloseWebContentsAt(0, ash::BrowserDelegate::UserGesture::kNo);
         }
         return ash::BrowserController::kContinueIteration;
       });
-  while (!browsers_to_close.empty()) {
-    ash::BrowserDelegate* browser = browsers_to_close.back();
-    if (browser->GetWebContentsCount()) {
-      browser->CloseWebContentsAt(0, ash::BrowserDelegate::UserGesture::kNo);
-    }
-    browsers_to_close.pop_back();
-  }
 }
 
 void ChromeShelfController::AddAppUpdaterAndIconLoader(Profile* profile) {
