@@ -19,6 +19,9 @@ crbug.com/584512866 [ Linux ] inspector-protocol/worker/worker-no-js-in-interrup
 # navigation; the BiDi mapper and test JS run in V8's simulator. Takes ~165 s
 # on an idle bot and exceeds the 300 s long timeout under parallel load.
 crbug.com/593725518 [ Linux ] external/wpt/digital-credentials/bfcache-pending-request.https.html [ Skip ]
+# Tight 1,000,000-iteration object allocation loop + GC per subtest blocks the
+# main thread under MSan until wptrunner marks the browser unresponsive (CRASH).
+crbug.com/599827003 [ Linux ] external/wpt/dom/nodes/node-realm-preserved-across-gc.html [ Skip ]
 
 
 # Deliberate infinite recursion. A JS exception is expected, but may crash with
