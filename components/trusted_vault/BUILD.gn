@@ -7,6 +7,8 @@ static_library("trusted_vault") {
     "features.cc",
     "features.h",
     "local_recovery_factor.h",
+    "product_key_and_version.cc",
+    "product_key_and_version.h",
     "trusted_vault_client.h",
     "trusted_vault_histograms.cc",
     "trusted_vault_histograms.h",

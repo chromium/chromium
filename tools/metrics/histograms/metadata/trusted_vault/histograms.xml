@@ -355,6 +355,7 @@ chromium-metrics-reviews@google.com.
         summary="Downloading of recovery factors for key rotation"/>
     <variant name=".DownloadSecurityDomainState"
         summary="Downloading of the security domain state"/>
+    <variant name=".ListProductKeys" summary="Listing of wrapped product keys"/>
     <variant name=".RegisterDevice" summary="Local device registration"/>
     <variant name=".RegisterGaiaPassword" summary="Gaia password registration"/>
     <variant name=".RegisterGooglePasswordManagerPIN"
@@ -368,6 +369,8 @@ chromium-metrics-reviews@google.com.
         summary="Registration of an authentication factor of unspecified type"/>
     <variant name=".ReregisterDevice" summary="Local device re-registration"/>
     <variant name=".RotateSharedKey" summary="Rotation of the shared key"/>
+    <variant name=".StoreProductKey"
+        summary="Storing of a wrapped product key"/>
   </token>
 <!-- LINT.ThenChange(/components/trusted_vault/trusted_vault_histograms.cc:TrustedVaultURLFetchReason) -->
 

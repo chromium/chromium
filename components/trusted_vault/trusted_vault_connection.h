@@ -9,12 +9,15 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <variant>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/time/time.h"
 #include "base/types/strong_alias.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 
 struct CoreAccountInfo;
@@ -101,6 +104,50 @@ enum class TrustedVaultDownloadPasswordPublicKeyStatus {
   // Used for all network errors.
   kNetworkError,
   // Used for all http and protocol errors, when no statuses above fits.
+  kOtherError,
+};
+
+enum class TrustedVaultDownloadProductKeysStatus {
+  kSuccess,
+  // The server returned one or more wrapped product keys for `product_name`,
+  // but the latest `product_key_epoch` (or all entries) could not be unwrapped
+  // with the provided `domain_keys` (e.g. local domain keys are stale and
+  // missing a newer `shared_key_epoch`, or AEAD decryption failed).
+  kKeyUnwrapFailed,
+  // Used when request wasn't sent due to transient auth error that prevented
+  // fetching an access token.
+  kTransientAccessTokenFetchError,
+  // Used when request wasn't sent due to persistent auth error that prevented
+  // fetching an access token.
+  kPersistentAccessTokenFetchError,
+  // Used when request wasn't sent because primary account changed meanwhile.
+  kPrimaryAccountChangeAccessTokenFetchError,
+  // Used for all network errors.
+  kNetworkError,
+  // Used for all http and protocol errors not covered by the above.
+  kOtherError,
+};
+
+enum class TrustedVaultUploadProductKeyStatus {
+  kSuccess,
+  // Used when the server rejects the request with HTTP 400 (e.g.
+  // `FAILED_PRECONDITION` when the domain does not exist, is still
+  // pre-enrolled, or `shared_key_epoch` does not match the server's current
+  // epoch; or `INVALID_ARGUMENT`). Note that `StoreProductKey` is not a
+  // create-if-absent operation and does not reject when a product key already
+  // exists.
+  kPreconditionFailed,
+  // Used when request wasn't sent due to transient auth error that prevented
+  // fetching an access token.
+  kTransientAccessTokenFetchError,
+  // Used when request wasn't sent due to persistent auth error that prevented
+  // fetching an access token.
+  kPersistentAccessTokenFetchError,
+  // Used when request wasn't sent because primary account changed meanwhile.
+  kPrimaryAccountChangeAccessTokenFetchError,
+  // Used for all network errors.
+  kNetworkError,
+  // Used for all http and protocol errors not covered by the above.
   kOtherError,
 };
 
@@ -342,6 +389,17 @@ class TrustedVaultConnection {
   using RotateSharedKeyCallback =
       base::OnceCallback<void(TrustedVaultKeyRotationStatus,
                               /*new_key_version=*/int)>;
+  // The result of downloading product keys. On `kSuccess`, `product_keys` are
+  // sorted by ascending `version` (`product_key_epoch`).
+  using DownloadProductKeysCallback = base::OnceCallback<void(
+      TrustedVaultDownloadProductKeysStatus,
+      std::vector<ProductKeyAndVersion> /*product_keys*/)>;
+  // The result of uploading a product key. If the status is `kSuccess`,
+  // `product_key` carries the uploaded key and its newly assigned epoch (> 0),
+  // otherwise it is `std::nullopt`.
+  using UploadProductKeyCallback = base::OnceCallback<void(
+      TrustedVaultUploadProductKeyStatus,
+      std::optional<ProductKeyAndVersion> /*product_key*/)>;
 
   // Used to control ongoing request lifetime, destroying Request object causes
   // request cancellation. Callers must destroy returned `Request` objects
@@ -482,6 +540,34 @@ class TrustedVaultConnection {
       bool force_strong_read,
       DownloadAuthenticationFactorsRegistrationStateCallback callback,
       base::RepeatingClosure keep_alive_callback) = 0;
+
+  // Asynchronously downloads and unwraps all product keys for `product_name`
+  // using matching `domain_keys` (matched by `shared_key_epoch`). Older
+  // historical entries whose `shared_key_epoch` is not present in
+  // `domain_keys` or that fail decryption are skipped. Returns `kSuccess` with
+  // an empty vector if the server holds no wrapped keys for `product_name`,
+  // `kOtherError` if all entries for `product_name` have non-positive
+  // `product_key_epoch`, or `kKeyUnwrapFailed` if the latest
+  // `product_key_epoch` (or all entries) could not be unwrapped.
+  // `product_name` must be non-empty.
+  [[nodiscard]] virtual std::unique_ptr<Request> DownloadProductKeys(
+      const CoreAccountInfo& account_info,
+      std::string_view product_name,
+      const std::vector<TrustedVaultKeyAndVersion>& domain_keys,
+      DownloadProductKeysCallback callback) = 0;
+
+  // Wraps `product_key` synchronously using `wrapping_domain_key` and
+  // asynchronously uploads it for `product_name`. `product_name` must be
+  // non-empty and `wrapping_domain_key.version` must be strictly positive.
+  // Local wrapping failures (e.g. empty `product_key`, unsupported domain key
+  // length, or all-zero domain key) invoke `callback` asynchronously with
+  // `kOtherError` without making a network request.
+  [[nodiscard]] virtual std::unique_ptr<Request> UploadProductKey(
+      const CoreAccountInfo& account_info,
+      std::string_view product_name,
+      const TrustedVaultKeyAndVersion& wrapping_domain_key,
+      base::span<const uint8_t> product_key,
+      UploadProductKeyCallback callback) = 0;
 };
 
 }  // namespace trusted_vault

@@ -55,6 +55,10 @@ std::string GetTrustedVaultURLFetchReasonSuffix(
       return "RotateSharedKey";
     case TrustedVaultURLFetchReasonForUMA::kReregisterDevice:
       return "ReregisterDevice";
+    case TrustedVaultURLFetchReasonForUMA::kListProductKeys:
+      return "ListProductKeys";
+    case TrustedVaultURLFetchReasonForUMA::kStoreProductKey:
+      return "StoreProductKey";
   }
 
   NOTREACHED();

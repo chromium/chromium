@@ -22,6 +22,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -37,6 +38,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/download_keys_response_handler.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
@@ -611,6 +613,164 @@ void ProcessDownloadGaiaPasswordPublicKeyResponse(
                           ProtoStringToBytes(key_str));
 }
 
+TrustedVaultDownloadProductKeysStatus HttpStatusToDownloadProductKeysStatus(
+    TrustedVaultRequest::HttpStatus http_status) {
+  switch (http_status) {
+    case TrustedVaultRequest::HttpStatus::kSuccess:
+      NOTREACHED();
+    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
+      return TrustedVaultDownloadProductKeysStatus::
+          kTransientAccessTokenFetchError;
+    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
+      return TrustedVaultDownloadProductKeysStatus::
+          kPersistentAccessTokenFetchError;
+    case TrustedVaultRequest::HttpStatus::
+        kPrimaryAccountChangeAccessTokenFetchError:
+      return TrustedVaultDownloadProductKeysStatus::
+          kPrimaryAccountChangeAccessTokenFetchError;
+    case TrustedVaultRequest::HttpStatus::kNetworkError:
+      return TrustedVaultDownloadProductKeysStatus::kNetworkError;
+    case TrustedVaultRequest::HttpStatus::kBadRequest:
+    case TrustedVaultRequest::HttpStatus::kNotFound:
+    case TrustedVaultRequest::HttpStatus::kConflict:
+    case TrustedVaultRequest::HttpStatus::kOtherError:
+      return TrustedVaultDownloadProductKeysStatus::kOtherError;
+  }
+  NOTREACHED();
+}
+
+TrustedVaultUploadProductKeyStatus HttpStatusToUploadProductKeyStatus(
+    TrustedVaultRequest::HttpStatus http_status) {
+  switch (http_status) {
+    case TrustedVaultRequest::HttpStatus::kSuccess:
+      NOTREACHED();
+    case TrustedVaultRequest::HttpStatus::kBadRequest:
+      return TrustedVaultUploadProductKeyStatus::kPreconditionFailed;
+    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
+      return TrustedVaultUploadProductKeyStatus::
+          kTransientAccessTokenFetchError;
+    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
+      return TrustedVaultUploadProductKeyStatus::
+          kPersistentAccessTokenFetchError;
+    case TrustedVaultRequest::HttpStatus::
+        kPrimaryAccountChangeAccessTokenFetchError:
+      return TrustedVaultUploadProductKeyStatus::
+          kPrimaryAccountChangeAccessTokenFetchError;
+    case TrustedVaultRequest::HttpStatus::kNetworkError:
+      return TrustedVaultUploadProductKeyStatus::kNetworkError;
+    case TrustedVaultRequest::HttpStatus::kNotFound:
+    case TrustedVaultRequest::HttpStatus::kConflict:
+    case TrustedVaultRequest::HttpStatus::kOtherError:
+      return TrustedVaultUploadProductKeyStatus::kOtherError;
+  }
+  NOTREACHED();
+}
+
+void ProcessDownloadProductKeysResponse(
+    const std::string& product_name,
+    const std::vector<TrustedVaultKeyAndVersion>& domain_keys,
+    TrustedVaultConnection::DownloadProductKeysCallback callback,
+    base::expected<trusted_vault_pb::ListProductKeysResponse,
+                   TrustedVaultRequest::HttpStatus> response) {
+  if (!response.has_value()) {
+    std::move(callback).Run(
+        HttpStatusToDownloadProductKeysStatus(response.error()), {});
+    return;
+  }
+
+  std::map<int, base::span<const uint8_t>> domain_keys_by_epoch;
+  for (const TrustedVaultKeyAndVersion& domain_key : domain_keys) {
+    if (domain_key.version <= 0) {
+      continue;
+    }
+    domain_keys_by_epoch.emplace(domain_key.version, domain_key.key);
+  }
+
+  bool saw_wrapped_key_for_product = false;
+  int max_product_key_epoch = 0;
+  std::map<int, std::vector<uint8_t>> unwrapped_by_epoch;
+  for (const trusted_vault_pb::WrappedProductKeysByProductName& by_product :
+       response->wrapped_product_keys()) {
+    if (by_product.product_name() != product_name) {
+      continue;
+    }
+    for (const trusted_vault_pb::WrappedProductKey& wrapped_key :
+         by_product.wrapped_product_keys()) {
+      saw_wrapped_key_for_product = true;
+      if (wrapped_key.product_key_epoch() <= 0) {
+        continue;
+      }
+      max_product_key_epoch =
+          std::max(max_product_key_epoch, wrapped_key.product_key_epoch());
+      if (wrapped_key.shared_key_epoch() <= 0 ||
+          unwrapped_by_epoch.contains(wrapped_key.product_key_epoch())) {
+        continue;
+      }
+      auto domain_key_it =
+          domain_keys_by_epoch.find(wrapped_key.shared_key_epoch());
+      if (domain_key_it == domain_keys_by_epoch.end()) {
+        continue;
+      }
+      std::optional<std::vector<uint8_t>> unwrapped = UnwrapProductKey(
+          domain_key_it->second,
+          base::as_byte_span(wrapped_key.wrapped_product_key_material()));
+      if (!unwrapped.has_value()) {
+        continue;
+      }
+      unwrapped_by_epoch.emplace(wrapped_key.product_key_epoch(),
+                                 std::move(*unwrapped));
+    }
+  }
+
+  // Every server entry had a non-positive epoch, so the response is malformed
+  // rather than a stale-domain-key unwrap failure.
+  if (saw_wrapped_key_for_product && max_product_key_epoch == 0) {
+    std::move(callback).Run(TrustedVaultDownloadProductKeysStatus::kOtherError,
+                            {});
+    return;
+  }
+
+  // Require the highest epoch to unwrap so callers detect stale local domain
+  // keys instead of silently continuing with an older product key.
+  if (saw_wrapped_key_for_product &&
+      !unwrapped_by_epoch.contains(max_product_key_epoch)) {
+    std::move(callback).Run(
+        TrustedVaultDownloadProductKeysStatus::kKeyUnwrapFailed, {});
+    return;
+  }
+
+  std::vector<ProductKeyAndVersion> result;
+  result.reserve(unwrapped_by_epoch.size());
+  for (auto& [epoch, key] : unwrapped_by_epoch) {
+    result.emplace_back(std::move(key), epoch);
+  }
+  std::move(callback).Run(TrustedVaultDownloadProductKeysStatus::kSuccess,
+                          std::move(result));
+}
+
+void ProcessUploadProductKeyResponse(
+    std::vector<uint8_t> product_key,
+    TrustedVaultConnection::UploadProductKeyCallback callback,
+    base::expected<trusted_vault_pb::StoreProductKeyResponse,
+                   TrustedVaultRequest::HttpStatus> response) {
+  if (!response.has_value()) {
+    std::move(callback).Run(
+        HttpStatusToUploadProductKeyStatus(response.error()), std::nullopt);
+    return;
+  }
+
+  if (response->new_product_key_epoch() <= 0) {
+    std::move(callback).Run(TrustedVaultUploadProductKeyStatus::kOtherError,
+                            std::nullopt);
+    return;
+  }
+
+  std::move(callback).Run(
+      TrustedVaultUploadProductKeyStatus::kSuccess,
+      ProductKeyAndVersion(std::move(product_key),
+                           response->new_product_key_epoch()));
+}
+
 // Coordinates rotating a security domain's shared key, which is performed
 // through the following stages:
 //
@@ -1101,6 +1261,58 @@ TrustedVaultConnectionImpl::DownloadAuthenticationFactorsRegistrationState(
       std::move(recovery_factor_filter), force_strong_read,
       *security_domain_service_client_, std::move(callback),
       std::move(keep_alive_callback));
+}
+
+std::unique_ptr<TrustedVaultConnection::Request>
+TrustedVaultConnectionImpl::DownloadProductKeys(
+    const CoreAccountInfo& account_info,
+    std::string_view product_name,
+    const std::vector<TrustedVaultKeyAndVersion>& domain_keys,
+    DownloadProductKeysCallback callback) {
+  CHECK(!product_name.empty());
+  return security_domain_service_client_->ListProductKeys(
+      account_info.account_id, product_name,
+      /*max_retry_duration=*/base::Seconds(0),
+      MakeFetchStatusCallback(
+          /*security_domain_id=*/std::nullopt,
+          TrustedVaultURLFetchReasonForUMA::kListProductKeys),
+      base::BindOnce(&ProcessDownloadProductKeysResponse,
+                     std::string(product_name), domain_keys,
+                     std::move(callback)));
+}
+
+std::unique_ptr<TrustedVaultConnection::Request>
+TrustedVaultConnectionImpl::UploadProductKey(
+    const CoreAccountInfo& account_info,
+    std::string_view product_name,
+    const TrustedVaultKeyAndVersion& wrapping_domain_key,
+    base::span<const uint8_t> product_key,
+    UploadProductKeyCallback callback) {
+  CHECK(!product_name.empty());
+  CHECK_GT(wrapping_domain_key.version, 0);
+  std::optional<std::vector<uint8_t>> wrapped_key =
+      WrapProductKey(wrapping_domain_key.key, product_key);
+  if (!wrapped_key.has_value()) {
+    return std::make_unique<CancelableRequest>(base::BindOnce(
+        std::move(callback), TrustedVaultUploadProductKeyStatus::kOtherError,
+        std::nullopt));
+  }
+
+  trusted_vault_pb::StoreProductKeyRequest request_proto;
+  request_proto.set_product_name(std::string(product_name));
+  AssignBytesToProtoString(
+      *wrapped_key, request_proto.mutable_wrapped_product_key_material());
+  request_proto.set_shared_key_epoch(wrapping_domain_key.version);
+
+  return security_domain_service_client_->StoreProductKey(
+      account_info.account_id, request_proto,
+      MakeFetchStatusCallback(
+          /*security_domain_id=*/std::nullopt,
+          TrustedVaultURLFetchReasonForUMA::kStoreProductKey),
+      base::BindOnce(
+          &ProcessUploadProductKeyResponse,
+          std::vector<uint8_t>(product_key.begin(), product_key.end()),
+          std::move(callback)));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>

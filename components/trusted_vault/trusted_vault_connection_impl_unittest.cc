@@ -19,6 +19,7 @@
 #include "base/base64url.h"
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -40,6 +41,7 @@
 #include "base/types/expected.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/features.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
@@ -270,6 +272,37 @@ struct PendingRotateSharedKeyCall {
   SecurityDomainServiceClient::RotateSharedKeyCallback callback;
 };
 
+struct PendingListProductKeysCall {
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::ListProductKeysCallback callback;
+};
+
+struct PendingStoreProductKeyCall {
+  trusted_vault_pb::StoreProductKeyRequest request;
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::StoreProductKeyCallback callback;
+};
+
+using DownloadProductKeysFuture =
+    base::test::TestFuture<TrustedVaultDownloadProductKeysStatus,
+                           std::vector<ProductKeyAndVersion>>;
+using UploadProductKeyFuture =
+    base::test::TestFuture<TrustedVaultUploadProductKeyStatus,
+                           std::optional<ProductKeyAndVersion>>;
+
+void AddWrappedProductKey(
+    trusted_vault_pb::WrappedProductKeysByProductName* by_product,
+    base::span<const uint8_t> wrapped_material,
+    int shared_key_epoch,
+    int product_key_epoch) {
+  trusted_vault_pb::WrappedProductKey* entry =
+      by_product->add_wrapped_product_keys();
+  AssignBytesToProtoString(wrapped_material,
+                           entry->mutable_wrapped_product_key_material());
+  entry->set_shared_key_epoch(shared_key_epoch);
+  entry->set_product_key_epoch(product_key_epoch);
+}
+
 class TrustedVaultConnectionImplTest
     : public testing::TestWithParam<SecurityDomainId> {
  public:
@@ -387,6 +420,45 @@ class TrustedVaultConnectionImplTest
                 TrustedVaultRequest::RecordFetchStatusCallback
                     fetch_status_callback,
                 SecurityDomainServiceClient::RotateSharedKeyCallback callback) {
+              pending_call->request = req;
+              pending_call->record_fetch_status_callback =
+                  std::move(fetch_status_callback);
+              pending_call->callback = std::move(callback);
+              return std::make_unique<TrustedVaultConnection::Request>();
+            });
+  }
+
+  void ExpectListProductKeys(PendingListProductKeysCall* pending_call,
+                             std::string_view expected_product_name) {
+    EXPECT_CALL(*mock_security_domain_service_client_,
+                ListProductKeys(
+                    Eq(CoreAccountId()),
+                    Eq(std::optional<std::string_view>(expected_product_name)),
+                    Eq(base::Seconds(0)), _, _))
+        .WillOnce(
+            [pending_call](
+                const CoreAccountId&, std::optional<std::string_view>,
+                base::TimeDelta,
+                TrustedVaultRequest::RecordFetchStatusCallback
+                    fetch_status_callback,
+                SecurityDomainServiceClient::ListProductKeysCallback callback) {
+              pending_call->record_fetch_status_callback =
+                  std::move(fetch_status_callback);
+              pending_call->callback = std::move(callback);
+              return std::make_unique<TrustedVaultConnection::Request>();
+            });
+  }
+
+  void ExpectStoreProductKey(PendingStoreProductKeyCall* pending_call) {
+    EXPECT_CALL(*mock_security_domain_service_client_,
+                StoreProductKey(Eq(CoreAccountId()), _, _, _))
+        .WillOnce(
+            [pending_call](
+                const CoreAccountId&,
+                const trusted_vault_pb::StoreProductKeyRequest& req,
+                TrustedVaultRequest::RecordFetchStatusCallback
+                    fetch_status_callback,
+                SecurityDomainServiceClient::StoreProductKeyCallback callback) {
               pending_call->request = req;
               pending_call->record_fetch_status_callback =
                   std::move(fetch_status_callback);
@@ -2633,6 +2705,399 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyCancellation) {
                                    kPrimaryAccountChangeAccessTokenFetchError);
     EXPECT_EQ(request, nullptr);
   }
+}
+
+TEST_P(TrustedVaultConnectionImplTest, DownloadProductKeysSuccess) {
+  constexpr char kProductName[] = "test_product";
+  const std::vector<uint8_t> domain_key_1(32, 0x11);
+  const std::vector<uint8_t> domain_key_2(16, 0x22);
+  const std::vector<uint8_t> version_0_key(32, 0x33);
+  const std::vector<uint8_t> product_key_epoch_7(32, 0x77);
+  const std::vector<uint8_t> product_key_epoch_12(32, 0xcc);
+
+  std::optional<std::vector<uint8_t>> wrapped_epoch_7 =
+      WrapProductKey(domain_key_1, product_key_epoch_7);
+  std::optional<std::vector<uint8_t>> wrapped_epoch_12 =
+      WrapProductKey(domain_key_2, product_key_epoch_12);
+  std::optional<std::vector<uint8_t>> wrapped_with_version_0_key =
+      WrapProductKey(version_0_key, product_key_epoch_7);
+  std::optional<std::vector<uint8_t>> wrapped_epoch_7_alt =
+      WrapProductKey(domain_key_2, std::vector<uint8_t>(32, 0x99));
+  ASSERT_TRUE(wrapped_epoch_7.has_value());
+  ASSERT_TRUE(wrapped_epoch_12.has_value());
+  ASSERT_TRUE(wrapped_with_version_0_key.has_value());
+  ASSERT_TRUE(wrapped_epoch_7_alt.has_value());
+
+  PendingListProductKeysCall pending_call;
+  ExpectListProductKeys(&pending_call, kProductName);
+
+  DownloadProductKeysFuture future;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->DownloadProductKeys(
+          CoreAccountInfo(), kProductName,
+          {TrustedVaultKeyAndVersion(version_0_key, /*version=*/0),
+           TrustedVaultKeyAndVersion(domain_key_1, /*version=*/3),
+           TrustedVaultKeyAndVersion(domain_key_2, /*version=*/5)},
+          future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+
+  base::HistogramTester histogram_tester;
+  pending_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.SecurityDomainServiceURLFetchResponse.ListProductKeys."
+      "NoSecurityDomain",
+      net::HTTP_OK, 1);
+
+  trusted_vault_pb::ListProductKeysResponse response_proto;
+  // Unrelated product should be ignored.
+  auto* other_product = response_proto.add_wrapped_product_keys();
+  other_product->set_product_name("other_product");
+  AddWrappedProductKey(other_product, *wrapped_epoch_7, /*shared_key_epoch=*/3,
+                       /*product_key_epoch=*/99);
+
+  auto* target_product = response_proto.add_wrapped_product_keys();
+  target_product->set_product_name(kProductName);
+  // Out-of-order epochs (12 before 7), skippable historical/invalid entries,
+  // and duplicate `product_key_epoch` entries (unknown epoch first, then valid
+  // epoch 7, then a duplicate that should not overwrite the first unwrapped).
+  AddWrappedProductKey(target_product, *wrapped_epoch_12, 5, 12);
+  AddWrappedProductKey(target_product, *wrapped_epoch_7, 999, 5);
+  AddWrappedProductKey(target_product,
+                       base::as_byte_span(std::string_view("corrupted_bytes")),
+                       3, 6);
+  AddWrappedProductKey(target_product, *wrapped_epoch_7, 3, 0);
+  AddWrappedProductKey(target_product, *wrapped_with_version_0_key, 0, 4);
+  AddWrappedProductKey(target_product, *wrapped_epoch_7, 999, 7);
+  AddWrappedProductKey(target_product, *wrapped_epoch_7, 3, 7);
+  AddWrappedProductKey(target_product, *wrapped_epoch_7_alt, 5, 7);
+
+  std::move(pending_call.callback).Run(response_proto);
+
+  EXPECT_EQ(future.Get<0>(), TrustedVaultDownloadProductKeysStatus::kSuccess);
+  const std::vector<ProductKeyAndVersion>& downloaded = future.Get<1>();
+  ASSERT_THAT(downloaded, SizeIs(2));
+  EXPECT_EQ(downloaded[0], ProductKeyAndVersion(product_key_epoch_7, 7));
+  EXPECT_EQ(downloaded[1], ProductKeyAndVersion(product_key_epoch_12, 12));
+}
+
+TEST_P(TrustedVaultConnectionImplTest, DownloadProductKeysEmptyOnServer) {
+  constexpr char kProductName[] = "test_product";
+  const std::vector<uint8_t> domain_key(32, 0x11);
+  std::optional<std::vector<uint8_t>> wrapped_key =
+      WrapProductKey(domain_key, std::vector<uint8_t>(32, 0x77));
+  ASSERT_TRUE(wrapped_key.has_value());
+
+  // Both an empty response and a response containing only unrelated products
+  // return `kSuccess` with an empty key list.
+  for (bool include_other_product : {false, true}) {
+    PendingListProductKeysCall pending_call;
+    ExpectListProductKeys(&pending_call, kProductName);
+
+    DownloadProductKeysFuture future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadProductKeys(
+            CoreAccountInfo(), kProductName,
+            {TrustedVaultKeyAndVersion(domain_key, /*version=*/3)},
+            future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+
+    trusted_vault_pb::ListProductKeysResponse response_proto;
+    if (include_other_product) {
+      auto* other_product = response_proto.add_wrapped_product_keys();
+      other_product->set_product_name("other_product");
+      AddWrappedProductKey(other_product, *wrapped_key, /*shared_key_epoch=*/3,
+                           /*product_key_epoch=*/1);
+    }
+
+    std::move(pending_call.callback).Run(response_proto);
+
+    EXPECT_EQ(future.Get<0>(), TrustedVaultDownloadProductKeysStatus::kSuccess);
+    EXPECT_THAT(future.Get<1>(), IsEmpty());
+  }
+}
+
+TEST_P(TrustedVaultConnectionImplTest, DownloadProductKeysUnwrapFailed) {
+  constexpr char kProductName[] = "test_product";
+  const std::vector<uint8_t> domain_key(32, 0x11);
+  const std::vector<uint8_t> other_domain_key(32, 0x22);
+  const std::vector<uint8_t> product_key(32, 0x77);
+  std::optional<std::vector<uint8_t>> wrapped_with_known_key =
+      WrapProductKey(domain_key, product_key);
+  std::optional<std::vector<uint8_t>> wrapped_with_other_key =
+      WrapProductKey(other_domain_key, product_key);
+  ASSERT_TRUE(wrapped_with_known_key.has_value());
+  ASSERT_TRUE(wrapped_with_other_key.has_value());
+
+  // Unknown `shared_key_epoch` (99) and authentication failure with matching
+  // epoch (3) both report `kKeyUnwrapFailed`.
+  for (int shared_key_epoch : {99, 3}) {
+    PendingListProductKeysCall pending_call;
+    ExpectListProductKeys(&pending_call, kProductName);
+
+    DownloadProductKeysFuture future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadProductKeys(
+            CoreAccountInfo(), kProductName,
+            {TrustedVaultKeyAndVersion(domain_key, /*version=*/3)},
+            future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+
+    trusted_vault_pb::ListProductKeysResponse response_proto;
+    auto* target_product = response_proto.add_wrapped_product_keys();
+    target_product->set_product_name(kProductName);
+    AddWrappedProductKey(target_product, *wrapped_with_other_key,
+                         shared_key_epoch, /*product_key_epoch=*/1);
+
+    std::move(pending_call.callback).Run(response_proto);
+
+    EXPECT_EQ(future.Get<0>(),
+              TrustedVaultDownloadProductKeysStatus::kKeyUnwrapFailed);
+    EXPECT_THAT(future.Get<1>(), IsEmpty());
+  }
+
+  // Older epoch 1 unwraps, but newer epoch 2 was wrapped with an unknown
+  // `shared_key_epoch` (stale local domain keys) -> `kKeyUnwrapFailed`.
+  PendingListProductKeysCall pending_call;
+  ExpectListProductKeys(&pending_call, kProductName);
+
+  DownloadProductKeysFuture future;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->DownloadProductKeys(
+          CoreAccountInfo(), kProductName,
+          {TrustedVaultKeyAndVersion(domain_key, /*version=*/3)},
+          future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+
+  trusted_vault_pb::ListProductKeysResponse response_proto;
+  auto* target_product = response_proto.add_wrapped_product_keys();
+  target_product->set_product_name(kProductName);
+  AddWrappedProductKey(target_product, *wrapped_with_known_key, 3, 1);
+  AddWrappedProductKey(target_product, *wrapped_with_other_key, 5, 2);
+
+  std::move(pending_call.callback).Run(response_proto);
+
+  EXPECT_EQ(future.Get<0>(),
+            TrustedVaultDownloadProductKeysStatus::kKeyUnwrapFailed);
+  EXPECT_THAT(future.Get<1>(), IsEmpty());
+}
+
+TEST_P(TrustedVaultConnectionImplTest, DownloadProductKeysMalformedEpochsOnly) {
+  constexpr char kProductName[] = "test_product";
+  const std::vector<uint8_t> domain_key(32, 0x11);
+  std::optional<std::vector<uint8_t>> wrapped_key =
+      WrapProductKey(domain_key, std::vector<uint8_t>(32, 0x77));
+  ASSERT_TRUE(wrapped_key.has_value());
+
+  PendingListProductKeysCall pending_call;
+  ExpectListProductKeys(&pending_call, kProductName);
+
+  DownloadProductKeysFuture future;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->DownloadProductKeys(
+          CoreAccountInfo(), kProductName,
+          {TrustedVaultKeyAndVersion(domain_key, /*version=*/3)},
+          future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+
+  trusted_vault_pb::ListProductKeysResponse response_proto;
+  auto* target_product = response_proto.add_wrapped_product_keys();
+  target_product->set_product_name(kProductName);
+  AddWrappedProductKey(target_product, *wrapped_key, 3, 0);
+  AddWrappedProductKey(target_product, *wrapped_key, 3, -1);
+
+  std::move(pending_call.callback).Run(response_proto);
+
+  EXPECT_EQ(future.Get<0>(),
+            TrustedVaultDownloadProductKeysStatus::kOtherError);
+  EXPECT_THAT(future.Get<1>(), IsEmpty());
+}
+
+TEST_P(TrustedVaultConnectionImplTest, DownloadProductKeysErrors) {
+  constexpr char kProductName[] = "test_product";
+  struct ErrorCase {
+    TrustedVaultRequest::HttpStatus http_status;
+    TrustedVaultDownloadProductKeysStatus expected_status;
+  };
+  constexpr ErrorCase kErrorCases[] = {
+      {TrustedVaultRequest::HttpStatus::kNetworkError,
+       TrustedVaultDownloadProductKeysStatus::kNetworkError},
+      {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+       TrustedVaultDownloadProductKeysStatus::kTransientAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+       TrustedVaultDownloadProductKeysStatus::kPersistentAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::
+           kPrimaryAccountChangeAccessTokenFetchError,
+       TrustedVaultDownloadProductKeysStatus::
+           kPrimaryAccountChangeAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kBadRequest,
+       TrustedVaultDownloadProductKeysStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kNotFound,
+       TrustedVaultDownloadProductKeysStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kConflict,
+       TrustedVaultDownloadProductKeysStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kOtherError,
+       TrustedVaultDownloadProductKeysStatus::kOtherError},
+  };
+
+  for (const ErrorCase& error_case : kErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    PendingListProductKeysCall pending_call;
+    ExpectListProductKeys(&pending_call, kProductName);
+
+    DownloadProductKeysFuture future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadProductKeys(CoreAccountInfo(), kProductName, {},
+                                          future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    std::move(pending_call.callback)
+        .Run(base::unexpected(error_case.http_status));
+
+    EXPECT_EQ(future.Get<0>(), error_case.expected_status);
+    EXPECT_THAT(future.Get<1>(), IsEmpty());
+  }
+}
+
+TEST_P(TrustedVaultConnectionImplTest, UploadProductKeySuccess) {
+  constexpr char kProductName[] = "test_product";
+  const TrustedVaultKeyAndVersion wrapping_domain_key(
+      /*key=*/std::vector<uint8_t>(32, 0x33), /*version=*/5);
+  const std::vector<uint8_t> product_key(32, 0xaa);
+
+  PendingStoreProductKeyCall pending_call;
+  ExpectStoreProductKey(&pending_call);
+
+  UploadProductKeyFuture future;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->UploadProductKey(CoreAccountInfo(), kProductName,
+                                     wrapping_domain_key, product_key,
+                                     future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+
+  EXPECT_EQ(pending_call.request.product_name(), kProductName);
+  EXPECT_EQ(pending_call.request.shared_key_epoch(), 5);
+  EXPECT_EQ(UnwrapProductKey(
+                wrapping_domain_key.key,
+                base::as_byte_span(
+                    pending_call.request.wrapped_product_key_material())),
+            product_key);
+
+  base::HistogramTester histogram_tester;
+  pending_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.SecurityDomainServiceURLFetchResponse.StoreProductKey."
+      "NoSecurityDomain",
+      net::HTTP_OK, 1);
+
+  trusted_vault_pb::StoreProductKeyResponse response_proto;
+  response_proto.set_new_product_key_epoch(4);
+  std::move(pending_call.callback).Run(response_proto);
+
+  EXPECT_EQ(future.Get<0>(), TrustedVaultUploadProductKeyStatus::kSuccess);
+  EXPECT_EQ(future.Get<1>(), ProductKeyAndVersion(product_key, 4));
+}
+
+TEST_P(TrustedVaultConnectionImplTest, UploadProductKeyErrors) {
+  constexpr char kProductName[] = "test_product";
+  const TrustedVaultKeyAndVersion wrapping_domain_key(
+      /*key=*/std::vector<uint8_t>(32, 0x33), /*version=*/5);
+  const std::vector<uint8_t> product_key(32, 0xaa);
+
+  struct ErrorCase {
+    TrustedVaultRequest::HttpStatus http_status;
+    TrustedVaultUploadProductKeyStatus expected_status;
+  };
+  constexpr ErrorCase kErrorCases[] = {
+      {TrustedVaultRequest::HttpStatus::kBadRequest,
+       TrustedVaultUploadProductKeyStatus::kPreconditionFailed},
+      {TrustedVaultRequest::HttpStatus::kNetworkError,
+       TrustedVaultUploadProductKeyStatus::kNetworkError},
+      {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+       TrustedVaultUploadProductKeyStatus::kTransientAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+       TrustedVaultUploadProductKeyStatus::kPersistentAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::
+           kPrimaryAccountChangeAccessTokenFetchError,
+       TrustedVaultUploadProductKeyStatus::
+           kPrimaryAccountChangeAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kNotFound,
+       TrustedVaultUploadProductKeyStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kConflict,
+       TrustedVaultUploadProductKeyStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kOtherError,
+       TrustedVaultUploadProductKeyStatus::kOtherError},
+  };
+
+  for (const ErrorCase& error_case : kErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    PendingStoreProductKeyCall pending_call;
+    ExpectStoreProductKey(&pending_call);
+
+    UploadProductKeyFuture future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->UploadProductKey(CoreAccountInfo(), kProductName,
+                                       wrapping_domain_key, product_key,
+                                       future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    std::move(pending_call.callback)
+        .Run(base::unexpected(error_case.http_status));
+
+    EXPECT_EQ(future.Get<0>(), error_case.expected_status);
+    EXPECT_EQ(future.Get<1>(), std::nullopt);
+  }
+
+  // Non-positive `new_product_key_epoch` should fail with `kOtherError`.
+  PendingStoreProductKeyCall pending_call;
+  ExpectStoreProductKey(&pending_call);
+
+  UploadProductKeyFuture future;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->UploadProductKey(CoreAccountInfo(), kProductName,
+                                     wrapping_domain_key, product_key,
+                                     future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+  trusted_vault_pb::StoreProductKeyResponse response_proto;
+  response_proto.set_new_product_key_epoch(0);
+  std::move(pending_call.callback).Run(response_proto);
+
+  EXPECT_EQ(future.Get<0>(), TrustedVaultUploadProductKeyStatus::kOtherError);
+  EXPECT_EQ(future.Get<1>(), std::nullopt);
+}
+
+TEST_P(TrustedVaultConnectionImplTest, UploadProductKeyInvalidLocalInputs) {
+  constexpr char kProductName[] = "test_product";
+  const TrustedVaultKeyAndVersion constant_domain_key(
+      /*key=*/GetConstantTrustedVaultKey(), /*version=*/1);
+  const std::vector<uint8_t> product_key(32, 0xaa);
+
+  // Wrapping failure must not hit the network and invokes callback
+  // asynchronously with `kOtherError`.
+  EXPECT_CALL(mock_security_domain_service_client(), StoreProductKey).Times(0);
+
+  UploadProductKeyFuture future;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->UploadProductKey(CoreAccountInfo(), kProductName,
+                                     constant_domain_key, product_key,
+                                     future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(future.Get<0>(), TrustedVaultUploadProductKeyStatus::kOtherError);
+  EXPECT_EQ(future.Get<1>(), std::nullopt);
+
+  // Destroying the returned request before the posted task runs cancels it.
+  base::MockCallback<TrustedVaultConnection::UploadProductKeyCallback>
+      cancelled_callback;
+  EXPECT_CALL(cancelled_callback, Run).Times(0);
+  request = connection()->UploadProductKey(CoreAccountInfo(), kProductName,
+                                           constant_domain_key, product_key,
+                                           cancelled_callback.Get());
+  ASSERT_THAT(request, NotNull());
+  request.reset();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
 }
 
 }  // namespace

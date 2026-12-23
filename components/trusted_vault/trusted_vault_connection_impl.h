@@ -8,8 +8,10 @@
 #include <cstdint>
 #include <memory>
 #include <set>
+#include <string_view>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
@@ -128,6 +130,19 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
       bool force_strong_read,
       DownloadAuthenticationFactorsRegistrationStateCallback callback,
       base::RepeatingClosure keep_alive_callback) override;
+
+  std::unique_ptr<Request> DownloadProductKeys(
+      const CoreAccountInfo& account_info,
+      std::string_view product_name,
+      const std::vector<TrustedVaultKeyAndVersion>& domain_keys,
+      DownloadProductKeysCallback callback) override;
+
+  std::unique_ptr<Request> UploadProductKey(
+      const CoreAccountInfo& account_info,
+      std::string_view product_name,
+      const TrustedVaultKeyAndVersion& wrapping_domain_key,
+      base::span<const uint8_t> product_key,
+      UploadProductKeyCallback callback) override;
 
  private:
   std::unique_ptr<Request> SendJoinSecurityDomainsRequest(

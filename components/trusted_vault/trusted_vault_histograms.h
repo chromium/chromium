@@ -77,6 +77,8 @@ enum class TrustedVaultURLFetchReasonForUMA {
   kDownloadRecoveryFactorsForKeyRotation,
   kRotateSharedKey,
   kReregisterDevice,
+  kListProductKeys,
+  kStoreProductKey,
 };
 
 // Used to provide UMA metric breakdowns.
