@@ -41,6 +41,8 @@
 #include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/desks/desks_test_util.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
+#include "base/callback_list.h"
+#include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -147,6 +149,7 @@
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/user_manager/user_manager.h"
 #include "components/user_manager/user_manager_pref_names.h"
 #include "components/webapps/browser/test/service_worker_registration_waiter.h"
@@ -3234,6 +3237,27 @@ class V1App {
   base::WeakPtr<BrowserWindowInterface> browser_;
 };
 
+// Makes closing the active tab of `browser` synchronously close `other`, as
+// happens e.g. when a browser that has a Document PiP window is closed. Sets
+// `*closed` once `other` got closed.
+[[nodiscard]] base::CallbackListSubscription
+CloseOtherBrowserWhenActiveTabCloses(BrowserWindowInterface* browser,
+                                     BrowserWindowInterface* other,
+                                     bool* closed) {
+  return CHECK_DEREF(browser->GetActiveTabInterface())
+      .RegisterWillDetach(base::BindLambdaForTesting(
+          [other, closed](tabs::TabInterface*,
+                          tabs::TabInterface::DetachReason) {
+            const size_t browser_count =
+                GlobalBrowserCollection::GetInstance()->GetSize();
+            other->GetTabStripModel()->CloseAllTabs();
+            // `other` must be gone before `browser` finishes closing.
+            EXPECT_EQ(browser_count - 1,
+                      GlobalBrowserCollection::GetInstance()->GetSize());
+            *closed = true;
+          }));
+}
+
 }  // namespace
 
 // Check that browsers get reflected correctly in the shelf menu.
@@ -3495,6 +3519,42 @@ IN_PROC_BROWSER_TEST_F(ShelfAppBrowserTest, V1AppMenuItemWindow) {
               base::test::ValueIs(browser_window));
   EXPECT_THAT(item_delegate->GetAppMenuItemWindow(1),
               base::test::ErrorIs(std::u16string()));
+}
+
+// Checks that uninstalling an app closes all its windows even if closing one
+// of them synchronously closes another one, which destroys the latter's
+// BrowserDelegate.
+IN_PROC_BROWSER_TEST_F(ShelfAppBrowserTest,
+                       UninstallWhenClosingOneAppWindowClosesAnother) {
+  const Extension* extension =
+      LoadExtension(test_data_dir_.AppendASCII("app1"));
+  ASSERT_TRUE(extension);
+  const std::string app_id = extension->id();
+  // Use a URL of the app. Other URLs don't get loaded in the app's windows.
+  const std::string url =
+      extensions::AppLaunchInfo::GetLaunchWebURL(extension).spec();
+
+  V1App window1(profile(), app_id, url);
+  V1App window2(profile(), app_id, url);
+  V1App window3(profile(), app_id, url);
+  ASSERT_EQ(1, window1.browser()->GetTabStripModel()->count());
+  ASSERT_EQ(1, window2.browser()->GetTabStripModel()->count());
+  ASSERT_EQ(1, window3.browser()->GetTabStripModel()->count());
+  ASSERT_TRUE(controller_->GetItem(ash::ShelfID(app_id)));
+  ASSERT_EQ(4u, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  // The windows get closed in creation order. Closing `window1` synchronously
+  // closes `window2`; `window3` must still be closed afterwards.
+  bool closed_window2 = false;
+  base::CallbackListSubscription subscription =
+      CloseOtherBrowserWhenActiveTabCloses(window1.browser(), window2.browser(),
+                                           &closed_window2);
+
+  UninstallExtension(app_id);
+
+  EXPECT_TRUE(closed_window2);
+  EXPECT_FALSE(controller_->GetItem(ash::ShelfID(app_id)));
+  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
 }
 
 IN_PROC_BROWSER_TEST_F(ShelfAppBrowserTest, PRE_PersistShelfItemPositions) {
