@@ -10,7 +10,6 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
@@ -40,7 +39,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_constants.h"
-#include "media/base/media_switches.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -593,9 +591,7 @@ DocumentPipFrameView::DocumentPipFrameView(DocumentPipHost* host)
   // Clear the picture-in-picture window's cached bounds while the overlay is
   // visible, so the permission prompt isn't clipped by a smaller remembered
   // size.
-  if (base::FeatureList::IsEnabled(
-          media::kClearPipCachedBoundsWhenPermissionPromptVisible) &&
-      IsOverlayViewVisible()) {
+  if (IsOverlayViewVisible()) {
     PictureInPictureWindowManager::GetInstance()->ClearCachedBounds();
   }
 

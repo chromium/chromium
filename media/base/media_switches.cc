@@ -446,13 +446,6 @@ BASE_FEATURE(kCdmVp8Support,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
 
-// Safety switch to allow us to revert to the previous behavior of using the
-// cached bounds when the permission prompt is visible. If this feature is
-// enabled (the default), we will clear the cached bounds, whenever the
-// permission prompt is visible.
-BASE_FEATURE(kClearPipCachedBoundsWhenPermissionPromptVisible,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Killswitch for coarsening CurrentMediaTime() to prevent high-resolution
 // timing attacks (crbug.com/562970433). Remove after M157 reaches stable.
 BASE_FEATURE(kCoarseWallClockTimeSource, base::FEATURE_ENABLED_BY_DEFAULT);

@@ -344,9 +344,7 @@ PictureInPictureBrowserFrameView::PictureInPictureBrowserFrameView(
 
     // Clear the picture-in-picture window cached bounds, whenever the
     // `auto_pip_setting_overlay_` is visible.
-    if (base::FeatureList::IsEnabled(
-            media::kClearPipCachedBoundsWhenPermissionPromptVisible) &&
-        IsOverlayViewVisible()) {
+    if (IsOverlayViewVisible()) {
       PictureInPictureWindowManager::GetInstance()->ClearCachedBounds();
     }
   }
