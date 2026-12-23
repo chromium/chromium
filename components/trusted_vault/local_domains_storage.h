@@ -6,10 +6,12 @@
 #define COMPONENTS_TRUSTED_VAULT_LOCAL_DOMAINS_STORAGE_H_
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,6 +31,8 @@ class Encryptor;
 }  // namespace os_crypt_async
 
 namespace trusted_vault {
+
+struct ProductKeyAndVersion;
 
 // Multi-domain storage engine implementing StandaloneTrustedVaultStorage backed
 // by `local_domains_data.proto`.
@@ -121,6 +125,16 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
   bool HasNonConstantKey(const GaiaId& gaia_id,
                          SecurityDomainId domain) const override;
 
+  // ProductKeyStorage implementation:
+  std::vector<ProductKeyAndVersion> GetProductKeys(
+      const GaiaId& gaia_id,
+      SecurityDomainId domain,
+      std::string_view product_name) const override;
+  void SetProductKeys(const GaiaId& gaia_id,
+                      SecurityDomainId domain,
+                      std::string_view product_name,
+                      const std::vector<ProductKeyAndVersion>& keys) override;
+
   // ConnectionThrottlingStorage implementation:
   int64_t GetLastFailedRequestMillis(const GaiaId& gaia_id,
                                      SecurityDomainId domain) const override;
@@ -139,6 +153,11 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
           state) override;
 
  private:
+  struct ProductKeyEntry {
+    int version = 0;
+    crypto::ProcessBoundString key_material;
+  };
+
   explicit LocalDomainsStorage(std::unique_ptr<StorageFileAccess> file_access);
 
   trusted_vault_pb::UserDomainData* FindUser(const GaiaId& gaia_id);
@@ -155,9 +174,9 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
       trusted_vault_pb::UserDomainData* user,
       SecurityDomainId domain);
 
-  // Removes users matching `predicate` from `data_`, `vault_keys_`, and
-  // `physical_device_private_keys_` without writing to disk. Returns true if at
-  // least one user was removed.
+  // Removes users matching `predicate` from `data_`, `vault_keys_`,
+  // `product_keys_`, and `physical_device_private_keys_` without writing to
+  // disk. Returns true if at least one user was removed.
   bool RemoveUsersInMemory(
       base::FunctionRef<bool(const trusted_vault_pb::UserDomainData&)>
           predicate);
@@ -182,6 +201,9 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
   std::map<std::pair<GaiaId, SecurityDomainId>,
            std::vector<crypto::ProcessBoundString>>
       vault_keys_;
+  std::map<std::pair<GaiaId, SecurityDomainId>,
+           std::map<std::string, std::vector<ProductKeyEntry>, std::less<>>>
+      product_keys_;
   std::map<GaiaId, crypto::ProcessBoundString> physical_device_private_keys_;
   int write_batch_depth_ = 0;
   bool has_pending_write_ = false;

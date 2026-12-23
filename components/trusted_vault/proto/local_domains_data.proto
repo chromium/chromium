@@ -54,6 +54,24 @@ message RecoveryFactorRegistrationInfo {
   optional bool registered = 2;
 }
 
+// Single versioned product key scoped to a security domain.
+message LocalProductKey {
+  // Product key epoch assigned by the Security Domain Service.
+  optional int32 version = 1;
+
+  // Raw plaintext product key material.
+  optional bytes key_material = 2;
+}
+
+// Product keys stored for a single product name within a security domain.
+message LocalProductKeys {
+  // Product identifier.
+  optional string product_name = 1;
+
+  // All locally cached product keys for `product_name`.
+  repeated LocalProductKey key = 2;
+}
+
 // Domain-scoped data for a specific security domain (e.g. ChromeSync,
 // Passkeys).
 message DomainData {
@@ -85,6 +103,9 @@ message DomainData {
   // Indicates whether the last registration attempt for this domain returned
   // that the local data is obsolete.
   optional bool last_registration_returned_local_data_obsolete = 8;
+
+  // Per-product symmetric keys scoped to this security domain.
+  repeated LocalProductKeys product_keys = 9;
 }
 
 // Multi-domain storage record for a single authenticated user (Gaia ID).

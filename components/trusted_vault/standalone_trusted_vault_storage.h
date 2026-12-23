@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/flat_set.h"
@@ -19,6 +20,7 @@
 namespace trusted_vault {
 
 enum class LocalRecoveryFactorType;
+struct ProductKeyAndVersion;
 enum class SecurityDomainId;
 
 using PhysicalDeviceRecoveryFactorData =
@@ -168,10 +170,38 @@ class DegradedRecoverabilityStorage {
           state) = 0;
 };
 
+// Storage interface for per-product symmetric keys scoped to a security domain.
+class ProductKeyStorage {
+ public:
+  virtual ~ProductKeyStorage() = default;
+
+  // Finds and returns all product keys for `gaia_id`, `domain`, and
+  // `product_name`, ordered by ascending `version`. Returns an empty vector if
+  // no keys are stored.
+  virtual std::vector<ProductKeyAndVersion> GetProductKeys(
+      const GaiaId& gaia_id,
+      SecurityDomainId domain,
+      std::string_view product_name) const = 0;
+
+  // Replaces all product keys for `gaia_id`, `domain`, and `product_name`,
+  // storing them ordered by ascending `version`. `product_name` must be
+  // non-empty, and every entry in `keys` must have a positive `version`,
+  // non-empty `key`, and distinct `version`. When `keys` is non-empty, creates
+  // the user vault and domain data if they do not exist and commits changes to
+  // disk. When `keys` is empty, removes any stored keys for `product_name` and
+  // commits to disk only if keys were present.
+  virtual void SetProductKeys(
+      const GaiaId& gaia_id,
+      SecurityDomainId domain,
+      std::string_view product_name,
+      const std::vector<ProductKeyAndVersion>& keys) = 0;
+};
+
 // Abstract interface for trusted vault local storage.
 class StandaloneTrustedVaultStorage : public RecoveryFactorRegistrationStorage,
                                       public PhysicalDeviceStorage,
                                       public KeyStorage,
+                                      public ProductKeyStorage,
                                       public ConnectionThrottlingStorage,
                                       public DegradedRecoverabilityStorage {
  public:

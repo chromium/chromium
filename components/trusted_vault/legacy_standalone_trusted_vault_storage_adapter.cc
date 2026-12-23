@@ -6,6 +6,8 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -15,6 +17,7 @@
 #include "base/notreached.h"
 #include "components/trusted_vault/legacy_standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 
 namespace trusted_vault {
@@ -260,6 +263,32 @@ bool LegacyStandaloneTrustedVaultStorageAdapter::HasNonConstantKey(
     SecurityDomainId domain) const {
   CHECK_EQ(domain, SecurityDomainId::kChromeSync);
   return storage_->HasNonConstantKey(gaia_id);
+}
+
+std::vector<ProductKeyAndVersion>
+LegacyStandaloneTrustedVaultStorageAdapter::GetProductKeys(
+    const GaiaId& gaia_id,
+    SecurityDomainId domain,
+    std::string_view product_name) const {
+  CHECK_EQ(domain, SecurityDomainId::kChromeSync);
+  // Legacy storage (`trusted_vault.pb`) does not persist product keys.
+  return {};
+}
+
+void LegacyStandaloneTrustedVaultStorageAdapter::SetProductKeys(
+    const GaiaId& gaia_id,
+    SecurityDomainId domain,
+    std::string_view product_name,
+    const std::vector<ProductKeyAndVersion>& keys) {
+  CHECK_EQ(domain, SecurityDomainId::kChromeSync);
+  CHECK(!product_name.empty());
+  base::flat_set<int> seen_versions;
+  for (const ProductKeyAndVersion& key_and_version : keys) {
+    CHECK_GT(key_and_version.version, 0);
+    CHECK(!key_and_version.key.empty());
+    CHECK(seen_versions.insert(key_and_version.version).second);
+  }
+  // Legacy storage (`trusted_vault.pb`) does not persist product keys.
 }
 
 int64_t LegacyStandaloneTrustedVaultStorageAdapter::GetLastFailedRequestMillis(

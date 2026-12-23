@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "base/functional/function_ref.h"
@@ -15,6 +16,8 @@
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
 
 namespace trusted_vault {
+
+struct ProductKeyAndVersion;
 
 // Adapter that implements abstract StandaloneTrustedVaultStorage by delegating
 // to concrete LegacyStandaloneTrustedVaultStorage.
@@ -81,6 +84,17 @@ class LegacyStandaloneTrustedVaultStorageAdapter
                                       bool stale) override;
   bool HasNonConstantKey(const GaiaId& gaia_id,
                          SecurityDomainId domain) const override;
+
+  // ProductKeyStorage implementation (intentionally a non-persisting no-op;
+  // legacy storage does not store product keys):
+  std::vector<ProductKeyAndVersion> GetProductKeys(
+      const GaiaId& gaia_id,
+      SecurityDomainId domain,
+      std::string_view product_name) const override;
+  void SetProductKeys(const GaiaId& gaia_id,
+                      SecurityDomainId domain,
+                      std::string_view product_name,
+                      const std::vector<ProductKeyAndVersion>& keys) override;
 
   // ConnectionThrottlingStorage implementation:
   int64_t GetLastFailedRequestMillis(const GaiaId& gaia_id,

@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "components/trusted_vault/local_recovery_factor.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
@@ -463,6 +464,43 @@ TEST_F(LegacyStandaloneTrustedVaultStorageAdapterTest,
                                                  SecurityDomainId::kChromeSync)
                 .degraded_recoverability_value(),
             trusted_vault_pb::DegradedRecoverabilityValue::kDegraded);
+}
+
+TEST(LegacyStandaloneTrustedVaultStorageAdapterProductKeyTest,
+     ShouldReturnEmptyAndIgnoreSetProductKeysWithoutWriting) {
+  class WriteCountingFileAccess : public LegacyFakeFileAccess {
+   public:
+    void WriteToDisk(const trusted_vault_pb::LocalTrustedVault& data) override {
+      ++write_count_;
+      LegacyFakeFileAccess::WriteToDisk(data);
+    }
+
+    int write_count() const { return write_count_; }
+
+   private:
+    int write_count_ = 0;
+  };
+
+  auto file_access = std::make_unique<WriteCountingFileAccess>();
+  WriteCountingFileAccess* file_access_ptr = file_access.get();
+  LegacyStandaloneTrustedVaultStorageAdapter adapter(
+      LegacyStandaloneTrustedVaultStorage::CreateForTesting(
+          std::move(file_access)));
+  adapter.ReadDataFromDisk();
+
+  const GaiaId kGaiaId("user1");
+  EXPECT_TRUE(
+      adapter
+          .GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, "product_a")
+          .empty());
+
+  adapter.SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, "product_a",
+                         {ProductKeyAndVersion({1, 2, 3}, /*version=*/1)});
+  EXPECT_EQ(file_access_ptr->write_count(), 0);
+  EXPECT_TRUE(
+      adapter
+          .GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, "product_a")
+          .empty());
 }
 
 }  // namespace

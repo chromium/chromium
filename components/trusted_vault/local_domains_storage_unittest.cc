@@ -4,6 +4,7 @@
 
 #include "components/trusted_vault/local_domains_storage.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,6 +18,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/trusted_vault/local_recovery_factor.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto/local_domains_data.pb.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
@@ -868,6 +870,347 @@ TEST_F(LocalDomainsStorageDiskTest, ShouldBatchMutationsIntoSingleDiskWrite) {
   EXPECT_EQ(reloaded_storage->GetLastFailedRequestMillis(
                 kGaiaId, SecurityDomainId::kChromeSync),
             12345);
+}
+
+TEST_F(LocalDomainsStorageDiskTest, ShouldPersistAndReloadProductKeysOnDisk) {
+  const GaiaId kGaiaId("user1");
+  constexpr char kProductA[] = "test_product";
+  constexpr char kProductB[] = "other_product";
+  const std::vector<uint8_t> kSecretKey1 = {'s', 'e', 'c', 'r', 'e', 't',
+                                            '_', 'p', 'k', '_', '1'};
+  const std::vector<uint8_t> kSecretKey2 = {'s', 'e', 'c', 'r', 'e', 't',
+                                            '_', 'p', 'k', '_', '2'};
+  const std::vector<uint8_t> kOtherKey = {9, 8, 7, 6};
+
+  {
+    auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+    storage->ReadDataFromDisk();
+
+    EXPECT_TRUE(
+        storage
+            ->GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA)
+            .empty());
+
+    // Pass keys out of version order; storage must sort ascending.
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA,
+                            {ProductKeyAndVersion(kSecretKey2, /*version=*/5),
+                             ProductKeyAndVersion(kSecretKey1, /*version=*/2)});
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductB,
+                            {ProductKeyAndVersion(kOtherKey, /*version=*/1)});
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kPasskeys, kProductA,
+                            {ProductKeyAndVersion(kOtherKey, /*version=*/3)});
+
+    const std::vector<ProductKeyAndVersion> in_memory = storage->GetProductKeys(
+        kGaiaId, SecurityDomainId::kChromeSync, kProductA);
+    ASSERT_EQ(in_memory.size(), 2u);
+    EXPECT_EQ(in_memory[0].version, 2);
+    EXPECT_EQ(in_memory[0].key, kSecretKey1);
+    EXPECT_EQ(in_memory[1].version, 5);
+    EXPECT_EQ(in_memory[1].key, kSecretKey2);
+  }
+
+  // On-disk content must be encrypted (plaintext key bytes must not appear).
+  std::string on_disk_bytes;
+  ASSERT_TRUE(
+      base::ReadFileToString(local_domains_file_path(), &on_disk_bytes));
+  EXPECT_EQ(on_disk_bytes.find("secret_pk_1"), std::string::npos);
+  EXPECT_EQ(on_disk_bytes.find("secret_pk_2"), std::string::npos);
+
+  auto reloaded = LocalDomainsStorage::Create(base_dir(), encryptor());
+  reloaded->ReadDataFromDisk();
+
+  const std::vector<ProductKeyAndVersion> reloaded_a = reloaded->GetProductKeys(
+      kGaiaId, SecurityDomainId::kChromeSync, kProductA);
+  ASSERT_EQ(reloaded_a.size(), 2u);
+  EXPECT_EQ(reloaded_a[0].version, 2);
+  EXPECT_EQ(reloaded_a[0].key, kSecretKey1);
+  EXPECT_EQ(reloaded_a[1].version, 5);
+  EXPECT_EQ(reloaded_a[1].key, kSecretKey2);
+
+  const std::vector<ProductKeyAndVersion> reloaded_b = reloaded->GetProductKeys(
+      kGaiaId, SecurityDomainId::kChromeSync, kProductB);
+  ASSERT_EQ(reloaded_b.size(), 1u);
+  EXPECT_EQ(reloaded_b[0].version, 1);
+  EXPECT_EQ(reloaded_b[0].key, kOtherKey);
+
+  const std::vector<ProductKeyAndVersion> reloaded_passkeys =
+      reloaded->GetProductKeys(kGaiaId, SecurityDomainId::kPasskeys, kProductA);
+  ASSERT_EQ(reloaded_passkeys.size(), 1u);
+  EXPECT_EQ(reloaded_passkeys[0].version, 3);
+  EXPECT_EQ(reloaded_passkeys[0].key, kOtherKey);
+
+  // Overwriting an existing product with a new non-empty key vector replaces
+  // the previous keys both in memory and across disk reload.
+  const std::vector<uint8_t> kReplacementKey = {10, 20, 30, 40};
+  reloaded->SetProductKeys(
+      kGaiaId, SecurityDomainId::kChromeSync, kProductA,
+      {ProductKeyAndVersion(kReplacementKey, /*version=*/9)});
+  const std::vector<ProductKeyAndVersion> overwritten_in_memory =
+      reloaded->GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync,
+                               kProductA);
+  ASSERT_EQ(overwritten_in_memory.size(), 1u);
+  EXPECT_EQ(overwritten_in_memory[0].version, 9);
+  EXPECT_EQ(overwritten_in_memory[0].key, kReplacementKey);
+
+  auto reloaded_after_overwrite =
+      LocalDomainsStorage::Create(base_dir(), encryptor());
+  reloaded_after_overwrite->ReadDataFromDisk();
+  const std::vector<ProductKeyAndVersion> overwritten_on_disk =
+      reloaded_after_overwrite->GetProductKeys(
+          kGaiaId, SecurityDomainId::kChromeSync, kProductA);
+  ASSERT_EQ(overwritten_on_disk.size(), 1u);
+  EXPECT_EQ(overwritten_on_disk[0].version, 9);
+  EXPECT_EQ(overwritten_on_disk[0].key, kReplacementKey);
+
+  // Clearing a single product removes only that product, both in memory and on
+  // disk.
+  reloaded_after_overwrite->SetProductKeys(
+      kGaiaId, SecurityDomainId::kChromeSync, kProductA, {});
+  EXPECT_TRUE(
+      reloaded_after_overwrite
+          ->GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA)
+          .empty());
+  EXPECT_EQ(
+      reloaded_after_overwrite
+          ->GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductB)
+          .size(),
+      1u);
+
+  auto reloaded_after_clear =
+      LocalDomainsStorage::Create(base_dir(), encryptor());
+  reloaded_after_clear->ReadDataFromDisk();
+  EXPECT_TRUE(
+      reloaded_after_clear
+          ->GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA)
+          .empty());
+  const std::vector<ProductKeyAndVersion> persisted_b =
+      reloaded_after_clear->GetProductKeys(
+          kGaiaId, SecurityDomainId::kChromeSync, kProductB);
+  ASSERT_EQ(persisted_b.size(), 1u);
+  EXPECT_EQ(persisted_b[0].version, 1);
+  EXPECT_EQ(persisted_b[0].key, kOtherKey);
+}
+
+TEST_F(LocalDomainsStorageDiskTest,
+       ShouldPersistVaultKeysAndProductKeysTogetherInSameDomain) {
+  const GaiaId kGaiaId("user1");
+  constexpr char kProduct[] = "test_product";
+  const std::vector<std::vector<uint8_t>> kVaultKeys = {{1, 2, 3}, {4, 5, 6}};
+  const std::vector<uint8_t> kProductKey = {7, 8, 9, 10};
+
+  auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+  storage->ReadDataFromDisk();
+  storage->BatchMutateStorage([&] {
+    storage->SetVaultKeys(kGaiaId, SecurityDomainId::kChromeSync, kVaultKeys,
+                          /*last_key_version=*/4);
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProduct,
+                            {ProductKeyAndVersion(kProductKey, /*version=*/2)});
+  });
+
+  auto reloaded = LocalDomainsStorage::Create(base_dir(), encryptor());
+  reloaded->ReadDataFromDisk();
+  EXPECT_EQ(reloaded->GetVaultKeys(kGaiaId, SecurityDomainId::kChromeSync),
+            kVaultKeys);
+  EXPECT_EQ(reloaded->GetLastKeyVersion(kGaiaId, SecurityDomainId::kChromeSync),
+            4);
+  const std::vector<ProductKeyAndVersion> reloaded_product_keys =
+      reloaded->GetProductKeys(kGaiaId, SecurityDomainId::kChromeSync,
+                               kProduct);
+  ASSERT_EQ(reloaded_product_keys.size(), 1u);
+  EXPECT_EQ(reloaded_product_keys[0].version, 2);
+  EXPECT_EQ(reloaded_product_keys[0].key, kProductKey);
+}
+
+TEST_F(LocalDomainsStorageDiskTest,
+       ShouldNotWriteToDiskOnNoOpClearProductKeys) {
+  const GaiaId kGaiaId("user1");
+  constexpr char kProductA[] = "product_a";
+  constexpr char kProductB[] = "product_b";
+  const std::vector<ProductKeyAndVersion> kKeys = {
+      ProductKeyAndVersion({1, 2, 3}, /*version=*/1)};
+
+  auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+  storage->ReadDataFromDisk();
+
+  // Clearing a product for an unknown user/domain must not write to disk.
+  {
+    base::HistogramTester histogram_tester;
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA,
+                            {});
+    histogram_tester.ExpectTotalCount("TrustedVault.FileWriteSuccess", 0);
+  }
+
+  storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA,
+                          kKeys);
+
+  // Clearing an absent product or domain must not write to disk.
+  {
+    base::HistogramTester histogram_tester;
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductB,
+                            {});
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kPasskeys, kProductA,
+                            {});
+    histogram_tester.ExpectTotalCount("TrustedVault.FileWriteSuccess", 0);
+  }
+
+  // Clearing an existing product writes once; repeating the clear is a no-op.
+  {
+    base::HistogramTester histogram_tester;
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA,
+                            {});
+    histogram_tester.ExpectUniqueSample("TrustedVault.FileWriteSuccess", true,
+                                        1);
+  }
+  {
+    base::HistogramTester histogram_tester;
+    storage->SetProductKeys(kGaiaId, SecurityDomainId::kChromeSync, kProductA,
+                            {});
+    histogram_tester.ExpectTotalCount("TrustedVault.FileWriteSuccess", 0);
+  }
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldNotCreatePhantomUserOnNoOpClearProductKeys) {
+  storage()->SetProductKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                            "product_a", {});
+  EXPECT_TRUE(file_access()->GetStoredLocalDomainsData().user().empty());
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldIgnoreCorruptedAndDuplicateProductKeysOnReadFromDisk) {
+  trusted_vault_pb::LocalDomainsData data;
+  data.set_data_version(1);
+  trusted_vault_pb::UserDomainData* user = data.add_user();
+  user->set_gaia_id(test_gaia().ToString());
+  trusted_vault_pb::DomainData* domain = user->add_domain_data();
+  domain->set_domain_id(static_cast<int32_t>(SecurityDomainId::kChromeSync));
+
+  // Entry with empty product name should be skipped.
+  trusted_vault_pb::LocalProductKeys* empty_name = domain->add_product_keys();
+  trusted_vault_pb::LocalProductKey* ignored_key = empty_name->add_key();
+  ignored_key->set_version(1);
+  ignored_key->set_key_material("ignored");
+
+  // Entry with a valid product name whose keys are all invalid should be
+  // skipped without creating an empty entry.
+  trusted_vault_pb::LocalProductKeys* all_invalid = domain->add_product_keys();
+  all_invalid->set_product_name("product_all_invalid");
+  trusted_vault_pb::LocalProductKey* invalid_only = all_invalid->add_key();
+  invalid_only->set_version(0);
+  invalid_only->set_key_material("bad");
+
+  // Entry with invalid keys (non-positive version, empty key material) and
+  // duplicate versions should keep only valid deduplicated entries sorted by
+  // version.
+  trusted_vault_pb::LocalProductKeys* product = domain->add_product_keys();
+  product->set_product_name("product_a");
+  trusted_vault_pb::LocalProductKey* zero_version = product->add_key();
+  zero_version->set_version(0);
+  zero_version->set_key_material("zero");
+  trusted_vault_pb::LocalProductKey* negative_version = product->add_key();
+  negative_version->set_version(-2);
+  negative_version->set_key_material("neg");
+  trusted_vault_pb::LocalProductKey* empty_material = product->add_key();
+  empty_material->set_version(3);
+  empty_material->set_key_material("");
+  trusted_vault_pb::LocalProductKey* valid_5 = product->add_key();
+  valid_5->set_version(5);
+  valid_5->set_key_material("key5");
+  trusted_vault_pb::LocalProductKey* valid_2 = product->add_key();
+  valid_2->set_version(2);
+  valid_2->set_key_material("key2");
+  trusted_vault_pb::LocalProductKey* dup_2 = product->add_key();
+  dup_2->set_version(2);
+  dup_2->set_key_material("key2_dup");
+
+  file_access()->SetStoredLocalDomainsData(data);
+  storage()->ReadDataFromDisk();
+
+  EXPECT_TRUE(storage()
+                  ->GetProductKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                                   "product_all_invalid")
+                  .empty());
+  const std::vector<ProductKeyAndVersion> loaded = storage()->GetProductKeys(
+      test_gaia(), SecurityDomainId::kChromeSync, "product_a");
+  ASSERT_EQ(loaded.size(), 2u);
+  EXPECT_EQ(loaded[0].version, 2);
+  EXPECT_EQ(loaded[0].key, std::vector<uint8_t>({'k', 'e', 'y', '2'}));
+  EXPECT_EQ(loaded[1].version, 5);
+  EXPECT_EQ(loaded[1].key, std::vector<uint8_t>({'k', 'e', 'y', '5'}));
+}
+
+TEST_F(LocalDomainsStorageDiskTest,
+       ShouldClearProductKeysOnDomainAndUserRemoval) {
+  const GaiaId kUser1("user1");
+  const GaiaId kUser2("user2");
+  constexpr char kProduct[] = "test_product";
+  const std::vector<ProductKeyAndVersion> kKeys = {
+      ProductKeyAndVersion({1, 2, 3, 4}, /*version=*/1)};
+
+  auto storage = LocalDomainsStorage::Create(base_dir(), encryptor());
+  storage->ReadDataFromDisk();
+
+  storage->BatchMutateStorage([&] {
+    storage->SetProductKeys(kUser1, SecurityDomainId::kChromeSync, kProduct,
+                            kKeys);
+    storage->SetProductKeys(kUser1, SecurityDomainId::kPasskeys, kProduct,
+                            kKeys);
+    storage->SetProductKeys(kUser2, SecurityDomainId::kChromeSync, kProduct,
+                            kKeys);
+  });
+
+  // Clearing `kChromeSync` for `kUser1` clears only `kChromeSync` product keys
+  // for `kUser1`.
+  storage->ClearDomainDataForUser(kUser1, SecurityDomainId::kChromeSync);
+  EXPECT_TRUE(
+      storage->GetProductKeys(kUser1, SecurityDomainId::kChromeSync, kProduct)
+          .empty());
+  EXPECT_EQ(
+      storage->GetProductKeys(kUser1, SecurityDomainId::kPasskeys, kProduct)
+          .size(),
+      1u);
+  EXPECT_EQ(
+      storage->GetProductKeys(kUser2, SecurityDomainId::kChromeSync, kProduct)
+          .size(),
+      1u);
+
+  // Removing `kUser2` clears its product keys in memory and on disk.
+  storage->ClearDataForUnknownUsersOrMarkForDeletion(
+      /*known_gaia_ids=*/{kUser1}, /*primary_account_gaia_id=*/kUser1);
+  EXPECT_TRUE(
+      storage->GetProductKeys(kUser2, SecurityDomainId::kChromeSync, kProduct)
+          .empty());
+  EXPECT_EQ(
+      storage->GetProductKeys(kUser1, SecurityDomainId::kPasskeys, kProduct)
+          .size(),
+      1u);
+
+  // Marking `kUser1` for deletion retains its product keys while it is the
+  // primary account, then `ClearDataForUsersMarkedForDeletion` removes them
+  // once `kUser1` is no longer primary.
+  storage->ClearDataForUnknownUsersOrMarkForDeletion(
+      /*known_gaia_ids=*/{}, /*primary_account_gaia_id=*/kUser1);
+  EXPECT_EQ(
+      storage->GetProductKeys(kUser1, SecurityDomainId::kPasskeys, kProduct)
+          .size(),
+      1u);
+  storage->ClearDataForUsersMarkedForDeletion(
+      /*primary_account_gaia_id=*/std::nullopt);
+  EXPECT_TRUE(
+      storage->GetProductKeys(kUser1, SecurityDomainId::kPasskeys, kProduct)
+          .empty());
+
+  auto reloaded = LocalDomainsStorage::Create(base_dir(), encryptor());
+  reloaded->ReadDataFromDisk();
+  EXPECT_TRUE(
+      reloaded->GetProductKeys(kUser1, SecurityDomainId::kChromeSync, kProduct)
+          .empty());
+  EXPECT_TRUE(
+      reloaded->GetProductKeys(kUser1, SecurityDomainId::kPasskeys, kProduct)
+          .empty());
+  EXPECT_TRUE(
+      reloaded->GetProductKeys(kUser2, SecurityDomainId::kChromeSync, kProduct)
+          .empty());
 }
 
 }  // namespace

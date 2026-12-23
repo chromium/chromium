@@ -5,10 +5,12 @@
 #include "components/trusted_vault/local_domains_storage.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -25,6 +27,7 @@
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/trusted_vault/legacy_standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
+#include "components/trusted_vault/product_key_and_version.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
@@ -60,8 +63,27 @@ void SecureZeroSensitiveLocalDomainsData(
             base::as_writable_byte_span(*key.mutable_key_material()));
       }
       domain_data.clear_vault_key();
+      for (trusted_vault_pb::LocalProductKeys& product_keys :
+           *domain_data.mutable_product_keys()) {
+        for (trusted_vault_pb::LocalProductKey& key :
+             *product_keys.mutable_key()) {
+          crypto::SecureZeroBuffer(
+              base::as_writable_byte_span(*key.mutable_key_material()));
+        }
+        product_keys.clear_key();
+      }
+      domain_data.clear_product_keys();
     }
   }
+}
+
+crypto::ProcessBoundString MakeProcessBoundKey(base::span<const uint8_t> key) {
+  // Construct directly instead of `AssignBytesToProtoString()` to avoid leaving
+  // an unzeroed SSO temporary behind.
+  std::string key_str(key.begin(), key.end());
+  crypto::ProcessBoundString process_bound_key(key_str);
+  crypto::SecureZeroBuffer(base::as_writable_byte_span(key_str));
+  return process_bound_key;
 }
 
 bool WriteLocalDomainsDataToDiskImpl(
@@ -308,6 +330,7 @@ void LocalDomainsStorage::ReadDataFromDisk() {
   CHECK_EQ(write_batch_depth_, 0);
   data_ = file_access_->ReadFromDisk();
   vault_keys_.clear();
+  product_keys_.clear();
   physical_device_private_keys_.clear();
   for (const trusted_vault_pb::UserDomainData& user : data_->user()) {
     const GaiaId gaia_id(user.gaia_id());
@@ -324,6 +347,33 @@ void LocalDomainsStorage::ReadDataFromDisk() {
           [](const trusted_vault_pb::LocalTrustedVaultKey& key) {
             return crypto::ProcessBoundString(key.key_material());
           });
+      for (const trusted_vault_pb::LocalProductKeys& product_keys_proto :
+           domain_data.product_keys()) {
+        if (product_keys_proto.product_name().empty()) {
+          continue;
+        }
+        std::vector<ProductKeyEntry> entries;
+        entries.reserve(product_keys_proto.key_size());
+        for (const trusted_vault_pb::LocalProductKey& key :
+             product_keys_proto.key()) {
+          if (key.version() <= 0 || key.key_material().empty()) {
+            continue;
+          }
+          entries.push_back(ProductKeyEntry{
+              .version = key.version(),
+              .key_material = crypto::ProcessBoundString(key.key_material()),
+          });
+        }
+        if (entries.empty()) {
+          continue;
+        }
+        std::ranges::stable_sort(entries, {}, &ProductKeyEntry::version);
+        auto duplicate_range =
+            std::ranges::unique(entries, {}, &ProductKeyEntry::version);
+        entries.erase(duplicate_range.begin(), duplicate_range.end());
+        product_keys_[{gaia_id, domain}].insert_or_assign(
+            product_keys_proto.product_name(), std::move(entries));
+      }
     }
   }
   SecureZeroSensitiveLocalDomainsData(*data_);
@@ -350,6 +400,10 @@ void LocalDomainsStorage::WriteToDisk() {
     const auto& [gaia_id, domain] = entry.first;
     return FindDomainData(FindUser(gaia_id), domain) != nullptr;
   }));
+  CHECK(std::ranges::all_of(product_keys_, [this](const auto& entry) {
+    const auto& [gaia_id, domain] = entry.first;
+    return FindDomainData(FindUser(gaia_id), domain) != nullptr;
+  }));
   CHECK(std::ranges::all_of(
       physical_device_private_keys_,
       [this](const auto& entry) { return FindUser(entry.first) != nullptr; }));
@@ -366,14 +420,28 @@ void LocalDomainsStorage::WriteToDisk() {
          *user.mutable_domain_data()) {
       const SecurityDomainId domain =
           static_cast<SecurityDomainId>(domain_data.domain_id());
-      const auto it = vault_keys_.find({gaia_id, domain});
-      if (it == vault_keys_.end()) {
-        continue;
+      if (const auto it = vault_keys_.find({gaia_id, domain});
+          it != vault_keys_.end()) {
+        for (const crypto::ProcessBoundString& key : it->second) {
+          crypto::SecureString decrypted = key.secure_value();
+          domain_data.add_vault_key()->set_key_material(decrypted.data(),
+                                                        decrypted.size());
+        }
       }
-      for (const crypto::ProcessBoundString& key : it->second) {
-        crypto::SecureString decrypted = key.secure_value();
-        domain_data.add_vault_key()->set_key_material(decrypted.data(),
-                                                      decrypted.size());
+      if (const auto product_keys_it = product_keys_.find({gaia_id, domain});
+          product_keys_it != product_keys_.end()) {
+        for (const auto& [product_name, entries] : product_keys_it->second) {
+          trusted_vault_pb::LocalProductKeys* product_keys_proto =
+              domain_data.add_product_keys();
+          product_keys_proto->set_product_name(product_name);
+          for (const ProductKeyEntry& entry : entries) {
+            trusted_vault_pb::LocalProductKey* key_proto =
+                product_keys_proto->add_key();
+            key_proto->set_version(entry.version);
+            crypto::SecureString decrypted = entry.key_material.secure_value();
+            key_proto->set_key_material(decrypted.data(), decrypted.size());
+          }
+        }
       }
     }
   }
@@ -465,6 +533,9 @@ bool LocalDomainsStorage::RemoveUsersInMemory(
   std::erase_if(vault_keys_, [&](const auto& entry) {
     return FindUser(entry.first.first) == nullptr;
   });
+  std::erase_if(product_keys_, [&](const auto& entry) {
+    return FindUser(entry.first.first) == nullptr;
+  });
   std::erase_if(physical_device_private_keys_, [&](const auto& entry) {
     return FindUser(entry.first) == nullptr;
   });
@@ -512,7 +583,8 @@ void LocalDomainsStorage::ClearDomainDataForUser(const GaiaId& gaia_id,
         return domain_data.domain_id() == domain_id;
       });
   const size_t removed_keys = vault_keys_.erase({gaia_id, domain});
-  if (removed_domains > 0 || removed_keys > 0) {
+  const size_t removed_product_keys = product_keys_.erase({gaia_id, domain});
+  if (removed_domains > 0 || removed_keys > 0 || removed_product_keys > 0) {
     WriteToDisk();
   }
 }
@@ -683,14 +755,9 @@ void LocalDomainsStorage::SetVaultKeys(
     const std::vector<std::vector<uint8_t>>& keys,
     int last_key_version) {
   CHECK(data_.has_value());
-  vault_keys_[{gaia_id, domain}] =
-      base::ToVector(keys, [](const std::vector<uint8_t>& key) {
-        std::string key_str;
-        AssignBytesToProtoString(key, &key_str);
-        crypto::ProcessBoundString process_bound_key(key_str);
-        crypto::SecureZeroBuffer(base::as_writable_byte_span(key_str));
-        return process_bound_key;
-      });
+  vault_keys_[{gaia_id, domain}] = base::ToVector(
+      keys,
+      [](const std::vector<uint8_t>& key) { return MakeProcessBoundKey(key); });
   MutateDomain(gaia_id, domain, [&](trusted_vault_pb::DomainData& domain_data) {
     domain_data.set_last_vault_key_version(last_key_version);
     domain_data.clear_vault_key();
@@ -729,6 +796,72 @@ bool LocalDomainsStorage::HasNonConstantKey(const GaiaId& gaia_id,
         const crypto::SecureString decrypted_key = key.secure_value();
         return base::as_byte_span(decrypted_key) != base::span(constant_key);
       });
+}
+
+std::vector<ProductKeyAndVersion> LocalDomainsStorage::GetProductKeys(
+    const GaiaId& gaia_id,
+    SecurityDomainId domain,
+    std::string_view product_name) const {
+  CHECK(data_.has_value());
+  const auto domain_it = product_keys_.find({gaia_id, domain});
+  if (domain_it == product_keys_.end()) {
+    return {};
+  }
+  const auto product_it = domain_it->second.find(product_name);
+  if (product_it == domain_it->second.end()) {
+    return {};
+  }
+  return base::ToVector(product_it->second, [](const ProductKeyEntry& entry) {
+    return ProductKeyAndVersion(
+        ProtoStringToBytes(entry.key_material.secure_value()), entry.version);
+  });
+}
+
+void LocalDomainsStorage::SetProductKeys(
+    const GaiaId& gaia_id,
+    SecurityDomainId domain,
+    std::string_view product_name,
+    const std::vector<ProductKeyAndVersion>& keys) {
+  CHECK(data_.has_value());
+  CHECK(!product_name.empty());
+  if (keys.empty()) {
+    auto domain_it = product_keys_.find({gaia_id, domain});
+    if (domain_it == product_keys_.end()) {
+      return;
+    }
+    auto product_it = domain_it->second.find(product_name);
+    if (product_it == domain_it->second.end()) {
+      return;
+    }
+    domain_it->second.erase(product_it);
+    if (domain_it->second.empty()) {
+      product_keys_.erase(domain_it);
+    }
+    // `DomainData` already exists by invariant and `data_` does not hold
+    // `product_keys` in memory, so persist directly without `MutateDomain()`.
+    WriteToDisk();
+    return;
+  }
+
+  std::vector<ProductKeyEntry> entries;
+  entries.reserve(keys.size());
+  for (const ProductKeyAndVersion& key_and_version : keys) {
+    CHECK_GT(key_and_version.version, 0);
+    CHECK(!key_and_version.key.empty());
+    entries.push_back(ProductKeyEntry{
+        .version = key_and_version.version,
+        .key_material = MakeProcessBoundKey(key_and_version.key),
+    });
+  }
+  std::ranges::sort(entries, {}, &ProductKeyEntry::version);
+  CHECK(std::ranges::adjacent_find(entries, {}, &ProductKeyEntry::version) ==
+        entries.end());
+  product_keys_[{gaia_id, domain}].insert_or_assign(std::string(product_name),
+                                                    std::move(entries));
+  // Ensure `DomainData` exists in `data_` so `WriteToDisk()` serializes the
+  // `product_keys_` entry for this domain.
+  GetOrCreateDomainData(GetOrCreateUser(gaia_id), domain);
+  WriteToDisk();
 }
 
 int64_t LocalDomainsStorage::GetLastFailedRequestMillis(
