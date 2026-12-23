@@ -726,6 +726,7 @@ if (is_android) {
       "//chrome/browser/recent_tabs:jni_headers",
       "//chrome/browser/tab:jni_headers",
       "//chrome/browser/tab_ui/android:jni_headers",
+      "//chrome/browser/ui/android/favicon:jni_headers",
       "//chrome/browser/ui/android/toolbar:jni_headers",
       "//chrome/browser/ui/tabs/alert:tab_alert",
       "//components/embedder_support/android:web_contents_delegate",

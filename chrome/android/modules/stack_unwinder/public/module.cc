@@ -17,7 +17,7 @@ namespace stack_unwinder {
 bool Module::IsInstalled() {
   if (jni_zero::GetVM() != nullptr) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_StackUnwinderModuleProvider_isModuleInstalled(env);
+    return StackUnwinderModuleProviderJni::isModuleInstalled(env);
   } else {
     return false;
   }
@@ -26,7 +26,7 @@ bool Module::IsInstalled() {
 // static
 void Module::RequestInstallation() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_StackUnwinderModuleProvider_installModule(env);
+  StackUnwinderModuleProviderJni::installModule(env);
 }
 
 // static
@@ -34,7 +34,7 @@ std::unique_ptr<Module> Module::Load() {
   CHECK(IsInstalled());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_StackUnwinderModuleProvider_ensureNativeLoaded(env);
+  StackUnwinderModuleProviderJni::ensureNativeLoaded(env);
 
   return base::WrapUnique(new Module());
 }

@@ -37,7 +37,7 @@ bool WebContentsThemeClient::IsNightModeEnabled() {
     return it->second;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_WebContentsThemeClient_isNightModeEnabled(env, &GetWebContents());
+  return WebContentsThemeClientJni::isNightModeEnabled(env, &GetWebContents());
 }
 
 void WebContentsThemeClient::SetIsNightModeEnabledForTesting(
@@ -48,8 +48,8 @@ void WebContentsThemeClient::SetIsNightModeEnabledForTesting(
 
 bool WebContentsThemeClient::IsForceDarkWebContentEnabled() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_WebContentsThemeClient_isForceDarkWebContentEnabled(env,
-                                                                  &GetWebContents());
+  return WebContentsThemeClientJni::isForceDarkWebContentEnabled(
+      env, &GetWebContents());
 }
 
 }  // namespace night_mode

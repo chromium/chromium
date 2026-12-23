@@ -18,7 +18,7 @@ void LoadFullBrowser() {
   if (g_browser_process)
     return;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NativeStartupBridge_loadFullBrowser(env);
+  NativeStartupBridgeJni::loadFullBrowser(env);
 }
 
 }  // namespace android_startup

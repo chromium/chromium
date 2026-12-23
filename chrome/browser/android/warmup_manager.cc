@@ -17,7 +17,6 @@
 #include "chrome/android/chrome_jni_headers/WarmupManager_jni.h"
 
 static void JNI_WarmupManager_StartPreconnectPredictorInitialization(
-    JNIEnv* env,
     Profile* profile) {
   auto* loading_predictor =
       predictors::LoadingPredictorFactory::GetForProfile(profile);
@@ -27,7 +26,6 @@ static void JNI_WarmupManager_StartPreconnectPredictorInitialization(
 }
 
 static void JNI_WarmupManager_PreconnectUrlAndSubresources(
-    JNIEnv* env,
     Profile* profile,
     const std::string& url_str) {
   GURL url = GURL(url_str);
@@ -43,7 +41,6 @@ static void JNI_WarmupManager_PreconnectUrlAndSubresources(
 }
 
 static void JNI_WarmupManager_StartPrefetchFromCct(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const GURL& url,
     bool juse_prefetch_proxy,

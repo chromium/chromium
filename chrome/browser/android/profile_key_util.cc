@@ -37,8 +37,8 @@ ProfileKey* GetLastUsedRegularProfileKey() {
 }  // namespace android
 
 // static
-static ScopedJavaLocalRef<jobject>
-JNI_ProfileKeyUtil_GetLastUsedRegularProfileKey(JNIEnv* env) {
+static ScopedJavaLocalRef<JProfileKey>
+JNI_ProfileKeyUtil_GetLastUsedRegularProfileKey() {
   ProfileKey* key = ::android::GetLastUsedRegularProfileKey();
   if (!key) {
     NOTREACHED() << "ProfileKey not found.";

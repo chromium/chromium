@@ -11,8 +11,7 @@
 
 namespace tabs {
 
-static int32_t JNI_TabWebContentsDestroyerCleanupHook_GetActiveInstanceCount(
-    JNIEnv* env) {
+static int32_t JNI_TabWebContentsDestroyerCleanupHook_GetActiveInstanceCount() {
   return TabWebContentsDestroyer::
       GetActiveInstanceCountForTesting();  // IN-TEST
 }

@@ -64,8 +64,8 @@ const int kBackLog = 4096;
 bool AuthorizeSocketAccessWithDebugPermission(
     const net::UnixDomainServerSocket::Credentials& credentials) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_DevToolsServer_checkDebugPermission(env, credentials.process_id,
-                                                  credentials.user_id) ||
+  return DevToolsServerJni::checkDebugPermission(env, credentials.process_id,
+                                                 credentials.user_id) ||
          content::CanUserConnectToDevTools(credentials);
 }
 
@@ -161,19 +161,16 @@ void DevToolsServer::Stop() {
 }
 
 static int64_t JNI_DevToolsServer_InitRemoteDebugging(
-    JNIEnv* env,
     const std::string& socket_name_prefix) {
   DevToolsServer* server = new DevToolsServer(socket_name_prefix);
   return reinterpret_cast<intptr_t>(server);
 }
 
-static void JNI_DevToolsServer_DestroyRemoteDebugging(JNIEnv* env,
-                                                      int64_t server) {
+static void JNI_DevToolsServer_DestroyRemoteDebugging(int64_t server) {
   delete reinterpret_cast<DevToolsServer*>(server);
 }
 
 static void JNI_DevToolsServer_SetRemoteDebuggingEnabled(
-    JNIEnv* env,
     int64_t server,
     bool enabled,
     bool allow_debug_permission) {

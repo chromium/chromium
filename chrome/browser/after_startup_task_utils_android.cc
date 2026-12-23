@@ -21,7 +21,7 @@ class AfterStartupTaskUtilsJNI {
 
 }  // namespace android
 
-static void JNI_AfterStartupTaskUtils_SetStartupComplete(JNIEnv* env) {
+static void JNI_AfterStartupTaskUtils_SetStartupComplete() {
   android::AfterStartupTaskUtilsJNI::SetBrowserStartupIsComplete();
 }
 

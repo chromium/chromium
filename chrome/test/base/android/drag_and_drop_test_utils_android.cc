@@ -275,7 +275,7 @@ struct DragAndDropSimulator::PlatformState {
                            has_files, j_filenames, j_text, j_html, j_url,
                            j_custom_data, j_effect_allowed,
                            /*j_dragId=*/jni_zero::JavaRef<jstring>(),
-                           /*j_imageBytes=*/jni_zero::JavaRef<jbyteArray>(),
+                           /*j_imageBytes=*/nullptr,
                            /*j_imageExtension=*/jni_zero::JavaRef<jstring>(),
                            /*j_imageFilename=*/jni_zero::JavaRef<jstring>());
     return true;
@@ -434,11 +434,11 @@ class DragStartWaiterAndroid {
   ~DragStartWaiterAndroid();
 
   // Called by `DragStartWaiterBridge` with the `ClipData` built for the drag.
-  void OnDragStarted(JNIEnv* env, jni_zero::JavaRef<JClipData> clip_data) {
+  void OnDragStarted(jni_zero::JavaRef<JClipData> clip_data) {
     CHECK(suppress_ || !on_drag_started_callback_);
     drag_started_ = true;
     captured_data_ = std::make_unique<CapturedDragData>();
-    captured_data_->clip_data.Reset(env, clip_data);
+    captured_data_->clip_data.Reset(clip_data);
     // Run the callback outside the Java `startDragAndDrop` call stack, and
     // only return from `WaitUntilDragStart()` once it has run.
     if (on_drag_started_callback_) {
@@ -468,7 +468,7 @@ class DragStartWaiterAndroid {
  private:
   base::WeakPtr<content::WebContents> web_contents_;
   base::OnceClosure on_drag_started_callback_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JDragStartWaiterBridge> java_bridge_;
   base::RunLoop run_loop_{base::RunLoop::Type::kNestableTasksAllowed};
   std::unique_ptr<CapturedDragData> captured_data_;
   bool suppress_ = false;
@@ -492,10 +492,9 @@ DragStartWaiterAndroid::DragStartWaiterAndroid(
   ui::ViewAndroid* view = web_contents->GetNativeView();
   CHECK(view);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> container_view =
-      view->GetContainerView();
+  jni_zero::ScopedJavaLocalRef<JView> container_view = view->GetContainerView();
   CHECK(container_view) << "WebContents has no container view to drag from.";
-  java_bridge_.Reset(Java_DragStartWaiterBridge_create(
+  java_bridge_.Reset(DragStartWaiterBridgeJni::create(
       env, reinterpret_cast<intptr_t>(this), container_view));
 }
 
@@ -503,8 +502,7 @@ DragStartWaiterAndroid::~DragStartWaiterAndroid() {
   // End a suppressed drag that the test did not release, so the source
   // renderer and `DropDataProvider` do not keep stale drag state.
   ReleaseDrag();
-  Java_DragStartWaiterBridge_destroy(jni_zero::AttachCurrentThread(),
-                                     java_bridge_);
+  java_bridge_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void DragStartWaiterAndroid::ReleaseDrag() {
@@ -513,7 +511,7 @@ void DragStartWaiterAndroid::ReleaseDrag() {
   }
   released_ = true;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DragStartWaiterBridge_endSuppressedDrag(env, java_bridge_);
+  java_bridge_->endSuppressedDrag(env);
   if (!web_contents_) {
     return;
   }
@@ -530,8 +528,7 @@ void DragStartWaiterAndroid::ReleaseDrag() {
 
 void DragStartWaiterAndroid::SuppressPassingStartDragFurther() {
   suppress_ = true;
-  Java_DragStartWaiterBridge_setSuppressSystemDrag(
-      jni_zero::AttachCurrentThread(), java_bridge_, true);
+  java_bridge_->setSuppressSystemDrag(jni_zero::AttachCurrentThread(), true);
 }
 
 struct DragStartWaiter::PlatformState : public DragStartWaiterAndroid {

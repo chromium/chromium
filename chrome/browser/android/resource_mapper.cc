@@ -26,10 +26,9 @@ typedef std::map<int, int> ResourceMap;
 // built in the corresponding ResourceID Java class.
 ResourceMap ConstructMap() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jintArray> java_id_array =
-      Java_ResourceMapper_getResourceIdList(env);
   std::vector<int> resource_id_list;
-  base::android::JavaIntArrayToIntVector(env, java_id_array, &resource_id_list);
+  base::android::JavaIntArrayToIntVector(
+      env, ResourceMapperJni::getResourceIdList(env), &resource_id_list);
   size_t next_id = 0;
 
   ResourceMap id_map;

@@ -39,11 +39,11 @@ void AddWebappWithSkBitmap(content::WebContents* web_contents,
                            const SkBitmap& icon_bitmap) {
   // Send the data to the Java side to create the shortcut.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_bitmap;
+  ScopedJavaLocalRef<JBitmap> java_bitmap;
   if (!icon_bitmap.drawsNothing())
     java_bitmap = gfx::ConvertToJavaBitmap(icon_bitmap);
 
-  Java_ShortcutHelper_addWebapp(
+  ShortcutHelperJni::addWebapp(
       env, webapp_id, info.url.spec(), info.scope.spec(), info.user_title,
       info.name, info.short_name, info.best_primary_icon_url.spec(),
       java_bitmap, info.is_primary_icon_maskable,
@@ -70,12 +70,12 @@ void AddShortcutWithSkBitmap(const webapps::ShortcutInfo& info,
                              const std::string& id,
                              const SkBitmap& icon_bitmap) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_bitmap;
+  ScopedJavaLocalRef<JBitmap> java_bitmap;
   if (!icon_bitmap.drawsNothing())
     java_bitmap = gfx::ConvertToJavaBitmap(icon_bitmap);
-  Java_ShortcutHelper_addShortcut(env, id, info.url.spec(), info.user_title,
-                                  java_bitmap, info.is_primary_icon_maskable,
-                                  info.best_primary_icon_url.spec());
+  ShortcutHelperJni::addShortcut(env, id, info.url.spec(), info.user_title,
+                                 java_bitmap, info.is_primary_icon_maskable,
+                                 info.best_primary_icon_url.spec());
 }
 
 void RecordAddToHomeScreenUKM(
@@ -130,7 +130,7 @@ void ShortcutHelper::StoreWebappSplashImage(const std::string& webapp_id,
     return;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ShortcutHelper_storeWebappSplashImage(
+  ShortcutHelperJni::storeWebappSplashImage(
       env, webapp_id, gfx::ConvertToJavaBitmap(splash_image));
 }
 
@@ -138,7 +138,7 @@ void ShortcutHelper::StoreWebappSplashImage(const std::string& webapp_id,
 bool ShortcutHelper::DoesOriginContainAnyInstalledWebApk(const GURL& origin) {
   CHECK_EQ(origin, origin.DeprecatedGetOriginAsURL(),
            base::NotFatalUntil::M161);
-  return Java_ShortcutHelper_doesOriginContainAnyInstalledWebApk(
+  return ShortcutHelperJni::doesOriginContainAnyInstalledWebApk(
       jni_zero::AttachCurrentThread(), url::Origin::Create(origin).Serialize());
 }
 
@@ -146,7 +146,7 @@ bool ShortcutHelper::DoesOriginContainAnyInstalledTrustedWebActivity(
     const GURL& origin) {
   CHECK_EQ(origin, origin.DeprecatedGetOriginAsURL(),
            base::NotFatalUntil::M161);
-  return Java_ShortcutHelper_doesOriginContainAnyInstalledTwa(
+  return ShortcutHelperJni::doesOriginContainAnyInstalledTwa(
       jni_zero::AttachCurrentThread(), url::Origin::Create(origin).Serialize());
 }
 
@@ -168,7 +168,7 @@ std::set<GURL> ShortcutHelper::GetOriginsWithInstalledWebApksOrTwas() {
 }
 
 void ShortcutHelper::SetForceWebApkUpdate(const std::string& id) {
-  Java_ShortcutHelper_setForceWebApkUpdate(jni_zero::AttachCurrentThread(), id);
+  ShortcutHelperJni::setForceWebApkUpdate(jni_zero::AttachCurrentThread(), id);
 }
 
 DEFINE_JNI(ShortcutHelper)

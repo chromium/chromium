@@ -5,6 +5,7 @@
 #include "chrome/browser/chrome_browser_main_android.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/android/application_status_listener.h"
 #include "base/android/scudo_purge_coordinator.h"
@@ -111,12 +112,13 @@ void ChromeBrowserMainPartsAndroid::PostProfileInit(Profile* profile,
 
   // Start watching the preferences that need to be backed up backup using
   // Android backup, so that we create a new backup if they change.
-  jni_zero::ScopedJavaGlobalRef<jobject> watcher;
-  watcher.Reset(android::Java_ChromeBackupWatcher_Constructor(
-      jni_zero::AttachCurrentThread(), profile));
-  backup_watcher_runner_.ReplaceClosure(
-      base::BindOnce(&android::Java_ChromeBackupWatcher_destroy,
-                     jni_zero::AttachCurrentThread(), watcher));
+  jni_zero::ScopedJavaGlobalRef<JChromeBackupWatcher> watcher(
+      ChromeBackupWatcherJni::New(jni_zero::AttachCurrentThread(), profile));
+  backup_watcher_runner_.ReplaceClosure(base::BindOnce(
+      [](jni_zero::ScopedJavaGlobalRef<JChromeBackupWatcher> watcher) {
+        watcher->destroy(jni_zero::AttachCurrentThread());
+      },
+      std::move(watcher)));
 
   // The GCM driver can be used at this point because the primary profile has
   // been created. Register non-profile-specific things that use GCM so that no

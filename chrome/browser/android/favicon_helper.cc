@@ -40,7 +40,7 @@ using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
 using jni_zero::ScopedJavaLocalRef;
 
-static int64_t JNI_FaviconHelper_Init(JNIEnv* env) {
+static int64_t JNI_FaviconHelper_Init() {
   return reinterpret_cast<intptr_t>(new FaviconHelper());
 }
 
@@ -57,7 +57,7 @@ bool FaviconHelper::GetLocalFaviconImageForURL(
     const GURL& page_url,
     int32_t j_desired_size_in_pixel,
     bool fallback_to_host,
-    JavaRef<jobject> j_favicon_image_callback) {
+    JavaRef<JFaviconHelper_FaviconImageCallback> j_favicon_image_callback) {
   // TODO(crbug.com/575577375): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(profile);
@@ -76,7 +76,8 @@ bool FaviconHelper::GetLocalFaviconImageForURL(
   favicon_base::FaviconRawBitmapCallback callback_runner =
       base::BindOnce(&FaviconHelper::OnFaviconBitmapResultAvailable,
                      weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(j_favicon_image_callback),
+                     ScopedJavaGlobalRef<JFaviconHelper_FaviconImageCallback>(
+                         j_favicon_image_callback),
                      fallback_to_host, profile->IsOffTheRecord());
 
   GetLocalFaviconImageForURLInternal(
@@ -111,7 +112,7 @@ bool FaviconHelper::GetForeignFaviconImageForURL(
     const GURL& page_url,
     int32_t j_desired_size_in_pixel,
     bool fallback_to_host,
-    JavaRef<jobject> j_favicon_image_callback) {
+    JavaRef<JFaviconHelper_FaviconImageCallback> j_favicon_image_callback) {
   if (!profile) {
     return false;
   }
@@ -127,7 +128,8 @@ bool FaviconHelper::GetForeignFaviconImageForURL(
       page_url, static_cast<int>(j_desired_size_in_pixel), fallback_to_host,
       base::BindOnce(&FaviconHelper::OnFaviconBitmapResultAvailable,
                      weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(j_favicon_image_callback),
+                     ScopedJavaGlobalRef<JFaviconHelper_FaviconImageCallback>(
+                         j_favicon_image_callback),
                      fallback_to_host, profile->IsOffTheRecord()));
   return true;
 }
@@ -135,7 +137,7 @@ bool FaviconHelper::GetForeignFaviconImageForURL(
 FaviconHelper::~FaviconHelper() = default;
 
 void FaviconHelper::OnFaviconBitmapResultAvailable(
-    JavaRef<jobject> j_favicon_image_callback,
+    JavaRef<JFaviconHelper_FaviconImageCallback> j_favicon_image_callback,
     bool original_fallback_to_host,
     bool off_the_record,
     const favicon_base::FaviconRawBitmapResult& result) {
@@ -160,7 +162,7 @@ void FaviconHelper::OnFaviconBitmapResultAvailable(
   }
 
   // Convert favicon_image_result to java objects.
-  ScopedJavaLocalRef<jobject> j_favicon_bitmap;
+  ScopedJavaLocalRef<JBitmap> j_favicon_bitmap;
   if (result.is_valid()) {
     SkBitmap favicon_bitmap = gfx::PNGCodec::Decode(*result.bitmap_data);
     if (!favicon_bitmap.isNull()) {
@@ -169,8 +171,8 @@ void FaviconHelper::OnFaviconBitmapResultAvailable(
   }
 
   // Call java side OnFaviconBitmapResultAvailable method.
-  Java_FaviconImageCallback_onFaviconAvailable(
-      env, j_favicon_image_callback, j_favicon_bitmap, result.icon_url);
+  j_favicon_image_callback->onFaviconAvailable(env, j_favicon_bitmap,
+                                               result.icon_url);
 }
 
 DEFINE_JNI(FaviconHelper)

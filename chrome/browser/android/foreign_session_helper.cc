@@ -111,7 +111,7 @@ content::WebContents* GetWebContentsForProfile(TabAndroid* tab_android,
 static void JNI_ForeignSessionHelper_CopyTabToJava(
     JNIEnv* env,
     const sessions::SessionTab& tab,
-    ScopedJavaLocalRef<jobject>& j_window) {
+    JavaRef<JForeignSessionHelper_ForeignSessionWindow> j_window) {
   int selected_index = tab.normalized_navigation_index();
   CHECK_GE(selected_index, 0, base::NotFatalUntil::M161);
   CHECK_LT(selected_index, static_cast<int>(tab.navigations.size()),
@@ -124,7 +124,7 @@ static void JNI_ForeignSessionHelper_CopyTabToJava(
   if (tab.saved_tab_guid.has_value() && tab.saved_tab_guid->is_valid()) {
     saved_tab_guid = tab.saved_tab_guid->AsLowercaseString();
   }
-  Java_ForeignSessionHelper_pushTab(
+  ForeignSessionHelperJni::pushTab(
       env, j_window, current_navigation.virtual_url(),
       current_navigation.title(), tab.timestamp.InMillisecondsSinceUnixEpoch(),
       tab.last_active_time.InMillisecondsSinceUnixEpoch(), tab.tab_id.id(),
@@ -134,7 +134,7 @@ static void JNI_ForeignSessionHelper_CopyTabToJava(
 static void JNI_ForeignSessionHelper_CopyWindowToJava(
     JNIEnv* env,
     const sessions::SessionWindow& window,
-    ScopedJavaLocalRef<jobject>& j_window) {
+    JavaRef<JForeignSessionHelper_ForeignSessionWindow> j_window) {
   for (const auto& tab_ptr : window.tabs) {
     const sessions::SessionTab& session_tab = *(tab_ptr.get());
 
@@ -149,7 +149,7 @@ static void JNI_ForeignSessionHelper_CopyWindowToJava(
 static void JNI_ForeignSessionHelper_CopySessionToJava(
     JNIEnv* env,
     const SyncedSession& session,
-    ScopedJavaLocalRef<jobject>& j_session) {
+    JavaRef<JForeignSessionHelper_ForeignSession> j_session) {
   for (const auto& window_pair : session.windows) {
     const sessions::SessionWindow& window = window_pair.second->wrapped_window;
 
@@ -157,10 +157,10 @@ static void JNI_ForeignSessionHelper_CopySessionToJava(
       continue;
     }
 
-    ScopedJavaLocalRef<jobject> last_pushed_window;
-    last_pushed_window.Reset(Java_ForeignSessionHelper_pushWindow(
-        env, j_session, window.timestamp.InMillisecondsSinceUnixEpoch(),
-        window.window_id.id()));
+    ScopedJavaLocalRef<JForeignSessionHelper_ForeignSessionWindow>
+        last_pushed_window = ForeignSessionHelperJni::pushWindow(
+            env, j_session, window.timestamp.InMillisecondsSinceUnixEpoch(),
+            window.window_id.id());
 
     JNI_ForeignSessionHelper_CopyWindowToJava(env, window, last_pushed_window);
   }
@@ -256,7 +256,7 @@ void ForeignSessionHelper::TriggerSessionSync() {
 }
 
 void ForeignSessionHelper::SetOnForeignSessionCallback(
-    JavaRef<jobject> callback) {
+    JavaRef<JForeignSessionHelper_ForeignSessionCallback> callback) {
   callback_.Reset(callback);
 }
 
@@ -266,11 +266,12 @@ void ForeignSessionHelper::FireForeignSessionCallback() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  Java_ForeignSessionCallback_onUpdated(env, callback_);
+  callback_->onUpdated(env);
 }
 
-bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
-                                              JavaRef<jobject> result) {
+bool ForeignSessionHelper::GetForeignSessions(
+    JNIEnv* env,
+    JavaRef<JList<JForeignSessionHelper_ForeignSession>> result) {
   OpenTabsUIDelegate* open_tabs = GetOpenTabsUIDelegate(profile_);
   if (!open_tabs) {
     return false;
@@ -291,8 +292,6 @@ bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
   base::DictValue collapsed_sessions = pref_collapsed_sessions.Clone();
   pref_collapsed_sessions.clear();
 
-  ScopedJavaLocalRef<jobject> last_pushed_session;
-
   // Note: we don't own the SyncedSessions themselves.
   for (size_t i = 0; i < sessions.size(); ++i) {
     const SyncedSession& session = *(sessions[i]);
@@ -307,10 +306,11 @@ bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
       pref_collapsed_sessions.Set(session.GetSessionTag(), true);
     }
 
-    last_pushed_session.Reset(Java_ForeignSessionHelper_pushSession(
-        env, result, session.GetSessionTag(), session.GetSessionName(),
-        session.GetModifiedTime().InMillisecondsSinceUnixEpoch(),
-        static_cast<int>(session.GetDeviceFormFactor())));
+    ScopedJavaLocalRef<JForeignSessionHelper_ForeignSession>
+        last_pushed_session = ForeignSessionHelperJni::pushSession(
+            env, result, session.GetSessionTag(), session.GetSessionName(),
+            session.GetModifiedTime().InMillisecondsSinceUnixEpoch(),
+            static_cast<int>(session.GetDeviceFormFactor()));
 
     // Push the full session, with tabs ordered by visual position.
     JNI_ForeignSessionHelper_CopySessionToJava(env, session,
@@ -322,7 +322,7 @@ bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
 
 bool ForeignSessionHelper::GetMobileAndTabletForeignSessions(
     JNIEnv* env,
-    JavaRef<jobject> result) {
+    JavaRef<JList<JForeignSessionHelper_ForeignSession>> result) {
   OpenTabsUIDelegate* open_tabs = GetOpenTabsUIDelegate(profile_);
   if (!open_tabs) {
     return false;
@@ -334,7 +334,6 @@ bool ForeignSessionHelper::GetMobileAndTabletForeignSessions(
     return false;
   }
 
-  ScopedJavaLocalRef<jobject> last_pushed_session;
   size_t skipped_tabs_on_restore = 0;
 
   // Note: we don't own the SyncedSessions themselves.
@@ -347,10 +346,11 @@ bool ForeignSessionHelper::GetMobileAndTabletForeignSessions(
             syncer::DeviceInfo::FormFactor::kPhone ||
         session->GetDeviceFormFactor() ==
             syncer::DeviceInfo::FormFactor::kTablet) {
-      last_pushed_session.Reset(Java_ForeignSessionHelper_pushSession(
-          env, result, session->GetSessionTag(), session->GetSessionName(),
-          session->GetModifiedTime().InMillisecondsSinceUnixEpoch(),
-          static_cast<int>(session->GetDeviceFormFactor())));
+      ScopedJavaLocalRef<JForeignSessionHelper_ForeignSession>
+          last_pushed_session = ForeignSessionHelperJni::pushSession(
+              env, result, session->GetSessionTag(), session->GetSessionName(),
+              session->GetModifiedTime().InMillisecondsSinceUnixEpoch(),
+              static_cast<int>(session->GetDeviceFormFactor()));
 
       // Push the full session, with tabs ordered by visual position.
       JNI_ForeignSessionHelper_CopySessionToJava(env, *session,

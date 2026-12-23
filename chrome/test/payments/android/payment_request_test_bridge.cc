@@ -20,7 +20,7 @@ void SetUseDelegateOnPaymentRequestForTesting(
     bool prefs_payment_method_queries_enabled,
     const std::string& twa_package_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PaymentRequestTestBridge_setUseDelegateForTest(
+  PaymentRequestTestBridgeJni::setUseDelegateForTest(
       env, is_incognito, is_valid_ssl, prefs_payment_method_queries_enabled,
       twa_package_name);
 }
@@ -28,32 +28,32 @@ void SetUseDelegateOnPaymentRequestForTesting(
 content::WebContents* GetPaymentHandlerWebContentsForTest() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   content::WebContents* web_contents =
-      Java_PaymentRequestTestBridge_getPaymentHandlerWebContentsForTest(env);
+      PaymentRequestTestBridgeJni::getPaymentHandlerWebContentsForTest(env);
   DCHECK(web_contents);
   return web_contents;
 }
 
 bool ClickPaymentHandlerSecurityIconForTest() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PaymentRequestTestBridge_clickPaymentHandlerSecurityIconForTest(
+  return PaymentRequestTestBridgeJni::clickPaymentHandlerSecurityIconForTest(
       env);
 }
 
 bool ClickPaymentHandlerCloseButtonForTest() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PaymentRequestTestBridge_clickPaymentHandlerCloseButtonForTest(
+  return PaymentRequestTestBridgeJni::clickPaymentHandlerCloseButtonForTest(
       env);
 }
 
 bool CloseDialogForTest() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PaymentRequestTestBridge_closeDialogForTest(env);
+  return PaymentRequestTestBridgeJni::closeDialogForTest(env);
 }
 
 bool ClickSecurePaymentConfirmationOptOutForTest() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PaymentRequestTestBridge_clickSecurePaymentConfirmationOptOutForTest(
-      env);
+  return PaymentRequestTestBridgeJni::
+      clickSecurePaymentConfirmationOptOutForTest(env);
 }
 
 struct NativeObserverCallbacks {
@@ -117,7 +117,7 @@ void SetUseNativeObserverOnPaymentRequestForTesting(
   callbacks.on_complete_called = std::move(on_complete_called);
   callbacks.on_ui_displayed = std::move(on_ui_displayed);
 
-  Java_PaymentRequestTestBridge_setUseNativeObserverForTest(
+  PaymentRequestTestBridgeJni::setUseNativeObserverForTest(
       env, reinterpret_cast<int64_t>(&callbacks.on_can_make_payment_called),
       reinterpret_cast<int64_t>(&callbacks.on_can_make_payment_returned),
       reinterpret_cast<int64_t>(&callbacks.on_has_enrolled_instrument_called),

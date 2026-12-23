@@ -44,7 +44,11 @@ source_set("impl") {
     "//services/network/public/mojom:mojom_permissions_policy",
   ]
   if (is_android) {
-    deps += [ "//chrome/browser/android:shortcut_helper" ]
+    deps += [
+      # Needed for the circular include of background_sync_launcher_android.h.
+      "//chrome/android:chrome_jni_headers",
+      "//chrome/browser/android:shortcut_helper",
+    ]
   } else {
     deps += [ "//chrome/browser/web_applications/proto" ]
   }

@@ -11,8 +11,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/tab/jni_headers/TrustedCdn_jni.h"
 
-static GURL JNI_TrustedCdn_GetPublisherUrl(JNIEnv* env,
-                                           content::WebContents* web_contents) {
+static GURL JNI_TrustedCdn_GetPublisherUrl(content::WebContents* web_contents) {
   if (!web_contents || web_contents->IsBeingDestroyed()) {
     return GURL();
   }

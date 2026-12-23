@@ -18,7 +18,6 @@ namespace chrome {
 namespace android {
 
 static bool JNI_IntentHandler_IsCorsSafelistedHeader(
-    JNIEnv* env,
     const std::string& header_name,
     const std::string& header_value) {
   return network::cors::IsCorsSafelistedHeader(header_name, header_value);

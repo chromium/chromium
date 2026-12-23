@@ -39,7 +39,7 @@ void DevUiModuleProvider::SetTestInstance(DevUiModuleProvider* test_instance) {
 }
 
 bool DevUiModuleProvider::ModuleInstalled() {
-  return Java_DevUiModuleProvider_isModuleInstalled(
+  return DevUiModuleProviderJni::isModuleInstalled(
       jni_zero::AttachCurrentThread());
 }
 
@@ -48,12 +48,12 @@ void DevUiModuleProvider::InstallModule(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // This should always return, since there is no InfoBar UI to retry (thus
   // avoiding crbug.com/41477766 and crbug.com/41477779).
-  Java_DevUiModuleProvider_installModule(
+  DevUiModuleProviderJni::installModule(
       env, base::android::ToJniCallback<JBoolean>(std::move(on_complete)));
 }
 
 void DevUiModuleProvider::EnsureLoaded() {
-  Java_DevUiModuleProvider_ensureNativeLoaded(jni_zero::AttachCurrentThread());
+  DevUiModuleProviderJni::ensureNativeLoaded(jni_zero::AttachCurrentThread());
 }
 
 DevUiModuleProvider::DevUiModuleProvider() = default;

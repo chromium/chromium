@@ -45,7 +45,6 @@ int GetBackgroundTaskType(blink::mojom::BackgroundSyncType sync_type) {
 
 // static
 static void JNI_BackgroundSyncBackgroundTask_FireOneShotBackgroundSyncEvents(
-    JNIEnv* env,
     jni_zero::JavaRef<JRunnable> j_runnable) {
   BackgroundSyncLauncherAndroid::Get()->FireBackgroundSyncEvents(
       blink::mojom::BackgroundSyncType::ONE_SHOT, j_runnable);
@@ -53,7 +52,6 @@ static void JNI_BackgroundSyncBackgroundTask_FireOneShotBackgroundSyncEvents(
 
 static void
 JNI_PeriodicBackgroundSyncChromeWakeUpTask_FirePeriodicBackgroundSyncEvents(
-    JNIEnv* env,
     jni_zero::JavaRef<JRunnable> j_runnable) {
   BackgroundSyncLauncherAndroid::Get()->FireBackgroundSyncEvents(
       blink::mojom::BackgroundSyncType::PERIODIC, j_runnable);
@@ -61,7 +59,6 @@ JNI_PeriodicBackgroundSyncChromeWakeUpTask_FirePeriodicBackgroundSyncEvents(
 
 static void
 JNI_BackgroundSyncBackgroundTaskScheduler_SetPlayServicesVersionCheckDisabledForTests(
-    JNIEnv* env,
     bool disabled) {
   BackgroundSyncLauncherAndroid::SetPlayServicesVersionCheckDisabledForTests(
       disabled);
@@ -101,7 +98,7 @@ bool BackgroundSyncLauncherAndroid::ShouldDisableBackgroundSync() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   if (disable_play_services_version_check_for_tests)
     return false;
-  return Java_GooglePlayServicesChecker_shouldDisableBackgroundSync(
+  return GooglePlayServicesCheckerJni::shouldDisableBackgroundSync(
       jni_zero::AttachCurrentThread());
 }
 
@@ -113,9 +110,8 @@ void BackgroundSyncLauncherAndroid::ScheduleBrowserWakeUpWithDelayImpl(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   int64_t min_delay_ms = soonest_wakeup_delta.InMilliseconds();
 
-  Java_BackgroundSyncBackgroundTaskScheduler_scheduleOneOffTask(
-      env, java_background_sync_background_task_scheduler_launcher_,
-      GetBackgroundTaskType(sync_type), min_delay_ms);
+  java_background_sync_background_task_scheduler_launcher_->scheduleOneOffTask(
+      env, GetBackgroundTaskType(sync_type), min_delay_ms);
 }
 
 void BackgroundSyncLauncherAndroid::CancelBrowserWakeupImpl(
@@ -124,9 +120,8 @@ void BackgroundSyncLauncherAndroid::CancelBrowserWakeupImpl(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_BackgroundSyncBackgroundTaskScheduler_cancelOneOffTask(
-      env, java_background_sync_background_task_scheduler_launcher_,
-      GetBackgroundTaskType(sync_type));
+  java_background_sync_background_task_scheduler_launcher_->cancelOneOffTask(
+      env, GetBackgroundTaskType(sync_type));
 }
 
 void BackgroundSyncLauncherAndroid::FireBackgroundSyncEvents(
@@ -147,7 +142,7 @@ BackgroundSyncLauncherAndroid::BackgroundSyncLauncherAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   java_background_sync_background_task_scheduler_launcher_.Reset(
-      Java_BackgroundSyncBackgroundTaskScheduler_getInstance(env));
+      BackgroundSyncBackgroundTaskSchedulerJni::getInstance(env));
 }
 
 BackgroundSyncLauncherAndroid::~BackgroundSyncLauncherAndroid() {

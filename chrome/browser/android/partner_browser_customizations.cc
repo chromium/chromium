@@ -12,7 +12,7 @@
 namespace android {
 
 bool PartnerBrowserCustomizations::IsIncognitoDisabled() {
-  return Java_PartnerBrowserCustomizations_isIncognitoDisabled(
+  return PartnerBrowserCustomizationsJni::isIncognitoDisabled(
       jni_zero::AttachCurrentThread());
 }
 
