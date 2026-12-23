@@ -109,7 +109,7 @@ class ChromeRenderFrameObserverWithBenchmarkingTest
   }
 };
 
-TEST_F(ChromeRenderFrameObserverTest, CapturePageTextCalled) {
+TEST_F(ChromeRenderFrameObserverTest, PageCapturedCalled) {
   base::HistogramTester histogram_tester;
   LoadHTML("<html><body>foo</body></html>");
 
@@ -119,7 +119,7 @@ TEST_F(ChromeRenderFrameObserverTest, CapturePageTextCalled) {
   EXPECT_TRUE(fake_translate_driver_.page_level_translation_criteria_met_);
 }
 
-TEST_F(ChromeRenderFrameObserverTest, CapturePageTextNotCalledForSubframe) {
+TEST_F(ChromeRenderFrameObserverTest, PageCapturedNotCalledForSubframe) {
   base::HistogramTester histogram_tester;
   LoadHTML(
       "<!DOCTYPE html><body>"
@@ -134,7 +134,7 @@ TEST_F(ChromeRenderFrameObserverTest, CapturePageTextNotCalledForSubframe) {
 }
 
 TEST_F(ChromeRenderFrameObserverTest,
-       CapturePageTextNotCalledForUpcomingNavigation) {
+       PageCapturedNotCalledForUpcomingNavigation) {
   base::HistogramTester histogram_tester;
   LoadHTML(
       "<html><head>"
@@ -147,8 +147,7 @@ TEST_F(ChromeRenderFrameObserverTest,
   EXPECT_FALSE(fake_translate_driver_.page_level_translation_criteria_met_);
 }
 
-TEST_F(ChromeRenderFrameObserverTest,
-       CapturePageTextNotCalledForViewSourceMode) {
+TEST_F(ChromeRenderFrameObserverTest, PageCapturedNotCalledForViewSourceMode) {
   base::HistogramTester histogram_tester;
   render_frame()->GetWebFrame()->EnableViewSourceMode(true);
 
@@ -160,8 +159,7 @@ TEST_F(ChromeRenderFrameObserverTest,
   EXPECT_FALSE(fake_translate_driver_.page_level_translation_criteria_met_);
 }
 
-TEST_F(ChromeRenderFrameObserverTest,
-       CapturePageTextNotCalledForUnreachableURL) {
+TEST_F(ChromeRenderFrameObserverTest, PageCapturedNotCalledForUnreachableURL) {
   base::HistogramTester histogram_tester;
 
   render_frame()->LoadHTMLStringForTesting("<html><body>foo</body></html>",
@@ -175,8 +173,7 @@ TEST_F(ChromeRenderFrameObserverTest,
   EXPECT_FALSE(fake_translate_driver_.page_level_translation_criteria_met_);
 }
 
-TEST_F(ChromeRenderFrameObserverTest,
-       CapturePageTextNotCalledForNoStatePrefetch) {
+TEST_F(ChromeRenderFrameObserverTest, PageCapturedNotCalledForNoStatePrefetch) {
   base::HistogramTester histogram_tester;
 
   prerender::NoStatePrefetchHelper helper(render_frame());

@@ -10,7 +10,6 @@
 #include <string>
 
 #include "base/gtest_prod_util.h"
-#include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
@@ -42,8 +41,10 @@ class TranslateAgent : public blink::WebLocalFrameObserver,
 
   ~TranslateAgent() override;
 
-  // Informs us that the page's text has been extracted.
-  void PageCaptured(scoped_refptr<const base::RefCountedString16> contents);
+  // Informs us that the page is ready for language detection. Synchronously
+  // dumps the frame tree's text when detection is not skipped; requires clean
+  // layout.
+  void PageCaptured();
 
   // Updates page registration in translate driver.
   void RenewPageRegistration();

@@ -46,6 +46,7 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_frame_content_dumper.h"
 #include "third_party/blink/public/web/web_language_detection_details.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_script_source.h"
@@ -60,6 +61,10 @@ using blink::WebScriptSource;
 using blink::WebString;
 
 namespace {
+
+// Maximum number of characters to extract from the frame tree for language
+// detection. Any text beyond this point will be clipped.
+constexpr size_t kMaxIndexChars = 65535;
 
 // The delay in milliseconds that we'll wait before checking to see if the
 // translate library injected in the page is ready.
@@ -142,8 +147,7 @@ void TranslateAgent::PrepareForNewDocument() {
   ResetPage();
 }
 
-void TranslateAgent::PageCaptured(
-    scoped_refptr<const base::RefCountedString16> contents) {
+void TranslateAgent::PageCaptured() {
   TRACE_EVENT("browser", "TranslateAgent::PageCaptured");
   // Get the document language as set by WebKit from the http-equiv
   // meta tag for "content-language".  This may or may not also
@@ -154,9 +158,6 @@ void TranslateAgent::PageCaptured(
   // language of the intended audience (a distinction really only
   // relevant for things like language textbooks). This distinction
   // shouldn't affect translation.
-  if (!contents) {
-    return;
-  }
   WebLocalFrame* main_frame = GetWebLocalFrame();
   if (!main_frame)
     return;
@@ -194,8 +195,16 @@ void TranslateAgent::PageCaptured(
   std::string content_language = web_detection_details.content_language.Utf8();
   std::string html_lang = web_detection_details.html_language.Utf8();
 
+  std::u16string contents;
+  {
+    TRACE_EVENT("renderer", "TranslateAgent::CapturePageText");
+    contents = blink::WebFrameContentDumper::DumpFrameTreeAsText(main_frame,
+                                                                 kMaxIndexChars)
+                   .Utf16();
+  }
+
   RunLanguageDetectionAndRegisterPage(
-      contents->as_string(), content_language, html_lang, url,
+      contents, content_language, html_lang, url,
       web_detection_details.has_no_translate_meta);
 }
 

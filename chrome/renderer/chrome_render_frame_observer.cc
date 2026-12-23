@@ -23,7 +23,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
 #include "base/time/time.h"
-#include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_features.h"
@@ -71,7 +70,6 @@
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_document_loader.h"
 #include "third_party/blink/public/web/web_element.h"
-#include "third_party/blink/public/web/web_frame_content_dumper.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_local_frame_client.h"
 #include "third_party/blink/public/web/web_node.h"
@@ -111,16 +109,10 @@
 
 using blink::WebDocumentLoader;
 using blink::WebElement;
-using blink::WebFrameContentDumper;
 using blink::WebLocalFrame;
 using blink::WebNode;
 using blink::WebString;
 using content::RenderFrame;
-
-// Maximum number of characters in the document to index.
-// Any text beyond this point will be clipped.
-static const size_t kMaxIndexChars = 65535;
-
 
 // For a page that auto-refreshes, we still show the bubble, if
 // the refresh delay is less than this value (in seconds).
@@ -419,7 +411,7 @@ void ChromeRenderFrameObserver::DidCreateScriptContext(
 
 void ChromeRenderFrameObserver::DidMeaningfulLayout(
     blink::WebMeaningfulLayout layout_type) {
-  CapturePageText(layout_type);
+  MaybeNotifyPageCaptured(layout_type);
 }
 
 void ChromeRenderFrameObserver::OnDestruct() {
@@ -794,98 +786,48 @@ void ChromeRenderFrameObserver::OnRenderFrameObserverRequest(
   receivers_.Add(this, std::move(receiver));
 }
 
-bool ChromeRenderFrameObserver::ShouldCapturePageTextForTranslateOrPhishing(
-    blink::WebMeaningfulLayout layout_type) const {
-  WebLocalFrame* frame = render_frame()->GetWebFrame();
-  if (!frame) {
-    return false;
-  }
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Check |frame| for conditions shared by both Translate and Phishing.
-
-  if (!render_frame()->IsMainFrame()) {
-    return false;
-  }
-
-  // |kVisuallyNonEmpty| is ignored by Translate and Phishing.
-  switch (layout_type) {
-    case blink::WebMeaningfulLayout::kFinishedParsing:
-    case blink::WebMeaningfulLayout::kFinishedLoading:
-      break;
-    case blink::WebMeaningfulLayout::kVisuallyNonEmpty:
-    default:
-      return false;
-  }
-
-  // Don't capture pages that have pending redirect or location change.
-  if (frame->IsNavigationScheduledWithin(kLocationChangeInterval)) {
-    return false;
-  }
-
-  // Don't capture pages that are in view source mode.
-  if (frame->IsViewSourceModeEnabled()) {
-    return false;
-  }
-
-  // Don't capture text of the error pages.
-  WebDocumentLoader* document_loader = frame->GetDocumentLoader();
-  if (document_loader && document_loader->HasUnreachableURL()) {
-    return false;
-  }
-
-  // Don't capture pages that are being no-state prefetched.
-  if (prerender::NoStatePrefetchHelper::IsPrefetching(render_frame())) {
-    return false;
-  }
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Translate specific checks.
-  bool should_capture_for_translate = !!translate_agent_;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Phishing specific checks.
-  bool should_capture_for_phishing = false;
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  should_capture_for_phishing = phishing_classifier_->is_ready();
-#endif
-
-  return should_capture_for_translate || should_capture_for_phishing;
-}
-
-void ChromeRenderFrameObserver::CapturePageText(
+void ChromeRenderFrameObserver::MaybeNotifyPageCaptured(
     blink::WebMeaningfulLayout layout_type) {
-  if (!ShouldCapturePageTextForTranslateOrPhishing(layout_type)) {
+  WebLocalFrame* frame = render_frame()->GetWebFrame();
+  if (!frame || !render_frame()->IsMainFrame()) {
     return;
   }
 
-  scoped_refptr<const base::RefCountedString16> contents;
-
-  {
-    TRACE_EVENT0("renderer", "ChromeRenderFrameObserver::CapturePageText");
-    contents = base::MakeRefCounted<const base::RefCountedString16>(
-        WebFrameContentDumper::DumpFrameTreeAsText(
-            render_frame()->GetWebFrame(), kMaxIndexChars)
-            .Utf16());
+  // |kVisuallyNonEmpty| is ignored by Translate and Phishing.
+  if (layout_type != blink::WebMeaningfulLayout::kFinishedParsing &&
+      layout_type != blink::WebMeaningfulLayout::kFinishedLoading) {
+    return;
   }
+
+  // Don't notify on pages that have a pending redirect or location change,
+  // are in view source mode, are error pages, or are being no-state prefetched.
+  if (frame->IsNavigationScheduledWithin(kLocationChangeInterval) ||
+      frame->IsViewSourceModeEnabled()) {
+    return;
+  }
+  WebDocumentLoader* document_loader = frame->GetDocumentLoader();
+  if (document_loader && document_loader->HasUnreachableURL()) {
+    return;
+  }
+  if (prerender::NoStatePrefetchHelper::IsPrefetching(render_frame())) {
+    return;
+  }
+
+  const bool finished_parsing =
+      layout_type == blink::WebMeaningfulLayout::kFinishedParsing;
 
   // Language detection should run only once. Parsing finishes before the page
   // loads, so attempt detection here first.
-  if (translate_agent_ &&
-      (layout_type == blink::WebMeaningfulLayout::kFinishedParsing)) {
-    translate_agent_->PageCaptured(contents);
+  if (translate_agent_ && finished_parsing) {
+    translate_agent_->PageCaptured();
   }
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // Will swap out the string.
   if (phishing_classifier_) {
-    phishing_classifier_->PageCaptured(
-        layout_type == blink::WebMeaningfulLayout::kFinishedParsing);
+    phishing_classifier_->PageCaptured(finished_parsing);
   }
   if (phishing_image_embedder_) {
-    phishing_image_embedder_->PageCaptured(
-        layout_type == blink::WebMeaningfulLayout::kFinishedParsing);
+    phishing_image_embedder_->PageCaptured(finished_parsing);
   }
 #endif
 }

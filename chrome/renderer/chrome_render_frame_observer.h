@@ -174,15 +174,9 @@ class ChromeRenderFrameObserver : public content::RenderFrameObserver,
       mojo::PendingAssociatedReceiver<chrome::mojom::ChromeRenderFrame>
           receiver);
 
-  // Captures page information using the top (main) frame of a frame tree.
-  // Currently, this page information is just the text content of the local
-  // frames, collected and concatenated until a certain limit (kMaxIndexChars)
-  // is reached.
-  void CapturePageText(blink::WebMeaningfulLayout layout_type);
-
-  // Returns true if |CapturePageText| should be run for Translate or Phishing.
-  bool ShouldCapturePageTextForTranslateOrPhishing(
-      blink::WebMeaningfulLayout layout_type) const;
+  // Notifies Translate and Safe Browsing phishing delegates on relevant
+  // meaningful layout events for the main frame.
+  void MaybeNotifyPageCaptured(blink::WebMeaningfulLayout layout_type);
 
   // Check if the image need to downscale.
   static bool NeedsDownscale(const gfx::Size& original_image_size,

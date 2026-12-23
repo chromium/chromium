@@ -693,10 +693,7 @@ TEST_F(TranslateAgentBrowserTest, PageCapturedPdfIgnoredWhenFeatureEnabled) {
       .SetMimeType(blink::WebString::FromUtf8("application/pdf"));
 
   // Call PageCaptured directly.
-  scoped_refptr<const base::RefCountedString16> contents =
-      base::MakeRefCounted<const base::RefCountedString16>(
-          u"A random page with random content.");
-  translate_agent_->PageCaptured(contents);
+  translate_agent_->PageCaptured();
   base::RunLoop().RunUntilIdle();
 
   // With kEnableTranslatePdf enabled, PageCaptured should return early and not
@@ -721,14 +718,14 @@ TEST_F(TranslateAgentBrowserTest, PageCapturedPdfNotIgnoredWhenFeatureDisabled) 
       .SetMimeType(blink::WebString::FromUtf8("application/pdf"));
 
   // Call PageCaptured directly.
-  scoped_refptr<const base::RefCountedString16> contents =
-      base::MakeRefCounted<const base::RefCountedString16>(
-          u"A random page with random content.");
-  translate_agent_->PageCaptured(contents);
+  translate_agent_->PageCaptured();
   base::RunLoop().RunUntilIdle();
 
   // With kEnableTranslatePdf disabled (default), PageCaptured should NOT return
   // early, allowing language detection and page registration.
-  EXPECT_TRUE(fake_translate_driver_.called_new_page_);
+  ASSERT_TRUE(fake_translate_driver_.called_new_page_);
+  ASSERT_TRUE(fake_translate_driver_.details_.has_value());
+  EXPECT_EQ(u"A random page with random content.",
+            fake_translate_driver_.details_->contents);
 }
 #endif
