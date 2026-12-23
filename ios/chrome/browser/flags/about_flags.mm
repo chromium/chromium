@@ -1114,15 +1114,6 @@ constexpr FeatureEntry::FeatureVariation kAutoSubmissionVariations[] = {
     {"Script Submit", kAutoSubmissionScriptSubmit, nullptr},
 };
 
-constexpr FeatureEntry::FeatureParam kCrossDeviceSigninDefaultUrl[] = {
-    {"url", "https://www.google.com/chrome/go-mobile"},
-};
-
-constexpr FeatureEntry::FeatureVariation kCrossDeviceSigninVariations[] = {
-    {"Default URL (https://www.google.com/chrome/go-mobile)",
-     kCrossDeviceSigninDefaultUrl, nullptr},
-};
-
 constexpr FeatureEntry::FeatureParam kNewTabPageUICleanupTightPadding[] = {
     {kNewTabPageUICleanupArmParam, "1"}};
 constexpr FeatureEntry::FeatureParam kNewTabPageUICleanupMediumPadding[] = {
@@ -2487,11 +2478,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kLensFollowupsFullHeightEnabledName,
      flag_descriptions::kLensFollowupsFullHeightEnabledDescription,
      flags_ui::kOsIos, FEATURE_VALUE_TYPE(kLensFollowupsFullHeightEnabled)},
-    {"cross-device-signin", flag_descriptions::kCrossDeviceSigninName,
-     flag_descriptions::kCrossDeviceSigninDescription, flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(switches::kCrossDeviceSignin,
-                                    kCrossDeviceSigninVariations,
-                                    "CrossDeviceSignin")},
     {"use-ui-graphics-image-renderer-for-fallback-icons",
      flag_descriptions::kUseUIGraphicsImageRendererForFallbackIconsName,
      flag_descriptions::kUseUIGraphicsImageRendererForFallbackIconsDescription,

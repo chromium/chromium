@@ -2650,11 +2650,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "cross-device-signin",
-    "owners": ["lbarczynski@google.com", "myuu@google.com", "chrome-signin-mobile-team@google.com" ],
-    "expiry_milestone": 156
-  },
-  {
     "name": "cross-device-signin-from-desktop-followup",
     "owners": [ "pmeuleman@chromium.org", "chrome-signin-team@google.com" ],
     "expiry_milestone": 165

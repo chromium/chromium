@@ -571,10 +571,6 @@ inline constexpr char kCredentialProviderPerformanceImprovementsDescription[] =
     "Enables a series of performance improvements for the Credential Provider "
     "Extension.";
 
-inline constexpr char kCrossDeviceSigninName[] = "Cross-Device Sign-in";
-inline constexpr char kCrossDeviceSigninDescription[] =
-    "Guards the logic to start sign-in from a given QR Code.";
-
 inline constexpr char kDataControlsSearchWithName[] =
     "Data Controls enforcement for search context menu item";
 inline constexpr char kDataControlsSearchWithDescription[] =

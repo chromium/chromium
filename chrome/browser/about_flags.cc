@@ -4301,15 +4301,6 @@ const FeatureEntry::FeatureVariation
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)
-const FeatureEntry::FeatureParam kCrossDeviceSigninDefaultUrl[] = {
-    {"url", "https://www.google.com/chrome/go-mobile"},
-};
-
-const FeatureEntry::FeatureVariation kCrossDeviceSigninVariations[] = {
-    {"Default URL (https://www.google.com/chrome/go-mobile)",
-     kCrossDeviceSigninDefaultUrl, nullptr},
-};
-
 const FeatureEntry::FeatureParam kCrossWindowTabGroupOperationsRemoteGroup[] = {
     {"remote_group_operations", "true"}};
 
@@ -11326,15 +11317,6 @@ const FeatureEntry kFeatureEntries[] = {
     {"android-multiprofile", flag_descriptions::kAndroidMultiprofileName,
      flag_descriptions::kAndroidMultiprofileDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kAndroidMultiprofile)},
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-    {"cross-device-signin", flag_descriptions::kCrossDeviceSigninName,
-     flag_descriptions::kCrossDeviceSigninDescription, kOsAndroid,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(switches::kCrossDeviceSignin,
-                                    kCrossDeviceSigninVariations,
-                                    "CrossDeviceSignin")},
-
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

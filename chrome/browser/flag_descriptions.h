@@ -163,10 +163,6 @@ inline constexpr char kCrossDeviceSigninFromDesktopFollowupDescription[] =
     "Enables follow-up entry points (e.g. the What's New page) to sign in on a "
     "mobile phone using provided QR code.";
 
-inline constexpr char kCrossDeviceSigninName[] = "Cross-Device Sign-in";
-inline constexpr char kCrossDeviceSigninDescription[] =
-    "Guards the logic to start sign-in from a given QR Code.";
-
 inline constexpr char kAcceleratedVideoDecodeName[] =
     "Hardware-accelerated video decode";
 inline constexpr char kAcceleratedVideoDecodeDescription[] =
