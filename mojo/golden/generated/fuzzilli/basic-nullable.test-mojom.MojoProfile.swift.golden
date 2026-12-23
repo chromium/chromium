@@ -537,10 +537,10 @@ private let MojoGoldenObserverRouterListenerGenerator = CodeGenerator(
 private let mojoObjectGroups: [ObjectGroup] = [
     .goldenPrimaryRemote,
     .goldenPrimaryRemoteWrapper,
+    .goldenObserverRemoteWrapper,
+    .goldenObserverPendingAssociatedRemote,
     .goldenObserverCallbackRouter,
     .goldenObserverCallbackRouterReceiverHelper,
-    .goldenObserverPendingAssociatedRemote,
-    .goldenObserverRemoteWrapper,
     .goldenObserverSendDelegateCallbackReceiver,
     .goldenObserverGetFlagCallbackReceiver,
     .goldenObserverFlushCallbackReceiver,
