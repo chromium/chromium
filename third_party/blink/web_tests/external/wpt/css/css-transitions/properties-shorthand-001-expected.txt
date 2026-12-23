@@ -1,0 +1,21 @@
+This is a testharness.js-based test.
+[FAIL] vertical-align length(pt) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(pc) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(px) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(em) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(ex) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(mm) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(cm) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align length(in) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+[FAIL] vertical-align percentage(%) / events
+  assert_equals: Expected TransitionEnd events triggered on .transition expected "baseline-shift:2s" but got "vertical-align:2s"
+Harness: the test ran to completion.
+
