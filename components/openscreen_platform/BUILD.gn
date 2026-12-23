@@ -10,7 +10,10 @@ visibility = [ ":*" ]
 # Incompatible with ":openscreen_platform_using_net_sockets".
 source_set("openscreen_platform") {
   visibility += [ "*" ]
-  public = [ "socket_factory.h" ]
+  public = [
+    "socket_factory.h",
+    "tls_connection_factory.h",
+  ]
 
   sources = [
     "socket_factory.cc",
@@ -26,16 +29,16 @@ source_set("openscreen_platform") {
   public_deps = [
     ":openscreen_platform_without_sockets",
     "//base",
+    "//mojo/public/cpp/bindings",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//third_party/openscreen/src/platform:api",
   ]
 
   deps = [
-    "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/system",
     "//net",
     "//services/network:network_service",
-    "//third_party/openscreen/src/platform:api",
   ]
 
   friend = [ ":unittests" ]

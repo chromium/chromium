@@ -5,8 +5,10 @@
 #ifndef COMPONENTS_OPENSCREEN_PLATFORM_TLS_CONNECTION_FACTORY_H_
 #define COMPONENTS_OPENSCREEN_PLATFORM_TLS_CONNECTION_FACTORY_H_
 
-#include "base/memory/raw_ptr.h"
+#include "base/functional/bind.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "components/openscreen_platform/socket_factory.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/mojom/tcp_socket.mojom.h"
 #include "services/network/public/mojom/tls_socket.mojom.h"
@@ -30,7 +32,9 @@ namespace openscreen_platform {
 class TlsConnectionFactory final : public openscreen::TlsConnectionFactory {
  public:
   explicit TlsConnectionFactory(
-      openscreen::TlsConnectionFactory::Client& client);
+      openscreen::TlsConnectionFactory::Client& client,
+      SocketFactoryGetter::Callback socket_factory_getter =
+          base::BindRepeating(&openscreen_platform::GetSocketFactory));
 
   ~TlsConnectionFactory() final;
 
@@ -99,6 +103,7 @@ class TlsConnectionFactory final : public openscreen::TlsConnectionFactory {
                     const std::optional<net::SSLInfo>& ssl_info);
 
   raw_ref<openscreen::TlsConnectionFactory::Client> client_;
+  SocketFactoryGetter::Callback socket_factory_getter_;
   base::WeakPtrFactory<TlsConnectionFactory> weak_factory_{this};
 };
 

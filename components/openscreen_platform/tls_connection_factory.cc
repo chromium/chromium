@@ -8,6 +8,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/notimplemented.h"
 #include "components/openscreen_platform/network_util.h"
@@ -76,8 +77,7 @@ TlsConnectionFactory::~TlsConnectionFactory() = default;
 
 void TlsConnectionFactory::Connect(const IPEndpoint& remote_address,
                                    const TlsConnectOptions& options) {
-  network::mojom::SocketFactory* socket_factory =
-      openscreen_platform::GetSocketFactory();
+  network::mojom::SocketFactory* socket_factory = socket_factory_getter_.Run();
   if (!socket_factory) {
     client_->OnError(this, openscreen::Error::Code::kItemNotFound);
     return;
@@ -112,8 +112,12 @@ void TlsConnectionFactory::Listen(const IPEndpoint& local_address,
 }
 
 TlsConnectionFactory::TlsConnectionFactory(
-    openscreen::TlsConnectionFactory::Client& client)
-    : client_(client) {}
+    openscreen::TlsConnectionFactory::Client& client,
+    SocketFactoryGetter::Callback socket_factory_getter)
+    : client_(client),
+      socket_factory_getter_(std::move(socket_factory_getter)) {
+  CHECK(socket_factory_getter_);
+}
 
 TlsConnectionFactory::TcpConnectRequest::TcpConnectRequest(
     openscreen::TlsConnectOptions options_in,
@@ -167,6 +171,7 @@ void TlsConnectionFactory::OnTcpConnect(
       network::mojom::TLSClientSocketOptions::New();
   options->unsafely_skip_cert_verification =
       request.options.unsafely_skip_certificate_validation;
+  options->send_ssl_info = true;
 
   openscreen::IPEndpoint local_endpoint{};
   if (local_address) {
@@ -198,7 +203,7 @@ void TlsConnectionFactory::OnTlsUpgrade(
     mojo::ScopedDataPipeConsumerHandle receive_stream,
     mojo::ScopedDataPipeProducerHandle send_stream,
     const std::optional<net::SSLInfo>& ssl_info) {
-  if (net_result != net::OK) {
+  if (net_result != net::OK || !ssl_info || !ssl_info->unverified_cert) {
     client_->OnConnectionFailed(this, request.remote_address);
     return;
   }
@@ -208,7 +213,7 @@ void TlsConnectionFactory::OnTlsUpgrade(
       std::move(send_stream), std::move(request.tcp_socket),
       std::move(request.tls_socket));
 
-  CRYPTO_BUFFER* der_buffer = ssl_info.value().unverified_cert->cert_buffer();
+  CRYPTO_BUFFER* der_buffer = ssl_info->unverified_cert->cert_buffer();
   base::span<const uint8_t> data =
       net::x509_util::CryptoBufferAsSpan(der_buffer);
   std::vector<uint8_t> der_x509_certificate(data.begin(), data.end());
