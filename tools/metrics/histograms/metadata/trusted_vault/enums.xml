@@ -241,6 +241,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/components/trusted_vault/trusted_vault_histograms.h:TrustedVaultRecoveryFlowEndpoint) -->
 
+<!-- LINT.IfChange(TrustedVaultStoreKeysStatus) -->
+
+<enum name="TrustedVaultStoreKeysStatus">
+  <int value="0" label="No prior non-constant keys"/>
+  <int value="1" label="Keys and version unchanged"/>
+  <int value="2" label="Overlapping keys"/>
+  <int value="3" label="Disjoint keys"/>
+</enum>
+
+<!-- LINT.ThenChange(/components/trusted_vault/trusted_vault_histograms.h:TrustedVaultStoreKeysStatus) -->
+
 </enums>
 
 </histogram-configuration>

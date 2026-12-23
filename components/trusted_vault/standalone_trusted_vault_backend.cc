@@ -419,18 +419,12 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
   CHECK(GetSupportedSecurityDomainIdValues().contains(security_domain));
   // Setters will create a user vault if it doesn't exist yet.
 
-  const std::vector<std::vector<uint8_t>> previous_keys =
-      storage_->GetVaultKeys(gaia_id, security_domain);
-  const bool keys_changed = keys != previous_keys;
+  const bool keys_changed =
+      keys != storage_->GetVaultKeys(gaia_id, security_domain);
   const bool reset_domain_state =
       key_update_origin == KeyUpdateOrigin::kExternal &&
-      base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset) &&
-      storage_->HasNonConstantKey(gaia_id, security_domain) &&
-      !DoVaultKeysOverlap(
-          GetTrustedVaultKeysWithVersions(
-              previous_keys,
-              storage_->GetLastKeyVersion(gaia_id, security_domain)),
-          GetTrustedVaultKeysWithVersions(keys, last_key_version));
+      ShouldResetDomainStateOnExternalStoreKeys(gaia_id, security_domain, keys,
+                                                last_key_version);
 
   storage_->BatchMutateStorage([&] {
     if (reset_domain_state) {
@@ -458,6 +452,43 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
   }
 
   MaybeRegisterLocalRecoveryFactors(security_domain);
+}
+
+bool StandaloneTrustedVaultBackend::ShouldResetDomainStateOnExternalStoreKeys(
+    const GaiaId& gaia_id,
+    SecurityDomainId security_domain,
+    const std::vector<std::vector<uint8_t>>& new_keys,
+    int new_last_key_version) const {
+  if (!storage_->HasNonConstantKey(gaia_id, security_domain)) {
+    RecordTrustedVaultStoreKeysStatus(
+        security_domain,
+        TrustedVaultStoreKeysStatusForUMA::kNoPriorNonConstantKeys);
+    return false;
+  }
+
+  const std::vector<std::vector<uint8_t>> previous_keys =
+      storage_->GetVaultKeys(gaia_id, security_domain);
+  const int previous_last_key_version =
+      storage_->GetLastKeyVersion(gaia_id, security_domain);
+  if (new_keys == previous_keys &&
+      new_last_key_version == previous_last_key_version) {
+    RecordTrustedVaultStoreKeysStatus(
+        security_domain, TrustedVaultStoreKeysStatusForUMA::kKeysUnchanged);
+    return false;
+  }
+
+  if (DoVaultKeysOverlap(
+          GetTrustedVaultKeysWithVersions(previous_keys,
+                                          previous_last_key_version),
+          GetTrustedVaultKeysWithVersions(new_keys, new_last_key_version))) {
+    RecordTrustedVaultStoreKeysStatus(
+        security_domain, TrustedVaultStoreKeysStatusForUMA::kOverlappingKeys);
+    return false;
+  }
+
+  RecordTrustedVaultStoreKeysStatus(
+      security_domain, TrustedVaultStoreKeysStatusForUMA::kDisjointKeys);
+  return base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset);
 }
 
 void StandaloneTrustedVaultBackend::SetPrimaryAccount(

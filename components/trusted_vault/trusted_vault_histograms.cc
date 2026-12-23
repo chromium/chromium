@@ -244,6 +244,15 @@ void RecordTrustedVaultRecoverKeysOutcome(
       status);
 }
 
+void RecordTrustedVaultStoreKeysStatus(
+    SecurityDomainId security_domain_id,
+    TrustedVaultStoreKeysStatusForUMA status) {
+  base::UmaHistogramEnumeration(
+      base::StrCat({"TrustedVault.StoreKeysStatus.",
+                    GetSecurityDomainNameForUma(security_domain_id)}),
+      status);
+}
+
 void RecordTrustedVaultFileReadStatusForSecurityDomain(
     SecurityDomainId security_domain_id,
     TrustedVaultFileReadStatusForUMA status) {

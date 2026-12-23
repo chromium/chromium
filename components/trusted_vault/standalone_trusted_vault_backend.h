@@ -262,6 +262,15 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
       std::optional<TrustedVaultUserActionTriggerForUMA> trigger,
       KeyUpdateOrigin key_update_origin);
 
+  // Evaluates externally provided keys against currently stored keys for
+  // `security_domain`, records `TrustedVault.StoreKeysStatus.*`, and returns
+  // whether local domain state should be reset.
+  bool ShouldResetDomainStateOnExternalStoreKeys(
+      const GaiaId& gaia_id,
+      SecurityDomainId security_domain,
+      const std::vector<std::vector<uint8_t>>& new_keys,
+      int new_last_key_version) const;
+
   // Cancels any ongoing registration attempts for `security_domain` across all
   // local recovery factors for the current primary account.
   void CancelOngoingRegistrations(SecurityDomainId security_domain);

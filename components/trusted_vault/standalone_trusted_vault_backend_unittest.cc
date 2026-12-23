@@ -854,18 +854,27 @@ TEST_F(StandaloneTrustedVaultBackendTest, ShouldStoreKeys) {
   const std::vector<uint8_t> kKey3 = {2, 3, 4};
   const std::vector<uint8_t> kKey4 = {3, 4};
 
-  EXPECT_CALL(*delegate(),
-              NotifyVaultKeysChanged(security_domain_id(), Eq(std::nullopt)));
-  backend()->StoreKeys(kGaiaId1, security_domain_id(), {kKey1},
-                       /*last_key_version=*/7);
-  EXPECT_CALL(*delegate(),
-              NotifyVaultKeysChanged(
-                  security_domain_id(),
-                  Eq(TrustedVaultUserActionTriggerForUMA::kProfileMenu)));
-  backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey2},
-                       /*last_key_version=*/8,
-                       TrustedVaultUserActionTriggerForUMA::kProfileMenu);
-  Mock::VerifyAndClearExpectations(delegate());
+  const std::string store_keys_status_histogram =
+      "TrustedVault.StoreKeysStatus." + security_domain_name_for_uma();
+
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_CALL(*delegate(),
+                NotifyVaultKeysChanged(security_domain_id(), Eq(std::nullopt)));
+    backend()->StoreKeys(kGaiaId1, security_domain_id(), {kKey1},
+                         /*last_key_version=*/7);
+    EXPECT_CALL(*delegate(),
+                NotifyVaultKeysChanged(
+                    security_domain_id(),
+                    Eq(TrustedVaultUserActionTriggerForUMA::kProfileMenu)));
+    backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey2},
+                         /*last_key_version=*/8,
+                         TrustedVaultUserActionTriggerForUMA::kProfileMenu);
+    Mock::VerifyAndClearExpectations(delegate());
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kNoPriorNonConstantKeys, 2);
+  }
 
   // Storing the same keys again should clear the stale state without notifying
   // the delegate.
@@ -873,22 +882,34 @@ TEST_F(StandaloneTrustedVaultBackendTest, ShouldStoreKeys) {
       MakeAccountInfoWithGaiaId("user2"), security_domain_id()));
   ASSERT_TRUE(storage()->GetKeysMarkedAsStaleByConsumer(kGaiaId2,
                                                         security_domain_id()));
-  EXPECT_CALL(*delegate(), NotifyVaultKeysChanged).Times(0);
-  backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey2},
-                       /*last_key_version=*/8,
-                       TrustedVaultUserActionTriggerForUMA::kProfileMenu);
-  Mock::VerifyAndClearExpectations(delegate());
-  EXPECT_FALSE(storage()->GetKeysMarkedAsStaleByConsumer(kGaiaId2,
-                                                         security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_CALL(*delegate(), NotifyVaultKeysChanged).Times(0);
+    backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey2},
+                         /*last_key_version=*/8,
+                         TrustedVaultUserActionTriggerForUMA::kProfileMenu);
+    Mock::VerifyAndClearExpectations(delegate());
+    EXPECT_FALSE(storage()->GetKeysMarkedAsStaleByConsumer(
+        kGaiaId2, security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kKeysUnchanged, 1);
+  }
 
   // Keys for |kGaiaId2| overridden, so |kKey2| should be lost.
-  EXPECT_CALL(*delegate(),
-              NotifyVaultKeysChanged(
-                  security_domain_id(),
-                  Eq(TrustedVaultUserActionTriggerForUMA::kSettings)));
-  backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey3, kKey4},
-                       /*last_key_version=*/9,
-                       TrustedVaultUserActionTriggerForUMA::kSettings);
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_CALL(*delegate(),
+                NotifyVaultKeysChanged(
+                    security_domain_id(),
+                    Eq(TrustedVaultUserActionTriggerForUMA::kSettings)));
+    backend()->StoreKeys(kGaiaId2, security_domain_id(), {kKey3, kKey4},
+                         /*last_key_version=*/9,
+                         TrustedVaultUserActionTriggerForUMA::kSettings);
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kDisjointKeys, 1);
+  }
 
   // Read the content from storage.
   trusted_vault_pb::LocalDomainsData proto =
@@ -1456,35 +1477,68 @@ TEST_F(StandaloneTrustedVaultBackendTest,
       /*had_local_keys=*/false, security_domain_id());
   ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
 
+  const std::string store_keys_status_histogram =
+      "TrustedVault.StoreKeysStatus." + security_domain_name_for_uma();
+
   // Upgrading from constant-key pre-enrollment, extending with overlapping
   // keys, and pruning older keys all preserve registration.
-  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
-                       {GetConstantTrustedVaultKey(), kKey1},
-                       /*last_key_version=*/1);
-  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                         {GetConstantTrustedVaultKey(), kKey1},
+                         /*last_key_version=*/1);
+    EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kNoPriorNonConstantKeys, 1);
+  }
 
-  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
-                       {GetConstantTrustedVaultKey(), kKey1, kKey2},
-                       /*last_key_version=*/2);
-  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                         {GetConstantTrustedVaultKey(), kKey1, kKey2},
+                         /*last_key_version=*/2);
+    EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kOverlappingKeys, 1);
+  }
 
-  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(), {kKey2, kKey3},
-                       /*last_key_version=*/3);
-  EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                         {kKey2, kKey3}, /*last_key_version=*/3);
+    EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kOverlappingKeys, 1);
+  }
 
   // Mismatched earlier overlapping key resets registration.
-  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
-                       {kOtherKey, kKey3}, /*last_key_version=*/3);
-  EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                         {kOtherKey, kKey3}, /*last_key_version=*/3);
+    EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kDisjointKeys, 1);
+  }
 
   // Same key bytes at a mismatched version also reset registration.
   recovery_factor->ExpectMaybeRegisterAndRunCallback(
       TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/3,
       /*had_local_keys=*/true, security_domain_id());
   ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
-  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(), {kKey3},
-                       /*last_key_version=*/4);
-  EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(), {kKey3},
+                         /*last_key_version=*/4);
+    EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kDisjointKeys, 1);
+  }
 
   // Sharing only the constant key is not treated as overlap and resets
   // registration.
@@ -1495,10 +1549,16 @@ TEST_F(StandaloneTrustedVaultBackendTest,
       TrustedVaultRegistrationStatus::kSuccess, /*key_version=*/1,
       /*had_local_keys=*/true, security_domain_id());
   ASSERT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
-  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
-                       {GetConstantTrustedVaultKey(), kKey2},
-                       /*last_key_version=*/1);
-  EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+  {
+    base::HistogramTester histogram_tester;
+    backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(),
+                         {GetConstantTrustedVaultKey(), kKey2},
+                         /*last_key_version=*/1);
+    EXPECT_FALSE(recovery_factor->IsRegistered(security_domain_id()));
+    histogram_tester.ExpectUniqueSample(
+        store_keys_status_histogram,
+        TrustedVaultStoreKeysStatusForUMA::kDisjointKeys, 1);
+  }
 }
 
 TEST_F(StandaloneTrustedVaultBackendTest,
@@ -1524,7 +1584,8 @@ TEST_F(StandaloneTrustedVaultBackendTest,
 
   // Verified recovery returns `{kRotatedKey1, kRotatedKey2}` where the server
   // pruned `kOldKey`. Even though the key sets are disjoint, registration must
-  // remain intact.
+  // remain intact, and internal recovery does not emit external StoreKeys UMA.
+  base::HistogramTester histogram_tester;
   EXPECT_CALL(fetch_cb,
               Run(ElementsAre(TrustedVaultKeyAndVersion(kRotatedKey1, 2),
                               TrustedVaultKeyAndVersion(kRotatedKey2, 3))));
@@ -1534,6 +1595,8 @@ TEST_F(StandaloneTrustedVaultBackendTest,
       security_domain_id());
 
   EXPECT_TRUE(recovery_factor->IsRegistered(security_domain_id()));
+  histogram_tester.ExpectTotalCount(
+      "TrustedVault.StoreKeysStatus." + security_domain_name_for_uma(), 0);
 }
 
 TEST_F(StandaloneTrustedVaultBackendTest,

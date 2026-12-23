@@ -392,6 +392,19 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="TrustedVault.StoreKeysStatus{SecurityDomainId}"
+    enum="TrustedVaultStoreKeysStatus" expires_after="2027-05-05">
+  <owner>thomasth@google.com</owner>
+  <owner>src/components/trusted_vault/OWNERS</owner>
+  <summary>
+    Recorded whenever externally provided trusted vault keys are stored for
+    {SecurityDomainId} (for example, after web key retrieval or enrollment,
+    excluding internal key recovery). Captures how the incoming keys compare
+    against any previously stored keys.
+  </summary>
+  <token key="SecurityDomainId" variants="SecurityDomainId"/>
+</histogram>
+
 <histogram
     name="TrustedVault.TrustedVaultDegradedRecoverabilityValue{SecurityDomainId}"
     enum="TrustedVaultDegradedRecoverabilityValue" expires_after="2027-03-22">
