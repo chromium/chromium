@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_PASSWORD_EDIT_DIALOG_ANDROID_PASSWORD_EDIT_DIALOG_BRIDGE_H_
 #define CHROME_BROWSER_PASSWORD_EDIT_DIALOG_ANDROID_PASSWORD_EDIT_DIALOG_BRIDGE_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/password_edit_dialog/android/jni_headers/PasswordEditDialogBridge_shared_jni.h"
 #include "chrome/browser/password_edit_dialog/android/password_edit_dialog_bridge_delegate.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -103,23 +102,22 @@ class PasswordEditDialogBridge : public PasswordEditDialog {
   // Called from Java to indicate that the user tapped the positive button with
   // |username| and
   // |password| which are going to be saved.
-  void OnDialogAccepted(JNIEnv* env,
-                        const std::u16string& username,
+  void OnDialogAccepted(const std::u16string& username,
                         const std::u16string& password);
 
   // Called from Java when the modal dialog is dismissed.
-  void OnDialogDismissed(JNIEnv* env, bool dialogAccepted);
+  void OnDialogDismissed(bool dialogAccepted);
 
   // Called from Java to identify whether the credential to be saved/updated
   // will be saved/updated in the account storage.
-  bool IsUsingAccountStorage(JNIEnv* env, const std::u16string& username);
+  bool IsUsingAccountStorage(const std::u16string& username);
 
  private:
-  PasswordEditDialogBridge(
-      jni_zero::ScopedJavaLocalRef<jobject> jwindow_android,
-      PasswordEditDialogBridgeDelegate* delegate);
+  PasswordEditDialogBridge(jni_zero::JavaRef<JWindowAndroid> jwindow_android,
+                           PasswordEditDialogBridgeDelegate* delegate);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_password_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JPasswordEditDialogBridge>
+      java_password_dialog_;
   raw_ptr<PasswordEditDialogBridgeDelegate> delegate_;
 };
 

@@ -45,7 +45,7 @@ TEST_F(ReauthenticatorBridgeTest,
   EXPECT_CALL(*authenticator_ptr, AuthenticateWithMessage)
       .WillOnce(MoveArg<1>(&auth_callback));
 
-  bridge->Reauthenticate(/*env=*/nullptr);
+  bridge->Reauthenticate();
   ASSERT_TRUE(auth_callback);
 
   testing::Mock::VerifyAndClearExpectations(authenticator_ptr);

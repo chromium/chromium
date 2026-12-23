@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "chrome/browser/password_manager/android/jni_headers/CctPasswordSavingMetricsRecorderBridge_shared_jni.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -37,7 +38,8 @@ class CctPasswordSavingMetricsRecorderBridge {
       ui::WindowAndroid* window_android);
 
   // Reference to the instance of the Java counterpart of this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JCctPasswordSavingMetricsRecorderBridge>
+      java_object_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_CCT_PASSWORD_SAVING_METRICS_RECORDER_BRIDGE_H_

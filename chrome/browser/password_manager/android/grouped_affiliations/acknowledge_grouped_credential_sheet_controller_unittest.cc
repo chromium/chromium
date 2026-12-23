@@ -13,7 +13,6 @@
 #include "chrome/browser/password_manager/android/grouped_affiliations/acknowledge_grouped_credential_sheet_bridge.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 using DismissReson = AcknowledgeGroupedCredentialSheetBridge::DismissReason;
@@ -81,8 +80,8 @@ TEST_F(AcknowledgeGroupedCredentialSheetControllerTest,
                                     mock_reply.Get());
 
   EXPECT_CALL(mock_reply, Run(DismissReson::kBack));
-  bridge()->OnDismissed(jni_zero::AttachCurrentThread(),
-                        /*accepted=*/static_cast<int>(DismissReson::kBack));
+  bridge()->OnDismissed(
+      /*dismiss_reason=*/static_cast<int>(DismissReson::kBack));
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.AcknowledgeGroupedAffiliationsWarning."
       "ConfirmationResult",
@@ -96,8 +95,8 @@ TEST_F(AcknowledgeGroupedCredentialSheetControllerTest,
                                     window_android_.get()->get(),
                                     base::DoNothing());
 
-  bridge()->OnDismissed(jni_zero::AttachCurrentThread(),
-                        /*accepted=*/static_cast<int>(DismissReson::kAccept));
+  bridge()->OnDismissed(
+      /*dismiss_reason=*/static_cast<int>(DismissReson::kAccept));
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.AcknowledgeGroupedAffiliationsWarning."
       "ConfirmationResult",

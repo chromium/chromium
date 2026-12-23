@@ -26,11 +26,11 @@ namespace {
 
 static void JNI_AccountChooserDialog_AddElementsToJavaCredentialArray(
     JNIEnv* env,
-    jni_zero::ScopedJavaLocalRef<jobjectArray> java_credentials_array,
+    jni_zero::JavaRef<JArray<JCredential>> java_credentials_array,
     const std::vector<std::unique_ptr<password_manager::PasswordForm>>& forms) {
   int index = 0;
   for (const auto& password_form : forms) {
-    jni_zero::ScopedJavaLocalRef<jobject> java_credential =
+    jni_zero::ScopedJavaLocalRef<JCredential> java_credential =
         CreateNativeCredential(env, *password_form, index);
     env->SetObjectArrayElement(java_credentials_array.obj(), index,
                                java_credential.obj());
@@ -61,8 +61,7 @@ AccountChooserDialogAndroid::~AccountChooserDialogAndroid() {
   // |dialog_jobject_| can be null in tests or if the dialog could not
   // be shown.
   if (dialog_jobject_) {
-    Java_AccountChooserDialog_notifyNativeDestroyed(
-        jni_zero::AttachCurrentThread(), dialog_jobject_);
+    dialog_jobject_->notifyNativeDestroyed(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -76,7 +75,7 @@ bool AccountChooserDialogAndroid::ShowDialog() {
   std::u16string title =
       l10n_util::GetStringUTF16(IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_TITLE);
   gfx::NativeWindow native_window = web_contents_->GetTopLevelNativeWindow();
-  jni_zero::ScopedJavaLocalRef<jobjectArray> java_credentials_array =
+  jni_zero::ScopedJavaLocalRef<JArray<JCredential>> java_credentials_array =
       CreateNativeCredentialArray(env, local_credentials_forms().size());
   JNI_AccountChooserDialog_AddElementsToJavaCredentialArray(
       env, java_credentials_array, local_credentials_forms());
@@ -86,14 +85,13 @@ bool AccountChooserDialogAndroid::ShowDialog() {
     signin_button =
         l10n_util::GetStringUTF16(IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_SIGN_IN);
   }
-  dialog_jobject_.Reset(Java_AccountChooserDialog_createAndShowAccountChooser(
+  dialog_jobject_.Reset(AccountChooserDialogJni::createAndShowAccountChooser(
       env, native_window->GetJavaObject(), jni_zero::MakeRaw(this),
       java_credentials_array, title, origin, signin_button));
   return true;
 }
 
 void AccountChooserDialogAndroid::OnCredentialClicked(
-    JNIEnv* env,
     int32_t credential_item,
     bool signin_button_clicked) {
   bool credential_handled =
@@ -103,7 +101,7 @@ void AccountChooserDialogAndroid::OnCredentialClicked(
   }
 }
 
-void AccountChooserDialogAndroid::CancelDialog(JNIEnv* env) {
+void AccountChooserDialogAndroid::CancelDialog() {
   OnDialogCancel();
   delete this;
 }

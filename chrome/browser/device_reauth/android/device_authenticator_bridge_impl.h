@@ -7,13 +7,14 @@
 
 #include "base/functional/callback_forward.h"
 #include "chrome/browser/device_reauth/android/device_authenticator_android.h"
+#include "chrome/browser/device_reauth/android/jni_headers/DeviceAuthenticatorBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
 
 class DeviceAuthenticatorBridgeImpl : public DeviceAuthenticatorBridge {
  public:
   explicit DeviceAuthenticatorBridgeImpl(const gfx::NativeWindow window);
-  explicit DeviceAuthenticatorBridgeImpl(jni_zero::JavaRef<jobject> activity);
+  explicit DeviceAuthenticatorBridgeImpl(jni_zero::JavaRef<JActivity> activity);
   ~DeviceAuthenticatorBridgeImpl() override;
 
   DeviceAuthenticatorBridgeImpl(const DeviceAuthenticatorBridgeImpl&) = delete;
@@ -34,7 +35,7 @@ class DeviceAuthenticatorBridgeImpl : public DeviceAuthenticatorBridge {
   void Cancel() override;
 
   // Called by Java when the authentication completes with the `result`.
-  void OnAuthenticationCompleted(JNIEnv* env, int32_t result);
+  void OnAuthenticationCompleted(int32_t result);
 
  private:
   // Called when the authentication completes.
@@ -43,7 +44,7 @@ class DeviceAuthenticatorBridgeImpl : public DeviceAuthenticatorBridge {
 
   // This object is an instance of DeviceAuthenticatorBridge, i.e. the Java
   // counterpart to this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JDeviceAuthenticatorBridge> java_object_;
 };
 
 #endif  // CHROME_BROWSER_DEVICE_REAUTH_ANDROID_DEVICE_AUTHENTICATOR_BRIDGE_IMPL_H_

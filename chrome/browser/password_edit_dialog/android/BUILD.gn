@@ -12,8 +12,9 @@ source_set("android") {
     "password_edit_dialog_bridge_delegate.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     "//base",
     "//content/public/browser",
     "//ui/android",

@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SYNC_CONTROLLER_DELEGATE_BRIDGE_IMPL_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SYNC_CONTROLLER_DELEGATE_BRIDGE_IMPL_H_
 
+#include "chrome/browser/password_manager/android/jni_headers/PasswordSyncControllerDelegateBridgeImpl_shared_jni.h"
 #include "chrome/browser/password_manager/android/password_sync_controller_delegate_bridge.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -29,13 +30,11 @@ class PasswordSyncControllerDelegateBridgeImpl
   void NotifyCredentialManagerWhenNotSyncing() override;
 
   // Called via JNI.
-  void OnCredentialManagerNotified(JNIEnv* env);
+  void OnCredentialManagerNotified();
 
   // Called via JNI. Called when the credential manager api call finishes with
   // an exception.
-  void OnCredentialManagerError(JNIEnv* env,
-                                int32_t error_code,
-                                int32_t api_error_code);
+  void OnCredentialManagerError(int32_t error_code, int32_t api_error_code);
 
  private:
   // Weak reference to the `Consumer` that is notified when a job completes. It
@@ -44,7 +43,8 @@ class PasswordSyncControllerDelegateBridgeImpl
 
   // This object is an instance of PasswordSyncControllerDelegateBridge, i.e.
   // the Java counterpart to this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JPasswordSyncControllerDelegateBridgeImpl>
+      java_object_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SYNC_CONTROLLER_DELEGATE_BRIDGE_IMPL_H_

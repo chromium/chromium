@@ -63,26 +63,26 @@ void AutoSigninFirstRunDialogAndroid::ShowDialog() {
       l10n_util::GetStringUTF16(IDS_AUTO_SIGNIN_FIRST_RUN_OK);
   std::u16string turn_off_button_text = l10n_util::GetStringUTF16(IDS_TURN_OFF);
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_dialog =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> java_dialog =
       native_window->GetJavaObject();
   if (java_dialog) {
-    dialog_jobject_.Reset(Java_AutoSigninFirstRunDialog_createAndShowDialog(
+    dialog_jobject_.Reset(AutoSigninFirstRunDialogJni::createAndShowDialog(
         env, java_dialog, jni_zero::MakeRaw(this), message, explanation,
         ok_button_text, turn_off_button_text));
   }
 }
 
-void AutoSigninFirstRunDialogAndroid::Destroy(JNIEnv* env) {
+void AutoSigninFirstRunDialogAndroid::Destroy() {
   delete this;
 }
 
-void AutoSigninFirstRunDialogAndroid::OnOkClicked(JNIEnv* env) {
+void AutoSigninFirstRunDialogAndroid::OnOkClicked() {
   password_manager::metrics_util::LogAutoSigninPromoUserAction(
       password_manager::metrics_util::AUTO_SIGNIN_OK_GOT_IT);
   MarkAutoSignInFirstRunExperienceShown(web_contents_);
 }
 
-void AutoSigninFirstRunDialogAndroid::OnTurnOffClicked(JNIEnv* env) {
+void AutoSigninFirstRunDialogAndroid::OnTurnOffClicked() {
   password_manager::metrics_util::LogAutoSigninPromoUserAction(
       password_manager::metrics_util::AUTO_SIGNIN_TURN_OFF);
   Profile* profile =
@@ -99,12 +99,12 @@ void AutoSigninFirstRunDialogAndroid::OnTurnOffClicked(JNIEnv* env) {
   MarkAutoSignInFirstRunExperienceShown(web_contents_);
 }
 
-void AutoSigninFirstRunDialogAndroid::CancelDialog(JNIEnv* env) {}
+void AutoSigninFirstRunDialogAndroid::CancelDialog() {}
 
 void AutoSigninFirstRunDialogAndroid::WebContentsDestroyed() {
   if (dialog_jobject_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_AutoSigninFirstRunDialog_dismissDialog(env, dialog_jobject_);
+    dialog_jobject_->dismissDialog(env);
   }
 }
 
@@ -114,7 +114,7 @@ void AutoSigninFirstRunDialogAndroid::OnVisibilityChanged(
     // TODO(crbug.com/41253286): once bug is fixed, this code should be
     // gone.
     JNIEnv* env = AttachCurrentThread();
-    Java_AutoSigninFirstRunDialog_dismissDialog(env, dialog_jobject_);
+    dialog_jobject_->dismissDialog(env);
   }
 }
 

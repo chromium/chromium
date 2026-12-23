@@ -32,15 +32,13 @@ using std::ranges::count_if;
 
 PasswordForm ConvertJavaObjectToPasswordForm(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> credential) {
+    jni_zero::JavaRef<JPasswordStoreCredential> credential) {
   PasswordForm form;
 
-  form.url = Java_PasswordStoreCredential_getUrl(env, credential);
+  form.url = credential->getUrl(env);
   form.signon_realm = password_manager::GetSignonRealm(form.url);
-  form.username_value =
-      Java_PasswordStoreCredential_getUsername(env, credential);
-  form.password_value =
-      PasswordString(Java_PasswordStoreCredential_getPassword(env, credential));
+  form.username_value = credential->getUsername(env);
+  form.password_value = PasswordString(credential->getPassword(env));
 
   return form;
 }
@@ -58,15 +56,15 @@ PasswordForm Blocklist(const std::string& url) {
 
 // static
 static int64_t JNI_PasswordStoreBridge_Init(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_bridge,
+    jni_zero::JavaRef<JPasswordStoreBridge> java_bridge,
     Profile* profile) {
   return reinterpret_cast<intptr_t>(
       new PasswordStoreBridge(java_bridge, profile));
 }
 
-PasswordStoreBridge::PasswordStoreBridge(jni_zero::JavaRef<jobject> java_bridge,
-                                         Profile* profile)
+PasswordStoreBridge::PasswordStoreBridge(
+    jni_zero::JavaRef<JPasswordStoreBridge> java_bridge,
+    Profile* profile)
     : java_bridge_(java_bridge),
       profile_(profile),
       profile_store_(ProfilePasswordStoreFactory::GetForProfile(
@@ -87,14 +85,14 @@ PasswordStoreBridge::~PasswordStoreBridge() = default;
 
 void PasswordStoreBridge::InsertPasswordCredentialInProfileStoreForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> credential) {
+    jni_zero::JavaRef<JPasswordStoreCredential> credential) {
   profile_store_->AddLogin(password_manager::FromPasswordForm(
       ConvertJavaObjectToPasswordForm(env, credential)));
 }
 
 void PasswordStoreBridge::InsertPasswordCredentialInAccountStoreForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> credential) {
+    jni_zero::JavaRef<JPasswordStoreCredential> credential) {
   CHECK(account_store_);
   account_store_->AddLogin(password_manager::FromPasswordForm(
       ConvertJavaObjectToPasswordForm(env, credential)));
@@ -104,9 +102,10 @@ void PasswordStoreBridge::BlocklistForTesting(const std::string& url) {
   profile_store_->AddLogin(password_manager::FromPasswordForm(Blocklist(url)));
 }
 
-bool PasswordStoreBridge::EditPassword(JNIEnv* env,
-                                       jni_zero::JavaRef<jobject> credential,
-                                       const std::u16string& new_password) {
+bool PasswordStoreBridge::EditPassword(
+    JNIEnv* env,
+    jni_zero::JavaRef<JPasswordStoreCredential> credential,
+    const std::u16string& new_password) {
   password_manager::CredentialUIEntry original_credential(
       ConvertJavaObjectToPasswordForm(env, credential));
   password_manager::CredentialUIEntry updated_credential = original_credential;
@@ -116,14 +115,14 @@ bool PasswordStoreBridge::EditPassword(JNIEnv* env,
          password_manager::SavedPasswordsPresenter::EditResult::kSuccess;
 }
 
-int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForAllStores(
-    JNIEnv* env) const {
+int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForAllStores()
+    const {
   return static_cast<int>(
       saved_passwords_presenter_.GetSavedPasswords().size());
 }
 
-int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForAccountStore(
-    JNIEnv* env) const {
+int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForAccountStore()
+    const {
   auto in_account_store = [](const auto& credential) {
     return credential.stored_in.contains(Store::kAccountStore);
   };
@@ -131,8 +130,8 @@ int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForAccountStore(
                   in_account_store);
 }
 
-int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForProfileStore(
-    JNIEnv* env) const {
+int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForProfileStore()
+    const {
   auto in_account_store = [](const auto& credential) {
     return credential.stored_in.contains(Store::kProfileStore);
   };
@@ -142,17 +141,18 @@ int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForProfileStore(
 
 void PasswordStoreBridge::GetAllCredentials(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> java_credentials) const {
+    jni_zero::JavaRef<JArray<JPasswordStoreCredential>> java_credentials)
+    const {
   const auto credentials = saved_passwords_presenter_.GetSavedPasswords();
   for (size_t i = 0; i < credentials.size(); ++i) {
     const auto& credential = credentials[i];
-    Java_PasswordStoreBridge_insertCredential(
+    PasswordStoreBridgeJni::insertCredential(
         env, java_credentials, i, credential.GetURL(), credential.username,
         credential.password.value());
   }
 }
 
-void PasswordStoreBridge::ClearAllPasswords(JNIEnv* env) {
+void PasswordStoreBridge::ClearAllPasswords() {
   if (profile_store_) {
     profile_store_->RemoveLoginsCreatedBetween(FROM_HERE, base::Time(),
                                                base::Time::Max());
@@ -163,7 +163,7 @@ void PasswordStoreBridge::ClearAllPasswords(JNIEnv* env) {
   }
 }
 
-void PasswordStoreBridge::Destroy(JNIEnv* env) {
+void PasswordStoreBridge::Destroy() {
   delete this;
 }
 
@@ -171,21 +171,19 @@ void PasswordStoreBridge::OnSavedPasswordsChanged(
     const password_manager::PasswordStoreChangeList& changes) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Notifies java counter side that a new set of credentials is available.
-  Java_PasswordStoreBridge_passwordListAvailable(
-      env, java_bridge_,
-      static_cast<int>(
-          saved_passwords_presenter_.GetSavedCredentials().size()));
+  java_bridge_->passwordListAvailable(
+      env, static_cast<int>(
+               saved_passwords_presenter_.GetSavedCredentials().size()));
 }
 
 void PasswordStoreBridge::OnEdited(
     const password_manager::CredentialUIEntry& credential) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Notifies java counter side that a credential has been edited.
-  Java_PasswordStoreBridge_onEditCredential(
-      env, java_bridge_,
-      Java_PasswordStoreBridge_createPasswordStoreCredential(
-          env, credential.GetURL(), credential.username,
-          credential.password.value()));
+  java_bridge_->onEditCredential(
+      env, PasswordStoreBridgeJni::createPasswordStoreCredential(
+               env, credential.GetURL(), credential.username,
+               credential.password.value()));
 }
 
 DEFINE_JNI(PasswordStoreBridge)

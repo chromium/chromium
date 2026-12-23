@@ -35,13 +35,13 @@ std::unique_ptr<PasswordEditDialog> PasswordEditDialogBridge::Create(
 }
 
 PasswordEditDialogBridge::PasswordEditDialogBridge(
-    jni_zero::ScopedJavaLocalRef<jobject> j_window_android,
+    jni_zero::JavaRef<JWindowAndroid> j_window_android,
     PasswordEditDialogBridgeDelegate* delegate)
     : delegate_(delegate) {
   CHECK(delegate_);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_password_dialog_ = Java_PasswordEditDialogBridge_create(
+  java_password_dialog_ = PasswordEditDialogBridgeJni::create(
       env, jni_zero::MakeRaw(this), j_window_android);
 }
 
@@ -57,31 +57,28 @@ void PasswordEditDialogBridge::ShowPasswordEditDialog(
     bool is_saving_blocked_by_trusted_vault_error) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_PasswordEditDialogBridge_showPasswordEditDialog(
-      env, java_password_dialog_, saved_usernames, username, password,
-      account_email, is_saving_blocked_by_trusted_vault_error);
+  java_password_dialog_->showPasswordEditDialog(
+      env, saved_usernames, username, password, account_email,
+      is_saving_blocked_by_trusted_vault_error);
 }
 
 void PasswordEditDialogBridge::Dismiss() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PasswordEditDialogBridge_dismiss(env, java_password_dialog_);
+  java_password_dialog_->dismiss(env);
 }
 
 void PasswordEditDialogBridge::OnDialogAccepted(
-    JNIEnv* env,
     const std::u16string& username,
     const std::u16string& password) {
   delegate_->HandleSavePasswordFromDialog(username, password);
 }
 
-void PasswordEditDialogBridge::OnDialogDismissed(JNIEnv* env,
-                                                 bool dialogAccepted) {
+void PasswordEditDialogBridge::OnDialogDismissed(bool dialogAccepted) {
   java_password_dialog_.Reset();
   delegate_->HandleDialogDismissed(dialogAccepted);
 }
 
 bool PasswordEditDialogBridge::IsUsingAccountStorage(
-    JNIEnv* env,
     const std::u16string& username) {
   return delegate_->IsUsingAccountStorage(username);
 }

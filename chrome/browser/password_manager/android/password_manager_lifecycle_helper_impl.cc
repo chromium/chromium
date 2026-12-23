@@ -4,8 +4,6 @@
 
 #include "chrome/browser/password_manager/android/password_manager_lifecycle_helper_impl.h"
 
-#include <jni.h>
-
 #include <cstdint>
 #include <utility>
 
@@ -17,22 +15,20 @@
 #include "chrome/browser/password_manager/android/jni_headers/PasswordManagerLifecycleHelper_jni.h"
 
 PasswordManagerLifecycleHelperImpl::PasswordManagerLifecycleHelperImpl() {
-  java_object_ = Java_PasswordManagerLifecycleHelper_getInstance(
+  java_object_ = PasswordManagerLifecycleHelperJni::getInstance(
       jni_zero::AttachCurrentThread());
 }
 
 void PasswordManagerLifecycleHelperImpl::RegisterObserver(
     base::RepeatingClosure foregrounding_callback) {
   foregrounding_callback_ = std::move(foregrounding_callback);
-  Java_PasswordManagerLifecycleHelper_registerObserver(
-      jni_zero::AttachCurrentThread(), java_object_,
-      reinterpret_cast<intptr_t>(this));
+  java_object_->registerObserver(jni_zero::AttachCurrentThread(),
+                                 reinterpret_cast<intptr_t>(this));
 }
 
 void PasswordManagerLifecycleHelperImpl::UnregisterObserver() {
-  Java_PasswordManagerLifecycleHelper_unregisterObserver(
-      jni_zero::AttachCurrentThread(), java_object_,
-      reinterpret_cast<intptr_t>(this));
+  java_object_->unregisterObserver(jni_zero::AttachCurrentThread(),
+                                   reinterpret_cast<intptr_t>(this));
   foregrounding_callback_.Reset();
 }
 
@@ -41,7 +37,7 @@ PasswordManagerLifecycleHelperImpl::~PasswordManagerLifecycleHelperImpl() {
       << "Did not call UnregisterObserver!";
 }
 
-void PasswordManagerLifecycleHelperImpl::OnForegroundSessionStart(JNIEnv* env) {
+void PasswordManagerLifecycleHelperImpl::OnForegroundSessionStart() {
   CHECK(foregrounding_callback_, base::NotFatalUntil::M161);
   foregrounding_callback_.Run();
 }

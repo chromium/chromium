@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_AUTO_SIGNIN_FIRST_RUN_DIALOG_ANDROID_H_
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/AutoSigninFirstRunDialog_shared_jni.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -19,7 +20,7 @@ class AutoSigninFirstRunDialogAndroid : public content::WebContentsObserver {
  public:
   explicit AutoSigninFirstRunDialogAndroid(content::WebContents* web_contents);
 
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   AutoSigninFirstRunDialogAndroid(const AutoSigninFirstRunDialogAndroid&) =
       delete;
@@ -29,13 +30,13 @@ class AutoSigninFirstRunDialogAndroid : public content::WebContentsObserver {
   void ShowDialog();
 
   // Closes the dialog and propagates that no credentials was chosen.
-  void CancelDialog(JNIEnv* env);
+  void CancelDialog();
 
   // Records the user decision to use auto sign-in feature.
-  void OnOkClicked(JNIEnv* env);
+  void OnOkClicked();
 
   // Opts user out of the auto sign-in feature.
-  void OnTurnOffClicked(JNIEnv* env);
+  void OnTurnOffClicked();
 
   // content::WebContentsObserver overrides:
   void WebContentsDestroyed() override;
@@ -46,7 +47,7 @@ class AutoSigninFirstRunDialogAndroid : public content::WebContentsObserver {
 
   raw_ptr<content::WebContents> web_contents_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> dialog_jobject_;
+  jni_zero::ScopedJavaGlobalRef<JAutoSigninFirstRunDialog> dialog_jobject_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_AUTO_SIGNIN_FIRST_RUN_DIALOG_ANDROID_H_

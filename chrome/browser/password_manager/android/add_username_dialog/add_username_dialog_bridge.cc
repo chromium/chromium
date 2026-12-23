@@ -28,24 +28,24 @@ class JniDelegateImpl : public JniDelegate {
 
   void Create(ui::WindowAndroid& window_android,
               AddUsernameDialogBridge* bridge) override {
-    java_bridge_.Reset(Java_AddUsernameDialogBridge_Constructor(
+    java_bridge_.Reset(AddUsernameDialogBridgeJni::New(
         jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(bridge),
         window_android.GetJavaObject()));
   }
 
   void ShowAddUsernameDialog(const std::u16string& password) override {
-    Java_AddUsernameDialogBridge_showAddUsernameDialog(
-        jni_zero::AttachCurrentThread(), java_bridge_, password);
+    java_bridge_->showAddUsernameDialog(jni_zero::AttachCurrentThread(),
+                                        password);
   }
 
   void Dismiss() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AddUsernameDialogBridge_dismiss(env, java_bridge_);
+    java_bridge_->dismiss(env);
   }
 
  private:
   // The corresponding Java AddUsernameDialogBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JAddUsernameDialogBridge> java_bridge_;
 };
 
 }  // namespace
@@ -82,12 +82,11 @@ void AddUsernameDialogBridge::ShowAddUsernameDialog(
   jni_delegate_->ShowAddUsernameDialog(password);
 }
 
-void AddUsernameDialogBridge::OnDialogAccepted(JNIEnv* env,
-                                               const std::u16string& username) {
+void AddUsernameDialogBridge::OnDialogAccepted(const std::u16string& username) {
   std::move(dialog_accepted_callback_).Run(username);
 }
 
-void AddUsernameDialogBridge::OnDialogDismissed(JNIEnv* env) {
+void AddUsernameDialogBridge::OnDialogDismissed() {
   std::move(dialog_dismissed_callback_).Run();
 }
 

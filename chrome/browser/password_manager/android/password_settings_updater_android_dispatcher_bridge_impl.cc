@@ -35,9 +35,10 @@ PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
 }
 
 void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::Init(
-    jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) {
+    jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>
+        receiver_bridge) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  java_object_ = Java_PasswordSettingsUpdaterDispatcherBridge_create(
+  java_object_ = PasswordSettingsUpdaterDispatcherBridgeJni::create(
       jni_zero::AttachCurrentThread(), receiver_bridge);
 }
 
@@ -45,10 +46,9 @@ void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
     GetPasswordSettingValue(std::optional<SyncingAccount> account,
                             PasswordManagerSetting setting) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordSettingsUpdaterDispatcherBridge_getSettingValue(
-      jni_zero::AttachCurrentThread(), java_object_,
-      account ? account->value() : std::string(),
-      static_cast<int32_t>(setting));
+  java_object_->getSettingValue(jni_zero::AttachCurrentThread(),
+                                account ? account->value() : std::string(),
+                                static_cast<int32_t>(setting));
 }
 
 void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
@@ -56,10 +56,9 @@ void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
                             PasswordManagerSetting setting,
                             bool value) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordSettingsUpdaterDispatcherBridge_setSettingValue(
-      jni_zero::AttachCurrentThread(), java_object_,
-      account ? account->value() : std::string(), static_cast<int32_t>(setting),
-      value);
+  java_object_->setSettingValue(jni_zero::AttachCurrentThread(),
+                                account ? account->value() : std::string(),
+                                static_cast<int32_t>(setting), value);
 }
 
 }  // namespace password_manager

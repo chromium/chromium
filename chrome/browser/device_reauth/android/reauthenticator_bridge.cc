@@ -4,7 +4,7 @@
 
 #include "chrome/browser/device_reauth/android/reauthenticator_bridge.h"
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <utility>
@@ -22,18 +22,18 @@
 #include "chrome/browser/device_reauth/android/jni_headers/ReauthenticatorBridge_jni.h"
 
 static jni_zero::JniUniquePtr<ReauthenticatorBridge>
-JNI_ReauthenticatorBridge_Create(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> java_bridge,
-                                 jni_zero::JavaRef<jobject> activity,
-                                 Profile* profile,
-                                 int32_t source) {
+JNI_ReauthenticatorBridge_Create(
+    jni_zero::JavaRef<JReauthenticatorBridge> java_bridge,
+    jni_zero::JavaRef<JActivity> activity,
+    Profile* profile,
+    int32_t source) {
   return jni_zero::MakeUnique<ReauthenticatorBridge>(java_bridge, activity,
                                                      profile, source);
 }
 
 ReauthenticatorBridge::ReauthenticatorBridge(
-    jni_zero::JavaRef<jobject> java_bridge,
-    jni_zero::JavaRef<jobject> activity,
+    jni_zero::JavaRef<JReauthenticatorBridge> java_bridge,
+    jni_zero::JavaRef<JActivity> activity,
     Profile* profile,
     int32_t source)
     : java_bridge_(java_bridge), profile_(profile) {
@@ -58,14 +58,14 @@ ReauthenticatorBridge::~ReauthenticatorBridge() {
   }
 }
 
-int32_t ReauthenticatorBridge::GetBiometricAvailabilityStatus(JNIEnv* env) {
+int32_t ReauthenticatorBridge::GetBiometricAvailabilityStatus() {
   if (authenticator_ == nullptr) {
     return static_cast<int32_t>(device_reauth::BiometricStatus::kUnavailable);
   }
   return static_cast<int32_t>(authenticator_->GetBiometricAvailabilityStatus());
 }
 
-void ReauthenticatorBridge::Reauthenticate(JNIEnv* env) {
+void ReauthenticatorBridge::Reauthenticate() {
   if (!authenticator_) {
     return;
   }
@@ -76,8 +76,8 @@ void ReauthenticatorBridge::Reauthenticate(JNIEnv* env) {
 }
 
 void ReauthenticatorBridge::OnReauthenticationCompleted(bool auth_succeeded) {
-  Java_ReauthenticatorBridge_onReauthenticationCompleted(
-      jni_zero::AttachCurrentThread(), java_bridge_, auth_succeeded);
+  java_bridge_->onReauthenticationCompleted(jni_zero::AttachCurrentThread(),
+                                            auth_succeeded);
 }
 
 DEFINE_JNI(ReauthenticatorBridge)

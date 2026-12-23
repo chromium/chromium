@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_PASSWORDS_CREDENTIAL_LEAK_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_PASSWORDS_CREDENTIAL_LEAK_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/CredentialLeakDialogBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
@@ -50,7 +49,7 @@ class CredentialLeakDialogViewAndroid {
   raw_ptr<CredentialLeakControllerAndroid> controller_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JCredentialLeakDialogBridge> java_object_;
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_PASSWORDS_CREDENTIAL_LEAK_DIALOG_VIEW_ANDROID_H_

@@ -182,14 +182,13 @@ TEST_F(GeneratedPasswordSavedMessageDelegateTest, TestUsernameAddedCallback) {
   delegate_->ShowPrompt(web_contents(), std::move(form_manager));
 
   const std::u16string username = u"test username";
-  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   {
     testing::InSequence s;
     EXPECT_CALL(*form_manager_raw_ptr, OnUpdateUsernameFromPrompt(username));
     EXPECT_CALL(*form_manager_raw_ptr, Save);
   }
-  username_bridge->OnDialogAccepted(env, username);
+  username_bridge->OnDialogAccepted(username);
 }
 
 // Tests that message properties (title, description, icon, button text) are

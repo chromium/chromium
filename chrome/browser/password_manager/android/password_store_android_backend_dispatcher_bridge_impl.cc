@@ -4,8 +4,6 @@
 
 #include "chrome/browser/password_manager/android/password_store_android_backend_dispatcher_bridge_impl.h"
 
-#include <jni.h>
-
 #include <cstdint>
 
 #include "base/android/jni_array.h"
@@ -46,9 +44,10 @@ PasswordStoreAndroidBackendDispatcherBridgeImpl::
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::Init(
-    jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) {
+    jni_zero::ScopedJavaGlobalRef<
+        JPasswordStoreAndroidBackendReceiverBridgeImpl> receiver_bridge) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  java_object_ = Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_create(
+  java_object_ = PasswordStoreAndroidBackendDispatcherBridgeImplJni::create(
       jni_zero::AttachCurrentThread(), receiver_bridge);
 }
 
@@ -56,23 +55,23 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetAllLogins(
     JobId job_id,
     std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAllLogins(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(), account);
+  java_object_->getAllLogins(jni_zero::AttachCurrentThread(), job_id.value(),
+                             account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::
     GetAllLoginsWithBrandingInfo(JobId job_id, std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAllLoginsWithBrandingInfo(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(), account);
+  java_object_->getAllLoginsWithBrandingInfo(jni_zero::AttachCurrentThread(),
+                                             job_id.value(), account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetAutofillableLogins(
     JobId job_id,
     std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAutofillableLogins(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(), account);
+  java_object_->getAutofillableLogins(jni_zero::AttachCurrentThread(),
+                                      job_id.value(), account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetLoginsForSignonRealm(
@@ -80,9 +79,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetLoginsForSignonRealm(
     const std::string& signon_realm,
     std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getLoginsForSignonRealm(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
-      signon_realm, account);
+  java_object_->getLoginsForSignonRealm(jni_zero::AttachCurrentThread(),
+                                        job_id.value(), signon_realm, account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::
@@ -90,9 +88,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::
                                       const std::string& signon_realm,
                                       std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAffiliatedLoginsForSignonRealm(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
-      signon_realm, account);
+  java_object_->getAffiliatedLoginsForSignonRealm(
+      jni_zero::AttachCurrentThread(), job_id.value(), signon_realm, account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::AddLogin(
@@ -102,8 +99,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::AddLogin(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   password_manager::PasswordWithLocalData data =
       PasswordWithLocalDataFromStoredCredential(credential);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_addLogin(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+  java_object_->addLogin(
+      jni_zero::AttachCurrentThread(), job_id.value(),
       base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       account);
@@ -116,8 +113,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::UpdateLogin(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   password_manager::PasswordWithLocalData data =
       PasswordWithLocalDataFromStoredCredential(credential);
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_updateLogin(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+  java_object_->updateLogin(
+      jni_zero::AttachCurrentThread(), job_id.value(),
       base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       account);
@@ -130,8 +127,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::RemoveLogin(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   sync_pb::PasswordSpecificsData data =
       SpecificsDataFromStoredCredential(credential, /*base_password_data=*/{});
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_removeLogin(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+  java_object_->removeLogin(
+      jni_zero::AttachCurrentThread(), job_id.value(),
       base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       account);
@@ -145,8 +142,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::RemoveLogin(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   sync_pb::PasswordSpecificsData data =
       SpecificsDataFromStoredCredential(credential, /*base_password_data=*/{});
-  Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_removeLogin(
-      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+  java_object_->removeLogin(
+      jni_zero::AttachCurrentThread(), job_id.value(),
       base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),

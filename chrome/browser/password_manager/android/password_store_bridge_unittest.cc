@@ -85,7 +85,7 @@ TEST_F(PasswordStoreBridgeTest,
   EXPECT_CALL(*account_store,
               RemoveLoginsCreatedBetween(_, base::Time(), base::Time::Max(), _))
       .Times(1);
-  bridge->ClearAllPasswords(/*env=*/nullptr);
+  bridge->ClearAllPasswords();
 }
 
 TEST_F(PasswordStoreBridgeTest,
@@ -97,14 +97,14 @@ TEST_F(PasswordStoreBridgeTest,
   EXPECT_CALL(*profile_store,
               RemoveLoginsCreatedBetween(_, base::Time(), base::Time::Max(), _))
       .Times(1);
-  bridge->ClearAllPasswords(/*env=*/nullptr);
+  bridge->ClearAllPasswords();
 }
 
 TEST_F(PasswordStoreBridgeTest, ClearAllPasswordsWithBothStoresNullIsNoOp) {
   std::unique_ptr<PasswordStoreBridge> bridge = CreateBridge();
   // Verifies `ClearAllPasswords()` handles null profile and account stores
   // safely.
-  bridge->ClearAllPasswords(/*env=*/nullptr);
+  bridge->ClearAllPasswords();
 }
 
 TEST_F(PasswordStoreBridgeTest, ClearAllPasswordsClearsBothStoresWhenPresent) {
@@ -120,7 +120,7 @@ TEST_F(PasswordStoreBridgeTest, ClearAllPasswordsClearsBothStoresWhenPresent) {
   EXPECT_CALL(*account_store,
               RemoveLoginsCreatedBetween(_, base::Time(), base::Time::Max(), _))
       .Times(1);
-  bridge->ClearAllPasswords(/*env=*/nullptr);
+  bridge->ClearAllPasswords();
 }
 
 }  // namespace

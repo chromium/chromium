@@ -7,6 +7,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/types/strong_alias.h"
+#include "chrome/browser/password_manager/android/jni_headers/PasswordSettingsUpdaterReceiverBridge_shared_jni.h"
 #include "chrome/browser/password_manager/android/password_store_android_backend_api_error_codes.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -52,7 +53,8 @@ class PasswordSettingsUpdaterAndroidReceiverBridge {
   virtual ~PasswordSettingsUpdaterAndroidReceiverBridge() = default;
 
   // Returns reference to the Java JNI bridge object.
-  virtual jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const = 0;
+  virtual jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>
+  GetJavaBridge() const = 0;
 
   // Sets the consumer to be called when a setting request finishes.
   virtual void SetConsumer(base::WeakPtr<Consumer> consumer) = 0;

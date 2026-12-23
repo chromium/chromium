@@ -56,16 +56,21 @@ class MockPasswordSettingsUpdaterAndroidReceiverBridge
       SetConsumer,
       (base::WeakPtr<PasswordSettingsUpdaterAndroidReceiverBridge::Consumer>),
       (override));
-  MOCK_METHOD(jni_zero::ScopedJavaGlobalRef<jobject>,
-              GetJavaBridge,
-              (),
-              (const, override));
+  MOCK_METHOD(
+      jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>,
+      GetJavaBridge,
+      (),
+      (const, override));
 };
 
 class MockPasswordSettingsUpdaterAndroidDispatcherBridge
     : public PasswordSettingsUpdaterAndroidDispatcherBridge {
  public:
-  MOCK_METHOD(void, Init, (jni_zero::ScopedJavaGlobalRef<jobject>), (override));
+  MOCK_METHOD(
+      void,
+      Init,
+      (jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>),
+      (override));
   MOCK_METHOD(void,
               GetPasswordSettingValue,
               (std::optional<SyncingAccount>, PasswordManagerSetting),

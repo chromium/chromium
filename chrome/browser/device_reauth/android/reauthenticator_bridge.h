@@ -5,13 +5,14 @@
 #ifndef CHROME_BROWSER_DEVICE_REAUTH_ANDROID_REAUTHENTICATOR_BRIDGE_H_
 #define CHROME_BROWSER_DEVICE_REAUTH_ANDROID_REAUTHENTICATOR_BRIDGE_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/pass_key.h"
+#include "chrome/browser/device_reauth/android/jni_headers/ReauthenticatorBridge_shared_jni.h"
 #include "components/device_reauth/device_authenticator.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -21,8 +22,8 @@ class Profile;
 // biometric authentication requests.
 class ReauthenticatorBridge {
  public:
-  ReauthenticatorBridge(jni_zero::JavaRef<jobject> java_bridge,
-                        jni_zero::JavaRef<jobject> activity,
+  ReauthenticatorBridge(jni_zero::JavaRef<JReauthenticatorBridge> java_bridge,
+                        jni_zero::JavaRef<JActivity> activity,
                         Profile* profile,
                         int32_t requester);
   // Test-only constructor that injects a custom `DeviceAuthenticator`.
@@ -39,17 +40,17 @@ class ReauthenticatorBridge {
   // `password_manager::features::kDeviceReauthRefactor`.
   //
   // Called by Java to check biometric availability status.
-  int32_t GetBiometricAvailabilityStatus(JNIEnv* env);
+  int32_t GetBiometricAvailabilityStatus();
 
   // Called by Java to start authentication.
-  void Reauthenticate(JNIEnv* env);
+  void Reauthenticate();
 
   // Called when reauthentication is completed.
   void OnReauthenticationCompleted(bool auth_succeeded);
 
  private:
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JReauthenticatorBridge> java_bridge_;
 
   raw_ptr<Profile> profile_ = nullptr;
 

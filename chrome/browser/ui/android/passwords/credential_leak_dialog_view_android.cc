@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/passwords/credential_leak_dialog_view_android.h"
 
+#include <jni.h>
+
 #include <optional>
 #include <string>
 
@@ -22,8 +24,7 @@ CredentialLeakDialogViewAndroid::CredentialLeakDialogViewAndroid(
 
 CredentialLeakDialogViewAndroid::~CredentialLeakDialogViewAndroid() {
   if (java_object_) {
-    Java_CredentialLeakDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                            java_object_);
+    java_object_->destroy(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -32,14 +33,14 @@ bool CredentialLeakDialogViewAndroid::Show(ui::WindowAndroid* window_android) {
     return false;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_CredentialLeakDialogBridge_create(
+  java_object_.Reset(CredentialLeakDialogBridgeJni::create(
       env, window_android, jni_zero::MakeRaw(this)));
   if (!java_object_) {
     return false;
   }
 
-  return Java_CredentialLeakDialogBridge_showDialog(
-      env, java_object_, controller_->GetTitle(), controller_->GetDescription(),
+  return java_object_->showDialog(
+      env, controller_->GetTitle(), controller_->GetDescription(),
       controller_->GetAcceptButtonLabel(),
       controller_->ShouldShowCancelButton()
           ? std::make_optional(controller_->GetCancelButtonLabel())

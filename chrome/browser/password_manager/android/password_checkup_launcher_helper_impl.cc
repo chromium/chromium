@@ -22,7 +22,7 @@ void PasswordCheckupLauncherHelperImpl::LaunchCheckupOnDevice(
   if (!windowAndroid) {
     return;
   }
-  Java_PasswordCheckupLauncher_launchCheckupOnDevice(
+  PasswordCheckupLauncherJni::launchCheckupOnDevice(
       env, profile->GetJavaObject(), windowAndroid->GetJavaObject(),
       static_cast<int>(passwordCheckReferrer), account_email);
 }
@@ -33,8 +33,8 @@ void PasswordCheckupLauncherHelperImpl::LaunchSafetyCheck(
   if (windowAndroid == nullptr) {
     return;
   }
-  Java_PasswordCheckupLauncher_launchSafetyCheck(
-      env, windowAndroid->GetJavaObject());
+  PasswordCheckupLauncherJni::launchSafetyCheck(env,
+                                                windowAndroid->GetJavaObject());
 }
 
 void PasswordCheckupLauncherHelperImpl::LaunchSafetyHub(
@@ -43,8 +43,8 @@ void PasswordCheckupLauncherHelperImpl::LaunchSafetyHub(
   if (windowAndroid == nullptr) {
     return;
   }
-  Java_PasswordCheckupLauncher_launchSafetyHub(env,
-                                               windowAndroid->GetJavaObject());
+  PasswordCheckupLauncherJni::launchSafetyHub(env,
+                                              windowAndroid->GetJavaObject());
 }
 
 DEFINE_JNI(PasswordCheckupLauncher)

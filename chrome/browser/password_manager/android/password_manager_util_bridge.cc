@@ -4,8 +4,6 @@
 
 #include "chrome/browser/password_manager/android/password_manager_util_bridge.h"
 
-#include <jni.h>
-
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "chrome/browser/password_manager/android/password_manager_android_util.h"
@@ -20,7 +18,6 @@
 #include "chrome/browser/password_manager/android/jni_headers/PasswordManagerUtilBridge_jni.h"
 
 static bool JNI_PasswordManagerUtilBridge_IsPasswordManagerAvailable(
-    JNIEnv* env,
     bool is_internal_backend_present) {
   return password_manager_android_util::IsPasswordManagerAvailable(
       is_internal_backend_present);
@@ -29,12 +26,12 @@ static bool JNI_PasswordManagerUtilBridge_IsPasswordManagerAvailable(
 namespace password_manager_android_util {
 
 bool PasswordManagerUtilBridge::IsInternalBackendPresent() {
-  return Java_PasswordManagerUtilBridge_isInternalBackendPresent(
+  return PasswordManagerUtilBridgeJni::isInternalBackendPresent(
       jni_zero::AttachCurrentThread());
 }
 
 bool PasswordManagerUtilBridge::IsGooglePlayServicesUpdatable() {
-  return Java_PasswordManagerUtilBridge_isGooglePlayServicesUpdatable(
+  return PasswordManagerUtilBridgeJni::isGooglePlayServicesUpdatable(
       jni_zero::AttachCurrentThread());
 }
 

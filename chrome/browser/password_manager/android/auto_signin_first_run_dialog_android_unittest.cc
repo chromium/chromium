@@ -17,7 +17,6 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 class AutoSigninFirstRunDialogAndroidTest
     : public ChromeRenderViewHostTestHarness {
@@ -78,7 +77,7 @@ TEST_F(AutoSigninFirstRunDialogAndroidTest,
   prefs()->SetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, false);
   AutoSigninFirstRunDialogAndroid* dialog = CreateDialog();
-  dialog->Destroy(jni_zero::AttachCurrentThread());
+  dialog->Destroy();
   EXPECT_FALSE(prefs()->GetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown));
 }
@@ -90,8 +89,8 @@ TEST_F(AutoSigninFirstRunDialogAndroidTest,
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, false);
   EXPECT_CALL(*password_settings_service(), TurnOffAutoSignIn).Times(0);
   AutoSigninFirstRunDialogAndroid* dialog = CreateDialog();
-  dialog->OnOkClicked(jni_zero::AttachCurrentThread());
-  dialog->Destroy(jni_zero::AttachCurrentThread());
+  dialog->OnOkClicked();
+  dialog->Destroy();
   EXPECT_TRUE(prefs()->GetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown));
   histogram_tester.ExpectUniqueSample(
@@ -106,8 +105,8 @@ TEST_F(AutoSigninFirstRunDialogAndroidTest,
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, false);
   EXPECT_CALL(*password_settings_service(), TurnOffAutoSignIn);
   AutoSigninFirstRunDialogAndroid* dialog = CreateDialog();
-  dialog->OnTurnOffClicked(jni_zero::AttachCurrentThread());
-  dialog->Destroy(jni_zero::AttachCurrentThread());
+  dialog->OnTurnOffClicked();
+  dialog->Destroy();
   EXPECT_TRUE(prefs()->GetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown));
   histogram_tester.ExpectUniqueSample(

@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "chrome/browser/password_manager/android/jni_headers/PasswordSettingsUpdaterReceiverBridge_shared_jni.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_receiver_bridge.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -24,7 +25,9 @@ class PasswordSettingsUpdaterAndroidDispatcherBridge {
   // `receiver_bridge` is the java counterpart of the
   // `PasswordSettingsUpdaterAndroidReceiverBridge` and should outlive this
   // object.
-  virtual void Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) = 0;
+  virtual void Init(
+      jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>
+          receiver_bridge) = 0;
 
   // Asynchronously requests the value of `setting` from Google Mobile Services.
   // If `account` is not present, the value will be requested from the local

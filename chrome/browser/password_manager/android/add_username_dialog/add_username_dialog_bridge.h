@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_ADD_USERNAME_DIALOG_ADD_USERNAME_DIALOG_BRIDGE_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_ADD_USERNAME_DIALOG_ADD_USERNAME_DIALOG_BRIDGE_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/functional/callback.h"
@@ -48,8 +46,8 @@ class AddUsernameDialogBridge {
                              DialogAcceptedCallback dialog_accepted_callback,
                              base::OnceClosure dialog_dismissed_callback);
 
-  void OnDialogAccepted(JNIEnv* env, const std::u16string& username);
-  void OnDialogDismissed(JNIEnv* env);
+  void OnDialogAccepted(const std::u16string& username);
+  void OnDialogDismissed();
 
  private:
   std::unique_ptr<JniDelegate> jni_delegate_;

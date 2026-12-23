@@ -34,8 +34,7 @@ AllPasswordsBottomSheetViewImpl::AllPasswordsBottomSheetViewImpl(
 AllPasswordsBottomSheetViewImpl::~AllPasswordsBottomSheetViewImpl() {
   if (java_object_internal_) {
     // Don't create an object just for destruction.
-    Java_AllPasswordsBottomSheetBridge_destroy(AttachCurrentThread(),
-                                               java_object_internal_);
+    java_object_internal_->destroy(AttachCurrentThread());
   }
 }
 
@@ -64,7 +63,7 @@ void AllPasswordsBottomSheetViewImpl::Show(
           base::UTF8ToUTF16(facet.android_package_name()));
     }
 
-    java_credentials.emplace_back(Java_Credential_Constructor(
+    java_credentials.emplace_back(CredentialJni::New(
         env, credential.username_value, credential.password_value.value(),
         GetDisplayUsername(credential), credential.url.spec(),
         facet.IsValidAndroidFacetURI(), app_display_name));
@@ -72,8 +71,7 @@ void AllPasswordsBottomSheetViewImpl::Show(
 
   const bool is_password_field =
       focused_field_type == FocusedFieldType::kFillablePasswordField;
-  Java_AllPasswordsBottomSheetBridge_showCredentials(
-      env, java_object, java_credentials, is_password_field);
+  java_object->showCredentials(env, java_credentials, is_password_field);
 }
 
 void AllPasswordsBottomSheetViewImpl::OnCredentialSelected(
@@ -90,7 +88,7 @@ void AllPasswordsBottomSheetViewImpl::OnDismiss() {
   controller_->OnDismiss();
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JAllPasswordsBottomSheetBridge>
 AllPasswordsBottomSheetViewImpl::GetOrCreateJavaObject() {
   if (java_object_internal_) {
     return java_object_internal_;
@@ -99,7 +97,7 @@ AllPasswordsBottomSheetViewImpl::GetOrCreateJavaObject() {
       controller_->GetNativeView()->GetWindowAndroid() == nullptr) {
     return nullptr;  // No window attached (yet or anymore).
   }
-  return java_object_internal_ = Java_AllPasswordsBottomSheetBridge_create(
+  return java_object_internal_ = AllPasswordsBottomSheetBridgeJni::create(
              AttachCurrentThread(), jni_zero::MakeRaw(this),
              controller_->GetProfile(),
              controller_->GetNativeView()->GetWindowAndroid(),

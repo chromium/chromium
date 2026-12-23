@@ -25,20 +25,18 @@ CctPasswordSavingMetricsRecorderBridge::MaybeCreate(
 CctPasswordSavingMetricsRecorderBridge::
     ~CctPasswordSavingMetricsRecorderBridge() {
   CHECK(java_object_);
-  Java_CctPasswordSavingMetricsRecorderBridge_destroy(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void CctPasswordSavingMetricsRecorderBridge::OnPotentialSaveFormSubmitted() {
   CHECK(java_object_);
 
-  Java_CctPasswordSavingMetricsRecorderBridge_onPotentialSaveFormSubmitted(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->onPotentialSaveFormSubmitted(jni_zero::AttachCurrentThread());
 }
 
 CctPasswordSavingMetricsRecorderBridge::CctPasswordSavingMetricsRecorderBridge(
     ui::WindowAndroid* window_android) {
-  java_object_ = Java_CctPasswordSavingMetricsRecorderBridge_Constructor(
+  java_object_ = CctPasswordSavingMetricsRecorderBridgeJni::New(
       jni_zero::AttachCurrentThread(), window_android->GetJavaObject());
 }
 

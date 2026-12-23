@@ -4,8 +4,6 @@
 
 #include "chrome/browser/password_manager/android/grouped_affiliations/acknowledge_grouped_credential_sheet_bridge.h"
 
-#include <jni.h>
-
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -100,8 +98,7 @@ void AcknowledgeGroupedCredentialSheetBridge::Show(
   jni_delegate_->Show(current_hostname, credential_hostname);
 }
 
-void AcknowledgeGroupedCredentialSheetBridge::OnDismissed(JNIEnv* env,
-                                                          int dismiss_reason) {
+void AcknowledgeGroupedCredentialSheetBridge::OnDismissed(int dismiss_reason) {
   DismissReason dismiss_reason_enum =
       static_cast<DismissReason>(dismiss_reason);
   base::UmaHistogramEnumeration(

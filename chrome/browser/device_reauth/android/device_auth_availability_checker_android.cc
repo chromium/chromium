@@ -25,13 +25,13 @@ class DeviceAuthAvailabilityCheckerBridgeImpl
   ~DeviceAuthAvailabilityCheckerBridgeImpl() override = default;
 
   BiometricsAvailability CanAuthenticateWithBiometric() override {
-    return Java_DeviceAuthAvailabilityCheckerBridge_canAuthenticateWithBiometric(
+    return DeviceAuthAvailabilityCheckerBridgeJni::canAuthenticateWithBiometric(
         AttachCurrentThread());
   }
 
   bool CanAuthenticateWithBiometricOrScreenLock() override {
-    return Java_DeviceAuthAvailabilityCheckerBridge_canAuthenticateWithBiometricOrScreenLock(
-        AttachCurrentThread());
+    return DeviceAuthAvailabilityCheckerBridgeJni::
+        canAuthenticateWithBiometricOrScreenLock(AttachCurrentThread());
   }
 };
 

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_MANAGER_LIFECYCLE_HELPER_IMPL_H_
 
 #include "base/functional/callback.h"  // callback_forward doesn't suffice for members.
+#include "chrome/browser/password_manager/android/jni_headers/PasswordManagerLifecycleHelper_shared_jni.h"
 #include "chrome/browser/password_manager/android/password_manager_lifecycle_helper.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -27,13 +28,13 @@ class PasswordManagerLifecycleHelperImpl
   // Called via JNI. Called when chrome starts a top-level activity if none
   // has been in the foreground yet. Check the java implementation at
   // ChromeActivitySessionTrack#onForegroundSessionStart for more details.
-  void OnForegroundSessionStart(JNIEnv* env);
+  void OnForegroundSessionStart();
 
  private:
   base::RepeatingClosure foregrounding_callback_;
 
   // Reference to the singleton instance of the Java counterpart of this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JPasswordManagerLifecycleHelper> java_object_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_MANAGER_LIFECYCLE_HELPER_IMPL_H_

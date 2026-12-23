@@ -19,47 +19,44 @@ using jni_zero::AttachCurrentThread;
 
 DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
     const gfx::NativeWindow window) {
-  java_object_ = Java_DeviceAuthenticatorBridge_createForWindow(
+  java_object_ = DeviceAuthenticatorBridgeJni::createForWindow(
       AttachCurrentThread(), jni_zero::MakeRaw(this),
       window != nullptr ? window->GetJavaObject() : nullptr);
 }
 
 DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
-    jni_zero::JavaRef<jobject> activity) {
-  java_object_ = Java_DeviceAuthenticatorBridge_createForActivity(
+    jni_zero::JavaRef<JActivity> activity) {
+  java_object_ = DeviceAuthenticatorBridgeJni::createForActivity(
       AttachCurrentThread(), jni_zero::MakeRaw(this), activity);
 }
 
 DeviceAuthenticatorBridgeImpl::~DeviceAuthenticatorBridgeImpl() {
-  Java_DeviceAuthenticatorBridge_destroy(AttachCurrentThread(), java_object_);
+  java_object_->destroy(AttachCurrentThread());
 }
 
 BiometricsAvailability
 DeviceAuthenticatorBridgeImpl::CanAuthenticateWithBiometric() {
   return static_cast<BiometricsAvailability>(
-      Java_DeviceAuthenticatorBridge_canAuthenticateWithBiometric(
-          AttachCurrentThread(), java_object_));
+      java_object_->canAuthenticateWithBiometric(AttachCurrentThread()));
 }
 
 bool DeviceAuthenticatorBridgeImpl::CanAuthenticateWithBiometricOrScreenLock() {
-  return Java_DeviceAuthenticatorBridge_canAuthenticateWithBiometricOrScreenLock(
-      AttachCurrentThread(), java_object_);
+  return java_object_->canAuthenticateWithBiometricOrScreenLock(
+      AttachCurrentThread());
 }
 
 void DeviceAuthenticatorBridgeImpl::Authenticate(
     base::OnceCallback<void(device_reauth::DeviceAuthUIResult)>
         response_callback) {
   response_callback_ = std::move(response_callback);
-  Java_DeviceAuthenticatorBridge_authenticate(AttachCurrentThread(),
-                                              java_object_);
+  java_object_->authenticate(AttachCurrentThread());
 }
 
 void DeviceAuthenticatorBridgeImpl::Cancel() {
-  Java_DeviceAuthenticatorBridge_cancel(AttachCurrentThread(), java_object_);
+  java_object_->cancel(AttachCurrentThread());
 }
 
-void DeviceAuthenticatorBridgeImpl::OnAuthenticationCompleted(JNIEnv* env,
-                                                              int32_t result) {
+void DeviceAuthenticatorBridgeImpl::OnAuthenticationCompleted(int32_t result) {
   if (!response_callback_) {
     return;
   }

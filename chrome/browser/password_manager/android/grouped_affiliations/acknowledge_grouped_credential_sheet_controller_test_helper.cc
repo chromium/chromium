@@ -38,6 +38,5 @@ AcknowledgeGroupedCredentialSheetControllerTestHelper::CreateController() {
 
 void AcknowledgeGroupedCredentialSheetControllerTestHelper::DismissSheet(
     AcknowledgeGroupedCredentialSheetBridge::DismissReason dismiss_reason) {
-  bridge_->OnDismissed(jni_zero::AttachCurrentThread(),
-                       static_cast<int>(dismiss_reason));
+  bridge_->OnDismissed(static_cast<int>(dismiss_reason));
 }

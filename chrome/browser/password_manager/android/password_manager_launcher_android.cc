@@ -17,7 +17,7 @@ namespace password_manager_launcher {
 void ShowPasswordSettings(content::WebContents* web_contents,
                           password_manager::ManagePasswordsReferrer referrer,
                           bool manage_passkeys) {
-  Java_PasswordManagerLauncher_showPasswordSettings(
+  PasswordManagerLauncherJni::showPasswordSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents(),
       static_cast<int>(referrer), manage_passkeys);
 }

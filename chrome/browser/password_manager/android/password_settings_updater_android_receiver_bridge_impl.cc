@@ -29,18 +29,17 @@ PasswordSettingsUpdaterAndroidReceiverBridge::Create() {
 PasswordSettingsUpdaterAndroidReceiverBridgeImpl::
     PasswordSettingsUpdaterAndroidReceiverBridgeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
-  java_object_ = Java_PasswordSettingsUpdaterReceiverBridge_create(
+  java_object_ = PasswordSettingsUpdaterReceiverBridgeJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 PasswordSettingsUpdaterAndroidReceiverBridgeImpl::
     ~PasswordSettingsUpdaterAndroidReceiverBridgeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
-  Java_PasswordSettingsUpdaterReceiverBridge_destroy(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>
 PasswordSettingsUpdaterAndroidReceiverBridgeImpl::GetJavaBridge() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   return java_object_;
@@ -53,7 +52,6 @@ void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::SetConsumer(
 }
 
 void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnSettingValueFetched(
-    JNIEnv* env,
     int32_t setting,
     bool setting_value) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
@@ -65,7 +63,6 @@ void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnSettingValueFetched(
 }
 
 void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnSettingValueAbsent(
-    JNIEnv* env,
     int32_t setting) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   if (!consumer_) {
@@ -75,7 +72,6 @@ void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnSettingValueAbsent(
 }
 
 void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnSettingFetchingError(
-    JNIEnv* env,
     int32_t setting,
     int32_t error,
     int32_t api_error_code) {
@@ -86,7 +82,7 @@ void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnSettingFetchingError(
 }
 
 void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::
-    OnSuccessfulSettingChange(JNIEnv* env, int32_t setting) {
+    OnSuccessfulSettingChange(int32_t setting) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   // TODO(crbug.com/40212062): Record metrics.
   consumer_->OnSuccessfulSettingChange(
@@ -94,7 +90,6 @@ void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::
 }
 
 void PasswordSettingsUpdaterAndroidReceiverBridgeImpl::OnFailedSettingChange(
-    JNIEnv* env,
     int32_t setting,
     int32_t error,
     int32_t api_error_code) {

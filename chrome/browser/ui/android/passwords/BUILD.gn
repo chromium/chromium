@@ -10,10 +10,12 @@ source_set("passwords") {
     "credential_leak_dialog_view_android.cc",
     "credential_leak_dialog_view_android.h",
   ]
-  deps = [
-    "//base",
+  public_deps = [
     "//chrome/android:chrome_jni_headers",
     "//chrome/android/features/keyboard_accessory:jni_headers",
+  ]
+  deps = [
+    "//base",
     "//chrome/browser/password_manager",
     "//chrome/browser/profiles",
     "//chrome/browser/ui/passwords",

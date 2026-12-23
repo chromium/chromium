@@ -25,8 +25,8 @@ void ShowAutoSigninPrompt(content::WebContents* web_contents,
   if (tab == nullptr) {
     return;
   }
-  Java_AutoSigninSnackbarController_showSnackbar(env, tab->GetJavaObject(),
-                                                 message);
+  AutoSigninSnackbarControllerJni::showSnackbar(env, tab->GetJavaObject(),
+                                                message);
 }
 
 DEFINE_JNI(AutoSigninSnackbarController)

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/keyboard_accessory/android/internal/jni/AllPasswordsBottomSheetBridge_shared_jni.h"
 #include "chrome/browser/ui/android/passwords/all_passwords_bottom_sheet_view.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -48,9 +49,11 @@ class AllPasswordsBottomSheetViewImpl : public AllPasswordsBottomSheetView {
   // Returns either the fully initialized java counterpart of this bridge or
   // an `is_null()` reference if creation failed (e.g., because there was no
   // native window available).
-  jni_zero::ScopedJavaGlobalRef<jobject> GetOrCreateJavaObject();
+  jni_zero::ScopedJavaGlobalRef<JAllPasswordsBottomSheetBridge>
+  GetOrCreateJavaObject();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_internal_;
+  jni_zero::ScopedJavaGlobalRef<JAllPasswordsBottomSheetBridge>
+      java_object_internal_;
   raw_ptr<AllPasswordsBottomSheetController> controller_;
 };
 

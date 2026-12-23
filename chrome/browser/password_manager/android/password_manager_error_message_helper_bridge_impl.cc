@@ -28,7 +28,7 @@ void PasswordManagerErrorMessageHelperBridgeImpl::
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
 
-  Java_PasswordManagerErrorMessageHelperBridge_startUpdateAccountCredentialsFlow(
+  PasswordManagerErrorMessageHelperBridgeJni::startUpdateAccountCredentialsFlow(
       jni_zero::AttachCurrentThread(), window_android->GetJavaObject(),
       profile->GetJavaObject());
 }
@@ -49,7 +49,7 @@ void PasswordManagerErrorMessageHelperBridgeImpl::
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
 
-  Java_PasswordManagerErrorMessageHelperBridge_startTrustedVaultKeyRetrievalFlow(
+  PasswordManagerErrorMessageHelperBridgeJni::startTrustedVaultKeyRetrievalFlow(
       jni_zero::AttachCurrentThread(), window_android->GetJavaObject(),
       profile->GetJavaObject(), static_cast<int32_t>(user_action_trigger),
       std::move(completion_callback));
@@ -59,7 +59,7 @@ bool PasswordManagerErrorMessageHelperBridgeImpl::ShouldShowSignInErrorUI(
     content::WebContents* web_contents) {
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  return Java_PasswordManagerErrorMessageHelperBridge_shouldShowSignInErrorUi(
+  return PasswordManagerErrorMessageHelperBridgeJni::shouldShowSignInErrorUi(
       jni_zero::AttachCurrentThread(), profile->GetJavaObject());
 }
 
@@ -67,7 +67,7 @@ void PasswordManagerErrorMessageHelperBridgeImpl::SaveErrorUIShownTimestamp(
     content::WebContents* web_contents) {
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  Java_PasswordManagerErrorMessageHelperBridge_saveErrorUiShownTimestamp(
+  PasswordManagerErrorMessageHelperBridgeJni::saveErrorUiShownTimestamp(
       jni_zero::AttachCurrentThread(), profile->GetJavaObject());
 }
 

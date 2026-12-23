@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "chrome/browser/password_manager/android/jni_headers/PasswordStoreAndroidBackendReceiverBridgeImpl_shared_jni.h"
 #include "chrome/browser/password_manager/android/password_store_android_backend_receiver_bridge.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
@@ -34,7 +35,9 @@ class PasswordStoreAndroidBackendDispatcherBridge {
   // executed on the same thread where all operations will run.
   // `receiver_bridge` is the java counterpart of the
   // `PasswordStoreAndroidBackendReceiverBridge` and should outlive this object.
-  virtual void Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) = 0;
+  virtual void Init(
+      jni_zero::ScopedJavaGlobalRef<
+          JPasswordStoreAndroidBackendReceiverBridgeImpl> receiver_bridge) = 0;
 
   // Triggers an asynchronous request to retrieve all stored passwords. The
   // registered `Consumer` is notified with `OnCompleteWithLogins` via the

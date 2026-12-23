@@ -12,6 +12,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
+#include "chrome/browser/password_manager/android/jni_headers/PasswordStoreBridge_shared_jni.h"
+#include "chrome/browser/password_manager/android/jni_headers/PasswordStoreCredential_shared_jni.h"
 #include "chrome/browser/password_manager/factories/account_password_store_factory.h"
 #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
@@ -23,7 +25,8 @@ class Profile;
 class PasswordStoreBridge
     : public password_manager::SavedPasswordsPresenter::Observer {
  public:
-  PasswordStoreBridge(jni_zero::JavaRef<jobject> java_bridge, Profile* profile);
+  PasswordStoreBridge(jni_zero::JavaRef<JPasswordStoreBridge> java_bridge,
+                      Profile* profile);
   ~PasswordStoreBridge() override;
 
   PasswordStoreBridge(const PasswordStoreBridge&) = delete;
@@ -32,42 +35,42 @@ class PasswordStoreBridge
   // Called by Java to store a new credential into the profile password store.
   void InsertPasswordCredentialInProfileStoreForTesting(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> credential);
+      jni_zero::JavaRef<JPasswordStoreCredential> credential);
 
   // Called by Java to store a new credential into the account password store.
   void InsertPasswordCredentialInAccountStoreForTesting(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> credential);
+      jni_zero::JavaRef<JPasswordStoreCredential> credential);
 
   void BlocklistForTesting(const std::string& url);
 
   // Called by Java to edit a credential.
   bool EditPassword(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> credential,
+                    jni_zero::JavaRef<JPasswordStoreCredential> credential,
                     const std::u16string& new_password);
 
   // Called by Java to get the number of stored credentials for both profile and
   // account stores.
-  int32_t GetPasswordStoreCredentialsCountForAllStores(JNIEnv* env) const;
+  int32_t GetPasswordStoreCredentialsCountForAllStores() const;
 
   // Called by Java to get the number of stored credentials in the account
   // storage.
-  int32_t GetPasswordStoreCredentialsCountForAccountStore(JNIEnv* env) const;
+  int32_t GetPasswordStoreCredentialsCountForAccountStore() const;
 
   // Called by Java to get the number of stored credentials in the local
   // storage.
-  int32_t GetPasswordStoreCredentialsCountForProfileStore(JNIEnv* env) const;
+  int32_t GetPasswordStoreCredentialsCountForProfileStore() const;
 
   // Called by Java to get all stored credentials.
-  void GetAllCredentials(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobjectArray> java_credentials) const;
+  void GetAllCredentials(JNIEnv* env,
+                         jni_zero::JavaRef<JArray<JPasswordStoreCredential>>
+                             java_credentials) const;
 
   // Called by Java to clear all stored passwords.
-  void ClearAllPasswords(JNIEnv* env);
+  void ClearAllPasswords();
 
   // Called by Java to destroy `this`.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
  private:
   // SavedPasswordsPresenter::Observer:
@@ -77,7 +80,7 @@ class PasswordStoreBridge
   void OnEdited(const password_manager::CredentialUIEntry& form) override;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JPasswordStoreBridge> java_bridge_;
 
   raw_ptr<Profile> profile_;
 

@@ -7,19 +7,20 @@
 
 #include <stddef.h>
 
+#include "chrome/android/chrome_jni_headers/Credential_shared_jni.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Creates Java counterpart of password_manager::PasswordForm, assigning it a
 // |position| in case form is part of some array of forms and |type| which
 // should be either local or federated.
-jni_zero::ScopedJavaLocalRef<jobject> CreateNativeCredential(
+jni_zero::ScopedJavaLocalRef<JCredential> CreateNativeCredential(
     JNIEnv* env,
     const password_manager::PasswordForm& password_form,
     int position);
 
 // Creates Java Credential[] array of size |size|.
-jni_zero::ScopedJavaLocalRef<jobjectArray> CreateNativeCredentialArray(
+jni_zero::ScopedJavaLocalRef<JArray<JCredential>> CreateNativeCredentialArray(
     JNIEnv* env,
     size_t size);
 

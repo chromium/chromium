@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/AccountChooserDialog_shared_jni.h"
 #include "chrome/browser/ui/passwords/manage_passwords_state.h"
 #include "content/public/browser/web_contents_observer.h"
 
@@ -39,14 +40,12 @@ class AccountChooserDialogAndroid : public content::WebContentsObserver {
 
   // Closes the dialog and propagates that no credentials was chosen.
   // Destroys |this|.
-  void CancelDialog(JNIEnv* env);
+  void CancelDialog();
 
   // Propagates the credentials chosen by the user.
   // Results in |this| being destroyed only when the credential handling
   // finishes.
-  void OnCredentialClicked(JNIEnv* env,
-                           int32_t credential_item,
-                           bool sign_button_clicked);
+  void OnCredentialClicked(int32_t credential_item, bool sign_button_clicked);
 
   // content::WebContentsObserver overrides:
   void WebContentsDestroyed() override;
@@ -70,7 +69,7 @@ class AccountChooserDialogAndroid : public content::WebContentsObserver {
 
   ManagePasswordsState passwords_data_;
   url::Origin origin_;
-  jni_zero::ScopedJavaGlobalRef<jobject> dialog_jobject_;
+  jni_zero::ScopedJavaGlobalRef<JAccountChooserDialog> dialog_jobject_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_ACCOUNT_CHOOSER_DIALOG_ANDROID_H_

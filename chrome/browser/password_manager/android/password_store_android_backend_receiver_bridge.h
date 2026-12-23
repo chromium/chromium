@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/types/strong_alias.h"
+#include "chrome/browser/password_manager/android/jni_headers/PasswordStoreAndroidBackendReceiverBridgeImpl_shared_jni.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/android_backend_error.h"
 #include "components/password_manager/core/browser/password_store/password_store_backend.h"
@@ -65,7 +66,9 @@ class PasswordStoreAndroidBackendReceiverBridge {
 
   // Returns reference to the Java JNI bridge object which is Java counterpart
   // of this class.
-  virtual jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const = 0;
+  virtual jni_zero::ScopedJavaGlobalRef<
+      JPasswordStoreAndroidBackendReceiverBridgeImpl>
+  GetJavaBridge() const = 0;
 
   // Factory function for creating the bridge. Implementation is pulled in by
   // including an implementation or by defining it explicitly in tests.

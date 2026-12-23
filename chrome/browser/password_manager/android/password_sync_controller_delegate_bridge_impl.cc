@@ -17,7 +17,7 @@ using password_manager::AndroidBackendErrorType;
 
 PasswordSyncControllerDelegateBridgeImpl::
     PasswordSyncControllerDelegateBridgeImpl() {
-  java_object_ = Java_PasswordSyncControllerDelegateBridgeImpl_create(
+  java_object_ = PasswordSyncControllerDelegateBridgeImplJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
@@ -32,26 +32,24 @@ void PasswordSyncControllerDelegateBridgeImpl::SetConsumer(
 void PasswordSyncControllerDelegateBridgeImpl::
     NotifyCredentialManagerWhenSyncing(const std::string& account_email) {
   if (java_object_) {
-    Java_PasswordSyncControllerDelegateBridgeImpl_notifyCredentialManagerWhenSyncing(
-        jni_zero::AttachCurrentThread(), java_object_, account_email);
+    java_object_->notifyCredentialManagerWhenSyncing(
+        jni_zero::AttachCurrentThread(), account_email);
   }
 }
 
 void PasswordSyncControllerDelegateBridgeImpl::
     NotifyCredentialManagerWhenNotSyncing() {
   if (java_object_) {
-    Java_PasswordSyncControllerDelegateBridgeImpl_notifyCredentialManagerWhenNotSyncing(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->notifyCredentialManagerWhenNotSyncing(
+        jni_zero::AttachCurrentThread());
   }
 }
 
-void PasswordSyncControllerDelegateBridgeImpl::OnCredentialManagerNotified(
-    JNIEnv* env) {
+void PasswordSyncControllerDelegateBridgeImpl::OnCredentialManagerNotified() {
   consumer_->OnCredentialManagerNotified();
 }
 
 void PasswordSyncControllerDelegateBridgeImpl::OnCredentialManagerError(
-    JNIEnv* env,
     int32_t error_code,
     int32_t api_error_code) {
   AndroidBackendError error{static_cast<AndroidBackendErrorType>(error_code)};

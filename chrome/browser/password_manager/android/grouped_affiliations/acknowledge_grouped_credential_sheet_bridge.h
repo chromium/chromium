@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_GROUPED_AFFILIATIONS_ACKNOWLEDGE_GROUPED_CREDENTIAL_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_GROUPED_AFFILIATIONS_ACKNOWLEDGE_GROUPED_CREDENTIAL_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include <string>
 
 #include "base/functional/callback_helpers.h"
@@ -68,7 +66,7 @@ class AcknowledgeGroupedCredentialSheetBridge {
             const std::string& credential_hostname,
             gfx::NativeWindow window,
             base::OnceCallback<void(DismissReason)> closure_callback);
-  void OnDismissed(JNIEnv* env, int dismiss_reason);
+  void OnDismissed(int dismiss_reason);
 
  private:
   base::OnceCallback<void(DismissReason)> closure_callback_;

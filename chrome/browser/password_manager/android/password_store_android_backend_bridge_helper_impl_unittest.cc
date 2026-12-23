@@ -66,7 +66,8 @@ class MockPasswordStoreAndroidBackendReceiverBridge
     : public PasswordStoreAndroidBackendReceiverBridge {
  public:
   MOCK_METHOD(void, SetConsumer, (base::WeakPtr<Consumer>), (override));
-  MOCK_METHOD(jni_zero::ScopedJavaGlobalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaGlobalRef<
+                  JPasswordStoreAndroidBackendReceiverBridgeImpl>,
               GetJavaBridge,
               (),
               (const, override));
@@ -75,7 +76,11 @@ class MockPasswordStoreAndroidBackendReceiverBridge
 class MockPasswordStoreAndroidBackendDispatcherBridge
     : public PasswordStoreAndroidBackendDispatcherBridge {
  public:
-  MOCK_METHOD(void, Init, (jni_zero::ScopedJavaGlobalRef<jobject>), (override));
+  MOCK_METHOD(void,
+              Init,
+              (jni_zero::ScopedJavaGlobalRef<
+                  JPasswordStoreAndroidBackendReceiverBridgeImpl>),
+              (override));
   MOCK_METHOD(void, GetAllLogins, (JobId, std::string), (override));
   MOCK_METHOD(void,
               GetAllLoginsWithBrandingInfo,

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SETTINGS_UPDATER_ANDROID_RECEIVER_BRIDGE_IMPL_H_
 
 #include "base/sequence_checker.h"
+#include "chrome/browser/password_manager/android/jni_headers/PasswordSettingsUpdaterReceiverBridge_shared_jni.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_receiver_bridge.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -26,22 +27,19 @@ class PasswordSettingsUpdaterAndroidReceiverBridgeImpl
   ~PasswordSettingsUpdaterAndroidReceiverBridgeImpl() override;
 
   // PasswordSettingsUpdaterAndroidReceiverBridge implementation.
-  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const override;
+  jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>
+  GetJavaBridge() const override;
 
   void SetConsumer(base::WeakPtr<Consumer> consumer) override;
 
   // Called via JNI from PasswordSettingsUpdaterAndroidReceiverBridge.java
-  void OnSettingValueFetched(JNIEnv* env,
-                             int32_t setting,
-                             bool offerToSavePasswordsEnabled);
-  void OnSettingValueAbsent(JNIEnv* env, int32_t setting);
-  void OnSettingFetchingError(JNIEnv* env,
-                              int32_t setting,
+  void OnSettingValueFetched(int32_t setting, bool offerToSavePasswordsEnabled);
+  void OnSettingValueAbsent(int32_t setting);
+  void OnSettingFetchingError(int32_t setting,
                               int32_t error,
                               int32_t api_error_code);
-  void OnSuccessfulSettingChange(JNIEnv* env, int32_t setting);
-  void OnFailedSettingChange(JNIEnv* env,
-                             int32_t setting,
+  void OnSuccessfulSettingChange(int32_t setting);
+  void OnFailedSettingChange(int32_t setting,
                              int32_t error,
                              int32_t api_error_code);
 
@@ -51,7 +49,8 @@ class PasswordSettingsUpdaterAndroidReceiverBridgeImpl
 
   // This object is an instance of PasswordSettingsUpdaterBridge, i.e.
   // the Java counterpart to this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JPasswordSettingsUpdaterReceiverBridge>
+      java_object_;
 
   // All callbacks should be called on the default UI sequence.
   SEQUENCE_CHECKER(main_sequence_checker_);

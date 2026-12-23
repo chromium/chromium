@@ -6,8 +6,14 @@
 #define CHROME_BROWSER_DEVICE_REAUTH_CHROME_DEVICE_AUTHENTICATOR_FACTORY_H_
 
 #include "base/no_destructor.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
 #include "ui/gfx/native_ui_types.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/device_reauth/android/jni_headers/DeviceAuthenticatorBridge_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
+#endif
 
 class Profile;
 
@@ -51,7 +57,7 @@ class ChromeDeviceAuthenticatorFactory : public ProfileKeyedServiceFactory {
   // link error.
   static std::unique_ptr<device_reauth::DeviceAuthenticator> GetForProfile(
       Profile* profile,
-      jni_zero::JavaRef<jobject> activity,
+      jni_zero::JavaRef<JActivity> activity,
       const device_reauth::DeviceAuthParams& params);
 #else
   static std::unique_ptr<device_reauth::DeviceAuthenticator> GetForProfile(

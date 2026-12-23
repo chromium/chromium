@@ -23,6 +23,7 @@ source_set("device_reauth") {
       "android/device_authenticator_bridge.h",
       "android/reauthenticator_bridge.h",
     ]
+    public_deps += [ "//chrome/browser/device_reauth/android:jni_headers" ]
   }
 
   if (is_chromeos) {
@@ -77,7 +78,6 @@ source_set("impl") {
       "android/reauthenticator_bridge.cc",
     ]
     deps += [
-      "//chrome/browser/device_reauth/android:jni_headers",
       "//components/password_manager/core/browser",
       "//ui/android",
     ]
