@@ -5,6 +5,7 @@
 #ifndef BASE_TASK_SEQUENCED_TASK_RUNNER_TEST_UTIL_H_
 #define BASE_TASK_SEQUENCED_TASK_RUNNER_TEST_UTIL_H_
 
+#include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -16,21 +17,20 @@ namespace base::task::test {
 // flips when the class is destroyed.
 class TestRefCounted : public base::RefCounted<TestRefCounted> {
  public:
-  // Store a pointer to a bool that lives on the test stack
-  explicit TestRefCounted(bool& destroyed_flag);
+  // Store a pointer to a bool that lives on the test stack.
+  explicit TestRefCounted(bool* destroyed_flag);
 
  private:
   friend class base::RefCounted<TestRefCounted>;
 
   ~TestRefCounted();
 
-  // Used for FFI
-  RAW_PTR_EXCLUSION bool& destroyed_flag_;
+  const raw_ref<bool> destroyed_flag_;
 };
 
 // Create a new ref counted object and return a pointer which is suitable for
 // wrapping in a rust ScopedRefPtr.
-TestRefCounted* CreateTestRefCounted(bool& destroyed_flag);
+TestRefCounted* CreateTestRefCounted(bool* destroyed_flag);
 
 }  // namespace base::task::test
 

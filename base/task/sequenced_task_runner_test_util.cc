@@ -4,20 +4,21 @@
 
 #include "base/task/sequenced_task_runner_test_util.h"
 
+#include "base/check_deref.h"
 #include "base/run_loop.h"
 
 namespace base::task::test {
 
-TestRefCounted::TestRefCounted(bool& destroyed_flag)
-    : destroyed_flag_(destroyed_flag) {
-  destroyed_flag_ = false;
+TestRefCounted::TestRefCounted(bool* destroyed_flag)
+    : destroyed_flag_(CHECK_DEREF(destroyed_flag)) {
+  *destroyed_flag_ = false;
 }
 
 TestRefCounted::~TestRefCounted() {
-  destroyed_flag_ = true;
+  *destroyed_flag_ = true;
 }
 
-TestRefCounted* CreateTestRefCounted(bool& destroyed_flag) {
+TestRefCounted* CreateTestRefCounted(bool* destroyed_flag) {
   return base::MakeRefCounted<TestRefCounted>(destroyed_flag).release();
 }
 

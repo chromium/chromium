@@ -13,7 +13,10 @@ pub mod ffi {
         include!("base/task/sequenced_task_runner_test_util.h");
         pub type TestRefCounted;
 
-        pub fn CreateTestRefCounted(b: &mut bool) -> *mut TestRefCounted;
+        /// # Safety
+        /// `b` must be a valid pointer to a `bool` that outlives the returned
+        /// `TestRefCounted` (which writes to it on destruction).
+        pub unsafe fn CreateTestRefCounted(b: *mut bool) -> *mut TestRefCounted;
         pub fn HasOneRef(&self) -> bool;
         pub fn HasAtLeastOneRef(&self) -> bool;
 

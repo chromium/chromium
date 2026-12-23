@@ -21,12 +21,8 @@ use std::sync::{Arc, RwLock};
 unsafe fn get_test_ref_ptr(
     b: *mut bool,
 ) -> ScopedRefPtr<sequenced_task_runner_test_bridge::ffi::TestRefCounted> {
-    // TODO(crbug.com/497860245): Pass `*mut bool` to `CreateTestRefCounted`
-    // in a follow-up instead of creating `&mut *b`, since the test reads
-    // `*destroyed_flag.get()` while C++ still holds the address.
-    // SAFETY: Caller guarantees `b` is non-null, aligned, and initialized.
-    let destroyed_flag = unsafe { &mut *b };
-    let raw_ptr = sequenced_task_runner_test_bridge::ffi::CreateTestRefCounted(destroyed_flag);
+    // SAFETY: Caller guarantees `b` is valid until `TestRefCounted` is dropped.
+    let raw_ptr = unsafe { sequenced_task_runner_test_bridge::ffi::CreateTestRefCounted(b) };
     // SAFETY: `CreateTestRefCounted` returns a pointer with an owned ref-count.
     unsafe { ScopedRefPtr::wrap_ref_counted(raw_ptr) }.unwrap()
 }
