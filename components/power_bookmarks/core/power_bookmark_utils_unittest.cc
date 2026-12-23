@@ -392,5 +392,147 @@ TEST_F(PowerBookmarkUtilsTest, EncodeAndDecodeForPersistence) {
             out_meta.shopping_specifics().title());
 }
 
+TEST_F(PowerBookmarkUtilsTest,
+       BackfillShoppingSpecificsOnSetAndPreservesExisting) {
+  const bookmarks::BookmarkNode* node = model()->AddURL(
+      model()->bookmark_bar_node(), 0, kExampleTitle, GURL(kExampleUrl));
+
+  auto legacy_meta = std::make_unique<PowerBookmarkMeta>();
+  legacy_meta->mutable_old_shopping_specifics()->set_title("Legacy Product");
+  SetNodePowerBookmarkMeta(model(), node, std::move(legacy_meta));
+
+  // Read the raw stored proto directly rather than via
+  // GetNodePowerBookmarkMeta, which also runs BackfillShoppingSpecifics on
+  // read.
+  std::string raw_meta;
+  ASSERT_TRUE(node->GetMetaInfo(kPowerBookmarkMetaKey, &raw_meta));
+  PowerBookmarkMeta stored_meta;
+  ASSERT_TRUE(DecodeMetaFromStorage(raw_meta, &stored_meta));
+  EXPECT_TRUE(stored_meta.has_shopping_specifics());
+  EXPECT_EQ("Legacy Product", stored_meta.shopping_specifics().title());
+  EXPECT_FALSE(stored_meta.has_old_shopping_specifics());
+
+  // When both fields are populated, existing shopping_specifics is preserved.
+  auto both_meta = std::make_unique<PowerBookmarkMeta>();
+  both_meta->mutable_old_shopping_specifics()->set_title("Old Title");
+  both_meta->mutable_shopping_specifics()->set_title("New Title");
+  SetNodePowerBookmarkMeta(model(), node, std::move(both_meta));
+
+  ASSERT_TRUE(node->GetMetaInfo(kPowerBookmarkMetaKey, &raw_meta));
+  PowerBookmarkMeta both_stored_meta;
+  ASSERT_TRUE(DecodeMetaFromStorage(raw_meta, &both_stored_meta));
+  EXPECT_TRUE(both_stored_meta.has_shopping_specifics());
+  EXPECT_EQ("New Title", both_stored_meta.shopping_specifics().title());
+  EXPECT_TRUE(both_stored_meta.has_old_shopping_specifics());
+  EXPECT_EQ("Old Title", both_stored_meta.old_shopping_specifics().title());
+}
+
+TEST_F(PowerBookmarkUtilsTest, BackfillShoppingSpecificsOnGetFromStorage) {
+  const bookmarks::BookmarkNode* node = model()->AddURL(
+      model()->bookmark_bar_node(), 0, kExampleTitle, GURL(kExampleUrl));
+
+  PowerBookmarkMeta stored_meta;
+  stored_meta.mutable_old_shopping_specifics()->set_title("Stored Legacy");
+  std::string encoded;
+  EncodeMetaForStorage(stored_meta, &encoded);
+  model()->SetNodeMetaInfo(node, kPowerBookmarkMetaKey, encoded);
+
+  std::unique_ptr<PowerBookmarkMeta> fetched =
+      GetNodePowerBookmarkMeta(model(), node);
+  ASSERT_NE(nullptr, fetched.get());
+  EXPECT_TRUE(fetched->has_shopping_specifics());
+  EXPECT_EQ("Stored Legacy", fetched->shopping_specifics().title());
+  EXPECT_FALSE(fetched->has_old_shopping_specifics());
+}
+
+TEST_F(PowerBookmarkUtilsTest, NullModelAndNodeGuards) {
+  const bookmarks::BookmarkNode* node = model()->AddURL(
+      model()->bookmark_bar_node(), 0, kExampleTitle, GURL(kExampleUrl));
+
+  EXPECT_EQ(nullptr, GetNodePowerBookmarkMeta(nullptr, node).get());
+  EXPECT_EQ(nullptr, GetNodePowerBookmarkMeta(model(), nullptr).get());
+  EXPECT_EQ(nullptr, GetNodePowerBookmarkMeta(nullptr, nullptr).get());
+
+  SetNodePowerBookmarkMeta(nullptr, node,
+                           std::make_unique<PowerBookmarkMeta>());
+  SetNodePowerBookmarkMeta(model(), nullptr,
+                           std::make_unique<PowerBookmarkMeta>());
+  EXPECT_EQ(nullptr, GetNodePowerBookmarkMeta(model(), node).get());
+
+  auto meta = std::make_unique<PowerBookmarkMeta>();
+  meta->mutable_lead_image()->set_url(kLeadImageUrl);
+  SetNodePowerBookmarkMeta(model(), node, std::move(meta));
+
+  DeleteNodePowerBookmarkMeta(nullptr, node);
+  DeleteNodePowerBookmarkMeta(model(), nullptr);
+  std::unique_ptr<PowerBookmarkMeta> fetched =
+      GetNodePowerBookmarkMeta(model(), node);
+  ASSERT_NE(nullptr, fetched.get());
+  EXPECT_EQ(kLeadImageUrl, fetched->lead_image().url());
+}
+
+TEST_F(PowerBookmarkUtilsTest, DecodeMetaFromStorageFailures) {
+  PowerBookmarkMeta meta;
+  meta.mutable_lead_image()->set_url(kLeadImageUrl);
+  std::string encoded;
+  EncodeMetaForStorage(meta, &encoded);
+
+  EXPECT_FALSE(DecodeMetaFromStorage(encoded, nullptr));
+
+  PowerBookmarkMeta out_meta;
+  EXPECT_FALSE(DecodeMetaFromStorage("!!!not-base64!!!", &out_meta));
+  // Valid base64 decoding to 0xff bytes (invalid protobuf wire format).
+  EXPECT_FALSE(DecodeMetaFromStorage("//////8=", &out_meta));
+}
+
+TEST_F(PowerBookmarkUtilsTest, GetBookmarksMatchingPropertiesUrlSearch) {
+  const bookmarks::BookmarkNode* node1 = model()->AddURL(
+      model()->other_node(), 0, u"Example", GURL("https://example.com/"));
+  model()->AddURL(model()->other_node(), 0, u"Other",
+                  GURL("https://other.example/"));
+
+  PowerBookmarkQueryFields query;
+  query.url = std::make_unique<std::u16string>(u"https://example.com/");
+  EXPECT_THAT(GetBookmarksMatchingProperties(model(), query, 100),
+              UnorderedElementsAre(node1));
+
+  query.url = std::make_unique<std::u16string>(u"not a valid url");
+  EXPECT_TRUE(GetBookmarksMatchingProperties(model(), query, 100).empty());
+}
+
+TEST_F(PowerBookmarkUtilsTest, GetBookmarksMatchingPropertiesTitleAndMaxCount) {
+  const bookmarks::BookmarkNode* exact_node = model()->AddURL(
+      model()->other_node(), 0, u"Exact Title", GURL("https://a.example/"));
+  model()->AddURL(model()->other_node(), 0, u"Exact Title Extra",
+                  GURL("https://b.example/"));
+  model()->AddURL(model()->other_node(), 0, u"Other",
+                  GURL("https://c.example/"));
+
+  PowerBookmarkQueryFields query;
+  query.title = std::make_unique<std::u16string>(u"Exact Title");
+  EXPECT_THAT(GetBookmarksMatchingProperties(model(), query, 100),
+              UnorderedElementsAre(exact_node));
+
+  query.title.reset();
+  EXPECT_EQ(2U, GetBookmarksMatchingProperties(model(), query, 2).size());
+}
+
+TEST_F(PowerBookmarkUtilsTest, GetBookmarksMatchingPropertiesWithoutMeta) {
+  const bookmarks::BookmarkNode* plain_node = model()->AddURL(
+      model()->other_node(), 0, u"Plain Bookmark", GURL("https://plain.test/"));
+
+  PowerBookmarkQueryFields query;
+  query.word_phrase_query = std::make_unique<std::u16string>(u"missingtag");
+  EXPECT_TRUE(GetBookmarksMatchingProperties(model(), query, 100).empty());
+
+  *query.word_phrase_query = u"Plain";
+  EXPECT_THAT(GetBookmarksMatchingProperties(model(), query, 100),
+              UnorderedElementsAre(plain_node));
+
+  query.word_phrase_query.reset();
+  query.tags.push_back(u"news");
+  EXPECT_TRUE(GetBookmarksMatchingProperties(model(), query, 100).empty());
+}
+
 }  // namespace
 }  // namespace power_bookmarks
