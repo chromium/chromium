@@ -565,6 +565,10 @@ class ActorTask : public base::SupportsUserData {
   // user-controlled `WaitingOnUser` states to `kPausedByActor`.
   State GetUiTaskState() const;
 
+  // Notifies the UI event dispatcher after a headless surface is promoted to
+  // `tab_handle`, provided the task is still actor-controlled.
+  void NotifyUiOfPromotedTab(tabs::TabHandle tab_handle);
+
   // Notifies the flow delegate that `tab_handle` was added if the task and tab
   // are still live.
   void NotifyFlowDelegateOfAddedTab(tabs::TabHandle tab_handle);

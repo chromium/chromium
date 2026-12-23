@@ -545,6 +545,38 @@ TEST_F(ActorTaskTest,
   EXPECT_EQ(update_count, 5);
 }
 
+TEST_F(ActorTaskTest,
+       OnActorSurfacePromotedSkipsAsyncAddTabAfterSynchronousTakeOver) {
+  auto web_contents = CreateTestWebContents();
+  TestTabState tab_state(web_contents.get());
+  const tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
+  const ActorSurfaceHandle surface = ActorSurfaceHandle::From(tab_handle);
+
+  AddTabAndVerify(tab_state.tab);
+  testing::Mock::VerifyAndClearExpectations(mock_ui_event_dispatcher_);
+
+  // Promoting while acting and staying actor-controlled dispatches AddTab.
+  task_->SetState(ActorTask::State::kActing);
+  EXPECT_CALL(*mock_ui_event_dispatcher_,
+              OnActorTaskAsyncChange(
+                  VariantWith<ui::UiEventDispatcher::AddTab>(Field(
+                      &ui::UiEventDispatcher::AddTab::handle, Eq(tab_handle))),
+                  _))
+      .Times(1);
+  task_->OnActorSurfacePromoted(surface);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  testing::Mock::VerifyAndClearExpectations(mock_ui_event_dispatcher_);
+
+  // Promoting while acting followed synchronously by TakeOver() must not
+  // dispatch a stale AddTab after the task has transitioned to kPausedByUser.
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnActorTaskAsyncChange(_, _))
+      .Times(0);
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->OnActorSurfacePromoted(surface);
+  task_->TakeOver(tab_handle);
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
 TEST_F(ActorTaskTest, OnActorSurfaceWillDetachRemovesSurfaceWithoutStopping) {
   auto web_contents = CreateTestWebContents();
   TestTabState tab_state(web_contents.get());

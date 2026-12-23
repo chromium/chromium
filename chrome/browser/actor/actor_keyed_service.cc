@@ -409,6 +409,21 @@ tabs::TabInterface* ActorKeyedService::PromoteHeadlessActorSurface(
   return tab_handle.Get();
 }
 
+bool ActorKeyedService::HasTaskOwnedHeadlessSurface(
+    TaskId task_id,
+    ActorSurfaceHandle actor_surface_handle) const {
+  if (!surface_registry_ || actor_surface_handle.is_null()) {
+    return false;
+  }
+  auto it = task_headless_surfaces_.find(task_id);
+  if (it == task_headless_surfaces_.end() ||
+      it->second.actor_surface_handle() != actor_surface_handle) {
+    return false;
+  }
+  ActorSurface* surface = surface_registry_->Get(actor_surface_handle);
+  return surface && !surface->IsTab();
+}
+
 tabs::TabInterface* ActorKeyedService::PromoteHeadlessActorSurfaceForTask(
     TaskId task_id,
     BrowserWindowInterface& window) {

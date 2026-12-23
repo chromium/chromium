@@ -1119,7 +1119,9 @@ void ActorTask::OnActorSurfacePromoted(
   // Discards are observed for as long as the surface is in the task.
   ObserveTabDiscard(*state, *tab);
   if (IsStateActorControlledAndNotWaiting(GetState())) {
-    NotifyUiOfAddedTab(tab_handle, base::DoNothing());
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ActorTask::NotifyUiOfPromotedTab,
+                                  weak_ptr_factory_.GetWeakPtr(), tab_handle));
   } else if (!IsCompleted()) {
     // When the task is paused or waiting on user, avoid dispatching `AddTab`
     // (which activates the actor overlay/scrim) and instead sync the current
@@ -1129,12 +1131,11 @@ void ActorTask::OnActorSurfacePromoted(
         ui::UiEventDispatcher::ChangeTaskState{.task_id = id_,
                                                .old_state = ui_task_state,
                                                .new_state = ui_task_state});
-    if (flow_delegate_) {
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&ActorTask::NotifyFlowDelegateOfAddedTab,
-                         weak_ptr_factory_.GetWeakPtr(), tab_handle));
-    }
+  }
+  if (!IsCompleted() && flow_delegate_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&ActorTask::NotifyFlowDelegateOfAddedTab,
+                                  weak_ptr_factory_.GetWeakPtr(), tab_handle));
   }
   // `AddActorSurface()` skips `OnTabAddedToTask()` while the surface is
   // headless; notify now with the real tab.
@@ -1163,6 +1164,22 @@ void ActorTask::NotifyUiOfAddedTab(tabs::TabHandle tab_handle,
         FROM_HERE, base::BindOnce(&ActorTask::NotifyFlowDelegateOfAddedTab,
                                   weak_ptr_factory_.GetWeakPtr(), tab_handle));
   }
+}
+
+void ActorTask::NotifyUiOfPromotedTab(tabs::TabHandle tab_handle) {
+  if (!IsStateActorControlledAndNotWaiting(GetState()) || !tab_handle.Get()) {
+    return;
+  }
+  ActorSurfaceHandle actor_surface_handle =
+      ActorSurfaceHandle::From(tab_handle);
+  ActorSurface* actor_surface = actor_surface_handle.Get();
+  if (!actor_surface || !actor_surface->IsTab() ||
+      !HasActorSurface(actor_surface_handle)) {
+    return;
+  }
+  ui_event_dispatcher_->OnActorTaskAsyncChange(
+      ui::UiEventDispatcher::AddTab{.task_id = id_, .handle = tab_handle},
+      base::DoNothing());
 }
 
 void ActorTask::NotifyFlowDelegateOfAddedTab(tabs::TabHandle tab_handle) {

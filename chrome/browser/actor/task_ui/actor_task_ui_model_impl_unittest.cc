@@ -789,15 +789,49 @@ TEST_F(ActorTaskUiModelImplTest, TakeOverNotOfferedAfterTabRemovedFromTask) {
   EXPECT_FALSE(task.IsTakenOver());
 }
 
-TEST_F(ActorTaskUiModelImplTest, OffersTakeOverOnlyForTaskWithTab) {
-  ActorTask& without_tab = CreateRunningTask();
-  EXPECT_FALSE(
-      TaskViewOf(without_tab.id()).allowed_controls.Has(Control::kTakeOver));
+TEST_F(ActorTaskUiModelImplTest, OffersTakeOverOnlyForTaskWithLiveSurface) {
+  ActorTask& without_surface = CreateRunningTask();
+  EXPECT_FALSE(TaskViewOf(without_surface.id())
+                   .allowed_controls.Has(Control::kTakeOver));
 
   ActorTask& with_tab = CreateRunningTask();
   AddTab(with_tab);
   EXPECT_TRUE(
       TaskViewOf(with_tab.id()).allowed_controls.Has(Control::kTakeOver));
+
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  ActorTaskOptions options;
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+  ActorTask& with_headless =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  with_headless.SetState(State::kReflecting);
+  const TaskUiId headless_id = TaskViewOf(with_headless.id()).id;
+  EXPECT_TRUE(
+      model().GetTask(headless_id)->allowed_controls.Has(Control::kTakeOver));
+
+  // A caller-owned headless surface (not owned by the task) cannot be promoted
+  // by `ActorKeyedService::PromoteHeadlessActorSurfaceForTask()`, so
+  // `Control::kTakeOver` is not offered.
+  std::optional<ScopedHeadlessActorSurface> caller_owned =
+      service().CreateHeadlessActorSurface();
+  ASSERT_TRUE(caller_owned.has_value());
+  ActorTask& with_caller_headless = CreateRunningTask();
+  base::test::TestFuture<mojom::ActionResultPtr> add_surface_future;
+  with_caller_headless.AddActorSurface(caller_owned->actor_surface_handle(),
+                                       /*stop_task_on_detach=*/false,
+                                       add_surface_future.GetCallback());
+  ASSERT_TRUE(IsOk(*add_surface_future.Take()));
+  EXPECT_FALSE(TaskViewOf(with_caller_headless.id())
+                   .allowed_controls.Has(Control::kTakeOver));
+
+  // Without a normal browser window to promote into, TakeOver is a safe no-op
+  // and does not record a control metric.
+  base::HistogramTester histograms;
+  model().TakeOver(headless_id);
+  RunPostedTasks();
+  EXPECT_EQ(with_headless.GetState(), State::kReflecting);
+  EXPECT_FALSE(with_headless.IsTakenOver());
+  histograms.ExpectTotalCount("Actor.TaskUi.Control", 0);
 }
 
 struct ControlCase {

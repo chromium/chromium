@@ -231,6 +231,13 @@ class ActorKeyedService : public KeyedService,
       ScopedHeadlessActorSurface& owner,
       BrowserWindowInterface& window);
 
+  // Returns true if `task_id` currently owns a live headless surface with
+  // handle `actor_surface_handle` that can be promoted via
+  // `PromoteHeadlessActorSurfaceForTask()`.
+  bool HasTaskOwnedHeadlessSurface(
+      TaskId task_id,
+      ActorSurfaceHandle actor_surface_handle) const;
+
   // Promotes the task-owned headless surface for `task_id` into a new tab in
   // `window`, transferring ownership from the task to the tab strip. On
   // success, returns the new tab (or nullptr if an observer synchronously

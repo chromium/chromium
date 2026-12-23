@@ -17,7 +17,9 @@
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
@@ -30,9 +32,11 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -127,6 +131,28 @@ class ActorTaskUiModelBrowserTest : public InProcessBrowserTest {
                           add_tab_future.GetCallback());
     ExpectOkResult(add_tab_future);
 
+    task->SetState(ActorTask::State::kActing);
+
+    std::vector<TaskView> views = GetUiModel().GetTasks();
+    CHECK_EQ(views.size(), 1u);
+    CHECK(views[0].actor_task_id == task_id);
+    return {task_id, views[0].id};
+  }
+
+  // Creates a browser-actuator task running on a task-owned headless surface
+  // and returns its actor task ID and UI model ID.
+  std::pair<TaskId, TaskUiId> StartRunningHeadlessTask() {
+    ActorTaskOptions options;
+    options.execution_mode = proto::TargetSurface::HEADLESS;
+    const TaskId task_id = GetActorService().CreateTaskWithOptionsForTesting(
+        TaskSourceInfo(
+            TaskSourceInfo::Client::kBrowserActuator,
+            TaskSourceInfo::Conversation{
+                .provider = TaskSourceInfo::Conversation::Provider::kGemini,
+                .id = "conversation"}),
+        NoEnterprisePolicyChecker(), std::move(options));
+    ActorTask* task = GetActorService().GetTask(task_id);
+    CHECK(task);
     task->SetState(ActorTask::State::kActing);
 
     std::vector<TaskView> views = GetUiModel().GetTasks();
@@ -270,6 +296,66 @@ IN_PROC_BROWSER_TEST_F(ActorTaskUiModelBrowserTest,
   GetUiModel().FocusTab(ui_id);
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return tab_strip->GetActiveTab() == &acting_tab; }));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskUiModelBrowserTest,
+                       TakeOverPromotesHeadlessTaskAndTakesOver) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  const auto [task_id, ui_id] = StartRunningHeadlessTask();
+
+  std::optional<TaskView> before = GetUiModel().GetTask(ui_id);
+  ASSERT_TRUE(before.has_value());
+  const ActorSurfaceHandle handle = before->actor_surface_handle;
+  ASSERT_TRUE(handle.Get());
+  ASSERT_FALSE(handle.Get()->IsTab());
+  EXPECT_TRUE(before->allowed_controls.Has(Control::kTakeOver));
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  const int initial_tab_count = tab_strip->count();
+
+  GetUiModel().TakeOver(ui_id);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    ActorTask* task = GetActorService().GetTask(task_id);
+    return task && task->IsTakenOver();
+  }));
+
+  EXPECT_EQ(tab_strip->count(), initial_tab_count + 1);
+  ASSERT_TRUE(handle.Get());
+  EXPECT_TRUE(handle.Get()->IsTab());
+  tabs::TabInterface* promoted_tab = handle.GetTabHandle().Get();
+  ASSERT_TRUE(promoted_tab);
+  EXPECT_EQ(tab_strip->GetActiveTab(), promoted_tab);
+  EXPECT_EQ(GetUiModel().GetTask(ui_id)->lifecycle, Lifecycle::kUserInControl);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskUiModelBrowserTest,
+                       FocusTabPromotesHeadlessTaskWithoutTakingOver) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+  const auto [task_id, ui_id] = StartRunningHeadlessTask();
+
+  std::optional<TaskView> before = GetUiModel().GetTask(ui_id);
+  ASSERT_TRUE(before.has_value());
+  const ActorSurfaceHandle handle = before->actor_surface_handle;
+  ASSERT_TRUE(handle.Get());
+  ASSERT_FALSE(handle.Get()->IsTab());
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  const int initial_tab_count = tab_strip->count();
+
+  GetUiModel().FocusTab(ui_id);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return handle.Get() && handle.Get()->IsTab(); }));
+
+  EXPECT_EQ(tab_strip->count(), initial_tab_count + 1);
+  tabs::TabInterface* promoted_tab = handle.GetTabHandle().Get();
+  ASSERT_TRUE(promoted_tab);
+  EXPECT_EQ(tab_strip->GetActiveTab(), promoted_tab);
+
+  ActorTask* task = GetActorService().GetTask(task_id);
+  ASSERT_NE(task, nullptr);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kActing);
+  EXPECT_FALSE(task->IsTakenOver());
+  EXPECT_EQ(GetUiModel().GetTask(ui_id)->lifecycle, Lifecycle::kRunning);
 }
 
 }  // namespace

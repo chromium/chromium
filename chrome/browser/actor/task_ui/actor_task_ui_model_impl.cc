@@ -27,7 +27,10 @@
 #include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
@@ -130,7 +133,23 @@ UserRequest::Kind GetUserRequestKind(const ActorTask& task) {
   NOTREACHED();
 }
 
-Controls GetAllowedControls(Lifecycle lifecycle,
+// Returns true if `actor_surface_handle` refers to a live tab or a live
+// task-owned headless surface that can be promoted for `task_id`.
+bool HasLiveTakeOverSurface(const ActorKeyedService& service,
+                            TaskId task_id,
+                            ActorSurfaceHandle actor_surface_handle) {
+  ActorSurface* surface = actor_surface_handle.Get();
+  if (!surface) {
+    return false;
+  }
+  if (surface->IsTab()) {
+    return actor_surface_handle.GetTabHandle().Get() != nullptr;
+  }
+  return service.HasTaskOwnedHeadlessSurface(task_id, actor_surface_handle);
+}
+
+Controls GetAllowedControls(const ActorKeyedService& service,
+                            Lifecycle lifecycle,
                             const ActorTask& task,
                             ActorSurfaceHandle actor_surface_handle) {
   Controls controls;
@@ -159,13 +178,42 @@ Controls GetAllowedControls(Lifecycle lifecycle,
     case Lifecycle::kCancelled:
       return {};
   }
-  // `TakeOver()` brings the task's tab to the front, so the task must still
-  // own the surface and it must back a live tab.
+  // `TakeOver()` brings the task's page to the front, promoting a task-owned
+  // headless surface into a browser tab first if needed.
   if (!task.HasActorSurface(actor_surface_handle) ||
-      !actor_surface_handle.GetTabHandle().Get()) {
+      !HasLiveTakeOverSurface(service, task.id(), actor_surface_handle)) {
     controls.Remove(Control::kTakeOver);
   }
   return controls;
+}
+
+// Returns the most recently active normal browser window for `profile` that
+// can accept a promoted headless tab, or nullptr if none exists.
+BrowserWindowInterface* FindTargetWindowForPromotion(Profile* profile) {
+  if (!profile) {
+    return nullptr;
+  }
+  ProfileBrowserCollection* collection =
+      ProfileBrowserCollection::GetForProfile(profile);
+  if (!collection) {
+    return nullptr;
+  }
+  BrowserWindowInterface* target = nullptr;
+  collection->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+            browser->IsDeleteScheduled()) {
+          return true;
+        }
+        TabListInterface* tab_list = TabListInterface::From(browser);
+        if (!tab_list || tab_list->IsClosingAllTabs()) {
+          return true;
+        }
+        target = browser;
+        return false;
+      },
+      BrowserCollection::Order::kActivation);
+  return target;
 }
 
 // Selects the tab behind `actor_surface_handle`, if it still exists, and brings
@@ -400,7 +448,7 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
       task.GetLastActuatedActorSurface();
   // Offer only the controls that both the task's state and its client allow.
   const Controls allowed_controls = base::Intersection(
-      GetAllowedControls(lifecycle, task, actor_surface_handle),
+      GetAllowedControls(*service_, lifecycle, task, actor_surface_handle),
       ActorTaskClientUiConfig::ForClient(task_view->caller_id)
           .allowed_controls);
   const bool changed =
@@ -480,6 +528,15 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
     }
     return;
   }
+  if (control == Control::kTakeOver &&
+      service_->HasTaskOwnedHeadlessSurface(actor_task_id,
+                                            task_view->actor_surface_handle) &&
+      !FindTargetWindowForPromotion(service_->GetProfile())) {
+    if (changed) {
+      NotifyTaskUpdated(*task_view);
+    }
+    return;
+  }
   RecordActorTaskUiControl(control);
   switch (control) {
     case Control::kStop:
@@ -511,14 +568,29 @@ void ActorTaskUiModelImpl::RunTakeOver(
     const ActorTask& task,
     ActorSurfaceHandle actor_surface_handle) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // `kTakeOver` is allowed only for a live tab the task still owns, and
+  // `kTakeOver` is allowed only for a live surface the task still owns, and
   // the view was just refreshed from the task.
   CHECK(task.HasActorSurface(actor_surface_handle));
-  CHECK(actor_surface_handle.GetTabHandle().Get());
-  // Activate the task's tab before `TakeOver()` so tab-scoped takeover UI
-  // opens on the task's tab rather than the previously active tab.
+  CHECK(HasLiveTakeOverSurface(*service_, actor_task_id, actor_surface_handle));
   base::WeakPtr<ActorTaskUiModelImpl> weak_this =
       weak_ptr_factory_.GetWeakPtr();
+  // Promote a task-owned headless surface into a normal browser tab before
+  // taking over.
+  if (service_->HasTaskOwnedHeadlessSurface(actor_task_id,
+                                            actor_surface_handle)) {
+    BrowserWindowInterface* window =
+        FindTargetWindowForPromotion(service_->GetProfile());
+    if (!window) {
+      return;
+    }
+    tabs::TabInterface* promoted_tab =
+        service_->PromoteHeadlessActorSurfaceForTask(actor_task_id, *window);
+    if (!weak_this || !promoted_tab) {
+      return;
+    }
+  }
+  // Activate the task's tab before `TakeOver()` so tab-scoped takeover UI
+  // opens on the task's tab rather than the previously active tab.
   ActivateTab(actor_surface_handle);
   // Tab/window activation runs observers synchronously, which may shut down
   // `ActorKeyedService` (destroying `this`), stop/destroy/interrupt the
@@ -551,9 +623,10 @@ void ActorTaskUiModelImpl::RunFocusTab(TaskUiId id) {
   if (it == tasks_.end()) {
     return;
   }
+  const std::optional<TaskId> actor_task_id = it->second.actor_task_id;
   ActorSurfaceHandle actor_surface_handle = it->second.actor_surface_handle;
-  if (it->second.actor_task_id.has_value()) {
-    if (ActorTask* task = service_->GetTask(*it->second.actor_task_id)) {
+  if (actor_task_id.has_value()) {
+    if (ActorTask* task = service_->GetTask(*actor_task_id)) {
       auto [task_view, changed] = CreateOrUpdateTaskView(*task);
       actor_surface_handle = task_view->actor_surface_handle;
       if (changed) {
@@ -564,6 +637,21 @@ void ActorTaskUiModelImpl::RunFocusTab(TaskUiId id) {
           return;
         }
       }
+    }
+  }
+  if (actor_task_id.has_value() && service_->HasTaskOwnedHeadlessSurface(
+                                       *actor_task_id, actor_surface_handle)) {
+    BrowserWindowInterface* window =
+        FindTargetWindowForPromotion(service_->GetProfile());
+    if (!window) {
+      return;
+    }
+    base::WeakPtr<ActorTaskUiModelImpl> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    tabs::TabInterface* promoted_tab =
+        service_->PromoteHeadlessActorSurfaceForTask(*actor_task_id, *window);
+    if (!weak_this || !promoted_tab) {
+      return;
     }
   }
   ActivateTab(actor_surface_handle);
