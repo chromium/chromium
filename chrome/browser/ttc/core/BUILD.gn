@@ -726,6 +726,7 @@ source_set("browser_tests") {
     deps += [ "//extensions/common" ]
   }
   if (enable_extensions) {
+    sources += [ "agent_provider_controller_browsertest.cc" ]
     deps += [
       "//chrome/browser/extensions:test_support",
       "//extensions:test_support",
