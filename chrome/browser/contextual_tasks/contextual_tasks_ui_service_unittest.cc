@@ -3059,7 +3059,9 @@ TEST_F(ContextualTasksUiServiceTest, IsTrustedHost) {
       ContextualTasksUiService::IsTrustedHost("myproxy.proxy.googlers.com"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("proxy.googlers.com"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("localhost"));
+  EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("sub.localhost"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("127.0.0.1"));
+  EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("127.0.0.2"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("[::1]"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("::1"));
 
@@ -3069,6 +3071,7 @@ TEST_F(ContextualTasksUiServiceTest, IsTrustedHost) {
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost(
       "localhost.corp.google.com:8888"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("localhost:8080"));
+  EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("sub.localhost:8080"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("127.0.0.1:8888"));
   EXPECT_TRUE(ContextualTasksUiService::IsTrustedHost("[::1]:8888"));
 
@@ -3087,6 +3090,27 @@ TEST_F(ContextualTasksUiServiceTest, IsTrustedHost) {
       ContextualTasksUiService::IsTrustedHost("attacker.com:.corp.google.com"));
   EXPECT_FALSE(
       ContextualTasksUiService::IsTrustedHost("attacker.com .corp.google.com"));
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsTrustedHost("attacker.example/x.localhost"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost(
+      "attacker.example/x.localhost:8080"));
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsTrustedHost("attacker.example\\x.localhost"));
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsTrustedHost("attacker.example@x.localhost"));
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsTrustedHost("attacker.example?x.localhost"));
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsTrustedHost("attacker.example#x.localhost"));
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsTrustedHost("attacker.example x.localhost"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost(".localhost"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("http://localhost"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("localhost:0"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("localhost:99999"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("127.0.0.1/foo"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("::1:8080"));
+  EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("[::1:8080]"));
 
   // Domain boundary and near-domain bypass attempts
   EXPECT_FALSE(ContextualTasksUiService::IsTrustedHost("evilcorp.google.com"));
@@ -3138,6 +3162,12 @@ TEST_F(ContextualTasksUiServiceTest, GetHostFromUrl) {
   EXPECT_EQ(std::nullopt, ContextualTasksUiService::GetHostFromUrl(GURL(
                               "https://google.com?"
                               "chrome_host=attacker.com%2F.corp.google.com")));
+  EXPECT_EQ(std::nullopt, ContextualTasksUiService::GetHostFromUrl(GURL(
+                              "https://google.com?"
+                              "chrome_host=attacker.example%2Fx.localhost")));
+  EXPECT_EQ(std::nullopt,
+            ContextualTasksUiService::GetHostFromUrl(
+                GURL("https://google.com?chrome_host=%3A%3A1%3A8080")));
   EXPECT_EQ(std::nullopt, ContextualTasksUiService::GetHostFromUrl(GURL(
                               "https://google.com?"
                               "chrome_host=attacker.com%5C.corp.google.com")));

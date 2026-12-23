@@ -3730,9 +3730,9 @@ bool ContextualTasksUiService::IsTrustedHost(const std::string& host) {
     return false;
   }
 
-  // Handle localhost and loopback addresses without port first.
-  if (host == "localhost" || host == "127.0.0.1" || host == "[::1]" ||
-      host == "::1" || net::HostStringIsLocalhost(host)) {
+  // Handle bare "::1" before `ParseHostAndPort`, which splits it into
+  // ":" and port 1.
+  if (host == "::1") {
     return true;
   }
 
@@ -3746,31 +3746,27 @@ bool ContextualTasksUiService::IsTrustedHost(const std::string& host) {
     return false;
   }
 
-  // Handle localhost and loopback addresses with or without port.
-  if (parsed_host == "localhost" || parsed_host == "127.0.0.1" ||
-      parsed_host == "[::1]" || parsed_host == "::1" ||
-      net::HostStringIsLocalhost(parsed_host)) {
+  // Handle bracketed "[::1]" and "[::1]:port" here (after `ParseHostAndPort`
+  // strips the brackets) because `IsCanonicalizedHostCompliant` rejects IPv6
+  // literals. Require a leading '[' because `ParseHostAndPort` splits on the
+  // last colon, so without it an unbracketed "::1:8080" (not loopback) would
+  // be misread as "::1" + port 8080.
+  if (host.starts_with('[') && parsed_host == "::1") {
     return true;
   }
 
   url::CanonHostInfo host_info;
   std::string canonical_host = net::CanonicalizeHost(parsed_host, &host_info);
   if (canonical_host.empty() ||
-      host_info.family == url::CanonHostInfo::BROKEN) {
+      host_info.family == url::CanonHostInfo::BROKEN ||
+      !net::IsCanonicalizedHostCompliant(canonical_host)) {
     return false;
   }
 
-  if (!net::IsCanonicalizedHostCompliant(canonical_host)) {
-    return false;
-  }
-
-  if (net::IsSubdomainOf(canonical_host, "corp.google.com") ||
-      net::IsSubdomainOf(canonical_host, "c.googlers.com") ||
-      net::IsSubdomainOf(canonical_host, "proxy.googlers.com")) {
-    return true;
-  }
-
-  return false;
+  return net::HostStringIsLocalhost(canonical_host) ||
+         net::IsSubdomainOf(canonical_host, "corp.google.com") ||
+         net::IsSubdomainOf(canonical_host, "c.googlers.com") ||
+         net::IsSubdomainOf(canonical_host, "proxy.googlers.com");
 }
 
 std::optional<std::string> ContextualTasksUiService::GetHostFromUrl(
