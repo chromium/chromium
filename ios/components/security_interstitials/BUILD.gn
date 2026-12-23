@@ -15,6 +15,7 @@ source_set("security_interstitials") {
     "ios_security_interstitial_page.h",
     "ios_security_interstitial_page.mm",
   ]
+  public_deps = [ "//base/i18n:language_tag" ]
   deps = [
     "//base",
     "//components/history/core/browser",

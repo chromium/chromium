@@ -6,6 +6,7 @@
 
 #import "base/check.h"
 #import "base/feature_list.h"
+#import "base/i18n/language_tag.h"
 #import "base/metrics/histogram_macros.h"
 #import "components/grit/components_resources.h"
 #import "components/security_interstitials/core/common_string_util.h"
@@ -26,7 +27,7 @@ IOSSecurityInterstitialPage::IOSSecurityInterstitialPage(
     : web_state_(web_state),
       request_url_(request_url),
       application_locale_(client ? client->GetApplicationLocale()
-                                 : std::string()) {}
+                                 : base::i18n::GetKnownLanguageTag("und")) {}
 
 IOSSecurityInterstitialPage::~IOSSecurityInterstitialPage() {}
 

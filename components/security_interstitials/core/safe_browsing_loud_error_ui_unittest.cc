@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -51,7 +52,9 @@ class FakeControllerClient : public ControllerClient {
   void OpenAdvancedProtectionSettings() override {}
 #endif
   PrefService* GetPrefService() override { return nullptr; }
-  const std::string& GetApplicationLocale() const override { return locale_; }
+  const base::i18n::LanguageTag& GetApplicationLocale() const override {
+    return locale_;
+  }
 
  protected:
   const std::string GetExtendedReportingPrefName() const override {
@@ -65,7 +68,8 @@ class FakeControllerClient : public ControllerClient {
     return details;
   }
 
-  const std::string locale_ = "en-US";
+  const base::i18n::LanguageTag locale_ =
+      base::i18n::GetKnownLanguageTag("en-US");
 };
 
 BaseSafeBrowsingErrorUI::SBErrorDisplayOptions MakeDisplayOptions(

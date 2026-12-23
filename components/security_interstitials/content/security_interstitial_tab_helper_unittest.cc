@@ -59,7 +59,7 @@ class TestInterstitialPage : public SecurityInterstitialPage {
                 web_contents,
                 CreateTestMetricsHelper(web_contents),
                 nullptr,
-                std::string(base::i18n::GetDefaultIcuLocale().tag_string()),
+                base::i18n::GetDefaultIcuLocale(),
                 GURL(),
                 /* settings_page_helper*/ nullptr)),
         destroyed_tracker_(destroyed_tracker) {}

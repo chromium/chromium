@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "components/google/core/common/google_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/security_interstitials/core/metrics_helper.h"

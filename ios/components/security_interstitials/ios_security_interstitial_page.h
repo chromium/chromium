@@ -7,6 +7,7 @@
 
 #include <string>
 
+#import "base/i18n/language_tag.h"
 #import "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "ios/components/security_interstitials/ios_blocking_page_controller_client.h"
@@ -80,7 +81,7 @@ class IOSSecurityInterstitialPage {
   // The application locale, copied from the controller client at construction
   // time. The client itself is typically owned by a subclass and is destroyed
   // before this base class, so it is not retained here.
-  const std::string application_locale_;
+  const base::i18n::LanguageTag application_locale_;
 };
 
 }  // namespace security_interstitials

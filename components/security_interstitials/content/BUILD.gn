@@ -61,7 +61,10 @@ static_library("security_interstitial_page") {
     "utils.h",
   ]
 
-  public_deps = [ "//components/captive_portal/core:buildflags" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//components/captive_portal/core:buildflags",
+  ]
 
   deps = [
     ":proto",
@@ -144,6 +147,7 @@ source_set("unit_tests") {
     ":proto",
     ":security_interstitial_page",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/captive_portal/content",
     "//components/captive_portal/core:test_support",

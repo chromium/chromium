@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/safe_browsing/model/safe_browsing_blocking_page.h"
 
+#import "base/i18n/language_tag.h"
 #import "base/logging.h"
 #import "base/memory/ptr_util.h"
 #import "base/strings/string_number_conversions.h"
@@ -143,7 +144,7 @@ SafeBrowsingBlockingPage::SafeBrowsingBlockingPage(
           resource.url,
           GetUnsafeResourceInterstitialReason(resource),
           GetDefaultDisplayOptions(resource),
-          client->GetApplicationLocale(),
+          std::string(client->GetApplicationLocale().tag_string()),
           base::Time::NowFromSystemTime(),
           client,
           is_main_page_load_blocked_)) {

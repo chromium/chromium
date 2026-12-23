@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #import "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/security_interstitials/core/controller_client.h"
@@ -29,6 +30,13 @@ class IOSBlockingPageControllerClient
   IOSBlockingPageControllerClient(
       web::WebState* web_state,
       std::unique_ptr<security_interstitials::MetricsHelper> metrics_helper,
+      const base::i18n::LanguageTag& app_locale);
+
+  // Temporary string overload; removed in follow-up crrev.com/c/9009840 once
+  // remaining callers migrate to LanguageTag.
+  IOSBlockingPageControllerClient(
+      web::WebState* web_state,
+      std::unique_ptr<security_interstitials::MetricsHelper> metrics_helper,
       const std::string& app_locale);
 
   IOSBlockingPageControllerClient(const IOSBlockingPageControllerClient&) =
@@ -47,9 +55,8 @@ class IOSBlockingPageControllerClient
   // web::WebStateObserver implementation.
   void WebStateDestroyed(web::WebState* web_state) override;
 
-  const std::string& GetApplicationLocale() const override;
-
   // security_interstitials::ControllerClient implementation.
+  const base::i18n::LanguageTag& GetApplicationLocale() const override;
   void OpenUrlInNewForegroundTab(const GURL& url) override;
 
  protected:
@@ -72,7 +79,7 @@ class IOSBlockingPageControllerClient
   void Close();
 
   raw_ptr<web::WebState> web_state_;
-  const std::string app_locale_;
+  const base::i18n::LanguageTag app_locale_;
 
   base::WeakPtrFactory<IOSBlockingPageControllerClient> weak_factory_;
 };

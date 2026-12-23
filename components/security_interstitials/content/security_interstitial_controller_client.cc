@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -29,7 +31,7 @@ SecurityInterstitialControllerClient::SecurityInterstitialControllerClient(
     content::WebContents* web_contents,
     std::unique_ptr<MetricsHelper> metrics_helper,
     PrefService* prefs,
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     const GURL& default_safe_page,
     std::unique_ptr<SettingsPageHelper> settings_page_helper)
     : ControllerClient(std::move(metrics_helper)),
@@ -38,6 +40,24 @@ SecurityInterstitialControllerClient::SecurityInterstitialControllerClient(
       app_locale_(app_locale),
       default_safe_page_(default_safe_page),
       settings_page_helper_(std::move(settings_page_helper)) {}
+
+// TODO(danft): Remove this temporary string overload once remaining callers
+// migrate to LanguageTag.
+SecurityInterstitialControllerClient::SecurityInterstitialControllerClient(
+    content::WebContents* web_contents,
+    std::unique_ptr<MetricsHelper> metrics_helper,
+    PrefService* prefs,
+    const std::string& app_locale,
+    const GURL& default_safe_page,
+    std::unique_ptr<SettingsPageHelper> settings_page_helper)
+    : SecurityInterstitialControllerClient(
+          web_contents,
+          std::move(metrics_helper),
+          prefs,
+          base::i18n::GetLanguageTagFromString(app_locale)
+              .value_or(base::i18n::GetKnownLanguageTag("und")),
+          default_safe_page,
+          std::move(settings_page_helper)) {}
 
 SecurityInterstitialControllerClient::~SecurityInterstitialControllerClient() =
     default;
@@ -167,8 +187,8 @@ void SecurityInterstitialControllerClient::OpenAdvancedProtectionSettings() {
 }
 #endif
 
-const std::string& SecurityInterstitialControllerClient::GetApplicationLocale()
-    const {
+const base::i18n::LanguageTag&
+SecurityInterstitialControllerClient::GetApplicationLocale() const {
   return app_locale_;
 }
 

@@ -5,6 +5,9 @@
 #ifndef COMPONENTS_SECURITY_INTERSTITIALS_CONTENT_SECURITY_INTERSTITIAL_CONTROLLER_CLIENT_H_
 #define COMPONENTS_SECURITY_INTERSTITIALS_CONTENT_SECURITY_INTERSTITIAL_CONTROLLER_CLIENT_H_
 
+#include <string>
+
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/security_interstitials/core/controller_client.h"
@@ -25,6 +28,16 @@ class SettingsPageHelper;
 class SecurityInterstitialControllerClient
     : public security_interstitials::ControllerClient {
  public:
+  SecurityInterstitialControllerClient(
+      content::WebContents* web_contents,
+      std::unique_ptr<MetricsHelper> metrics_helper,
+      PrefService* prefs,
+      const base::i18n::LanguageTag& app_locale,
+      const GURL& default_safe_page,
+      std::unique_ptr<SettingsPageHelper> settings_page_helper);
+
+  // TODO(danft): Remove this temporary string overload once remaining callers
+  // migrate to LanguageTag.
   SecurityInterstitialControllerClient(
       content::WebContents* web_contents,
       std::unique_ptr<MetricsHelper> metrics_helper,
@@ -56,7 +69,7 @@ class SecurityInterstitialControllerClient
   void OpenAdvancedProtectionSettings() override;
 #endif
   PrefService* GetPrefService() override;
-  const std::string& GetApplicationLocale() const override;
+  const base::i18n::LanguageTag& GetApplicationLocale() const override;
   bool CanLaunchDateAndTimeSettings() override;
   void LaunchDateAndTimeSettings() override;
   bool CanGoBackBeforeNavigation() override;
@@ -70,7 +83,7 @@ class SecurityInterstitialControllerClient
  private:
   base::WeakPtr<content::WebContents> web_contents_;
   raw_ptr<PrefService> prefs_;
-  const std::string app_locale_;
+  const base::i18n::LanguageTag app_locale_;
   // The default safe page we should go to if there is no previous page to go
   // back to, e.g. chrome:kChromeUINewTabURL.
   const GURL default_safe_page_;

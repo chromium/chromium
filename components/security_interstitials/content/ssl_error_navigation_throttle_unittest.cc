@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "components/security_interstitials/content/security_interstitial_controller_client.h"
@@ -52,7 +53,7 @@ class FakeSSLBlockingPage
                 web_contents,
                 CreateMetricsHelperForTest(request_url),
                 /*prefs=*/nullptr,
-                "en_US",
+                base::i18n::GetKnownLanguageTag("en-US"),
                 GURL("about:blank"),
                 /* settings_page_helper */ nullptr)),
         ssl_error_ui_(request_url,

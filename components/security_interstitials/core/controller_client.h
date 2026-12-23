@@ -12,6 +12,10 @@
 
 class PrefService;
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace security_interstitials {
 
 class MetricsHelper;
@@ -136,7 +140,7 @@ class ControllerClient {
 
   virtual PrefService* GetPrefService() = 0;
 
-  virtual const std::string& GetApplicationLocale() const = 0;
+  virtual const base::i18n::LanguageTag& GetApplicationLocale() const = 0;
 
   // Returns true if the error page should display a message to account for the
   // fact that the user has seen the same error multiple times.
