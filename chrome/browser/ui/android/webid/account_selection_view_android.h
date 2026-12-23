@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "chrome/browser/ui/android/webid/internal/jni/AccountSelectionBridge_shared_jni.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-shared.h"
@@ -90,7 +91,8 @@ class AccountSelectionViewAndroid : public AccountSelectionView {
           identity_providers_map);
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaNativeAppRequestOptions(
+  jni_zero::ScopedJavaLocalRef<JNativeAppRequestOptions>
+  ConvertToJavaNativeAppRequestOptions(
       JNIEnv* env,
       const content::NativeAppRequestOptions& request_options);
 
@@ -105,7 +107,7 @@ class AccountSelectionViewAndroid : public AccountSelectionView {
   // with its WebContents once the Custom Tab is associated with this object.
   // See `OnModalDialogAssociated()`.
   content::webid::DialogController::ShownModalAsyncCallback on_shown_async_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_internal_;
+  jni_zero::ScopedJavaGlobalRef<JAccountSelectionBridge> java_object_internal_;
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_WEBID_ACCOUNT_SELECTION_VIEW_ANDROID_H_

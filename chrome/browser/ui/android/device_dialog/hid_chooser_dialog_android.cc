@@ -31,7 +31,7 @@ namespace {
 
 HidChooserDialogAndroid::CreateJavaDialogCallback
 GetCreateJavaHidChooserDialogCallback() {
-  return base::BindOnce(&Java_HidChooserDialog_create);
+  return base::BindOnce(&HidChooserDialogJni::create);
 }
 
 }  // namespace
@@ -67,7 +67,7 @@ base::OnceClosure HidChooserDialogAndroid::CreateInternal(
     return base::OnceClosure();
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> window_android =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> window_android =
       web_contents->GetNativeView()->GetWindowAndroid()->GetJavaObject();
   if (window_android.is_null()) {
     return base::OnceClosure();
@@ -85,7 +85,7 @@ base::OnceClosure HidChooserDialogAndroid::CreateInternal(
       Profile::FromBrowserContext(render_frame_host->GetBrowserContext());
   CHECK(profile);
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_profile_android =
+  jni_zero::ScopedJavaLocalRef<JProfile> j_profile_android =
       profile->GetJavaObject();
   CHECK(!j_profile_android.is_null());
 
@@ -117,8 +117,7 @@ HidChooserDialogAndroid::HidChooserDialogAndroid(
 HidChooserDialogAndroid::~HidChooserDialogAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!java_dialog_.is_null()) {
-    Java_HidChooserDialog_closeDialog(jni_zero::AttachCurrentThread(),
-                                      java_dialog_);
+    java_dialog_->closeDialog(jni_zero::AttachCurrentThread());
   }
   if (controller_) {
     controller_->set_view(nullptr);
@@ -132,7 +131,7 @@ void HidChooserDialogAndroid::OnOptionsInitialized() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_HidChooserDialog_setIdleState(env, java_dialog_);
+  java_dialog_->setIdleState(env);
 }
 
 void HidChooserDialogAndroid::OnOptionAdded(size_t index) {
@@ -145,7 +144,7 @@ void HidChooserDialogAndroid::OnOptionAdded(size_t index) {
   item_id_map_.insert(item_id_map_.begin() + index, item_id_str);
 
   std::u16string device_name = controller_->GetOption(index);
-  Java_HidChooserDialog_addDevice(env, java_dialog_, item_id_str, device_name);
+  java_dialog_->addDevice(env, item_id_str, device_name);
 }
 
 void HidChooserDialogAndroid::OnOptionRemoved(size_t index) {
@@ -156,7 +155,7 @@ void HidChooserDialogAndroid::OnOptionRemoved(size_t index) {
   std::string item_id = item_id_map_[index];
   item_id_map_.erase(item_id_map_.begin() + index);
 
-  Java_HidChooserDialog_removeDevice(env, java_dialog_, item_id);
+  java_dialog_->removeDevice(env, item_id);
 }
 
 void HidChooserDialogAndroid::OnOptionUpdated(size_t index) {
@@ -171,8 +170,7 @@ void HidChooserDialogAndroid::OnRefreshStateChanged(bool refreshing) {
   NOTREACHED();
 }
 
-void HidChooserDialogAndroid::OnItemSelected(JNIEnv* env,
-                                             const std::string& item_id) {
+void HidChooserDialogAndroid::OnItemSelected(const std::string& item_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (item_selected_) {
     return;
@@ -184,12 +182,12 @@ void HidChooserDialogAndroid::OnItemSelected(JNIEnv* env,
       {static_cast<size_t>(std::distance(item_id_map_.begin(), it))});
 }
 
-void HidChooserDialogAndroid::OnDialogCancelled(JNIEnv* env) {
+void HidChooserDialogAndroid::OnDialogCancelled() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   Cancel();
 }
 
-void HidChooserDialogAndroid::LoadHidHelpPage(JNIEnv* env) {
+void HidChooserDialogAndroid::LoadHidHelpPage() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (item_selected_) {
     return;
@@ -205,8 +203,7 @@ void HidChooserDialogAndroid::Cancel() {
   }
   item_selected_ = true;
   if (!java_dialog_.is_null()) {
-    Java_HidChooserDialog_closeDialog(jni_zero::AttachCurrentThread(),
-                                      java_dialog_);
+    java_dialog_->closeDialog(jni_zero::AttachCurrentThread());
   }
   if (controller_) {
     controller_->Cancel();

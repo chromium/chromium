@@ -38,7 +38,7 @@ class ImmersiveOverlayWindowAndroid : public OverlayWindowAndroid {
   }
 
   void Initialize(JNIEnv* env,
-                  jni_zero::JavaRef<jobject> self,
+                  jni_zero::JavaRef<JVideoOverlayActivity> self,
                   ui::WindowAndroid* window_android) override {
     OverlayWindowAndroid::Initialize(env, self, window_android);
 
@@ -64,7 +64,7 @@ class ImmersiveOverlayWindowAndroid : public OverlayWindowAndroid {
     auto* web_contents = controller_->GetWebContents();
     JNIEnv* env = jni_zero::AttachCurrentThread();
     auto j_token = base::android::UnguessableTokenAndroid::Create(env, token_);
-    Java_XrModuleBridge_createImmersiveVideoPlaybackActivity(
+    XrModuleBridgeJni::createImmersiveVideoPlaybackActivity(
         env, j_token,
         TabAndroid::FromWebContents(web_contents)->GetJavaObject());
   }
@@ -77,7 +77,7 @@ CreateImmersiveOverlayWindowAndroid(
     content::VideoPictureInPictureWindowController* controller) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Immersive sessions are only initialized after the XR module is installed.
-  CHECK(Java_XrModuleBridge_isModuleInstalled(env));
+  CHECK(XrModuleBridgeJni::isModuleInstalled(env));
 
   return std::make_unique<ImmersiveOverlayWindowAndroid>(controller);
 }

@@ -13,19 +13,19 @@ namespace content::webid {
 VerifiedOriginResolver::VerifiedOriginResolver() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      Java_VerifiedOriginResolver_create(env, jni_zero::MakeRaw(this)));
+      VerifiedOriginResolverJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 VerifiedOriginResolver::~VerifiedOriginResolver() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_VerifiedOriginResolver_destroy(env, java_obj_);
+  java_obj_->destroy(env);
 }
 
 void VerifiedOriginResolver::Resolve(const url::Origin& origin,
                                      ResolveCallback callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   callback_ = std::move(callback);
-  Java_VerifiedOriginResolver_resolve(env, java_obj_, origin);
+  java_obj_->resolve(env, origin);
 }
 
 // static
@@ -33,12 +33,11 @@ void VerifiedOriginResolver::AddVerificationOverrideForTesting(  // IN-TEST
     const std::string& package_name,
     const url::Origin& origin) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_VerifiedOriginResolver_addVerificationOverrideForTesting(  // IN-TEST
+  VerifiedOriginResolverJni::addVerificationOverrideForTesting(  // IN-TEST
       env, package_name, origin);
 }
 
-void VerifiedOriginResolver::OnOriginResolved(JNIEnv* env,
-                                              const std::string& package_name,
+void VerifiedOriginResolver::OnOriginResolved(const std::string& package_name,
                                               const std::string& service_name) {
   if (!callback_) {
     return;

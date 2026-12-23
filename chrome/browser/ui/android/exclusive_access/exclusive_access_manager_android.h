@@ -7,9 +7,8 @@
 
 #include <memory>
 
+#include "chrome/android/chrome_jni_headers/ExclusiveAccessManager_shared_jni.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
-#include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class ExclusiveAccessContextAndroid;
@@ -30,86 +29,77 @@ class ExclusiveAccessManagerAndroid {
  public:
   ExclusiveAccessManagerAndroid(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jeam,
-      jni_zero::JavaRef<jobject> j_window_android,
-      jni_zero::JavaRef<jobject> j_fullscreen_manager,
-      jni_zero::JavaRef<jobject> j_activity_tab_provider);
+      jni_zero::JavaRef<JExclusiveAccessManager> jeam,
+      jni_zero::JavaRef<JWindowAndroid> j_window_android,
+      jni_zero::JavaRef<JFullscreenManager> j_fullscreen_manager,
+      jni_zero::JavaRef<JActivityTabProvider> j_activity_tab_provider);
   // Constructor for testing, bypasses JNI creation.
   explicit ExclusiveAccessManagerAndroid(
       std::unique_ptr<ExclusiveAccessContextAndroid> eac);
   ~ExclusiveAccessManagerAndroid();
 
   bool CanEnterFullscreenModeForTab(
-      JNIEnv* env,
       jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android);
 
   void EnterFullscreenModeForTab(
-      JNIEnv* env,
       jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android,
       bool prefersNavigationBar,
       bool prefersStatusBar,
       int64_t displayId);
 
-  void ExitFullscreenModeForTab(JNIEnv* env,
-                                jni_zero::JavaRef<JWebContents> jweb_contents);
+  void ExitFullscreenModeForTab(jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  void ToggleBrowserFullscreenMode(JNIEnv* env, bool user_initiated);
+  void ToggleBrowserFullscreenMode(bool user_initiated);
 
   // Restores browser fullscreen (Android immersive mode) across Activity
   // recreation without re-showing the exclusive access exit bubble.
-  void RestoreBrowserFullscreenMode(JNIEnv* env);
+  void RestoreBrowserFullscreenMode();
 
   // Returns whether browser fullscreen (Android immersive mode) is active.
-  bool IsFullscreenForBrowser(JNIEnv* env);
+  bool IsFullscreenForBrowser();
 
   bool IsFullscreenForTabOrPending(
-      JNIEnv* env,
       jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  bool PreHandleKeyboardEvent(JNIEnv* env, int64_t nativeKeyEvent);
+  bool PreHandleKeyboardEvent(int64_t nativeKeyEvent);
 
   // Translates an Android Escape key press/release (with Android `meta_state`
   // modifier bits) into a cross-platform `input::NativeWebKeyboardEvent` and
   // forwards it to `ExclusiveAccessManager::HandleUserKeyEvent()`, guarding
   // idle key-down presses and unpaired key-up releases against live native
   // exclusive access state.
-  bool PreHandleEscapeKeyEvent(JNIEnv* env, bool is_key_down, int meta_state);
+  bool PreHandleEscapeKeyEvent(bool is_key_down, int meta_state);
 
-  void RequestKeyboardLock(JNIEnv* env,
-                           jni_zero::JavaRef<JWebContents> jweb_contents,
+  void RequestKeyboardLock(jni_zero::JavaRef<JWebContents> jweb_contents,
                            bool escKeyLocked);
 
-  void CancelKeyboardLockRequest(JNIEnv* env,
-                                 jni_zero::JavaRef<JWebContents> jweb_contents);
+  void CancelKeyboardLockRequest(jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  bool IsKeyboardLocked(JNIEnv* env);
+  bool IsKeyboardLocked();
 
-  void RequestPointerLock(JNIEnv* env,
-                          jni_zero::JavaRef<JWebContents> jweb_contents,
+  void RequestPointerLock(jni_zero::JavaRef<JWebContents> jweb_contents,
                           bool user_gesture,
                           bool last_unlocked_by_target);
 
-  void LostPointerLock(JNIEnv* env);
+  void LostPointerLock();
 
-  bool IsPointerLocked(JNIEnv* env);
+  bool IsPointerLocked();
 
-  void ExitExclusiveAccess(JNIEnv* env);
+  void ExitExclusiveAccess();
 
-  void ExitAllExclusiveAccess(JNIEnv* env);
+  void ExitAllExclusiveAccess();
 
-  void HideExclusiveAccessBubble(JNIEnv* env);
+  void HideExclusiveAccessBubble();
 
-  bool HasExclusiveAccess(JNIEnv* env);
+  bool HasExclusiveAccess();
 
-  void OnTabDeactivated(JNIEnv* env,
-                        jni_zero::JavaRef<JWebContents> jweb_contents);
+  void OnTabDeactivated(jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  void OnTabDetachedFromView(JNIEnv* env,
-                             jni_zero::JavaRef<JWebContents> jweb_contents);
+  void OnTabDetachedFromView(jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  void OnTabClosing(JNIEnv* env, jni_zero::JavaRef<JWebContents> jweb_contents);
+  void OnTabClosing(jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<jobject> j_tab);
+  void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<JTab> j_tab);
 
   ExclusiveAccessManager& exclusive_access_manager_for_testing() {
     return eam_;
@@ -120,7 +110,7 @@ class ExclusiveAccessManagerAndroid {
   bool HandleKeyEvent(const input::NativeWebKeyboardEvent& event);
 
   // Our global reference to the Java ExclusiveAccessManagerAndroid.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_eam_;
+  jni_zero::ScopedJavaGlobalRef<JExclusiveAccessManager> j_eam_;
   std::unique_ptr<ExclusiveAccessContextAndroid> eac_;
   ExclusiveAccessManager eam_;
   // Tracks whether an unmodified Escape key-down was forwarded to `eam_` so

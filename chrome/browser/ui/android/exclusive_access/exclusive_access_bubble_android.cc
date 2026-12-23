@@ -52,10 +52,10 @@ std::optional<std::u16string> GetOriginString(const url::Origin& origin) {
 
 class BridgeImpl : public ExclusiveAccessBubbleAndroid::Bridge {
  public:
-  explicit BridgeImpl(jni_zero::JavaRef<jobject> context) {
+  explicit BridgeImpl(jni_zero::JavaRef<JExclusiveAccessContext> context) {
     if (context) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      j_bubble_.Reset(Java_ExclusiveAccessBubble_create(env, context));
+      j_bubble_.Reset(ExclusiveAccessBubbleJni::create(env, context));
     }
   }
 
@@ -64,14 +64,14 @@ class BridgeImpl : public ExclusiveAccessBubbleAndroid::Bridge {
   void Show() override {
     if (j_bubble_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_ExclusiveAccessBubble_show(env, j_bubble_);
+      j_bubble_->show(env);
     }
   }
 
   void Hide() override {
     if (j_bubble_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_ExclusiveAccessBubble_hide(env, j_bubble_);
+      j_bubble_->hide(env);
     }
   }
 
@@ -79,15 +79,14 @@ class BridgeImpl : public ExclusiveAccessBubbleAndroid::Bridge {
               bool is_browser_fullscreen_snackbar) override {
     if (j_bubble_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_ExclusiveAccessBubble_update(env, j_bubble_, text,
-                                        is_browser_fullscreen_snackbar);
+      j_bubble_->update(env, text, is_browser_fullscreen_snackbar);
     }
   }
 
   bool IsVisible() const override {
     if (j_bubble_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      return Java_ExclusiveAccessBubble_isVisible(env, j_bubble_);
+      return j_bubble_->isVisible(env);
     }
     return false;
   }
@@ -95,7 +94,7 @@ class BridgeImpl : public ExclusiveAccessBubbleAndroid::Bridge {
   bool IsKeyboardConnected() const override {
     if (j_bubble_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      return Java_ExclusiveAccessBubble_isKeyboardConnected(env, j_bubble_);
+      return j_bubble_->isKeyboardConnected(env);
     }
     return false;
   }
@@ -104,22 +103,21 @@ class BridgeImpl : public ExclusiveAccessBubbleAndroid::Bridge {
       const std::optional<std::u16string>& origin) const override {
     if (j_bubble_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      return Java_ExclusiveAccessBubble_getCustomFullscreenExitInstruction(
-                 env, j_bubble_, origin)
+      return j_bubble_->getCustomFullscreenExitInstruction(env, origin)
           .value_or(std::u16string());
     }
     return std::u16string();
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_bubble_;
+  jni_zero::ScopedJavaGlobalRef<JExclusiveAccessBubble> j_bubble_;
 };
 }  // namespace
 
 ExclusiveAccessBubbleAndroid::ExclusiveAccessBubbleAndroid(
     const ExclusiveAccessBubbleParams& params,
     ExclusiveAccessBubbleHideCallback first_hide_callback,
-    const jni_zero::ScopedJavaGlobalRef<jobject>& jcontext)
+    jni_zero::JavaRef<JExclusiveAccessContext> jcontext)
     : ExclusiveAccessBubbleAndroid(params,
                                    std::move(first_hide_callback),
                                    std::make_unique<BridgeImpl>(jcontext)) {}

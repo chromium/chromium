@@ -27,12 +27,12 @@ class UsbChooserDialogAndroid final
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
-      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>(
+      base::OnceCallback<jni_zero::ScopedJavaLocalRef<JUsbChooserDialog>(
           JNIEnv*,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JWindowAndroid>,
           const std::u16string&,
           JniIntWrapper,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JProfile>,
           jni_zero::JniRawPtr<UsbChooserDialogAndroid>)>;
 
   // Creates and shows the dialog. Will return nullptr if the dialog was not
@@ -68,9 +68,9 @@ class UsbChooserDialogAndroid final
   void OnRefreshStateChanged(bool refreshing) override;
 
   // Report the dialog's result.
-  void OnItemSelected(JNIEnv* env, const std::string& item_id);
-  void OnDialogCancelled(JNIEnv* env);
-  void LoadUsbHelpPage(JNIEnv* env);
+  void OnItemSelected(const std::string& item_id);
+  void OnDialogCancelled();
+  void LoadUsbHelpPage();
 
  private:
   // Called when the chooser dialog is closed.
@@ -91,7 +91,7 @@ class UsbChooserDialogAndroid final
   int next_item_id_ = 0;
   std::vector<std::string> item_id_map_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JUsbChooserDialog> java_dialog_;
 
   base::WeakPtrFactory<UsbChooserDialogAndroid> weak_ptr_factory_{this};
 };

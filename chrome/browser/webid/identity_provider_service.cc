@@ -18,13 +18,13 @@ namespace content::webid {
 IdentityProviderService::IdentityProviderService() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      Java_IdentityProviderService_create(env, jni_zero::MakeRaw(this)));
+      IdentityProviderServiceJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 IdentityProviderService::~IdentityProviderService() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_IdentityProviderService_destroy(env, java_obj_);
-  Java_IdentityProviderService_disconnect(env, java_obj_);
+  java_obj_->destroy(env);
+  java_obj_->disconnect(env);
 }
 
 void IdentityProviderService::Fetch(
@@ -43,8 +43,7 @@ void IdentityProviderService::Fetch(
     header_keys.push_back(key);
     header_values.push_back(value);
   }
-  Java_IdentityProviderService_fetch(env, java_obj_, url, body, header_keys,
-                                     header_values);
+  java_obj_->fetch(env, url, body, header_keys, header_values);
 }
 
 void IdentityProviderService::Connect(const std::string& package_name,
@@ -52,30 +51,28 @@ void IdentityProviderService::Connect(const std::string& package_name,
                                       base::OnceCallback<void(bool)> callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   connect_callback_ = std::move(callback);
-  Java_IdentityProviderService_connect(env, java_obj_, package_name,
-                                       service_name);
+  java_obj_->connect(env, package_name, service_name);
 }
 
 void IdentityProviderService::Disconnect(base::OnceCallback<void()> callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   disconnect_callback_ = std::move(callback);
-  Java_IdentityProviderService_disconnect(env, java_obj_);
+  java_obj_->disconnect(env);
 }
 
-void IdentityProviderService::OnDataFetched(JNIEnv* env,
-                                            std::optional<std::string> data) {
+void IdentityProviderService::OnDataFetched(std::optional<std::string> data) {
   if (callback_) {
     std::move(callback_).Run(data);
   }
 }
 
-void IdentityProviderService::OnConnected(JNIEnv* env, bool success) {
+void IdentityProviderService::OnConnected(bool success) {
   if (connect_callback_) {
     std::move(connect_callback_).Run(success);
   }
 }
 
-void IdentityProviderService::OnDisconnected(JNIEnv* env) {
+void IdentityProviderService::OnDisconnected() {
   auto connect_callback = std::move(connect_callback_);
   auto callback = std::move(callback_);
   auto disconnect_callback = std::move(disconnect_callback_);

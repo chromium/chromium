@@ -111,7 +111,7 @@ TEST_F(UsbChooserDialogAndroidTest, LoadUsbHelpPageCancelsDialog) {
                                                           on_close.Get());
   EXPECT_CALL(on_close, Run()).WillOnce([&]() { dialog.reset(); });
 
-  dialog->LoadUsbHelpPage(/*env=*/nullptr);
+  dialog->LoadUsbHelpPage();
   EXPECT_EQ(delegate.open_url_count(), 1);
   EXPECT_FALSE(dialog);
 }
@@ -138,7 +138,7 @@ TEST_F(UsbChooserDialogAndroidTest, LoadUsbHelpPageDestroyedDuringOpenURL) {
 
   dialog = std::make_unique<UsbChooserDialogAndroid>(std::move(controller),
                                                      on_close.Get());
-  dialog->LoadUsbHelpPage(/*env=*/nullptr);
+  dialog->LoadUsbHelpPage();
   EXPECT_EQ(delegate.open_url_count(), 1);
   EXPECT_FALSE(dialog);
 }

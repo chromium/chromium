@@ -144,7 +144,7 @@ IN_PROC_BROWSER_TEST_F(IdentityProviderServiceTest,
   idp_service->Connect("org.chromium.android_browsertests_apk",
                        "org.chromium.chrome.browser.webid.TestIdP",
                        connected.GetCallback());
-  idp_service->OnDisconnected(nullptr);
+  idp_service->OnDisconnected();
   ASSERT_TRUE(connected.IsReady());
   EXPECT_FALSE(connected.Get());
 }
@@ -162,7 +162,7 @@ IN_PROC_BROWSER_TEST_F(IdentityProviderServiceTest,
   // TestIdP does not reply to /no_reply, keeping the request in flight.
   idp_service->Fetch("https://idp.example/fedcm/no_reply", std::nullopt, {},
                      response.GetCallback());
-  idp_service->OnDisconnected(nullptr);
+  idp_service->OnDisconnected();
   ASSERT_TRUE(response.IsReady());
   EXPECT_FALSE(response.Get().has_value());
 }

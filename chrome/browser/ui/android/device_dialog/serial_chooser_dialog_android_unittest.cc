@@ -19,7 +19,6 @@
 #include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace {
@@ -207,7 +206,7 @@ TEST_F(SerialChooserDialogAndroidTest, ListDevices) {
   CreateDialog();
 
   EXPECT_CALL(*mock_controller_, RefreshOptions());
-  dialog_->ListDevices(jni_zero::AttachCurrentThread());
+  dialog_->ListDevices();
 }
 
 TEST_F(SerialChooserDialogAndroidTest, OnItemSelected) {
@@ -218,7 +217,7 @@ TEST_F(SerialChooserDialogAndroidTest, OnItemSelected) {
   std::vector<size_t> selected_items = {1u};
   EXPECT_CALL(*mock_controller_, Select(selected_items));
   std::string item_id = "1";
-  dialog_->OnItemSelected(jni_zero::AttachCurrentThread(), item_id);
+  dialog_->OnItemSelected(item_id);
 }
 
 TEST_F(SerialChooserDialogAndroidTest, OnDialogCancelled) {
@@ -226,7 +225,7 @@ TEST_F(SerialChooserDialogAndroidTest, OnDialogCancelled) {
 
   EXPECT_CALL(*mock_controller_, Cancel());
 
-  dialog_->OnDialogCancelled(jni_zero::AttachCurrentThread());
+  dialog_->OnDialogCancelled();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -253,7 +252,7 @@ TEST_F(SerialChooserDialogAndroidTest, OpenAdapterOffHelpPage) {
   EXPECT_CALL(*mock_controller_, OpenAdapterOffHelpUrl());
   EXPECT_CALL(*mock_controller_, Cancel());
 
-  dialog_->OpenAdapterOffHelpPage(jni_zero::AttachCurrentThread());
+  dialog_->OpenAdapterOffHelpPage();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -266,7 +265,7 @@ TEST_F(SerialChooserDialogAndroidTest, OpenBluetoothPermissionHelpPage) {
   EXPECT_CALL(*mock_controller_, OpenBluetoothPermissionHelpUrl());
   EXPECT_CALL(*mock_controller_, Cancel());
 
-  dialog_->OpenBluetoothPermissionHelpPage(jni_zero::AttachCurrentThread());
+  dialog_->OpenBluetoothPermissionHelpPage();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -279,7 +278,7 @@ TEST_F(SerialChooserDialogAndroidTest, OpenSerialHelpPage) {
   EXPECT_CALL(*mock_controller_, OpenHelpCenterUrl());
   EXPECT_CALL(*mock_controller_, Cancel());
 
-  dialog_->OpenSerialHelpPage(jni_zero::AttachCurrentThread());
+  dialog_->OpenSerialHelpPage();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -295,7 +294,7 @@ TEST_F(SerialChooserDialogAndroidTest,
     OnDialogClosed();
   });
 
-  dialog_->OpenSerialHelpPage(jni_zero::AttachCurrentThread());
+  dialog_->OpenSerialHelpPage();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -311,7 +310,7 @@ TEST_F(SerialChooserDialogAndroidTest,
     OnDialogClosed();
   });
 
-  dialog_->OpenAdapterOffHelpPage(jni_zero::AttachCurrentThread());
+  dialog_->OpenAdapterOffHelpPage();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -326,7 +325,7 @@ TEST_F(SerialChooserDialogAndroidTest,
   EXPECT_CALL(*mock_controller_, OpenBluetoothPermissionHelpUrl())
       .WillOnce([this]() { OnDialogClosed(); });
 
-  dialog_->OpenBluetoothPermissionHelpPage(jni_zero::AttachCurrentThread());
+  dialog_->OpenBluetoothPermissionHelpPage();
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);
@@ -342,7 +341,7 @@ TEST_F(SerialChooserDialogAndroidTest, OnItemSelectedDestroyedDuringSelect) {
     OnDialogClosed();
   });
 
-  dialog_->OnItemSelected(jni_zero::AttachCurrentThread(), "1");
+  dialog_->OnItemSelected("1");
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);

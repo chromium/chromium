@@ -25,12 +25,12 @@ class HidChooserDialogAndroid : public permissions::ChooserController::View {
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
-      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>(
+      base::OnceCallback<jni_zero::ScopedJavaLocalRef<JHidChooserDialog>(
           JNIEnv*,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JWindowAndroid>,
           const std::u16string&,
           JniIntWrapper,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JProfile>,
           jni_zero::JniRawPtr<HidChooserDialogAndroid>)>;
 
   // Creates and shows the dialog. Returns a OnceClosure that can be called to
@@ -62,9 +62,9 @@ class HidChooserDialogAndroid : public permissions::ChooserController::View {
   void OnRefreshStateChanged(bool refreshing) override;
 
   // Report the dialog's result.
-  void OnItemSelected(JNIEnv* env, const std::string& item_id);
-  void OnDialogCancelled(JNIEnv* env);
-  void LoadHidHelpPage(JNIEnv* env);
+  void OnItemSelected(const std::string& item_id);
+  void OnDialogCancelled();
+  void LoadHidHelpPage();
 
  private:
   // Called when the chooser dialog is closed.
@@ -82,7 +82,7 @@ class HidChooserDialogAndroid : public permissions::ChooserController::View {
   int next_item_id_ = 0;
   std::vector<std::string> item_id_map_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JHidChooserDialog> java_dialog_;
 
   bool item_selected_ = false;
 

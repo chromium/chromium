@@ -10,6 +10,7 @@
 
 #include "base/functional/callback.h"
 #include "base/types/expected.h"
+#include "chrome/browser/webid/jni_headers/VerifiedOriginResolver_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
@@ -49,12 +50,11 @@ class VerifiedOriginResolver {
                                                 const url::Origin& origin);
 
   // Called from Java through JNI when resolution completes.
-  void OnOriginResolved(JNIEnv* env,
-                        const std::string& package_name,
+  void OnOriginResolved(const std::string& package_name,
                         const std::string& service_name);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JVerifiedOriginResolver> java_obj_;
   ResolveCallback callback_;
 };
 

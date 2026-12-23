@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "chrome/android/chrome_jni_headers/ExclusiveAccessBubble_shared_jni.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_hide_callback.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -35,7 +36,7 @@ class ExclusiveAccessBubbleAndroid : public ExclusiveAccessBubble {
   ExclusiveAccessBubbleAndroid(
       const ExclusiveAccessBubbleParams& params,
       ExclusiveAccessBubbleHideCallback first_hide_callback,
-      const jni_zero::ScopedJavaGlobalRef<jobject>& jcontext);
+      jni_zero::JavaRef<JExclusiveAccessContext> jcontext);
 
   // Test-only constructor which is called directly to inject a Mock Bridge.
   ExclusiveAccessBubbleAndroid(

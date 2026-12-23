@@ -10,10 +10,10 @@ source_set("overlay") {
     "overlay_window_android_factory.cc",
     "picture_in_picture_overlay_window_android.cc",
   ]
+  public_deps = [ "//chrome/android:chrome_jni_headers" ]
   deps = [
     "//base",
     "//cc/slim",
-    "//chrome/android:chrome_jni_headers",
     "//chrome/browser/android:tabs_public",
     "//chrome/browser/picture_in_picture",
     "//components/thin_webview",

@@ -15,6 +15,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/SerialChooserDialog_shared_jni.h"
 #include "components/permissions/chooser_controller.h"
 #include "components/security_state/core/security_state.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -30,7 +31,7 @@ class SerialChooserDialogAndroid final
  public:
   class JavaDialog {
    public:
-    explicit JavaDialog(jni_zero::JavaRef<jobject> dialog);
+    explicit JavaDialog(jni_zero::JavaRef<JSerialChooserDialog> dialog);
     virtual ~JavaDialog();
 
     JavaDialog(const JavaDialog&) = delete;
@@ -45,17 +46,17 @@ class SerialChooserDialogAndroid final
     virtual void OnAdapterAuthorizationChanged(bool authorized) const;
 
    private:
-    jni_zero::ScopedJavaGlobalRef<jobject> j_dialog_;
+    jni_zero::ScopedJavaGlobalRef<JSerialChooserDialog> j_dialog_;
   };
 
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
       base::OnceCallback<std::unique_ptr<JavaDialog>(
           JNIEnv*,
-          jni_zero::JavaRef<jobject>,  // Java Type: WindowAndroid
+          jni_zero::JavaRef<JWindowAndroid>,
           const std::u16string&,
           security_state::SecurityLevel,
-          jni_zero::JavaRef<jobject>,  // Java Type: Profile
+          jni_zero::JavaRef<JProfile>,
           SerialChooserDialogAndroid*)>;
 
   // Creates and shows the dialog. Will return nullptr if the dialog was not
@@ -84,7 +85,7 @@ class SerialChooserDialogAndroid final
   ~SerialChooserDialogAndroid() override;
 
   // Start listing devices. Used when Java views finish obtaining permissions.
-  void ListDevices(JNIEnv* env);
+  void ListDevices();
 
   // permissions::ChooserController::View implementation
   void OnOptionsInitialized() override;
@@ -96,11 +97,11 @@ class SerialChooserDialogAndroid final
   void OnAdapterAuthorizationChanged(bool authorized) override;
 
   // Report the dialog's result.
-  void OnItemSelected(JNIEnv* env, const std::string& item_id);
-  void OnDialogCancelled(JNIEnv* env);
-  void OpenSerialHelpPage(JNIEnv* env);
-  void OpenAdapterOffHelpPage(JNIEnv* env);
-  void OpenBluetoothPermissionHelpPage(JNIEnv* env);
+  void OnItemSelected(const std::string& item_id);
+  void OnDialogCancelled();
+  void OpenSerialHelpPage();
+  void OpenAdapterOffHelpPage();
+  void OpenBluetoothPermissionHelpPage();
 
  private:
   // Invokes `open_url` to open a help page and cancels the dialog if `this`

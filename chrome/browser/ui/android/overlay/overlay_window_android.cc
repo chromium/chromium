@@ -58,9 +58,10 @@ OverlayWindowAndroid::~OverlayWindowAndroid() {
   GetWindowMap().erase(token_);
 }
 
-void OverlayWindowAndroid::Initialize(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> self,
-                                      ui::WindowAndroid* window_android) {
+void OverlayWindowAndroid::Initialize(
+    JNIEnv* env,
+    jni_zero::JavaRef<JVideoOverlayActivity> self,
+    ui::WindowAndroid* window_android) {
   java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, self);
   window_android_ = window_android;
   window_android_->AddObserver(this);
@@ -104,8 +105,9 @@ void OverlayWindowAndroid::OnActivityStopped() {
 }
 
 void OverlayWindowAndroid::DestroyStartedByJava(JNIEnv* env) {
-  if (jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env)) {
-    Java_VideoOverlayActivity_clearNativePtr(env, obj);
+  if (jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj =
+          java_ref_.get(env)) {
+    obj->clearNativePtr(env);
   }
   java_ref_.reset();
 
@@ -126,7 +128,7 @@ void OverlayWindowAndroid::DestroyStartedByJava(JNIEnv* env) {
   // `this` may be destroyed.
 }
 
-void OverlayWindowAndroid::TogglePlayPause(JNIEnv* env, bool toggleOn) {
+void OverlayWindowAndroid::TogglePlayPause(bool toggleOn) {
   bool is_paused_or_ended = playback_state_ == PlaybackState::kPaused ||
                             playback_state_ == PlaybackState::kEndOfVideo;
   if (toggleOn == is_paused_or_ended) {
@@ -134,39 +136,39 @@ void OverlayWindowAndroid::TogglePlayPause(JNIEnv* env, bool toggleOn) {
   }
 }
 
-void OverlayWindowAndroid::NextTrack(JNIEnv* env) {
+void OverlayWindowAndroid::NextTrack() {
   controller_->NextTrack();
 }
 
-void OverlayWindowAndroid::PreviousTrack(JNIEnv* env) {
+void OverlayWindowAndroid::PreviousTrack() {
   controller_->PreviousTrack();
 }
 
-void OverlayWindowAndroid::NextSlide(JNIEnv* env) {
+void OverlayWindowAndroid::NextSlide() {
   controller_->NextSlide();
 }
 
-void OverlayWindowAndroid::PreviousSlide(JNIEnv* env) {
+void OverlayWindowAndroid::PreviousSlide() {
   controller_->PreviousSlide();
 }
 
-void OverlayWindowAndroid::ToggleMicrophone(JNIEnv* env, bool toggleOn) {
+void OverlayWindowAndroid::ToggleMicrophone(bool toggleOn) {
   if (microphone_muted_ == toggleOn) {
     controller_->ToggleMicrophone();
   }
 }
 
-void OverlayWindowAndroid::ToggleCamera(JNIEnv* env, bool toggleOn) {
+void OverlayWindowAndroid::ToggleCamera(bool toggleOn) {
   if (!camera_on_ == toggleOn) {
     controller_->ToggleCamera();
   }
 }
 
-void OverlayWindowAndroid::HangUp(JNIEnv* env) {
+void OverlayWindowAndroid::HangUp() {
   controller_->HangUp();
 }
 
-void OverlayWindowAndroid::SeekTo(JNIEnv* env, int64_t position_ms) {
+void OverlayWindowAndroid::SeekTo(int64_t position_ms) {
   controller_->SeekTo(base::Milliseconds(position_ms));
 }
 
@@ -184,17 +186,14 @@ void OverlayWindowAndroid::Hide(JNIEnv* env) {
 }
 
 void OverlayWindowAndroid::CompositorViewCreated(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> compositor_view) {
-  compositor_view_ = thin_webview::android::CompositorView::FromJavaObject(
-      compositor_view.As<JCompositorView>());
+    jni_zero::JavaRef<JCompositorView> compositor_view) {
+  compositor_view_ =
+      thin_webview::android::CompositorView::FromJavaObject(compositor_view);
   CHECK(compositor_view_, base::NotFatalUntil::M162);
   compositor_view_->SetRootLayer(surface_layer_);
 }
 
-void OverlayWindowAndroid::OnViewSizeChanged(JNIEnv* env,
-                                             int32_t width,
-                                             int32_t height) {
+void OverlayWindowAndroid::OnViewSizeChanged(int32_t width, int32_t height) {
   gfx::Size content_size(width, height);
   if (bounds_.size() == content_size) {
     return;
@@ -205,7 +204,7 @@ void OverlayWindowAndroid::OnViewSizeChanged(JNIEnv* env,
   controller_->UpdateLayerBounds();
 }
 
-void OverlayWindowAndroid::OnBackToTab(JNIEnv* env) {
+void OverlayWindowAndroid::OnBackToTab() {
   if (base::FeatureList::IsEnabled(media::kAutoPictureInPictureAndroid)) {
     // Call `CloseAndFocusInitiator()` here to prevent a race condition with the
     // auto-PiP flow. The race occurs between two paths trying to close the
@@ -231,7 +230,7 @@ void OverlayWindowAndroid::OnBackToTab(JNIEnv* env) {
   }
 }
 
-void OverlayWindowAndroid::OnDismissal(JNIEnv* env) {
+void OverlayWindowAndroid::OnDismissal() {
   // Verify that the dismissal is for an auto-PiP session, not a user-initiated
   // one, before triggering the embargo logic.
   if (IsInAutoPictureInPicture()) {
@@ -245,7 +244,7 @@ static jni_zero::JniRawPtr<OverlayWindowAndroid>
 JNI_VideoOverlayActivity_OnActivityStart(
     JNIEnv* env,
     jni_zero::JavaRef<JUnguessableToken> j_token,
-    jni_zero::JavaRef<jobject> self,
+    jni_zero::JavaRef<JVideoOverlayActivity> self,
     jni_zero::JavaRef<JWindowAndroid> window) {
   auto token = base::android::UnguessableTokenAndroid::FromJavaUnguessableToken(
       env, j_token);
@@ -259,91 +258,89 @@ JNI_VideoOverlayActivity_OnActivityStart(
 
 void OverlayWindowAndroid::OnWindowDestroyedJava() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_onWindowDestroyed(env, obj);
+  obj->onWindowDestroyed(env);
 }
 
 void OverlayWindowAndroid::UpdateVideoSizeJava(int width, int height) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_updateVideoSize(env, obj, width, height);
+  obj->updateVideoSize(env, width, height);
 }
 
 void OverlayWindowAndroid::SetPlaybackStateJava(PlaybackState playback_state) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_setPlaybackState(env, obj,
-                                             static_cast<int>(playback_state));
+  obj->setPlaybackState(env, static_cast<int>(playback_state));
 }
 
 void OverlayWindowAndroid::CloseJava() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_close(env, obj);
+  obj->close(env);
 }
 
 void OverlayWindowAndroid::UpdateVisibleActionsJava(
     const std::vector<int>& actions) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_updateVisibleActions(
-      env, obj, base::android::ToJavaIntArray(env, actions));
+  obj->updateVisibleActions(env, base::android::ToJavaIntArray(env, actions));
 }
 
 void OverlayWindowAndroid::SetMicrophoneMutedJava(bool muted) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_setMicrophoneMuted(env, obj, muted);
+  obj->setMicrophoneMuted(env, muted);
 }
 
 void OverlayWindowAndroid::SetCameraStateJava(bool turned_on) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_setCameraState(env, obj, turned_on);
+  obj->setCameraState(env, turned_on);
 }
 
 void OverlayWindowAndroid::SetMediaPositionJava(
     const media_session::MediaPosition& position) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_setMediaPosition(
-      env, obj, position.duration().InMilliseconds(),
-      position.GetPosition().InMilliseconds(), position.playback_rate());
+  obj->setMediaPosition(env, position.duration().InMilliseconds(),
+                        position.GetPosition().InMilliseconds(),
+                        position.playback_rate());
 }
 
 void OverlayWindowAndroid::SetImmersiveVideoOptionsJava(
     const content::ImmersiveOptions& immersive_options) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  jni_zero::ScopedJavaLocalRef<JVideoOverlayActivity> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_VideoOverlayActivity_setImmersiveVideoOptions(
-      env, obj, static_cast<int>(immersive_options.stereo_mode),
+  obj->setImmersiveVideoOptions(
+      env, static_cast<int>(immersive_options.stereo_mode),
       static_cast<int>(immersive_options.projection_type),
       immersive_options.is_recommended);
 }

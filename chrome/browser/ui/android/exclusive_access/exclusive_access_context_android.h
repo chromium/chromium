@@ -10,6 +10,7 @@
 #include "base/auto_reset.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
+#include "chrome/android/chrome_jni_headers/ExclusiveAccessContext_shared_jni.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -20,9 +21,9 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
  public:
   ExclusiveAccessContextAndroid(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_window_android,
-      jni_zero::JavaRef<jobject> j_fullscreen_manager,
-      jni_zero::JavaRef<jobject> j_activity_tab_provider);
+      jni_zero::JavaRef<JWindowAndroid> j_window_android,
+      jni_zero::JavaRef<JFullscreenManager> j_fullscreen_manager,
+      jni_zero::JavaRef<JActivityTabProvider> j_activity_tab_provider);
   // Constructor for testing, bypasses JNI creation.
   ExclusiveAccessContextAndroid();
   ~ExclusiveAccessContextAndroid() override;
@@ -65,8 +66,6 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
   // internal timers and/or re-display the bubble.
   void OnExclusiveAccessUserInput() override;
 
-  void OnExclusiveAccessUserInput(JNIEnv* env);
-
   // Returns the currently active WebContents, or nullptr if there is none.
   content::WebContents* GetWebContentsForExclusiveAccess() override;
 
@@ -78,7 +77,7 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
   // their own, and this function allows us to check for that.
   bool CanUserExitFullscreen() const override;
 
-  void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<jobject> j_tab);
+  void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<JTab> j_tab);
 
   // Suppresses non-empty exclusive access bubble updates and bubble display
   // during EnterFullscreen() while the returned AutoReset is alive (e.g. while
@@ -97,7 +96,7 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
 
   void DestroyAnyExclusiveAccessBubble();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_context_;
+  jni_zero::ScopedJavaGlobalRef<JExclusiveAccessContext> java_context_;
   std::unique_ptr<ExclusiveAccessBubbleAndroid> exclusive_access_bubble_;
   base::CancelableTaskTracker exclusive_access_bubble_cancelable_task_tracker_;
   std::optional<base::CancelableTaskTracker::TaskId>

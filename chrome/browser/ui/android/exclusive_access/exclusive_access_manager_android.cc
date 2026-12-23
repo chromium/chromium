@@ -22,10 +22,10 @@
 
 ExclusiveAccessManagerAndroid::ExclusiveAccessManagerAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_eam,
-    jni_zero::JavaRef<jobject> j_window_android,
-    jni_zero::JavaRef<jobject> j_fullscreen_manager,
-    jni_zero::JavaRef<jobject> j_activity_tab_provider)
+    jni_zero::JavaRef<JExclusiveAccessManager> j_eam,
+    jni_zero::JavaRef<JWindowAndroid> j_window_android,
+    jni_zero::JavaRef<JFullscreenManager> j_fullscreen_manager,
+    jni_zero::JavaRef<JActivityTabProvider> j_activity_tab_provider)
     : eac_(std::make_unique<ExclusiveAccessContextAndroid>(
           env,
           j_window_android,
@@ -45,12 +45,11 @@ ExclusiveAccessManagerAndroid::~ExclusiveAccessManagerAndroid() {
   }
 }
 
-void ExclusiveAccessManagerAndroid::HideExclusiveAccessBubble(JNIEnv* env) {
+void ExclusiveAccessManagerAndroid::HideExclusiveAccessBubble() {
   eac_->HideExclusiveAccessBubble();
 }
 
 bool ExclusiveAccessManagerAndroid::CanEnterFullscreenModeForTab(
-    JNIEnv* env,
     jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android) {
   content::RenderFrameHost* rfh =
       content::RenderFrameHost::FromJavaRenderFrameHost(
@@ -59,7 +58,6 @@ bool ExclusiveAccessManagerAndroid::CanEnterFullscreenModeForTab(
 }
 
 void ExclusiveAccessManagerAndroid::EnterFullscreenModeForTab(
-    JNIEnv* env,
     jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android,
     bool prefersNavigationBar,
     bool prefersStatusBar,
@@ -74,7 +72,6 @@ void ExclusiveAccessManagerAndroid::EnterFullscreenModeForTab(
 }
 
 void ExclusiveAccessManagerAndroid::ExitFullscreenModeForTab(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -85,12 +82,11 @@ void ExclusiveAccessManagerAndroid::ExitFullscreenModeForTab(
 }
 
 void ExclusiveAccessManagerAndroid::ToggleBrowserFullscreenMode(
-    JNIEnv* env,
     bool user_initiated) {
   eam_.fullscreen_controller()->ToggleBrowserFullscreenMode(user_initiated);
 }
 
-void ExclusiveAccessManagerAndroid::RestoreBrowserFullscreenMode(JNIEnv* env) {
+void ExclusiveAccessManagerAndroid::RestoreBrowserFullscreenMode() {
   // Suppress the exit bubble because the user is already in browser immersive
   // mode and only triggered an Activity recreation (e.g. dark theme toggle);
   // re-showing the exit hint would be redundant and diverges from Desktop
@@ -100,11 +96,11 @@ void ExclusiveAccessManagerAndroid::RestoreBrowserFullscreenMode(JNIEnv* env) {
       /*user_initiated=*/false);
 }
 
-bool ExclusiveAccessManagerAndroid::IsFullscreenForBrowser(JNIEnv* env) {
+bool ExclusiveAccessManagerAndroid::IsFullscreenForBrowser() {
   return eam_.fullscreen_controller()->IsFullscreenForBrowser();
 }
 
-bool ExclusiveAccessManagerAndroid::HasExclusiveAccess(JNIEnv* env) {
+bool ExclusiveAccessManagerAndroid::HasExclusiveAccess() {
   // Check `eac_->IsFullscreen()` (whether Java's FullscreenManager actually
   // entered persistent fullscreen, covering both tab fullscreen and browser
   // immersive mode) rather than `FullscreenController::IsTabFullscreen()`. If
@@ -119,7 +115,6 @@ bool ExclusiveAccessManagerAndroid::HasExclusiveAccess(JNIEnv* env) {
 }
 
 bool ExclusiveAccessManagerAndroid::IsFullscreenForTabOrPending(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -147,17 +142,15 @@ bool ExclusiveAccessManagerAndroid::HandleKeyEvent(
 }
 
 bool ExclusiveAccessManagerAndroid::PreHandleKeyboardEvent(
-    JNIEnv* env,
     int64_t nativeKeyEvent) {
   return HandleKeyEvent(
       *reinterpret_cast<input::NativeWebKeyboardEvent*>(nativeKeyEvent));
 }
 
-bool ExclusiveAccessManagerAndroid::PreHandleEscapeKeyEvent(JNIEnv* env,
-                                                            bool is_key_down,
+bool ExclusiveAccessManagerAndroid::PreHandleEscapeKeyEvent(bool is_key_down,
                                                             int meta_state) {
   if (is_key_down) {
-    if (!HasExclusiveAccess(env)) {
+    if (!HasExclusiveAccess()) {
       content::WebContents* active_wc =
           eac_->GetWebContentsForExclusiveAccess();
       if (!active_wc ||
@@ -182,7 +175,6 @@ bool ExclusiveAccessManagerAndroid::PreHandleEscapeKeyEvent(JNIEnv* env,
 }
 
 void ExclusiveAccessManagerAndroid::RequestKeyboardLock(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
     bool escKeyLocked) {
   content::WebContents* wc =
@@ -192,7 +184,6 @@ void ExclusiveAccessManagerAndroid::RequestKeyboardLock(
 }
 
 void ExclusiveAccessManagerAndroid::CancelKeyboardLockRequest(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -200,12 +191,11 @@ void ExclusiveAccessManagerAndroid::CancelKeyboardLockRequest(
   eam_.keyboard_lock_controller()->CancelKeyboardLockRequest(wc);
 }
 
-bool ExclusiveAccessManagerAndroid::IsKeyboardLocked(JNIEnv* env) {
+bool ExclusiveAccessManagerAndroid::IsKeyboardLocked() {
   return eam_.keyboard_lock_controller()->IsKeyboardLockActive();
 }
 
 void ExclusiveAccessManagerAndroid::RequestPointerLock(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
     bool user_gesture,
     bool last_unlocked_by_target) {
@@ -216,15 +206,15 @@ void ExclusiveAccessManagerAndroid::RequestPointerLock(
                                                        last_unlocked_by_target);
 }
 
-void ExclusiveAccessManagerAndroid::LostPointerLock(JNIEnv* env) {
+void ExclusiveAccessManagerAndroid::LostPointerLock() {
   eam_.pointer_lock_controller()->ExitExclusiveAccessToPreviousState();
 }
 
-void ExclusiveAccessManagerAndroid::ExitExclusiveAccess(JNIEnv* env) {
+void ExclusiveAccessManagerAndroid::ExitExclusiveAccess() {
   eam_.ExitExclusiveAccess();
 }
 
-void ExclusiveAccessManagerAndroid::ExitAllExclusiveAccess(JNIEnv* env) {
+void ExclusiveAccessManagerAndroid::ExitAllExclusiveAccess() {
   // Suppress intermediate bubble updates (e.g. re-showing the browser
   // fullscreen snackbar between popping nested tab fullscreen and popping
   // browser immersive mode) while tearing down all exclusive access modes.
@@ -241,42 +231,39 @@ void ExclusiveAccessManagerAndroid::ExitAllExclusiveAccess(JNIEnv* env) {
 }
 
 void ExclusiveAccessManagerAndroid::OnTabDeactivated(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   eam_.OnTabDeactivated(
       content::WebContents::FromJavaWebContents(jweb_contents));
 }
 
 void ExclusiveAccessManagerAndroid::OnTabDetachedFromView(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   eam_.OnTabDetachedFromView(
       content::WebContents::FromJavaWebContents(jweb_contents));
 }
 
 void ExclusiveAccessManagerAndroid::OnTabClosing(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   eam_.OnTabClosing(content::WebContents::FromJavaWebContents(jweb_contents));
 }
 
-bool ExclusiveAccessManagerAndroid::IsPointerLocked(JNIEnv* env) {
+bool ExclusiveAccessManagerAndroid::IsPointerLocked() {
   return eam_.pointer_lock_controller()->IsPointerLocked();
 }
 
 void ExclusiveAccessManagerAndroid::ForceActiveTab(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_tab) {
+    jni_zero::JavaRef<JTab> j_tab) {
   eac_->ForceActiveTab(env, j_tab);
 }
 
 static jni_zero::JniUniquePtr<ExclusiveAccessManagerAndroid>
 JNI_ExclusiveAccessManager_Init(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jeam,
-    jni_zero::JavaRef<jobject> j_window_android,
-    jni_zero::JavaRef<jobject> j_fullscreen_manager,
-    jni_zero::JavaRef<jobject> j_activity_tab_provider) {
+    jni_zero::JavaRef<JExclusiveAccessManager> jeam,
+    jni_zero::JavaRef<JWindowAndroid> j_window_android,
+    jni_zero::JavaRef<JFullscreenManager> j_fullscreen_manager,
+    jni_zero::JavaRef<JActivityTabProvider> j_activity_tab_provider) {
   return jni_zero::MakeUnique<ExclusiveAccessManagerAndroid>(
       env, jeam, j_window_android, j_fullscreen_manager,
       j_activity_tab_provider);

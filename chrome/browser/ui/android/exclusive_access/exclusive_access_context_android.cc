@@ -16,12 +16,12 @@
 
 ExclusiveAccessContextAndroid::ExclusiveAccessContextAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_window_android,
-    jni_zero::JavaRef<jobject> j_fullscreen_manager,
-    jni_zero::JavaRef<jobject> j_activity_tab_provider) {
-  java_context_.Reset(Java_ExclusiveAccessContext_create(
-      env, jni_zero::MakeRaw(this),
-      j_window_android, j_fullscreen_manager, j_activity_tab_provider));
+    jni_zero::JavaRef<JWindowAndroid> j_window_android,
+    jni_zero::JavaRef<JFullscreenManager> j_fullscreen_manager,
+    jni_zero::JavaRef<JActivityTabProvider> j_activity_tab_provider) {
+  java_context_.Reset(ExclusiveAccessContextJni::create(
+      env, jni_zero::MakeRaw(this), j_window_android, j_fullscreen_manager,
+      j_activity_tab_provider));
 }
 
 ExclusiveAccessContextAndroid::ExclusiveAccessContextAndroid() = default;
@@ -35,20 +35,20 @@ void ExclusiveAccessContextAndroid::SetBubbleForTesting(  // IN-TEST
 
 void ExclusiveAccessContextAndroid::Destroy(JNIEnv* env) {
   if (java_context_) {
-    Java_ExclusiveAccessContext_destroy(env, java_context_);
+    java_context_->destroy(env);
   }
 }
 
 Profile* ExclusiveAccessContextAndroid::GetProfile() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JProfile> java_profile =
-      Java_ExclusiveAccessContext_getProfile(env, java_context_);
+      java_context_->getProfile(env);
   return Profile::FromJavaObject(java_profile);
 }
 
 bool ExclusiveAccessContextAndroid::IsFullscreen() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ExclusiveAccessContext_isFullscreen(env, java_context_);
+  return java_context_->isFullscreen(env);
 }
 
 void ExclusiveAccessContextAndroid::EnterFullscreen(
@@ -56,8 +56,8 @@ void ExclusiveAccessContextAndroid::EnterFullscreen(
     ExclusiveAccessBubbleType bubble_type,
     FullscreenTabParams fullscreen_tab_params) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExclusiveAccessContext_enterFullscreenModeForTab(
-      env, java_context_, fullscreen_tab_params.display_id,
+  java_context_->enterFullscreenModeForTab(
+      env, fullscreen_tab_params.display_id,
       fullscreen_tab_params.prefers_navigation_bar,
       fullscreen_tab_params.prefers_status_bar);
 
@@ -77,7 +77,7 @@ void ExclusiveAccessContextAndroid::EnterFullscreen(
 
 void ExclusiveAccessContextAndroid::ExitFullscreen() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExclusiveAccessContext_exitFullscreenModeForTab(env, java_context_);
+  java_context_->exitFullscreenModeForTab(env);
 }
 
 void ExclusiveAccessContextAndroid::UpdateExclusiveAccessBubble(
@@ -177,16 +177,11 @@ void ExclusiveAccessContextAndroid::OnExclusiveAccessUserInput() {
   }
 }
 
-void ExclusiveAccessContextAndroid::OnExclusiveAccessUserInput(JNIEnv* env) {
-  OnExclusiveAccessUserInput();
-}
-
 content::WebContents*
 ExclusiveAccessContextAndroid::GetWebContentsForExclusiveAccess() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JWebContents> j_web_contents =
-      Java_ExclusiveAccessContext_getWebContentsForExclusiveAccess(
-          env, java_context_);
+      java_context_->getWebContentsForExclusiveAccess(env);
 
   return content::WebContents::FromJavaWebContents(j_web_contents);
 }
@@ -201,8 +196,8 @@ bool ExclusiveAccessContextAndroid::CanUserExitFullscreen() const {
 
 void ExclusiveAccessContextAndroid::ForceActiveTab(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_tab) {
-  Java_ExclusiveAccessContext_forceActiveTab(env, java_context_, j_tab);
+    jni_zero::JavaRef<JTab> j_tab) {
+  java_context_->forceActiveTab(env, j_tab);
 }
 
 base::AutoReset<bool> ExclusiveAccessContextAndroid::SuppressBubbleUpdates() {

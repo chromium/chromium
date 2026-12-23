@@ -11,10 +11,9 @@ source_set("exclusive_access") {
     "exclusive_access_manager_android.cc",
     "exclusive_access_manager_android.h",
   ]
-  public_deps = [ "//content/public/android:content_public_browser_jni" ]
+  public_deps = [ "//chrome/android:chrome_jni_headers" ]
   deps = [
     "//base",
-    "//chrome/android:jni_headers",
     "//chrome/browser/profiles",
     "//chrome/browser/ui/exclusive_access",
     "//components/fullscreen_control",

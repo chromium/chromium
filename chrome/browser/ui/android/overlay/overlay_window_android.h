@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
 #include "base/unguessable_token.h"
+#include "chrome/android/chrome_jni_headers/VideoOverlayActivity_shared_jni.h"
 #include "content/public/browser/immersive_playback_options.h"
 #include "content/public/browser/overlay_window.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -40,21 +41,23 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
       content::VideoPictureInPictureWindowController* controller);
   ~OverlayWindowAndroid() override;
   void DestroyStartedByJava(JNIEnv* env);
-  void TogglePlayPause(JNIEnv* env, bool toggleOn);
-  void NextTrack(JNIEnv* env);
-  void PreviousTrack(JNIEnv* env);
-  void NextSlide(JNIEnv* env);
-  void PreviousSlide(JNIEnv* env);
-  void ToggleMicrophone(JNIEnv* env, bool toggleOn);
-  void ToggleCamera(JNIEnv* env, bool toggleOn);
-  void HangUp(JNIEnv* env);
+  void TogglePlayPause(bool toggleOn);
+  void NextTrack();
+  void PreviousTrack();
+  void NextSlide();
+  void PreviousSlide();
+  void ToggleMicrophone(bool toggleOn);
+  void ToggleCamera(bool toggleOn);
+  void HangUp();
+  // Keeps `JNIEnv*` to distinguish this JNI entry point (which notifies
+  // `AutoPictureInPictureTabHelper`) from `VideoOverlayWindow::Hide()`.
   void Hide(JNIEnv* env);
-  void CompositorViewCreated(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> compositor_view);
-  virtual void OnViewSizeChanged(JNIEnv* env, int32_t width, int32_t height);
-  void OnBackToTab(JNIEnv* env);
-  void OnDismissal(JNIEnv* env);
-  void SeekTo(JNIEnv* env, int64_t position_ms);
+  void CompositorViewCreated(
+      jni_zero::JavaRef<JCompositorView> compositor_view);
+  virtual void OnViewSizeChanged(int32_t width, int32_t height);
+  void OnBackToTab();
+  void OnDismissal();
+  void SeekTo(int64_t position_ms);
 
   // ui::WindowAndroidObserver implementation.
   void OnRootWindowVisibilityChanged(bool visible) override {}
@@ -96,7 +99,7 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
       const content::ImmersiveOptions& options) override {}
 
   virtual void Initialize(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> self,
+                          jni_zero::JavaRef<JVideoOverlayActivity> self,
                           ui::WindowAndroid* window_android);
 
   void OnWindowDestroyedJava();

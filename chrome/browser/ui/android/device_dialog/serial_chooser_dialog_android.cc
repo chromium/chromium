@@ -36,17 +36,16 @@
 namespace {
 
 std::unique_ptr<SerialChooserDialogAndroid::JavaDialog>
-CreateJavaSerialChooserDialog(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> window_android,  // Java Type: WindowAndroid
-    const std::u16string& origin,
-    security_state::SecurityLevel security_level,
-    jni_zero::JavaRef<jobject> profile,  // Java Type: Profile
-    SerialChooserDialogAndroid* dialog) {
-  jni_zero::ScopedJavaLocalRef<jobject> j_dialog =
-      Java_SerialChooserDialog_create(env, window_android, origin,
-                                      security_level, profile,
-                                      jni_zero::MakeRaw(dialog));
+CreateJavaSerialChooserDialog(JNIEnv* env,
+                              jni_zero::JavaRef<JWindowAndroid> window_android,
+                              const std::u16string& origin,
+                              security_state::SecurityLevel security_level,
+                              jni_zero::JavaRef<JProfile> profile,
+                              SerialChooserDialogAndroid* dialog) {
+  jni_zero::ScopedJavaLocalRef<JSerialChooserDialog> j_dialog =
+      SerialChooserDialogJni::create(env, window_android, origin,
+                                     security_level, profile,
+                                     jni_zero::MakeRaw(dialog));
   if (j_dialog.is_null()) {
     return nullptr;
   }
@@ -63,7 +62,7 @@ GetCreateJavaSerialChooserDialogCallback() {
 // JavaDialog
 
 SerialChooserDialogAndroid::JavaDialog::JavaDialog(
-    jni_zero::JavaRef<jobject> dialog)
+    jni_zero::JavaRef<JSerialChooserDialog> dialog)
     : j_dialog_(dialog) {}
 
 SerialChooserDialogAndroid::JavaDialog::~JavaDialog() {
@@ -74,39 +73,34 @@ void SerialChooserDialogAndroid::JavaDialog::Close() {
   if (j_dialog_.is_null()) {
     return;
   }
-  Java_SerialChooserDialog_closeDialog(jni_zero::AttachCurrentThread(),
-                                       j_dialog_);
+  j_dialog_->closeDialog(jni_zero::AttachCurrentThread());
   j_dialog_.Reset();
 }
 
 void SerialChooserDialogAndroid::JavaDialog::SetIdleState() const {
-  Java_SerialChooserDialog_setIdleState(jni_zero::AttachCurrentThread(),
-                                        j_dialog_);
+  j_dialog_->setIdleState(jni_zero::AttachCurrentThread());
 }
 
 void SerialChooserDialogAndroid::JavaDialog::AddDevice(
     const std::string& item_id,
     const std::u16string& device_name) const {
-  Java_SerialChooserDialog_addDevice(jni_zero::AttachCurrentThread(), j_dialog_,
-                                     item_id, device_name);
+  j_dialog_->addDevice(jni_zero::AttachCurrentThread(), item_id, device_name);
 }
 
 void SerialChooserDialogAndroid::JavaDialog::RemoveDevice(
     const std::string& item_id) const {
-  Java_SerialChooserDialog_removeDevice(jni_zero::AttachCurrentThread(),
-                                        j_dialog_, item_id);
+  j_dialog_->removeDevice(jni_zero::AttachCurrentThread(), item_id);
 }
 
 void SerialChooserDialogAndroid::JavaDialog::OnAdapterEnabledChanged(
     bool enabled) const {
-  Java_SerialChooserDialog_onAdapterEnabledChanged(
-      jni_zero::AttachCurrentThread(), j_dialog_, enabled);
+  j_dialog_->onAdapterEnabledChanged(jni_zero::AttachCurrentThread(), enabled);
 }
 
 void SerialChooserDialogAndroid::JavaDialog::OnAdapterAuthorizationChanged(
     bool authorized) const {
-  Java_SerialChooserDialog_onAdapterAuthorizationChanged(
-      jni_zero::AttachCurrentThread(), j_dialog_, authorized);
+  j_dialog_->onAdapterAuthorizationChanged(jni_zero::AttachCurrentThread(),
+                                           authorized);
 }
 
 // SerialChooserDialogAndroid
@@ -150,7 +144,7 @@ SerialChooserDialogAndroid::CreateInternal(
   }
 
   // Create (and show) the SerialChooser dialog.
-  jni_zero::ScopedJavaLocalRef<jobject> window_android =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> window_android =
       web_contents->GetNativeView()->GetWindowAndroid()->GetJavaObject();
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Permission delegation means the permission request should be
@@ -165,7 +159,7 @@ SerialChooserDialogAndroid::CreateInternal(
       Profile::FromBrowserContext(render_frame_host->GetBrowserContext());
   CHECK(profile);
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_profile_android =
+  jni_zero::ScopedJavaLocalRef<JProfile> j_profile_android =
       profile->GetJavaObject();
   CHECK(!j_profile_android.is_null());
 
@@ -195,7 +189,7 @@ SerialChooserDialogAndroid::~SerialChooserDialogAndroid() {
   controller_->set_view(nullptr);
 }
 
-void SerialChooserDialogAndroid::ListDevices(JNIEnv* env) {
+void SerialChooserDialogAndroid::ListDevices() {
   controller_->RefreshOptions();
 }
 
@@ -246,8 +240,7 @@ void SerialChooserDialogAndroid::OnAdapterAuthorizationChanged(
   java_dialog_->OnAdapterAuthorizationChanged(authorized);
 }
 
-void SerialChooserDialogAndroid::OnItemSelected(JNIEnv* env,
-                                                const std::string& item_id) {
+void SerialChooserDialogAndroid::OnItemSelected(const std::string& item_id) {
   auto it = std::ranges::find(item_id_map_, item_id);
   CHECK(it != item_id_map_.end());
   base::WeakPtr<SerialChooserDialogAndroid> weak_this =
@@ -260,19 +253,19 @@ void SerialChooserDialogAndroid::OnItemSelected(JNIEnv* env,
   std::move(on_close_).Run();
 }
 
-void SerialChooserDialogAndroid::OnDialogCancelled(JNIEnv* env) {
+void SerialChooserDialogAndroid::OnDialogCancelled() {
   Cancel();
 }
 
-void SerialChooserDialogAndroid::OpenSerialHelpPage(JNIEnv* env) {
+void SerialChooserDialogAndroid::OpenSerialHelpPage() {
   OpenHelpPage([this]() { controller_->OpenHelpCenterUrl(); });
 }
 
-void SerialChooserDialogAndroid::OpenAdapterOffHelpPage(JNIEnv* env) {
+void SerialChooserDialogAndroid::OpenAdapterOffHelpPage() {
   OpenHelpPage([this]() { controller_->OpenAdapterOffHelpUrl(); });
 }
 
-void SerialChooserDialogAndroid::OpenBluetoothPermissionHelpPage(JNIEnv* env) {
+void SerialChooserDialogAndroid::OpenBluetoothPermissionHelpPage() {
   OpenHelpPage([this]() { controller_->OpenBluetoothPermissionHelpUrl(); });
 }
 

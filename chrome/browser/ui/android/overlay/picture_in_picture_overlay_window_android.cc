@@ -84,7 +84,7 @@ class PictureInPictureOverlayWindowAndroid : public OverlayWindowAndroid {
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
     auto j_token = base::android::UnguessableTokenAndroid::Create(env, token_);
-    Java_PictureInPictureActivity_createActivity(
+    PictureInPictureActivityJni::createActivity(
         env, j_token,
         TabAndroid::FromWebContents(web_contents)->GetJavaObject(),
         source_bounds.x(), source_bounds.y(), source_bounds.width(),

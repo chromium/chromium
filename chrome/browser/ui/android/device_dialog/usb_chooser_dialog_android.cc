@@ -35,7 +35,7 @@ namespace {
 
 UsbChooserDialogAndroid::CreateJavaDialogCallback
 GetCreateJavaUsbChooserDialogCallback() {
-  return base::BindOnce(&Java_UsbChooserDialog_create);
+  return base::BindOnce(&UsbChooserDialogJni::create);
 }
 
 }  // namespace
@@ -79,7 +79,7 @@ UsbChooserDialogAndroid::CreateInternal(
   }
 
   // Create (and show) the UsbChooser dialog.
-  jni_zero::ScopedJavaLocalRef<jobject> window_android =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> window_android =
       web_contents->GetNativeView()->GetWindowAndroid()->GetJavaObject();
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Permission delegation means the permission request should be
@@ -94,7 +94,7 @@ UsbChooserDialogAndroid::CreateInternal(
       Profile::FromBrowserContext(render_frame_host->GetBrowserContext());
   CHECK(profile, base::NotFatalUntil::M162);
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_profile_android =
+  jni_zero::ScopedJavaLocalRef<JProfile> j_profile_android =
       profile->GetJavaObject();
   CHECK(!j_profile_android.is_null(), base::NotFatalUntil::M162);
 
@@ -122,8 +122,7 @@ UsbChooserDialogAndroid::UsbChooserDialogAndroid(
 
 UsbChooserDialogAndroid::~UsbChooserDialogAndroid() {
   if (!java_dialog_.is_null()) {
-    Java_UsbChooserDialog_closeDialog(jni_zero::AttachCurrentThread(),
-                                      java_dialog_);
+    java_dialog_->closeDialog(jni_zero::AttachCurrentThread());
   }
   controller_->set_view(nullptr);
 }
@@ -134,7 +133,7 @@ void UsbChooserDialogAndroid::OnOptionsInitialized() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_UsbChooserDialog_setIdleState(env, java_dialog_);
+  java_dialog_->setIdleState(env);
 }
 
 void UsbChooserDialogAndroid::OnOptionAdded(size_t index) {
@@ -146,7 +145,7 @@ void UsbChooserDialogAndroid::OnOptionAdded(size_t index) {
   item_id_map_.insert(item_id_map_.begin() + index, item_id_str);
 
   std::u16string device_name = controller_->GetOption(index);
-  Java_UsbChooserDialog_addDevice(env, java_dialog_, item_id_str, device_name);
+  java_dialog_->addDevice(env, item_id_str, device_name);
 }
 
 void UsbChooserDialogAndroid::OnOptionRemoved(size_t index) {
@@ -156,7 +155,7 @@ void UsbChooserDialogAndroid::OnOptionRemoved(size_t index) {
   std::string item_id = item_id_map_[index];
   item_id_map_.erase(item_id_map_.begin() + index);
 
-  Java_UsbChooserDialog_removeDevice(env, java_dialog_, item_id);
+  java_dialog_->removeDevice(env, item_id);
 }
 
 void UsbChooserDialogAndroid::OnOptionUpdated(size_t index) {
@@ -171,8 +170,7 @@ void UsbChooserDialogAndroid::OnRefreshStateChanged(bool refreshing) {
   NOTREACHED();
 }
 
-void UsbChooserDialogAndroid::OnItemSelected(JNIEnv* env,
-                                             const std::string& item_id) {
+void UsbChooserDialogAndroid::OnItemSelected(const std::string& item_id) {
   auto it = std::ranges::find(item_id_map_, item_id);
   CHECK(it != item_id_map_.end());
   base::WeakPtr<UsbChooserDialogAndroid> weak_this =
@@ -185,11 +183,11 @@ void UsbChooserDialogAndroid::OnItemSelected(JNIEnv* env,
   std::move(on_close_).Run();
 }
 
-void UsbChooserDialogAndroid::OnDialogCancelled(JNIEnv* env) {
+void UsbChooserDialogAndroid::OnDialogCancelled() {
   Cancel();
 }
 
-void UsbChooserDialogAndroid::LoadUsbHelpPage(JNIEnv* env) {
+void UsbChooserDialogAndroid::LoadUsbHelpPage() {
   base::WeakPtr<UsbChooserDialogAndroid> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   controller_->OpenHelpCenterUrl();

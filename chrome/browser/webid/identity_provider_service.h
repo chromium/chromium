@@ -9,6 +9,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
+#include "chrome/browser/webid/jni_headers/IdentityProviderService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content::webid {
@@ -62,13 +63,13 @@ class IdentityProviderService {
   void Disconnect(base::OnceCallback<void()> callback);
 
   // These callbacks need to be public as they are called from Java through JNI.
-  void OnDataFetched(JNIEnv* env, std::optional<std::string> data);
+  void OnDataFetched(std::optional<std::string> data);
 
-  void OnConnected(JNIEnv* env, bool success);
-  void OnDisconnected(JNIEnv* env);
+  void OnConnected(bool success);
+  void OnDisconnected();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JIdentityProviderService> java_obj_;
   base::OnceCallback<void(const std::optional<std::string>&)> callback_;
   base::OnceCallback<void(bool)> connect_callback_;
   base::OnceCallback<void()> disconnect_callback_;

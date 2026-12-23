@@ -59,10 +59,10 @@ source_set("webid") {
     "account_selection_view_android.cc",
     "account_selection_view_android.h",
   ]
+  public_deps = [ "//chrome/browser/ui/android/webid:jni_headers" ]
   deps = [
     "//base",
     "//chrome/browser/ui:ui_features",
-    "//chrome/browser/ui/android/webid:jni_headers",
     "//chrome/browser/ui/webid",
     "//content/public/browser",
     "//third_party/blink/public/mojom:mojom_platform",
