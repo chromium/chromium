@@ -21,6 +21,7 @@
 #import "url/origin.h"
 
 class GURL;
+struct PageContextEligibilityCheckResult;
 class PrefService;
 
 namespace origin_gating {
@@ -41,16 +42,6 @@ class ActorTool;
 class ActorToolFactory;
 class ActorToolRequest;
 class ToolController;
-
-// Context passed to `OriginGatingChecker::ComputeGatingDecision` for
-// `GateableEvent::kPageAction` checks so tab-specific predicates can inspect
-// the target `WebState`.
-struct PageActionGatingContext : public origin_gating::GatingDecisionContext {
-  explicit PageActionGatingContext(base::WeakPtr<web::WebState> web_state);
-  ~PageActionGatingContext() override;
-
-  base::WeakPtr<web::WebState> web_state;
-};
 
 // Executes a sequence of actions moving through the state machine.
 //
@@ -227,6 +218,13 @@ class ActorEngine : public ToolDelegate {
   // pass.
   void OnPreExecutionChecksComplete();
 
+  // Completes pre-execution checks after re-evaluating protected page content
+  // following an async confirmation prompt or frame/URL transition.
+  void OnPreExecutionContentRecheckComplete(
+      base::WeakPtr<web::WebState> web_state,
+      const GURL& gated_url,
+      PageContextEligibilityCheckResult result);
+
   // Interrupts the owner task on behalf of a tool. Posted by
   // `InterruptFromTool()`.
   void DoInterruptFromTool();
@@ -291,6 +289,10 @@ class ActorEngine : public ToolDelegate {
   // Holds a deferred `FinishedToolInvoke` call if a tool finishes while
   // `owner_task_` is in `kWaitingOnUser`.
   base::OnceClosure deferred_finish_tool_invoke_;
+
+  // Tracks the active `kPageAction` gating context so
+  // `CancelOngoingAndPendingActions()` can cancel in-flight evaluations.
+  base::WeakPtr<PageActionGatingContext> in_flight_page_action_gating_context_;
 
   // Weak pointer factory.
   base::WeakPtrFactory<ActorEngine> weak_ptr_factory_{this};

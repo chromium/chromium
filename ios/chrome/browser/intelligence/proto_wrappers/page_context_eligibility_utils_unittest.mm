@@ -277,6 +277,38 @@ TEST_F(PageContextEligibilityUtilsTest,
   CheckWebStatePageContextEligibility(&web_state_, kEligibilityCheckTimeout,
                                       main_blocked_future.GetCallback());
   EXPECT_FALSE(main_blocked_future.Get().is_eligible);
+
+  // Removing a stubbed main frame during the JS check also fails closed (e.g.
+  // same-URL reload/unload right after JS replies) and invalidates snapshots.
+  frames_manager->RemoveWebFrame(unstubbed_main_id);
+  auto stubbed_main_frame = web::FakeWebFrame::CreateMainWebFrame(main_url);
+  stubbed_main_frame->set_browser_state(profile_.get());
+  stubbed_main_frame->set_url(main_url);
+  const std::string stubbed_main_id = stubbed_main_frame->GetFrameId();
+  StubCheckShouldDetachResult(
+      stubbed_main_frame.get(),
+      base::DictValue().Set(kShouldDetachPageContextKey, false));
+  stubbed_main_frame->SetJavaScriptFunctionCallback(
+      kCheckShouldDetachFunction,
+      base::BindRepeating(&PostRemoveWebFrame, web_state_.GetWeakPtr(),
+                          stubbed_main_id));
+  frames_manager->AddWebFrame(std::move(stubbed_main_frame));
+
+  base::test::TestFuture<PageContextEligibilityCheckResult>
+      stubbed_main_removed_future;
+  CheckWebStatePageContextEligibility(
+      &web_state_, kEligibilityCheckTimeout,
+      stubbed_main_removed_future.GetCallback());
+  PageContextEligibilityCheckResult stubbed_main_removed_result =
+      stubbed_main_removed_future.Take();
+  EXPECT_FALSE(stubbed_main_removed_result.is_eligible);
+  EXPECT_TRUE(stubbed_main_removed_result.snapshot.main_frame_id.has_value());
+  EXPECT_FALSE(stubbed_main_removed_result.snapshot.inspected_main_frame_url
+                   .has_value());
+  // Even without `inspected_main_frame_url`, main-frame removal invalidates
+  // the snapshot via `main_frame_id`.
+  EXPECT_TRUE(HasWebStateEligibilitySnapshotChanged(
+      &web_state_, stubbed_main_removed_result.snapshot));
 }
 
 // Tests that `HasWebStateEligibilitySnapshotChanged` and
@@ -336,6 +368,63 @@ TEST_F(
       HasWebStateEligibilitySnapshotChanged(&web_state_, result.snapshot));
   EXPECT_TRUE(
       HasUninspectedIneligibleUrlInWebState(&web_state_, result.snapshot));
+}
+
+// Tests that `HasWebStateEligibilitySnapshotChanged` ignores benign subframe
+// removals after inspection, while still detecting a null WebState or main
+// frame removal.
+TEST_F(
+    PageContextEligibilityUtilsTest,
+    HasWebStateEligibilitySnapshotChangedIgnoresRemovedSubframeChecksMainFrame) {
+  const GURL main_url("https://example.com/main");
+  const GURL child_url("https://example.com/child");
+  web_state_.SetCurrentURL(main_url);
+  web::FakeWebFramesManager* frames_manager = AttachFramesManager();
+
+  std::unique_ptr<web::FakeWebFrame> main_frame =
+      web::FakeWebFrame::CreateMainWebFrame(main_url);
+  main_frame->set_browser_state(profile_.get());
+  main_frame->set_url(main_url);
+  const std::string main_id = main_frame->GetFrameId();
+  StubCheckShouldDetachResult(
+      main_frame.get(),
+      base::DictValue().Set(kShouldDetachPageContextKey, false));
+  frames_manager->AddWebFrame(std::move(main_frame));
+
+  std::unique_ptr<web::FakeWebFrame> child_frame =
+      web::FakeWebFrame::CreateChildWebFrame(child_url);
+  child_frame->set_browser_state(profile_.get());
+  child_frame->set_url(child_url);
+  const std::string child_id = child_frame->GetFrameId();
+  StubCheckShouldDetachResult(
+      child_frame.get(),
+      base::DictValue().Set(kShouldDetachPageContextKey, false));
+  frames_manager->AddWebFrame(std::move(child_frame));
+
+  base::test::TestFuture<PageContextEligibilityCheckResult> future;
+  CheckWebStatePageContextEligibility(&web_state_, kEligibilityCheckTimeout,
+                                      future.GetCallback());
+  PageContextEligibilityCheckResult result = future.Take();
+  ASSERT_TRUE(result.is_eligible);
+  EXPECT_FALSE(
+      HasWebStateEligibilitySnapshotChanged(&web_state_, result.snapshot));
+
+  // Removing a subframe does not invalidate the snapshot.
+  frames_manager->RemoveWebFrame(child_id);
+  EXPECT_FALSE(
+      HasWebStateEligibilitySnapshotChanged(&web_state_, result.snapshot));
+
+  // Null WebState or removing the main frame (including when inspected URL
+  // was not recorded, via `main_frame_id`) invalidates it.
+  EXPECT_TRUE(HasWebStateEligibilitySnapshotChanged(nullptr, result.snapshot));
+  PageContextEligibilitySnapshot snapshot_without_inspected_url =
+      result.snapshot;
+  snapshot_without_inspected_url.inspected_main_frame_url.reset();
+  frames_manager->RemoveWebFrame(main_id);
+  EXPECT_TRUE(
+      HasWebStateEligibilitySnapshotChanged(&web_state_, result.snapshot));
+  EXPECT_TRUE(HasWebStateEligibilitySnapshotChanged(
+      &web_state_, snapshot_without_inspected_url));
 }
 
 // Tests that a pending same-origin visible URL targeting a protected path

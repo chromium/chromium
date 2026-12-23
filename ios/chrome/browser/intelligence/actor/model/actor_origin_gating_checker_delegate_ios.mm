@@ -55,6 +55,11 @@ bool IsUrlSensitiveFromCommandLine(const GURL& url) {
 }
 }  // namespace
 
+PageActionGatingContext::PageActionGatingContext(
+    base::WeakPtr<web::WebState> web_state)
+    : web_state(std::move(web_state)) {}
+PageActionGatingContext::~PageActionGatingContext() = default;
+
 ActorOriginGatingCheckerDelegateIOS::ActorOriginGatingCheckerDelegateIOS(
     base::WeakPtr<EnterprisePolicyChecker> policy_checker,
     optimization_guide::OptimizationGuideDecider* optimization_guide_decider,
@@ -88,6 +93,12 @@ void ActorOriginGatingCheckerDelegateIOS::DoesOriginRequireUserConfirmation(
     DoesOriginRequireUserConfirmationCallback callback) const {
   // Navigation requests never prompt the user; responses and page actions do.
   if (event.is_navigation_request()) {
+    std::move(callback).Run(/*requires_user_confirmation=*/false);
+    return;
+  }
+
+  if (event.is_page_action() && context &&
+      static_cast<const PageActionGatingContext*>(context)->is_cancelled) {
     std::move(callback).Run(/*requires_user_confirmation=*/false);
     return;
   }
@@ -159,11 +170,24 @@ void ActorOriginGatingCheckerDelegateIOS::OnNoVerdict(
     return;
   }
 
+  if (event.is_page_action() && context &&
+      static_cast<const PageActionGatingContext*>(context)->is_cancelled) {
+    std::move(callback).Run(
+        {.is_allowed = false, .did_prompt_user = false, .bypass_cache = true});
+    return;
+  }
+
   const url::Origin destination_origin =
       url::Origin::Create(event.destination());
 
   if (requires_user_confirmation) {
+    base::WeakPtr<PageActionGatingContext> page_action_context =
+        (event.is_page_action() && context)
+            ? static_cast<PageActionGatingContext*>(context)
+                  ->weak_ptr_factory.GetWeakPtr()
+            : nullptr;
     RequestUserConfirmation(destination_origin, /*for_blocklisted_origin=*/true,
+                            std::move(page_action_context),
                             std::move(callback));
     return;
   }
@@ -188,6 +212,7 @@ void ActorOriginGatingCheckerDelegateIOS::OnNoVerdict(
       ShouldPromptUserForActorNavigationToNewOrigins()) {
     RequestUserConfirmation(destination_origin,
                             /*for_blocklisted_origin=*/false,
+                            /*page_action_context=*/nullptr,
                             std::move(callback));
     return;
   }
@@ -210,6 +235,7 @@ void ActorOriginGatingCheckerDelegateIOS::OnNoVerdict(
 void ActorOriginGatingCheckerDelegateIOS::RequestUserConfirmation(
     const url::Origin& destination_origin,
     bool for_blocklisted_origin,
+    base::WeakPtr<PageActionGatingContext> page_action_context,
     base::OnceCallback<void(NoVerdictResult)> callback) {
   if (!user_confirmation_callback_ || destination_origin.opaque()) {
     std::move(callback).Run(
@@ -221,12 +247,19 @@ void ActorOriginGatingCheckerDelegateIOS::RequestUserConfirmation(
       destination_origin, for_blocklisted_origin,
       base::BindOnce(
           &ActorOriginGatingCheckerDelegateIOS::OnUserConfirmationDecision,
-          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+          weak_ptr_factory_.GetWeakPtr(), std::move(page_action_context),
+          std::move(callback)));
 }
 
 void ActorOriginGatingCheckerDelegateIOS::OnUserConfirmationDecision(
+    base::WeakPtr<PageActionGatingContext> page_action_context,
     base::OnceCallback<void(NoVerdictResult)> callback,
     UserConfirmationDialogDecision decision) {
+  if (page_action_context && page_action_context->is_cancelled) {
+    std::move(callback).Run(
+        {.is_allowed = false, .did_prompt_user = false, .bypass_cache = true});
+    return;
+  }
   switch (decision) {
     case UserConfirmationDialogDecision::kDenied:
       std::move(callback).Run({.is_allowed = false,
@@ -234,6 +267,9 @@ void ActorOriginGatingCheckerDelegateIOS::OnUserConfirmationDecision(
                                .bypass_cache = false});
       return;
     case UserConfirmationDialogDecision::kApprovedByUser:
+      if (page_action_context) {
+        page_action_context->did_prompt_user = true;
+      }
       // `did_prompt_user = true` causes
       // `OriginGatingChecker::OnNoVerdictAnswer` to cache approved origins
       // under `DecisionSource::kCacheWithUserConfirmation`.

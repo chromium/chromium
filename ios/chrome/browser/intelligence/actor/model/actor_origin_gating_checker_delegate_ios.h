@@ -5,6 +5,8 @@
 #ifndef IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_ORIGIN_GATING_CHECKER_DELEGATE_IOS_H_
 #define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_ORIGIN_GATING_CHECKER_DELEGATE_IOS_H_
 
+#import <optional>
+
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
@@ -12,12 +14,39 @@
 #import "components/origin_gating/core/origin_gating_checker.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_eligibility_utils.h"
 
 namespace optimization_guide {
 class OptimizationGuideDecider;
 }  // namespace optimization_guide
 
+namespace web {
+class WebState;
+}  // namespace web
+
 namespace actor {
+
+// Context passed to `OriginGatingChecker::ComputeGatingDecision` for
+// `GateableEvent::kPageAction` checks so tab-specific predicates and
+// confirmation handling can inspect the target `WebState` and record
+// per-evaluation gating state.
+struct PageActionGatingContext : public origin_gating::GatingDecisionContext {
+  explicit PageActionGatingContext(base::WeakPtr<web::WebState> web_state);
+  ~PageActionGatingContext() override;
+
+  base::WeakPtr<web::WebState> web_state;
+  // Snapshot captured when page-content eligibility was evaluated so state
+  // changes during async gating or confirmation prompts can be detected.
+  std::optional<PageContextEligibilitySnapshot> eligibility_snapshot;
+  // True when an interactive user confirmation prompt was approved during
+  // this gating evaluation (not set for synchronous `kAutoApproved` sites).
+  bool did_prompt_user = false;
+  // Set by `ActorEngine::CancelOngoingAndPendingActions()` so remaining
+  // async predicates and `OnNoVerdict()` fail closed without prompting or
+  // seeding `OriginGatingCache`.
+  bool is_cancelled = false;
+  base::WeakPtrFactory<PageActionGatingContext> weak_ptr_factory{this};
+};
 
 // Custom predicates used by the Actor service origin gating checker.
 enum class ActorCustomPredicate {
@@ -33,6 +62,12 @@ enum class ActorCustomPredicate {
   // Blocks page actions on tabs currently showing a security interstitial or
   // network error page.
   kTabErrorDocument,
+  // Blocks navigations and page actions on provider-designated protected URLs
+  // or tabs with protected subframes.
+  kProtectedUrl,
+  // Blocks page actions when any frame in the tab signals detachment or fails
+  // native page-context eligibility for the active account.
+  kProtectedPageContent,
 };
 
 class EnterprisePolicyChecker;
@@ -84,17 +119,21 @@ class ActorOriginGatingCheckerDelegateIOS
                    base::OnceCallback<void(NoVerdictResult)> callback) override;
 
  private:
-  // Requests explicit user confirmation for navigating to `destination_origin`
-  // and resolves `callback` once the user responds. `for_blocklisted_origin` is
-  // true when triggered by the sensitive-site blocklist rather than a general
-  // new-origin prompt.
+  // Requests explicit user confirmation for navigating to or acting on
+  // `destination_origin` and resolves `callback` once the user responds.
+  // `for_blocklisted_origin` is true when triggered by the sensitive-site
+  // blocklist rather than a general new-origin prompt.
+  // `page_action_context` is non-null only for page-action checks, where
+  // interactive approval sets `did_prompt_user = true`.
   void RequestUserConfirmation(
       const url::Origin& destination_origin,
       bool for_blocklisted_origin,
+      base::WeakPtr<PageActionGatingContext> page_action_context,
       base::OnceCallback<void(NoVerdictResult)> callback);
 
   // Handles the user's decision from the confirmation prompt.
   void OnUserConfirmationDecision(
+      base::WeakPtr<PageActionGatingContext> page_action_context,
       base::OnceCallback<void(NoVerdictResult)> callback,
       UserConfirmationDialogDecision decision);
 

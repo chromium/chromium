@@ -229,11 +229,12 @@ bool EvaluateAndRecordFrameDetachResult(
     }
     return false;
   }
-  // Fail closed if the main frame disappeared before returning a JS result.
+  // Fail closed whenever the main frame disappeared during inspection (even if
+  // JS already replied, e.g. on a same-URL reload or frame swap).
   // For removed subframes (e.g., transient ad iframes), rely on the provider
   // `IsPageContextEligible()` verdict above (which already fails closed on
   // `std::nullopt` for hosts that require DOM metadata).
-  return is_main_frame && !result.has_value();
+  return is_main_frame;
 }
 
 }  // namespace
@@ -357,11 +358,27 @@ bool HasWebStateEligibilitySnapshotChanged(
   if (!web_state) {
     return true;
   }
-  return GetActiveAccountEmailForWebState(web_state) !=
-             snapshot.account_email ||
-         web_state->GetLastCommittedURL() != snapshot.committed_url ||
-         web_state->GetVisibleURL() != snapshot.visible_url ||
-         GetFrameEligibilitySnapshot(web_state) != snapshot.frames;
+  if (GetActiveAccountEmailForWebState(web_state) != snapshot.account_email ||
+      web_state->GetLastCommittedURL() != snapshot.committed_url ||
+      web_state->GetVisibleURL() != snapshot.visible_url) {
+    return true;
+  }
+  if (snapshot.main_frame_id.has_value() ||
+      snapshot.inspected_main_frame_url.has_value()) {
+    web::WebFramesManager* manager = GetWebFramesManagerForWebState(web_state);
+    web::WebFrame* main_frame = manager ? manager->GetMainWebFrame() : nullptr;
+    if (!main_frame || (snapshot.main_frame_id.has_value() &&
+                        main_frame->GetFrameId() != *snapshot.main_frame_id)) {
+      return true;
+    }
+  }
+  // Ignore benign subframe removals after snapshot capture (allowed by
+  // `EvaluateAndRecordFrameDetachResult`), while flagging any newly added or
+  // navigated live frame.
+  const std::vector<std::pair<std::string, GURL>> current_frames =
+      GetFrameEligibilitySnapshot(web_state);
+  return !std::includes(snapshot.frames.begin(), snapshot.frames.end(),
+                        current_frames.begin(), current_frames.end());
 }
 
 void CheckWebStatePageContextEligibility(
@@ -380,6 +397,12 @@ void CheckWebStatePageContextEligibility(
   snapshot.committed_url = web_state->GetLastCommittedURL();
   snapshot.visible_url = web_state->GetVisibleURL();
   snapshot.frames = GetFrameEligibilitySnapshot(web_state);
+  if (web::WebFramesManager* manager =
+          GetWebFramesManagerForWebState(web_state)) {
+    if (web::WebFrame* main_frame = manager->GetMainWebFrame()) {
+      snapshot.main_frame_id = main_frame->GetFrameId();
+    }
+  }
 
   if (HasProtectedUrlInWebState(web_state)) {
     PostEligibilityCheckResult(/*is_eligible=*/false, std::move(snapshot),

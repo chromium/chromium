@@ -9,16 +9,20 @@
 #import <string_view>
 #import <vector>
 
+#import "base/containers/span.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/location.h"
 #import "base/memory/weak_ptr.h"
 #import "base/run_loop.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
+#import "base/values.h"
 #import "components/actor/core/actor_switches.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/safety_list_manager.h"
@@ -41,6 +45,8 @@
 #import "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
@@ -59,6 +65,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
@@ -68,13 +75,19 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
+#import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/providers/intelligence/proto_wrappers/test_page_context_wrapper_api.h"
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/components/security_interstitials/ios_security_interstitial_page.h"
+#import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -89,6 +102,65 @@ constexpr char kSourceUrl[] = "https://safe.com";
 constexpr char kSensitiveOptGuideHost[] = "sensitive-opt-guide.com";
 constexpr char kSensitiveOptGuideLoginUrl[] =
     "https://sensitive-opt-guide.com/login";
+constexpr char kCheckShouldDetachFunction[] =
+    "pageContextExtractor.checkShouldDetach";
+constexpr char kShouldDetachPageContextKey[] = "shouldDetachPageContext";
+constexpr char kEligibilityMetaTagsKey[] = "eligibilityMetaTags";
+constexpr char kTestEligibilityTagName[] = "test-eligibility-tag";
+constexpr char kTestAccountEmail[] = "user@example.com";
+constexpr char kSensitiveOptGuidePageUrl[] =
+    "https://sensitive-opt-guide.com/page";
+
+// Test eligibility predicate requiring present metadata and rejecting any
+// `test-eligibility-tag` value that mismatches `account_email`.
+bool CheckTestAccountMetaTagEligibility(
+    std::vector<std::string>* observed_emails,
+    const GURL& url,
+    std::optional<base::span<const ios::provider::PageContextMetaTag>> tags,
+    std::string_view account_email) {
+  observed_emails->push_back(std::string(account_email));
+  if (!tags.has_value()) {
+    return false;
+  }
+  for (const auto& tag : *tags) {
+    if (tag.name == kTestEligibilityTagName &&
+        !base::EqualsCaseInsensitiveASCII(tag.content, account_email)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Removes `frame_id` from `web_state`'s PageContextExtractor frames manager.
+void RemoveWebFrameNow(base::WeakPtr<web::WebState> web_state,
+                       const std::string& frame_id) {
+  if (!web_state) {
+    return;
+  }
+  if (auto* mgr = static_cast<web::FakeWebFramesManager*>(
+          web_state->GetWebFramesManager(
+              PageContextExtractorJavaScriptFeature::GetInstance()
+                  ->GetSupportedContentWorld()))) {
+    mgr->RemoveWebFrame(frame_id);
+  }
+}
+
+// Schedules asynchronous removal of `frame_id`. Defers removal past
+// `FakeWebFrameImpl::CallJavaScriptFunction()` so the frame outlives the
+// synchronous call, while running before the posted JS reply executes.
+void PostRemoveWebFrame(base::WeakPtr<web::WebState> web_state,
+                        const std::string& frame_id) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&RemoveWebFrameNow, std::move(web_state), frame_id));
+}
+
+// Pauses `task` once when `checkShouldDetach` is dispatched on `frame`.
+void PauseTaskOnCheckShouldDetach(ActorTask* task, web::FakeWebFrame* frame) {
+  frame->SetJavaScriptFunctionCallback(kCheckShouldDetachFunction,
+                                       base::NullCallback());
+  task->Pause();
+}
 
 // Returns the provenance attributed to tasks created by these tests.
 TaskSourceInfo TestSource() {
@@ -222,7 +294,11 @@ namespace actor {
 // Test fixture for ActorEngine.
 class ActorEngineTest : public PlatformTest {
  protected:
-  ActorEngineTest() { scoped_feature_list_.InitAndEnableFeature(kActorTools); }
+  explicit ActorEngineTest(base::test::TaskEnvironment::TimeSource time_source =
+                               base::test::TaskEnvironment::TimeSource::DEFAULT)
+      : task_environment_(time_source) {
+    scoped_feature_list_.InitAndEnableFeature(kActorTools);
+  }
 
   void SetUp() override {
     PlatformTest::SetUp();
@@ -266,7 +342,12 @@ class ActorEngineTest : public PlatformTest {
 
   // Hook for subclasses to register additional testing factories on `builder`
   // before `profile_` is built.
-  virtual void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) {}
+  virtual void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) {
+    builder.AddTestingFactory(
+        IdentityManagerFactory::GetInstance(),
+        base::BindOnce(&IdentityTestEnvironmentBrowserStateAdaptor::
+                           BuildIdentityManagerForTests));
+  }
 
   // Returns the factory used by the task to create tools. Overridden by
   // fixtures that drive tool validation and execution by hand.
@@ -1145,8 +1226,15 @@ TEST_F(ActorEngineFailCurrentToolTest,
 
 class ActorEngineOriginGatingTest : public ActorEngineTest {
  public:
+  ActorEngineOriginGatingTest() = default;
+  explicit ActorEngineOriginGatingTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : ActorEngineTest(time_source) {}
+
   void SetUp() override {
     ActorEngineTest::SetUp();
+    web::test::OverrideJavaScriptFeatures(
+        profile_.get(), {PageContextExtractorJavaScriptFeature::GetInstance()});
     checker_ = engine_->GetOriginGatingChecker();
     ASSERT_NE(checker_, nullptr);
   }
@@ -1161,10 +1249,87 @@ class ActorEngineOriginGatingTest : public ActorEngineTest {
     // subsequent tests.
     actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
                                     "{}");
+    ios::provider::test::ResetPageContextWrapperApiForTesting();
+    stubbed_js_results_.clear();
     ActorEngineTest::TearDown();
   }
 
  protected:
+  // Attaches a `FakeWebFramesManager` with a single main frame at `url` (and
+  // optional `security_origin`, defaulting to `url`'s origin) to `web_state`
+  // and returns the main frame pointer.
+  web::FakeWebFrame* AttachFakeMainFrame(
+      web::FakeWebState* web_state,
+      const GURL& url,
+      std::optional<url::Origin> security_origin = std::nullopt) {
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    std::unique_ptr<web::FakeWebFrame> main_frame =
+        web::FakeWebFrame::CreateMainWebFrame(
+            security_origin.value_or(url::Origin::Create(url)));
+    main_frame->set_browser_state(profile_.get());
+    main_frame->set_url(url);
+    web::FakeWebFrame* main_frame_ptr = main_frame.get();
+    frames_manager->AddWebFrame(std::move(main_frame));
+    web_state->SetWebFramesManager(
+        PageContextExtractorJavaScriptFeature::GetInstance()
+            ->GetSupportedContentWorld(),
+        std::move(frames_manager));
+    return main_frame_ptr;
+  }
+
+  // Appends a child `FakeWebFrame` at `url` to `web_state`'s existing
+  // `FakeWebFramesManager` and returns the child frame pointer.
+  web::FakeWebFrame* AttachFakeChildFrame(web::FakeWebState* web_state,
+                                          const GURL& url) {
+    std::unique_ptr<web::FakeWebFrame> child_frame =
+        web::FakeWebFrame::CreateChildWebFrame(url);
+    child_frame->set_browser_state(profile_.get());
+    child_frame->set_url(url);
+    web::FakeWebFrame* child_frame_ptr = child_frame.get();
+    static_cast<web::FakeWebFramesManager*>(
+        web_state->GetWebFramesManager(
+            PageContextExtractorJavaScriptFeature::GetInstance()
+                ->GetSupportedContentWorld()))
+        ->AddWebFrame(std::move(child_frame));
+    return child_frame_ptr;
+  }
+
+  // Stubs `kCheckShouldDetachFunction` on `frame` to return `result`, keeping
+  // the underlying `base::Value` alive until `TearDown()`.
+  void StubCheckShouldDetachResult(web::FakeWebFrame* frame,
+                                   base::DictValue result) {
+    stubbed_js_results_.push_back(
+        std::make_unique<base::Value>(std::move(result)));
+    frame->AddJsResultForFunctionCall(stubbed_js_results_.back().get(),
+                                      kCheckShouldDetachFunction);
+  }
+
+  // Convenience overload stubbing `kShouldDetachPageContextKey` to
+  // `should_detach`.
+  void StubCheckShouldDetachResult(web::FakeWebFrame* frame,
+                                   bool should_detach) {
+    StubCheckShouldDetachResult(
+        frame,
+        base::DictValue().Set(kShouldDetachPageContextKey, should_detach));
+  }
+
+  // Executes a single `ActivateTab` action on `tab_id` and returns its
+  // `ToolExecutionResult`, or `std::nullopt` (recording a test failure) if an
+  // unexpected number of results is returned.
+  std::optional<ToolExecutionResult> PerformActivateTabAction(int tab_id) {
+    optimization_guide::proto::Action activate_action;
+    activate_action.mutable_activate_tab()->set_tab_id(tab_id);
+    std::vector<std::unique_ptr<ActorToolRequest>> actions;
+    actions.push_back(std::make_unique<ActorToolRequest>(activate_action));
+    base::test::TestFuture<PerformActionsResult> future;
+    task_->Act(std::move(actions), "Acting", future.GetCallback());
+    std::vector<ActionResult> results = std::move(future.Take().action_results);
+    EXPECT_EQ(1u, results.size());
+    if (results.size() != 1u) {
+      return std::nullopt;
+    }
+    return std::move(results[0].tool_result);
+  }
   struct ControlledTab {
     int tab_id = 0;
     raw_ptr<web::FakeWebState> web_state = nullptr;
@@ -1234,6 +1399,10 @@ class ActorEngineOriginGatingTest : public ActorEngineTest {
     return ComputeDecision(checker, std::move(event), std::move(context));
   }
 
+  // Owns stubbed JS results referenced by raw pointer from `FakeWebFrame`;
+  // must outlive `test_browser_` (cleared after `test_browser_.reset()` in
+  // `TearDown()`).
+  std::vector<std::unique_ptr<base::Value>> stubbed_js_results_;
   // Bound to `profile_`; must be destroyed before `profile_` (and reset in
   // `TearDown()` before `ActorEngineTest::TearDown()`).
   std::unique_ptr<TestBrowser> test_browser_;
@@ -3094,6 +3263,329 @@ TEST_F(ActorEngineOriginGatingTest,
   EXPECT_TRUE(nav_results[0].tool_result.IsOk());
 }
 
+// Tests that `IsAcceptableNavigationDestination` blocks a protected URL
+// even when its origin was previously allowed and cached.
+TEST_F(ActorEngineOriginGatingTest,
+       IsAcceptableNavigationDestinationProtectedUrlBlockedEvenWhenCached) {
+  ios::provider::test::SetProtectedUrlCallbackForTesting(
+      base::BindRepeating([](const GURL& url) {
+        return url.path().find("/restricted/") != std::string::npos;
+      }));
+  checker_->AllowNavigationTo(url::Origin::Create(GURL("https://example.com")),
+                              /*is_user_confirmed=*/true);
+
+  base::test::TestFuture<ToolExecutionResult> allowed_dest_future;
+  engine_->IsAcceptableNavigationDestination(
+      GURL("https://example.com/allowed"), allowed_dest_future.GetCallback());
+  EXPECT_TRUE(allowed_dest_future.Get().IsOk());
+
+  // Protected URL on the same cached origin must still be blocked.
+  base::test::TestFuture<ToolExecutionResult> blocked_dest_future;
+  engine_->IsAcceptableNavigationDestination(
+      GURL("https://example.com/restricted/item"),
+      blocked_dest_future.GetCallback());
+  EXPECT_FALSE(blocked_dest_future.Get().IsOk());
+  EXPECT_EQ(blocked_dest_future.Get().code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+}
+
+// Tests that `kNavigationResponse` gating blocks a protected URL even on
+// a same-origin navigation where `kAllowSameOrigin` would otherwise allow it.
+TEST_F(ActorEngineOriginGatingTest,
+       ImplicitNavigationProtectedUrlBlockedEvenSameOrigin) {
+  ios::provider::test::SetProtectedUrlCallbackForTesting(
+      base::BindRepeating([](const GURL& url) {
+        return url.path().find("/restricted/") != std::string::npos;
+      }));
+
+  ControlledTab tab = AddControlledTab(GURL("https://example.com/page"));
+  tab.navigation_manager->set_simulated_response_url(
+      GURL("https://example.com/restricted/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_navigate()->set_url("https://example.com/allowed");
+  action.mutable_navigate()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Navigating", future.GetCallback());
+  const std::vector<ActionResult>& results = future.Get().action_results;
+
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  ASSERT_TRUE(tab.navigation_manager->last_response_decision().has_value());
+  EXPECT_TRUE(tab.navigation_manager->last_response_decision()
+                  ->ShouldCancelNavigation());
+}
+
+// Tests that pre-execution `kPageAction` gating blocks a page action when the
+// target tab's main-frame URL is a protected URL.
+TEST_F(ActorEngineOriginGatingTest, ActProtectedMainFrameUrlBlocksPageAction) {
+  ControlledTab tab = AddControlledTab(GURL("https://example.com/page"));
+
+  std::optional<ToolExecutionResult> allowed_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(allowed_result.has_value());
+  EXPECT_TRUE(allowed_result->IsOk());
+
+  ios::provider::test::SetProtectedUrlForTesting(true);
+  std::optional<ToolExecutionResult> blocked_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(blocked_result.has_value());
+  EXPECT_FALSE(blocked_result->IsOk());
+  EXPECT_EQ(blocked_result->code(), mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that pre-execution `kPageAction` gating blocks a page action when a
+// subframe in the target tab has a protected URL.
+TEST_F(ActorEngineOriginGatingTest, ActProtectedSubframeUrlBlocksPageAction) {
+  ios::provider::test::SetProtectedUrlCallbackForTesting(base::BindRepeating(
+      [](const GURL& url) { return url.host() == "restricted.example"; }));
+
+  const GURL host_url("https://safe.com/host");
+  ControlledTab tab = AddControlledTab(host_url);
+  AttachFakeMainFrame(tab.web_state.get(), host_url);
+  AttachFakeChildFrame(tab.web_state.get(),
+                       GURL("https://restricted.example/embed"));
+
+  std::optional<ToolExecutionResult> result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(result->IsOk());
+  EXPECT_EQ(result->code(), mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that pre-execution `kPageAction` gating blocks when
+// `checkShouldDetach` signals detachment and allows when false.
+TEST_F(ActorEngineOriginGatingTest,
+       ActProtectedPageContentBlocksAndAllowedContentPermitsPageAction) {
+  const GURL url("https://safe.com/page");
+  ControlledTab tab = AddControlledTab(url);
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), url);
+
+  StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/true);
+  std::optional<ToolExecutionResult> blocked_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(blocked_result.has_value());
+  EXPECT_FALSE(blocked_result->IsOk());
+  EXPECT_EQ(blocked_result->code(), mojom::ActionResultCode::kUrlBlocked);
+
+  StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/false);
+  std::optional<ToolExecutionResult> allowed_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(allowed_result.has_value());
+  EXPECT_TRUE(allowed_result->IsOk());
+}
+
+// Tests that pre-execution `kPageAction` gating blocks when
+// `checkShouldDetach` returns eligibility meta tags that fail
+// `ios::provider::IsPageContextEligible()` for the active account, and allows
+// when eligible.
+TEST_F(ActorEngineOriginGatingTest,
+       ActIneligibleMetaTagBlocksAndMatchingMetaTagPermitsPageAction) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(profile_.get()), kTestAccountEmail,
+      signin::ConsentLevel::kSignin);
+  std::vector<std::string> observed_emails;
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(&CheckTestAccountMetaTagEligibility,
+                          &observed_emails));
+
+  const GURL url("https://example.com/item/123");
+  ControlledTab tab = AddControlledTab(url);
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), url);
+
+  StubCheckShouldDetachResult(
+      main_frame_ptr, base::DictValue()
+                          .Set(kShouldDetachPageContextKey, false)
+                          .Set(kEligibilityMetaTagsKey,
+                               base::ListValue().Append(
+                                   base::DictValue()
+                                       .Set("name", kTestEligibilityTagName)
+                                       .Set("content", "other@example.com"))));
+
+  std::optional<ToolExecutionResult> blocked_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(blocked_result.has_value());
+  EXPECT_FALSE(blocked_result->IsOk());
+  EXPECT_EQ(blocked_result->code(), mojom::ActionResultCode::kUrlBlocked);
+  EXPECT_EQ(observed_emails, (std::vector<std::string>{kTestAccountEmail}));
+
+  StubCheckShouldDetachResult(
+      main_frame_ptr, base::DictValue()
+                          .Set(kShouldDetachPageContextKey, false)
+                          .Set(kEligibilityMetaTagsKey,
+                               base::ListValue().Append(
+                                   base::DictValue()
+                                       .Set("name", kTestEligibilityTagName)
+                                       .Set("content", kTestAccountEmail))));
+
+  std::optional<ToolExecutionResult> allowed_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(allowed_result.has_value());
+  EXPECT_TRUE(allowed_result->IsOk());
+}
+
+// Tests that a fail-closed eligibility provider (returning false when
+// `meta_tags` is `std::nullopt`) blocks both frameless tabs and frames whose JS
+// check returns no result, while allowing frames with a clean empty JS result.
+TEST_F(ActorEngineOriginGatingTest,
+       ActFailClosedEligibilityBlocksFramelessTabAndMissingJsResult) {
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(
+          [](const GURL& url,
+             std::optional<base::span<const ios::provider::PageContextMetaTag>>
+                 tags,
+             std::string_view account_email) { return tags.has_value(); }));
+
+  const GURL url("https://safe.com/page");
+  ControlledTab tab = AddControlledTab(url);
+
+  // Frameless tab passes `std::nullopt` and is blocked.
+  std::optional<ToolExecutionResult> frameless_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(frameless_result.has_value());
+  EXPECT_FALSE(frameless_result->IsOk());
+  EXPECT_EQ(frameless_result->code(), mojom::ActionResultCode::kUrlBlocked);
+
+  // Frame with no stubbed JS result (`std::nullopt`) is also blocked.
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), url);
+  std::optional<ToolExecutionResult> missing_js_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(missing_js_result.has_value());
+  EXPECT_FALSE(missing_js_result->IsOk());
+  EXPECT_EQ(missing_js_result->code(), mojom::ActionResultCode::kUrlBlocked);
+
+  // Once `checkShouldDetach` completes cleanly (empty span), execution passes.
+  StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/false);
+  std::optional<ToolExecutionResult> allowed_result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(allowed_result.has_value());
+  EXPECT_TRUE(allowed_result->IsOk());
+}
+
+// Tests that in a batched `[Navigate, page action]` call, a subsequent page
+// action is blocked before execution if the tab has protected content/URL.
+TEST_F(ActorEngineOriginGatingTest,
+       ActBatchedNavigateThenPageActionBlockedOnProtectedTab) {
+  const GURL start_url("https://safe.com/start");
+  const GURL dest_url("https://safe.com/page");
+  ControlledTab tab = AddControlledTab(start_url);
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), dest_url);
+  StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/true);
+
+  optimization_guide::proto::Action navigate_action;
+  navigate_action.mutable_navigate()->set_url(dest_url.spec());
+  navigate_action.mutable_navigate()->set_tab_id(tab.tab_id);
+  optimization_guide::proto::Action activate_action;
+  activate_action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(navigate_action));
+  actions.push_back(std::make_unique<ActorToolRequest>(activate_action));
+
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+  const std::vector<ActionResult>& results = future.Get().action_results;
+
+  ASSERT_EQ(2u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+  EXPECT_FALSE(results[1].tool_result.IsOk());
+  EXPECT_EQ(results[1].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that `kProtectedUrl` and `kProtectedPageContent` evaluate ahead of
+// `kAllowAboutBlank` and `kCacheWithUserConfirmation` on `kPageAction` events.
+TEST_F(ActorEngineOriginGatingTest,
+       PageActionProtectedContentAndUrlOverrideAboutBlankAndCache) {
+  ios::provider::test::SetProtectedUrlCallbackForTesting(base::BindRepeating(
+      [](const GURL& url) { return url.host() == "restricted.example"; }));
+
+  // Part 1: `about:blank` tab with inherited protected origin blocks under
+  // `kProtectedUrl` rather than allowing under `kAllowAboutBlank`.
+  {
+    ControlledTab tab = AddControlledTab(GURL("about:blank"));
+    AttachFakeMainFrame(
+        tab.web_state.get(), GURL("about:blank"),
+        url::Origin::Create(GURL("https://restricted.example")));
+
+    const origin_gating::GatingDecision decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::PageActionEvent{
+            .destination = GURL("about:blank"),
+            .tool = origin_gating::ClientTool(ToolType::kClick)}),
+        std::make_unique<PageActionGatingContext>(tab.web_state->GetWeakPtr()));
+    EXPECT_FALSE(decision.is_allowed);
+    EXPECT_EQ(decision.attribution, ActorCustomPredicate::kProtectedUrl);
+  }
+
+  // Part 2: `about:blank` tab with non-protected inherited origin whose frame
+  // signals `shouldDetachPageContext: true` blocks under
+  // `kProtectedPageContent` rather than `kAllowAboutBlank`.
+  {
+    ControlledTab tab = AddControlledTab(GURL("about:blank"));
+    web::FakeWebFrame* clean_origin_main_frame =
+        AttachFakeMainFrame(tab.web_state.get(), GURL("about:blank"),
+                            url::Origin::Create(GURL("https://safe.com")));
+    StubCheckShouldDetachResult(clean_origin_main_frame,
+                                /*should_detach=*/true);
+
+    const origin_gating::GatingDecision decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::PageActionEvent{
+            .destination = GURL("about:blank"),
+            .tool = origin_gating::ClientTool(ToolType::kClick)}),
+        std::make_unique<PageActionGatingContext>(tab.web_state->GetWeakPtr()));
+    EXPECT_FALSE(decision.is_allowed);
+    EXPECT_EQ(decision.attribution,
+              ActorCustomPredicate::kProtectedPageContent);
+  }
+
+  // Part 3: User-confirmed cached origin blocks protected subframe URL under
+  // `kProtectedUrl` and `shouldDetachPageContext: true` under
+  // `kProtectedPageContent` rather than allowing under
+  // `kCacheWithUserConfirmation`.
+  const GURL cached_url("https://trusted.com/page");
+  checker_->AllowNavigationTo(url::Origin::Create(cached_url),
+                              /*is_user_confirmed=*/true);
+  {
+    ControlledTab tab = AddControlledTab(cached_url);
+    web::FakeWebFrame* main_frame_ptr =
+        AttachFakeMainFrame(tab.web_state.get(), cached_url);
+    StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/true);
+
+    const origin_gating::GatingDecision detach_decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::PageActionEvent{
+            .destination = cached_url,
+            .tool = origin_gating::ClientTool(ToolType::kClick)}),
+        std::make_unique<PageActionGatingContext>(tab.web_state->GetWeakPtr()));
+    EXPECT_FALSE(detach_decision.is_allowed);
+    EXPECT_EQ(detach_decision.attribution,
+              ActorCustomPredicate::kProtectedPageContent);
+
+    AttachFakeChildFrame(tab.web_state.get(),
+                         GURL("https://restricted.example/embed"));
+    const origin_gating::GatingDecision url_decision = ComputeDecision(
+        checker_,
+        origin_gating::GateableEvent(origin_gating::PageActionEvent{
+            .destination = cached_url,
+            .tool = origin_gating::ClientTool(ToolType::kClick)}),
+        std::make_unique<PageActionGatingContext>(tab.web_state->GetWeakPtr()));
+    EXPECT_FALSE(url_decision.is_allowed);
+    EXPECT_EQ(url_decision.attribution, ActorCustomPredicate::kProtectedUrl);
+  }
+}
+
 // Test fixture wiring a stub `OptimizationGuideService` through
 // `OptimizationGuideServiceFactory` so `ActorEngine` exercises a non-null
 // `OptimizationGuideDecider`.
@@ -3122,6 +3614,7 @@ class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
   }
 
   void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) override {
+    ActorEngineTest::ConfigureProfileBuilder(builder);
     builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
         base::BindOnce(
@@ -3148,6 +3641,44 @@ class ActorEngineOptimizationGuideTest : public ActorEngineOriginGatingTest {
         base::BindRepeating([]() { return true; }));
   }
 
+  struct PendingSensitiveTabConfirmation {
+    ControlledTab tab;
+    raw_ptr<web::FakeWebFrame> main_frame = nullptr;
+    FakeActorTaskInterventionDelegate* intervention_delegate = nil;
+  };
+
+  // Configures `kSensitiveOptGuidePageUrl` in Optimization Guide, attaches a
+  // clean `FakeWebFrame` to a controlled tab at that URL, starts an
+  // `ActivateTab` action, and waits until the confirmation prompt is pending.
+  void StartSensitivePageActionAndWaitForConfirmation(
+      base::test::TestFuture<PerformActionsResult>& future,
+      PendingSensitiveTabConfirmation* out) {
+    const GURL sensitive_url(kSensitiveOptGuidePageUrl);
+    optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+    FakeActorTaskInterventionDelegate* intervention_delegate =
+        [[FakeActorTaskInterventionDelegate alloc] init];
+    task_->SetInterventionDelegate(intervention_delegate);
+
+    ControlledTab tab = AddControlledTab(sensitive_url);
+    web::FakeWebFrame* main_frame_ptr =
+        AttachFakeMainFrame(tab.web_state.get(), sensitive_url);
+    StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/false);
+
+    optimization_guide::proto::Action activate_action;
+    activate_action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+    std::vector<std::unique_ptr<ActorToolRequest>> actions;
+    actions.push_back(std::make_unique<ActorToolRequest>(activate_action));
+
+    task_->Act(std::move(actions), "Acting", future.GetCallback());
+    ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+      return intervention_delegate.hasPendingNavigationConfirmation;
+    }));
+
+    out->tab = tab;
+    out->main_frame = main_frame_ptr;
+    out->intervention_delegate = intervention_delegate;
+  }
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   raw_ptr<TestOptimizationGuideService> optimization_guide_service_ = nullptr;
 };
@@ -3441,6 +3972,244 @@ TEST_F(ActorEngineOptimizationGuideTest,
   EXPECT_EQ(decision.attribution, ActorCustomPredicate::kSafetyList);
 }
 
+// Tests that synchronous `kAutoApproved` confirmations for pre-approved
+// sensitive sites do not trigger a redundant second JS eligibility recheck.
+TEST_F(ActorEngineOptimizationGuideTest,
+       ActPreapprovedSensitiveSiteSkipsRedundantEligibilityRecheck) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      kActorSkipPreapprovedSensitiveSiteConfirmation);
+
+  const GURL sensitive_url(kSensitiveOptGuideLoginUrl);
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  ResetTaskWithPreapprovedSensitiveSites(
+      {*HostSuffix::Parse(kSensitiveOptGuideHost)});
+
+  ControlledTab tab = AddControlledTab(sensitive_url);
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), sensitive_url);
+  StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/false);
+
+  std::optional<ToolExecutionResult> result =
+      PerformActivateTabAction(tab.tab_id);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(result->IsOk());
+  EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+}
+
+class ActorEngineOriginGatingMockTimeTest : public ActorEngineOriginGatingTest {
+ protected:
+  ActorEngineOriginGatingMockTimeTest()
+      : ActorEngineOriginGatingTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+// Tests that when `CheckShouldDetach` times out (unresponsive page),
+// `BlockProtectedPageContent` fails closed with `kUrlBlocked`.
+TEST_F(ActorEngineOriginGatingMockTimeTest,
+       ActProtectedPageContentTimeoutBlocksPageAction) {
+  const GURL url("https://slow.example/page");
+  ControlledTab tab = AddControlledTab(url);
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), url);
+  main_frame_ptr->set_force_timeout(true);
+
+  optimization_guide::proto::Action activate_action;
+  activate_action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(activate_action));
+
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(future.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that switching accounts while waiting for user confirmation blocks
+// execution before invoking the page action.
+TEST_F(ActorEngineOptimizationGuideTest,
+       ActAccountChangeDuringConfirmationBlocksPageAction) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(profile_.get()), kTestAccountEmail,
+      signin::ConsentLevel::kSignin);
+
+  base::test::TestFuture<PerformActionsResult> future;
+  PendingSensitiveTabConfirmation pending;
+  ASSERT_NO_FATAL_FAILURE(
+      StartSensitivePageActionAndWaitForConfirmation(future, &pending));
+
+  signin::ClearPrimaryAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
+  [pending.intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that when DOM detach status becomes blocked while a user confirmation
+// prompt is pending, `OnPreExecutionGatingDecision` re-verifies page content
+// and blocks execution before running the tool.
+TEST_F(ActorEngineOptimizationGuideTest,
+       ActProtectedPageContentAfterConfirmationBlocksPageAction) {
+  base::test::TestFuture<PerformActionsResult> future;
+  PendingSensitiveTabConfirmation pending;
+  ASSERT_NO_FATAL_FAILURE(
+      StartSensitivePageActionAndWaitForConfirmation(future, &pending));
+
+  StubCheckShouldDetachResult(pending.main_frame, /*should_detach=*/true);
+  [pending.intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+}
+
+// Tests that when a new eligible subframe appears while a user confirmation
+// prompt is pending on a fail-closed host, pre-execution gating re-inspects
+// page content and allows the page action instead of rejecting it.
+TEST_F(ActorEngineOptimizationGuideTest,
+       ActNewFrameDuringConfirmationRecheckedOnFailClosedHost) {
+  ios::provider::test::SetPageContextEligibilityCallbackForTesting(
+      base::BindRepeating(
+          [](const GURL& url,
+             std::optional<base::span<const ios::provider::PageContextMetaTag>>
+                 tags,
+             std::string_view account_email) { return tags.has_value(); }));
+
+  base::test::TestFuture<PerformActionsResult> future;
+  PendingSensitiveTabConfirmation pending;
+  ASSERT_NO_FATAL_FAILURE(
+      StartSensitivePageActionAndWaitForConfirmation(future, &pending));
+
+  web::FakeWebFrame* child_frame_ptr =
+      AttachFakeChildFrame(pending.tab.web_state.get(),
+                           GURL("https://sensitive-opt-guide.com/child"));
+  StubCheckShouldDetachResult(child_frame_ptr, /*should_detach=*/false);
+
+  [pending.intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+}
+
+// Tests that benign subframe unloading during pre-execution eligibility
+// inspection or post-confirmation content recheck does not falsely abort or
+// trigger redundant rechecks.
+TEST_F(ActorEngineOptimizationGuideTest,
+       ActBenignSubframeUnloadDuringCheckPermitsPageAction) {
+  // Part 1: Subframe unloads during initial check without prompting.
+  {
+    const GURL safe_url("https://safe.com/host");
+    ControlledTab tab = AddControlledTab(safe_url);
+    web::FakeWebFrame* main_frame_ptr =
+        AttachFakeMainFrame(tab.web_state.get(), safe_url);
+    StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/false);
+
+    web::FakeWebFrame* child_frame_ptr =
+        AttachFakeChildFrame(tab.web_state.get(), GURL("https://safe.com/ad"));
+    StubCheckShouldDetachResult(child_frame_ptr, /*should_detach=*/false);
+    child_frame_ptr->SetJavaScriptFunctionCallback(
+        kCheckShouldDetachFunction,
+        base::BindRepeating(&PostRemoveWebFrame, tab.web_state->GetWeakPtr(),
+                            child_frame_ptr->GetFrameId()));
+
+    std::optional<ToolExecutionResult> result =
+        PerformActivateTabAction(tab.tab_id);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_TRUE(result->IsOk());
+    // Must not run a second recheck solely because the subframe unloaded.
+    EXPECT_EQ(1u, main_frame_ptr->GetJavaScriptCallHistory().size());
+  }
+
+  // Part 2: Subframe unloads during post-confirmation recheck.
+  {
+    base::test::TestFuture<PerformActionsResult> future;
+    PendingSensitiveTabConfirmation pending;
+    ASSERT_NO_FATAL_FAILURE(
+        StartSensitivePageActionAndWaitForConfirmation(future, &pending));
+
+    web::FakeWebFrame* child_frame_ptr =
+        AttachFakeChildFrame(pending.tab.web_state.get(),
+                             GURL("https://sensitive-opt-guide.com/ad"));
+    StubCheckShouldDetachResult(child_frame_ptr, /*should_detach=*/false);
+    child_frame_ptr->SetJavaScriptFunctionCallback(
+        kCheckShouldDetachFunction,
+        base::BindRepeating(&PostRemoveWebFrame,
+                            pending.tab.web_state->GetWeakPtr(),
+                            child_frame_ptr->GetFrameId()));
+
+    [pending.intervention_delegate runNavigationConfirmationCompletion:YES];
+
+    const std::vector<ActionResult>& results = future.Get().action_results;
+    ASSERT_EQ(1u, results.size());
+    EXPECT_TRUE(results[0].tool_result.IsOk());
+  }
+}
+
+// Tests that `ActorTask::Pause()` -> `CancelOngoingAndPendingActions()`
+// invalidates an in-flight `kPageAction` origin-gating evaluation while
+// `BlockProtectedPageContent()` is waiting on JS, so draining the cancelled
+// check neither queries Optimization Guide / prompts nor seeds
+// `OriginGatingCache`.
+TEST_F(ActorEngineOptimizationGuideTest,
+       PauseCancelsInFlightPageActionGatingEvaluation) {
+  const GURL sensitive_url(kSensitiveOptGuidePageUrl);
+  optimization_guide_service_->set_sensitive_url(sensitive_url);
+
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(sensitive_url);
+  web::FakeWebFrame* main_frame_ptr =
+      AttachFakeMainFrame(tab.web_state.get(), sensitive_url);
+  StubCheckShouldDetachResult(main_frame_ptr, /*should_detach=*/false);
+  main_frame_ptr->SetJavaScriptFunctionCallback(
+      kCheckShouldDetachFunction,
+      base::BindRepeating(&PauseTaskOnCheckShouldDetach, task_.get(),
+                          main_frame_ptr));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  // Drain the in-flight JS check and gating evaluation from the paused act.
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
+  EXPECT_EQ(0, optimization_guide_service_->sensitive_query_count());
+  EXPECT_FALSE(intervention_delegate.requestNavigationConfirmationCalled);
+
+  origin_gating::OriginGatingChecker* task_checker =
+      task_->engine().GetOriginGatingChecker();
+  ASSERT_NE(task_checker, nullptr);
+  const origin_gating::GatingDecision cached_decision = ComputeDecision(
+      task_checker,
+      origin_gating::GateableEvent(origin_gating::NavigationResponseEvent{
+          .source = GURL(kSourceUrl),
+          .destination = GURL("https://sensitive-opt-guide.com/other")}),
+      std::make_unique<NavigationResponseGatingContext>(std::nullopt));
+  EXPECT_FALSE(cached_decision.is_allowed);
+  EXPECT_NE(cached_decision.attribution,
+            origin_gating::DecisionSource::kCacheWithUserConfirmation);
+}
 // Test fixture for `EnqueueFollowupAction()` using `ControllableActorTool`.
 class ActorEngineFollowupTest : public ActorEngineTest {
  protected:

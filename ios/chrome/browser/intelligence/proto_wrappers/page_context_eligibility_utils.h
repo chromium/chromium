@@ -53,6 +53,8 @@ struct PageContextEligibilitySnapshot {
   // Eligibility URL of the main frame once its DOM metadata has been inspected
   // and passed `IsPageContextEligible()`.
   std::optional<GURL> inspected_main_frame_url;
+  // Main frame ID at snapshot capture time, when a main WebFrame exists.
+  std::optional<std::string> main_frame_id;
 };
 
 // Result of `CheckWebStatePageContextEligibility()`.
@@ -89,7 +91,9 @@ bool HasUninspectedIneligibleUrlInWebState(
     const PageContextEligibilitySnapshot& snapshot);
 
 // Returns true if `web_state` is null or its active account email, committed
-// URL, visible URL, or frame eligibility snapshot differs from `snapshot`.
+// URL, visible URL, snapshotted main frame presence/ID, or any live frame
+// (added or navigated relative to `snapshot`, ignoring removed subframes)
+// differs from `snapshot`.
 bool HasWebStateEligibilitySnapshotChanged(
     web::WebState* web_state,
     const PageContextEligibilitySnapshot& snapshot);
