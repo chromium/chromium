@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -30,6 +31,15 @@
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/browser_main_runner.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include "ui/gfx/win/singleton_hwnd.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace {
 
@@ -55,7 +65,39 @@ bool HasOpenBrowsersForProfile(Profile& profile) {
   return collection && !collection->IsEmpty();
 }
 
+#if BUILDFLAG(IS_WIN)
+base::CallbackListSubscription RegisterSessionEndListener(
+    base::RepeatingClosure on_session_ending) {
+  return gfx::SingletonHwnd::GetInstance()->RegisterCallback(
+      base::BindRepeating(
+          [](const base::RepeatingClosure& on_session_ending, HWND hwnd,
+             UINT message, WPARAM wparam, LPARAM lparam) {
+            if (message == WM_ENDSESSION && wparam) {
+              on_session_ending.Run();
+            }
+          },
+          std::move(on_session_ending)));
+}
+#else
+base::CallbackListSubscription RegisterSessionEndListener(
+    base::RepeatingClosure) {
+  return {};
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 }  // namespace
+
+struct FetchKeepAliveProcessManager::ProcessHold {
+  explicit ProcessHold(base::CallbackListSubscription session_end_subscription)
+      : session_end_subscription(std::move(session_end_subscription)) {}
+
+  // Declared before `keep_alive` so `keep_alive` is destroyed first, keeping
+  // any platform session-end listener active if `BrowserProcessImpl::Unpin()`
+  // pumps a nested run loop.
+  base::CallbackListSubscription session_end_subscription;
+  ScopedKeepAlive keep_alive{KeepAliveOrigin::FETCH_KEEPALIVE_REQUEST,
+                             KeepAliveRestartOption::ENABLED};
+};
 
 struct FetchKeepAliveProcessManager::ProfileHold {
   uint64_t generation = 0;
@@ -91,10 +133,21 @@ base::ScopedClosureRunner FetchKeepAliveProcessManager::AcquireHoldForRequest(
   if (++num_loaders_ > max_concurrent_) {
     max_concurrent_ = num_loaders_;
   }
-  if (!process_keep_alive_) {
-    process_keep_alive_ = std::make_unique<ScopedKeepAlive>(
-        KeepAliveOrigin::FETCH_KEEPALIVE_REQUEST,
-        KeepAliveRestartOption::ENABLED);
+  if (!process_hold_) {
+    auto on_session_ending = base::BindRepeating(
+        [](base::WeakPtr<FetchKeepAliveProcessManager> manager) {
+          if (!manager) {
+            return;
+          }
+          if (manager->session_ending_callback_for_testing_) {
+            manager->session_ending_callback_for_testing_.Run();
+            return;
+          }
+          chrome::SessionEnding();
+        },
+        weak_ptr_factory_.GetWeakPtr());
+    process_hold_ = std::make_unique<ProcessHold>(
+        RegisterSessionEndListener(std::move(on_session_ending)));
     hold_started_ = base::TimeTicks::Now();
     if (auto* collection = GetGlobalBrowserCollection();
         collection && !browser_collection_observation_.IsObserving()) {
@@ -208,7 +261,7 @@ void FetchKeepAliveProcessManager::ReleaseProfileHold(uintptr_t profile_key) {
 }
 
 void FetchKeepAliveProcessManager::ReleaseProcessKeepAlive() {
-  if (!process_keep_alive_) {
+  if (!process_hold_) {
     return;
   }
   auto* collection = GetGlobalBrowserCollection();
@@ -224,5 +277,24 @@ void FetchKeepAliveProcessManager::ReleaseProcessKeepAlive() {
   hold_started_ = base::TimeTicks();
   max_concurrent_ = 0;
   browser_collection_observation_.Reset();
-  process_keep_alive_.reset();
+  if (content::BrowserThread::IsThreadInitialized(content::BrowserThread::UI) &&
+      !content::BrowserMainRunner::ExitedMainMessageLoop()) {
+    // Defer releasing `process_hold_` to a UI task while the main loop is
+    // running, matching `ScopedProfileKeepAlive`, so dropping the last
+    // `ScopedKeepAlive` cannot synchronously re-enter `~KeepAliveURLLoader()`
+    // or run `BrowserProcessImpl::Unpin()` during `chrome::SessionEnding()`.
+    content::GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::DoNothingWithBoundArgs(std::move(process_hold_)));
+  } else {
+    // Once the main loop has exited (or in tests without a UI thread), a
+    // posted UI task will not run, so release synchronously.
+    process_hold_.reset();
+  }
 }
+
+#if BUILDFLAG(IS_WIN)
+void FetchKeepAliveProcessManager::SetSessionEndingCallbackForTesting(
+    base::RepeatingClosure callback) {
+  session_ending_callback_for_testing_ = std::move(callback);
+}
+#endif  // BUILDFLAG(IS_WIN)

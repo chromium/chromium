@@ -59,6 +59,9 @@ source_set("impl") {
       "//components/keep_alive_registry",
       "//components/prefs",
     ]
+    if (is_win) {
+      deps += [ "//ui/gfx" ]
+    }
   }
 }
 
@@ -105,4 +108,15 @@ source_set("unit_tests") {
     "//components/page_load_metrics/browser",
     "//components/ukm:test_support",
   ]
+  if (!is_android) {
+    sources += [ "fetch_keepalive_process_manager_unittest.cc" ]
+    deps += [
+      "//chrome/browser/lifetime",
+      "//chrome/test/base:testing_browser_process",
+      "//components/keep_alive_registry",
+    ]
+    if (is_win) {
+      deps += [ "//ui/gfx" ]
+    }
+  }
 }

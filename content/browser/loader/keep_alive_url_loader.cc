@@ -285,6 +285,7 @@ class KeepAliveURLLoader::ForwardingClient final
 
   int32_t request_id() const { return keep_alive_url_loader_->request_id_; }
   bool IsConnected() const { return !!target_; }
+  void Reset() { target_.reset(); }
   void OnDisconnected();
 
   // network::mojom::URLLoaderClient overrides:
@@ -544,9 +545,18 @@ KeepAliveURLLoader::~KeepAliveURLLoader() {
   // End "KeepAliveURLLoader" trace event.
   TRACE_EVENT_END("loading", perfetto::Track(request_id_));
 
+  // Tear down weak pointers, timers, and Mojo endpoints before invoking
+  // embedder teardown hooks, which may pump nested run loops or trigger
+  // re-entrant observer notifications.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+
   // Allows logging to start as early as possible.
   request_trackers_.clear();
   disconnected_loader_timer_.Stop();
+  retry_timer_.Stop();
+  max_age_handler_timer_.Stop();
+  url_loader_.reset();
+  forwarding_client_->Reset();
   if (IsStarted()) {
     GetContentClient()->browser()->OnKeepaliveRequestFinished();
   }

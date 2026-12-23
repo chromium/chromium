@@ -3681,21 +3681,55 @@ TEST_F(KeepAliveURLLoaderServiceRetryTest,
 
 namespace {
 
+enum class KeepAliveDestroyHookPoint {
+  kOnKeepaliveRequestFinished,
+  kOnKeepAliveRequestTokenReleased,
+};
+
 class TokenKeepAliveBrowserClient : public ContentBrowserClient {
  public:
+  explicit TokenKeepAliveBrowserClient(
+      std::optional<KeepAliveDestroyHookPoint> nested_loop_hook = std::nullopt)
+      : nested_loop_hook_(nested_loop_hook) {}
+
   base::ScopedClosureRunner AcquireFetchKeepAliveRequestHold(
       BrowserContext&) override {
     ++created_count_;
-    return base::ScopedClosureRunner(
-        base::BindLambdaForTesting([this]() { ++released_count_; }));
+    return base::ScopedClosureRunner(base::BindLambdaForTesting([this]() {
+      ++released_count_;
+      if (nested_loop_hook_ ==
+          KeepAliveDestroyHookPoint::kOnKeepAliveRequestTokenReleased) {
+        SpinNestedRunLoop();
+      }
+    }));
+  }
+
+  void OnKeepaliveRequestFinished() override {
+    ++finished_count_;
+    if (nested_loop_hook_ ==
+        KeepAliveDestroyHookPoint::kOnKeepaliveRequestFinished) {
+      SpinNestedRunLoop();
+    }
   }
 
   int created_count() const { return created_count_; }
   int released_count() const { return released_count_; }
+  int finished_count() const { return finished_count_; }
+  bool nested_loop_ran() const { return nested_loop_ran_; }
 
  private:
+  void SpinNestedRunLoop() {
+    nested_loop_ran_ = true;
+    base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+    run_loop.QuitWhenIdle();
+    run_loop.Run();
+  }
+
+  std::optional<KeepAliveDestroyHookPoint> nested_loop_hook_;
   int created_count_ = 0;
   int released_count_ = 0;
+  int finished_count_ = 0;
+  bool nested_loop_ran_ = false;
 };
 
 }  // namespace
@@ -3786,5 +3820,87 @@ TEST_F(KeepAliveURLLoaderServiceRetryTest,
       [&]() { return loader_service().NumLoadersForTesting() == 0u; }));
   EXPECT_FALSE(loader);
 }
+
+namespace {
+
+class KeepAliveURLLoaderServiceNestedRunLoopTest
+    : public KeepAliveURLLoaderServiceTest,
+      public testing::WithParamInterface<KeepAliveDestroyHookPoint> {
+ protected:
+  template <typename QueueEventsFn>
+  void RunNestedLoopTest(QueueEventsFn queue_events) {
+    TokenKeepAliveBrowserClient browser_client(GetParam());
+    ScopedContentBrowserClientSetting client_setting(&browser_client);
+    FakeRemoteURLLoaderFactory renderer_loader_factory;
+    MockReceiverURLLoaderClient renderer_loader_client;
+    BindKeepAliveURLLoaderFactory(renderer_loader_factory);
+
+    renderer_loader_factory.CreateLoaderAndStart(
+        CreateResourceRequest(GURL(kTestRequestUrl)),
+        renderer_loader_client.BindNewPipeAndPassRemote());
+    ASSERT_EQ(network_url_loader_factory().NumPending(), 1);
+    ASSERT_EQ(loader_service().NumLoadersForTesting(), 1u);
+    base::WeakPtr<KeepAliveURLLoader> loader =
+        loader_service().GetLoaderWithRequestIdForTesting(
+            FakeRemoteURLLoaderFactory::kRequestId);
+    ASSERT_TRUE(loader);
+
+    queue_events(renderer_loader_factory, renderer_loader_client);
+
+    // Flush pending Mojo tasks without advancing mock time so
+    // `disconnected_loader_timer_` cannot fire ahead of the queued response.
+    task_environment()->FastForwardBy(base::TimeDelta());
+    EXPECT_FALSE(loader);
+    EXPECT_EQ(loader_service().NumLoadersForTesting(), 0u);
+    EXPECT_TRUE(browser_client.nested_loop_ran());
+    EXPECT_EQ(browser_client.finished_count(), 1);
+    EXPECT_EQ(browser_client.released_count(), 1);
+  }
+};
+
+// Regression tests for crbug.com/595843667: a nested run loop inside
+// `~KeepAliveURLLoader()` embedder teardown hooks must not dispatch queued Mojo
+// messages or timers onto the partially-destroyed loader.
+TEST_P(KeepAliveURLLoaderServiceNestedRunLoopTest,
+       DeleteSelfDuringOnReceiveResponseWithPendingOnComplete) {
+  RunNestedLoopTest([&](FakeRemoteURLLoaderFactory& renderer_loader_factory,
+                        MockReceiverURLLoaderClient& renderer_loader_client) {
+    renderer_loader_client.ResetReceiver();
+    renderer_loader_factory.reset_remote_url_loader();
+    // Flush pending disconnect notifications without advancing mock time past
+    // `disconnected_loader_timer_`.
+    task_environment()->FastForwardBy(base::TimeDelta());
+    ASSERT_EQ(loader_service().NumDisconnectedLoadersForTesting(), 1u);
+
+    auto* pending_request = GetLastPendingRequest();
+    pending_request->client->OnReceiveResponse(
+        CreateResponseHead(
+            {{kTestResponseHeaderName, kTestResponseHeaderValue}}),
+        /*body=*/{}, std::nullopt);
+    pending_request->client->OnComplete(
+        network::URLLoaderCompletionStatus(net::OK));
+  });
+}
+
+TEST_P(KeepAliveURLLoaderServiceNestedRunLoopTest,
+       DeleteSelfDuringForwardURLLoadWithPendingDisconnect) {
+  RunNestedLoopTest([&](FakeRemoteURLLoaderFactory&,
+                        MockReceiverURLLoaderClient& renderer_loader_client) {
+    EXPECT_CALL(renderer_loader_client, OnComplete(_)).Times(1);
+    auto* pending_request = GetLastPendingRequest();
+    pending_request->client->OnComplete(
+        network::URLLoaderCompletionStatus(net::ERR_FAILED));
+    pending_request->client.reset();
+  });
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    KeepAliveURLLoaderServiceNestedRunLoopTest,
+    testing::Values(
+        KeepAliveDestroyHookPoint::kOnKeepaliveRequestFinished,
+        KeepAliveDestroyHookPoint::kOnKeepAliveRequestTokenReleased));
+
+}  // namespace
 
 }  // namespace content

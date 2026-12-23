@@ -371,6 +371,7 @@
 #include "content/public/browser/browser_child_process_host.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_main_parts.h"
+#include "content/public/browser/browser_main_runner.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/browser_url_handler.h"
@@ -9094,11 +9095,28 @@ void ChromeContentBrowserClient::OnKeepaliveRequestFinished() {
   DVLOG(1) << "OnKeepaliveRequestFinished: " << num_keepalive_requests_
            << " ==> " << num_keepalive_requests_ - 1;
   --num_keepalive_requests_;
-  if (num_keepalive_requests_ == 0) {
-    DVLOG(1) << "Stopping the keepalive timer";
-    keepalive_timer_.Stop();
-    // This deletes the keep alive handle attached to the timer function and
-    // unblock the shutdown sequence.
+  if (num_keepalive_requests_ == 0 && keepalive_timer_.IsRunning()) {
+    if (content::BrowserThread::IsThreadInitialized(
+            content::BrowserThread::UI) &&
+        !content::BrowserMainRunner::ExitedMainMessageLoop()) {
+      // Defer stopping `keepalive_timer_` (which drops its `ScopedKeepAlive`)
+      // while the main loop is running, so `BrowserProcessImpl::Unpin()` cannot
+      // synchronously pump a nested run loop inside `~KeepAliveURLLoader()`.
+      content::GetUIThreadTaskRunner({})->PostTask(
+          FROM_HERE, base::BindOnce(
+                         [](base::WeakPtr<ChromeContentBrowserClient> client) {
+                           if (client && client->num_keepalive_requests_ == 0) {
+                             DVLOG(1) << "Stopping the keepalive timer";
+                             client->keepalive_timer_.Stop();
+                           }
+                         },
+                         weak_factory_.GetWeakPtr()));
+    } else {
+      // Once the main loop has exited (or in tests without a UI thread), a
+      // posted UI task will not run, so stop the timer directly.
+      DVLOG(1) << "Stopping the keepalive timer";
+      keepalive_timer_.Stop();
+    }
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
