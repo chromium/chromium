@@ -27,7 +27,6 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.metrics.UmaUtils;
 import org.chromium.chrome.browser.metrics.VariationsSession;
 import org.chromium.chrome.browser.notifications.NotificationPlatformBridge;
@@ -185,19 +184,7 @@ public class ChromeActivitySessionTracker {
         try (TraceEvent te =
                 TraceEvent.scoped(
                         "ChromeActivitySessionTracker.handlePerProfileForegroundSessionStart")) {
-            if (ChromeFeatureList.sOffloadStartupSettingsObservers.isEnabled()) {
-                // Defer initial password-echo Settings query and ContentObserver registration off
-                // the synchronous foreground startup path.
-                PostTask.postTask(
-                        TaskTraits.UI_BEST_EFFORT,
-                        () -> {
-                            if (!mIsStarted || profile.shutdownStarted()) return;
-                            PasswordEchoSettingHandlerFactory.getForProfile(profile)
-                                    .updatePasswordEchoState();
-                        });
-            } else {
-                PasswordEchoSettingHandlerFactory.getForProfile(profile).updatePasswordEchoState();
-            }
+            PasswordEchoSettingHandlerFactory.getForProfile(profile).updatePasswordEchoState();
             FontSizePrefs.setFontScaleFactor(UserPrefs.get(profile));
             DeviceAccessibilitySettingsHandlerFactory.getForProfile(profile)
                     .updateFontWeightAdjustment();
