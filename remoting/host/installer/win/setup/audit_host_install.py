@@ -27,6 +27,7 @@ if sys.platform == 'win32':
   import winreg
 
 # Keep constants in sync with installer_constants.h, host_payload_files.gni,
+# setup/BUILD.gn (which appends remoting_setup.exe to kPayloadFiles),
 # security_descriptor.h, and chromoting.wxs.
 SERVICE_NAME = 'chromoting'
 EVENT_SOURCE_NAME = 'chromoting'
@@ -98,6 +99,7 @@ EXPECTED_PAYLOAD_FILES = (
   'remoting_native_messaging_host.exe',
   'remoting_network.exe',
   'remoting_peer_connection.exe',
+  'remoting_setup.exe',
   'remoting_start_host.exe',
   'CREDITS.txt',
   'chromoting.ico',
@@ -133,19 +135,25 @@ class BrandingSpec:
   rel_dir: str
   url_forwarder_name: str
   url_forwarder_prog_id: str
+  product_name: str
+  display_token: str
 
 
 CHROME_BRANDING = BrandingSpec(
-  'chrome',
-  r'Google\Chrome Remote Desktop',
-  'Chrome Remote Desktop URL Forwarder',
-  'ChromeRemoteDesktopUrlForwarder',
+  name='chrome',
+  rel_dir=r'Google\Chrome Remote Desktop',
+  url_forwarder_name='Chrome Remote Desktop URL Forwarder',
+  url_forwarder_prog_id='ChromeRemoteDesktopUrlForwarder',
+  product_name='Chrome Remote Desktop Host',
+  display_token='chrome remote desktop',
 )
 CHROMIUM_BRANDING = BrandingSpec(
-  'chromium',
-  'Chromoting',
-  'Chromoting URL Forwarder',
-  'ChromotingUrlForwarder',
+  name='chromium',
+  rel_dir='Chromoting',
+  url_forwarder_name='Chromoting URL Forwarder',
+  url_forwarder_prog_id='ChromotingUrlForwarder',
+  product_name='Chromoting Host',
+  display_token='chromoting',
 )
 BRANDING_SPECS = {'chrome': CHROME_BRANDING, 'chromium': CHROMIUM_BRANDING}
 
@@ -1367,6 +1375,8 @@ def audit_host_install(
     }
     missing = [f for f in EXPECTED_PAYLOAD_FILES if f.lower() not in file_items]
     present_n = len(EXPECTED_PAYLOAD_FILES) - len(missing)
+    if present_n > 0:
+      native_payload_brands.add(brand)
     entry.detail = f'{present_n}/{len(EXPECTED_PAYLOAD_FILES)} payload files'
     if missing:
       entry.issues.append(
@@ -1421,6 +1431,7 @@ def audit_host_install(
   )
   pfx86 = probe.get_env('ProgramFiles(x86)') or r'C:\Program Files (x86)'
   program_data = probe.get_env('ProgramData') or r'C:\ProgramData'
+  native_payload_brands: set[str] = set()
 
   # 1. Omaha Client Registration (only registered by Google Chrome-branded
   # official builds; see `BUILDFLAG(GOOGLE_CHROME_BRANDING)` in
@@ -1540,20 +1551,100 @@ def audit_host_install(
   )
 
   uninstall_root = r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+  expected_native_dirs = {
+    _join_win_path(pf64, spec.rel_dir).lower() for spec in specs
+  }
+  expected_native_subkeys = {spec.product_name.lower() for spec in specs}
+  expected_display_tokens = tuple(spec.display_token for spec in specs)
+  found_native_uninstall_subkeys: set[str] = set()
   for view in (64, 32):
     for sub in probe.reg_list_subkeys(uninstall_root, view=view):
       sub_path = rf'{uninstall_root}\{sub}'
       sub_low = sub.lower()
       disp = str(probe.reg_get_value(sub_path, 'DisplayName', view=view) or '')
+      disp_low = disp.lower()
       if (
         sub_low in msi_products_lower
-        or 'chrome remote desktop' in disp.lower()
-        or 'chromoting' in disp.lower()
+        or (view == 64 and sub_low in expected_native_subkeys)
+        or any(token in disp_low for token in expected_display_tokens)
       ):
-        src = 'msi' if (view == 32 or sub_low in msi_products_lower) else 'both'
-        _audit_reg(
-          probe, report, sub_path, view, src
-        ).detail = f'DisplayName={disp!r}'
+        is_msi = (
+          view == 32
+          or sub_low in msi_products_lower
+          or probe.reg_get_value(sub_path, 'WindowsInstaller', view=view) == 1
+        )
+        src = 'msi' if is_msi else 'exe'
+        uninst_entry = _audit_reg(probe, report, sub_path, view, src)
+        uninst_entry.detail = f'DisplayName={disp!r}'
+        if src == 'exe':
+          found_native_uninstall_subkeys.add(sub_low)
+          for val_name in ('UninstallString', 'QuietUninstallString'):
+            uninst_cmd = str(
+              probe.reg_get_value(sub_path, val_name, view=view) or ''
+            )
+            _check_target(
+              probe,
+              uninst_cmd,
+              is_command=True,
+              issues=uninst_entry.issues,
+              label=f'{val_name}: ',
+            )
+            if uninst_cmd:
+              exe = extract_executable_path(uninst_cmd)
+              exe_dir, _, exe_name = exe.rpartition('\\')
+              expected_cmd = f'"{exe}" --uninstall'
+              if (
+                exe_name.lower() != 'remoting_setup.exe'
+                or exe_dir.lower() not in expected_native_dirs
+              ):
+                uninst_entry.issues.append(
+                  f'{val_name}: Unexpected binary target: {exe!r}'
+                )
+              elif uninst_cmd.strip().lower() != expected_cmd.lower():
+                uninst_entry.issues.append(
+                  f'{val_name}: Unexpected command line: {uninst_cmd!r}'
+                )
+
+          icon_val = str(
+            probe.reg_get_value(sub_path, 'DisplayIcon', view=view) or ''
+          )
+          if not icon_val:
+            uninst_entry.issues.append('DisplayIcon: Value missing or empty')
+          else:
+            icon_path, sep, icon_idx = icon_val.rpartition(',')
+            if not sep or not icon_idx.strip().lstrip('-').isdigit():
+              icon_path = icon_val
+            icon_path = icon_path.strip().strip('"')
+            icon_dir, _, icon_name = icon_path.rpartition('\\')
+            if not probe.path_exists(icon_path) or probe.is_dir(icon_path):
+              uninst_entry.issues.append(
+                f'DisplayIcon: Target file missing or invalid on disk: '
+                f'{icon_path!r}'
+              )
+            if (
+              icon_name.lower() != 'remoting_setup.exe'
+              or icon_dir.lower() not in expected_native_dirs
+            ):
+              uninst_entry.issues.append(
+                f'DisplayIcon: Unexpected target: {icon_val!r}'
+              )
+
+  for spec in specs:
+    if (
+      spec.name in native_payload_brands
+      and spec.product_name.lower() not in found_native_uninstall_subkeys
+    ):
+      missing_uninst = _audit_reg(
+        probe,
+        report,
+        rf'{uninstall_root}\{spec.product_name}',
+        64,
+        'exe',
+        brand=spec.name,
+      )
+      missing_uninst.issues.append(
+        f'Missing native Uninstall key for {spec.product_name}'
+      )
 
   fw_subkey = (
     r'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters'

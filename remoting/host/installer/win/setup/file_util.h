@@ -49,8 +49,15 @@ bool MoveFileForSetup(const base::FilePath& from,
                       DWORD flags);
 
 // Schedules `path` for deletion on the next reboot using
-// MOVEFILE_DELAY_UNTIL_REBOOT via MoveFileExW.
-void ScheduleDeleteOnReboot(const base::FilePath& path);
+// MOVEFILE_DELAY_UNTIL_REBOOT via MoveFileExW. Returns true on success.
+bool ScheduleDeleteOnReboot(const base::FilePath& path);
+
+// Returns true if `a` and `b` refer to the same directory. When both paths
+// exist on disk, compares their underlying file identity via `SameFileObject()`
+// (handling 8.3 short paths, `..` segments, forward slashes, `\\?\` prefixes,
+// and junctions/symlinks); otherwise falls back to case-insensitive normalized
+// path comparison.
+bool IsSameDirectoryPath(const base::FilePath& a, const base::FilePath& b);
 
 // Finds an available "<dest_file>.old" (or "<dest_file>.<N>.old") path and
 // moves `dest_file` to it. Supports multiple updates while earlier ".old"

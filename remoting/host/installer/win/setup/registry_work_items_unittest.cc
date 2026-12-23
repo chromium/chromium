@@ -19,6 +19,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/test_reg_util_win.h"
+#include "base/version.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_localalloc.h"
 #include "base/win/win_util.h"
@@ -461,6 +462,58 @@ TEST_F(RegistryWorkItemsTest, UnregisterHostConfigAndLoggingKeys) {
   EXPECT_FALSE(RegistryTestHelperWin::KeyExists(base_key));
 }
 
+TEST_F(RegistryWorkItemsTest, RegisterUninstallEntry) {
+  ASSERT_TRUE(RegisterHostEntries());
+
+  std::wstring key_path =
+      base::StrCat({kUninstallRegistryKeyPath, L"\\", kProductName});
+  std::wstring setup_exe_path = install_dir_.Append(kSetupBinaryName).value();
+  std::wstring expected_uninstall_cmd =
+      base::StrCat({L"\"", setup_exe_path, L"\" --uninstall"});
+  std::wstring expected_icon = base::StrCat({setup_exe_path, L",0"});
+  std::wstring expected_version = base::UTF8ToWide(REMOTING_VERSION_STRING);
+
+  EXPECT_EQ(RegistryTestHelperWin::ReadStringValue(key_path, L"DisplayName"),
+            kProductName);
+  EXPECT_EQ(RegistryTestHelperWin::ReadStringValue(key_path, L"DisplayVersion"),
+            expected_version);
+  EXPECT_EQ(RegistryTestHelperWin::ReadStringValue(key_path, L"Publisher"),
+            kManufacturer);
+  EXPECT_EQ(
+      RegistryTestHelperWin::ReadStringValue(key_path, L"InstallLocation"),
+      install_dir_.value());
+  EXPECT_EQ(RegistryTestHelperWin::ReadStringValue(key_path, L"DisplayIcon"),
+            expected_icon);
+  EXPECT_EQ(
+      RegistryTestHelperWin::ReadStringValue(key_path, L"UninstallString"),
+      expected_uninstall_cmd);
+  EXPECT_EQ(
+      RegistryTestHelperWin::ReadStringValue(key_path, L"QuietUninstallString"),
+      expected_uninstall_cmd);
+  EXPECT_EQ(RegistryTestHelperWin::ReadDwordValue(key_path, L"NoModify"), 1u);
+  EXPECT_EQ(RegistryTestHelperWin::ReadDwordValue(key_path, L"NoRepair"), 1u);
+
+  base::Version version(REMOTING_VERSION_STRING);
+  ASSERT_TRUE(version.IsValid());
+  ASSERT_GE(version.components().size(), 2u);
+  EXPECT_EQ(RegistryTestHelperWin::ReadDwordValue(key_path, L"VersionMajor"),
+            static_cast<DWORD>(version.components()[0]));
+  EXPECT_EQ(RegistryTestHelperWin::ReadDwordValue(key_path, L"VersionMinor"),
+            static_cast<DWORD>(version.components()[1]));
+}
+
+TEST_F(RegistryWorkItemsTest, UnregisterUninstallEntry) {
+  ASSERT_TRUE(RegisterHostEntries());
+
+  std::wstring key_path =
+      base::StrCat({kUninstallRegistryKeyPath, L"\\", kProductName});
+  ASSERT_TRUE(RegistryTestHelperWin::KeyExists(key_path));
+
+  UnregisterHostEntries();
+
+  EXPECT_FALSE(RegistryTestHelperWin::KeyExists(key_path));
+}
+
 TEST_F(RegistryWorkItemsTest, RegisterOmahaClient) {
   ASSERT_TRUE(RegisterHostEntries());
 
@@ -510,7 +563,10 @@ TEST_F(RegistryWorkItemsTest, HostRegistryWorkItem_SuccessAndRollback) {
 
   std::wstring chromoting_key =
       base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
+  std::wstring uninstall_key =
+      base::StrCat({kUninstallRegistryKeyPath, L"\\", kProductName});
   EXPECT_TRUE(RegistryTestHelperWin::KeyExists(chromoting_key));
+  EXPECT_TRUE(RegistryTestHelperWin::KeyExists(uninstall_key));
   for (const auto& entry : kNativeMessagingEntries) {
     std::wstring key_path =
         base::StrCat({entry.registry_parent_path, L"\\", entry.host_name});
@@ -522,6 +578,7 @@ TEST_F(RegistryWorkItemsTest, HostRegistryWorkItem_SuccessAndRollback) {
   item.Rollback();
 
   EXPECT_FALSE(RegistryTestHelperWin::KeyExists(chromoting_key));
+  EXPECT_FALSE(RegistryTestHelperWin::KeyExists(uninstall_key));
   for (const auto& entry : kNativeMessagingEntries) {
     std::wstring key_path =
         base::StrCat({entry.registry_parent_path, L"\\", entry.host_name});

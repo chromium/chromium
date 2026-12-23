@@ -744,6 +744,31 @@ TEST_F(SetupRunnerTest, ConflictingSwitchesReturnsInvalidArguments) {
             SetupExitCode::kInvalidArguments);
 }
 
+TEST_F(SetupRunnerTest, InstallFromInstallDirReturnsInvalidArguments) {
+  config_.source_dir = config_.install_dir;
+
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  EXPECT_EQ(RunSetupWithConfig(cmd_line, config_),
+            SetupExitCode::kInvalidArguments);
+  EXPECT_FALSE(fake_service_manager_.stop_called());
+  EXPECT_FALSE(fake_service_manager_.install_called());
+}
+
+TEST_F(SetupRunnerTest, InstallFromInstallDirAliasReturnsInvalidArguments) {
+  ASSERT_TRUE(base::CreateDirectory(config_.install_dir));
+  // Reference the same existing directory through a `..` segment and trailing
+  // separator to verify canonical file-object comparison catches path aliases.
+  config_.source_dir = config_.install_dir.Append(L"..")
+                           .Append(config_.install_dir.BaseName())
+                           .AsEndingWithSeparator();
+
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  EXPECT_EQ(RunSetupWithConfig(cmd_line, config_),
+            SetupExitCode::kInvalidArguments);
+  EXPECT_FALSE(fake_service_manager_.stop_called());
+  EXPECT_FALSE(fake_service_manager_.install_called());
+}
+
 TEST_F(SetupRunnerTest, InstallWhenHostIdleRunsFullInstallPipeline) {
   const base::FilePath legacy_file =
       config_.legacy_install_dir.Append(kHostBinaryName);

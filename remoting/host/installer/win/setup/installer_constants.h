@@ -71,8 +71,13 @@ inline constexpr wchar_t kCurtainBinaryName[] = L"remoting_curtain.exe";
 inline constexpr wchar_t kRemoteSecurityKeyBinaryName[] =
     L"remote_security_key.exe";
 inline constexpr wchar_t kRemoteOpenUrlBinaryName[] = L"remote_open_url.exe";
+inline constexpr wchar_t kSetupBinaryName[] = L"remoting_setup.exe";
 using remoting::kHostConfigFileName;
 using remoting::kUnprivilegedHostConfigFileName;
+
+// Windows Add/Remove Programs Uninstall registry root (64-bit native view).
+inline constexpr wchar_t kUninstallRegistryKeyPath[] =
+    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
 
 // Windows EventLog source name.
 inline constexpr wchar_t kEventSourceName[] = L"chromoting";

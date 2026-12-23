@@ -386,6 +386,37 @@ def _populate_complete_native_install(
     view=64,
   )
 
+  uninstall_key = (
+    r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    r'\Chrome Remote Desktop Host'
+  )
+  probe.set_reg_value(
+    uninstall_key, 'DisplayName', 'Chrome Remote Desktop Host', view=64
+  )
+  probe.set_reg_value(uninstall_key, 'DisplayVersion', version, view=64)
+  probe.set_reg_value(uninstall_key, 'Publisher', 'Google LLC', view=64)
+  probe.set_reg_value(uninstall_key, 'InstallLocation', install_dir, view=64)
+  probe.set_reg_value(
+    uninstall_key,
+    'DisplayIcon',
+    rf'{install_dir}\remoting_setup.exe,0',
+    view=64,
+  )
+  probe.set_reg_value(
+    uninstall_key,
+    'UninstallString',
+    rf'"{install_dir}\remoting_setup.exe" --uninstall',
+    view=64,
+  )
+  probe.set_reg_value(
+    uninstall_key,
+    'QuietUninstallString',
+    rf'"{install_dir}\remoting_setup.exe" --uninstall',
+    view=64,
+  )
+  probe.set_reg_value(uninstall_key, 'NoModify', 1, view=64)
+  probe.set_reg_value(uninstall_key, 'NoRepair', 1, view=64)
+
 
 class AuditValidatorsTest(unittest.TestCase):
   def test_extract_executable_path_handles_quoted_and_unquoted_commands(
@@ -638,13 +669,14 @@ class AuditHostInstallTest(unittest.TestCase):
       report.issue_count, 0, msg=audit_host_install.format_report(report)
     )
     self.assertEqual(report.acl_invalid_count, 0)
-    # 44 OK ACLs = 4 filesystem/ProgramData (install_dir, config_dir, host.json,
-    # host_unprivileged.json) + 2 service (SCM + Services\chromoting) + 22
+    # 45 OK ACLs = 4 filesystem/ProgramData (install_dir, config_dir, host.json,
+    # host_unprivileged.json) + 2 service (SCM + Services\chromoting) + 23
     # non-COM registry (2 Omaha, 10 NMH, EventLog, 2 SecurityKey, UrlForwarder
-    # cmd, RegisteredApplications, root + 4 branding subkeys) + 16 COM (AppId,
-    # AccessPermission, LaunchPermission, CLSID, LocalServer32, 2 ProxyStub
-    # CLSIDs, 2 InprocServer32s, 4 Interfaces, TypeLib 1.0, win32, win64).
-    self.assertEqual(report.acl_ok_count, 44)
+    # cmd, RegisteredApplications, root + 4 branding subkeys, Uninstall) + 16
+    # COM (AppId, AccessPermission, LaunchPermission, CLSID, LocalServer32,
+    # 2 ProxyStub CLSIDs, 2 InprocServer32s, 4 Interfaces, TypeLib 1.0, win32,
+    # win64).
+    self.assertEqual(report.acl_ok_count, 45)
     fw_entries = [
       e for e in report.entries if e.present and e.category == 'Firewall'
     ]
@@ -692,6 +724,121 @@ class AuditHostInstallTest(unittest.TestCase):
     self.assertEqual(len(fw_entries), 1)
     self.assertEqual(fw_entries[0].source, 'both')
     self.assertEqual(report.issue_count, 0)
+
+  def test_native_uninstall_validation_msi64_and_missing_key(self) -> None:
+    probe = FakeSystemProbe()
+    uninstall_key = (
+      r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+      r'\Chrome Remote Desktop Host'
+    )
+    probe.set_reg_value(
+      uninstall_key, 'DisplayName', 'Chrome Remote Desktop Host', view=64
+    )
+    probe.set_reg_value(
+      uninstall_key,
+      'UninstallString',
+      r'C:\Program Files\Google\Chrome Remote Desktop\remoting_setup.exe '
+      '--uninstall',
+      view=64,
+    )
+    probe.set_reg_value(
+      uninstall_key,
+      'QuietUninstallString',
+      r'"C:\Other\other.exe" --remove',
+      view=64,
+    )
+    probe.set_reg_value(
+      uninstall_key,
+      'DisplayIcon',
+      r'C:\Other\other.ico,0',
+      view=64,
+    )
+
+    # An unmatched 64-bit MSI entry with WindowsInstaller == 1 must be
+    # classified as 'msi' rather than failing native command validation.
+    orphan_msi_key = (
+      r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+      r'\{99999999-8888-7777-6666-555555555555}'
+    )
+    probe.set_reg_value(
+      orphan_msi_key, 'DisplayName', 'Chrome Remote Desktop Host', view=64
+    )
+    probe.set_reg_value(orphan_msi_key, 'WindowsInstaller', 1, view=64)
+    probe.set_reg_value(
+      orphan_msi_key,
+      'UninstallString',
+      'MsiExec.exe /X{99999999-8888-7777-6666-555555555555}',
+      view=64,
+    )
+
+    report = audit_host_install.audit_host_install(probe)
+    uninst = {
+      e.location: e for e in report.entries if 'Uninstall' in e.location
+    }
+    self.assertEqual(len(uninst), 2)
+
+    native_entry = next(e for k, e in uninst.items() if 'Host' in k)
+    self.assertEqual(native_entry.source, 'exe')
+    joined = '\n'.join(native_entry.issues)
+    self.assertIn('UninstallString: Unquoted command path with spaces', joined)
+    self.assertIn('UninstallString: Target file missing or invalid', joined)
+    self.assertIn('UninstallString: Unexpected command line', joined)
+    self.assertIn('QuietUninstallString: Unexpected binary target', joined)
+    self.assertIn('DisplayIcon: Target file missing or invalid on disk', joined)
+    self.assertIn('DisplayIcon: Unexpected target', joined)
+
+    msi_entry = next(e for k, e in uninst.items() if '99999999' in k)
+    self.assertEqual(msi_entry.source, 'msi')
+    self.assertEqual(msi_entry.issues, [])
+
+    # Missing native Uninstall key when pf64 payload exists must be flagged.
+    probe2 = FakeSystemProbe()
+    _populate_complete_native_install(probe2)
+    probe2.reg.pop((64, uninstall_key.lower()), None)
+    probe2.reg_case.pop((64, uninstall_key.lower()), None)
+    report2 = audit_host_install.audit_host_install(probe2)
+    all_issues2 = '\n'.join(i for e in report2.entries for i in e.issues)
+    self.assertIn(
+      'Missing native Uninstall key for Chrome Remote Desktop Host',
+      all_issues2,
+    )
+
+    # Filtering by --branding=chrome must ignore a co-installed Chromium
+    # Uninstall key rather than failing it against Chrome's expected dir.
+    probe3 = FakeSystemProbe()
+    _populate_complete_native_install(probe3)
+    chromoting_uninst = (
+      r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Chromoting Host'
+    )
+    probe3.set_reg_value(
+      chromoting_uninst, 'DisplayName', 'Chromoting Host', view=64
+    )
+    probe3.set_reg_value(
+      chromoting_uninst,
+      'UninstallString',
+      r'"C:\Program Files\Chromoting\remoting_setup.exe" --uninstall',
+      view=64,
+    )
+    report3 = audit_host_install.audit_host_install(
+      probe3, branding_filter='chrome'
+    )
+    self.assertEqual(report3.issue_count, 0)
+
+    # An existing native Uninstall key with a missing/corrupted DisplayName
+    # must be audited in place rather than reported as missing.
+    probe4 = FakeSystemProbe()
+    _populate_complete_native_install(probe4)
+    probe4.set_reg_value(uninstall_key, 'DisplayName', '', view=64)
+    probe4.set_reg_value(
+      uninstall_key, 'DisplayIcon', r'C:\Other\bad.ico,0', view=64
+    )
+    report4 = audit_host_install.audit_host_install(probe4)
+    uninst4 = [e for e in report4.entries if 'Uninstall' in e.location]
+    self.assertEqual(len(uninst4), 1)
+    self.assertTrue(uninst4[0].present)
+    joined4 = '\n'.join(uninst4[0].issues)
+    self.assertNotIn('Missing native Uninstall key', joined4)
+    self.assertIn('DisplayIcon: Unexpected target', joined4)
 
   def test_programdata_acl_and_reparse_violations_detected(self) -> None:
     probe = FakeSystemProbe()

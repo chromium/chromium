@@ -20,6 +20,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/process/process_info.h"
 #include "base/test/file_path_reparse_point_win.h"
 #include "base/test/scoped_path_override.h"
@@ -456,6 +457,212 @@ TEST_F(FileWorkItemsTest,
   EXPECT_TRUE(base::PathExists(installed_file));
 
   locked_file.Close();
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_LockedSetupBinaryRelocatedToSystemTemp) {
+  base::FilePath fake_system_temp =
+      temp_dir_.GetPath().Append(L"fake_system_temp");
+  ASSERT_TRUE(base::CreateDirectory(fake_system_temp));
+  fake_system_temp = base::MakeLongFilePath(fake_system_temp);
+  ASSERT_FALSE(fake_system_temp.empty());
+  base::ScopedPathOverride system_temp_override(
+      base::DIR_SYSTEM_TEMP, fake_system_temp, /*is_absolute=*/true,
+      /*create=*/false);
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath setup_exe = install_dir_.Append(kSetupBinaryName);
+  ASSERT_TRUE(base::WriteFile(setup_exe, "setup_binary"));
+
+  // Simulate `remoting_setup.exe` failing in-place deletion because it is the
+  // currently running executable.
+  SetDeleteFileCallbackForTesting(
+      base::BindRepeating([](const base::FilePath&) { return false; }));
+
+  constexpr auto kSetupPayload = std::to_array<const wchar_t*>({
+      kSetupBinaryName,
+  });
+  DeleteFilesWorkItem delete_item(install_dir_, kSetupPayload);
+  EXPECT_TRUE(delete_item.Do());
+
+  // `install_dir_` should be removed immediately with no `.old` file left.
+  EXPECT_FALSE(base::PathExists(setup_exe));
+  EXPECT_FALSE(base::DirectoryExists(install_dir_));
+
+  // The relocated copy in `DIR_SYSTEM_TEMP` should use the `remoting_setup_`
+  // prefix, exist on disk, and be scheduled for deletion on reboot.
+  ASSERT_EQ(reboot_deleted_files_.size(), 1u);
+  EXPECT_EQ(reboot_deleted_files_[0].DirName(), fake_system_temp);
+  EXPECT_TRUE(reboot_deleted_files_[0].BaseName().value().starts_with(
+      L"remoting_setup_"));
+  EXPECT_TRUE(base::PathExists(reboot_deleted_files_[0]));
+  std::string relocated_content;
+  EXPECT_TRUE(
+      base::ReadFileToString(reboot_deleted_files_[0], &relocated_content));
+  EXPECT_EQ(relocated_content, "setup_binary");
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_LockedSetupBinaryFallsBackToOldOnMoveFailure) {
+  base::FilePath fake_system_temp =
+      temp_dir_.GetPath().Append(L"fake_system_temp");
+  ASSERT_TRUE(base::CreateDirectory(fake_system_temp));
+  fake_system_temp = base::MakeLongFilePath(fake_system_temp);
+  ASSERT_FALSE(fake_system_temp.empty());
+  base::ScopedPathOverride system_temp_override(
+      base::DIR_SYSTEM_TEMP, fake_system_temp, /*is_absolute=*/true,
+      /*create=*/false);
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath setup_exe = install_dir_.Append(kSetupBinaryName);
+  ASSERT_TRUE(base::WriteFile(setup_exe, "setup_binary"));
+
+  SetDeleteFileCallbackForTesting(
+      base::BindRepeating([](const base::FilePath&) { return false; }));
+  // Fail moves into `fake_system_temp` (simulating cross-volume
+  // `ERROR_NOT_SAME_DEVICE`), while allowing same-directory `.old` rename.
+  SetMoveFileExCallbackForTesting(base::BindRepeating(
+      [](std::vector<base::FilePath>* scheduled,
+         const base::FilePath& system_temp, const wchar_t* existing,
+         const wchar_t* new_name, DWORD flags) -> BOOL {
+        if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
+          scheduled->emplace_back(existing);
+          return TRUE;
+        }
+        if (new_name && base::FilePath(new_name).DirName() == system_temp) {
+          ::SetLastError(ERROR_NOT_SAME_DEVICE);
+          return FALSE;
+        }
+        return ::MoveFileExW(existing, new_name, flags);
+      },
+      &reboot_deleted_files_, fake_system_temp));
+
+  constexpr auto kSetupPayload = std::to_array<const wchar_t*>({
+      kSetupBinaryName,
+  });
+  DeleteFilesWorkItem delete_item(install_dir_, kSetupPayload);
+  EXPECT_TRUE(delete_item.Do());
+
+  base::FilePath old_setup = setup_exe.AddExtension(kOldFileExtension);
+  EXPECT_FALSE(base::PathExists(setup_exe));
+  EXPECT_TRUE(base::PathExists(old_setup));
+  EXPECT_TRUE(base::IsDirectoryEmpty(fake_system_temp));
+  ASSERT_EQ(reboot_deleted_files_.size(), 2u);
+  EXPECT_EQ(reboot_deleted_files_[0], old_setup);
+  EXPECT_EQ(reboot_deleted_files_[1], install_dir_);
+}
+
+TEST_F(
+    FileWorkItemsTest,
+    DeleteFilesWorkItem_LockedSetupBinaryFallsBackToOldOnRebootScheduleFail) {
+  base::FilePath fake_system_temp =
+      temp_dir_.GetPath().Append(L"fake_system_temp");
+  ASSERT_TRUE(base::CreateDirectory(fake_system_temp));
+  fake_system_temp = base::MakeLongFilePath(fake_system_temp);
+  ASSERT_FALSE(fake_system_temp.empty());
+  base::ScopedPathOverride system_temp_override(
+      base::DIR_SYSTEM_TEMP, fake_system_temp, /*is_absolute=*/true,
+      /*create=*/false);
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath setup_exe = install_dir_.Append(kSetupBinaryName);
+  ASSERT_TRUE(base::WriteFile(setup_exe, "setup_binary"));
+
+  SetDeleteFileCallbackForTesting(
+      base::BindRepeating([](const base::FilePath&) { return false; }));
+  // Fail `MOVEFILE_DELAY_UNTIL_REBOOT` for the relocated copy in
+  // `fake_system_temp` so it must be moved back and fall back to `.old`.
+  SetMoveFileExCallbackForTesting(base::BindRepeating(
+      [](std::vector<base::FilePath>* scheduled,
+         const base::FilePath& system_temp, const wchar_t* existing,
+         const wchar_t* new_name, DWORD flags) -> BOOL {
+        if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
+          if (base::FilePath(existing).DirName() == system_temp) {
+            ::SetLastError(ERROR_ACCESS_DENIED);
+            return FALSE;
+          }
+          scheduled->emplace_back(existing);
+          return TRUE;
+        }
+        return ::MoveFileExW(existing, new_name, flags);
+      },
+      &reboot_deleted_files_, fake_system_temp));
+
+  constexpr auto kSetupPayload = std::to_array<const wchar_t*>({
+      kSetupBinaryName,
+  });
+  DeleteFilesWorkItem delete_item(install_dir_, kSetupPayload);
+  EXPECT_TRUE(delete_item.Do());
+
+  base::FilePath old_setup = setup_exe.AddExtension(kOldFileExtension);
+  EXPECT_FALSE(base::PathExists(setup_exe));
+  EXPECT_TRUE(base::PathExists(old_setup));
+  EXPECT_TRUE(base::IsDirectoryEmpty(fake_system_temp));
+  ASSERT_EQ(reboot_deleted_files_.size(), 2u);
+  EXPECT_EQ(reboot_deleted_files_[0], old_setup);
+  EXPECT_EQ(reboot_deleted_files_[1], install_dir_);
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_StepsCwdOutOfInstallDirBeforeRemoval) {
+  base::FilePath original_cwd;
+  ASSERT_TRUE(base::GetCurrentDirectory(&original_cwd));
+  base::ScopedClosureRunner restore_cwd(base::BindOnce(
+      [](const base::FilePath& dir) { base::SetCurrentDirectory(dir); },
+      original_cwd));
+
+  base::FilePath fake_system_dir =
+      temp_dir_.GetPath().Append(L"fake_system_dir");
+  ASSERT_TRUE(base::CreateDirectory(fake_system_dir));
+  fake_system_dir = base::MakeLongFilePath(fake_system_dir);
+  ASSERT_FALSE(fake_system_dir.empty());
+  base::ScopedPathOverride system_dir_override(
+      base::DIR_SYSTEM, fake_system_dir, /*is_absolute=*/true,
+      /*create=*/false);
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  ASSERT_TRUE(base::WriteFile(install_dir_.Append(kTestBinary1), "exe_data"));
+  ASSERT_TRUE(base::SetCurrentDirectory(install_dir_));
+
+  // Pass `install_dir_` with a trailing separator to verify normalized CWD
+  // matching.
+  DeleteFilesWorkItem delete_item(install_dir_.AsEndingWithSeparator(),
+                                  kTestFiles);
+  EXPECT_TRUE(delete_item.Do());
+
+  EXPECT_FALSE(base::DirectoryExists(install_dir_));
+  EXPECT_TRUE(reboot_deleted_files_.empty());
+  base::FilePath after_cwd;
+  ASSERT_TRUE(base::GetCurrentDirectory(&after_cwd));
+  EXPECT_TRUE(IsSameDirectoryPath(after_cwd, fake_system_dir));
+}
+
+TEST_F(FileWorkItemsTest, DeleteFilesWorkItem_StepsCwdOutOfInstallDirSubdir) {
+  base::FilePath original_cwd;
+  ASSERT_TRUE(base::GetCurrentDirectory(&original_cwd));
+  base::ScopedClosureRunner restore_cwd(base::BindOnce(
+      [](const base::FilePath& dir) { base::SetCurrentDirectory(dir); },
+      original_cwd));
+
+  base::FilePath fake_system_dir =
+      temp_dir_.GetPath().Append(L"fake_system_dir");
+  ASSERT_TRUE(base::CreateDirectory(fake_system_dir));
+  fake_system_dir = base::MakeLongFilePath(fake_system_dir);
+  ASSERT_FALSE(fake_system_dir.empty());
+  base::ScopedPathOverride system_dir_override(
+      base::DIR_SYSTEM, fake_system_dir, /*is_absolute=*/true,
+      /*create=*/false);
+
+  base::FilePath nested_dir = install_dir_.Append(L"nested");
+  ASSERT_TRUE(base::CreateDirectory(nested_dir));
+  ASSERT_TRUE(base::SetCurrentDirectory(nested_dir));
+
+  DeleteFilesWorkItem delete_item(install_dir_, kTestFiles);
+  EXPECT_TRUE(delete_item.Do());
+
+  base::FilePath after_cwd;
+  ASSERT_TRUE(base::GetCurrentDirectory(&after_cwd));
+  EXPECT_TRUE(IsSameDirectoryPath(after_cwd, fake_system_dir));
 }
 
 // Note: Windows CQ bots (`win-rel`) execute Swarming tasks with UAC disabled

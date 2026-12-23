@@ -18,10 +18,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/base_paths_win.h"
 #include "base/containers/adapters.h"
+#include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/path_service.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/types/expected.h"
 #include "base/win/access_control_list.h"
@@ -62,6 +65,67 @@ base::win::ScopedHandle OpenVerifiedDirectoryNoFollow(const base::FilePath& dir,
     return {};
   }
   return std::move(*opened);
+}
+
+void LeaveDirectoryIfCurrentWorkingDirectory(const base::FilePath& dir,
+                                             const base::FilePath& fallback) {
+  base::FilePath cwd;
+  if (!base::GetCurrentDirectory(&cwd)) {
+    return;
+  }
+  const base::FilePath normalized_dir =
+      dir.NormalizePathSeparators().StripTrailingSeparators();
+  const base::FilePath normalized_cwd =
+      cwd.NormalizePathSeparators().StripTrailingSeparators();
+  if (IsSameDirectoryPath(normalized_cwd, normalized_dir) ||
+      IsDescendantPath(normalized_dir, normalized_cwd)) {
+    base::SetCurrentDirectory(fallback);
+  }
+}
+
+// Relocates a locked `remoting_setup.exe` binary out of `install_dir` into
+// `DIR_SYSTEM_TEMP` (falling back to `%ProgramFiles%` on Windows builds
+// without `%SystemRoot%\SystemTemp`, per `base/base_paths_win.cc`) and
+// schedules the moved copy for deletion on reboot so `install_dir` can be
+// removed immediately during self-uninstallation.
+bool MoveRunningSetupOutOfInstallDir(const base::FilePath& setup_exe_path) {
+  base::FilePath temp_dir;
+  if (!base::PathService::Get(base::DIR_SYSTEM_TEMP, &temp_dir) ||
+      temp_dir.empty()) {
+    return false;
+  }
+
+  base::FilePath temp_file;
+  {
+    base::File placeholder = base::CreateAndOpenTemporaryFileInDir(
+        temp_dir, &temp_file, /*additional_flags=*/0, L"remoting_setup_");
+    if (!placeholder.IsValid()) {
+      PLOG(WARNING) << "Failed to create temporary placeholder in "
+                    << temp_dir.value() << " for self-uninstall.";
+      return false;
+    }
+  }
+
+  if (!MoveFileForSetup(setup_exe_path, temp_file, MOVEFILE_REPLACE_EXISTING)) {
+    PLOG(WARNING) << "Failed to relocate locked setup binary "
+                  << setup_exe_path.value() << " to " << temp_file.value();
+    base::DeleteFile(temp_file);
+    return false;
+  }
+
+  if (!ScheduleDeleteOnReboot(temp_file)) {
+    // If reboot deletion could not be scheduled, try moving the binary back so
+    // the caller can fall back to `.old` inside `install_dir` (which
+    // `CleanupOldFiles()` sweeps) instead of stranding a copy in temp.
+    if (MoveFileForSetup(temp_file, setup_exe_path,
+                         MOVEFILE_REPLACE_EXISTING)) {
+      return false;
+    }
+    LOG(WARNING) << "Relocated setup binary " << temp_file.value()
+                 << " could neither be scheduled for reboot deletion nor "
+                    "moved back.";
+  }
+  return true;
 }
 
 }  // namespace
@@ -293,6 +357,15 @@ bool DeleteFilesWorkItem::DoImpl() {
     }
 
     if (!DeleteFileForSetup(file_path)) {
+      // When uninstall is invoked from `<install_dir>\remoting_setup.exe`, the
+      // running image cannot be deleted in place. Relocate it into
+      // `DIR_SYSTEM_TEMP` (and schedule reboot deletion there) so
+      // `install_dir_` can be removed immediately.
+      if (base::FilePath::CompareEqualIgnoreCase(file_name, kSetupBinaryName) &&
+          MoveRunningSetupOutOfInstallDir(file_path)) {
+        continue;
+      }
+
       // If the file is still locked during uninstall, rename to .old and
       // schedule for deletion on reboot.
       base::FilePath old_file;
@@ -311,12 +384,24 @@ bool DeleteFilesWorkItem::DoImpl() {
     }
   }
 
+  // Ensure our own working directory does not pin `install_dir_` open. Prefer
+  // `DIR_SYSTEM` (falling back to `DIR_WINDOWS`) since `SetCurrentDirectory`
+  // only needs traverse access, unlike `DIR_SYSTEM_TEMP` which requires write
+  // access.
+  base::FilePath fallback_cwd;
+  if ((base::PathService::Get(base::DIR_SYSTEM, &fallback_cwd) &&
+       !fallback_cwd.empty()) ||
+      (base::PathService::Get(base::DIR_WINDOWS, &fallback_cwd) &&
+       !fallback_cwd.empty())) {
+    LeaveDirectoryIfCurrentWorkingDirectory(install_dir_, fallback_cwd);
+  }
+
   // Attempt non-recursive removal of `install_dir_` if it is now empty. If
-  // locked `.old` files remain, schedule `install_dir_` for reboot removal
-  // after the `.old` files.
+  // locked `.old` files remain or another process still holds `install_dir_`
+  // open, schedule `install_dir_` for reboot removal.
   if (!::RemoveDirectoryW(install_dir_.value().c_str())) {
     DWORD error = ::GetLastError();
-    if (error == ERROR_DIR_NOT_EMPTY) {
+    if (error == ERROR_DIR_NOT_EMPTY || error == ERROR_SHARING_VIOLATION) {
       ScheduleDeleteOnReboot(install_dir_);
     } else if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
       PLOG(WARNING) << "Failed to remove installation directory: "

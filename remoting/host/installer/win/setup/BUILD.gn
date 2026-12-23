@@ -25,7 +25,11 @@ foreach(_file, remoting_win_host_payload_files) {
   _header_lines += [ "    L\"$_file\"," ]
 }
 
+# `remoting_setup.exe` is packaged by `remoting_mini_installer_archive` (not
+# the legacy WiX MSI) and deployed into `install_dir` so Add/Remove Programs
+# can invoke `"<install_dir>\\remoting_setup.exe" --uninstall`.
 _header_lines += [
+  "    L\"remoting_setup.exe\",",
   "});",
   "",
   "}  // namespace remoting::installer",

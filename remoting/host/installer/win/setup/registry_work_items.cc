@@ -30,6 +30,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "base/version.h"
 #include "build/branding_buildflags.h"
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
@@ -322,6 +323,57 @@ void AddHostConfigAndLoggingWorkItems(WorkItemList* list) {
       WorkItem::kWow64Default, std::string(kPairingRegistrySecretsSddl)));
 }
 
+void AddUninstallRegistryWorkItems(const base::FilePath& install_dir,
+                                   WorkItemList* list) {
+  std::wstring key_path =
+      base::StrCat({kUninstallRegistryKeyPath, L"\\", kProductName});
+  std::wstring setup_exe_path = install_dir.Append(kSetupBinaryName).value();
+  std::wstring uninstall_cmd = base::StrCat(
+      {L"\"", setup_exe_path, L"\" --", base::ASCIIToWide(kUninstallSwitch)});
+  std::wstring display_icon = base::StrCat({setup_exe_path, L",0"});
+  std::wstring version_str = base::UTF8ToWide(REMOTING_VERSION_STRING);
+
+  list->AddCreateRegKeyWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                                WorkItem::kWow64Default);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"DisplayName",
+                               std::wstring(kProductName), /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"DisplayVersion",
+                               version_str, /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"Publisher",
+                               std::wstring(kManufacturer), /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"InstallLocation",
+                               install_dir.value(), /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"DisplayIcon",
+                               display_icon, /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"UninstallString",
+                               uninstall_cmd, /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"QuietUninstallString",
+                               uninstall_cmd, /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"NoModify", DWORD{1},
+                               /*overwrite=*/true);
+  list->AddSetRegValueWorkItem(HKEY_LOCAL_MACHINE, key_path,
+                               WorkItem::kWow64Default, L"NoRepair", DWORD{1},
+                               /*overwrite=*/true);
+
+  base::Version version(REMOTING_VERSION_STRING);
+  if (version.IsValid() && version.components().size() >= 2) {
+    list->AddSetRegValueWorkItem(
+        HKEY_LOCAL_MACHINE, key_path, WorkItem::kWow64Default, L"VersionMajor",
+        static_cast<DWORD>(version.components()[0]), /*overwrite=*/true);
+    list->AddSetRegValueWorkItem(
+        HKEY_LOCAL_MACHINE, key_path, WorkItem::kWow64Default, L"VersionMinor",
+        static_cast<DWORD>(version.components()[1]), /*overwrite=*/true);
+  }
+}
+
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 void AddOmahaClientWorkItems(WorkItemList* list) {
   std::wstring omaha_key_path =
@@ -351,6 +403,7 @@ bool AddHostRegistryWorkItems(const base::FilePath& install_dir,
     return false;
   }
   AddHostConfigAndLoggingWorkItems(list);
+  AddUninstallRegistryWorkItems(install_dir, list);
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   AddOmahaClientWorkItems(list);
@@ -434,6 +487,11 @@ void AddUnregisterHostRegistryWorkItems(WorkItemList* list) {
   std::wstring chromoting_key =
       base::StrCat({L"SOFTWARE\\", kChromotingKeyPath});
   list->AddDeleteRegKeyWorkItem(HKEY_LOCAL_MACHINE, chromoting_key,
+                                WorkItem::kWow64Default);
+
+  std::wstring uninstall_key =
+      base::StrCat({kUninstallRegistryKeyPath, L"\\", kProductName});
+  list->AddDeleteRegKeyWorkItem(HKEY_LOCAL_MACHINE, uninstall_key,
                                 WorkItem::kWow64Default);
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)

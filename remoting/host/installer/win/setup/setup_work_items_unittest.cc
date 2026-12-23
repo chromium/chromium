@@ -217,6 +217,7 @@ TEST_F(SetupWorkItemsTest, CreateInstallWorkItemList_Success) {
   EXPECT_TRUE(fake_service_manager_.start_called());
   base::FilePath host_binary = install_dir_.Append(kHostBinaryName);
   EXPECT_TRUE(base::PathExists(host_binary));
+  EXPECT_TRUE(base::PathExists(install_dir_.Append(kSetupBinaryName)));
   std::vector<base::win::Sid> ac_sids;
   ac_sids.emplace_back(base::win::WellKnownSid::kAllApplicationPackages);
   EXPECT_TRUE(base::win::HasAccessToPath(
@@ -271,6 +272,7 @@ TEST_F(SetupWorkItemsTest, CreateUpdatePendingWorkItemList_Success) {
             static_cast<DWORD>(WAIT_OBJECT_0));
   base::FilePath host_binary = install_dir_.Append(kHostBinaryName);
   EXPECT_TRUE(base::PathExists(host_binary));
+  EXPECT_TRUE(base::PathExists(install_dir_.Append(kSetupBinaryName)));
   std::vector<base::win::Sid> ac_sids;
   ac_sids.emplace_back(base::win::WellKnownSid::kAllApplicationPackages);
   EXPECT_TRUE(base::win::HasAccessToPath(

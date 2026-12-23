@@ -18,11 +18,14 @@
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "base/win/scoped_handle.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
+#include "remoting/host/win/file_security_util.h"
 
 namespace remoting::installer {
 
@@ -68,12 +71,39 @@ bool MoveFileForSetup(const base::FilePath& from,
                                      flags) != FALSE;
 }
 
-void ScheduleDeleteOnReboot(const base::FilePath& path) {
+bool ScheduleDeleteOnReboot(const base::FilePath& path) {
   if (!GetMoveFileExCallback().Run(path.value().c_str(), nullptr,
                                    MOVEFILE_DELAY_UNTIL_REBOOT)) {
     PLOG(WARNING) << "Failed to schedule deletion on reboot for "
                   << path.value();
+    return false;
   }
+  return true;
+}
+
+bool IsSameDirectoryPath(const base::FilePath& a, const base::FilePath& b) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  constexpr DWORD kShareAll =
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+  base::win::ScopedHandle handle_a(::CreateFileW(
+      a.value().c_str(), /*dwDesiredAccess=*/0, kShareAll, nullptr,
+      OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+  base::win::ScopedHandle handle_b(::CreateFileW(
+      b.value().c_str(), /*dwDesiredAccess=*/0, kShareAll, nullptr,
+      OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+  if (handle_a.is_valid() && handle_b.is_valid()) {
+    BY_HANDLE_FILE_INFORMATION info_a = {};
+    BY_HANDLE_FILE_INFORMATION info_b = {};
+    if (::GetFileInformationByHandle(handle_a.get(), &info_a) &&
+        ::GetFileInformationByHandle(handle_b.get(), &info_b)) {
+      return SameFileObject(info_a, info_b);
+    }
+  }
+
+  return base::FilePath::CompareEqualIgnoreCase(
+      a.NormalizePathSeparators().StripTrailingSeparators().value(),
+      b.NormalizePathSeparators().StripTrailingSeparators().value());
 }
 
 bool MoveLockedFileToOldPath(const base::FilePath& dest_file,

@@ -24,6 +24,7 @@
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/base/registry_util_win.h"
+#include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/installer/win/setup/legacy_msi_cleanup.h"
 #include "remoting/host/installer/win/setup/legacy_msi_util.h"
@@ -300,6 +301,15 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
       !base::PathService::Get(base::DIR_EXE, &source_dir)) {
     LOG(ERROR) << "Failed to resolve source payload directory.";
     return SetupExitCode::kPathResolutionFailed;
+  }
+
+  // Reject self-install (e.g., launching the deployed `remoting_setup.exe`
+  // inside `install_dir` without `--uninstall`) before stopping the service or
+  // staging payload files.
+  if (IsSameDirectoryPath(source_dir, install_dir)) {
+    LOG(ERROR) << "Refusing to install from the installation directory itself: "
+               << install_dir.value();
+    return SetupExitCode::kInvalidArguments;
   }
 
   base::FilePath host_config_path = config.host_config_path.empty()
