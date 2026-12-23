@@ -93,28 +93,35 @@ public class PerformancePTTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    compositorViewHolder.addFrameRequestObserver(frameObserver);
+                    compositorViewHolder.addFrameRequestObserverForTesting(frameObserver);
                 });
 
-        TopBottomLinksPageStation.BottomFacility bottomFacility = topFacility.scrollToBottom();
-        topFacility = bottomFacility.scrollToTop();
-        bottomFacility = topFacility.scrollToBottom();
-        topFacility = bottomFacility.scrollToTop();
-        bottomFacility = topFacility.scrollToBottom();
-        topFacility = bottomFacility.scrollToTop();
+        try {
+            TopBottomLinksPageStation.BottomFacility bottomFacility = topFacility.scrollToBottom();
+            topFacility = bottomFacility.scrollToTop();
+            bottomFacility = topFacility.scrollToBottom();
+            topFacility = bottomFacility.scrollToTop();
+            bottomFacility = topFacility.scrollToBottom();
+            topFacility = bottomFacility.scrollToTop();
 
-        // TODO(https://crbug.com/423953849): We usually get one browser frame from scrolling the
-        // webpage the first time after BottomControlsStacker is initialized, but we shouldn't get
-        // any more frames afterwards.
-        int expectedAtMost = 1;
-        int actual = frameObserver.getFrameCount();
-        assertTrue(
-                "Got "
-                        + String.valueOf(actual)
-                        + " frame(s) but expected at most "
-                        + String.valueOf(expectedAtMost),
-                actual <= expectedAtMost);
+            // TODO(https://crbug.com/423953849): We usually get one browser frame from scrolling
+            // the webpage the first time after BottomControlsStacker is initialized, but we
+            // shouldn't get any more frames afterwards.
+            int expectedAtMost = 1;
+            int actual = frameObserver.getFrameCount();
+            assertTrue(
+                    "Got "
+                            + String.valueOf(actual)
+                            + " frame(s) but expected at most "
+                            + String.valueOf(expectedAtMost),
+                    actual <= expectedAtMost);
 
-        TransitAsserts.assertFinalDestination(topBottomLinkPage, topFacility);
+            TransitAsserts.assertFinalDestination(topBottomLinkPage, topFacility);
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        compositorViewHolder.removeFrameRequestObserverForTesting(frameObserver);
+                    });
+        }
     }
 }

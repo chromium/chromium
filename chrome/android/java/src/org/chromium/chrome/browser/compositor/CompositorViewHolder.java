@@ -111,7 +111,7 @@ import java.util.Map.Entry;
 
 /**
  * This class holds a {@link CompositorView}. This level of indirection is needed to benefit from
- * the {@link android.view.ViewGroup#onInterceptTouchEvent(android.view.MotionEvent)} capability on
+ * the {@link android.view.ViewGroup#onInterceptTouchEvent(android.view.MotionEvent)} capability
  * available on {@link android.view.ViewGroup}s. This class also holds the {@link LayoutManagerImpl}
  * responsible to describe the items to be drawn by the UI compositor on the native side.
  */
@@ -146,6 +146,7 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /** Interface for the observer of frame requests. */
+    @VisibleForTesting
     public interface FrameRequestObserver {
         void onFrameRequested();
     }
@@ -466,12 +467,11 @@ public class CompositorViewHolder extends FrameLayout
 
                     onViewportChanged();
 
-                    // If there's an event that needs to occur after the keyboard is hidden, post
-                    // it as a delayed event.  Otherwise this happens in the midst of the
-                    // ContentView's relayout, which causes the ContentView to relayout on top of
-                    // the
-                    // stack view.  The 30ms is arbitrary, hoping to let the view get one repaint
-                    // in so the full page is shown.
+                    // If there's an event that needs to occur after the keyboard is hidden, post it
+                    // as a delayed event. Otherwise this happens in the midst of the ContentView's
+                    // relayout, which causes the ContentView to relayout on top of the stack view.
+                    // The 30ms is arbitrary, hoping to let the view get one repaint in so the full
+                    // page is shown.
                     if (mPostHideKeyboardTask != null) {
                         new Handler().postDelayed(mPostHideKeyboardTask, 30);
                         mPostHideKeyboardTask = null;
@@ -770,7 +770,7 @@ public class CompositorViewHolder extends FrameLayout
         }
     }
 
-    /** This is called when the native library are ready. */
+    /** This is called when the native library is ready. */
     @org.chromium.build.annotations.Initializer
     public void onNativeLibraryReady(
             WindowAndroid windowAndroid,
@@ -807,11 +807,11 @@ public class CompositorViewHolder extends FrameLayout
         return mCompositorView.getResourceManager();
     }
 
-    public void addFrameRequestObserver(FrameRequestObserver o) {
+    public void addFrameRequestObserverForTesting(FrameRequestObserver o) {
         mFrameRequestObservers.addObserver(o);
     }
 
-    public void removeFrameRequestObserver(FrameRequestObserver o) {
+    public void removeFrameRequestObserverForTesting(FrameRequestObserver o) {
         mFrameRequestObservers.removeObserver(o);
     }
 
@@ -2195,7 +2195,7 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     private void updateFocusability(boolean focusable, boolean blockDescendants) {
-        // Prevent nothing is focusable when the view is obscured.
+        // Prevent nothing from being focusable when the view is obscured.
         boolean shouldBeFocusable = focusable || blockDescendants;
         setFocusable(shouldBeFocusable);
         setFocusableInTouchMode(shouldBeFocusable);
