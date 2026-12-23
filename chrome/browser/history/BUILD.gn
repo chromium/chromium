@@ -119,6 +119,13 @@ if (is_android) {
       "//chrome/browser/flags:java",
       "//third_party/androidx:androidx_annotation_annotation_java",
     ]
+
+    # Java deps resolve through subtargets, so assert on the header jar rather
+    # than the //chrome/android:chrome_java group.
+    assert_no_deps = [
+      "//chrome/android:chrome_app_java_resources",
+      "//chrome/android:chrome_java__header",
+    ]
   }
 
   android_library("java") {
@@ -224,6 +231,10 @@ if (is_android) {
       "//url:gurl_java",
     ]
     resources_package = "org.chromium.chrome.browser.history"
+
+    # Java deps resolve through subtargets, so assert on the header jar rather
+    # than the //chrome/android:chrome_java group.
+    assert_no_deps = [ "//chrome/android:chrome_java__header" ]
   }
 
   generate_jni("jni_headers") {
@@ -293,6 +304,10 @@ if (is_android) {
       "//url:gurl_java",
       "//url:gurl_junit_test_support",
     ]
+
+    # Java deps resolve through subtargets, so assert on the header jar rather
+    # than the //chrome/android:chrome_java group.
+    assert_no_deps = [ "//chrome/android:chrome_java__header" ]
   }
 
   # Supports native unit tests.
@@ -309,6 +324,10 @@ if (is_android) {
       "//url:gurl_java",
     ]
     srcjar_deps = [ ":native_unit_test_support_jni" ]
+
+    # Java deps resolve through subtargets, so assert on the header jar rather
+    # than the //chrome/android:chrome_java group.
+    assert_no_deps = [ "//chrome/android:chrome_java__header" ]
   }
 
   # JNI for native unit tests.
