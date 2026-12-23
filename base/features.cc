@@ -38,6 +38,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/input_hint_checker.h"
 #include "base/android/yield_to_looper_checker.h"
+#include "base/message_loop/message_pump_android.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -305,6 +306,7 @@ void Init() {
 #if BUILDFLAG(IS_ANDROID)
   android::InputHintChecker::InitializeFeatures();
   android::YieldToLooperChecker::GetInstance().InitializeFeatures();
+  MessagePumpAndroid::InitializeFeatures();
 #endif
 
 #if BUILDFLAG(IS_WIN)

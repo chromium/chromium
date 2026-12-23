@@ -12,9 +12,11 @@
 #include <optional>
 
 #include "base/base_export.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/message_loop/message_pump.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
 
 struct ALooper;
@@ -23,6 +25,16 @@ namespace base {
 
 class IOWatcher;
 class RunLoop;
+
+// When enabled, `MessagePumpAndroid::DoNonDelayedLooperWork()` polls
+// `IOWatcher` inline between immediate tasks so bursts of queued tasks do not
+// starve incoming direct IPC delivery.
+BASE_EXPORT BASE_DECLARE_FEATURE(kDispatchPendingIoDuringWork);
+
+// Minimum interval between inline `IOWatcher` checks during
+// `DoNonDelayedLooperWork()` when `kDispatchPendingIoDuringWork` is enabled.
+BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(TimeDelta,
+                                       kDispatchPendingIoPollInterval);
 
 // This class implements a MessagePump needed for MessagePumpType::UI and
 // MessagePumpType::JAVA MessageLoops on OS_ANDROID platform.
@@ -41,6 +53,9 @@ class BASE_EXPORT MessagePumpAndroid : public MessagePump {
   MessagePumpAndroid& operator=(const MessagePumpAndroid&) = delete;
 
   ~MessagePumpAndroid() override;
+
+  // Initializes cached feature state after `FeatureList` initialization.
+  static void InitializeFeatures();
 
   void Run(Delegate* delegate) override;
   void Quit() override;
@@ -80,6 +95,8 @@ class BASE_EXPORT MessagePumpAndroid : public MessagePump {
   virtual void DoNonDelayedLooperWork(bool do_idle_work);
 
  private:
+  class IOWatcherImpl;
+
   void ScheduleWorkInternal(bool do_idle_work);
 
   void OnReturnFromLooper();
@@ -139,7 +156,7 @@ class BASE_EXPORT MessagePumpAndroid : public MessagePump {
   [[maybe_unused]] uintptr_t pseudo_stack_top_ = 0;
 
   // The IOWatcher for this thread, lazily initialized as needed.
-  std::unique_ptr<IOWatcher> io_watcher_;
+  std::unique_ptr<IOWatcherImpl> io_watcher_;
 };
 
 }  // namespace base

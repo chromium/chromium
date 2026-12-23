@@ -27,11 +27,14 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/files/scoped_file.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/message_loop/io_watcher.h"
 #include "base/message_loop/message_pump_wakeup_counter.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/posix/eintr_wrapper.h"
@@ -54,7 +57,18 @@ using base::android::YieldToLooperChecker;
 
 namespace base {
 
+BASE_FEATURE(kDispatchPendingIoDuringWork, FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE_PARAM(TimeDelta,
+                   kDispatchPendingIoPollInterval,
+                   &kDispatchPendingIoDuringWork,
+                   Milliseconds(1));
+
 namespace {
+
+// Cached poll interval when `kDispatchPendingIoDuringWork` is enabled, or
+// `TimeDelta::Max()` when disabled. Updated in `InitializeFeatures()`.
+constinit std::atomic<TimeDelta> g_pending_io_poll_interval{TimeDelta::Max()};
 
 // https://crbug.com/873588. The stack may not be aligned when the ALooper calls
 // into our code due to the inconsistent ABI on older Android OS versions.
@@ -101,12 +115,14 @@ NO_INSTRUMENT_STACK_ALIGN int DelayedLooperCallback(int fd,
 // native work below.
 constexpr uint64_t kTryNativeWorkBeforeIdleBit = uint64_t(1) << 32;
 
+}  // namespace
+
 // Implements IOWatcher to allow any MessagePumpAndroid thread to watch
 // arbitrary file descriptors for I/O events.
 // NOTE: When attempting to watch the same `fd` for the same `mode`, this
 // implementation of IOWatcher will unregister the previously registered
 // FdWatch.
-class IOWatcherImpl : public IOWatcher {
+class MessagePumpAndroid::IOWatcherImpl : public IOWatcher {
  public:
   explicit IOWatcherImpl(ALooper* looper)
       : looper_(looper), epoll_fd_(epoll_create1(EPOLL_CLOEXEC)) {
@@ -129,6 +145,27 @@ class IOWatcherImpl : public IOWatcher {
         write_watch->Detach();
       }
     }
+  }
+
+  // Polls the private epoll FD without blocking if
+  // `kDispatchPendingIoDuringWork` is enabled and the throttle interval has
+  // elapsed, dispatching ready events inline until `should_stop()` returns
+  // true.
+  void MaybeDispatchPendingEvents(Delegate& delegate,
+                                  FunctionRef<bool()> should_stop) {
+    const TimeDelta interval =
+        g_pending_io_poll_interval.load(std::memory_order_relaxed);
+    if (interval.is_max() || watched_fds_.empty()) {
+      return;
+    }
+    if (interval.is_positive()) {
+      const TimeTicks now = TimeTicks::Now();
+      if (!last_poll_time_.is_null() && (now - last_poll_time_) < interval) {
+        return;
+      }
+      last_poll_time_ = now;
+    }
+    DispatchReadyEvents(&delegate, should_stop);
   }
 
   // IOWatcher implementation:
@@ -219,11 +256,13 @@ class IOWatcherImpl : public IOWatcher {
   static NO_INSTRUMENT_STACK_ALIGN int OnEpollEvent(int fd,
                                                     int events,
                                                     void* data) {
-    static_cast<IOWatcherImpl*>(data)->DispatchReadyEvents();
+    static_cast<IOWatcherImpl*>(data)->DispatchReadyEvents(
+        /*inline_delegate=*/nullptr, [] { return false; });
     return 1;
   }
 
-  void DispatchReadyEvents() {
+  void DispatchReadyEvents(Delegate* inline_delegate,
+                           FunctionRef<bool()> should_stop) {
     if (watched_fds_.empty()) {
       return;
     }
@@ -237,13 +276,19 @@ class IOWatcherImpl : public IOWatcher {
     }
     for (const epoll_event& event :
          span(events).first(checked_cast<size_t>(rv))) {
+      if (should_stop()) {
+        break;
+      }
       const int fd = checked_cast<int>(static_cast<uint32_t>(event.data.u64));
       const uint32_t watch_id = static_cast<uint32_t>(event.data.u64 >> 32);
-      HandleEvent(fd, watch_id, event.events);
+      HandleEvent(fd, watch_id, event.events, inline_delegate);
     }
   }
 
-  void HandleEvent(int fd, uint32_t watch_id, uint32_t events) {
+  void HandleEvent(int fd,
+                   uint32_t watch_id,
+                   uint32_t events,
+                   Delegate* inline_delegate) {
     // NOTE: It is possible for an already-fetched `epoll_wait` batch to
     // contain an event for `fd` even after another handler in the same batch
     // removed or replaced its watch; checking `watch_id` filters out stale
@@ -258,10 +303,25 @@ class IOWatcherImpl : public IOWatcher {
     const bool is_writable = events & (EPOLLOUT | EPOLLHUP | EPOLLERR);
     auto* read_watch = watches.read_watch.get();
     auto* write_watch = watches.write_watch.get();
+    if (!(read_watch && is_readable) && !(write_watch && is_writable)) {
+      return;
+    }
 
-    if ((read_watch && is_readable) || (write_watch && is_writable)) {
+    Delegate::ScopedDoWorkItem scoped_work_item;
+    if (inline_delegate) {
+      // Inline dispatch runs inside `DoNonDelayedLooperWork()` while the pump
+      // is already active and will run `DoIdleWork()` before sleeping.
+      // `OnEpollEvent()` skips `BeginWorkItem()` because `ALooper` does not
+      // call `BeforeWait()` on return.
+      scoped_work_item = inline_delegate->BeginWorkItem();
+    } else {
       MessagePumpWakeupCounter::GetForCurrentThread().RecordWakeup();
     }
+
+    // Must begin after `BeginWorkItem()` so "ThreadController active"
+    // outscopes this event, and after `RecordWakeup()`.
+    TRACE_EVENT("base", "MessagePumpAndroid::IOWatcher::HandleEvent", "fd", fd,
+                "is_inline", inline_delegate != nullptr);
 
     if (read_watch && is_readable) {
       DCHECK_EQ(read_watch->fd(), fd);
@@ -366,9 +426,17 @@ class IOWatcherImpl : public IOWatcher {
   // the same FD for the same signal. `read_watch` and `write_watch` may point
   // to the same object.
   std::map<int, WatchPair> watched_fds_;
+  TimeTicks last_poll_time_;
 };
 
-}  // namespace
+// static
+void MessagePumpAndroid::InitializeFeatures() {
+  const TimeDelta interval =
+      FeatureList::IsEnabled(kDispatchPendingIoDuringWork)
+          ? kDispatchPendingIoPollInterval.Get()
+          : TimeDelta::Max();
+  g_pending_io_poll_interval.store(interval, std::memory_order_relaxed);
+}
 
 MessagePumpAndroid::MessagePumpAndroid()
     : env_(jni_zero::AttachCurrentThread()),
@@ -539,6 +607,11 @@ void MessagePumpAndroid::DoNonDelayedLooperWork(bool do_idle_work) {
         ScheduleWork();
         return;
       }
+    }
+
+    if (next_work_info.is_immediate() && io_watcher_ && !ShouldQuit()) {
+      io_watcher_->MaybeDispatchPendingEvents(
+          *delegate_, [this]() { return ShouldQuit(); });
     }
   } while (next_work_info.is_immediate());
 

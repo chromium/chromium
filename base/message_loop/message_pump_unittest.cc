@@ -41,6 +41,7 @@
 #include <unistd.h>
 
 #include <cstdint>
+#include <tuple>
 
 #include "base/android/input_hint_checker.h"
 #include "base/android/yield_to_looper_checker.h"
@@ -48,7 +49,9 @@
 #include "base/files/scoped_file.h"
 #include "base/functional/callback.h"
 #include "base/message_loop/io_watcher.h"
+#include "base/message_loop/message_pump_android.h"
 #include "base/posix/eintr_wrapper.h"
+#include "base/test/scoped_mock_clock_override.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_support_android.h"
 #endif
@@ -445,13 +448,15 @@ class TestFdWatcher : public IOWatcher::FdWatcher {
     }
   }
 
-  void OnFdWritable(int fd) override {}
+  void OnFdWritable(int fd) override { ++write_count_; }
   int read_count() const { return read_count_; }
+  int write_count() const { return write_count_; }
 
  private:
   const bool drain_on_read_;
   RepeatingClosure on_read_;
   int read_count_ = 0;
+  int write_count_ = 0;
 };
 
 std::pair<ScopedFD, ScopedFD> CreateNonBlockingSocketPair() {
@@ -1740,6 +1745,414 @@ TEST_P(MessagePumpTest, IOWatcherHandlesReentrantCancelAndReplace) {
   EXPECT_EQ(replacement_watcher3.read_count(), 0);
   // `watcher4` remained active and ran later in the batch to quit the pump.
   EXPECT_EQ(watcher4.read_count(), 1);
+}
+
+TEST_P(MessagePumpTest, DispatchPendingIoDuringWork) {
+  if (GetParam() != MessagePumpType::UI) {
+    GTEST_SKIP();
+  }
+
+  auto run_case = [&](bool enable_feature, bool drain_on_read, bool write_byte,
+                      bool is_type_ui) {
+    auto* android_pump = static_cast<MessagePumpAndroid*>(message_pump_.get());
+    android_pump->set_is_type_ui(is_type_ui);
+    ScopedClosureRunner reset_pump_and_features(
+        BindLambdaForTesting([android_pump] {
+          android_pump->set_is_type_ui(true);
+          MessagePumpAndroid::InitializeFeatures();
+        }));
+    base::test::ScopedFeatureList scoped_feature_list;
+    if (enable_feature) {
+      scoped_feature_list.InitAndEnableFeatureWithParameters(
+          kDispatchPendingIoDuringWork,
+          {{kDispatchPendingIoPollInterval.name, "0ms"}});
+    } else {
+      scoped_feature_list.InitAndDisableFeature(kDispatchPendingIoDuringWork);
+    }
+    MessagePumpAndroid::InitializeFeatures();
+
+    auto [read_fd, write_fd] = CreateNonBlockingSocketPair();
+    TestFdWatcher fd_watcher(drain_on_read);
+    auto fd_watch = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+        read_fd.get(), IOWatcher::FdWatchDuration::kPersistent,
+        IOWatcher::FdWatchMode::kRead, fd_watcher);
+
+    testing::InSequence sequence;
+    testing::StrictMock<MockMessagePumpDelegate> delegate(GetParam());
+    const uint32_t initial_enters = GetAndroidNonDelayedWorkEnterCount();
+    uint32_t enters_at_third = 0;
+    int reads_at_second = 0;
+    constexpr MessagePump::Delegate::NextWorkInfo kImmediateWork;
+
+    EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+      if (write_byte) {
+        constexpr char kByte = 'x';
+        EXPECT_EQ(HANDLE_EINTR(write(write_fd.get(), &kByte, 1)), 1);
+      }
+      return kImmediateWork;
+    });
+    if (enable_feature && write_byte) {
+      EXPECT_CALL(delegate, MockOnBeginWorkItem());
+      EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+    }
+    EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+      reads_at_second = fd_watcher.read_count();
+      return kImmediateWork;
+    });
+    if (enable_feature && write_byte && !drain_on_read) {
+      EXPECT_CALL(delegate, MockOnBeginWorkItem());
+      EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+    }
+    EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+      enters_at_third = GetAndroidNonDelayedWorkEnterCount() - initial_enters;
+      message_pump_->Quit();
+      return MessagePump::Delegate::NextWorkInfo{.delayed_run_time =
+                                                     TimeTicks::Max()};
+    });
+    EXPECT_CALL(delegate, DoIdleWork()).Times(0);
+
+    message_pump_->Run(&delegate);
+    return std::tuple{enters_at_third, reads_at_second,
+                      fd_watcher.read_count()};
+  };
+
+  // Enabled: pending read FD is dispatched inline without yielding out of the
+  // non-delayed work loop.
+  auto [enters, reads_at_second, total_reads] =
+      run_case(/*enable_feature=*/true, /*drain_on_read=*/true,
+               /*write_byte=*/true, /*is_type_ui=*/true);
+  EXPECT_EQ(enters, 1u);
+  EXPECT_EQ(reads_at_second, 1);
+  EXPECT_EQ(total_reads, 1);
+
+  // Enabled with idle watched FD: stays in the work loop without dispatching.
+  std::tie(enters, reads_at_second, total_reads) =
+      run_case(/*enable_feature=*/true, /*drain_on_read=*/true,
+               /*write_byte=*/false, /*is_type_ui=*/true);
+  EXPECT_EQ(enters, 1u);
+  EXPECT_EQ(reads_at_second, 0);
+  EXPECT_EQ(total_reads, 0);
+
+  // Enabled on non-UI pump (e.g. VizCompositorThread): dispatches inline.
+  std::tie(enters, reads_at_second, total_reads) =
+      run_case(/*enable_feature=*/true, /*drain_on_read=*/true,
+               /*write_byte=*/true, /*is_type_ui=*/false);
+  EXPECT_EQ(enters, 1u);
+  EXPECT_EQ(reads_at_second, 1);
+  EXPECT_EQ(total_reads, 1);
+
+  // Disabled: pending read FD is starved until the immediate burst finishes.
+  std::tie(enters, reads_at_second, total_reads) =
+      run_case(/*enable_feature=*/false, /*drain_on_read=*/true,
+               /*write_byte=*/true, /*is_type_ui=*/true);
+  EXPECT_EQ(enters, 1u);
+  EXPECT_EQ(reads_at_second, 0);
+
+  // Enabled + non-draining watcher: at most one inline dispatch per DoWork()
+  // so queued immediate tasks still make forward progress without livelock.
+  std::tie(enters, reads_at_second, total_reads) =
+      run_case(/*enable_feature=*/true, /*drain_on_read=*/false,
+               /*write_byte=*/true, /*is_type_ui=*/true);
+  EXPECT_EQ(enters, 1u);
+  EXPECT_EQ(reads_at_second, 1);
+  EXPECT_EQ(total_reads, 2);
+}
+
+TEST_P(MessagePumpTest, DispatchPendingIoDuringWorkThrottlesPolling) {
+  if (GetParam() != MessagePumpType::UI) {
+    GTEST_SKIP();
+  }
+
+  ScopedMockClockOverride mock_clock;
+  ScopedClosureRunner reset_features(
+      BindLambdaForTesting([] { MessagePumpAndroid::InitializeFeatures(); }));
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kDispatchPendingIoDuringWork,
+      {{kDispatchPendingIoPollInterval.name, "2ms"}});
+  MessagePumpAndroid::InitializeFeatures();
+
+  auto [read_fd, write_fd] = CreateNonBlockingSocketPair();
+  TestFdWatcher fd_watcher(/*drain_on_read=*/true);
+  auto fd_watch = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, fd_watcher);
+
+  testing::InSequence sequence;
+  testing::StrictMock<MockMessagePumpDelegate> delegate(GetParam());
+  constexpr MessagePump::Delegate::NextWorkInfo kImmediateWork;
+
+  // Task 1 primes the initial poll while `read_fd` is still idle.
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] { return kImmediateWork; });
+  // Task 2 writes within the 2ms throttle window (after +1ms), so polling is
+  // skipped before Task 3.
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    mock_clock.Advance(Milliseconds(1));
+    constexpr char kByte = 'x';
+    EXPECT_EQ(HANDLE_EINTR(write(write_fd.get(), &kByte, 1)), 1);
+    return kImmediateWork;
+  });
+  // Task 3 observes the skipped poll, then advances past the 2ms window so
+  // polling runs and dispatches before Task 4.
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    EXPECT_EQ(fd_watcher.read_count(), 0);
+    mock_clock.Advance(Milliseconds(1));
+    return kImmediateWork;
+  });
+  EXPECT_CALL(delegate, MockOnBeginWorkItem());
+  EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    EXPECT_EQ(fd_watcher.read_count(), 1);
+    message_pump_->Quit();
+    return MessagePump::Delegate::NextWorkInfo{.delayed_run_time =
+                                                   TimeTicks::Max()};
+  });
+  EXPECT_CALL(delegate, DoIdleWork()).Times(0);
+
+  message_pump_->Run(&delegate);
+}
+
+TEST_P(MessagePumpTest,
+       DispatchPendingIoDuringWorkHandlesReentrantCancelAndQuit) {
+  if (GetParam() != MessagePumpType::UI) {
+    GTEST_SKIP();
+  }
+
+  ScopedClosureRunner reset_features(
+      BindLambdaForTesting([] { MessagePumpAndroid::InitializeFeatures(); }));
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kDispatchPendingIoDuringWork);
+  MessagePumpAndroid::InitializeFeatures();
+
+  auto [read_fd1, write_fd1] = CreateNonBlockingSocketPair();
+  auto [read_fd2, write_fd2] = CreateNonBlockingSocketPair();
+  auto [read_fd3, write_fd3] = CreateNonBlockingSocketPair();
+  auto [read_fd4, write_fd4] = CreateNonBlockingSocketPair();
+  auto [read_fd5, write_fd5] = CreateNonBlockingSocketPair();
+
+  // Declare each watcher before its `FdWatch` so `FdWatchImpl::fd_watcher_`
+  // never dangles on teardown, and declare `watch2` and `watch3` before
+  // `watcher1` so `watcher1`'s callback captures stay valid while `watcher1` is
+  // alive.
+  TestFdWatcher watcher2(/*drain_on_read=*/true);
+  TestFdWatcher watcher3(/*drain_on_read=*/true);
+  TestFdWatcher replacement_watcher3(/*drain_on_read=*/true);
+  std::unique_ptr<IOWatcher::FdWatch> watch2;
+  std::unique_ptr<IOWatcher::FdWatch> watch3;
+  TestFdWatcher watcher5(/*drain_on_read=*/true);
+  // `epoll_wait` returns ready FDs in write order: `watcher1` cancels `watch2`,
+  // drains `read_fd3`, and replaces `watch3` in place (bumping `watch_id`)
+  // without quitting; `watcher4` quits before `watcher5`.
+  TestFdWatcher watcher1(
+      /*drain_on_read=*/true, BindLambdaForTesting([&] {
+        watch2.reset();
+        char buf[64];
+        while (HANDLE_EINTR(read(read_fd3.get(), buf, sizeof(buf))) > 0) {
+        }
+        watch3 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+            read_fd3.get(), IOWatcher::FdWatchDuration::kPersistent,
+            IOWatcher::FdWatchMode::kRead, replacement_watcher3);
+      }));
+  TestFdWatcher watcher4(/*drain_on_read=*/true,
+                         BindLambdaForTesting([&] { message_pump_->Quit(); }));
+
+  auto watch1 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd1.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher1);
+  watch2 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd2.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher2);
+  watch3 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd3.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher3);
+  auto watch4 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd4.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher4);
+  auto watch5 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd5.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher5);
+
+  testing::InSequence sequence;
+  testing::StrictMock<MockMessagePumpDelegate> delegate(GetParam());
+  constexpr MessagePump::Delegate::NextWorkInfo kImmediateWork;
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    constexpr char kByte = 'x';
+    for (int fd : {write_fd1.get(), write_fd2.get(), write_fd3.get(),
+                   write_fd4.get(), write_fd5.get()}) {
+      EXPECT_EQ(HANDLE_EINTR(write(fd, &kByte, 1)), 1);
+    }
+    return kImmediateWork;
+  });
+  // Only `watcher1` and `watcher4` dispatch; cancelled/stale `watch2`/`watch3`
+  // and post-quit `watcher5` do not open work items.
+  EXPECT_CALL(delegate, MockOnBeginWorkItem());
+  EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+  EXPECT_CALL(delegate, MockOnBeginWorkItem());
+  EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+  EXPECT_CALL(delegate, DoIdleWork()).Times(0);
+
+  message_pump_->Run(&delegate);
+  // `watcher1` ran first and mutated the other watches in the same inline
+  // batch.
+  EXPECT_EQ(watcher1.read_count(), 1);
+  // `watch2` was cancelled by `watcher1` before its queued event dispatched.
+  EXPECT_EQ(watcher2.read_count(), 0);
+  // `watch3` was replaced in place by `watcher1`, so its stale `watch_id` is
+  // ignored and `replacement_watcher3` sees an already-drained `read_fd3`.
+  EXPECT_EQ(watcher3.read_count(), 0);
+  EXPECT_EQ(replacement_watcher3.read_count(), 0);
+  // `watcher4` ran and quit the pump, so `should_stop()` skipped `watcher5`.
+  EXPECT_EQ(watcher4.read_count(), 1);
+  EXPECT_EQ(watcher5.read_count(), 0);
+}
+
+TEST_P(MessagePumpTest, DispatchPendingIoDuringWorkIgnoresStaleLooperEvent) {
+  if (GetParam() != MessagePumpType::UI) {
+    GTEST_SKIP();
+  }
+
+  ScopedClosureRunner reset_features(
+      BindLambdaForTesting([] { MessagePumpAndroid::InitializeFeatures(); }));
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kDispatchPendingIoDuringWork);
+  MessagePumpAndroid::InitializeFeatures();
+
+  auto [read_fd, write_fd] = CreateNonBlockingSocketPair();
+  TestFdWatcher rearmed_watcher(
+      /*drain_on_read=*/true,
+      BindLambdaForTesting([&] { message_pump_->Quit(); }));
+  std::unique_ptr<IOWatcher::FdWatch> rearmed_watch;
+  TestFdWatcher initial_watcher(
+      /*drain_on_read=*/true, BindLambdaForTesting([&] {
+        rearmed_watch = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+            read_fd.get(), IOWatcher::FdWatchDuration::kOneShot,
+            IOWatcher::FdWatchMode::kRead, rearmed_watcher);
+      }));
+  auto initial_watch = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd.get(), IOWatcher::FdWatchDuration::kOneShot,
+      IOWatcher::FdWatchMode::kRead, initial_watcher);
+
+  // Signal `non_delayed_fd_` before `read_fd` so `non_delayed_fd_` and the
+  // private epoll FD both become ready in the same `ALooper` batch and inline
+  // dispatch drains `read_fd` before the queued `OnEpollEvent` callback runs.
+  message_pump_->ScheduleWork();
+  constexpr char kByte = 'x';
+  ASSERT_EQ(HANDLE_EINTR(write(write_fd.get(), &kByte, 1)), 1);
+
+  testing::InSequence sequence;
+  testing::StrictMock<MockMessagePumpDelegate> delegate(GetParam());
+  constexpr MessagePump::Delegate::NextWorkInfo kImmediateWork;
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    EXPECT_EQ(initial_watcher.read_count(), 0);
+    return kImmediateWork;
+  });
+  EXPECT_CALL(delegate, MockOnBeginWorkItem());
+  EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    EXPECT_EQ(initial_watcher.read_count(), 1);
+    EXPECT_EQ(rearmed_watcher.read_count(), 0);
+    // Return to ALooper so the queued `OnEpollEvent` runs and observes an
+    // empty `epoll_wait` before the delayed callback writes a second byte.
+    return MessagePump::Delegate::NextWorkInfo{
+        .delayed_run_time = TimeTicks::Now() + Milliseconds(5)};
+  });
+  EXPECT_CALL(delegate, DoIdleWork());
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    EXPECT_EQ(rearmed_watcher.read_count(), 0);
+    EXPECT_EQ(HANDLE_EINTR(write(write_fd.get(), &kByte, 1)), 1);
+    return MessagePump::Delegate::NextWorkInfo{.delayed_run_time =
+                                                   TimeTicks::Max()};
+  });
+  EXPECT_CALL(delegate, DoIdleWork());
+
+  message_pump_->Run(&delegate);
+  EXPECT_EQ(initial_watcher.read_count(), 1);
+  EXPECT_EQ(rearmed_watcher.read_count(), 1);
+}
+
+// Verifies that nested re-entry into `HandleEvent` for the same FD tracks
+// watch lifetime safely across frames: both when destroyed inside the inner
+// frame (`destroy_in_inner=true`) and when destroyed right after the inner
+// frame returns (`destroy_in_inner=false`).
+TEST_P(MessagePumpTest,
+       DispatchPendingIoDuringWorkHandlesNestedReentrancyOnSameFd) {
+  if (GetParam() != MessagePumpType::UI) {
+    GTEST_SKIP();
+  }
+
+  ScopedClosureRunner reset_features(
+      BindLambdaForTesting([] { MessagePumpAndroid::InitializeFeatures(); }));
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kDispatchPendingIoDuringWork,
+      {{kDispatchPendingIoPollInterval.name, "0ms"}});
+  MessagePumpAndroid::InitializeFeatures();
+
+  auto run_case = [&](bool destroy_in_inner) {
+    auto* android_pump = static_cast<MessagePumpAndroid*>(message_pump_.get());
+    auto [read_fd, write_fd] = CreateNonBlockingSocketPair();
+    int read_calls = 0;
+    std::unique_ptr<IOWatcher::FdWatch> watch;
+    TestFdWatcher watcher(
+        /*drain_on_read=*/true, BindLambdaForTesting([&] {
+          if (++read_calls == 1) {
+            // Re-enter `DoNonDelayedLooperWork` -> `HandleEvent` on the same
+            // `read_fd` while the outer `HandleEvent` frame is still on stack.
+            constexpr char kByte = 'y';
+            EXPECT_EQ(HANDLE_EINTR(write(write_fd.get(), &kByte, 1)), 1);
+            android_pump->ScheduleWork();
+            android_pump->OnNonDelayedLooperCallback();
+            if (!destroy_in_inner) {
+              watch.reset();
+              message_pump_->Quit();
+            }
+          } else if (destroy_in_inner) {
+            watch.reset();
+            message_pump_->Quit();
+          }
+        }));
+    ScopedClosureRunner destroy_watch_first(
+        BindLambdaForTesting([&] { watch.reset(); }));
+
+    testing::InSequence sequence;
+    testing::StrictMock<MockMessagePumpDelegate> delegate(GetParam());
+    constexpr MessagePump::Delegate::NextWorkInfo kImmediateWork;
+    EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+      constexpr char kByte = 'x';
+      EXPECT_EQ(HANDLE_EINTR(write(write_fd.get(), &kByte, 1)), 1);
+      watch = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+          read_fd.get(), IOWatcher::FdWatchDuration::kPersistent,
+          IOWatcher::FdWatchMode::kReadWrite, watcher);
+      return kImmediateWork;
+    });
+    EXPECT_CALL(delegate, MockOnBeginWorkItem());
+    EXPECT_CALL(delegate, DoWork).WillOnce(Return(kImmediateWork));
+    EXPECT_CALL(delegate, MockOnBeginWorkItem());
+    EXPECT_CALL(delegate, MockOnEndWorkItem(2));
+    if (destroy_in_inner) {
+      EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+      EXPECT_CALL(delegate, DoIdleWork()).Times(0);
+    } else {
+      EXPECT_CALL(delegate, DoWork).WillOnce([] {
+        return MessagePump::Delegate::NextWorkInfo{.delayed_run_time =
+                                                       TimeTicks::Max()};
+      });
+      EXPECT_CALL(delegate, DoIdleWork()).Times(1);
+      EXPECT_CALL(delegate, MockOnEndWorkItem(1));
+    }
+
+    message_pump_->Run(&delegate);
+    EXPECT_EQ(watch, nullptr);
+    EXPECT_EQ(watcher.read_count(), 2);
+    // `destroy_in_inner` resets `watch` inside the inner read callback before
+    // either frame dispatches `OnFdWritable` (0 writes); otherwise only the
+    // inner frame dispatches `OnFdWritable` before the outer callback resets
+    // `watch` (1 write).
+    EXPECT_EQ(watcher.write_count(), destroy_in_inner ? 0 : 1);
+  };
+
+  run_case(/*destroy_in_inner=*/true);
+  run_case(/*destroy_in_inner=*/false);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
