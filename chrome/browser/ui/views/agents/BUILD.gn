@@ -376,8 +376,11 @@ source_set("browser_tests") {
     "//testing/gtest",
     "//ui/actions",
     "//ui/events:test_support",
+    "//ui/gfx",
+    "//ui/gfx:test_support",
     "//ui/views",
     "//ui/views:test_support",
+    "//ui/views/controls/webview",
     "//url",
   ]
 }
@@ -385,16 +388,24 @@ source_set("browser_tests") {
 source_set("interactive_ui_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = [ "agent_flyout_bubble_controller_interactive_uitest.cc" ]
+  sources = [
+    "agent_flyout_bubble_controller_interactive_uitest.cc",
+    "agent_side_panel_coordinator_interactive_uitest.cc",
+  ]
   deps = [
     ":agents",
+    "//base",
     "//base/test:test_support",
     "//build:buildflag_header_h",
     "//chrome/browser/agents",
+    "//chrome/browser/agents:pane_manager",
     "//chrome/browser/agents:prefs",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:view_ids",
+    "//chrome/browser/ui/side_panel",
+    "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/extensions:extension_popup",
     "//chrome/browser/ui/views/frame:browser_view_header",
@@ -403,19 +414,23 @@ source_set("interactive_ui_tests") {
     "//chrome/test:test_support",
     "//chrome/test/base:interactive_test_utils",
     "//components/prefs",
+    "//components/tabs:public",
+    "//content/public/browser",
     "//content/test:test_support",
     "//extensions:test_support",
     "//extensions/common",
+    "//net",
+    "//net:test_support",
     "//testing/gtest",
     "//ui/base:test_support",
+    "//ui/events:test_support",
     "//ui/gfx",
     "//ui/views",
+    "//ui/views/controls/webview",
+    "//url",
   ]
   if (is_mac) {
     sources += [ "agent_flyout_bubble_controller_interactive_uitest_mac.mm" ]
-    deps += [
-      "//base",
-      "//ui/views:test_support",
-    ]
+    deps += [ "//ui/views:test_support" ]
   }
 }

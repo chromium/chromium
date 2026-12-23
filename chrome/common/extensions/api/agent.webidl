@@ -638,7 +638,12 @@ interface Agent {
                                           DOMString conversationId);
 
   // Creates a new agent-owned pane (<code>WebContents</code>) in the requested
-  // presentation mode.
+  // presentation mode. When <code>mode</code> is <code>cobrowse</code> and
+  // <code>targetTabs</code> includes the active tab, Chrome moves keyboard
+  // focus into the pane's document (storing focus without activating an
+  // inactive window); pages should manage inner focus via standard
+  // <code>autofocus</code> / <code>document.hasFocus()</code> and
+  // <code>window</code> <code>focus</code> listeners.
   // |options|: Creation parameters, including URL and initial mode.
   // |Returns|: Resolves with the created pane's state.
   // |PromiseValue|: pane
@@ -646,7 +651,10 @@ interface Agent {
 
   // Claims an existing normal browser tab on the agent's extension or declared
   // origin as a managed co-browse pane docked beside
-  // <code>options.targetTabs</code> without reloading its document.
+  // <code>options.targetTabs</code> without reloading its document. Moves
+  // keyboard focus into the pane when <code>options.targetTabs</code> includes
+  // the target window's active tab after <code>tabId</code> is detached
+  // (storing focus without activating an inactive window).
   // |tabId|: Browser tab ID of the tab to claim.
   // |options|: Target tabs and optional conversation ID.
   // |Returns|: Resolves with the created pane's state.
@@ -656,7 +664,14 @@ interface Agent {
 
   // Replaces a pane's bound target tabs atomically. Passing an empty array
   // unbinds the pane into <code>hidden</code> mode while keeping its document
-  // alive.
+  // alive. When the target tabs include the target window's active tab after
+  // any source-tab detach, Chrome shows and focuses the pane's document
+  // (storing focus without activating an inactive window). Re-binding to the
+  // same ordered, deduplicated tabs including the active tab also re-surfaces
+  // and focuses without emitting <code>onPanePresentationChanged</code> unless
+  // an animated user close is in progress (in which case the close completes),
+  // while adding or removing only background tabs for a pane already displayed
+  // on the active tab preserves focus.
   // |paneId|: Identifier of the pane to update.
   // |targetTabs|: Target tab IDs to bind (empty to hide; at most 100 entries,
   // all in the same normal browser window).

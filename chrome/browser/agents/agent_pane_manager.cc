@@ -195,6 +195,14 @@ base::flat_set<tabs::TabHandle> SnapshotActiveTargetTabs(
   return active_tabs;
 }
 
+bool HasActiveTargetTabInWindow(const std::vector<tabs::TabHandle>& target_tabs,
+                                BrowserWindowInterface* window) {
+  tabs::TabInterface* active_tab =
+      window ? window->GetTabStripModel()->GetActiveTab() : nullptr;
+  return active_tab &&
+         std::ranges::contains(target_tabs, active_tab->GetHandle());
+}
+
 bool IsConversationValidForAgent(
     const Agent& agent,
     const std::optional<std::string>& conversation_id) {
@@ -653,8 +661,12 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
   web_contents_to_pane_id_.emplace(raw_web_contents, pane_id);
   panes_.emplace(pane_id, std::move(entry));
 
+  const bool focus_target_window =
+      HasActiveTargetTabInWindow(validated_target_tabs, target_window);
   for (BrowserWindowInterface* window : affected_windows) {
-    SyncHost(window);
+    SyncHost(window, focus_target_window && window == target_window
+                         ? AgentPaneFocusBehavior::kFocus
+                         : AgentPaneFocusBehavior::kPreserve);
   }
 
   for (AgentPanePresentationChange& change : displaced_changes) {
@@ -752,8 +764,12 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
   web_contents_to_pane_id_.emplace(entry->web_contents, pane_id);
   panes_.emplace(pane_id, std::move(entry));
 
+  const bool focus_target_window =
+      HasActiveTargetTabInWindow(validated_target_tabs, target_window);
   for (BrowserWindowInterface* window : affected_windows) {
-    SyncHost(window);
+    SyncHost(window, focus_target_window && window == target_window
+                         ? AgentPaneFocusBehavior::kFocus
+                         : AgentPaneFocusBehavior::kPreserve);
   }
 
   for (AgentPanePresentationChange& change : displaced_changes) {
@@ -801,18 +817,32 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
   const std::optional<SessionID> new_window_id =
       GetValidSessionId(target_window);
 
-  // No-op if mode, window, and bound tabs are already identical, while still
-  // consuming any pending CTA authorization grants for already-bound tabs.
+  // Skip binding mutation and presentation events when mode, window, and bound
+  // tabs are unchanged, while still consuming pending CTA grants and
+  // re-surfacing/focusing an active cobrowse pane (matching `ShowAsTab()` and
+  // `ShowAsPip()`).
   if (previous_mode == new_mode &&
       entry->target_tabs == validated_target_tabs &&
       entry->window_id == new_window_id) {
     if (!validated_target_tabs.empty()) {
       MaybeAuthorizeTargetTabs(*entry, validated_target_tabs, {});
+      AgentPaneInfo info = BuildPaneInfo(*entry);
+      if (HasActiveTargetTabInWindow(validated_target_tabs, target_window)) {
+        SyncHost(target_window, AgentPaneFocusBehavior::kFocus);
+      }
+      return info;
     }
     return BuildPaneInfo(*entry);
   }
 
   BrowserWindowInterface* old_window = entry->cobrowse_window;
+  AgentPaneHost* target_host =
+      target_window ? AgentPaneHost::From(target_window) : nullptr;
+  const bool already_displayed_on_active_tab =
+      previous_mode == AgentPaneMode::kCobrowse &&
+      old_window == target_window &&
+      HasActiveTargetTabInWindow(entry->target_tabs, target_window) &&
+      target_host && target_host->IsDisplayingPane(owned_pane_id);
   base::flat_set<BrowserWindowInterface*> affected_windows;
   if (old_window) {
     affected_windows.insert(old_window);
@@ -865,8 +895,13 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
   AgentPanePresentationChange change =
       MakePresentationChange(info, previous_mode, AgentPaneChangeReason::kApi);
 
+  const bool focus_target_window =
+      !already_displayed_on_active_tab &&
+      HasActiveTargetTabInWindow(validated_target_tabs, target_window);
   for (BrowserWindowInterface* window : affected_windows) {
-    SyncHost(window);
+    SyncHost(window, focus_target_window && window == target_window
+                         ? AgentPaneFocusBehavior::kFocus
+                         : AgentPaneFocusBehavior::kPreserve);
   }
 
   for (AgentPanePresentationChange& displaced : displaced_changes) {
@@ -1566,12 +1601,13 @@ void AgentPaneManager::DetachFromHost(BrowserWindowInterface* window,
   }
 }
 
-void AgentPaneManager::SyncHost(BrowserWindowInterface* window) {
+void AgentPaneManager::SyncHost(BrowserWindowInterface* window,
+                                AgentPaneFocusBehavior focus_behavior) {
   if (!window) {
     return;
   }
   if (AgentPaneHost* host = AgentPaneHost::From(window)) {
-    host->SyncSidePanelToActiveTab();
+    host->SyncSidePanelToActiveTab(focus_behavior);
   }
 }
 
@@ -1921,10 +1957,7 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
       IsEligibleWindow(old_window);
   const bool was_active_cobrowse_tab =
       promote_to_regular_tab &&
-      old_window->GetTabStripModel()->GetActiveTab() != nullptr &&
-      std::ranges::contains(
-          entry->target_tabs,
-          old_window->GetTabStripModel()->GetActiveTab()->GetHandle());
+      HasActiveTargetTabInWindow(entry->target_tabs, old_window);
 
   ClearBoundTabs(*entry);
   ClearCobrowseWindow(*entry);

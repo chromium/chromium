@@ -41,3 +41,33 @@ now, they can't move to a tab or floating window, navigate to another origin
 tabs, tab panes and floating panes aren't isolated, even if they are docked
 later. For local development, this also works with an `http://localhost` website
 if the extension is loaded unpacked.
+
+## Side panel focus contract
+
+Focusing a side panel's prompt input is a two-step contract rather than a
+browser-defined DOM element ID:
+
+1. **Chrome** requests focus for the panel's `WebView` (and therefore its
+   `WebContents`) via `views::FocusManager`. For `cobrowse` panes,
+   `chrome.agent.createPane()`, `createPaneFromTab()`, and `bindToTabs()`
+   check the target window's active tab after any source-tab detach: if that tab
+   is among the targets, Chrome requests pane focus or, when the target window
+   is inactive, stores focus on the panel's `WebView` without activating the
+   window. Rebinding the same ordered, deduplicated targets including the active
+   tab requests focus again unless an animated user close is in progress (in
+   which case the close completes). Passive tab switches, conversation metadata
+   updates, and `bindToTabs()` calls that only add or remove background tabs on
+   an already-displayed pane do not request pane focus. An extension panel
+   opened through `chrome.sidePanel` (such as `chrome.sidePanel.open()` or
+   toolbar-button / `openPanelOnActionClick` toggles) follows normal side-panel
+   focus handling (it does not defer focus on inactive windows and can activate
+   the target window).
+2. **The agent page** focuses its own prompt control using standard web APIs.
+   When a pane loads after focus was already granted (for example,
+   `createPane()`), the `window` `focus` event does not fire on initial load,
+   so use `autofocus` or check `document.hasFocus()` on startup. When an
+   already-loaded pane regains focus (for example, re-docking from `hidden`,
+   `tab`, or `pip`), handle `window`'s `focus` event and guard against moving
+   focus away from a non-chat view, an open overlay, or a control already
+   focused via keyboard traversal (`document.activeElement` other than `null`,
+   `document.body`, or `document.documentElement`).

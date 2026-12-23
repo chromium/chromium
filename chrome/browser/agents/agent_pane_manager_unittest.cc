@@ -88,6 +88,7 @@ class FakeAgentPaneHost : public AgentPaneHost {
     Kind kind;
     uintptr_t web_contents_addr = 0;
     size_t sequence_index = 0;
+    AgentPaneFocusBehavior focus_behavior = AgentPaneFocusBehavior::kPreserve;
   };
 
   FakeAgentPaneHost(ui::UnownedUserDataHost& host, size_t* next_seq)
@@ -101,19 +102,22 @@ class FakeAgentPaneHost : public AgentPaneHost {
          .sequence_index = (*next_seq_)++});
   }
 
-  void SyncSidePanelToActiveTab() override {
-    events.push_back(
-        {.kind = Event::Kind::kSync, .sequence_index = (*next_seq_)++});
+  void SyncSidePanelToActiveTab(
+      AgentPaneFocusBehavior focus_behavior) override {
+    events.push_back({.kind = Event::Kind::kSync,
+                      .sequence_index = (*next_seq_)++,
+                      .focus_behavior = focus_behavior});
   }
 
   bool IsDisplayingPane(std::string_view pane_id) const override {
-    return false;
+    return displayed_pane_id == pane_id;
   }
 
   bool IsPaneShadowed(std::string_view pane_id) const override { return false; }
 
   void Clear() { events.clear(); }
 
+  std::string displayed_pane_id;
   std::vector<Event> events;
 
  private:
@@ -2705,6 +2709,195 @@ TEST_F(AgentPaneManagerPwcTest, DisallowedPageClosesPane) {
             observer().changes[0].reason);
   EXPECT_EQ(std::nullopt, manager()->GetPane(pane.pane_id));
   EXPECT_EQ(1, window.tab_strip_model.count());
+}
+
+TEST_F(AgentPaneManagerTest, SyncHostFocusBehavior) {
+  TestWindow window1(profile(), next_seq());
+  TestWindow window2(profile(), next_seq());
+  tabs::TabInterface* tab1 = window1.AppendTab(profile());
+  tabs::TabInterface* bg_tab = window1.AppendTab(profile());
+  tabs::TabInterface* agent_tab = window1.AppendTab(profile());
+  tabs::TabInterface* bg_agent_tab = window1.AppendTab(profile());
+  tabs::TabInterface* tab2 = window2.AppendTab(profile());
+  window1.tab_strip_model.ActivateTabAt(0);
+  ASSERT_EQ(tab1, window1.tab_strip_model.GetActiveTab());
+  ASSERT_TRUE(tab1->IsActivated());
+  ASSERT_FALSE(bg_tab->IsActivated());
+  ASSERT_EQ(tab2, window2.tab_strip_model.GetActiveTab());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      agent_tab->GetContents(), GURL("chrome-extension://" + kAgentA + "/a"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      bg_agent_tab->GetContents(),
+      GURL("chrome-extension://" + kAgentA + "/b"));
+
+  // CreatePane in cobrowse mode targeting the active tab focuses target_window.
+  CreatePaneOptions opts;
+  opts.url = GURL("chrome-extension://" + kAgentA + "/panel.html");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(AgentPaneFocusBehavior::kFocus,
+            window1.pane_host.events[0].focus_behavior);
+
+  // Background-only bindings in window1 preserve focus while active tab1
+  // already hosts a cobrowse pane, and identical-tab re-binds skip SyncHost.
+  window1.pane_host.Clear();
+  CreatePaneOptions bg_opts;
+  bg_opts.url = GURL("chrome-extension://" + kAgentA + "/bg.html");
+  bg_opts.mode = AgentPaneMode::kCobrowse;
+  bg_opts.target_tabs = {bg_tab->GetHandle()};
+  auto bg_pane = manager()->CreatePane(kAgentA, std::move(bg_opts));
+  ASSERT_TRUE(bg_pane.has_value()) << bg_pane.error();
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window1.pane_host.events[0].focus_behavior);
+
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, bg_pane->pane_id, {bg_tab->GetHandle()})
+                  .has_value());
+  EXPECT_TRUE(window1.pane_host.events.empty());
+
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()->BindToTabs(kAgentA, bg_pane->pane_id, {}).has_value());
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, bg_pane->pane_id, {bg_tab->GetHandle()})
+                  .has_value());
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window1.pane_host.events[0].focus_behavior);
+
+  window1.pane_host.Clear();
+  CreatePaneFromTabOptions bg_from_tab_opts;
+  bg_from_tab_opts.target_tabs = {bg_tab->GetHandle()};
+  ASSERT_TRUE(manager()
+                  ->CreatePaneFromTab(kAgentA, bg_agent_tab->GetHandle(),
+                                      std::move(bg_from_tab_opts))
+                  .has_value());
+  ASSERT_EQ(2u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[1].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window1.pane_host.events[1].focus_behavior);
+
+  // Re-binding to the exact same active tabs focuses without emitting a
+  // presentation change event.
+  FlushAndClearObserver();
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane->pane_id, {tab1->GetHandle()})
+                  .has_value());
+  FlushObserverNotifications();
+  EXPECT_TRUE(observer().changes.empty());
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kFocus,
+            window1.pane_host.events[0].focus_behavior);
+
+  // Adding or dropping a background tab while already displayed on the active
+  // tab preserves focus; when shadowed (`IsDisplayingPane` is false), it still
+  // focuses.
+  window1.pane_host.displayed_pane_id = pane->pane_id;
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane->pane_id,
+                               {tab1->GetHandle(), bg_tab->GetHandle()})
+                  .has_value());
+  ASSERT_EQ(2u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[1].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window1.pane_host.events[1].focus_behavior);
+
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane->pane_id, {tab1->GetHandle()})
+                  .has_value());
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window1.pane_host.events[0].focus_behavior);
+
+  window1.pane_host.displayed_pane_id.clear();
+  window1.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane->pane_id,
+                               {tab1->GetHandle(), bg_tab->GetHandle()})
+                  .has_value());
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kFocus,
+            window1.pane_host.events[0].focus_behavior);
+
+  // Moving the binding to another window preserves focus on the old window and
+  // focuses the new target window.
+  window1.pane_host.Clear();
+  window2.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane->pane_id, {tab2->GetHandle()})
+                  .has_value());
+  ASSERT_EQ(2u, window1.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window1.pane_host.events[1].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window1.pane_host.events[1].focus_behavior);
+  ASSERT_EQ(1u, window2.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window2.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kFocus,
+            window2.pane_host.events[0].focus_behavior);
+
+  // Conversation updates and pruning preserve focus.
+  SetAgentConversations(kAgentA, {"conv-1"});
+  window2.pane_host.Clear();
+  ASSERT_TRUE(manager()
+                  ->SetPaneConversation(kAgentA, pane->pane_id, "conv-1")
+                  .has_value());
+  ASSERT_EQ(1u, window2.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window2.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window2.pane_host.events[0].focus_behavior);
+
+  window2.pane_host.Clear();
+  SetAgentConversations(kAgentA, {});
+  manager()->PruneStaleConversations(kAgentA);
+  ASSERT_EQ(1u, window2.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window2.pane_host.events[0].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window2.pane_host.events[0].focus_behavior);
+
+  // Unbinding to hidden preserves focus.
+  window2.pane_host.Clear();
+  ASSERT_TRUE(manager()->BindToTabs(kAgentA, pane->pane_id, {}).has_value());
+  ASSERT_EQ(2u, window2.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window2.pane_host.events[1].kind);
+  EXPECT_EQ(AgentPaneFocusBehavior::kPreserve,
+            window2.pane_host.events[1].focus_behavior);
+
+  // CreatePaneFromTab focuses the target window.
+  window1.pane_host.Clear();
+  CreatePaneFromTabOptions from_tab_opts;
+  from_tab_opts.target_tabs = {tab1->GetHandle()};
+  ASSERT_TRUE(manager()
+                  ->CreatePaneFromTab(kAgentA, agent_tab->GetHandle(),
+                                      std::move(from_tab_opts))
+                  .has_value());
+  ASSERT_EQ(1u, window1.pane_host.events.size());
+  EXPECT_EQ(AgentPaneFocusBehavior::kFocus,
+            window1.pane_host.events[0].focus_behavior);
 }
 
 }  // namespace

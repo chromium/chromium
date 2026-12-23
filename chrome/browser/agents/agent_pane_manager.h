@@ -27,6 +27,7 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -495,7 +496,9 @@ class AgentPaneManager : public ProfileObserver {
 
   // Synchronizes `window`'s `AgentPaneHost` UI with its active tab's bound
   // pane.
-  void SyncHost(BrowserWindowInterface* window);
+  void SyncHost(BrowserWindowInterface* window,
+                AgentPaneFocusBehavior focus_behavior =
+                    AgentPaneFocusBehavior::kPreserve);
 
   // Posts observer notifications asynchronously via `weak_ptr_factory_` so
   // observers cannot re-enter `AgentPaneManager` or `TabStripModel`.

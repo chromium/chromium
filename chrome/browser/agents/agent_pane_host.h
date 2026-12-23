@@ -21,6 +21,13 @@ class UnownedUserDataHost;
 
 namespace agents {
 
+// Controls whether syncing an active tab's docked pane moves keyboard focus
+// into the pane's `WebContents`.
+enum class AgentPaneFocusBehavior {
+  kPreserve,
+  kFocus,
+};
+
 // Window-scoped host interface for rendering a docked `kCobrowse` pane's
 // `WebContents` in a browser window's side panel.
 //
@@ -47,7 +54,8 @@ class AgentPaneHost {
   // Synchronously updates this window's side-panel UI to match the active tab's
   // bound pane (showing, swapping, or hiding as needed). Must not call back
   // into `AgentPaneManager`.
-  virtual void SyncSidePanelToActiveTab() = 0;
+  virtual void SyncSidePanelToActiveTab(
+      AgentPaneFocusBehavior focus_behavior) = 0;
 
   // Returns true if `pane_id` is currently displayed (and not hiding) in this
   // window's side panel.

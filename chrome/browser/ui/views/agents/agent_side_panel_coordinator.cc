@@ -60,6 +60,7 @@
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -83,6 +84,7 @@
 #include "ui/views/vector_icons.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -146,12 +148,19 @@ class AgentPaneWebView : public views::WebView,
         DetachDelegate(old_wc);
         old_wc->WasHidden();
       }
+      const bool was_hidden =
+          wc && wc->GetVisibility() == content::Visibility::HIDDEN;
       agent_id_ = agent_id;
       SetWebContents(wc);
       if (wc) {
         AttachDelegate(wc);
         if (GetWidget()) {
           wc->WasShown();
+          if (was_hidden && HasFocus() && web_contents() == wc) {
+            // `SetWebContents()` runs `OnFocus()` before `WasShown()`, and
+            // `FocusManager` ignores a repeat `RequestFocus()` on this view.
+            OnFocus();
+          }
         }
       }
     } else {
@@ -163,6 +172,24 @@ class AgentPaneWebView : public views::WebView,
     if (content::WebContents* old_wc = web_contents()) {
       DetachDelegate(old_wc);
       old_wc->WasHidden();
+      // Clear focus before `SetWebContents(nullptr)` switches focus behavior to
+      // `NEVER` and runs `AdvanceFocus(false)`, which would push focus out of
+      // `SidePanel` before `SidePanelCoordinator::Close()` checks whether the
+      // panel held focus. `ClearFocus()` preserves the stored focus view.
+      if (HasFocus()) {
+        if (views::Widget* widget = GetWidget();
+            widget && !widget->IsClosed()) {
+          if (views::FocusManager* focus_manager = GetFocusManager()) {
+            if (widget->IsActive()) {
+              focus_manager->ClearFocus();
+            } else {
+              // Avoid `ClearNativeFocus()` (which calls `::SetFocus()` on
+              // Windows) when clearing a view focused without activation.
+              focus_manager->SetFocusedView(nullptr);
+            }
+          }
+        }
+      }
       SetWebContents(nullptr);
     }
     agent_id_.clear();
@@ -538,6 +565,25 @@ class AgentSidePanelView : public views::View {
 
   AgentSharedTabsChip* shared_tabs_chip() { return shared_tabs_chip_; }
 
+  void RequestFocus() override {
+    if (web_view_) {
+      web_view_->RequestFocus();
+    }
+  }
+
+  void StoreFocus() {
+    // TODO(crbug.com/593046030): After a tab switch in an inactive window
+    // (such as `CreatePaneFromTab()` or `BindToTabs()` detaching an active
+    // `tab` pane) or a window's first `Show()`, `BrowserView` restores the
+    // selected tab's `ChromeWebContentsViewFocusHelper` over `FocusManager`'s
+    // stored view on activation. Mirror and cancel deferred pane focus on that
+    // helper per tab and binding (and on activation) once tracked.
+    if (views::FocusManager* focus_manager = GetFocusManager();
+        focus_manager && web_view_) {
+      focus_manager->SetStoredFocusView(web_view_);
+    }
+  }
+
   void ClearCallbacks() {
     on_open_in_pip_.Reset();
     on_open_in_tab_.Reset();
@@ -601,8 +647,9 @@ class AgentSidePanelCoordinator::PaneHost final : public AgentPaneHost {
   void DetachPaneWebContents(content::WebContents* web_contents) override {
     coordinator_->DetachPaneWebContents(web_contents);
   }
-  void SyncSidePanelToActiveTab() override {
-    coordinator_->SyncSidePanelToActiveTab();
+  void SyncSidePanelToActiveTab(
+      AgentPaneFocusBehavior focus_behavior) override {
+    coordinator_->SyncSidePanelToActiveTab(focus_behavior);
   }
   bool IsDisplayingPane(std::string_view pane_id) const override {
     return coordinator_->IsDisplayingPane(pane_id);
@@ -726,7 +773,8 @@ void AgentSidePanelCoordinator::ClearDisplayedPaneView() {
   }
 }
 
-void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
+void AgentSidePanelCoordinator::SyncSidePanelToActiveTab(
+    AgentPaneFocusBehavior focus_behavior) {
   if (browser_->IsDeleteScheduled() ||
       browser_->GetTabStripModel()->closing_all()) {
     is_hiding_ = false;
@@ -767,6 +815,11 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
     std::string closing_pane_id = std::move(*pending_user_close_pane_id_);
     pending_user_close_pane_id_.reset();
     if (pane_manager_->ClosePaneFromUserAction(closing_pane_id)) {
+      // `ClosePaneInternal()` re-syncs with `kPreserve` (and skips syncing if
+      // the closing pane already left this window), so re-run to apply the
+      // caller's `focus_behavior` and handle any teardown that happened during
+      // the close.
+      SyncSidePanelToActiveTab(focus_behavior);
       return;
     }
   }
@@ -779,6 +832,13 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
 
   const SidePanelEntryKey key(SidePanelEntryId::kAgentPane);
   if (desired_wc) {
+    const bool was_showing = side_panel_ui->IsSidePanelEntryShowing(key);
+    const bool had_other_entry =
+        !was_showing && side_panel_ui->IsSidePanelShowing();
+    const bool was_hiding = is_hiding_;
+    const bool should_focus = focus_behavior == AgentPaneFocusBehavior::kFocus;
+    ui::BaseWindow* base_window = browser_->GetWindow();
+    const bool is_window_active = base_window && base_window->IsActive();
     displayed_pane_ = std::move(bound_pane);
     displayed_web_contents_ = desired_wc;
     shadowed_pane_ids_.erase(displayed_pane_->pane_id);
@@ -786,10 +846,24 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
       UpdateHeaderForPane(*displayed_pane_);
       view_->SetWebContents(desired_wc, displayed_pane_->agent_id);
     }
-    if (!side_panel_ui->IsSidePanelEntryShowing(key) || is_hiding_) {
-      side_panel_ui->Show(SidePanelEntryId::kAgentPane,
-                          SidePanelOpenTrigger::kExtension,
-                          /*suppress_animations=*/false);
+    if (!was_showing || was_hiding) {
+      SidePanelUI::ShowOptions show_options(SidePanelOpenTrigger::kExtension);
+      // Avoid calling `RequestFocus()` on an inactive window, which calls
+      // `Widget::Activate()` (including on macOS when the app is active) and
+      // raises background windows without a user gesture.
+      show_options.focus_on_show = should_focus && is_window_active;
+      side_panel_ui->Show(SidePanelEntryId::kAgentPane, show_options);
+    }
+    if (should_focus && view_ && side_panel_ui->IsSidePanelEntryShowing(key) &&
+        !is_hiding_) {
+      if (!is_window_active) {
+        view_->StoreFocus();
+      } else if (was_showing || had_other_entry) {
+        // `SidePanelCoordinator::Show()` only requests focus when opening from
+        // a closed state, so forward focus here when replacing another entry,
+        // cancelling an in-progress close, or updating an already-showing pane.
+        view_->RequestFocus();
+      }
     }
     UpdateToolbarActiveAgent(displayed_pane_->agent_id);
     return;
@@ -838,7 +912,7 @@ void AgentSidePanelCoordinator::OnTabStripModelChanged(
     return;
   }
   if (selection.active_tab_changed()) {
-    SyncSidePanelToActiveTab();
+    SyncSidePanelToActiveTab(AgentPaneFocusBehavior::kPreserve);
   }
 }
 

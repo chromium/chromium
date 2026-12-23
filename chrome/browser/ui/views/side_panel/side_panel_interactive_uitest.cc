@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -64,6 +65,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -75,11 +77,13 @@
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_state.h"
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/interaction/interactive_views_test.h"
@@ -89,6 +93,8 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_observer.h"
 #include "url/gurl.h"
 
 class SidePanelInteractiveTest : public InteractiveBrowserTest {
@@ -1168,4 +1174,112 @@ IN_PROC_BROWSER_TEST_F(SidePanelZoomInteractiveTest,
   other_contents.reset();
   EXPECT_FALSE(side_panel_ui()->GetFocusedZoomableContents());
   EXPECT_EQ(tab_contents(), chrome::GetZoomTargetWebContents(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelInteractiveTest,
+                       CloseAndReplaceWhileInactiveDoNotActivateWindow) {
+  class ActivationRecorder : public views::WidgetObserver {
+   public:
+    explicit ActivationRecorder(views::Widget* widget) {
+      observation_.Observe(widget);
+    }
+    bool activated() const { return activated_; }
+    void OnWidgetActivationChanged(views::Widget*, bool active) override {
+      if (active) {
+        activated_ = true;
+      }
+    }
+    void OnWidgetDestroying(views::Widget*) override { observation_.Reset(); }
+
+   private:
+    bool activated_ = false;
+    base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
+        this};
+  };
+
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::FocusManager* focus_manager = browser_view->GetFocusManager();
+  views::View* contents_web_view = browser_view->GetActiveContentsWebView();
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  side_panel_ui->SetNoDelaysForTesting(true);
+
+  SidePanelRegistry* registry = SidePanelRegistry::From(browser());
+  views::ViewTracker view_a_tracker;
+  views::ViewTracker view_b_tracker;
+  auto register_focusable = [registry](SidePanelEntryId id,
+                                       views::ViewTracker* tracker) {
+    SidePanelEntry::Key key(id);
+    registry->Deregister(key);
+    registry->Register(std::make_unique<SidePanelEntry>(
+        key,
+        base::BindRepeating(
+            [](views::ViewTracker* out, SidePanelEntryScope&) {
+              auto view = std::make_unique<views::View>();
+              view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+              view->GetViewAccessibility().SetRole(ax::mojom::Role::kRegion);
+              view->GetViewAccessibility().SetName(u"Test side panel");
+              out->SetView(view.get());
+              return view;
+            },
+            base::Unretained(tracker)),
+        /*default_content_width_callback=*/base::NullCallback()));
+    return key;
+  };
+  const SidePanelEntry::Key key_a =
+      register_focusable(SidePanelEntryId::kBookmarks, &view_a_tracker);
+  const SidePanelEntry::Key key_b =
+      register_focusable(SidePanelEntryId::kReadingList, &view_b_tracker);
+
+  BrowserWindowInterface* other_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(other_browser));
+  BrowserView* other_view =
+      BrowserView::GetBrowserViewForBrowser(other_browser);
+  ASSERT_TRUE(other_view->IsActive());
+  ASSERT_TRUE(base::test::RunUntil(
+      [browser_view]() { return !browser_view->IsActive(); }));
+
+  ActivationRecorder recorder(browser_view->GetWidget());
+  SidePanelUI::ShowOptions no_focus(
+      SidePanelOpenTrigger::kPinnedEntryToolbarButton);
+  no_focus.focus_on_show = false;
+  no_focus.suppress_animations = true;
+
+  // Direct close clears stored panel focus without activating.
+  side_panel_ui->Show(key_a, no_focus);
+  ASSERT_NE(nullptr, view_a_tracker.view());
+  focus_manager->SetStoredFocusView(view_a_tracker.view());
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/true);
+  EXPECT_EQ(nullptr, focus_manager->GetStoredFocusView());
+
+  // Direct close preserves stored focus outside the side panel.
+  side_panel_ui->Show(key_a, no_focus);
+  focus_manager->SetStoredFocusView(contents_web_view);
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/true);
+  EXPECT_EQ(contents_web_view, focus_manager->GetStoredFocusView());
+
+  // Replacing with `focus_on_show = false` clears stored panel focus without
+  // activating, and preserves stored focus outside the side panel.
+  side_panel_ui->Show(key_a, no_focus);
+  ASSERT_NE(nullptr, view_a_tracker.view());
+  focus_manager->SetStoredFocusView(view_a_tracker.view());
+  side_panel_ui->Show(key_b, no_focus);
+  EXPECT_EQ(nullptr, focus_manager->GetStoredFocusView());
+
+  focus_manager->SetStoredFocusView(contents_web_view);
+  side_panel_ui->Show(key_a, no_focus);
+  EXPECT_EQ(contents_web_view, focus_manager->GetStoredFocusView());
+
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      other_view->GetBoundsInScreen().CenterPoint(),
+      other_view->GetWidget()->GetNativeWindow()));
+  EXPECT_FALSE(recorder.activated());
+  EXPECT_FALSE(browser_view->IsActive());
+  EXPECT_TRUE(other_view->IsActive());
+
+  registry->Deregister(key_a);
+  registry->Deregister(key_b);
 }

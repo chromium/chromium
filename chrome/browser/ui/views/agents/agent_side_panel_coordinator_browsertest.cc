@@ -71,8 +71,12 @@
 #include "ui/actions/actions.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/test/test_event.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/menu_button_controller.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
@@ -172,6 +176,17 @@ class AgentSidePanelCoordinatorBrowserTest : public InProcessBrowserTest {
 
   AgentSidePanelCoordinator* coordinator() {
     return AgentSidePanelCoordinator::From(browser());
+  }
+
+  views::FocusManager* focus_manager() {
+    return BrowserView::GetBrowserViewForBrowser(browser())->GetFocusManager();
+  }
+
+  void ExpectStoredFocusWebContents(content::WebContents* expected_wc) {
+    auto* focused_web_view = views::AsViewClass<views::WebView>(
+        focus_manager()->GetStoredFocusView());
+    ASSERT_NE(nullptr, focused_web_view);
+    EXPECT_EQ(expected_wc, focused_web_view->web_contents());
   }
 
  private:
@@ -503,6 +518,11 @@ class AgentSidePanelCoordinatorAnimatedBrowserTest
     : public AgentSidePanelCoordinatorBrowserTest {
  protected:
   bool ShouldDisableAnimations() const override { return false; }
+
+ private:
+  gfx::AnimationTestApi::RenderModeResetter animation_mode_resetter_ =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
 };
 
 IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorAnimatedBrowserTest,
@@ -554,6 +574,175 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorAnimatedBrowserTest,
 
   EXPECT_EQ(std::nullopt, pane_manager()->GetPane(pane_b->pane_id));
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorAnimatedBrowserTest,
+                       DisplacingClosingMultiTabPaneFocusesReplacement) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab1 = tab_strip->GetActiveTab();
+  tabs::TabInterface* tab2 = AppendBackgroundTab();
+
+  CreatePaneOptions opts_a;
+  opts_a.url = GURL("https://agent-a.example/chat");
+  opts_a.mode = AgentPaneMode::kCobrowse;
+  opts_a.target_tabs = {tab1->GetHandle(), tab2->GetHandle()};
+  auto pane_a = pane_manager()->CreatePane(kAgentIdA, std::move(opts_a));
+  ASSERT_TRUE(pane_a.has_value()) << pane_a.error();
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+
+  // Start an animated user close on the two-tab pane and verify it stays in
+  // flight.
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/false);
+  ASSERT_TRUE(pane_manager()->GetPane(pane_a->pane_id).has_value());
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  views::View* contents_web_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetActiveContentsWebView();
+  ASSERT_TRUE(contents_web_view);
+  contents_web_view->RequestFocus();
+  ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
+
+  // Displace only the active tab while `pane_a` remains bound to `tab2`.
+  // Closing `pane_a` re-syncs with `kPreserve`, so the replacement must still
+  // receive focus.
+  CreatePaneOptions opts_b;
+  opts_b.url = GURL("https://agent-b.example/chat");
+  opts_b.mode = AgentPaneMode::kCobrowse;
+  opts_b.target_tabs = {tab1->GetHandle()};
+  auto pane_b = pane_manager()->CreatePane(kAgentIdB, std::move(opts_b));
+  ASSERT_TRUE(pane_b.has_value()) << pane_b.error();
+  content::WebContents* wc_b = pane_manager()->GetWebContents(pane_b->pane_id);
+  ASSERT_NE(nullptr, wc_b);
+
+  EXPECT_EQ(std::nullopt, pane_manager()->GetPane(pane_a->pane_id));
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(wc_b, coordinator()->GetDisplayedWebContentsForTesting());
+  ExpectStoredFocusWebContents(wc_b);
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorAnimatedBrowserTest,
+                       DisplacingClosingSingleTabPaneFocusesReplacement) {
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+
+  CreatePaneOptions opts_a;
+  opts_a.url = GURL("https://agent-a.example/chat");
+  opts_a.mode = AgentPaneMode::kCobrowse;
+  opts_a.target_tabs = {tab->GetHandle()};
+  auto pane_a = pane_manager()->CreatePane(kAgentIdA, std::move(opts_a));
+  ASSERT_TRUE(pane_a.has_value()) << pane_a.error();
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/false);
+  ASSERT_TRUE(pane_manager()->GetPane(pane_a->pane_id).has_value());
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  views::View* contents_web_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetActiveContentsWebView();
+  ASSERT_TRUE(contents_web_view);
+  contents_web_view->RequestFocus();
+  ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
+
+  // Displacing the only bound tab calls `DetachPaneWebContents()`, which clears
+  // `pending_user_close_pane_id_` and transitions `pane_a` to `kHidden`. The
+  // replacement must still cancel the close animation and take focus.
+  CreatePaneOptions opts_b;
+  opts_b.url = GURL("https://agent-b.example/chat");
+  opts_b.mode = AgentPaneMode::kCobrowse;
+  opts_b.target_tabs = {tab->GetHandle()};
+  auto pane_b = pane_manager()->CreatePane(kAgentIdB, std::move(opts_b));
+  ASSERT_TRUE(pane_b.has_value()) << pane_b.error();
+  content::WebContents* wc_b = pane_manager()->GetWebContents(pane_b->pane_id);
+  ASSERT_NE(nullptr, wc_b);
+
+  std::optional<AgentPaneInfo> displaced =
+      pane_manager()->GetPane(pane_a->pane_id);
+  ASSERT_TRUE(displaced.has_value());
+  EXPECT_EQ(AgentPaneMode::kHidden, displaced->mode);
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(wc_b, coordinator()->GetDisplayedWebContentsForTesting());
+  ExpectStoredFocusWebContents(wc_b);
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
+                       BindToTabsIdenticalTabsResurfacesAndFocuses) {
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab->GetHandle()};
+  auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  content::WebContents* wc = pane_manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+  ExpectStoredFocusWebContents(wc);
+
+  views::View* contents_web_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetActiveContentsWebView();
+  contents_web_view->RequestFocus();
+  ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
+
+  ASSERT_TRUE(pane_manager()
+                  ->BindToTabs(kAgentIdA, pane->pane_id, {tab->GetHandle()})
+                  .has_value());
+  ExpectStoredFocusWebContents(wc);
+
+  // Shadow with Bookmarks, then re-bind identical tabs to un-shadow and focus.
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  side_panel_ui->Show(SidePanelEntryId::kBookmarks);
+  ASSERT_TRUE(base::test::RunUntil([side_panel_ui]() {
+    return side_panel_ui->IsSidePanelEntryShowing(
+        SidePanelEntryKey(SidePanelEntryId::kBookmarks));
+  }));
+  contents_web_view->RequestFocus();
+  ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
+
+  ASSERT_TRUE(pane_manager()
+                  ->BindToTabs(kAgentIdA, pane->pane_id, {tab->GetHandle()})
+                  .has_value());
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  ExpectStoredFocusWebContents(wc);
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
+                       TabSwitchAndConversationUpdatePreserveFocus) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab2 = AppendBackgroundTab();
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab2->GetHandle()};
+  auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  content::WebContents* wc = pane_manager()->GetWebContents(pane->pane_id);
+
+  // Switching to `tab2` shows its bound pane without moving stored focus to it.
+  // (In parallel `browser_tests` the window may be inactive, so
+  // `RestoreFocus()` leaves stored focus null or on the tab rather than
+  // `wc`.)
+  tab_strip->ActivateTabAt(1);
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(wc, coordinator()->GetDisplayedWebContentsForTesting());
+  auto* stored_web_view =
+      views::AsViewClass<views::WebView>(focus_manager()->GetStoredFocusView());
+  EXPECT_TRUE(!stored_web_view || stored_web_view->web_contents() != wc);
+
+  // Conversation metadata updates also preserve focus on the active tab.
+  views::View* contents_web_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetActiveContentsWebView();
+  ASSERT_TRUE(contents_web_view);
+  contents_web_view->RequestFocus();
+  ASSERT_EQ(focus_manager()->GetStoredFocusView(), contents_web_view);
+  ASSERT_TRUE(pane_manager()
+                  ->SetPaneConversation(kAgentIdA, pane->pane_id, "conv-1")
+                  .has_value());
+  ExpectStoredFocusWebContents(tab2->GetContents());
 }
 
 IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,

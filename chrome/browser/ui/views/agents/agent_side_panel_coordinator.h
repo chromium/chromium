@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
+#include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
@@ -111,7 +112,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
 
   void DetachPaneWebContents(content::WebContents* web_contents);
   void ClearDisplayedPaneView();
-  void SyncSidePanelToActiveTab();
+  void SyncSidePanelToActiveTab(AgentPaneFocusBehavior focus_behavior);
   bool IsDisplayingPane(std::string_view pane_id) const;
   bool IsPaneShadowed(std::string_view pane_id) const;
   std::unique_ptr<views::View> CreateSidePanelView(SidePanelEntryScope& scope);
