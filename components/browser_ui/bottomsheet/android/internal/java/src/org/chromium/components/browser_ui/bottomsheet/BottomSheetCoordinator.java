@@ -944,29 +944,10 @@ class BottomSheetCoordinator
      */
     @VisibleForTesting
     float getFullRatio() {
-        BottomSheetContent content = getCurrentSheetContent();
-        if (mMediator.getSheetContainerHeight() <= 0 || content == null) return 0;
-
-        float customFullRatio = content.getFullHeightRatio();
-        assert customFullRatio != HeightMode.DISABLED : "The full height cannot be DISABLED.";
-
-        if (isFullHeightWrapContent()) {
+        if (mMediator.getSheetContainerHeight() > 0 && isFullHeightWrapContent()) {
             ensureContentDesiredHeightIsComputed();
-            int maxSheetHeight = getMaxSheetHeight();
-            return Math.min(maxSheetHeight, mContentDesiredHeight) / maxSheetHeight;
-        } else if (isFullHeightResizeContent()) {
-            float maxRatioCap = content.getMaxResizeContentHeightRatio();
-            if (maxRatioCap <= 0.0f || maxRatioCap > MAX_HEIGHT_RATIO) {
-                return MAX_HEIGHT_RATIO;
-            }
-            return maxRatioCap;
         }
-
-        // If the customFullRatio is RESIZE_CONTENT, but half height is not enabled, set the full
-        // ratio to 1.0f.
-        return customFullRatio == HeightMode.DEFAULT || customFullRatio == HeightMode.RESIZE_CONTENT
-                ? MAX_HEIGHT_RATIO
-                : customFullRatio;
+        return mMediator.getFullRatio(mContentDesiredHeight);
     }
 
     /**

@@ -1737,6 +1737,91 @@ public class BottomSheetMediatorUnitTest {
         assertEquals(64, mContainerDelegate.mTopMargin);
     }
 
+    @Test
+    @Config(sdk = 30)
+    public void testGetProjectedContentHeightForIme_EarlyReturnsAndCaptionBarTopInset() {
+        WindowInsetsCompat emptyInsets = new WindowInsetsCompat.Builder().build();
+
+        mMediator.setSheetContent(null);
+        assertEquals(0, mMediator.getProjectedContentHeightForIme(emptyInsets, 2000, 0, 20));
+
+        when(mContent.getFullHeightRatio()).thenReturn(1.0f);
+        mMediator.setSheetContent(mContent);
+        mMediator.setInternalCurrentState(SheetState.PEEK);
+        assertEquals(0, mMediator.getProjectedContentHeightForIme(emptyInsets, 2000, 0, 20));
+
+        when(mContent.getFullHeightRatio()).thenReturn((float) HeightMode.WRAP_CONTENT);
+        mMediator.setInternalCurrentState(SheetState.FULL);
+        assertEquals(0, mMediator.getProjectedContentHeightForIme(emptyInsets, 2000, 0, 20));
+
+        when(mContent.getFullHeightRatio()).thenReturn((float) HeightMode.RESIZE_CONTENT);
+        when(mContent.getHalfHeightRatio()).thenReturn(0.5f);
+        when(mContent.getMaxResizeContentHeightRatio()).thenReturn(1.0f);
+        when(mContent.coversBottomControls()).thenReturn(false);
+        WindowInsetsCompat captionAndImeInsets =
+                new WindowInsetsCompat.Builder()
+                        .setInsets(WindowInsetsCompat.Type.captionBar(), Insets.of(0, 150, 0, 0))
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 800))
+                        .build();
+        assertEquals(
+                1050, mMediator.getProjectedContentHeightForIme(captionAndImeInsets, 2000, 100, 0));
+    }
+
+    @Test
+    public void testGetProjectedContentHeightForIme_ResizeAndNonResizeE2eAndLargeFormFactor() {
+        when(mContent.getFullHeightRatio()).thenReturn((float) HeightMode.RESIZE_CONTENT);
+        when(mContent.getHalfHeightRatio()).thenReturn(0.5f);
+        when(mContent.getMaxResizeContentHeightRatio()).thenReturn(0.85f);
+        when(mContent.coversBottomControls()).thenReturn(false);
+        mMediator.setSheetContent(mContent);
+        mMediator.setInternalCurrentState(SheetState.FULL);
+
+        WindowInsetsCompat resizeInsets =
+                new WindowInsetsCompat.Builder()
+                        .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 100, 0, 0))
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 800))
+                        .build();
+        assertEquals(915, mMediator.getProjectedContentHeightForIme(resizeInsets, 2000, 100, 20));
+
+        when(mContent.getFullHeightRatio()).thenReturn(1.0f);
+        int e2eInsetDp = 24;
+        int expectedE2ePadding = Math.max(0, ViewUtils.dpToPx(mDisplayMetrics, e2eInsetDp) - 10);
+        mMediator.setEdgeToEdgeBottomInsetSupplier(() -> e2eInsetDp);
+        WindowInsetsCompat shortIme =
+                new WindowInsetsCompat.Builder()
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 10))
+                        .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, 0, 100))
+                        .build();
+        assertEquals(
+                2000 - 20 - expectedE2ePadding,
+                mMediator.getProjectedContentHeightForIme(shortIme, 2000, 0, 20));
+
+        int desktopMargin =
+                ContextUtils.getApplicationContext()
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.bottom_sheet_desktop_bottom_margin);
+        mMediator.setEdgeToEdgeBottomInsetSupplier(() -> 0);
+        mMediator.setIsLargeFormFactor(true);
+        when(mContent.supportsLargeFormFactor()).thenReturn(true);
+        mMediator.setBottomMargin(0);
+        mMediator.setInternalCurrentState(SheetState.HALF);
+        WindowInsetsCompat emptyInsets = new WindowInsetsCompat.Builder().build();
+        assertEquals(
+                Math.round((2000 - 2 * desktopMargin) * 0.5f) - 16,
+                mMediator.getProjectedContentHeightForIme(emptyInsets, 2000, 0, 16));
+    }
+
+    @Test
+    public void testGetFullRatio_WrapContentWithZeroMaxSheetHeightReturnsZero() {
+        mMediator.setIsLargeFormFactor(true);
+        when(mContent.supportsLargeFormFactor()).thenReturn(true);
+        when(mContent.getFullHeightRatio()).thenReturn((float) HeightMode.WRAP_CONTENT);
+        mMediator.setSheetContent(mContent);
+        mMediator.setSheetContainerDimensions(500, 1);
+
+        assertEquals(0f, mMediator.getFullRatio(100f), 0f);
+    }
+
     private WindowInsetsAnimationCompat startImeOpenForTest(
             WindowInsetsAnimationCompat.BoundsCompat bounds, WindowInsetsCompat openTarget) {
         mMediator.setSheetContainerDimensions(500, 2000);
