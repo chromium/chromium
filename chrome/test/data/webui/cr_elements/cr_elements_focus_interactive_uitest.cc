@@ -27,13 +27,7 @@ IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrTextarea) {
   RunTest("cr_elements/cr_textarea_focus_test.js", "mocha.run()");
 }
 
-// TODO(crbug.com/599893212): Failing on multiple Android CI builders.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CrActionMenu DISABLED_CrActionMenu
-#else
-#define MAYBE_CrActionMenu CrActionMenu
-#endif
-IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, MAYBE_CrActionMenu) {
+IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrActionMenu) {
   RunTest("cr_elements/cr_action_menu_test.js", "mocha.run()");
 }
 

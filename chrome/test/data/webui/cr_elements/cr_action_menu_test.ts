@@ -532,7 +532,7 @@ suite('CrActionMenu', function() {
     document.body.style.direction = 'rtl';
     menu.showAtPosition(config);
     assertTrue(dialog.open);
-    assertEquals(config.left + config.width - menuWidth, dialog.offsetLeft);
+    assertNear(config.left + config.width - menuWidth, dialog.offsetLeft, 1);
     assertEquals(`${config.top}px`, dialog.style.top);
     menu.close();
   });
@@ -540,7 +540,9 @@ suite('CrActionMenu', function() {
   function autoRepositionTest(done: () => void) {
     menu.autoReposition = true;
 
-    dots.style.marginLeft = '800px';
+    const marginLeft =
+        Math.min(800, document.scrollingElement!.clientWidth - 100);
+    dots.style.marginLeft = `${marginLeft}px`;
 
     const dotsRect = dots.getBoundingClientRect();
 
@@ -548,10 +550,9 @@ suite('CrActionMenu', function() {
     menu.showAt(dots);
     assertTrue(dialog.open);
     let menuRect = dialog.getBoundingClientRect();
-    assertEquals(
-        Math.round(dotsRect.left + dotsRect.width),
-        Math.round(menuRect.left + menuRect.width));
-    assertEquals(dotsRect.top, menuRect.top);
+    assertNear(
+        dotsRect.left + dotsRect.width, menuRect.left + menuRect.width, 1);
+    assertNear(dotsRect.top, menuRect.top, 1);
 
     const lastMenuLeft = menuRect.left;
     const lastMenuWidth = menuRect.width;
@@ -564,10 +565,9 @@ suite('CrActionMenu', function() {
       // Test that menu upper-left moved further left.
       assertTrue(menuRect.left < lastMenuLeft);
       // Test that right and top did not move since it is anchored there.
-      assertEquals(
-          Math.round(dotsRect.left + dotsRect.width),
-          Math.round(menuRect.left + menuRect.width));
-      assertEquals(dotsRect.top, menuRect.top);
+      assertNear(
+          dotsRect.left + dotsRect.width, menuRect.left + menuRect.width, 1);
+      assertNear(dotsRect.top, menuRect.top, 1);
       done();
     });
 
@@ -753,8 +753,8 @@ suite('CrActionMenu', function() {
       const buttonHeight = dots.offsetHeight;
       const menuWidth = dialog.offsetWidth;
       const menuHeight = dialog.offsetHeight;
-      assertEquals(containerLeft - menuWidth + buttonWidth, dialog.offsetLeft);
-      assertEquals(containerTop - menuHeight + buttonHeight, dialog.offsetTop);
+      assertNear(containerLeft - menuWidth + buttonWidth, dialog.offsetLeft, 1);
+      assertNear(containerTop - menuHeight + buttonHeight, dialog.offsetTop, 1);
       menu.close();
     });
 
@@ -914,7 +914,7 @@ suite('CrActionMenu', function() {
           </div>
         `;
         scrollingElement.scrollTop = 100;
-        assertEquals(100, scrollingElement.scrollTop);
+        assertNear(100, scrollingElement.scrollTop, 1);
         menu = document.querySelector('cr-action-menu')!;
         dots = document.querySelector('#dots')!;
 
@@ -932,6 +932,10 @@ suite('CrActionMenu', function() {
       }
     });
 
+    // <if expr="not is_android or is_desktop_android">
+    // Mobile/tablet Android uses a scaled shrink-to-fit viewport for the
+    // 3000px-wide test document, preventing horizontal overflow or shifting
+    // RTL `scrollingElement.scrollLeft` clamping relative to desktop.
     // Scrolls the document horizontally by 100px towards the inline end,
     // opens the menu below `#dots`, and checks that it's aligned with it.
     function assertPositionedWhenScrolledHorizontally() {
@@ -954,7 +958,7 @@ suite('CrActionMenu', function() {
         // In RTL, `scrollLeft` is 0 at the start and negative towards the
         // end.
         scrollingElement.scrollLeft = rtl ? -100 : 100;
-        assertEquals(rtl ? -100 : 100, scrollingElement.scrollLeft);
+        assertNear(rtl ? -100 : 100, scrollingElement.scrollLeft, 1);
         menu = document.querySelector('cr-action-menu')!;
         dots = document.querySelector('#dots')!;
 
@@ -982,10 +986,6 @@ suite('CrActionMenu', function() {
           assertPositionedWhenScrolledHorizontally();
         });
 
-    // <if expr="not is_android or is_desktop_android">
-    // Mobile Android uses a scaled dual visual/layout viewport for the
-    // 3000px-wide test document, shifting RTL `scrollingElement.scrollLeft`
-    // clamping relative to desktop expectations.
     test(
         'positions inside offset containing block when scrolled horizontally ' +
             'in rtl',
