@@ -7929,7 +7929,7 @@ suite('NewTabPageAppTest', () => {
           await microtasksFinished();
 
           assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
-          assertStyle(modules, 'display', 'none');
+          assertNotStyle(modules, 'display', 'none');
 
           app.shadowRoot.querySelector<HTMLElement>('#undoButton')!.click();
           await microtasksFinished();
@@ -7961,8 +7961,8 @@ suite('NewTabPageAppTest', () => {
     });
 
     test(
-        'unhides #modules when widgets load dynamically while browse widgets ' +
-            'is dismissed',
+        'keeps #modules unhidden after modules load when no widget is shown ' +
+            'and browse widgets is dismissed',
         async () => {
           loadTimeData.overrideValues({
             widgetPlatformEnabled: true,
@@ -7970,17 +7970,28 @@ suite('NewTabPageAppTest', () => {
             modulesEnabled: true,
           });
           await recreateApp();
-          await dispatchModulesLoaded(0);
 
           const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
           assertTrue(!!modules);
-          assertFalse(!!modules.querySelector('ntp-browse-widgets'));
           assertStyle(modules, 'display', 'none');
+
+          await dispatchModulesLoaded(0);
+
+          assertFalse(!!modules.querySelector('ntp-browse-widgets'));
+          assertNotStyle(modules, 'display', 'none');
+          // The empty element must not take space in the page.
+          assertEquals(0, modules.offsetHeight);
 
           modules.dispatchEvent(new CustomEvent(
               'modules-shown-to-user-changed', {detail: {value: true}}));
           await microtasksFinished();
+          assertNotStyle(modules, 'display', 'none');
 
+          // #modules must stay after its last widget goes away, so that the
+          // undo toast inside it can show.
+          modules.dispatchEvent(new CustomEvent(
+              'modules-shown-to-user-changed', {detail: {value: false}}));
+          await microtasksFinished();
           assertNotStyle(modules, 'display', 'none');
 
           const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
@@ -7995,11 +8006,6 @@ suite('NewTabPageAppTest', () => {
                                '#startButton')!.click();
           await microtasksFinished();
           assertNotStyle(modules, 'display', 'none');
-
-          modules.dispatchEvent(new CustomEvent(
-              'modules-shown-to-user-changed', {detail: {value: false}}));
-          await microtasksFinished();
-          assertStyle(modules, 'display', 'none');
         });
 
     test('focus mode hides browse widgets and restores it', async () => {

@@ -273,7 +273,8 @@ export class AppElement extends AppElementBase {
       microsoftAuthIframePath_: {type: String},
 
       /**
-       * Modules are hidden until loaded.
+       * Whether the initial module load completed with modules. Used to record
+       * when the modules are shown.
        */
       modulesLoaded_: {type: Boolean},
 
@@ -426,7 +427,7 @@ export class AppElement extends AppElementBase {
   protected accessor microsoftAuthIframePath_: string = MSAL_IFRAME_ORIGIN;
   protected readonly multiLineEnabled_: boolean =
       loadTimeData.getBoolean('multiLineEnabled');
-  protected accessor modulesLoaded_: boolean = false;
+  private accessor modulesLoaded_: boolean = false;
   protected accessor lazyRender_: boolean = false;
   protected accessor scrolledToTop_: boolean = true;
   protected accessor wallpaperSearchButtonAnimationEnabled_: boolean =
@@ -2044,6 +2045,17 @@ export class AppElement extends AppElementBase {
         element.removeAttribute('inert');
       }
     });
+  }
+
+  /**
+   * <ntp-modules> stays in the page once the initial module load ends, also
+   * when it has nothing to show: it collapses its own empty content, and its
+   * undo toast must be able to show after the last module goes away.
+   */
+  protected showModules_(): boolean {
+    return this.modulesLoadedStatus_ !==
+        ModuleLoadStatus.MODULE_LOAD_IN_PROGRESS &&
+        !this.focusModeEnabled_;
   }
 
   protected showBrowseWidgets_(): boolean {
