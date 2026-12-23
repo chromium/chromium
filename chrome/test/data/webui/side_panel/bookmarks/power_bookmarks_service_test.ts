@@ -19,6 +19,20 @@ import {PageImageServiceHandlerRemote} from 'ui/webui/resources/cr_components/pa
 import {PluralStringProxyImpl} from 'ui/webui/resources/js/plural_string_proxy.js';
 
 class ServiceTestPowerBookmarksDelegate extends TestPowerBookmarksDelegate {
+  productImageUrls = new Map<string, string>();
+
+  override onBookmarkChanged(id: string, urlChanged: boolean) {
+    super.onBookmarkChanged(id, urlChanged);
+    if (urlChanged) {
+      this.productImageUrls.clear();
+    }
+  }
+
+  override getProductImageUrl(bookmark: BookmarksTreeNode): string {
+    super.getProductImageUrl(bookmark);
+    return this.productImageUrls.get(bookmark.id) ?? '';
+  }
+
   override getTrackedProductInfos() {
     const productInfo = {
       title: 'Sample Product',
@@ -389,12 +403,76 @@ suite('SidePanelPowerBookmarksServiceTest', () => {
   });
 
   test('CallsOnBookmarkChanged', async () => {
+    const folder = folders[0]!.children![2]!;
+    bookmarksApi.callbackRouterRemote.onBookmarkNodeChanged(
+        folder.id, 'Renamed folder', '');
+    await microtasksFinished();
+
+    assertEquals(1, delegate.getCallCount('onBookmarkChanged'));
+    assertDeepEquals(
+        [folder.id, false], delegate.getArgs('onBookmarkChanged')[0]);
+    assertEquals(0, imageServiceHandler.getCallCount('getPageImageUrl'));
+    assertEquals(0, delegate.getCallCount('setImageUrl'));
+
     const changedBookmark = folders[0]!.children![0]!;
+    service.refreshDataForBookmarks(
+        [service.findBookmarkWithId(changedBookmark.id)!]);
+    await microtasksFinished();
+    assertEquals(1, imageServiceHandler.getCallCount('getPageImageUrl'));
+    const imageUrlCallsBeforeChange = delegate.getCallCount('setImageUrl');
+
+    bookmarksApi.callbackRouterRemote.onBookmarkNodeChanged(
+        changedBookmark.id, 'New title', changedBookmark.url!);
+    await microtasksFinished();
+
+    assertEquals(2, delegate.getCallCount('onBookmarkChanged'));
+    assertDeepEquals(
+        [changedBookmark.id, false], delegate.getArgs('onBookmarkChanged')[1]);
+    assertEquals(1, imageServiceHandler.getCallCount('getPageImageUrl'));
+    assertEquals(
+        imageUrlCallsBeforeChange, delegate.getCallCount('setImageUrl'));
+
     bookmarksApi.callbackRouterRemote.onBookmarkNodeChanged(
         changedBookmark.id, 'New title', 'http://new/url');
     await microtasksFinished();
 
-    assertEquals(delegate.getCallCount('onBookmarkChanged'), 1);
+    assertEquals(3, delegate.getCallCount('onBookmarkChanged'));
+    assertDeepEquals(
+        [changedBookmark.id, true], delegate.getArgs('onBookmarkChanged')[2]);
+    assertEquals(2, imageServiceHandler.getCallCount('getPageImageUrl'));
+    assertEquals(
+        'http://new/url', imageServiceHandler.getArgs('getPageImageUrl')[1][1]);
+    assertEquals(
+        '', delegate.getArgs('setImageUrl')[imageUrlCallsBeforeChange][1]);
+  });
+
+  test('ClearsStaleProductImageBeforeRefetchOnUrlChange', async () => {
+    const changedBookmark = folders[0]!.children![0]!;
+    delegate.productImageUrls.set(
+        changedBookmark.id, 'https://example.com/product.jpg');
+
+    // Title-only edits on an uncached shopping bookmark must not wipe its
+    // product image or trigger PageImageService.
+    bookmarksApi.callbackRouterRemote.onBookmarkNodeChanged(
+        changedBookmark.id, 'Renamed product', changedBookmark.url!);
+    await microtasksFinished();
+
+    assertEquals(0, imageServiceHandler.getCallCount('getPageImageUrl'));
+    assertEquals(0, delegate.getCallCount('setImageUrl'));
+
+    // Changing the URL must clear stale product info via onBookmarkChanged
+    // before image refresh runs so the new URL is fetched from
+    // PageImageService instead of reusing the stale product image.
+    bookmarksApi.callbackRouterRemote.onBookmarkNodeChanged(
+        changedBookmark.id, 'Renamed product', 'http://new/url');
+    await microtasksFinished();
+
+    assertEquals(1, imageServiceHandler.getCallCount('getPageImageUrl'));
+    assertEquals(
+        'http://new/url', imageServiceHandler.getArgs('getPageImageUrl')[0][1]);
+    assertEquals('', delegate.getArgs('setImageUrl')[0][1]);
+    assertEquals(
+        'https://example.com/image.png', delegate.getArgs('setImageUrl')[1][1]);
   });
 
   test('CallsOnBookmarkAdded', async () => {

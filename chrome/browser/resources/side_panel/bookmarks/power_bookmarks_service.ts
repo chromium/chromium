@@ -30,7 +30,7 @@ export interface PowerBookmarksDelegate {
   setCurrentUrl(url: string|undefined): void;
   setImageUrl(bookmark: BookmarksTreeNode, url: string): void;
   onBookmarksLoaded(): void;
-  onBookmarkChanged(id: string): void;
+  onBookmarkChanged(id: string, urlChanged: boolean): void;
   onBookmarkAdded(bookmark: BookmarksTreeNode, parent: BookmarksTreeNode): void;
   onBookmarkMoved(
       bookmark: BookmarksTreeNode, oldParent: BookmarksTreeNode,
@@ -401,6 +401,7 @@ export class PowerBookmarksService {
     if (deepCopyBookmark.url && newUrl) {
       deepCopyBookmark.url = newUrl;
     }
+    const urlChanged = bookmark.url !== deepCopyBookmark.url;
     const parent = this.findBookmarkWithId(bookmark.parentId);
     if (parent) {
       const index =
@@ -413,8 +414,12 @@ export class PowerBookmarksService {
         this.folders_[index] = deepCopyBookmark;
       }
     }
-    this.findBookmarkImageUrls_(deepCopyBookmark, false, true);
-    this.delegate_.onBookmarkChanged(id);
+    // Notify the delegate before refreshing the image so stale product
+    // metadata is cleared before `getProductImageUrl()` is queried.
+    this.delegate_.onBookmarkChanged(id, urlChanged);
+    if (urlChanged) {
+      this.findBookmarkImageUrls_(deepCopyBookmark, false, true);
+    }
   }
 
   private onBookmarkNodeAdded_(addedNode: BookmarksTreeNode): void {

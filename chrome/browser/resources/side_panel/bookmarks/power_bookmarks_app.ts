@@ -228,10 +228,17 @@ export class PowerBookmarksAppElement extends CrLitElement implements
     this.updateCanAddCurrentUrl_();
   }
 
-  onBookmarkChanged(id: string) {
+  onBookmarkChanged(id: string, urlChanged: boolean) {
+    if (urlChanged && this.trackedProductInfos_[id]) {
+      const newTrackedProductInfos = {...this.trackedProductInfos_};
+      delete newTrackedProductInfos[id];
+      this.trackedProductInfos_ = newTrackedProductInfos;
+    }
     this.$.bookmarksList.onBookmarkChanged(id);
-    this.updateShoppingData_();
-    this.updateCanAddCurrentUrl_();
+    if (urlChanged) {
+      this.updateShoppingData_();
+      this.updateCanAddCurrentUrl_();
+    }
     if (this.selectedBookmarks_[id]) {
       this.selectedBookmarks_ = {};
     }
