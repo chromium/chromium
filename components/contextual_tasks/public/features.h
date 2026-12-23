@@ -14,6 +14,7 @@
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/time/time.h"
 #include "components/contextual_tasks/public/host_override.h"
 
 namespace contextual_tasks {
@@ -260,6 +261,8 @@ extern const base::FeatureParam<bool> kABASearchJourneysAllowIntermediateTabs;
 extern const base::FeatureParam<size_t> kABASearchJourneysMinWordsWithoutHint;
 extern const base::FeatureParam<bool>
     kABASearchJourneysSuppressWhenSearchTabClosed;
+extern const base::FeatureParam<base::TimeDelta>
+    kABASearchJourneysMinSearchDwellTime;
 
 bool IsABASearchJourneysEnabled();
 
@@ -283,6 +286,11 @@ size_t GetABASearchJourneysMinWordsWithoutHint();
 // closed the search tab (Tab B) before returning to the source tab (Tab A). Off
 // by default, so closing Tab B keeps the journey eligible for a cue.
 bool ShouldSuppressABASearchJourneysWhenSearchTabClosed();
+
+// Returns the minimum active dwell time on Tab B after the search commits
+// before an ABA search journey is eligible to show a cue. `0` (the default;
+// negative values clamp to `0`) allows cues regardless of search dwell time.
+base::TimeDelta GetABASearchJourneysMinSearchDwellTime();
 
 // When true (alongside `kABASearchJourneys`), labels a search query as a
 // partial copy match when a recent copy appears verbatim inside a longer query

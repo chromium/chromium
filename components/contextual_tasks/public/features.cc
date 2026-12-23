@@ -22,6 +22,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "net/base/url_util.h"
@@ -486,6 +487,11 @@ const base::FeatureParam<bool> kABASearchJourneysSuppressWhenSearchTabClosed(
     "aba_search_journeys_suppress_when_search_tab_closed",
     false);
 
+const base::FeatureParam<base::TimeDelta> kABASearchJourneysMinSearchDwellTime(
+    &kABASearchJourneys,
+    "aba_search_journeys_min_search_dwell_time",
+    base::TimeDelta());
+
 bool IsABASearchJourneysEnabled() {
   return base::FeatureList::IsEnabled(kABASearchJourneys);
 }
@@ -528,6 +534,14 @@ size_t GetABASearchJourneysMinWordsWithoutHint() {
 bool ShouldSuppressABASearchJourneysWhenSearchTabClosed() {
   return IsABASearchJourneysEnabled() &&
          kABASearchJourneysSuppressWhenSearchTabClosed.Get();
+}
+
+base::TimeDelta GetABASearchJourneysMinSearchDwellTime() {
+  if (!IsABASearchJourneysEnabled()) {
+    return base::TimeDelta();
+  }
+  return std::max(base::TimeDelta(),
+                  kABASearchJourneysMinSearchDwellTime.Get());
 }
 
 const base::FeatureParam<bool> kABASearchJourneysPartialCopyMatch(

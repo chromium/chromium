@@ -866,6 +866,157 @@ TEST_F(SearchJourneyTrackerTest, SuppressWhenSearchTabClosedGate) {
   EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab2, kNavEntryId));
 }
 
+TEST_F(SearchJourneyTrackerTest, MinSearchDwellTimeDisabledByDefault) {
+  EXPECT_EQ(GetABASearchJourneysMinSearchDwellTime(), base::TimeDelta());
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
+TEST_F(SearchJourneyTrackerTest, MinSearchDwellTimeGate) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kABASearchJourneys,
+      {{"aba_search_journeys_min_search_dwell_time", "10s"}});
+  EXPECT_EQ(GetABASearchJourneysMinSearchDwellTime(), base::Seconds(10));
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+
+  // Below the minimum dwell threshold, restoration is suppressed while the
+  // journey stays tracked.
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+  ASSERT_TRUE(GetJourney(kSourceTab1));
+
+  task_environment_.AdvanceClock(base::Seconds(9));
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // At the exact threshold, the journey becomes restorable.
+  task_environment_.AdvanceClock(base::Seconds(1));
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Past the TTL, the journey still expires.
+  task_environment_.AdvanceClock(GetABASearchJourneysTtl());
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
+TEST_F(SearchJourneyTrackerTest, MinSearchDwellTimeNegativeClampsToZero) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kABASearchJourneys,
+      {{"aba_search_journeys_min_search_dwell_time", "-5s"}});
+  EXPECT_EQ(GetABASearchJourneysMinSearchDwellTime(), base::TimeDelta());
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
+TEST_F(SearchJourneyTrackerTest, MinSearchDwellTimePausesWhileOffSearchTab) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kABASearchJourneys,
+      {{"aba_search_journeys_min_search_dwell_time", "10s"}});
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+
+  // Dwell for 2s on Tab B, then bounce back to Tab A.
+  task_environment_.AdvanceClock(base::Seconds(2));
+  tracker_.OnTabDeactivated(
+      kSearchTab1, /*nav_entry_id=*/0,
+      GURL("https://www.google.com/search?q=quantum+computing"),
+      SessionID::InvalidValue());
+  EXPECT_TRUE(tracker_.OnTabActivated(kSourceTab1, kNavEntryId));
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Spending 30s on Tab A does not count toward Tab B dwell time.
+  task_environment_.AdvanceClock(base::Seconds(30));
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Briefly revisiting Tab B for 1s (total 3s) and returning to Tab A is still
+  // below the 10s threshold.
+  tracker_.OnTabDeactivated(kSourceTab1, kNavEntryId, GURL(kSourceUrl),
+                            SessionID::InvalidValue());
+  tracker_.OnTabActivated(kSearchTab1, /*nav_entry_id=*/0);
+  task_environment_.AdvanceClock(base::Seconds(1));
+  tracker_.OnTabActivated(kSourceTab1, kNavEntryId);
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Returning to Tab B for another 7s reaches 10s of active Tab B dwell.
+  tracker_.OnTabActivated(kSearchTab1, /*nav_entry_id=*/0);
+  task_environment_.AdvanceClock(base::Seconds(7));
+  tracker_.OnTabDeactivated(
+      kSearchTab1, /*nav_entry_id=*/0,
+      GURL("https://www.google.com/search?q=quantum+computing"),
+      SessionID::InvalidValue());
+  EXPECT_TRUE(tracker_.OnTabActivated(kSourceTab1, kNavEntryId));
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
+TEST_F(SearchJourneyTrackerTest, MinSearchDwellTimeFreezesWhenSearchTabClosed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kABASearchJourneys,
+      {{"aba_search_journeys_min_search_dwell_time", "10s"},
+       {"aba_search_journeys_allow_intermediate_tabs", "true"}});
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+
+  // Close Tab B after 2s and return to Tab A.
+  task_environment_.AdvanceClock(base::Seconds(2));
+  tracker_.OnTabDestroyed(kSearchTab1);
+  EXPECT_TRUE(tracker_.OnTabActivated(kSourceTab1, kNavEntryId));
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Waiting past the threshold and switching via an intermediate tab cannot
+  // make a closed quick-bounce search tab eligible.
+  tracker_.OnTabActivated(kOtherTab, /*nav_entry_id=*/0);
+  task_environment_.AdvanceClock(base::Seconds(30));
+  EXPECT_TRUE(tracker_.OnTabActivated(kSourceTab1, kNavEntryId));
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Closing Tab B after meeting the threshold preserves restorability.
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum entanglement");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum entanglement", CreatePromoParams(), {}));
+  task_environment_.AdvanceClock(base::Seconds(10));
+  tracker_.OnTabDestroyed(kSearchTab1);
+  EXPECT_TRUE(tracker_.OnTabActivated(kSourceTab1, kNavEntryId));
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       MinSearchDwellTimeExcludesIntermediateTabTime) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kABASearchJourneys,
+      {{"aba_search_journeys_min_search_dwell_time", "10s"},
+       {"aba_search_journeys_allow_intermediate_tabs", "true"}});
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+
+  // Spend 2s on Tab B, then 30s on Tab C before returning to Tab A.
+  task_environment_.AdvanceClock(base::Seconds(2));
+  tracker_.OnTabDeactivated(
+      kSearchTab1, /*nav_entry_id=*/0,
+      GURL("https://www.google.com/search?q=quantum+computing"),
+      SessionID::InvalidValue());
+  tracker_.OnTabActivated(kOtherTab, /*nav_entry_id=*/0);
+  task_environment_.AdvanceClock(base::Seconds(30));
+  EXPECT_TRUE(tracker_.OnTabActivated(kSourceTab1, kNavEntryId));
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
 TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
@@ -2161,6 +2312,7 @@ TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
   EXPECT_EQ(GetABASearchJourneysMaxRingBufferSize(), 0u);
   EXPECT_EQ(GetABASearchJourneysMinQueryMatchLength(), 0u);
   EXPECT_EQ(GetABASearchJourneysMinWordsWithoutHint(), 0u);
+  EXPECT_EQ(GetABASearchJourneysMinSearchDwellTime(), base::TimeDelta());
   EXPECT_FALSE(ShouldAllowABASearchJourneysIntermediateTabs());
   EXPECT_FALSE(ShouldSuppressABASearchJourneysWhenSearchTabClosed());
   EXPECT_FALSE(IsABASearchJourneysPartialCopyMatchEnabled());

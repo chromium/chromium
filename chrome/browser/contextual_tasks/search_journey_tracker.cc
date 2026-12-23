@@ -29,6 +29,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/google/core/common/google_util.h"
 #include "components/omnibox/browser/omnibox_text_util.h"
@@ -267,6 +268,24 @@ size_t CountWords(std::u16string_view text) {
                                 base::TRIM_WHITESPACE,
                                 base::SPLIT_WANT_NONEMPTY)
       .size();
+}
+
+void PauseSearchDwell(JourneyState& journey, base::TimeTicks now) {
+  if (!journey.search_tab_active_since.has_value()) {
+    return;
+  }
+  journey.search_dwell_time +=
+      std::max(base::TimeDelta(), now - *journey.search_tab_active_since);
+  journey.search_tab_active_since.reset();
+}
+
+base::TimeDelta GetSearchDwellTime(const JourneyState& journey,
+                                   base::TimeTicks now) {
+  if (!journey.search_tab_active_since.has_value()) {
+    return journey.search_dwell_time;
+  }
+  return journey.search_dwell_time +
+         std::max(base::TimeDelta(), now - *journey.search_tab_active_since);
 }
 
 void RecordCueSliceMetrics(std::string_view interaction,
@@ -517,8 +536,16 @@ void SearchJourneyTracker::OnTabDeactivated(SessionID tab_id,
                                             int nav_entry_id,
                                             const GURL& url,
                                             SessionID opener_tab_id) {
+  const base::TimeTicks now = base::TimeTicks::Now();
   if (active_tab_id_ == tab_id) {
     active_tab_id_ = SessionID::InvalidValue();
+  }
+  if (tab_id.is_valid()) {
+    for (auto& [source_tab_id, journey] : active_journeys_) {
+      if (journey.search_tab_id == tab_id) {
+        PauseSearchDwell(journey, now);
+      }
+    }
   }
   if (!search::DefaultSearchProviderIsGoogle(template_url_service_) ||
       !tab_id.is_valid()) {
@@ -534,13 +561,14 @@ void SearchJourneyTracker::OnTabDeactivated(SessionID tab_id,
   source_tab_ = SourceTab{.tab_id = tab_id,
                           .nav_entry_id = nav_entry_id,
                           .opener_tab_id = opener_tab_id,
-                          .left_time = base::TimeTicks::Now()};
+                          .left_time = now};
 }
 
 bool SearchJourneyTracker::OnTabActivated(SessionID tab_id, int nav_entry_id) {
   if (!tab_id.is_valid()) {
     return false;
   }
+  const base::TimeTicks now = base::TimeTicks::Now();
   active_tab_id_ = tab_id;
 
   EvictExpiredRecords();
@@ -571,6 +599,15 @@ bool SearchJourneyTracker::OnTabActivated(SessionID tab_id, int nav_entry_id) {
     // Any other tab is an intermediate tab, as in A -> B -> C -> A.
     return SearchJourneyEndReason::kIntermediateTab;
   });
+  for (auto& [source_tab_id, journey] : active_journeys_) {
+    if (journey.search_tab_id == tab_id && !journey.search_tab_closed) {
+      if (!journey.search_tab_active_since.has_value()) {
+        journey.search_tab_active_since = now;
+      }
+    } else {
+      PauseSearchDwell(journey, now);
+    }
+  }
   if (returned) {
     base::RecordAction(base::UserMetricsAction(
         "ContextualTasks.SearchJourney.ReturnedToSourceTab"));
@@ -658,7 +695,9 @@ void SearchJourneyTracker::OnSearchNavigationCommitted(
   journey.source_nav_entry_id = source_tab_->nav_entry_id;
   journey.search_tab_id = search_tab_id;
   journey.search_terms = std::u16string(search_terms);
-  journey.search_committed_time = base::TimeTicks::Now();
+  const base::TimeTicks now = base::TimeTicks::Now();
+  journey.search_committed_time = now;
+  journey.search_tab_active_since = now;
   const SessionID source_tab_id = source_tab_->tab_id;
   const int source_nav_entry_id = source_tab_->nav_entry_id;
   const CopyMatchResult match = FindMatchingCopy(
@@ -727,14 +766,20 @@ const JourneyState* SearchJourneyTracker::GetRestorableJourney(
     return nullptr;
   }
   const JourneyState& journey = it->second;
-  if (base::TimeTicks::Now() - journey.search_committed_time >
-          GetABASearchJourneysTtl() ||
+  const base::TimeTicks now = base::TimeTicks::Now();
+  if (now - journey.search_committed_time > GetABASearchJourneysTtl() ||
       journey.source_nav_entry_id != nav_entry_id ||
       !journey.promo_params.has_value()) {
     return nullptr;
   }
   if (journey.search_tab_closed && !journey.cue_shown &&
       ShouldSuppressABASearchJourneysWhenSearchTabClosed()) {
+    return nullptr;
+  }
+  const base::TimeDelta min_search_dwell_time =
+      GetABASearchJourneysMinSearchDwellTime();
+  if (min_search_dwell_time.is_positive() &&
+      GetSearchDwellTime(journey, now) < min_search_dwell_time) {
     return nullptr;
   }
   const size_t min_words_without_hint =
@@ -854,12 +899,14 @@ void SearchJourneyTracker::OnSourceTabNavigated(SessionID source_tab_id,
 void SearchJourneyTracker::OnTabDestroyed(SessionID tab_id) {
   // Journeys past their TTL are recorded as expired rather than closed.
   EvictExpiredRecords();
+  const base::TimeTicks now = base::TimeTicks::Now();
   std::erase_if(ring_buffer_, [tab_id](const CopyRecord& record) {
     return record.source_tab_id == tab_id;
   });
   EraseJourney(tab_id, SearchJourneyEndReason::kSourceTabClosed);
   for (auto& [source_tab_id, journey] : active_journeys_) {
     if (journey.search_tab_id == tab_id) {
+      PauseSearchDwell(journey, now);
       journey.search_tab_closed = true;
     }
   }
@@ -882,6 +929,10 @@ void SearchJourneyTracker::SetSearchCommittedTimeForTesting(
     base::TimeTicks time) {
   if (auto it = active_journeys_.find(source_tab_id);
       it != active_journeys_.end()) {
+    if (it->second.search_tab_active_since ==
+        it->second.search_committed_time) {
+      it->second.search_tab_active_since = time;
+    }
     it->second.search_committed_time = time;
   }
 }

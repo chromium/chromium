@@ -179,6 +179,14 @@ struct JourneyState {
   // The search terms of Tab B's committed results page.
   std::u16string search_terms;
   base::TimeTicks search_committed_time;
+  // Accumulated time spent with Tab B (`search_tab_id`) as the active tab since
+  // `search_committed_time`, excluding any currently active interval tracked by
+  // `search_tab_active_since`.
+  base::TimeDelta search_dwell_time;
+  // When Tab B most recently became active (initialized to
+  // `search_committed_time`), or `std::nullopt` while Tab B is inactive or
+  // closed.
+  std::optional<base::TimeTicks> search_tab_active_since;
   // How the query matched text copied on Tab A (context-menu searches are
   // tracked separately via `is_context_menu_search`). This only labels the
   // journey; it never gates it.
@@ -313,7 +321,9 @@ class SearchJourneyTracker : public KeyedService,
 
   // Returns the journey whose Tab A is `source_tab_id` if its AI Overview can
   // be restored: the journey hasn't expired, Tab A is still on `nav_entry_id`,
-  // Tab B's results page registered restore parameters, the query meets
+  // Tab B's results page registered restore parameters, active dwell time on
+  // Tab B since the search committed meets
+  // `GetABASearchJourneysMinSearchDwellTime()`, the query meets
   // `GetABASearchJourneysMinWordsWithoutHint()` (or has a query hint), and
   // (when `ShouldSuppressABASearchJourneysWhenSearchTabClosed()` is true) Tab B
   // wasn't closed before the cue showed. Otherwise, returns nullptr.
