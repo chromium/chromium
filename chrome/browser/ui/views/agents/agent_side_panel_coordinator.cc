@@ -27,6 +27,7 @@
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
@@ -50,9 +51,12 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/common/referrer.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
@@ -61,6 +65,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/text_constants.h"
@@ -116,7 +121,12 @@ std::unique_ptr<views::ImageButton> CreateHeaderButton(
 // popups to the hosting browser window while keeping the pane docked, supports
 // file pickers, media access, and keyboard shortcuts, and explicitly clears its
 // delegate and hides the `WebContents` on detach or swap.
-class AgentPaneWebView : public views::WebView {
+//
+// A pane hosted in a `pwc::PrivilegedWebContents` keeps that object as its
+// `content::WebContentsDelegate`, since it enforces the pane's isolation there.
+// This view is its embedder delegate instead, and doesn't support media access.
+class AgentPaneWebView : public views::WebView,
+                         public pwc::PrivilegedWebContents::EmbedderDelegate {
   METADATA_HEADER(AgentPaneWebView, views::WebView)
 
  public:
@@ -133,15 +143,13 @@ class AgentPaneWebView : public views::WebView {
                           const extensions::ExtensionId& agent_id) {
     if (web_contents() != wc) {
       if (content::WebContents* old_wc = web_contents()) {
-        if (old_wc->GetDelegate() == this) {
-          old_wc->SetDelegate(nullptr);
-        }
+        DetachDelegate(old_wc);
         old_wc->WasHidden();
       }
       agent_id_ = agent_id;
       SetWebContents(wc);
       if (wc) {
-        wc->SetDelegate(this);
+        AttachDelegate(wc);
         if (GetWidget()) {
           wc->WasShown();
         }
@@ -153,9 +161,7 @@ class AgentPaneWebView : public views::WebView {
 
   void ClearPaneWebContents() {
     if (content::WebContents* old_wc = web_contents()) {
-      if (old_wc->GetDelegate() == this) {
-        old_wc->SetDelegate(nullptr);
-      }
+      DetachDelegate(old_wc);
       old_wc->WasHidden();
       SetWebContents(nullptr);
     }
@@ -206,30 +212,7 @@ class AgentPaneWebView : public views::WebView {
       return nullptr;
     }
 
-    content::OpenURLParams modified_params = params;
-    modified_params.frame_tree_node_id = content::FrameTreeNodeId();
-    switch (modified_params.disposition) {
-      case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
-      case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
-      case ui::mojom::WindowOpenDisposition::kNewPopup:
-      case ui::mojom::WindowOpenDisposition::kNewWindow:
-        break;
-      default:
-        modified_params.disposition =
-            ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-        break;
-    }
-
-    if (content::WebContents* active_contents = GetActiveTabWebContents()) {
-      if (content::WebContentsDelegate* tab_delegate =
-              active_contents->GetDelegate()) {
-        return tab_delegate->OpenURLFromTab(
-            active_contents, modified_params,
-            std::move(navigation_handle_callback));
-      }
-    }
-    return browser_->OpenURL(modified_params,
-                             std::move(navigation_handle_callback));
+    return OpenOutsidePane(params, std::move(navigation_handle_callback));
   }
 
   content::WebContents* AddNewContents(
@@ -289,6 +272,11 @@ class AgentPaneWebView : public views::WebView {
       content::WebContents* web_contents,
       const content::MediaStreamRequest& request,
       content::MediaResponseCallback callback) override {
+    if (IsShowingPrivilegedWebContents()) {
+      EmbedderDelegate::RequestMediaAccessPermission(web_contents, request,
+                                                     std::move(callback));
+      return;
+    }
     MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
         web_contents, request, std::move(callback), /*extension=*/nullptr);
   }
@@ -296,6 +284,10 @@ class AgentPaneWebView : public views::WebView {
   bool CheckMediaAccessPermission(content::RenderFrameHost* render_frame_host,
                                   const url::Origin& security_origin,
                                   blink::mojom::MediaStreamType type) override {
+    if (IsShowingPrivilegedWebContents()) {
+      return EmbedderDelegate::CheckMediaAccessPermission(
+          render_frame_host, security_origin, type);
+    }
     return MediaCaptureDevicesDispatcher::GetInstance()
         ->CheckMediaAccessPermission(render_frame_host, security_origin, type);
   }
@@ -332,7 +324,93 @@ class AgentPaneWebView : public views::WebView {
     return false;
   }
 
+  // pwc::PrivilegedWebContents::EmbedderDelegate:
+  // TODO(crbug.com/593046030): Override CanDragEnter() to allow dropping files,
+  // which a `PrivilegedWebContents` refuses by default.
+  //
+  // Unlike other panes, a `PrivilegedWebContents` never creates related
+  // windows, so its popups and new-tab links arrive here instead of at
+  // `AddNewContents()`. They open without an opener.
+  bool HandleWindowCreation(content::RenderFrameHost* opener,
+                            const GURL& target_url,
+                            ui::mojom::WindowOpenDisposition disposition,
+                            const blink::mojom::WindowFeatures& features,
+                            bool user_gesture,
+                            const url::Origin& initiator_origin) override {
+    if (!opener || !user_gesture || !target_url.is_valid() ||
+        !target_url.SchemeIsHTTPOrHTTPS() || !web_contents() ||
+        web_contents()->GetVisibility() == content::Visibility::HIDDEN) {
+      return false;
+    }
+    content::OpenURLParams params(target_url, content::Referrer(), disposition,
+                                  ui::PAGE_TRANSITION_LINK,
+                                  /*is_renderer_initiated=*/true);
+    params.initiator_origin = initiator_origin;
+    // Some commands, such as opening selected text as a URL, use another origin
+    // because the page didn't choose the URL. Don't attribute those to it.
+    if (initiator_origin == opener->GetLastCommittedOrigin()) {
+      params.initiator_frame_token = opener->GetFrameToken();
+      params.initiator_process_id = opener->GetProcess()->GetDeprecatedID();
+      params.initiator_navigation_state =
+          opener->GetCurrentInitiatorNavigationState();
+    }
+    params.user_gesture = user_gesture;
+    OpenOutsidePane(params, /*navigation_handle_callback=*/{});
+    return true;
+  }
+
  private:
+  bool IsShowingPrivilegedWebContents() const {
+    return pwc::PrivilegedWebContents::FromWebContents(web_contents()) !=
+           nullptr;
+  }
+
+  void AttachDelegate(content::WebContents* wc) {
+    if (auto* pwc = pwc::PrivilegedWebContents::FromWebContents(wc)) {
+      pwc->SetEmbedderDelegate(this);
+    } else {
+      wc->SetDelegate(this);
+    }
+  }
+
+  void DetachDelegate(content::WebContents* wc) {
+    if (auto* pwc = pwc::PrivilegedWebContents::FromWebContents(wc)) {
+      if (pwc->embedder_delegate() == this) {
+        pwc->SetEmbedderDelegate(nullptr);
+      }
+    } else if (wc->GetDelegate() == this) {
+      wc->SetDelegate(nullptr);
+    }
+  }
+
+  // Opens `params` in a new tab or window of `browser_`, never in the pane.
+  content::WebContents* OpenOutsidePane(
+      content::OpenURLParams params,
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback) {
+    params.frame_tree_node_id = content::FrameTreeNodeId();
+    switch (params.disposition) {
+      case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
+      case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
+      case ui::mojom::WindowOpenDisposition::kNewPopup:
+      case ui::mojom::WindowOpenDisposition::kNewWindow:
+        break;
+      default:
+        params.disposition =
+            ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+        break;
+    }
+
+    if (content::WebContents* active_contents = GetActiveTabWebContents()) {
+      if (content::WebContentsDelegate* tab_delegate =
+              active_contents->GetDelegate()) {
+        return tab_delegate->OpenURLFromTab(
+            active_contents, params, std::move(navigation_handle_callback));
+      }
+    }
+    return browser_->OpenURL(params, std::move(navigation_handle_callback));
+  }
+
   content::WebContents* GetActiveTabWebContents() const {
     if (browser_->IsDeleteScheduled()) {
       return nullptr;

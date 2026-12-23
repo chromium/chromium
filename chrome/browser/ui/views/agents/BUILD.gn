@@ -233,6 +233,7 @@ source_set("side_panel_coordinator") {
     "//chrome/browser:file_select_helper",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/pwc",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
