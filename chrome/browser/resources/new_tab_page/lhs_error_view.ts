@@ -19,8 +19,7 @@ import {getHtml} from './lhs_error_view.html.js';
  * because the browser is offline or the embedded page did not become ready in
  * time. Uses <ntp-lhs-expanded-header> so the close button stays aligned with
  * the ghost loader and the expanded rail when views swap.
- * TODO(crbug.com/587256215): Update once <cr-left-hand-side> owns the shared
- * brandmark overlay above the header. Design: go/ntp-lhs-error-view.
+ * Design: go/ntp-lhs-error-view.
  */
 export class LhsErrorViewElement extends CrLitElement {
   static get is() {

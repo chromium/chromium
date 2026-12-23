@@ -171,7 +171,6 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
 
   static override get properties() {
     return {
-      config_: {type: Object},
       hideLogo: {type: Boolean},
       isDark: {type: Boolean},
     };
@@ -179,7 +178,7 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
 
   accessor hideLogo: boolean = false;
   accessor isDark: boolean = false;
-  private accessor config_: LhsRailConfig =
+  private readonly config_: LhsRailConfig =
       loadTimeData.getValue('lhsRailConfig');
 
   override connectedCallback() {
