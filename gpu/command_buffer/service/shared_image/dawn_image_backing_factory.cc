@@ -44,6 +44,12 @@ bool DawnImageBackingFactory::IsSupported(
     return false;
   }
 
+  // Dawn has no format for the texels of packed YUV formats, which hold YUV
+  // samples, not RGBA pixels. Only the D3D backing creates them.
+  if (format.IsPackedYUV()) {
+    return false;
+  }
+
   return true;
 }
 

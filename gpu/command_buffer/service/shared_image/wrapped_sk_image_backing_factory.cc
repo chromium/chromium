@@ -193,6 +193,12 @@ bool WrappedSkImageBackingFactory::IsSupported(
     }
   }
 
+  // Packed YUV texels hold YUV samples, not RGBA pixels. Only the D3D backing
+  // creates them.
+  if (format.IsPackedYUV()) {
+    return false;
+  }
+
   if (format.is_single_plane() &&
       viz::ToClosestSkColorType(format) == kUnknown_SkColorType) {
     // No SkColorType describes the format at the image size, e.g. packed

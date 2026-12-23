@@ -214,19 +214,24 @@ TEST_F(GLTextureImageBackingFactoryTest, InvalidFormat) {
                                     viz::SinglePlaneFormat::kBGR_565));
 }
 
-// Y210 has no SkColorType at the image size: its GL format is the half-width
-// R16G16B16A16 view of a packed 4:2:2 D3D texture, which a texture allocated
-// at the image size can't represent.
-TEST_F(GLTextureImageBackingFactoryTest, Y210Unsupported) {
-  auto format = viz::SinglePlaneFormat::kY210;
+// Packed YUV texels hold YUV samples, not RGBA pixels, so only the D3D backing
+// creates them. The GL format of Y210 is also the half-width R16G16B16A16 view
+// of a packed 4:2:2 D3D texture, which a texture allocated at the image size
+// can't represent.
+TEST_F(GLTextureImageBackingFactoryTest, PackedYUVUnsupported) {
   gfx::Size size(256, 256);
-  EXPECT_FALSE(
-      CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format, size));
+  for (auto format :
+       {viz::SinglePlaneFormat::kY410, viz::SinglePlaneFormat::kY210}) {
+    EXPECT_FALSE(
+        CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format, size))
+        << format.ToString();
 
-  std::vector<uint8_t> initial_data(
-      format.MaybeEstimatedSizeInBytes(size).value());
-  EXPECT_FALSE(CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format, size,
-                                    GrContextType::kGL, initial_data));
+    std::vector<uint8_t> initial_data(
+        format.MaybeEstimatedSizeInBytes(size).value());
+    EXPECT_FALSE(CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format,
+                                      size, GrContextType::kGL, initial_data))
+        << format.ToString();
+  }
 }
 
 TEST_F(GLTextureImageBackingFactoryTest, InvalidUsageWithANGLEMetal) {

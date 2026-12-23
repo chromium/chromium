@@ -207,6 +207,8 @@ bool DCompTextureIsSupported(const D3D11_TEXTURE2D_DESC& desc) {
 
 DXGI_FORMAT GetPackedYuvAliasedFormat(DXGI_FORMAT format) {
   switch (format) {
+    case DXGI_FORMAT_Y410:
+      return DXGI_FORMAT_R10G10B10A2_UNORM;
     case DXGI_FORMAT_Y210:
       return DXGI_FORMAT_R16G16B16A16_UNORM;
     default:
@@ -215,7 +217,7 @@ DXGI_FORMAT GetPackedYuvAliasedFormat(DXGI_FORMAT format) {
 }
 
 // Returns whether an SRV with the aliased format can actually be created on a
-// packed YUV (Y210) texture.
+// packed single-plane YUV texture.
 bool SupportsPackedYuvSampling(ID3D11Device* device, DXGI_FORMAT format) {
   const DXGI_FORMAT aliased_format = GetPackedYuvAliasedFormat(format);
   if (aliased_format == DXGI_FORMAT_UNKNOWN) {
@@ -253,11 +255,11 @@ bool SupportsPackedYuvSampling(ID3D11Device* device, DXGI_FORMAT format) {
 }
 
 // Returns whether an RTV with the aliased format can actually be created on a
-// packed YUV (Y210) texture bound as a render target. CheckFormatSupport()
-// describes the packed format itself and doesn't report RENDER_TARGET for it,
-// even where the aliased RTV works (seen on NVIDIA and Intel). Not every
-// implementation supports the aliased RTV either (WARP doesn't), so probe by
-// creating the view.
+// packed single-plane YUV texture bound as a render target.
+// CheckFormatSupport() describes the packed format itself and doesn't report
+// RENDER_TARGET for it, even where the aliased RTV works (seen on NVIDIA and
+// Intel). Not every implementation supports the aliased RTV either (WARP
+// doesn't), so probe by creating the view.
 bool SupportsPackedYuvRendering(ID3D11Device* device, DXGI_FORMAT format) {
   const DXGI_FORMAT aliased_format = GetPackedYuvAliasedFormat(format);
   if (aliased_format == DXGI_FORMAT_UNKNOWN) {
@@ -299,6 +301,8 @@ DXGI_FORMAT GetDXGIFormatForGMB(viz::SharedImageFormat format) {
     return DXGI_FORMAT_NV12;
   } else if (format == viz::MultiPlaneFormat::kP010) {
     return DXGI_FORMAT_P010;
+  } else if (format == viz::SinglePlaneFormat::kY410) {
+    return DXGI_FORMAT_Y410;
   } else if (format == viz::SinglePlaneFormat::kY210) {
     return DXGI_FORMAT_Y210;
   }
@@ -374,6 +378,8 @@ D3DImageBackingFactory::D3DImageBackingFactory(
         (format_support & kRequiredUsage) == kRequiredUsage;
     d3d11_supports_p010_ = SUCCEEDED(hr) && has_required_format_support;
 
+    d3d11_supports_y410_ =
+        SupportsPackedYuvSampling(d3d11_device_.Get(), DXGI_FORMAT_Y410);
     d3d11_supports_y210_ =
         SupportsPackedYuvSampling(d3d11_device_.Get(), DXGI_FORMAT_Y210);
     d3d11_supports_y210_rtv_ =
@@ -463,10 +469,11 @@ gfx::GpuMemoryBufferHandle D3DImageBackingFactory::CreateGpuMemoryBufferHandle(
       << "Incorrect usage, usage=" << gfx::BufferUsageToString(usage);
 
   // Packed YUV formats can only be rendered to through an aliased RTV, which
-  // not every driver supports.
+  // not every driver supports. Only Y210 is rendered to for now.
   UINT bind_flags = D3D11_BIND_SHADER_RESOURCE;
-  if (dxgi_format != DXGI_FORMAT_Y210 ||
-      SupportsPackedYuvRendering(d3d11_device.Get(), dxgi_format)) {
+  if (!format.IsPackedYUV() ||
+      (format == viz::SinglePlaneFormat::kY210 &&
+       SupportsPackedYuvRendering(d3d11_device.Get(), dxgi_format))) {
     bind_flags |= D3D11_BIND_RENDER_TARGET;
   }
 
@@ -782,9 +789,10 @@ std::unique_ptr<SharedImageBacking> D3DImageBackingFactory::CreateSharedImage(
   desc.SampleDesc.Quality = 0;
   desc.Usage = D3D11_USAGE_DEFAULT;
   // Packed YUV formats can only be rendered to through an aliased RTV, which
-  // not every driver supports.
+  // not every driver supports. Only Y210 is rendered to for now.
   desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-  if (dxgi_format != DXGI_FORMAT_Y210 || d3d11_supports_y210_rtv_) {
+  if (!format.IsPackedYUV() ||
+      (format == viz::SinglePlaneFormat::kY210 && d3d11_supports_y210_rtv_)) {
     desc.BindFlags |= D3D11_BIND_RENDER_TARGET;
   }
   desc.CPUAccessFlags = 0;
@@ -1272,28 +1280,32 @@ bool D3DImageBackingFactory::IsSupported(SharedImageUsageSet usage,
   }
 
   if (format.IsPackedYUV()) {
-    // Y210 supports Skia YUV sampling and the video decode / encode paths. GPU
-    // writes need an aliased RTV, which is probed by the factory. WebGPU usage
-    // is not supported. Checked before the early returns below.
-    constexpr auto kWriteUsages = gpu::SHARED_IMAGE_USAGE_GLES2_WRITE |
-                                  gpu::SHARED_IMAGE_USAGE_RASTER_WRITE |
+    // Packed YUV formats support Skia YUV sampling and the video decode /
+    // encode paths. Y210 GPU writes need an aliased RTV, which is probed by the
+    // factory. Y410 is sample only until CopySharedImage() blits into it.
+    // Nothing writes them through GLES2, and WebGPU usage is not supported.
+    // Checked before the early returns below.
+    constexpr auto kWriteUsages = gpu::SHARED_IMAGE_USAGE_RASTER_WRITE |
                                   gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE;
     constexpr auto kUnsupportedUsages =
+        gpu::SHARED_IMAGE_USAGE_GLES2_WRITE |
         gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE |
         gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
         gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE;
+    const bool is_y410 = format == viz::SinglePlaneFormat::kY410;
     if (usage.HasAny(kUnsupportedUsages) ||
-        (usage.HasAny(kWriteUsages) && !d3d11_supports_y210_rtv_)) {
+        (usage.HasAny(kWriteUsages) &&
+         (is_y410 || !d3d11_supports_y210_rtv_))) {
       return false;
     }
-    if (!d3d11_supports_y210_) {
+    if (!(is_y410 ? d3d11_supports_y410_ : d3d11_supports_y210_)) {
       LOG(ERROR) << "D3D device does not support " << format.ToString()
                  << " texture creation";
       return false;
     }
     // The packed 4:2:2 layout stores two pixels per texel pair, so Y210
     // requires an even width.
-    if (size.width() % 2 != 0) {
+    if (format == viz::SinglePlaneFormat::kY210 && size.width() % 2 != 0) {
       LOG(ERROR) << "Y210 requires an even width, provided size="
                  << size.ToString();
       return false;

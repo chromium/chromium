@@ -156,6 +156,7 @@ class GPU_GLES2_EXPORT D3DImageBackingFactory
 
   // Whether the packed 10-bit YUV formats can be created and sampled through
   // their aliased views. Will be probed with aliased SRV creation.
+  bool d3d11_supports_y410_ = false;
   bool d3d11_supports_y210_ = false;
 
   // Whether Y210 textures can be rendered to through an aliased RTV. Will be

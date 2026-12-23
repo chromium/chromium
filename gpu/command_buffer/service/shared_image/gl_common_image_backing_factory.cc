@@ -125,6 +125,11 @@ GLCommonImageBackingFactory::GLCommonImageBackingFactory(
     if (format == viz::SinglePlaneFormat::kBGR_565) {
       continue;
     }
+    // Packed YUV texels hold YUV samples, not RGBA pixels. Only the D3D backing
+    // creates them.
+    if (format.IsPackedYUV()) {
+      continue;
+    }
     // Formats with no SkColorType at the image size can't be allocated as a
     // texture of the image size. Y210's GL format, for example, is the
     // half-width R16G16B16A16 view of a packed 4:2:2 D3D texture.

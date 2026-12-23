@@ -307,15 +307,17 @@ viz::SharedImageFormat GetEffectiveCopyFormat(viz::SharedImageFormat format) {
 }
 
 SkYUVAInfo::PlaneConfig ToSkYUVAPlaneConfig(viz::SharedImageFormat format) {
-  if (format.is_single_plane()) {
-    // Packed single-plane YUV formats.
-    if (format.IsPackedYUV()) {
-      // Y210 packs two pixels into one RGBA16 texel as Y0-U-Y1-V (Y in R/B,
-      // U in G, V in A) at half width; sampled through the aliased
-      // R16G16B16A16 view.
-      return SkYUVAInfo::PlaneConfig::kYUYV;
+  if (format.IsPackedYUV()) {
+    if (format == viz::SinglePlaneFormat::kY410) {
+      // Y410's 32-bit word layout is U:Y:V:A in bits 0-9:10-19:20-29:30-31,
+      // i.e. U, Y, V, A in the R, G, B, A channels. The format is opaque and
+      // the 2 bit alpha is not reliably set, so it is left out.
+      return SkYUVAInfo::PlaneConfig::kUYV;
     }
-    return SkYUVAInfo::PlaneConfig::kUnknown;
+    CHECK(format == viz::SinglePlaneFormat::kY210);
+    // Y210 packs two pixels into one RGBA16 texel as Y0-U-Y1-V (Y in R/B, U in
+    // G, V in A) at half width; sampled through the aliased R16G16B16A16 view.
+    return SkYUVAInfo::PlaneConfig::kYUYV;
   }
   switch (format.plane_config()) {
     case PlaneConfig::kY_U_V:
@@ -332,11 +334,12 @@ SkYUVAInfo::PlaneConfig ToSkYUVAPlaneConfig(viz::SharedImageFormat format) {
 }
 
 SkYUVAInfo::Subsampling ToSkYUVASubsampling(viz::SharedImageFormat format) {
-  if (format.is_single_plane()) {
-    if (format.IsPackedYUV()) {
-      return SkYUVAInfo::Subsampling::k422;
+  if (format.IsPackedYUV()) {
+    if (format == viz::SinglePlaneFormat::kY410) {
+      return SkYUVAInfo::Subsampling::k444;
     }
-    return SkYUVAInfo::Subsampling::kUnknown;
+    CHECK(format == viz::SinglePlaneFormat::kY210);
+    return SkYUVAInfo::Subsampling::k422;
   }
   switch (format.subsampling()) {
     case Subsampling::k420:
@@ -603,6 +606,8 @@ DXGI_FORMAT ToDXGIFormat(viz::SharedImageFormat format) {
     return DXGI_FORMAT_P010;
   } else if (format == viz::SinglePlaneFormat::kRGBA_1010102) {
     return DXGI_FORMAT_R10G10B10A2_UNORM;
+  } else if (format == viz::SinglePlaneFormat::kY410) {
+    return DXGI_FORMAT_Y410;
   } else if (format == viz::SinglePlaneFormat::kY210) {
     return DXGI_FORMAT_Y210;
   } else if (format == viz::SinglePlaneFormat::kR_8) {

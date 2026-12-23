@@ -371,7 +371,7 @@ bool SharedImageFormat::IsCompressed() const {
 }
 
 bool SharedImageFormat::IsPackedYUV() const {
-  return *this == SinglePlaneFormat::kY210;
+  return *this == SinglePlaneFormat::kY410 || *this == SinglePlaneFormat::kY210;
 }
 
 int SharedImageFormat::BytesPerPixel() const {

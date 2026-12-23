@@ -539,13 +539,19 @@ TEST_P(SkiaOutputSurfaceImplPackedYuvTest, MakePromiseSkImageOddWidth) {
       gpu::GrContextType::kGL) {
     GTEST_SKIP() << "Packed YUV is only sampled with Ganesh GL";
   }
-  EXPECT_FALSE(MakePromiseImage(gfx::Size(63, 48)));
+  // Y210 is 4:2:2, so its width must be even, while Y410 is 4:4:4.
+  const bool expect_image = GetParam().format == SinglePlaneFormat::kY410 &&
+                            IsTexturable(GetParam().view_color_type);
+  EXPECT_EQ(static_cast<bool>(MakePromiseImage(gfx::Size(63, 48))),
+            expect_image);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     ,
     SkiaOutputSurfaceImplPackedYuvTest,
-    testing::Values(PackedYuvTestParams{SinglePlaneFormat::kY210,
+    testing::Values(PackedYuvTestParams{SinglePlaneFormat::kY410,
+                                        kRGBA_1010102_SkColorType},
+                    PackedYuvTestParams{SinglePlaneFormat::kY210,
                                         kR16G16B16A16_unorm_SkColorType}),
     [](const testing::TestParamInfo<PackedYuvTestParams>& info) {
       return info.param.format.ToString();

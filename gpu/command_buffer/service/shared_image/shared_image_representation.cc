@@ -546,9 +546,7 @@ SkiaGaneshImageRepresentation::ScopedGaneshReadAccess::CreateSkImage(
   auto surface_origin = representation()->surface_origin();
   auto sk_color_space =
       representation()->color_space().GetAsFullRangeRGB().ToSkColorSpace();
-  const bool is_packed_yuv =
-      format.is_single_plane() &&
-      ToSkYUVAPlaneConfig(format) != SkYUVAInfo::PlaneConfig::kUnknown;
+  const bool is_packed_yuv = format.IsPackedYUV();
   auto [wrapped_release_proc, wrapped_release_context] =
       CreateSkImageReleaseProc(texture_release_proc, release_context,
                                ganesh_texture_holders_);

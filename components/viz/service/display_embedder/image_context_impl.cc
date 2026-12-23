@@ -96,14 +96,19 @@ SkColor4f GetFallbackColorForPlane(viz::SharedImageFormat format,
   // for all multiplanar format planes that translates to Purple/Magenta color
   // in RGB space. For non-DCHECKed builds return: 1) kWhite for single planar
   // formats; 2) kWhite for Y, A planes and kGray for U, V, UV planes that
-  // translates to White color in RGB colorspace. Y210 gets the multiplanar
-  // colors.
-  const bool is_y210 = format == viz::SinglePlaneFormat::kY210;
+  // translates to White color in RGB colorspace. Packed YUV formats get the
+  // multiplanar colors.
 #if DCHECK_IS_ON()
-  return format.is_single_plane() && !is_y210 ? SkColors::kRed
-                                              : SkColors::kWhite;
+  return format.is_single_plane() && !format.IsPackedYUV() ? SkColors::kRed
+                                                           : SkColors::kWhite;
 #else
-  if (is_y210) {
+  if (format == viz::SinglePlaneFormat::kY410) {
+    // U-Y-V-A texels.
+    const float y = SkColors::kWhite.fR;
+    const float uv = SkColors::kGray.fR;
+    return {uv, y, uv, SkColors::kWhite.fA};
+  }
+  if (format == viz::SinglePlaneFormat::kY210) {
     // Y0-U-Y1-V texels.
     const float y = SkColors::kWhite.fR;
     const float uv = SkColors::kGray.fR;

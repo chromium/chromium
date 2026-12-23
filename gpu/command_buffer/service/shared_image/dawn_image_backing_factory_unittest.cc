@@ -119,6 +119,19 @@ TEST_F(DawnImageBackingFactoryTest, MAYBE_Basic) {
   shared_image.reset();
 }
 
+// Dawn has no format for the texels of packed YUV formats. Only the D3D backing
+// creates them.
+TEST_F(DawnImageBackingFactoryTest, PackedYUVUnsupported) {
+  for (auto format :
+       {viz::SinglePlaneFormat::kY410, viz::SinglePlaneFormat::kY210}) {
+    EXPECT_FALSE(backing_factory_->CanCreateSharedImage(
+        SHARED_IMAGE_USAGE_WEBGPU_READ, format, gfx::Size(256, 256),
+        /*thread_safe=*/false, gfx::EMPTY_BUFFER, GrContextType::kGraphiteDawn,
+        {}))
+        << format.ToString();
+  }
+}
+
 TEST_F(DawnImageBackingFactoryTest, MAYBE_UploadAndReadback) {
   auto mailbox = Mailbox::Generate();
   auto format = viz::SinglePlaneFormat::kRGBA_8888;

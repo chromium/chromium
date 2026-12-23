@@ -756,12 +756,13 @@ TEST_P(WrappedSkImageBackingFactoryUnsupportedFormatTest,
       gfx::EMPTY_BUFFER, gr_context_type(), {}));
 }
 
-// Y210 has no SkColorType at the image size: each texel of its packed 4:2:2
-// layout holds two pixels.
+// Packed YUV texels hold YUV samples, not RGBA pixels, and each texel of Y210
+// holds two pixels. Only the D3D backing creates them.
 INSTANTIATE_TEST_SUITE_P(
     ,
     WrappedSkImageBackingFactoryUnsupportedFormatTest,
-    testing::Combine(testing::Values(viz::SinglePlaneFormat::kY210),
+    testing::Combine(testing::Values(viz::SinglePlaneFormat::kY410,
+                                     viz::SinglePlaneFormat::kY210),
                      testing::Values(GrContextType::kGL,
                                      GrContextType::kGraphiteDawn)),
     TestParamToString);

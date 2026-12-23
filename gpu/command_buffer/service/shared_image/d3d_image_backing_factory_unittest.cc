@@ -393,6 +393,7 @@ class D3DImageBackingFactoryTest
   void RunCreateFromSharedMemoryMultiplanarTest(bool use_async_copy);
   void RunMultiplanarUploadAndReadback();
   void RunPackedYuvNotImportedToDawnTest(viz::SharedImageFormat format);
+  void RunPackedYuvUnsupportedUsagesTest(viz::SharedImageFormat format);
 
   static constexpr wgpu::FeatureName kRequiredFeatures[] = {
       // We need to request internal usage to be able to do operations with
@@ -2822,24 +2823,31 @@ void D3DImageBackingFactoryTest::RunPackedYuvNotImportedToDawnTest(
   EXPECT_FALSE(context_state_->dawn_context_provider()->GetResetStatus());
 }
 
+TEST_P(D3DImageBackingFactoryTest, Y410NotImportedToDawn) {
+  RunPackedYuvNotImportedToDawnTest(viz::SinglePlaneFormat::kY410);
+}
+
 TEST_P(D3DImageBackingFactoryTest, Y210NotImportedToDawn) {
   RunPackedYuvNotImportedToDawnTest(viz::SinglePlaneFormat::kY210);
 }
 
-TEST_P(D3DImageBackingFactoryTest, Y210UnsupportedUsages) {
+void D3DImageBackingFactoryTest::RunPackedYuvUnsupportedUsagesTest(
+    viz::SharedImageFormat format) {
   auto can_create = [&](gpu::SharedImageUsageSet usage, const gfx::Size& size) {
     return shared_image_factory_->CanCreateSharedImage(
-        usage, viz::SinglePlaneFormat::kY210, size, /*thread_safe=*/false,
+        usage, format, size, /*thread_safe=*/false,
         gfx::GpuMemoryBufferType::EMPTY_BUFFER,
         context_state_->gr_context_type(), {});
   };
   constexpr gfx::Size size(32, 32);
   if (!can_create(gpu::SHARED_IMAGE_USAGE_DISPLAY_READ, size)) {
-    GTEST_SKIP() << "D3D device can't sample Y210 through its aliased view";
+    GTEST_SKIP() << "D3D device can't sample " << format.ToString()
+                 << " through its aliased view";
   }
 
   for (gpu::SharedImageUsageSet usage :
-       {gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE,
+       {gpu::SHARED_IMAGE_USAGE_GLES2_WRITE,
+        gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE,
         gpu::SHARED_IMAGE_USAGE_WEBGPU_READ,
         gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE}) {
     EXPECT_FALSE(can_create(gpu::SHARED_IMAGE_USAGE_DISPLAY_READ | usage, size))
@@ -2849,6 +2857,36 @@ TEST_P(D3DImageBackingFactoryTest, Y210UnsupportedUsages) {
                               gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
                               gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE,
                           gfx::Size(64, 1)));
+}
+
+TEST_P(D3DImageBackingFactoryTest, Y410UnsupportedUsages) {
+  RunPackedYuvUnsupportedUsagesTest(viz::SinglePlaneFormat::kY410);
+}
+
+// Y410 is sample only until CopySharedImage() blits into it.
+TEST_P(D3DImageBackingFactoryTest, Y410WriteUsagesUnsupported) {
+  constexpr gfx::Size size(32, 32);
+  if (!shared_image_factory_->CanCreateSharedImage(
+          gpu::SHARED_IMAGE_USAGE_DISPLAY_READ, viz::SinglePlaneFormat::kY410,
+          size, /*thread_safe=*/false, gfx::GpuMemoryBufferType::EMPTY_BUFFER,
+          context_state_->gr_context_type(), {})) {
+    GTEST_SKIP() << "D3D device can't sample Y410 through its aliased view";
+  }
+  for (gpu::SharedImageUsageSet usage :
+       {gpu::SHARED_IMAGE_USAGE_GLES2_WRITE,
+        gpu::SHARED_IMAGE_USAGE_RASTER_WRITE,
+        gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE}) {
+    EXPECT_FALSE(shared_image_factory_->CanCreateSharedImage(
+        gpu::SHARED_IMAGE_USAGE_DISPLAY_READ | usage,
+        viz::SinglePlaneFormat::kY410, size, /*thread_safe=*/false,
+        gfx::GpuMemoryBufferType::EMPTY_BUFFER,
+        context_state_->gr_context_type(), {}))
+        << CreateLabelForSharedImageUsage(usage);
+  }
+}
+
+TEST_P(D3DImageBackingFactoryTest, Y210UnsupportedUsages) {
+  RunPackedYuvUnsupportedUsagesTest(viz::SinglePlaneFormat::kY210);
 }
 
 // Write usages are allowed iff the device accepts an aliased RTV, in which case
@@ -2958,6 +2996,78 @@ TEST_P(D3DImageBackingFactoryTest, Y210CreateSkImage) {
         x % 2 == 0 ? SkColorSetRGB(74, 255, 255) : SkColorSetRGB(0, 54, 255),
         SkIRect::MakeXYWH(x, 0, 1, size.height()));
   }
+  EXPECT_TRUE(cc::MatchesBitmap(bitmap, expected_bitmap,
+                                cc::FuzzyPixelComparator()
+                                    .SetErrorPixelsPercentageLimit(100.f)
+                                    .SetAbsErrorLimit(2)));
+}
+
+TEST_P(D3DImageBackingFactoryTest, Y410CreateSkImage) {
+  if (!context_state_->gr_context()) {
+    GTEST_SKIP() << "Graphite can't sample Y410 yet";
+  }
+  constexpr viz::SharedImageFormat format = viz::SinglePlaneFormat::kY410;
+  constexpr gfx::Size size(32, 32);
+  constexpr gpu::SharedImageUsageSet usage =
+      gpu::SHARED_IMAGE_USAGE_DISPLAY_READ;
+  if (!shared_image_factory_->CanCreateSharedImage(
+          usage, format, size, /*thread_safe=*/false,
+          gfx::GpuMemoryBufferType::EMPTY_BUFFER,
+          context_state_->gr_context_type(), {})) {
+    GTEST_SKIP() << "D3D device can't sample Y410 through its aliased view";
+  }
+
+  // Extreme Y, U and V, so that swapped channels show, and a zero alpha: the
+  // format is opaque, so the 2 bit alpha must not make the image transparent.
+  constexpr uint32_t kU = 1023;
+  constexpr uint32_t kY = 1023 << 10;
+  constexpr uint32_t kV = 0;
+  constexpr uint32_t kA = 0;
+  std::vector<uint32_t> pixels(size.GetArea(), kU | kY | kV | kA);
+  D3D11_SUBRESOURCE_DATA data = {};
+  data.pSysMem = pixels.data();
+  data.SysMemPitch = static_cast<UINT>(size.width() * 4);
+  CD3D11_TEXTURE2D_DESC desc(DXGI_FORMAT_Y410, size.width(), size.height(), 1,
+                             1, D3D11_BIND_SHADER_RESOURCE);
+  Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11_texture;
+  ASSERT_HRESULT_SUCCEEDED(
+      shared_image_factory_->GetDeviceForTesting()->CreateTexture2D(
+          &desc, &data, &d3d11_texture));
+
+  const auto mailbox = Mailbox::Generate();
+  auto backing = D3DImageBacking::Create(
+      mailbox,
+      SharedImageInfo(format, size, gfx::ColorSpace(), kTopLeft_GrSurfaceOrigin,
+                      kOpaque_SkAlphaType, usage, "TestLabel"),
+      d3d11_texture, /*dxgi_shared_handle_state=*/nullptr,
+      context_state_->GetGLFormatCaps(), GL_TEXTURE_2D, /*array_slice=*/0);
+  ASSERT_TRUE(backing);
+  backing->SetCleared();
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
+      shared_image_manager_.Register(std::move(backing),
+                                     memory_type_tracker_.get());
+
+  auto skia_representation = shared_image_representation_factory_->ProduceSkia(
+      mailbox, context_state_);
+  ASSERT_TRUE(skia_representation);
+  auto scoped_read_access =
+      skia_representation->BeginScopedReadAccess(nullptr, nullptr);
+  ASSERT_TRUE(scoped_read_access);
+  sk_sp<SkImage> sk_image =
+      scoped_read_access->CreateSkImage(context_state_.get());
+  ASSERT_TRUE(sk_image);
+  EXPECT_EQ(sk_image->dimensions(), gfx::SizeToSkISize(size));
+
+  SkBitmap bitmap;
+  bitmap.allocPixels(SkImageInfo::Make(
+      gfx::SizeToSkISize(size), kRGBA_8888_SkColorType, kOpaque_SkAlphaType));
+  ASSERT_TRUE(ReadPixels(scoped_read_access.get(), sk_image, bitmap.info(),
+                         bitmap.getPixels(), bitmap.rowBytes(), 0, 0));
+
+  // YUV(1023, 1023, 0) with the default BT.601 matrix.
+  SkBitmap expected_bitmap;
+  expected_bitmap.allocPixels(bitmap.info());
+  expected_bitmap.eraseColor(SkColorSetRGB(74, 255, 255));
   EXPECT_TRUE(cc::MatchesBitmap(bitmap, expected_bitmap,
                                 cc::FuzzyPixelComparator()
                                     .SetErrorPixelsPercentageLimit(100.f)
