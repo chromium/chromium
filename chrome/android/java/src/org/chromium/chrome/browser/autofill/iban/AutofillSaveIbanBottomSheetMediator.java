@@ -8,6 +8,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
@@ -18,6 +19,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.components.autofill.SaveIbanPromptOffer;
 import org.chromium.components.autofill.SaveIbanPromptResult;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
@@ -51,6 +53,10 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
     private final LayoutStateProvider mLayoutStateProvider;
     private final TabModel mTabModel;
     private final boolean mIsServerSave;
+    // Whether `mBottomSheetContent` is the content currently shown by the UI controller. The
+    // controller notifies onSheetClosed() for whichever content is closing, which is not
+    // necessarily `mBottomSheetContent`: it may still be queued behind the closing sheet.
+    private boolean mIsContentShowing;
     private boolean mFinished;
 
     /**
@@ -142,9 +148,22 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
         mTabModel.removeObserver(this);
     }
 
+    // Overrides BottomSheetObserver onSheetContentChanged method for BottomSheetController.
+    @Override
+    public void onSheetContentChanged(@Nullable BottomSheetContent newContent) {
+        mIsContentShowing = newContent == mBottomSheetContent;
+    }
+
     // Overrides BottomSheetObserver onSheetClosed method for BottomSheetController.
     @Override
     public void onSheetClosed(@StateChangeReason int reason) {
+        // Another sheet closing (e.g. one that `mBottomSheetContent` superseded) is not a
+        // decision on this prompt. Treating it as one would report the prompt as ignored, or
+        // mark it as finished, before the user ever saw it.
+        // TODO(crbug.com/599715604): This misses a sheet that hides itself without animation from
+        // its own onSheetClosed(): the controller then shows `mBottomSheetContent` while that
+        // close is still being dispatched, so it arrives here after the content change.
+        if (!mIsContentShowing) return;
         switch (reason) {
             case StateChangeReason.BACK_PRESS:
             case StateChangeReason.SWIPE:

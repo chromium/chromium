@@ -141,12 +141,13 @@ public class AutofillSaveCardBottomSheetCoordinator {
                 AutofillSheetUiControllerFactory.createUiController(
                         mContext, bottomSheetController, anchoredDialogCoordinator);
 
+        AutofillSaveCardBottomSheetContent content =
+                new AutofillSaveCardBottomSheetContent(mView.mContentView, mView.mScrollView);
         mMediator =
                 new AutofillSaveCardBottomSheetMediator(
-                        new AutofillSaveCardBottomSheetContent(
-                                mView.mContentView, mView.mScrollView),
+                        content,
                         new AutofillSaveCardBottomSheetLifecycle(
-                                uiController, layoutStateProvider, tabModel),
+                                uiController, layoutStateProvider, tabModel, content),
                         uiController,
                         mModel,
                         delegate,

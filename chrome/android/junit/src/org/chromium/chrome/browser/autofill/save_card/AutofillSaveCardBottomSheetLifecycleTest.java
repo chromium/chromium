@@ -25,6 +25,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 
 /** Unit test for {@link AutofillSaveCardBottomSheetLifecycle}. */
@@ -37,13 +38,20 @@ public class AutofillSaveCardBottomSheetLifecycleTest {
     private AutofillSaveCardBottomSheetLifecycle mLifecycle;
     @Mock private AutofillSaveCardBottomSheetMediator mDelegate;
     @Mock private Tab mTab;
+    @Mock private BottomSheetContent mContent;
+    @Mock private BottomSheetContent mOtherContent;
 
     @Before
     public void setUp() {
         mLifecycle =
                 new AutofillSaveCardBottomSheetLifecycle(
-                        mUiController, mLayoutStateProvider, mTabModel);
+                        mUiController, mLayoutStateProvider, mTabModel, mContent);
         mLifecycle.begin(mDelegate);
+    }
+
+    /** Simulates the UI controller showing the lifecycle's own content. */
+    private void showOwnContent() {
+        mLifecycle.onSheetContentChanged(mContent);
     }
 
     @Test
@@ -65,6 +73,7 @@ public class AutofillSaveCardBottomSheetLifecycleTest {
 
     @Test
     public void testSheetClosed_whenBackPress() {
+        showOwnContent();
         mLifecycle.onSheetClosed(StateChangeReason.BACK_PRESS);
         verify(mDelegate).onCanceled();
 
@@ -74,6 +83,7 @@ public class AutofillSaveCardBottomSheetLifecycleTest {
 
     @Test
     public void testSheetClosed_whenSwipe() {
+        showOwnContent();
         mLifecycle.onSheetClosed(StateChangeReason.SWIPE);
         verify(mDelegate).onCanceled();
 
@@ -83,6 +93,7 @@ public class AutofillSaveCardBottomSheetLifecycleTest {
 
     @Test
     public void testSheetClosed_whenTapScrim() {
+        showOwnContent();
         mLifecycle.onSheetClosed(StateChangeReason.TAP_SCRIM);
         verify(mDelegate).onCanceled();
 
@@ -92,6 +103,7 @@ public class AutofillSaveCardBottomSheetLifecycleTest {
 
     @Test
     public void testSheetClosed_whenInteractionComplete() {
+        showOwnContent();
         mLifecycle.onSheetClosed(StateChangeReason.INTERACTION_COMPLETE);
         verifyNoInteractions(mDelegate);
 
@@ -100,10 +112,44 @@ public class AutofillSaveCardBottomSheetLifecycleTest {
 
     @Test
     public void testSheetClosed_whenNone() {
+        showOwnContent();
         mLifecycle.onSheetClosed(StateChangeReason.NONE);
         verify(mDelegate).onIgnored();
 
         clearInvocations(mDelegate);
+        verifyNoInteractionsWhenSheetClosedForAllReasons();
+    }
+
+    @Test
+    public void testSheetClosed_beforeOwnContentShown_isIgnored() {
+        // The content was requested but is still queued behind another sheet.
+        verifyNoInteractionsWhenSheetClosedForAllReasons();
+
+        // The prompt is not finished by the foreign close: its own close is still handled.
+        showOwnContent();
+        mLifecycle.onSheetClosed(StateChangeReason.BACK_PRESS);
+        verify(mDelegate).onCanceled();
+    }
+
+    @Test
+    public void testSheetClosed_whenOtherContentShowing_isIgnored() {
+        mLifecycle.onSheetContentChanged(mOtherContent);
+        verifyNoInteractionsWhenSheetClosedForAllReasons();
+
+        showOwnContent();
+        mLifecycle.onSheetClosed(StateChangeReason.NONE);
+        verify(mDelegate).onIgnored();
+    }
+
+    @Test
+    public void testSheetClosed_afterOwnContentReplaced_isIgnored() {
+        // The controller notifies onSheetClosed() for the own content before switching to the
+        // next one, so a close after the switch belongs to the other content.
+        showOwnContent();
+        mLifecycle.onSheetContentChanged(mOtherContent);
+        verifyNoInteractionsWhenSheetClosedForAllReasons();
+
+        mLifecycle.onSheetContentChanged(null);
         verifyNoInteractionsWhenSheetClosedForAllReasons();
     }
 

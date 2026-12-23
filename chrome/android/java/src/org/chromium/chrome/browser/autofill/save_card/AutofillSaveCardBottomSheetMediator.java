@@ -100,13 +100,16 @@ import java.lang.annotation.RetentionPolicy;
 
     /** Requests to show the bottom sheet content. */
     void requestShowContent() {
+        // Observe before requesting, so that the lifecycle sees onSheetContentChanged() for
+        // `mContent` even when the controller shows it synchronously.
+        mLifecycle.begin(this);
         @ShowContentResult
         int result = mUiController.requestShowContentWithResult(mContent, /* animate= */ true);
         if (result == ShowContentResult.SHOWN) {
-            mLifecycle.begin(this);
             mDelegate.onUiShown();
             return;
         }
+        mLifecycle.end();
         if (result == ShowContentResult.QUEUED) {
             // Retract the queued sheet before reporting ignored so it is not left in the queue
             // without a lifecycle observer.

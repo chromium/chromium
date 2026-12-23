@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.autofill.SaveIbanPromptOffer;
 import org.chromium.components.autofill.SaveIbanPromptResult;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
@@ -48,6 +49,7 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
     @Mock private LayoutStateProvider mLayoutStateProvider;
     @Mock private TabModel mTabModel;
     @Mock private Tab mTab;
+    @Mock private BottomSheetContent mOtherContent;
 
     private AutofillSaveIbanBottomSheetContent mBottomSheetContent;
     private AutofillSaveIbanBottomSheetMediator mMediator;
@@ -262,10 +264,52 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
     @Test
     public void testOnSheetClosed_thenHiddenByLayoutChange_reportsIgnoredOnce() {
         // A shown sheet is closed by the controller first, then the layout observer fires.
+        mMediator.onSheetContentChanged(mBottomSheetContent);
         mMediator.onSheetClosed(StateChangeReason.NONE);
         mMediator.onStartedShowing(LayoutType.HUB);
 
         verify(mDelegate, times(1)).onUiIgnored();
         verifyNoMoreInteractions(mDelegate);
+    }
+
+    @Test
+    public void testOnSheetClosed_ownContentShowing_backPress_reportsCanceled() {
+        mMediator.onSheetContentChanged(mBottomSheetContent);
+        mMediator.onSheetClosed(StateChangeReason.BACK_PRESS);
+
+        verify(mDelegate).onUiCanceled();
+        verifyNoMoreInteractions(mDelegate);
+    }
+
+    @Test
+    public void testOnSheetClosed_beforeOwnContentShown_isIgnored() {
+        // The content was requested but is still queued behind another sheet.
+        mMediator.onSheetClosed(StateChangeReason.NONE);
+        mMediator.onSheetClosed(StateChangeReason.INTERACTION_COMPLETE);
+        mMediator.onSheetClosed(StateChangeReason.BACK_PRESS);
+
+        verifyNoInteractions(mDelegate);
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+
+        // The prompt is not finished by the foreign close: its own close is still handled.
+        mMediator.onSheetContentChanged(mBottomSheetContent);
+        mMediator.onSheetClosed(StateChangeReason.BACK_PRESS);
+        verify(mDelegate).onUiCanceled();
+    }
+
+    @Test
+    public void testOnSheetClosed_otherContentShowing_isIgnored() {
+        mMediator.onSheetContentChanged(mOtherContent);
+        mMediator.onSheetClosed(StateChangeReason.NONE);
+        mMediator.onSheetClosed(StateChangeReason.INTERACTION_COMPLETE);
+
+        verifyNoInteractions(mDelegate);
+
+        // The controller notifies onSheetClosed() for the own content before switching to the
+        // next one, so a close after the switch away belongs to the other content.
+        mMediator.onSheetContentChanged(mBottomSheetContent);
+        mMediator.onSheetContentChanged(null);
+        mMediator.onSheetClosed(StateChangeReason.NONE);
+        verifyNoInteractions(mDelegate);
     }
 }

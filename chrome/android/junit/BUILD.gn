@@ -571,6 +571,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/autofill/iban/AutofillSaveIbanBottomSheetCoordinatorTest.java",
       "src/org/chromium/chrome/browser/autofill/iban/AutofillSaveIbanBottomSheetMediatorTest.java",
       "src/org/chromium/chrome/browser/autofill/iban/AutofillSaveIbanBottomSheetViewBinderTest.java",
+      "src/org/chromium/chrome/browser/autofill/save_card/AutofillSaveCardBottomSheetBridgeIntegrationTest.java",
       "src/org/chromium/chrome/browser/autofill/save_card/AutofillSaveCardBottomSheetBridgeTest.java",
       "src/org/chromium/chrome/browser/autofill/save_card/AutofillSaveCardBottomSheetContentTest.java",
       "src/org/chromium/chrome/browser/autofill/save_card/AutofillSaveCardBottomSheetCoordinatorTest.java",
@@ -604,6 +605,7 @@ if (is_android) {
       "//chrome/browser/settings:search_java",
       "//components/autofill/android:autofill_ai_test_utils_java",
       "//components/autofill/core/browser/data_model/payments:mojo_bindings_java",
+      "//components/browser_ui/bottomsheet/android/test:java",
       "//url:gurl_java",
     ]
   }

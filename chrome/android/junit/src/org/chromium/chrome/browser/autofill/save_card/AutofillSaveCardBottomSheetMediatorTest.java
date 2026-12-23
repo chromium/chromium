@@ -64,11 +64,15 @@ public final class AutofillSaveCardBottomSheetMediatorTest {
                 .thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent();
 
-        verify(mUiController)
+        // The lifecycle must observe before the request, or it misses the content change
+        // notification for a sheet that is shown synchronously.
+        InOrder inOrder = inOrder(mUiController, mLifeCycle, mDelegate);
+        inOrder.verify(mLifeCycle).begin(mMediator);
+        inOrder.verify(mUiController)
                 .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        inOrder.verify(mDelegate).onUiShown();
         verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
-        verify(mLifeCycle).begin(mMediator);
-        verify(mDelegate).onUiShown();
+        verify(mLifeCycle, never()).end();
         verify(mDelegate, never()).onUiIgnored();
     }
 
@@ -78,13 +82,14 @@ public final class AutofillSaveCardBottomSheetMediatorTest {
                 .thenReturn(ShowContentResult.QUEUED);
         mMediator.requestShowContent();
 
-        InOrder inOrder = inOrder(mUiController, mDelegate);
+        InOrder inOrder = inOrder(mUiController, mLifeCycle, mDelegate);
+        inOrder.verify(mLifeCycle).begin(mMediator);
         inOrder.verify(mUiController)
                 .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        inOrder.verify(mLifeCycle).end();
         inOrder.verify(mUiController)
                 .hideContent(mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
         inOrder.verify(mDelegate).onUiIgnored();
-        verifyNoInteractions(mLifeCycle);
         verify(mDelegate, never()).onUiShown();
     }
 
@@ -94,11 +99,13 @@ public final class AutofillSaveCardBottomSheetMediatorTest {
                 .thenReturn(ShowContentResult.FAILED);
         mMediator.requestShowContent();
 
-        verify(mUiController)
+        InOrder inOrder = inOrder(mUiController, mLifeCycle, mDelegate);
+        inOrder.verify(mLifeCycle).begin(mMediator);
+        inOrder.verify(mUiController)
                 .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
+        inOrder.verify(mLifeCycle).end();
+        inOrder.verify(mDelegate).onUiIgnored();
         verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
-        verifyNoInteractions(mLifeCycle);
-        verify(mDelegate).onUiIgnored();
         verify(mDelegate, never()).onUiShown();
     }
 
