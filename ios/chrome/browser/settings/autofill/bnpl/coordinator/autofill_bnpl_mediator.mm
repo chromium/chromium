@@ -46,6 +46,7 @@
 - (void)disconnect {
   _personalDataManager = nullptr;
   _prefs = nullptr;
+  [_bnplEnabled stop];
   _bnplEnabled.observer = nil;
   _bnplEnabled = nil;
 }

@@ -10,6 +10,7 @@
 #import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/settings/autofill/bnpl/ui/autofill_bnpl_consumer.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -67,5 +68,20 @@ TEST_F(AutofillBnplMediatorTest, TestPrefChanged) {
 
   prefs_.SetBoolean(autofill::prefs::kAutofillBnplEnabled, true);
 
+  EXPECT_OCMOCK_VERIFY(consumer_mock_);
+}
+
+// Tests that disconnecting the mediator stops observing preference changes.
+TEST_F(AutofillBnplMediatorTest, TestDisconnectStopsObservingPrefs) {
+  mediator_.consumer = consumer_mock_;
+
+  OCMExpect([consumer_mock_ setBnplSwitchIsOn:YES]);
+  prefs_.SetBoolean(autofill::prefs::kAutofillBnplEnabled, true);
+  EXPECT_OCMOCK_VERIFY(consumer_mock_);
+
+  [mediator_ disconnect];
+
+  OCMReject([consumer_mock_ setBnplSwitchIsOn:NO]);
+  prefs_.SetBoolean(autofill::prefs::kAutofillBnplEnabled, false);
   EXPECT_OCMOCK_VERIFY(consumer_mock_);
 }
