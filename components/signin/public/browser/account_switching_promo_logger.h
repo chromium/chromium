@@ -23,14 +23,12 @@ namespace signin {
 // called, exactly one outcome is recorded by the time this logger is destroyed.
 class AccountSwitchingPromoLogger {
  public:
-  // `tracker` and `pref_service` must outlive this logger. `pref_service` must
-  // be a profile `PrefService` (on multi-profile platforms where personal
-  // accounts share a single personal profile, such as iOS, it must be the
-  // personal profile's `PrefService`). `primary_gaia_id` is the primary
-  // account when the promo is presented, and `target_gaia_id` is the account
-  // offered by the promo. They must be non-empty and distinct.
+  // `tracker` and `local_state` must outlive this logger. `local_state` must
+  // be non-null and must be the Local State `PrefService`. `primary_gaia_id`
+  // is the primary account when the promo is presented, and `target_gaia_id`
+  // is the account offered by the promo. They must be non-empty and distinct.
   AccountSwitchingPromoLogger(feature_engagement::Tracker& tracker,
-                              PrefService& pref_service,
+                              PrefService* local_state,
                               const GaiaId& primary_gaia_id,
                               const GaiaId& target_gaia_id);
 
@@ -57,7 +55,7 @@ class AccountSwitchingPromoLogger {
 
  private:
   const raw_ref<feature_engagement::Tracker> tracker_;
-  const raw_ref<PrefService> pref_service_;
+  const raw_ref<PrefService> local_state_;
   const GaiaId primary_gaia_id_;
   const GaiaId target_gaia_id_;
   bool promo_triggered_ = false;

@@ -20,6 +20,7 @@
 #import "components/policy/core/common/policy_map.h"
 #import "components/policy/core/common/policy_types.h"
 #import "components/pref_registry/pref_registry_syncable.h"
+#import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/base/signin_switches.h"
@@ -927,13 +928,16 @@ TEST_F(AuthenticationFlowTest, TestAccountSwitchRecordsReversePairSuppression) {
       switches::kEnableAccountPreviewSwitchingAccount);
   AuthenticationServiceFactory::GetForProfile(personal_profile_.get())
       ->SignIn(identity1_, signin_metrics::AccessPoint::kStartPage);
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  const GaiaId identity1_gaia_id = identity1_.gaiaId;
+  const GaiaId identity2_gaia_id = identity2_.gaiaId;
   ASSERT_TRUE(signin::CanShowAccountSwitchingPromo(
-      *personal_profile_->GetPrefs(), identity2_.gaiaId, identity1_.gaiaId));
+      *local_state, identity2_gaia_id, identity1_gaia_id));
 
   SwitchFromIdentity1ToIdentity2();
 
   EXPECT_FALSE(signin::CanShowAccountSwitchingPromo(
-      *personal_profile_->GetPrefs(), identity2_.gaiaId, identity1_.gaiaId));
+      *local_state, identity2_gaia_id, identity1_gaia_id));
 }
 
 // Tests that switching accounts does not write account switching promo prefs
@@ -948,7 +952,8 @@ TEST_F(AuthenticationFlowTest,
 
   SwitchFromIdentity1ToIdentity2();
 
-  EXPECT_TRUE(personal_profile_->GetPrefs()
+  EXPECT_TRUE(GetApplicationContext()
+                  ->GetLocalState()
                   ->GetDict(signin::kAccountSwitchingPromoStatePref)
                   .empty());
 }

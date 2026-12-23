@@ -230,13 +230,13 @@ void CompleteSameProfileSignIn(
       previous_primary_identity &&
       base::FeatureList::IsEnabled(
           switches::kEnableAccountPreviewSwitchingAccount)) {
-    // The account switching promo state is only stored in the personal
-    // profile.
+    // The account switching promo only applies to personal accounts in the
+    // personal profile.
     if (Browser* browser = weak_browser.get();
         browser && IsPersonalProfile(browser->GetProfile())) {
       signin::SuppressAccountSwitchingReversePair(
-          *browser->GetProfile()->GetPrefs(), previous_primary_identity.gaiaId,
-          identity_to_sign_in.gaiaId);
+          *GetApplicationContext()->GetLocalState(),
+          previous_primary_identity.gaiaId, identity_to_sign_in.gaiaId);
     }
   }
   ProceduralBlock completion = ^() {

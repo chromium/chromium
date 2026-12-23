@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/authentication/fullscreen_signin_screen/coordinator/fullscreen_signin_screen_coordinator.h"
 
+#import <UIKit/UIKit.h>
+
 #import <memory>
 #import <utility>
 
@@ -126,16 +128,18 @@
 #pragma mark - ChromeCoordinator
 
 - (void)start {
-  self.viewController = [[FullscreenSigninScreenViewController alloc]
-      initWithContextStyle:_contextStyle];
-  self.viewController.delegate = self;
+  FullscreenSigninScreenViewController* viewController =
+      [[FullscreenSigninScreenViewController alloc]
+          initWithContextStyle:_contextStyle];
+  self.viewController = viewController;
+  viewController.delegate = self;
 
   ProfileIOS* profile = self.profile->GetOriginalProfile();
 
-  self.authenticationService =
+  AuthenticationService* authenticationService =
       AuthenticationServiceFactory::GetForProfile(profile);
-  if (!self.canSwitchAccount &&
-      self.authenticationService->GetPrimaryIdentity()) {
+  self.authenticationService = authenticationService;
+  if (!self.canSwitchAccount && authenticationService->GetPrimaryIdentity()) {
     // If account switch is not possible, don't show the sign-in screen when the
     // user is already signed in.
     [_delegate firstRunScreenCoordinatorWantsToBeStopped:self];
@@ -148,8 +152,9 @@
         SigninFullscreenPromoEvents::kSigninUIStarted);
   }
 
-  self.accountManagerService =
+  ChromeAccountManagerService* accountManagerService =
       ChromeAccountManagerServiceFactory::GetForProfile(profile);
+  self.accountManagerService = accountManagerService;
   signin::IdentityManager* identityManager =
       IdentityManagerFactory::GetForProfile(profile);
   signin::AccountPreviewDataService* accountPreviewDataService =
@@ -159,41 +164,46 @@
   syncer::SyncService* syncService = SyncServiceFactory::GetForProfile(profile);
   metrics::ProfileMetricsService* profileMetricsService =
       IOSProfileMetricsServiceFactory::GetForProfile(profile);
+  id<SystemIdentity> identity = self.identity;
   std::unique_ptr<signin::AccountSwitchingPromoLogger>
       accountSwitchingPromoLogger;
   if (_contextStyle == SigninContextStyle::kAccountSwitchingPromo) {
     feature_engagement::Tracker* tracker =
         feature_engagement::TrackerFactory::GetForProfile(profile);
     CHECK(tracker);
-    CHECK(prefService);
     accountSwitchingPromoLogger =
         std::make_unique<signin::AccountSwitchingPromoLogger>(
-            *tracker, *prefService,
-            self.authenticationService->GetPrimaryIdentity().gaiaId,
-            self.identity.gaiaId);
+            *tracker, localPrefService,
+            authenticationService->GetPrimaryIdentity().gaiaId,
+            identity.gaiaId);
   }
-  self.mediator = [[FullscreenSigninScreenMediator alloc]
-          initWithAccountManagerService:self.accountManagerService
-                  authenticationService:self.authenticationService
-                        identityManager:identityManager
-              accountPreviewDataService:accountPreviewDataService
-                       localPrefService:localPrefService
-                            prefService:prefService
-                            syncService:syncService
-            accountSwitchingPromoLogger:std::move(accountSwitchingPromoLogger)
-                       selectedIdentity:self.identity
-                            accessPoint:_accessPoint
-                            promoAction:_promoAction
-                  profileMetricsService:profileMetricsService
-      changeProfileContinuationProvider:_changeProfileContinuationProvider];
-  self.mediator.consumer = self.viewController;
-  self.mediator.delegate = self;
-  if (self.mediator.ignoreDismissGesture) {
-    self.viewController.modalInPresentation = YES;
+  FullscreenSigninScreenMediator* mediator =
+      [[FullscreenSigninScreenMediator alloc]
+              initWithAccountManagerService:accountManagerService
+                      authenticationService:authenticationService
+                            identityManager:identityManager
+                  accountPreviewDataService:accountPreviewDataService
+                           localPrefService:localPrefService
+                                prefService:prefService
+                                syncService:syncService
+                accountSwitchingPromoLogger:std::move(
+                                                accountSwitchingPromoLogger)
+                           selectedIdentity:identity
+                                accessPoint:_accessPoint
+                                promoAction:_promoAction
+                      profileMetricsService:profileMetricsService
+          changeProfileContinuationProvider:_changeProfileContinuationProvider];
+  self.mediator = mediator;
+  mediator.consumer = viewController;
+  mediator.delegate = self;
+  if (mediator.ignoreDismissGesture) {
+    viewController.modalInPresentation = YES;
   }
-  BOOL animated = self.baseNavigationController.topViewController != nil;
-  [self.baseNavigationController setViewControllers:@[ self.viewController ]
-                                           animated:animated];
+  UINavigationController* baseNavigationController =
+      self.baseNavigationController;
+  BOOL animated = baseNavigationController.topViewController != nil;
+  [baseNavigationController setViewControllers:@[ viewController ]
+                                      animated:animated];
   GetApplicationContext()
       ->GetSystemIdentityManager()
       ->RegisterExternalPrivacyContextProvider(self);

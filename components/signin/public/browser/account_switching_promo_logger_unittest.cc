@@ -22,7 +22,7 @@ namespace signin {
 class AccountSwitchingPromoLoggerTest : public testing::Test {
  public:
   AccountSwitchingPromoLoggerTest() {
-    RegisterAccountSwitchingPromoProfilePrefs(pref_service_.registry());
+    RegisterAccountSwitchingPromoLocalStatePrefs(pref_service_.registry());
   }
 
  protected:
@@ -39,7 +39,7 @@ class AccountSwitchingPromoLoggerTest : public testing::Test {
 // recording an outcome.
 TEST_F(AccountSwitchingPromoLoggerTest, LogPromoTriggered) {
   std::optional<AccountSwitchingPromoLogger> logger;
-  logger.emplace(tracker_, pref_service_, primary_, target_);
+  logger.emplace(tracker_, &pref_service_, primary_, target_);
 
   // Simulate presentation of the promo being triggered.
   logger->LogPromoTriggered();
@@ -58,7 +58,7 @@ TEST_F(AccountSwitchingPromoLoggerTest, LogPromoTriggered) {
 // destroying the logger does not record `kIgnored` afterwards.
 TEST_F(AccountSwitchingPromoLoggerTest, LogAccepted) {
   {
-    AccountSwitchingPromoLogger logger(tracker_, pref_service_, primary_,
+    AccountSwitchingPromoLogger logger(tracker_, &pref_service_, primary_,
                                        target_);
     // Simulate presentation of the promo being triggered.
     logger.LogPromoTriggered();
@@ -89,7 +89,7 @@ TEST_F(AccountSwitchingPromoLoggerTest, LogExplicitlyDismissed) {
       .Times(2);
   // Simulate the promo being triggered and explicitly dismissed twice.
   for (int i = 0; i < 2; ++i) {
-    AccountSwitchingPromoLogger logger(tracker_, pref_service_, primary_,
+    AccountSwitchingPromoLogger logger(tracker_, &pref_service_, primary_,
                                        target_);
     logger.LogPromoTriggered();
     logger.LogExplicitlyDismissed();
@@ -110,7 +110,7 @@ TEST_F(AccountSwitchingPromoLoggerTest, LogExplicitlyDismissed) {
 // recorded.
 TEST_F(AccountSwitchingPromoLoggerTest, DestructorRecordsIgnored) {
   std::optional<AccountSwitchingPromoLogger> logger;
-  logger.emplace(tracker_, pref_service_, primary_, target_);
+  logger.emplace(tracker_, &pref_service_, primary_, target_);
   // Simulate presentation of the promo being triggered.
   logger->LogPromoTriggered();
   EXPECT_CALL(

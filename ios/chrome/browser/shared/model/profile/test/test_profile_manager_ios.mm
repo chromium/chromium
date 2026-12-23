@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 
+#import <string>
 #import <utility>
 #import <vector>
 
@@ -183,9 +184,12 @@ base::FilePath TestProfileManagerIOS::GetProfilePath(std::string_view name) {
 
 TestProfileIOS* TestProfileManagerIOS::AddProfileWithBuilder(
     TestProfileIOS::Builder builder) {
-  CHECK(profile_attributes_storage_->GetPersonalProfileName().empty());
-  const std::string profile_name = ReserveNewProfileName();
-  profile_attributes_storage_->SetPersonalProfileName(profile_name);
+  std::string profile_name =
+      profile_attributes_storage_->GetPersonalProfileName();
+  if (profile_name.empty()) {
+    profile_name = ReserveNewProfileName();
+    profile_attributes_storage_->SetPersonalProfileName(profile_name);
+  }
   return AddProfileWithBuilderAndName(std::move(builder), profile_name);
 }
 

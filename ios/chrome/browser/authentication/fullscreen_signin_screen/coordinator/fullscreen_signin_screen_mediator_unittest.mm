@@ -189,7 +189,7 @@ class FullscreenSigninScreenMediatorTest : public PlatformTest {
     if (access_point == signin_metrics::AccessPoint::kAccountSwitchingPromo) {
       account_switching_promo_logger =
           std::make_unique<signin::AccountSwitchingPromoLogger>(
-              mock_tracker_, *profile_->GetPrefs(),
+              mock_tracker_, GetApplicationContext()->GetLocalState(),
               authentication_service->GetPrimaryIdentity().gaiaId,
               selected_identity.gaiaId);
     }

@@ -27,7 +27,7 @@ constexpr char kSwitchedAwayHistogram[] =
 class AccountSwitchingPromoPrefsTest : public PlatformTest {
  public:
   AccountSwitchingPromoPrefsTest() {
-    RegisterAccountSwitchingPromoProfilePrefs(pref_service_.registry());
+    RegisterAccountSwitchingPromoLocalStatePrefs(pref_service_.registry());
   }
 
  protected:
