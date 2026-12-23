@@ -27,21 +27,11 @@
 #include "extensions/buildflags/buildflags.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "base/timer/timer.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
 class Profile;
 
 namespace actor {
 class ToolRequest;
 }  // namespace actor
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-namespace agent_provider {
-struct TaskRecord;
-}  // namespace agent_provider
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 namespace base {
 class ElapsedTimer;
@@ -52,6 +42,10 @@ struct DomainInfo;
 }  // namespace lookalikes
 
 namespace ttc {
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+class AgentProviderController;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 struct OpenUrlPolicyDecision;
 enum class OpenUrlPolicyReason;
@@ -113,14 +107,6 @@ class ToolController {
   void CloseVoiceInterface(ToolResponseCallback callback);
   void CreateNewTab(ToolResponseCallback callback);
   void CreateNewWindow(ToolResponseCallback callback);
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  // Unused unless `extensions_features::kApiAgentProvider` is enabled.
-  void DelegateTask(const base::DictValue& arguments,
-                    ToolResponseCallback callback);
-  void OnDelegateTaskSettled(uint64_t seq,
-                             const agent_provider::TaskRecord& record);
-  void OnDelegateTaskTimeout(uint64_t seq);
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
   void FindAndHighlight(const base::DictValue& arguments,
                         ToolResponseCallback callback);
   // Only called if the get_pointer tool is enabled.
@@ -223,15 +209,8 @@ class ToolController {
   ToolResponseCallback pending_click_callback_;
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-  // Unused unless `extensions_features::kApiAgentProvider` is enabled.
-  // TODO(b/594010661): Temporarily owns the delegation timeout and sequence
-  // counter until AgentProviderService supports task timeouts and cancellation.
-  uint64_t delegate_task_seq_ = 0;
-  ToolResponseCallback delegate_task_callback_;
-  base::OneShotTimer delegate_task_timeout_;
-  // Maps 1-based model-facing `agent_id` handles (`index + 1`) to extension
-  // IDs for this session. Handles never shift if extensions load or unload.
-  std::vector<std::string> delegate_task_agent_ids_;
+  // Non-null only when `extensions_features::kApiAgentProvider` is enabled.
+  std::unique_ptr<AgentProviderController> agent_provider_controller_;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
   base::WeakPtrFactory<ToolController> weak_factory_{this};

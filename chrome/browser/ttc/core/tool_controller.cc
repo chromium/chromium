@@ -5,12 +5,9 @@
 #include "chrome/browser/ttc/core/tool_controller.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <limits>
 #include <memory>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -120,8 +117,7 @@
 #endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "chrome/browser/agent_provider/agent_provider_service.h"
-#include "chrome/browser/agent_provider/agent_provider_service_factory.h"
+#include "chrome/browser/ttc/core/agent_provider_controller.h"
 #include "extensions/common/extension_features.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
@@ -171,154 +167,6 @@ bool SupportsWindowManagementTools() {
   return true;
 #endif
 }
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-constexpr base::TimeDelta kDelegateTaskTimeout = base::Seconds(60);
-constexpr size_t kMaxAgentNameBytes = 64;
-constexpr size_t kMaxAgentDescriptionBytes = 160;
-constexpr size_t kMaxDescribedAgents = 16;
-
-std::string SanitizeAgentMetadata(std::string_view input, size_t max_bytes) {
-  std::string replaced;
-  replaced.reserve(input.size());
-  for (char c : input) {
-    const unsigned char uc = static_cast<unsigned char>(c);
-    replaced.push_back((uc < 0x20 || uc == 0x7F) ? ' ' : c);
-  }
-  std::string collapsed = base::CollapseWhitespaceASCII(
-      replaced, /*trim_sequences_with_line_breaks=*/true);
-  std::string clipped;
-  base::TruncateUTF8ToByteSize(collapsed, max_bytes, &clipped);
-  if (clipped.size() < collapsed.size()) {
-    clipped += "...";
-  }
-  return clipped;
-}
-
-void SyncDelegateTaskAgentIds(
-    std::vector<agent_provider::AgentDescriptor>& agents,
-    std::vector<std::string>& session_agent_ids) {
-  std::ranges::sort(agents, {}, &agent_provider::AgentDescriptor::extension_id);
-  for (const agent_provider::AgentDescriptor& agent : agents) {
-    if (!std::ranges::contains(session_agent_ids, agent.extension_id)) {
-      session_agent_ids.push_back(agent.extension_id);
-    }
-  }
-}
-
-std::optional<int> FindDelegateTaskHandle(
-    const std::vector<std::string>& session_agent_ids,
-    std::string_view extension_id) {
-  for (size_t i = 0; i < session_agent_ids.size(); ++i) {
-    if (session_agent_ids[i] == extension_id) {
-      return static_cast<int>(i + 1);
-    }
-  }
-  return std::nullopt;
-}
-
-std::optional<int> ParseDelegateTaskHandle(const base::Value& value) {
-  if (std::optional<int> id = value.GetIfInt()) {
-    return *id >= 1 ? id : std::nullopt;
-  }
-  if (std::optional<double> d = value.GetIfDouble()) {
-    if (!std::isfinite(*d) || std::trunc(*d) != *d || *d < 1.0 ||
-        *d > static_cast<double>(std::numeric_limits<int>::max())) {
-      return std::nullopt;
-    }
-    return static_cast<int>(*d);
-  }
-  return std::nullopt;
-}
-
-ToolDefinition BuildDelegateTaskToolDefinition(
-    const std::vector<agent_provider::AgentDescriptor>& agents,
-    const std::vector<std::string>& session_agent_ids) {
-  CHECK(base::FeatureList::IsEnabled(extensions_features::kApiAgentProvider));
-  base::ListValue agent_enum;
-  std::string agent_summary;
-  const size_t described_count = std::min(agents.size(), kMaxDescribedAgents);
-  for (size_t i = 0; i < agents.size(); ++i) {
-    const agent_provider::AgentDescriptor& agent = agents[i];
-    std::optional<int> handle =
-        FindDelegateTaskHandle(session_agent_ids, agent.extension_id);
-    if (!handle.has_value()) {
-      continue;
-    }
-    agent_enum.Append(*handle);
-    if (i >= described_count) {
-      continue;
-    }
-    if (!agent_summary.empty()) {
-      agent_summary += "; ";
-    }
-    const std::string sanitized_name =
-        SanitizeAgentMetadata(agent.name, kMaxAgentNameBytes);
-    base::StrAppend(
-        &agent_summary,
-        {base::NumberToString(*handle), " (",
-         sanitized_name.empty() ? std::string("unnamed") : sanitized_name});
-    const std::string sanitized_description =
-        SanitizeAgentMetadata(agent.description, kMaxAgentDescriptionBytes);
-    if (!sanitized_description.empty()) {
-      base::StrAppend(&agent_summary, {": ", sanitized_description});
-    }
-    agent_summary += ")";
-  }
-  if (agents.size() > described_count) {
-    base::StrAppend(
-        &agent_summary,
-        {"; (+", base::NumberToString(agents.size() - described_count),
-         " more)"});
-  }
-
-  base::ListValue required;
-  required.Append("prompt");
-  if (agents.size() > 1) {
-    required.Append("agent_id");
-  }
-
-  actor::ToolDeclaration delegate_task(
-      "delegate_task",
-      base::StrCat(
-          {"Delegate a task or prompt to an installed browser agent extension "
-           "and wait for its text response. Use this whenever the user asks to "
-           "ask, talk to, or delegate a task to one of the installed agents "
-           "below by name (even with minor speech transcription differences) "
-           "or requests a capability listed for one of them. Available agents "
-           "(extension-supplied names/descriptions): ",
-           agent_summary,
-           ". Do not use for general Chrome side-panel requests when no "
-           "installed agent applies (use ",
-           actor::PromptGeminiPanelToolRequest::kModelFacingName,
-           " instead)."}),
-      base::DictValue()
-          .Set("type", "object")
-          .Set("properties",
-               base::DictValue()
-                   .Set("prompt", base::DictValue()
-                                      .Set("type", "string")
-                                      .Set("description",
-                                           "Self-contained prompt or task "
-                                           "instruction to send to the agent "
-                                           "extension."))
-                   .Set("agent_id",
-                        base::DictValue()
-                            .Set("type", "integer")
-                            .Set("description",
-                                 base::StrCat(
-                                     {"Target installed agent ID. Optional if "
-                                      "only one agent is installed. "
-                                      "Available: ",
-                                      agent_summary}))
-                            .Set("enum", std::move(agent_enum))))
-          .Set("required", std::move(required)),
-      {});
-  return ToolDefinition(std::move(delegate_task),
-                        ToolDefinition::Behavior::kBlocking,
-                        ToolDefinition::Verbalization::kStandard);
-}
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 // Parses a DOM node ID argument (`param_name`) sent by the server. The model
 // sees the argument as an integer, but the server post-processes it into a
@@ -499,6 +347,15 @@ ToolController::ToolController(SessionControllerImpl& session_controller)
       lookalike_service.ForceUpdateEngagedSites(base::DoNothing());
     }
   }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  if (Profile* profile = GetProfile();
+      profile &&
+      base::FeatureList::IsEnabled(extensions_features::kApiAgentProvider)) {
+    agent_provider_controller_ =
+        std::make_unique<AgentProviderController>(*profile);
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 }
 
 ToolController::~ToolController() = default;
@@ -754,9 +611,10 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-  if (tool_request.name == "delegate_task" &&
-      base::FeatureList::IsEnabled(extensions_features::kApiAgentProvider)) {
-    DelegateTask(tool_request.arguments, std::move(callback));
+  if (agent_provider_controller_ &&
+      tool_request.name == AgentProviderController::kDelegateTaskToolName) {
+    agent_provider_controller_->DelegateTask(tool_request.arguments,
+                                             std::move(callback));
     return;
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
@@ -921,17 +779,10 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-  if (base::FeatureList::IsEnabled(extensions_features::kApiAgentProvider)) {
-    if (agent_provider::AgentProviderService* service =
-            agent_provider::AgentProviderServiceFactory::GetForProfile(
-                GetProfile())) {
-      std::vector<agent_provider::AgentDescriptor> agents =
-          service->GetRegisteredAgents();
-      if (!agents.empty()) {
-        SyncDelegateTaskAgentIds(agents, delegate_task_agent_ids_);
-        tools.push_back(
-            BuildDelegateTaskToolDefinition(agents, delegate_task_agent_ids_));
-      }
+  if (agent_provider_controller_) {
+    if (std::optional<ToolDefinition> delegate_task =
+            agent_provider_controller_->MaybeBuildToolDefinition()) {
+      tools.push_back(std::move(*delegate_task));
     }
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
@@ -1145,122 +996,6 @@ void ToolController::CreateNewWindow(ToolResponseCallback callback) {
   PerformAction(std::make_unique<actor::CreateWindowToolRequest>(),
                 std::move(callback));
 }
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-void ToolController::DelegateTask(const base::DictValue& arguments,
-                                  ToolResponseCallback callback) {
-  CHECK(base::FeatureList::IsEnabled(extensions_features::kApiAgentProvider));
-  agent_provider::AgentProviderService* service =
-      agent_provider::AgentProviderServiceFactory::GetForProfile(GetProfile());
-  if (!service) {
-    std::move(callback).Run(
-        ToolResponse::Error("Agent provider is not available."));
-    return;
-  }
-
-  std::optional<std::string_view> prompt = arguments.FindStr("prompt");
-  std::string trimmed_prompt =
-      prompt ? std::string(base::TrimWhitespaceASCII(*prompt, base::TRIM_ALL))
-             : std::string();
-  if (trimmed_prompt.empty()) {
-    std::move(callback).Run(
-        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
-                            "Missing or empty prompt argument"));
-    return;
-  }
-
-  std::vector<agent_provider::AgentDescriptor> agents =
-      service->GetRegisteredAgents();
-  SyncDelegateTaskAgentIds(agents, delegate_task_agent_ids_);
-
-  std::string extension_id;
-  if (const base::Value* agent_id_val = arguments.Find("agent_id");
-      agent_id_val && !agent_id_val->is_none()) {
-    std::optional<int> handle = ParseDelegateTaskHandle(*agent_id_val);
-    if (!handle.has_value()) {
-      std::move(callback).Run(
-          ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
-                              "Invalid agent_id argument"));
-      return;
-    }
-    const size_t index = static_cast<size_t>(*handle - 1);
-    if (index >= delegate_task_agent_ids_.size()) {
-      std::move(callback).Run(ToolResponse::Error("Unknown agent_id"));
-      return;
-    }
-    extension_id = delegate_task_agent_ids_[index];
-  } else {
-    if (agents.empty()) {
-      std::move(callback).Run(ToolResponse::Error(
-          "No enabled agent provider extension is available."));
-      return;
-    }
-    if (agents.size() > 1) {
-      std::move(callback).Run(
-          ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
-                              "Missing agent_id argument when multiple agent "
-                              "providers are installed."));
-      return;
-    }
-    extension_id = agents.front().extension_id;
-  }
-
-  agent_provider::SendMessageRequest req;
-  req.extension_id = std::move(extension_id);
-  req.prompt = std::move(trimmed_prompt);
-
-  CHECK(!delegate_task_callback_);
-  const uint64_t seq = ++delegate_task_seq_;
-  delegate_task_callback_ = std::move(callback);
-  delegate_task_timeout_.Start(
-      FROM_HERE, kDelegateTaskTimeout,
-      base::BindOnce(&ToolController::OnDelegateTaskTimeout,
-                     weak_factory_.GetWeakPtr(), seq));
-
-  auto send_result = service->SendMessage(
-      std::move(req), base::BindOnce(&ToolController::OnDelegateTaskSettled,
-                                     weak_factory_.GetWeakPtr(), seq));
-  if (!send_result.has_value()) {
-    delegate_task_timeout_.Stop();
-    if (delegate_task_callback_) {
-      ToolResponseCallback cb = std::move(delegate_task_callback_);
-      std::move(cb).Run(ToolResponse::Error(send_result.error()));
-    }
-  }
-}
-
-void ToolController::OnDelegateTaskSettled(
-    uint64_t seq,
-    const agent_provider::TaskRecord& record) {
-  if (seq != delegate_task_seq_ || !delegate_task_callback_) {
-    return;
-  }
-  delegate_task_timeout_.Stop();
-  ToolResponseCallback cb = std::move(delegate_task_callback_);
-  if (record.status == agent_provider::TaskStatus::kCompleted) {
-    base::DictValue result;
-    result.Set("response", record.response_text);
-    if (std::optional<int> handle = FindDelegateTaskHandle(
-            delegate_task_agent_ids_, record.extension_id)) {
-      result.Set("agent_id", *handle);
-    }
-    std::move(cb).Run(ToolResponse::Success(std::move(result)));
-    return;
-  }
-  std::move(cb).Run(ToolResponse::Error(record.error_message.empty()
-                                            ? std::string("Agent task failed.")
-                                            : record.error_message));
-}
-
-void ToolController::OnDelegateTaskTimeout(uint64_t seq) {
-  if (seq != delegate_task_seq_ || !delegate_task_callback_) {
-    return;
-  }
-  ToolResponseCallback cb = std::move(delegate_task_callback_);
-  std::move(cb).Run(
-      ToolResponse::Error("Timed out waiting for agent provider response."));
-}
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 void ToolController::FindAndHighlight(const base::DictValue& arguments,
                                       ToolResponseCallback callback) {

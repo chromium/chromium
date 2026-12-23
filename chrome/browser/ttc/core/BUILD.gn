@@ -270,6 +270,10 @@ source_set("impl") {
     deps += [ "//extensions/common" ]
   }
   if (enable_extensions) {
+    sources += [
+      "agent_provider_controller.cc",
+      "agent_provider_controller.h",
+    ]
     deps += [ "//chrome/browser/agent_provider" ]
   }
   if (enable_speech_service) {
