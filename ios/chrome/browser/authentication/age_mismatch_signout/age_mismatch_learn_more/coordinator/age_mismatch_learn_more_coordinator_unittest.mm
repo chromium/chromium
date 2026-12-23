@@ -31,18 +31,20 @@ class AgeMismatchLearnMoreTest : public PlatformTest {
 @interface AgeMismatchLearnMoreCoordinatorTests
     : AgeMismatchLearnMoreCoordinator
 @property(readonly, nonatomic) NSUInteger numberOfFail;
+@property(nonatomic, readonly) NSError* lastError;
 @end
 
 @implementation AgeMismatchLearnMoreCoordinatorTests
 
-- (void)failedToLoad {
+- (void)failedToLoadWithError:(NSError*)error {
   _numberOfFail++;
+  _lastError = error;
 }
 
 @end
 
 // Test that a navigation error loading an element of the page calls
-// failedToLoad.
+// `-failedToLoadWithError:`.
 TEST_F(AgeMismatchLearnMoreTest, TestFailureInNavigationCallsFailedToLoad) {
   AgeMismatchLearnMoreCoordinatorTests* coordinator =
       [[AgeMismatchLearnMoreCoordinatorTests alloc]
@@ -57,10 +59,12 @@ TEST_F(AgeMismatchLearnMoreTest, TestFailureInNavigationCallsFailedToLoad) {
                                        withError:error];
 
   EXPECT_EQ(coordinator.numberOfFail, 1u);
+  EXPECT_EQ(coordinator.lastError, error);
   EXPECT_OCMOCK_VERIFY((id)webView);
 }
 
-// Tests that a navigation error on the loaded page itself calls failedToLoad.
+// Tests that a navigation error on the loaded page itself calls
+// `-failedToLoadWithError:`.
 TEST_F(AgeMismatchLearnMoreTest, TestProvisionalFailureCallsFailedToLoad) {
   AgeMismatchLearnMoreCoordinatorTests* coordinator =
       [[AgeMismatchLearnMoreCoordinatorTests alloc]
@@ -75,5 +79,6 @@ TEST_F(AgeMismatchLearnMoreTest, TestProvisionalFailureCallsFailedToLoad) {
                                        withError:error];
 
   EXPECT_EQ(coordinator.numberOfFail, 1u);
+  EXPECT_EQ(coordinator.lastError, error);
   EXPECT_OCMOCK_VERIFY((id)webView);
 }
