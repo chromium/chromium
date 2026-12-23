@@ -9,8 +9,10 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
+#include "base/types/pass_key.h"
 
 class BrowserWindowInterface;
+class CrossDeviceSigninQrPromoBubbleController;
 class Profile;
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -119,6 +121,21 @@ void OnCrossDeviceSigninPromoDismissed(
 // while another bubble replaces this one. If this returns false, neither
 // callback is run.
 bool MaybeShowCrossDeviceSigninQrPromo(
+    BrowserWindowInterface* browser_window,
+    CrossDeviceSigninPromoEntryPoint entry_point,
+    base::OnceClosure promo_will_show_callback = base::OnceClosure(),
+    base::OnceClosure promo_closed_callback = base::OnceClosure());
+
+// Records the impression and opens the dismissible cross-device sign-in QR code
+// promo bubble in `browser_window` for an entry point whose eligibility has
+// already been validated via `CanShowCrossDeviceSigninQrPromo()`, without
+// re-evaluating eligibility or recording `ShouldShowResult` metrics. Gated to
+// `CrossDeviceSigninQrPromoBubbleController`, which separates eligibility
+// checks from showing through `autofill::BubbleManager`; other callers should
+// use `MaybeShowCrossDeviceSigninQrPromo()`. Must be called on the UI thread
+// for a dismissible entry point.
+bool OpenCrossDeviceSigninQrPromoForAutofillBubble(
+    base::PassKey<CrossDeviceSigninQrPromoBubbleController>,
     BrowserWindowInterface* browser_window,
     CrossDeviceSigninPromoEntryPoint entry_point,
     base::OnceClosure promo_will_show_callback = base::OnceClosure(),

@@ -305,6 +305,10 @@ class SigninViewController {
   // omnibox anchor cleanup from a `kLostFocus` close, without affecting
   // unrelated sign-in bubbles.
   void CloseCrossDeviceSigninQrBubble();
+
+  // Returns whether a cross-device sign-in QR code bubble is currently visible
+  // in this browser window and hovered by the mouse.
+  bool IsCrossDeviceSigninQrBubbleHovered() const;
 #endif
 
   // Returns whether `widget` is the currently open sign-in bubble widget.

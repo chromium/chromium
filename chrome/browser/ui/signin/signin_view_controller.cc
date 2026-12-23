@@ -60,6 +60,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -1412,6 +1413,13 @@ void SigninViewController::CloseCrossDeviceSigninQrBubble() {
   if (is_showing_qr_bubble_) {
     CloseBubbleSignin();
   }
+}
+
+bool SigninViewController::IsCrossDeviceSigninQrBubbleHovered() const {
+  return is_showing_qr_bubble_ && bubble_widget_ &&
+         !bubble_widget_->IsClosed() && bubble_widget_->IsVisible() &&
+         bubble_widget_->GetRootView() &&
+         bubble_widget_->GetRootView()->IsMouseHovered();
 }
 #endif
 

@@ -9,6 +9,23 @@ import("//extensions/buildflags/buildflags.gni")
 
 assert(!is_android && !is_fuchsia)
 
+if (enable_dice_support) {
+  # Standalone header target so `//chrome/browser/ui/passwords:impl` and
+  # Autofill bubble controllers can depend on the adapter interface without
+  # pulling in `//chrome/browser/ui/webui/signin` (which would form a GN cycle
+  # through `//chrome/browser/ui/webui` -> `//chrome/browser/extensions` ->
+  # `//chrome/browser/password_manager:impl`).
+  source_set("cross_device_signin_qr_promo_bubble_controller") {
+    sources = [ "promos/cross_device_signin_qr_promo_bubble_controller.h" ]
+    public_deps = [
+      "//base",
+      "//chrome/browser/signin",
+      "//chrome/browser/ui/autofill:bubble_controller_base",
+      "//ui/base/unowned_user_data",
+    ]
+  }
+}
+
 source_set("signin") {
   sources = [
     "signin_modal_dialog.h",
@@ -54,6 +71,7 @@ source_set("signin") {
       "promos/signin_promo_tab_helper.h",
     ]
     public_deps += [
+      ":cross_device_signin_qr_promo_bubble_controller",
       "//chrome/browser/signin",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/views/location_bar",
@@ -61,6 +79,7 @@ source_set("signin") {
       "//components/signin/core/browser",
       "//components/signin/public/identity_manager",
       "//components/sync_device_info",
+      "//content/public/browser",
       "//third_party/abseil-cpp:absl",
     ]
   }
@@ -129,12 +148,15 @@ source_set("impl") {
       "promos/bubble_signin_promo_dialog_view.cc",
       "promos/bubble_signin_promo_signin_button_view.cc",
       "promos/bubble_signin_promo_view.cc",
+      "promos/cross_device_signin_qr_promo_bubble_controller.cc",
       "promos/signin_promo_tab_helper.cc",
     ]
 
     deps += [
+      ":cross_device_signin_qr_promo_bubble_controller",
       "//chrome/browser/profiles:profile_util",
       "//chrome/browser/signin:signin_promo",
+      "//chrome/browser/ui/autofill",
       "//chrome/browser/ui/hats",
       "//chrome/browser/ui/toasts",
       "//chrome/browser/ui/views:layout_provider",
@@ -145,6 +167,7 @@ source_set("impl") {
       "//components/pref_registry",
       "//components/signin/public/base:signin_switches",
       "//components/sync_device_info",
+      "//components/tabs:public",
       "//components/user_education/common",
       "//ui/views",
     ]
@@ -294,6 +317,7 @@ if (enable_dice_support) {
     sources = [
       "account_preview_utils_unittest.cc",
       "promos/bubble_signin_promo_dialog_view_unittest.cc",
+      "promos/cross_device_signin_qr_promo_bubble_controller_unittest.cc",
       "promos/signin_promo_tab_helper_unittest.cc",
     ]
 
@@ -307,6 +331,10 @@ if (enable_dice_support) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/signin",
       "//chrome/browser/signin:test_support",
+      "//chrome/browser/sync",
+      "//chrome/browser/ui/autofill",
+      "//chrome/browser/ui/autofill:bubble_controller_base",
+      "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_render_view_host_test_harness",
       "//components/omnibox/common",
@@ -315,8 +343,13 @@ if (enable_dice_support) {
       "//components/signin/public/identity_manager",
       "//components/signin/public/identity_manager:test_support",
       "//components/strings:components_strings",
+      "//components/sync:test_support",
       "//components/sync/base",
+      "//components/sync/service",
       "//components/sync_device_info",
+      "//components/sync_device_info:test_support",
+      "//components/tabs:public",
+      "//components/tabs:test_support",
       "//content/test:test_support",
       "//google_apis",
       "//services/network:test_support",
@@ -324,7 +357,9 @@ if (enable_dice_support) {
       "//testing/gtest",
       "//third_party/abseil-cpp:absl",
       "//ui/base",
+      "//ui/base/unowned_user_data",
       "//ui/views",
+      "//url",
     ]
   }
 }
