@@ -89,6 +89,7 @@ class TabContextDecryptionTokenBinderBrowserTest : public InProcessBrowserTest {
           switches::kIsolateOrigins,
           https_server_.GetURL("chromestorage.goog", "/").spec());
     } else {
+      command_line->RemoveSwitch(switches::kSitePerProcess);
       command_line->AppendSwitch(switches::kDisableSiteIsolation);
     }
   }

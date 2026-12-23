@@ -101,9 +101,11 @@ bool SetCredentialSelectionPayloadExpireTime(
     return false;
   }
 
+  // Upper bound for `google.protobuf.Timestamp` (`9999-12-31T23:59:59Z`).
+  static constexpr int64_t kMaxTimestampSeconds = 253402300799;
   const int64_t expire_seconds =
       (expire_time - base::Time::UnixEpoch()).InSeconds();
-  if (expire_seconds <= 0) {
+  if (expire_seconds <= 0 || expire_seconds > kMaxTimestampSeconds) {
     return false;
   }
 

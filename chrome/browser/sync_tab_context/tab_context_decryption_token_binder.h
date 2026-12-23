@@ -14,10 +14,10 @@ class RenderFrameHost;
 
 namespace sync_tab_context {
 
-// Binds the TabContextDecryptionTokenExtension Mojo interface for `rfh` when
+// Binds the `TabContextDecryptionTokenExtension` Mojo interface for `rfh` when
 // `syncer::kSyncEncryptedTabContext` is enabled and `rfh` hosts an active,
-// non-error document on the allowed origin in a dedicated process. Drops
-// `receiver` otherwise.
+// live, non-error document in a primary, non-guest page on the allowed origin
+// in a dedicated process. Drops `receiver` otherwise.
 void BindTabContextDecryptionTokenExtension(
     mojo::PendingAssociatedReceiver<
         chrome::mojom::TabContextDecryptionTokenExtension> receiver,

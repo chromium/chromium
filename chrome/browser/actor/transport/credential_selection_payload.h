@@ -61,7 +61,8 @@ struct CredentialSelectionPayload {
 
 // Updates `payload.expire_time` and `payload.picker.expire_time` using
 // whole-second truncation. Returns false (leaving `payload` unchanged) if
-// `expire_time` is null, min, max, or not strictly after the Unix epoch after
+// `expire_time` is null, min, max, not strictly after the Unix epoch, or after
+// the `google.protobuf.Timestamp` maximum (`9999-12-31T23:59:59Z`) after
 // whole-second truncation.
 bool SetCredentialSelectionPayloadExpireTime(
     CredentialSelectionPayload& payload,
@@ -70,11 +71,19 @@ bool SetCredentialSelectionPayloadExpireTime(
 // Builds a `CredentialSelectionPicker` payload and its RAM-only choice map from
 // `credentials` and pre-fetched `icons`.
 //
+// For password credentials, `icons` is keyed by
+// `GURL(credential.source_site_or_app).GetWithEmptyPath().spec()` (including
+// the trailing slash, matching `AttemptLoginTool::OnIconFetched()`). For
+// federated credentials, `icons` is ignored; `primary_icon_png` and
+// `secondary_badge_png` are read directly from `credential.federation_detail`
+// (`account_picture` and `brand_icon`).
+//
 // The caller is responsible for choosing `expire_time` within the allowed yield
 // lifetime (for example, strictly after now and at most 24 hours ahead).
 // Returns `std::nullopt` if `credentials` is empty, any credential has an
-// opaque or mismatched `request_origin`, or `expire_time` is null, min, max, or
-// not strictly after the Unix epoch (after whole-second truncation).
+// opaque or mismatched `request_origin`, or `expire_time` is null, min, max,
+// not strictly after the Unix epoch, or after the `google.protobuf.Timestamp`
+// maximum (`9999-12-31T23:59:59Z`) after whole-second truncation.
 std::optional<CredentialSelectionPayload> BuildCredentialSelectionPayload(
     const std::vector<actor_login::Credential>& credentials,
     const base::flat_map<std::string, gfx::Image>& icons,

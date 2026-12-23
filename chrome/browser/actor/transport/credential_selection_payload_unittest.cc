@@ -101,13 +101,17 @@ TEST(CredentialSelectionPayloadTest, RejectsInvalidInputs) {
            url::Origin::Create(GURL("https://other.example")))},
       /*icons=*/{}, valid_expiry));
 
-  // Invalid expire times: null, min, max, epoch, pre-epoch, sub-second epoch.
+  // Invalid expire times: null, min, max, epoch, pre-epoch, sub-second epoch,
+  // and beyond the `google.protobuf.Timestamp` maximum (9999-12-31T23:59:59Z).
+  constexpr int64_t kMaxTimestampSeconds = 253402300799;
   EXPECT_FALSE(
       BuildCredentialSelectionPayload(single_cred, /*icons=*/{}, base::Time()));
   EXPECT_FALSE(BuildCredentialSelectionPayload(single_cred, /*icons=*/{},
                                                base::Time::Min()));
   EXPECT_FALSE(BuildCredentialSelectionPayload(single_cred, /*icons=*/{},
                                                base::Time::Max()));
+  EXPECT_FALSE(BuildCredentialSelectionPayload(
+      single_cred, /*icons=*/{}, base::Time::Max() - base::Seconds(1)));
   EXPECT_FALSE(BuildCredentialSelectionPayload(single_cred, /*icons=*/{},
                                                base::Time::UnixEpoch()));
   EXPECT_FALSE(BuildCredentialSelectionPayload(
@@ -115,6 +119,9 @@ TEST(CredentialSelectionPayloadTest, RejectsInvalidInputs) {
   EXPECT_FALSE(BuildCredentialSelectionPayload(
       single_cred, /*icons=*/{},
       base::Time::UnixEpoch() + base::Milliseconds(500)));
+  EXPECT_FALSE(BuildCredentialSelectionPayload(
+      single_cred, /*icons=*/{},
+      base::Time::UnixEpoch() + base::Seconds(kMaxTimestampSeconds + 1)));
 }
 
 TEST(CredentialSelectionPayloadTest, BuildsPasswordAndFederatedChoices) {
@@ -334,11 +341,33 @@ TEST(CredentialSelectionPayloadTest,
   EXPECT_EQ(payload->picker.expire_time().seconds(), 1700001800);
   EXPECT_EQ(payload->picker.expire_time().nanos(), 0);
 
+  // Exact `google.protobuf.Timestamp` maximum (`9999-12-31T23:59:59Z`) is
+  // accepted (with sub-second truncation).
+  constexpr int64_t kMaxTimestampSeconds = 253402300799;
+  EXPECT_TRUE(SetCredentialSelectionPayloadExpireTime(
+      *payload, base::Time::UnixEpoch() + base::Seconds(kMaxTimestampSeconds) +
+                    base::Milliseconds(999)));
+  EXPECT_EQ(payload->expire_time,
+            base::Time::UnixEpoch() + base::Seconds(kMaxTimestampSeconds));
+  EXPECT_EQ(payload->picker.expire_time().seconds(), kMaxTimestampSeconds);
+  EXPECT_EQ(payload->picker.expire_time().nanos(), 0);
+
+  // Restore `updated_expire` before verifying invalid values leave the payload
+  // unchanged.
+  ASSERT_TRUE(
+      SetCredentialSelectionPayloadExpireTime(*payload, updated_expire));
+
   // Invalid expire times return false and leave the payload unchanged.
-  for (base::Time invalid : {base::Time(), base::Time::Min(), base::Time::Max(),
-                             base::Time::UnixEpoch(),
-                             base::Time::UnixEpoch() + base::Milliseconds(999),
-                             base::Time::UnixEpoch() - base::Seconds(1)}) {
+  for (base::Time invalid : {
+           base::Time(),
+           base::Time::Min(),
+           base::Time::Max(),
+           base::Time::Max() - base::Seconds(1),
+           base::Time::UnixEpoch(),
+           base::Time::UnixEpoch() + base::Milliseconds(999),
+           base::Time::UnixEpoch() - base::Seconds(1),
+           base::Time::UnixEpoch() + base::Seconds(kMaxTimestampSeconds + 1),
+       }) {
     EXPECT_FALSE(SetCredentialSelectionPayloadExpireTime(*payload, invalid));
     EXPECT_EQ(payload->expire_time,
               base::Time::UnixEpoch() + base::Seconds(1700001800));
