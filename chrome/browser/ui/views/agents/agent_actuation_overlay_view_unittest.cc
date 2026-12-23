@@ -761,5 +761,42 @@ TEST_F(AgentActuationOverlayViewTest,
   tab_strip.CloseAllTabs();
 }
 
+TEST_F(AgentActuationOverlayViewTest,
+       SetTabInputLockedReleasesAndReengagesScrimWhileKeepingTakeOverPill) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const tabs::TabHandle tab(101);
+  overlay_->BindForTesting(service_.get(), tab, web_contents_.get());
+
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {tab};
+  ASSERT_TRUE(service_->StartTask(kExtensionId, "c1", task));
+  views::test::RunScheduledLayout(widget_.get());
+
+  ASSERT_TRUE(overlay_->GetVisible());
+  ASSERT_TRUE(overlay_->is_pulsing_for_testing());
+  ASSERT_TRUE(web_contents_->ShouldIgnoreInputEventsForTesting());
+  ASSERT_TRUE(overlay_->DoesIntersectRect(overlay_, gfx::Rect(10, 400, 1, 1)));
+
+  // Unlocking input drops the scrim input block and lets page clicks pass
+  // through while keeping the pulsing border and "Take over task" pill active.
+  ASSERT_TRUE(service_->SetTabInputLocked(kExtensionId, "c1", tab, false));
+  EXPECT_EQ(TabActivityState::kWorking, service_->GetTabActivityState(tab));
+  EXPECT_TRUE(overlay_->GetVisible());
+  EXPECT_TRUE(overlay_->is_pulsing_for_testing());
+  EXPECT_FALSE(web_contents_->ShouldIgnoreInputEventsForTesting());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_AGENTS_TAKE_OVER_TASK),
+            overlay_->handoff_button_for_testing()->GetText());
+  EXPECT_FALSE(overlay_->DoesIntersectRect(overlay_, gfx::Rect(10, 400, 1, 1)));
+  EXPECT_TRUE(overlay_->DoesIntersectRect(
+      overlay_, overlay_->handoff_button_for_testing()->bounds()));
+
+  // Re-locking re-engages IgnoreInputEvents and full-overlay click blocking.
+  ASSERT_TRUE(service_->SetTabInputLocked(kExtensionId, "c1", tab, true));
+  EXPECT_TRUE(overlay_->GetVisible());
+  EXPECT_TRUE(web_contents_->ShouldIgnoreInputEventsForTesting());
+  EXPECT_TRUE(overlay_->DoesIntersectRect(overlay_, gfx::Rect(10, 400, 1, 1)));
+}
+
 }  // namespace
 }  // namespace agents

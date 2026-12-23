@@ -156,6 +156,10 @@ struct Agent {
       Permissions permissions;
       // Per-tab activity overrides set via `AgentService::SetTabStates()`.
       base::flat_map<tabs::TabHandle, TabState> tab_states;
+      // Subset of `permissions.allowed_write_tabs` for which the agent has
+      // temporarily unlocked Chrome's input-blocking scrim via
+      // `AgentService::SetTabInputLocked()`.
+      base::flat_set<tabs::TabHandle> input_unlocked_tabs;
     };
 
     Conversation();

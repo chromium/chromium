@@ -123,6 +123,7 @@ class AgentActuationOverlayView : public views::View,
   void OnContentsViewDeleting();
   void UpdatePulseAnimation();
   void ApplyActivityState(TabActivityState state,
+                          bool input_locked,
                           content::WebContents* target_contents);
   void ReleaseInputBlock();
   std::pair<tabs::TabHandle, content::WebContents*> ResolveTargetTab();
@@ -140,6 +141,7 @@ class AgentActuationOverlayView : public views::View,
   base::WeakPtr<content::WebContents> ignored_web_contents_;
 
   TabActivityState state_ = TabActivityState::kIdle;
+  bool input_locked_ = true;
   gfx::RoundedCornersF rounded_corners_;
   gfx::ThrobAnimation pulse_animation_{this};
   std::optional<content::WebContents::ScopedIgnoreInputEvents>

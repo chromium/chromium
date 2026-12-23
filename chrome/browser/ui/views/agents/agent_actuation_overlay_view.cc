@@ -140,12 +140,14 @@ void AgentActuationOverlayView::SetRoundedCorners(
 
 void AgentActuationOverlayView::RefreshForCurrentTab() {
   if (!agent_service_) {
-    ApplyActivityState(TabActivityState::kIdle, nullptr);
+    ApplyActivityState(TabActivityState::kIdle, /*input_locked=*/false,
+                       nullptr);
     return;
   }
   auto [tab_handle, contents] = ResolveTargetTab();
   if (tab_handle == tabs::TabHandle::Null()) {
-    ApplyActivityState(TabActivityState::kIdle, nullptr);
+    ApplyActivityState(TabActivityState::kIdle, /*input_locked=*/false,
+                       nullptr);
     return;
   }
   TabActivityState state = agent_service_->GetTabActivityState(tab_handle);
@@ -153,7 +155,9 @@ void AgentActuationOverlayView::RefreshForCurrentTab() {
       !prefs::ShouldShowActuationOverlay(pref_change_registrar_.prefs())) {
     state = TabActivityState::kIdle;
   }
-  ApplyActivityState(state, contents);
+  const bool input_locked = state == TabActivityState::kWorking &&
+                            agent_service_->IsTabInputLocked(tab_handle);
+  ApplyActivityState(state, input_locked, contents);
 }
 
 void AgentActuationOverlayView::BindForTesting(
@@ -207,13 +211,6 @@ void AgentActuationOverlayView::OnPaint(gfx::Canvas* canvas) {
                                 : rounded_corners_.lower_right();
   const float lower_left = base::i18n::IsRTL() ? rounded_corners_.lower_right()
                                                : rounded_corners_.lower_left();
-  SkVector radii[4] = {
-      {upper_left, upper_left},
-      {upper_right, upper_right},
-      {lower_right, lower_right},
-      {lower_left, lower_left},
-  };
-
   const ui::ColorProvider* color_provider = GetColorProvider();
   if (!color_provider) {
     return;
@@ -221,13 +218,21 @@ void AgentActuationOverlayView::OnPaint(gfx::Canvas* canvas) {
   const SkColor gradient_start = color_provider->GetColor(ui::kColorSysPrimary);
   const SkColor gradient_end = color_provider->GetColor(ui::kColorSysTertiary);
 
-  cc::PaintFlags scrim_flags;
-  scrim_flags.setAntiAlias(true);
-  scrim_flags.setColor(SkColorSetA(gradient_start, kScrimAlpha));
-  scrim_flags.setStyle(cc::PaintFlags::kFill_Style);
-  SkRRect scrim_rrect;
-  scrim_rrect.setRectRadii(gfx::RectFToSkRect(bounds), radii);
-  canvas->sk_canvas()->drawRRect(scrim_rrect, scrim_flags);
+  if (input_locked_) {
+    SkVector radii[4] = {
+        {upper_left, upper_left},
+        {upper_right, upper_right},
+        {lower_right, lower_right},
+        {lower_left, lower_left},
+    };
+    cc::PaintFlags scrim_flags;
+    scrim_flags.setAntiAlias(true);
+    scrim_flags.setColor(SkColorSetA(gradient_start, kScrimAlpha));
+    scrim_flags.setStyle(cc::PaintFlags::kFill_Style);
+    SkRRect scrim_rrect;
+    scrim_rrect.setRectRadii(gfx::RectFToSkRect(bounds), radii);
+    canvas->sk_canvas()->drawRRect(scrim_rrect, scrim_flags);
+  }
 
   const float pulse = static_cast<float>(pulse_animation_.GetCurrentValue());
   const U8CPU alpha = base::ClampRound<U8CPU>(170.0f + 85.0f * pulse);
@@ -292,14 +297,15 @@ bool AgentActuationOverlayView::DoesIntersectRect(const views::View* target,
   if (!GetVisible()) {
     return false;
   }
-  if (state_ == TabActivityState::kWorking) {
+  if (state_ == TabActivityState::kWorking && input_locked_) {
     // Intercept clicks across the full overlay scrim while the agent is
-    // actively actuating the page.
+    // actively actuating the page with user input locked.
     return views::ViewTargeterDelegate::DoesIntersectRect(target, rect);
   }
-  if (state_ == TabActivityState::kPausedByUser) {
-    // In kPausedByUser, let pointer events outside the floating handoff pill
-    // pass straight through to the page.
+  if ((state_ == TabActivityState::kWorking && !input_locked_) ||
+      state_ == TabActivityState::kPausedByUser) {
+    // When input is unlocked or user-paused, let pointer events outside the
+    // floating handoff pill pass straight through to the page.
     if (!views::ViewTargeterDelegate::DoesIntersectRect(target, rect) ||
         !handoff_button_ || !handoff_button_->GetVisible()) {
       return false;
@@ -357,14 +363,15 @@ void AgentActuationOverlayView::OnWebContentsDetached() {
   // WebView::SetWebContents(nullptr) notifies detach callbacks before clearing
   // web_contents(), so transition straight to kIdle instead of reading a stale
   // WebContents pointer via ResolveTargetTab().
-  ApplyActivityState(TabActivityState::kIdle, nullptr);
+  ApplyActivityState(TabActivityState::kIdle, /*input_locked=*/false, nullptr);
 }
 
 void AgentActuationOverlayView::OnContentsViewDeleting() {
   web_contents_attached_subscription_ = {};
   web_contents_detached_subscription_ = {};
   if (!has_test_binding_) {
-    ApplyActivityState(TabActivityState::kIdle, nullptr);
+    ApplyActivityState(TabActivityState::kIdle, /*input_locked=*/false,
+                       nullptr);
   }
 }
 
@@ -386,6 +393,7 @@ void AgentActuationOverlayView::UpdatePulseAnimation() {
 
 void AgentActuationOverlayView::ApplyActivityState(
     TabActivityState state,
+    bool input_locked,
     content::WebContents* target_contents) {
   if (ignored_web_contents_.get() != target_contents) {
     ReleaseInputBlock();
@@ -393,6 +401,7 @@ void AgentActuationOverlayView::ApplyActivityState(
 
   const bool was_visible = GetVisible();
   state_ = state;
+  input_locked_ = input_locked;
 
   if (state_ != TabActivityState::kWorking &&
       state_ != TabActivityState::kPausedByUser) {
@@ -406,28 +415,33 @@ void AgentActuationOverlayView::ApplyActivityState(
   if (state_ == TabActivityState::kWorking) {
     handoff_button_->SetText(
         l10n_util::GetStringUTF16(IDS_AGENTS_TAKE_OVER_TASK));
-    if (GetWidget() && !scoped_ignore_input_events_.has_value() &&
-        target_contents) {
-      ignored_web_contents_ = target_contents->GetWeakPtr();
-      scoped_ignore_input_events_.emplace(
-          target_contents->IgnoreInputEvents(base::BindRepeating(
-              &AgentActuationOverlayView::ShouldAllowWebInputEvent)));
-    }
-    if (scoped_ignore_input_events_.has_value()) {
-      if (views::View* contents_view = contents_view_tracker_.view()) {
-        if (views::FocusManager* focus_manager = GetFocusManager();
-            focus_manager &&
-            contents_view->Contains(focus_manager->GetFocusedView())) {
-          contents_had_focus = true;
-        }
-        if (contents_view->GetFocusBehavior() !=
-            views::View::FocusBehavior::NEVER) {
-          if (!saved_contents_focus_behavior_.has_value()) {
-            saved_contents_focus_behavior_ = contents_view->GetFocusBehavior();
+    if (input_locked_) {
+      if (GetWidget() && !scoped_ignore_input_events_.has_value() &&
+          target_contents) {
+        ignored_web_contents_ = target_contents->GetWeakPtr();
+        scoped_ignore_input_events_.emplace(
+            target_contents->IgnoreInputEvents(base::BindRepeating(
+                &AgentActuationOverlayView::ShouldAllowWebInputEvent)));
+      }
+      if (scoped_ignore_input_events_.has_value()) {
+        if (views::View* contents_view = contents_view_tracker_.view()) {
+          if (views::FocusManager* focus_manager = GetFocusManager();
+              focus_manager &&
+              contents_view->Contains(focus_manager->GetFocusedView())) {
+            contents_had_focus = true;
           }
-          contents_view->SetFocusBehavior(views::View::FocusBehavior::NEVER);
+          if (contents_view->GetFocusBehavior() !=
+              views::View::FocusBehavior::NEVER) {
+            if (!saved_contents_focus_behavior_.has_value()) {
+              saved_contents_focus_behavior_ =
+                  contents_view->GetFocusBehavior();
+            }
+            contents_view->SetFocusBehavior(views::View::FocusBehavior::NEVER);
+          }
         }
       }
+    } else {
+      ReleaseInputBlock();
     }
   } else if (state_ == TabActivityState::kPausedByUser) {
     handoff_button_->SetText(

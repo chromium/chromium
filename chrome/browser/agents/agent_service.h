@@ -322,12 +322,13 @@ class AgentService : public KeyedService,
   bool IsTabActuationPaused(tabs::TabHandle tab) const;
 
   // Pauses agent actuation on `tab` while an active task has write access to
-  // it, revokes write access across all agents' `AgentPermissionsManager`s, and
-  // notifies observers. Pause state is tab-scoped across all agents and
-  // persists across `SetTabStates()` updates until `ResumeTabActuation()` is
-  // called or no active task retains write access to `tab`. Returns false
-  // without changing state if `tab` is not currently in
-  // `TabActivityState::kWorking`.
+  // it, clears any per-task input-unlocked overrides so resuming defaults back
+  // to locked, revokes write access across all agents'
+  // `AgentPermissionsManager`s, and notifies observers. Pause state is
+  // tab-scoped across all agents and persists across `SetTabStates()` updates
+  // until `ResumeTabActuation()` is called or no active task retains write
+  // access to `tab`. Returns false without changing state if `tab` is not
+  // currently in `TabActivityState::kWorking`.
   bool PauseTabActuation(tabs::TabHandle tab);
 
   // Resumes agent actuation on a tab previously paused via
@@ -335,6 +336,28 @@ class AgentService : public KeyedService,
   // changing state if `tab` is not currently in
   // `TabActivityState::kPausedByUser`.
   bool ResumeTabActuation(tabs::TabHandle tab);
+
+  // Returns whether Chrome's user-input-blocking actuation scrim is currently
+  // engaged for `tab`. Returns true when at least one active task holds write
+  // permission on `tab`, `tab` is not user-paused, and at least one such task
+  // has not unlocked input via `SetTabInputLocked()`.
+  bool IsTabInputLocked(tabs::TabHandle tab) const;
+
+  // Toggles Chrome's user-input-blocking actuation scrim for `tab` within the
+  // active task of (`extension_id`, `conversation_id`) while retaining write
+  // permission. Normal tabs start locked (`true`) whenever write access is
+  // granted, and reset to locked if the user pauses actuation via
+  // `PauseTabActuation()`. Returns false without mutating state if the task is
+  // inactive, `tab` is not in the task's `allowed_write_tabs`, or `tab` is
+  // currently user-paused.
+  // TODO(crbug.com/593046030): Suppress BiDi `input.*` writes via
+  // `AgentPermissionsManager` while unlocked, and finalize whether script
+  // evaluation / screenshot reads should also be restricted while unlocked
+  // before wiring up `chrome.agent.tasks.setTabInputLocked()`.
+  bool SetTabInputLocked(const extensions::ExtensionId& extension_id,
+                         std::string_view conversation_id,
+                         tabs::TabHandle tab,
+                         bool locked);
 
   // Replaces the shortcuts for the agent backed by `extension_id`, and notifies
   // observers if they changed. Returns false if there is no such agent.

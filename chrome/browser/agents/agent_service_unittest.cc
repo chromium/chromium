@@ -4089,5 +4089,82 @@ TEST(AgentServicePersistedPermissionsTest, TabPrecedenceRevokeAndUnload) {
   EXPECT_FALSE(service->HasPersistedOriginPermission(id, origin));
 }
 
+TEST_F(AgentServiceTest,
+       SetTabInputLockedControlsScrimAndRespectsUserPauseAndLifecycle) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  const extensions::ExtensionId agent_a =
+      LoadAgentWithConversations(service, {"c1"}, "Agent A");
+  const extensions::ExtensionId agent_b =
+      LoadAgentWithConversations(service, {"c2"}, "Agent B");
+  const tabs::TabHandle kReadTab(10);
+  const tabs::TabHandle kWriteTab(20);
+
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+  EXPECT_FALSE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, false));
+
+  Agent::Conversation::Task task_a;
+  task_a.title = u"Task A";
+  task_a.permissions.allowed_read_tabs = {kReadTab};
+  task_a.permissions.allowed_write_tabs = {kWriteTab};
+  ASSERT_TRUE(service->StartTask(agent_a, "c1", task_a));
+
+  // Normal writeable tabs start locked; read-only tabs cannot be toggled.
+  EXPECT_TRUE(service->IsTabInputLocked(kWriteTab));
+  EXPECT_FALSE(service->IsTabInputLocked(kReadTab));
+  EXPECT_FALSE(service->SetTabInputLocked(agent_a, "c1", kReadTab, false));
+  EXPECT_FALSE(service->SetTabInputLocked(agent_a, "c1",
+                                          tabs::TabHandle::Null(), false));
+
+  // Unlocking and re-locking notifies observers only on actual transitions.
+  TestObserver observer;
+  service->AddObserver(&observer);
+  EXPECT_TRUE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, false));
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_TRUE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, false));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_TRUE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, true));
+  EXPECT_TRUE(service->IsTabInputLocked(kWriteTab));
+  EXPECT_EQ(2, observer.change_count());
+  service->RemoveObserver(&observer);
+
+  // User pause clears unlocked state, rejects agent attempts to toggle while
+  // paused, and defaults back to locked when the user resumes actuation.
+  ASSERT_TRUE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, false));
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+  ASSERT_TRUE(service->PauseTabActuation(kWriteTab));
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+  EXPECT_FALSE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, true));
+  EXPECT_FALSE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, false));
+  ASSERT_TRUE(service->ResumeTabActuation(kWriteTab));
+  EXPECT_TRUE(service->IsTabInputLocked(kWriteTab));
+
+  // When two tasks share write access, input stays locked if any task keeps it
+  // locked, and unlocks once all write-holding tasks unlock.
+  Agent::Conversation::Task task_b;
+  task_b.title = u"Task B";
+  task_b.permissions.allowed_write_tabs = {kWriteTab};
+  ASSERT_TRUE(service->StartTask(agent_b, "c2", task_b));
+  ASSERT_TRUE(service->SetTabInputLocked(agent_a, "c1", kWriteTab, false));
+  EXPECT_TRUE(service->IsTabInputLocked(kWriteTab));
+  ASSERT_TRUE(service->SetTabInputLocked(agent_b, "c2", kWriteTab, false));
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+  ASSERT_TRUE(service->StopTask(agent_b, "c2"));
+
+  // Revoking and re-granting write access resets the tab to locked (`true`).
+  Agent::Conversation::Permissions empty_perms;
+  ASSERT_TRUE(service->UpdateTaskPermissions(agent_a, "c1", empty_perms));
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+  ASSERT_TRUE(
+      service->UpdateTaskPermissions(agent_a, "c1", task_a.permissions));
+  EXPECT_TRUE(service->IsTabInputLocked(kWriteTab));
+
+  // Stopping the task clears the lock state.
+  ASSERT_TRUE(service->StopTask(agent_a, "c1"));
+  EXPECT_FALSE(service->IsTabInputLocked(kWriteTab));
+}
+
 }  // namespace
 }  // namespace agents

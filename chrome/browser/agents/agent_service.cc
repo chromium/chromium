@@ -412,6 +412,9 @@ void PruneTaskTabStates(Agent::Conversation::Task& task) {
   base::EraseIf(task.tab_states, [&](const auto& entry) {
     return !IsTabActivityPermitted(task.permissions, entry.first, entry.second);
   });
+  base::EraseIf(task.input_unlocked_tabs, [&](tabs::TabHandle tab) {
+    return !task.permissions.allowed_write_tabs.contains(tab);
+  });
 }
 
 void PruneAllowedOriginSources(Agent::Conversation::Permissions& permissions) {
@@ -879,6 +882,7 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
     return false;
   }
   task.tab_states.clear();
+  task.input_unlocked_tabs.clear();
   PruneAllowedOriginSources(task.permissions);
   conversation->done_tabs.clear();
   conversation->last_task_allowed_origins.reset();
@@ -1356,6 +1360,15 @@ bool AgentService::PauseTabActuation(tabs::TabHandle tab) {
     return false;
   }
   paused_actuation_tabs_.insert(tab);
+  // Clear per-task input-unlocked overrides so handing control back via
+  // `ResumeTabActuation()` defaults back to locked with the scrim engaged.
+  for (Agent& agent : agents_) {
+    for (Agent::Conversation& conversation : agent.conversations) {
+      if (conversation.active_task) {
+        conversation.active_task->input_unlocked_tabs.erase(tab);
+      }
+    }
+  }
   // Revoke granted write access across all agents before notifying observers.
   // Snapshot extension IDs and check `weak_this` so re-entrant listeners
   // unloading an extension or shutting down `AgentService` stay safe.
@@ -1389,6 +1402,53 @@ bool AgentService::ResumeTabActuation(tabs::TabHandle tab) {
   }
   paused_actuation_tabs_.erase(tab);
   observers_.Notify(&Observer::OnAgentsChanged);
+  return true;
+}
+
+bool AgentService::IsTabInputLocked(tabs::TabHandle tab) const {
+  if (tab == tabs::TabHandle::Null() || IsTabActuationPaused(tab)) {
+    return false;
+  }
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (!conversation.active_task) {
+        continue;
+      }
+      if (conversation.active_task->permissions.allowed_write_tabs.contains(
+              tab) &&
+          !conversation.active_task->input_unlocked_tabs.contains(tab)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool AgentService::SetTabInputLocked(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    tabs::TabHandle tab,
+    bool locked) {
+  if (tab == tabs::TabHandle::Null() || IsTabActuationPaused(tab)) {
+    return false;
+  }
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task ||
+      !conversation->active_task->permissions.allowed_write_tabs.contains(
+          tab)) {
+    return false;
+  }
+  auto& unlocked = conversation->active_task->input_unlocked_tabs;
+  const bool changed =
+      locked ? unlocked.erase(tab) > 0 : unlocked.insert(tab).second;
+  if (changed) {
+    // TODO(crbug.com/593046030): Notify `AgentPermissionsManager` to suppress
+    // BiDi `input.*` writes (and any additional capabilities restricted while
+    // unlocked, such as script evaluation / screenshots, once finalized) when
+    // `chrome.agent.tasks.setTabInputLocked()` is wired up.
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
   return true;
 }
 
