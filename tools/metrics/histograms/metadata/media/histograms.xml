@@ -4376,31 +4376,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="Media.ElementCapture.ProduceTarget.Function.Result"
-    enum="ProduceTargetFunctionResult" expires_after="2024-08-29">
-  <owner>eladalon@chromium.org</owner>
-  <owner>jophba@chromium.org</owner>
-  <owner>mfoltz@chromium.org</owner>
-  <summary>
-    Tracks the result of calls to RestrictionTarget.fromElement(). Specifically,
-    this histogram tracks whether a new Promise was produced, and if not, why
-    not. Another histogram tracks the result of new Promises, i.e. whether they
-    were resolved or rejected.
-  </summary>
-</histogram>
-
-<histogram name="Media.ElementCapture.ProduceTarget.Promise.Result"
-    enum="ProduceTargetPromiseResult" expires_after="2024-08-29">
-  <owner>eladalon@chromium.org</owner>
-  <owner>jophba@chromium.org</owner>
-  <owner>mfoltz@chromium.org</owner>
-  <summary>
-    When RestrictionTarget.fromElement() is called for the first time on a given
-    Element, a new Promise is produced. This histogram tracks the result of this
-    Promise - whether it was resolved or rejected.
-  </summary>
-</histogram>
-
 <histogram name="Media.ElementCapture.RestrictTo.Latency" units="ms"
     expires_after="2027-03-25">
   <owner>eladalon@chromium.org</owner>

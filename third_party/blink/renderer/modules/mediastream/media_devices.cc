@@ -287,11 +287,6 @@ void RecordUma(SubCaptureTarget::Type type,
   if (type == SubCaptureTarget::Type::kCropTarget) {
     base::UmaHistogramEnumeration(
         "Media.RegionCapture.ProduceCropTarget.Function.Result", result);
-  } else if (type == SubCaptureTarget::Type::kRestrictionTarget) {
-    base::UmaHistogramEnumeration(
-        "Media.ElementCapture.ProduceTarget.Function.Result", result);
-  } else {
-    NOTREACHED();
   }
 }
 
@@ -303,16 +298,9 @@ enum class ProduceTargetPromiseResult {
   kMaxValue = kPromiseRejected
 };
 
-void RecordUma(SubCaptureTarget::Type type, ProduceTargetPromiseResult result) {
-  if (type == SubCaptureTarget::Type::kCropTarget) {
-    base::UmaHistogramEnumeration(
-        "Media.RegionCapture.ProduceCropTarget.Promise.Result", result);
-  } else if (type == SubCaptureTarget::Type::kRestrictionTarget) {
-    base::UmaHistogramEnumeration(
-        "Media.ElementCapture.ProduceTarget.Promise.Result", result);
-  } else {
-    NOTREACHED();
-  }
+void RecordUma(ProduceTargetPromiseResult result) {
+  base::UmaHistogramEnumeration(
+      "Media.RegionCapture.ProduceCropTarget.Promise.Result", result);
 }
 
 // When `blink::features::kGetDisplayMediaRequiresUserActivation` is enabled,
@@ -1126,9 +1114,6 @@ ScriptPromise<RestrictionTarget> MediaDevices::ProduceRestrictionTarget(
     const ScriptPromise<RestrictionTarget> promise = resolver->Promise();
     const String token_str(blink::TokenToGUID(token).AsLowercaseString());
     resolver->Resolve(MakeGarbageCollected<RestrictionTarget>(token_str));
-    RecordUma(
-        SubCaptureTarget::Type::kRestrictionTarget,
-        ProduceTargetFunctionResult::kDuplicateCallAfterPromiseResolution);
     return promise;
   }
 
@@ -1143,9 +1128,6 @@ ScriptPromise<RestrictionTarget> MediaDevices::ProduceRestrictionTarget(
     // but the production of one has already been kicked off, and a response
     // will soon arrive from the browser process.
     // The Promise we return here will be resolved along with the original one.
-    RecordUma(
-        SubCaptureTarget::Type::kRestrictionTarget,
-        ProduceTargetFunctionResult::kDuplicateCallBeforePromiseResolution);
     it->value.push_back(resolver);
     return promise;
   }
@@ -1165,8 +1147,6 @@ ScriptPromise<RestrictionTarget> MediaDevices::ProduceRestrictionTarget(
   GetDispatcherHost(window->GetFrame())
       .ProduceSubCaptureTargetId(SubCaptureTarget::Type::kRestrictionTarget,
                                  std::move(callback));
-  RecordUma(SubCaptureTarget::Type::kRestrictionTarget,
-            ProduceTargetFunctionResult::kPromiseProduced);
   return promise;
 }
 
@@ -1654,8 +1634,6 @@ void MediaDevices::ResolveRestrictionTargetPromise(Element* element,
     for (auto& resolver : resolvers) {
       resolver->Reject();
     }
-    RecordUma(SubCaptureTarget::Type::kRestrictionTarget,
-              ProduceTargetPromiseResult::kPromiseRejected);
     return;
   }
 
@@ -1663,8 +1641,6 @@ void MediaDevices::ResolveRestrictionTargetPromise(Element* element,
   for (auto& resolver : resolvers) {
     resolver->Resolve(MakeGarbageCollected<RestrictionTarget>(id));
   }
-  RecordUma(SubCaptureTarget::Type::kRestrictionTarget,
-            ProduceTargetPromiseResult::kPromiseResolved);
 }
 
 // Checks whether the production of a SubCaptureTarget of the given type is
@@ -1736,8 +1712,7 @@ void MediaDevices::ResolveCropTargetPromise(Element* element,
     for (auto& resolver : resolvers) {
       resolver->Reject();
     }
-    RecordUma(SubCaptureTarget::Type::kCropTarget,
-              ProduceTargetPromiseResult::kPromiseRejected);
+    RecordUma(ProduceTargetPromiseResult::kPromiseRejected);
     return;
   }
 
@@ -1745,8 +1720,7 @@ void MediaDevices::ResolveCropTargetPromise(Element* element,
   for (auto& resolver : resolvers) {
     resolver->Resolve(MakeGarbageCollected<CropTarget>(id));
   }
-  RecordUma(SubCaptureTarget::Type::kCropTarget,
-            ProduceTargetPromiseResult::kPromiseResolved);
+  RecordUma(ProduceTargetPromiseResult::kPromiseResolved);
 }
 
 void MediaDevices::ReportSuccessfulGetUserMedia() {
