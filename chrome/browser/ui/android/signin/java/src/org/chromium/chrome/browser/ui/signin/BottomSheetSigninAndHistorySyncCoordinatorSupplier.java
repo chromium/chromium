@@ -22,11 +22,24 @@ import org.chromium.ui.base.WindowAndroid;
 // migrate to only having a single coordinator instance.
 @NullMarked
 public class BottomSheetSigninAndHistorySyncCoordinatorSupplier {
-    @IntDef({SupplierFlow.WEB_SIGNIN, SupplierFlow.EXTENSIONS})
+    @IntDef({
+        SupplierFlow.WEB_SIGNIN,
+        SupplierFlow.EXTENSIONS,
+        SupplierFlow.ENTERPRISE_PROXY,
+    })
     public @interface SupplierFlow {
         int WEB_SIGNIN = 0;
         int EXTENSIONS = 1;
-        int NUM_ENTRIES = 2;
+
+        /**
+         * Native account sign-in triggered from an enterprise proxy authentication error page (e.g.
+         * when a managed proxy returns HTTP 407 and Chrome has no primary account to mint an OAuth
+         * token for it). Uses a dedicated coordinator without Gaia web-cookie waiting or history
+         * sync opt-in.
+         */
+        int ENTERPRISE_PROXY = 2;
+
+        int NUM_ENTRIES = 3;
     }
 
     private static final UnownedUserDataKey<
@@ -35,6 +48,9 @@ public class BottomSheetSigninAndHistorySyncCoordinatorSupplier {
     private static final UnownedUserDataKey<
                     MonotonicObservableSupplier<BottomSheetSigninAndHistorySyncCoordinator>>
             EXTENSIONS_KEY = new UnownedUserDataKey<>();
+    private static final UnownedUserDataKey<
+                    MonotonicObservableSupplier<BottomSheetSigninAndHistorySyncCoordinator>>
+            ENTERPRISE_PROXY_KEY = new UnownedUserDataKey<>();
 
     private static @Nullable MonotonicObservableSupplier<BottomSheetSigninAndHistorySyncCoordinator>
             sInstanceForTesting;
@@ -97,6 +113,8 @@ public class BottomSheetSigninAndHistorySyncCoordinatorSupplier {
                 return WEB_SIGNIN_KEY;
             case SupplierFlow.EXTENSIONS:
                 return EXTENSIONS_KEY;
+            case SupplierFlow.ENTERPRISE_PROXY:
+                return ENTERPRISE_PROXY_KEY;
             default:
                 throw new IllegalArgumentException("Invalid SupplierFlow: " + flow);
         }

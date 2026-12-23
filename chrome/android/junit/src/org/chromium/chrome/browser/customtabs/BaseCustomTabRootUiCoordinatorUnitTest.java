@@ -12,6 +12,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,6 +76,7 @@ import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbarButtonsCoordinator;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbarCoordinator;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbarTestUtils;
+import org.chromium.chrome.browser.enterprise.net.EnterpriseProxySigninDelegate;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ActivityType;
@@ -123,6 +126,7 @@ import org.chromium.components.messages.ManagedMessageDispatcher;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
@@ -462,6 +466,49 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
                 coordinatorMock,
                 BottomSheetSigninAndHistorySyncCoordinatorSupplier.getValueForFlow(
                         mWindowAndroid, SupplierFlow.WEB_SIGNIN));
+    }
+
+    @Test
+    @DisableFeatures(SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT)
+    public void testInitProfileDependantFeatures_EnterpriseProxySigninCoordinatorSupplier() {
+        SigninAndHistorySyncActivityLauncher launcherMock =
+                Mockito.mock(SigninAndHistorySyncActivityLauncher.class);
+        BottomSheetSigninAndHistorySyncCoordinator defaultCoordinatorMock =
+                Mockito.mock(BottomSheetSigninAndHistorySyncCoordinator.class);
+        BottomSheetSigninAndHistorySyncCoordinator enterpriseCoordinatorMock =
+                Mockito.mock(BottomSheetSigninAndHistorySyncCoordinator.class);
+        when(launcherMock.createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                        any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt()))
+                .thenReturn(defaultCoordinatorMock);
+        doReturn(enterpriseCoordinatorMock)
+                .when(launcherMock)
+                .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                        any(),
+                        any(),
+                        any(),
+                        isA(EnterpriseProxySigninDelegate.class),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        eq(SigninAccessPoint.ENTERPRISE_PROXY));
+        SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(launcherMock);
+
+        mBaseCustomTabRootUiCoordinator.initProfileDependentFeatures(mProfile);
+
+        Assert.assertEquals(
+                "Coordinator retrieved from supplier should match the one created by the launcher",
+                enterpriseCoordinatorMock,
+                BottomSheetSigninAndHistorySyncCoordinatorSupplier.getValueForFlow(
+                        mWindowAndroid, SupplierFlow.ENTERPRISE_PROXY));
+
+        mBaseCustomTabRootUiCoordinator.onDestroy();
+
+        verify(enterpriseCoordinatorMock).destroy();
+        assertNull(
+                BottomSheetSigninAndHistorySyncCoordinatorSupplier.getValueForFlow(
+                        mWindowAndroid, SupplierFlow.ENTERPRISE_PROXY));
     }
 
     @Test

@@ -1771,6 +1771,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/display_cutout/DisplayCutoutControllerTest.java",
       "src/org/chromium/chrome/browser/display_cutout/DisplayCutoutTabHelperTest.java",
       "src/org/chromium/chrome/browser/enterprise/PlatformAuthEntraTokensReaderTest.java",
+      "src/org/chromium/chrome/browser/enterprise/net/EnterpriseProxySigninBridgeTest.java",
       "src/org/chromium/chrome/browser/ephemeraltab/EphemeralTabSheetContentUnitTest.java",
       "src/org/chromium/chrome/browser/externalnav/IntentWithRequestMetadataHandlerTest.java",
       "src/org/chromium/chrome/browser/feed/FeedActionDelegateImplTest.java",

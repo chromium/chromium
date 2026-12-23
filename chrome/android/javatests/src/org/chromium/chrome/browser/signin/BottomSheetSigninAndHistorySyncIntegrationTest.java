@@ -307,7 +307,8 @@ public class BottomSheetSigninAndHistorySyncIntegrationTest {
         waitForView(
                 withText(R.string.signin_account_picker_bottom_sheet_error_title),
                 ViewElement.rootSpecOption(RootSpec.anyRoot()));
-        verify(mDelegate, never()).onFlowComplete(any());
+        verify(mDelegate, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
+                .onFlowComplete(eq(Result.aborted()));
         assertNull(mSigninTestRule.getPrimaryAccount());
     }
 

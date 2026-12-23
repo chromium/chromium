@@ -91,6 +91,7 @@ import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.download.DownloadMetrics.OpenWithExternalAppsSource;
 import org.chromium.chrome.browser.download.DownloadUtils;
+import org.chromium.chrome.browser.enterprise.net.EnterpriseProxySigninDelegate;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.findinpage.FindToolbarManager;
@@ -321,6 +322,10 @@ public class RootUiCoordinator
 
     private final SettableMonotonicObservableSupplier<BottomSheetSigninAndHistorySyncCoordinator>
             mExtensionsSigninAndHistorySyncCoordinatorSupplier =
+                    ObservableSuppliers.createMonotonic();
+
+    private final SettableMonotonicObservableSupplier<BottomSheetSigninAndHistorySyncCoordinator>
+            mEnterpriseProxySigninAndHistorySyncCoordinatorSupplier =
                     ObservableSuppliers.createMonotonic();
 
     protected final SettableMonotonicObservableSupplier<ReadAloudController>
@@ -1188,6 +1193,13 @@ public class RootUiCoordinator
             extensionsSigninAndHistorySyncCoordinator.destroy();
         }
 
+        BottomSheetSigninAndHistorySyncCoordinator enterpriseProxySigninAndHistorySyncCoordinator =
+                mEnterpriseProxySigninAndHistorySyncCoordinatorSupplier.get();
+        mEnterpriseProxySigninAndHistorySyncCoordinatorSupplier.destroy();
+        if (enterpriseProxySigninAndHistorySyncCoordinator != null) {
+            enterpriseProxySigninAndHistorySyncCoordinator.destroy();
+        }
+
         if (mEdgeToEdgeControllerSupplier.get() != null
                 && mBottomSheetEdgeToEdgePadAdjuster != null) {
             mEdgeToEdgeControllerSupplier
@@ -1293,6 +1305,10 @@ public class RootUiCoordinator
                 userDataHost,
                 mExtensionsSigninAndHistorySyncCoordinatorSupplier,
                 SupplierFlow.EXTENSIONS);
+        BottomSheetSigninAndHistorySyncCoordinatorSupplier.attachForFlow(
+                userDataHost,
+                mEnterpriseProxySigninAndHistorySyncCoordinatorSupplier,
+                SupplierFlow.ENTERPRISE_PROXY);
     }
 
     private void destroyUnownedUserDataSuppliers() {
@@ -1306,6 +1322,9 @@ public class RootUiCoordinator
         WebSigninRedirectCoordinatorSupplier.destroy(mWebSigninRedirectCoordinatorSupplier);
         BottomSheetSigninAndHistorySyncCoordinatorSupplier.destroyForFlow(
                 mExtensionsSigninAndHistorySyncCoordinatorSupplier, SupplierFlow.EXTENSIONS);
+        BottomSheetSigninAndHistorySyncCoordinatorSupplier.destroyForFlow(
+                mEnterpriseProxySigninAndHistorySyncCoordinatorSupplier,
+                SupplierFlow.ENTERPRISE_PROXY);
     }
 
     @Override
@@ -1825,36 +1844,42 @@ public class RootUiCoordinator
         profileSupplier.set(profile);
         if (SigninFeatureMap.getInstance().isActivitylessSigninAllEntryPointEnabled()) {
             mWebSigninAndHistorySyncCoordinatorSupplier.set(
-                    SigninAndHistorySyncActivityLauncherImpl.get()
-                            .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
-                                    mWindowAndroid,
-                                    mActivity,
-                                    mActivityResultTracker,
-                                    new WebSigninAccountPickerDelegate(
-                                            profile,
-                                            mTabModelSelectorSupplier.asNonNull().get(),
-                                            new WebSigninTrackerBridge.Factory()),
-                                    assertNonNull(mDeviceLockActivityLauncherSupplier.get()),
-                                    profileSupplier,
-                                    getBottomSheetControllerSupplier().asNonNull(),
-                                    mModalDialogManagerSupplier,
-                                    mSnackbarManagerSupplier,
-                                    SigninAccessPoint.WEB_SIGNIN));
+                    createBottomSheetSigninCoordinator(
+                            profileSupplier,
+                            new WebSigninAccountPickerDelegate(
+                                    profile,
+                                    mTabModelSelectorSupplier.asNonNull().get(),
+                                    new WebSigninTrackerBridge.Factory()),
+                            SigninAccessPoint.WEB_SIGNIN));
         }
         mExtensionsSigninAndHistorySyncCoordinatorSupplier.set(
-                SigninAndHistorySyncActivityLauncherImpl.get()
-                        .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
-                                mWindowAndroid,
-                                mActivity,
-                                mActivityResultTracker,
-                                new ExtensionsSigninDelegate(
-                                        profile, new WebSigninTrackerBridge.Factory()),
-                                assertNonNull(mDeviceLockActivityLauncherSupplier.get()),
-                                profileSupplier,
-                                getBottomSheetControllerSupplier().asNonNull(),
-                                mModalDialogManagerSupplier,
-                                mSnackbarManagerSupplier,
-                                SigninAccessPoint.EXTENSIONS));
+                createBottomSheetSigninCoordinator(
+                        profileSupplier,
+                        new ExtensionsSigninDelegate(profile, new WebSigninTrackerBridge.Factory()),
+                        SigninAccessPoint.EXTENSIONS));
+        mEnterpriseProxySigninAndHistorySyncCoordinatorSupplier.set(
+                createBottomSheetSigninCoordinator(
+                        profileSupplier,
+                        new EnterpriseProxySigninDelegate(),
+                        SigninAccessPoint.ENTERPRISE_PROXY));
+    }
+
+    private BottomSheetSigninAndHistorySyncCoordinator createBottomSheetSigninCoordinator(
+            OneshotSupplier<Profile> profileSupplier,
+            BottomSheetSigninAndHistorySyncCoordinator.Delegate delegate,
+            @SigninAccessPoint int accessPoint) {
+        return SigninAndHistorySyncActivityLauncherImpl.get()
+                .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                        mWindowAndroid,
+                        mActivity,
+                        mActivityResultTracker,
+                        delegate,
+                        assertNonNull(mDeviceLockActivityLauncherSupplier.get()),
+                        profileSupplier,
+                        getBottomSheetControllerSupplier().asNonNull(),
+                        mModalDialogManagerSupplier,
+                        mSnackbarManagerSupplier,
+                        accessPoint);
     }
 
     private void initIncognitoReauthController(Profile profile) {

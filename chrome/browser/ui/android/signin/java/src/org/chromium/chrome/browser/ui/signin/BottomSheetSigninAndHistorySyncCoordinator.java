@@ -165,7 +165,13 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
             onComplete.onResult(PostSigninOperationResult.SUCCESS);
         }
 
-        /** Called when the whole flow finishes. */
+        /**
+         * Called when the whole flow finishes. Also invoked with {@link
+         * SigninAndHistorySyncCoordinator.Result#aborted()} — potentially synchronously during
+         * {@link BottomSheetSigninAndHistorySyncCoordinator#startSigninFlow} — when the flow cannot
+         * start, so callers should register any completion state before calling {@link
+         * BottomSheetSigninAndHistorySyncCoordinator#startSigninFlow}.
+         */
         default void onFlowComplete(SigninAndHistorySyncCoordinator.Result result) {}
 
         /**
@@ -380,6 +386,9 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
                                     /* selectedEmail= */ null,
                                     SigninFlow.DEFAULT_SIGNIN)) {
                                 onProfileAvailable(profile, this::finishLoadingAndSelectSigninFlow);
+                            } else {
+                                mProfile = profile;
+                                onFlowComplete(SigninAndHistorySyncCoordinator.Result.aborted());
                             }
                         });
     }

@@ -54,8 +54,10 @@ import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncConfig;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -184,6 +186,54 @@ public class BottomSheetSigninAndHistorySyncCoordinatorTest {
         // This mode doesn't read canAddAccount(), which would enroll the device in the field trial.
         verify(mSigninManagerMock, never()).canAddAccount();
         assertFalse(wasCantAddAccountToastShown());
+    }
+
+    @Test
+    public void testStartSigninFlow_signinDisallowed_abortsAndAllowsRetry() {
+        when(mSigninManagerMock.isSigninAllowed()).thenReturn(false);
+        when(mSigninManagerMock.isSigninSupported(/* requireUpdatedPlayServices= */ false))
+                .thenReturn(true);
+        IdentityServicesProvider.setIdentityManagerForTesting(
+                mAccountManagerTestRule.getIdentityManager());
+        UserPrefs.setPrefServiceForTesting(mProfileMock, PrefService.createForTesting());
+        final OneshotSupplierImpl<Profile> profileSupplier = new OneshotSupplierImpl<>();
+        profileSupplier.set(mProfileMock);
+        mCoordinator =
+                BottomSheetSigninAndHistorySyncCoordinator.createAndObserveAddAccountResult(
+                        mWindowAndroidMock,
+                        mActivity,
+                        mActivityResultTrackerMock,
+                        mDelegateMock,
+                        mDeviceLockActivityLauncherMock,
+                        profileSupplier,
+                        () -> mBottomSheetControllerMock,
+                        () -> mModalDialogManagerMock,
+                        () -> null,
+                        ACCESS_POINT);
+
+        BottomSheetSigninAndHistorySyncConfig disallowedConfig =
+                new BottomSheetSigninAndHistorySyncConfig.Builder(
+                                new AccountPickerBottomSheetStrings.Builder("Title").build(),
+                                NoAccountSigninMode.BOTTOM_SHEET,
+                                WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET,
+                                HistorySyncConfig.OptInMode.NONE,
+                                "History sync title",
+                                "History sync subtitle")
+                        .shouldShowSigninSnackbar(true)
+                        .build();
+        mCoordinator.startSigninFlow(disallowedConfig);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mDelegateMock).onFlowComplete(Result.aborted());
+        verify(mBottomSheetControllerMock, never()).requestShowContent(any(), anyBoolean());
+
+        // Coordinator state is reset so a later allowed flow can start cleanly.
+        when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
+        stubBottomSheetDependencies();
+        mCoordinator.startSigninFlow(createConfig(NoAccountSigninMode.BOTTOM_SHEET));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mBottomSheetControllerMock).requestShowContent(any(), eq(true));
     }
 
     @Test
