@@ -1057,12 +1057,6 @@
       },
     },
     {
-      // Removes special layout code from customizable select which was
-      // preventing it from growing in the inline direction.
-      name: "BaseAppearanceInlineSizing",
-      status: "stable",
-    },
-    {
       // closest-corner/farthest-corner in circle()/ellipse().
       // crbug.com/361617757
       name: "BasicShapeCornerRadius",

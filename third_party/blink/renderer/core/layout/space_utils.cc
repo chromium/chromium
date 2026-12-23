@@ -89,9 +89,6 @@ bool ShouldBlockContainerChildStretchAutoInlineSize(const BlockNode& child) {
   if (const auto* element = DynamicTo<HTMLElement>(child.GetDOMNode())) {
     if (IsA<HTMLButtonElement>(element) || IsA<HTMLInputElement>(element) ||
         IsA<HTMLSelectElement>(element) || IsA<HTMLTextAreaElement>(element)) {
-      if (!RuntimeEnabledFeatures::BaseAppearanceInlineSizingEnabled()) {
-        return false;
-      }
       // Base appearance elements shouldn't have any special layout behavior
       // applied to them.
       if (!element->SupportsBaseAppearance(
