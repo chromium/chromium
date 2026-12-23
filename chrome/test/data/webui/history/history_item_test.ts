@@ -9,7 +9,7 @@ import {BrowserProxyImpl, CriticalActionType} from 'chrome://history/history.js'
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {pressAndReleaseKeyOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, hasStyle, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
 import {assertPx, createHistoryEntry, createSearchEntry} from './test_util.js';
@@ -154,6 +154,33 @@ suite('<history-item> unit test', function() {
         '#debug-container .debug-info');
     assertFalse(isVisible(debugInfos[3]!));
     assertFalse(isVisible(debugInfos[4]!));
+  });
+
+  test('checkbox uses aria-label without visible label container', async () => {
+    item.isCardStart = true;
+    await microtasksFinished();
+
+    const checkbox = item.$.checkbox;
+    const focusable = checkbox.getFocusableElement();
+    const initialLabel = focusable.getAttribute('aria-label');
+    assertTrue(!!initialLabel);
+    assertTrue(initialLabel.includes(item.item!.title));
+    assertTrue(initialLabel.includes(item.item!.domain));
+    assertTrue(initialLabel.includes(item.item!.dateRelativeDay));
+    assertFalse(focusable.hasAttribute('aria-labelledby'));
+    assertEquals('', checkbox.textContent.trim());
+    assertTrue(hasStyle(checkbox.$.labelContainer, 'display', 'none'));
+
+    // Updating the item (e.g. when cr-lazy-list recycles rows) refreshes the
+    // checkbox's accessible name.
+    const updatedItem = TEST_HISTORY_RESULTS[1]!;
+    item.item = updatedItem;
+    await microtasksFinished();
+    const updatedLabel = focusable.getAttribute('aria-label');
+    assertTrue(!!updatedLabel);
+    assertTrue(updatedLabel.includes(updatedItem.title));
+    assertTrue(updatedLabel.includes(updatedItem.domain));
+    assertNotEquals(initialLabel, updatedLabel);
   });
 });
 

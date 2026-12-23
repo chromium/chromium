@@ -675,14 +675,6 @@
   height: var(--item-height);
 }
 
-/* Visually hide the label but still allow the screen reader to
-  pick it up. */
-cr-checkbox::part(label-container) {
-  clip: rect(0,0,0,0);
-  display: block;
-  position: fixed;
-}
-
 <if expr="is_android">
 /* Separates row tiles. #background starts below this border. */
 :host(:not([is-card-start])) #card-collapse > [role=row] {

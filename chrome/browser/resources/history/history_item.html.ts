@@ -44,8 +44,8 @@ export function getHtml(this: HistoryItemElement) {
               @keydown="${this.onCheckboxSelectKeydown_}"
               @change="${this.onCheckboxChange_}" class="no-label"
               ?hidden="${this.selectionNotAllowed_}"
-              .disabled="${this.selectionNotAllowed_}">
-            ${this.getEntrySummary_()}
+              .disabled="${this.selectionNotAllowed_}"
+              aria-label-override="${this.getEntrySummary_()}">
           </cr-checkbox>
         </div>
         <!-- ARIA hidden to avoid redundancy since timestamp is already part of
