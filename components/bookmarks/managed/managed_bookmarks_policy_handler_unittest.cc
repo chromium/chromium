@@ -5,10 +5,12 @@
 #include "components/bookmarks/managed/managed_bookmarks_policy_handler.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/json/json_reader.h"
 #include "base/memory/ptr_util.h"
+#include "base/values.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/policy/core/browser/configuration_policy_pref_store.h"
 #include "components/policy/core/browser/configuration_policy_pref_store_test.h"
@@ -257,6 +259,237 @@ TEST_F(ManagedBookmarksPolicyHandlerTest, BadBookmark) {
   // which has stricter verification rules (see https://www.crbug/969706)
   EXPECT_FALSE(store_->GetValue(prefs::kManagedBookmarks, &pref_value));
   ASSERT_FALSE(pref_value);
+}
+
+TEST_F(ManagedBookmarksPolicyHandlerTest, FolderWithUrlAndChildren) {
+  PolicyMap policy;
+  policy.Set(kManagedBookmarks, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+             POLICY_SOURCE_CLOUD,
+             base::JSONReader::Read(R"(
+    [
+      {
+        "name": "Mixed Folder",
+        "url": "ignored.example.com",
+        "children": [
+          {"name": "Chromium", "url": "chromium.org"},
+          {"name": "Invalid Child", "url": ""}
+        ]
+      },
+      {
+        "name": "Empty Folder With Url",
+        "url": "ignored-empty.example.com",
+        "children": []
+      },
+      {
+        "name": "Only Invalid Children",
+        "url": "ignored-invalid.example.com",
+        "children": [
+          {"name": "Invalid Child", "url": "?"}
+        ]
+      }
+    ]
+  )",
+                                    base::JSON_PARSE_CHROMIUM_EXTENSIONS),
+             nullptr);
+  UpdateProviderPolicy(policy);
+
+  const base::Value* pref_value = nullptr;
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarks, &pref_value));
+  ASSERT_TRUE(pref_value);
+
+  std::optional<base::Value> expected =
+      base::JSONReader::Read(R"(
+    [
+      {
+        "name": "Mixed Folder",
+        "children": [
+          {"name": "Chromium", "url": "http://chromium.org/"}
+        ]
+      },
+      {
+        "name": "Empty Folder With Url",
+        "children": []
+      },
+      {
+        "name": "Only Invalid Children",
+        "children": []
+      }
+    ]
+  )",
+                             base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  EXPECT_EQ(expected, *pref_value);
+}
+
+TEST_F(ManagedBookmarksPolicyHandlerTest, InvalidUrlStringsFiltered) {
+  PolicyMap policy;
+  policy.Set(kManagedBookmarks, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+             POLICY_SOURCE_CLOUD,
+             base::JSONReader::Read(R"(
+    [
+      {"name": "Empty URL", "url": ""},
+      {"name": "Question Mark", "url": "?"},
+      {"name": "Malformed Scheme", "url": "http://"},
+      {"name": "Google", "url": "google.com"},
+      {
+        "name": "Folder",
+        "children": [
+          {"name": "Nested Empty", "url": ""},
+          {"name": "Nested Invalid", "url": "?"},
+          {"name": "Chromium", "url": "chromium.org"}
+        ]
+      }
+    ]
+  )",
+                                    base::JSON_PARSE_CHROMIUM_EXTENSIONS),
+             nullptr);
+  UpdateProviderPolicy(policy);
+
+  const base::Value* pref_value = nullptr;
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarks, &pref_value));
+  ASSERT_TRUE(pref_value);
+
+  std::optional<base::Value> expected =
+      base::JSONReader::Read(R"(
+    [
+      {"name": "Google", "url": "http://google.com/"},
+      {
+        "name": "Folder",
+        "children": [
+          {"name": "Chromium", "url": "http://chromium.org/"}
+        ]
+      }
+    ]
+  )",
+                             base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  EXPECT_EQ(expected, *pref_value);
+}
+
+TEST_F(ManagedBookmarksPolicyHandlerTest, MissingRequiredFieldsFiltered) {
+  PolicyMap policy;
+  policy.Set(kManagedBookmarks, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+             POLICY_SOURCE_CLOUD,
+             base::JSONReader::Read(R"(
+    [
+      {"url": "missing-name.example.com"},
+      {},
+      {"name": "Missing Url And Children"},
+      {"name": "Google", "url": "google.com"},
+      {
+        "name": "Folder",
+        "children": [
+          {"url": "nested-missing-name.example.com"},
+          {"name": "Nested Incomplete"},
+          {"name": "Chromium", "url": "chromium.org"}
+        ]
+      }
+    ]
+  )",
+                                    base::JSON_PARSE_CHROMIUM_EXTENSIONS),
+             nullptr);
+  UpdateProviderPolicy(policy);
+
+  const base::Value* pref_value = nullptr;
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarks, &pref_value));
+  ASSERT_TRUE(pref_value);
+
+  std::optional<base::Value> expected =
+      base::JSONReader::Read(R"(
+    [
+      {"name": "Google", "url": "http://google.com/"},
+      {
+        "name": "Folder",
+        "children": [
+          {"name": "Chromium", "url": "http://chromium.org/"}
+        ]
+      }
+    ]
+  )",
+                             base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  EXPECT_EQ(expected, *pref_value);
+}
+
+TEST_F(ManagedBookmarksPolicyHandlerTest, MultipleToplevelNames) {
+  PolicyMap policy;
+  policy.Set(kManagedBookmarks, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+             POLICY_SOURCE_CLOUD,
+             base::JSONReader::Read(R"(
+    [
+      {"toplevel_name": "First Folder"},
+      {"name": "Google", "url": "google.com"},
+      {"toplevel_name": "Second Folder"},
+      {"name": "Chromium", "url": "chromium.org"}
+    ]
+  )",
+                                    base::JSON_PARSE_CHROMIUM_EXTENSIONS),
+             nullptr);
+  UpdateProviderPolicy(policy);
+
+  const base::Value* folder_value = nullptr;
+  ASSERT_TRUE(
+      store_->GetValue(prefs::kManagedBookmarksFolderName, &folder_value));
+  ASSERT_TRUE(folder_value);
+  ASSERT_TRUE(folder_value->is_string());
+  EXPECT_EQ("First Folder", folder_value->GetStr());
+
+  const base::Value* pref_value = nullptr;
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarks, &pref_value));
+  ASSERT_TRUE(pref_value);
+
+  std::optional<base::Value> expected =
+      base::JSONReader::Read(R"(
+    [
+      {"name": "Google", "url": "http://google.com/"},
+      {"name": "Chromium", "url": "http://chromium.org/"}
+    ]
+  )",
+                             base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  EXPECT_EQ(expected, *pref_value);
+}
+
+TEST_F(ManagedBookmarksPolicyHandlerTest, EmptyPolicyList) {
+  PolicyMap policy;
+  policy.Set(kManagedBookmarks, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+             POLICY_SOURCE_CLOUD, base::Value(base::ListValue()), nullptr);
+  UpdateProviderPolicy(policy);
+
+  const base::Value* folder_value = nullptr;
+  ASSERT_TRUE(
+      store_->GetValue(prefs::kManagedBookmarksFolderName, &folder_value));
+  ASSERT_TRUE(folder_value);
+  ASSERT_TRUE(folder_value->is_string());
+  EXPECT_EQ("", folder_value->GetStr());
+
+  const base::Value* pref_value = nullptr;
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarks, &pref_value));
+  ASSERT_TRUE(pref_value);
+  EXPECT_EQ(base::Value(base::ListValue()), *pref_value);
+}
+
+TEST_F(ManagedBookmarksPolicyHandlerTest, UnsetPolicy) {
+  UpdateProviderPolicy(PolicyMap());
+
+  EXPECT_FALSE(store_->GetValue(prefs::kManagedBookmarks, nullptr));
+  EXPECT_FALSE(store_->GetValue(prefs::kManagedBookmarksFolderName, nullptr));
+
+  // Verify clearing a previously populated policy removes both prefs.
+  PolicyMap populated;
+  populated.Set(kManagedBookmarks, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+                POLICY_SOURCE_CLOUD,
+                base::JSONReader::Read(R"(
+    [
+      {"toplevel_name": "Managed"},
+      {"name": "Google", "url": "google.com"}
+    ]
+  )",
+                                       base::JSON_PARSE_CHROMIUM_EXTENSIONS),
+                nullptr);
+  UpdateProviderPolicy(populated);
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarks, nullptr));
+  ASSERT_TRUE(store_->GetValue(prefs::kManagedBookmarksFolderName, nullptr));
+
+  UpdateProviderPolicy(PolicyMap());
+  EXPECT_FALSE(store_->GetValue(prefs::kManagedBookmarks, nullptr));
+  EXPECT_FALSE(store_->GetValue(prefs::kManagedBookmarksFolderName, nullptr));
 }
 
 }  // namespace bookmarks
