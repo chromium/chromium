@@ -1716,7 +1716,6 @@ crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/painting/marker-006.sv
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/painting/reftests/display-none-mask.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/painting/reftests/marker-path-022.svg [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/painting/reftests/marker-path-023.svg [ Failure ]
-crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/render/order/z-index.svg [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/shapes/reftests/ellipse-auto-rx-clip-path.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/shapes/reftests/ellipse-auto-rx-css-clip-path.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/shapes/reftests/pathlength-003.svg [ Failure ]
