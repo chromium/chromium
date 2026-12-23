@@ -69,6 +69,7 @@
 #include "components/autofill/core/common/logging/log_buffer.h"
 #include "components/autofill/core/common/logging/log_macros.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 #include "third_party/icu/source/i18n/unicode/regex.h"
 
 namespace autofill {
@@ -439,11 +440,15 @@ std::optional<MatchInfo> FormFieldParser::FieldMatchesMatchPatternRef(
     std::string_view regex_name,
     std::initializer_list<MatchParams (*)(const MatchParams&)> projections) {
   // Calling the regex engine with multiple smaller regexes is less efficient
-  // than calling it with one larger regex. For this reasons, positive_patterns
+  // than calling it with one larger regex. For this reason, positive patterns
   // are batched by OR-ing them together. Since matching further depends on the
-  // MatchAttributes of the pattern, `batched_patterns` is used to group them by
-  // MatchAttributes.
-  base::flat_map<DenseSet<MatchAttribute>, std::vector<std::u16string_view>>
+  // `MatchAttribute`s of the pattern, `batched_patterns` groups them by
+  // `MatchAttribute`s using inline storage to avoid heap allocations in the
+  // common case.
+  using PatternList = absl::InlinedVector<std::u16string_view, 4>;
+  base::flat_map<
+      DenseSet<MatchAttribute>, PatternList, std::less<>,
+      absl::InlinedVector<std::pair<DenseSet<MatchAttribute>, PatternList>, 3>>
       batched_patterns;
   base::span<const MatchPatternRef> patterns =
       GetMatchPatterns(regex_name, context.page_language, context.pattern_file);
@@ -458,11 +463,10 @@ std::optional<MatchInfo> FormFieldParser::FieldMatchesMatchPatternRef(
         match_params = (*projection)(match_params);
       }
     }
-    if (!MatchesFormControlType(field.form_control_type(),
-                                match_params.field_types)) {
-      continue;
-    }
-    if (!pattern.IsActive(context.active_features)) {
+    if (match_params.attributes.empty() ||
+        !MatchesFormControlType(field.form_control_type(),
+                                match_params.field_types) ||
+        !pattern.IsActive(context.active_features)) {
       continue;
     }
 
@@ -492,18 +496,16 @@ std::optional<MatchInfo> FormFieldParser::FieldMatchesMatchPatternRef(
       }
     }
 
-    auto it = batched_patterns.lower_bound(reduced_attributes);
-    if (it != batched_patterns.end() && it->first == reduced_attributes) {
-      it->second.push_back((*pattern_ref).positive_pattern);
-    } else {
-      batched_patterns.insert(
-          it, {reduced_attributes, {(*pattern_ref).positive_pattern}});
-    }
+    batched_patterns[reduced_attributes].push_back(pattern.positive_pattern);
   }
   for (const auto& [attributes, positive_patterns] : batched_patterns) {
-    if (auto match_info =
-            Match(context, field, base::JoinString(positive_patterns, u"|"),
-                  attributes, regex_name)) {
+    if (std::optional<MatchInfo> match_info =
+            positive_patterns.size() == 1
+                ? Match(context, field, positive_patterns[0], attributes,
+                        regex_name)
+                : Match(context, field,
+                        base::JoinString(positive_patterns, u"|"), attributes,
+                        regex_name)) {
       return match_info;
     }
   }
