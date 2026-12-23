@@ -257,10 +257,6 @@ class CORE_EXPORT PointerEventManager final
   // Adjust pointer event and set the best adjusted target.
   void AdjustPointerEvent(WebPointerEvent& pointer_event, Node*& adjusted_node);
 
-  // Check if the SkipTouchEventFilter experiment is configured to skip
-  // filtering on the given event.
-  bool ShouldFilterEvent(PointerEvent* pointer_event);
-
   struct ActiveDragPointer {
     static ActiveDragPointer FromEvent(const WebPointerEvent& event);
 
@@ -329,12 +325,6 @@ class CORE_EXPORT PointerEventManager final
   // The area around an editable region where handwriting should still be
   // possible.
   int handwriting_radius_ = kStylusWritableAdjustmentSizeDip;
-
-  // These flags are set for the SkipTouchEventFilter experiment. The
-  // experiment either skips filtering discrete (touch start/end) events to the
-  // main thread, or all events (touch start/end/move).
-  bool skip_touch_filter_discrete_ = false;
-  bool skip_touch_filter_all_ = false;
 
   struct {
     DOMNodeIdType target;

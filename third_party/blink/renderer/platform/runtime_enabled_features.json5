@@ -2795,6 +2795,13 @@
       status: "stable",
     },
     {
+      // Kill-switch for always running EventDispatcher::Dispatch for discrete
+      // pointer events (pointerdown, pointerup, pointercancel) even when no
+      // pointer event listeners are registered.
+      name: "DispatchDiscretePointerEvents",
+      status: "stable",
+    },
+    {
       // `kHidden` and `kHiddenButPainting` visibility states are treated as
       // hidden in the sense of `document.visibilityState`.  However, they are
       // handled differently internally.  For example, video playback should

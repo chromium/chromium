@@ -5,7 +5,6 @@
 #include "third_party/blink/renderer/core/input/pointer_event_manager.h"
 
 #include "base/feature_list.h"
-#include "base/metrics/field_trial_params.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
@@ -46,12 +45,6 @@ namespace blink {
 
 namespace {
 
-// Field trial name for skipping touch filtering
-const char kSkipTouchEventFilterTrial[] = "SkipTouchEventFilter";
-const char kSkipTouchEventFilterTrialProcessParamName[] =
-    "skip_filtering_process";
-const char kSkipTouchEventFilterTrialTypeParamName[] = "type";
-
 size_t ToPointerTypeIndex(WebPointerProperties::PointerType t) {
   return static_cast<size_t>(t);
 }
@@ -90,6 +83,12 @@ bool HasPointerEventListener(const EventHandlerRegistry& registry) {
              EventHandlerRegistry::kPointerRawUpdateEvent);
 }
 
+bool IsDiscretePointerEventType(const AtomicString& event_type) {
+  return event_type == event_type_names::kPointerdown ||
+         event_type == event_type_names::kPointerup ||
+         event_type == event_type_names::kPointercancel;
+}
+
 const AtomicString& MouseEventNameForPointerEventInputType(
     const WebInputEvent::Type& event_type) {
   switch (event_type) {
@@ -113,18 +112,6 @@ PointerEventManager::PointerEventManager(LocalFrame& frame,
       touch_event_manager_(MakeGarbageCollected<TouchEventManager>(frame)),
       mouse_event_manager_(mouse_event_manager) {
   Clear();
-  if (RuntimeEnabledFeatures::SkipTouchEventFilterEnabled() &&
-      base::GetFieldTrialParamValue(
-          kSkipTouchEventFilterTrial,
-          kSkipTouchEventFilterTrialProcessParamName) ==
-          "browser_and_renderer") {
-    skip_touch_filter_discrete_ = true;
-    if (base::GetFieldTrialParamValue(
-            kSkipTouchEventFilterTrial,
-            kSkipTouchEventFilterTrialTypeParamName) == "all") {
-      skip_touch_filter_all_ = true;
-    }
-  }
 }
 
 void PointerEventManager::Clear() {
@@ -147,8 +134,6 @@ void PointerEventManager::Clear() {
     resize_position_to_size_transform_ = {};
     resize_pointer_.reset();
   }
-  skip_touch_filter_discrete_ = false;
-  skip_touch_filter_all_ = false;
   discarded_event_.target = DOMNodeIdType();
   discarded_event_.time = base::TimeTicks();
 }
@@ -196,7 +181,6 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
     return WebInputEventResult::kNotHandled;
 
   const AtomicString& event_type = pointer_event->type();
-  bool should_filter = ShouldFilterEvent(pointer_event);
   // We are about to dispatch this event. It has to be trusted at this point.
   pointer_event->SetTrusted(true);
   Node* target_node = target->ToNode();
@@ -255,9 +239,17 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
     }
   }
 
-  if (should_filter &&
-      !HasPointerEventListener(frame_->GetEventHandlerRegistry()))
+  // Discrete interaction events (pointerdown, pointerup, pointercancel) are
+  // always dispatched so EventDispatcher (and EventTiming /
+  // ResponsivenessMetrics) observes them even without pointer event listeners.
+  const bool always_dispatch =
+      RuntimeEnabledFeatures::DispatchDiscretePointerEventsEnabled() &&
+      IsDiscretePointerEventType(event_type);
+
+  if (!always_dispatch &&
+      !HasPointerEventListener(frame_->GetEventHandlerRegistry())) {
     return WebInputEventResult::kNotHandled;
+  }
 
   if (event_type == event_type_names::kPointerdown) {
     auto* html_canvas_element = DynamicTo<HTMLCanvasElement>(target->ToNode());
@@ -270,7 +262,7 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
   bool listeners_exist =
       !check_for_listener || target->HasEventListeners(event_type);
 
-  if (!should_filter || listeners_exist) {
+  if (always_dispatch || listeners_exist) {
     DispatchEventResult dispatch_result = target->DispatchEvent(*pointer_event);
     return event_handling_util::ToWebInputEventResult(dispatch_result);
   }
@@ -607,27 +599,6 @@ void PointerEventManager::AdjustPointerEvent(WebPointerEvent& pointer_event,
     if (adjusted)
       pointer_event.SetPositionInWidget(adjusted_point.x(), adjusted_point.y());
   }
-}
-
-bool PointerEventManager::ShouldFilterEvent(PointerEvent* pointer_event) {
-  // Filter as normal if the experiment is disabled.
-  if (!skip_touch_filter_discrete_)
-    return true;
-
-  // If the experiment is enabled and the event is pointer up/down, do not
-  // filter.
-  if (pointer_event->type() == event_type_names::kPointerdown ||
-      pointer_event->type() == event_type_names::kPointerup) {
-    return false;
-  }
-  // If the experiment is "all", do not filter pointermove.
-  if (skip_touch_filter_all_ &&
-      pointer_event->type() == event_type_names::kPointermove)
-    return false;
-
-  // Continue filtering other types of events, even thought the experiment is
-  // enabled.
-  return true;
 }
 
 event_handling_util::PointerEventTarget
