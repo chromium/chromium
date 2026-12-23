@@ -22,6 +22,7 @@
 #include "chrome/browser/media/router/providers/dial/dial_media_route_provider_metrics.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/media_router/common/media_source.h"
+#include "third_party/blink/public/mojom/presentation/presentation.mojom-shared.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/origin.h"
 

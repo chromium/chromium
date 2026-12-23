@@ -18,6 +18,7 @@
 #if BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE)
 #include "components/viz/host/gpu_client.h"
 #include "content/public/browser/gpu_client.h"
+#include "services/viz/privileged/mojom/gl/gpu_client_type.mojom-shared.h"
 #endif  // BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE)
 
 namespace content {

@@ -20,6 +20,7 @@
 #include "content/test/test_web_contents.h"
 #include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/commit_result/commit_result.mojom-shared.h"
 
 namespace content {
 

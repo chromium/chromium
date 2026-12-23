@@ -16,6 +16,7 @@
 #include "content/public/browser/speech_recognition_session_preamble.h"
 #include "media/mojo/mojom/speech_recognition.mojom.h"
 #include "media/mojo/mojom/speech_recognition_grammar.mojom.h"
+#include "media/mojo/mojom/speech_recognizer.mojom-shared.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/origin.h"
 

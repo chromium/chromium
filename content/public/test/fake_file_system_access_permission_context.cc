@@ -6,6 +6,7 @@
 
 #include "base/files/file_path.h"
 #include "content/browser/file_system_access/fixed_file_system_access_permission_grant.h"
+#include "third_party/blink/public/mojom/permissions/permission_status.mojom-shared.h"
 
 namespace content {
 

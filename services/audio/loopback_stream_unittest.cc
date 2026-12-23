@@ -28,6 +28,7 @@
 #include "media/base/audio_processing_metadata.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/channel_layout.h"
+#include "media/mojo/mojom/media_types.mojom-shared.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"

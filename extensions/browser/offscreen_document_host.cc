@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 

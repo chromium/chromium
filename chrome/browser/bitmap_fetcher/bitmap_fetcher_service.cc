@@ -24,6 +24,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "net/base/load_flags.h"
 #include "services/data_decoder/public/cpp/data_decoder.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 namespace {

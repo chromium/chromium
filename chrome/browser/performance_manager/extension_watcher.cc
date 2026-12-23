@@ -12,6 +12,7 @@
 #include "components/performance_manager/embedder/performance_manager_registry.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_extension_constants.h"

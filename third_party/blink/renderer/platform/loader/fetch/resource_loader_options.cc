@@ -32,6 +32,7 @@
 
 #include <utility>
 
+#include "services/network/public/mojom/content_security_policy.mojom-shared.h"
 #include "services/network/public/mojom/url_loader_factory.mojom-blink.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 

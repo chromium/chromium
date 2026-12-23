@@ -17,6 +17,7 @@
 #include "media/base/audio_bus.h"
 #include "media/base/audio_processing_metadata.h"
 #include "media/base/vector_math.h"
+#include "media/mojo/mojom/media_types.mojom-shared.h"
 #include "mojo/public/cpp/system/buffer.h"
 #include "mojo/public/cpp/system/platform_handle.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"

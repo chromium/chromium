@@ -161,6 +161,7 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "extensions/browser/view_type_utils.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 namespace {

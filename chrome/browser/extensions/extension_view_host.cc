@@ -16,6 +16,7 @@
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/process_util.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 

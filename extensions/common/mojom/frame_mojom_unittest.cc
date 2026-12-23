@@ -10,6 +10,7 @@
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/extra_response_data.mojom.h"
 #include "extensions/common/mojom/frame.mojom.h"
+#include "extensions/common/mojom/injection_type.mojom-shared.h"
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"

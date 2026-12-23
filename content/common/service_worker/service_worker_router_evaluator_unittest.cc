@@ -9,6 +9,7 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "content/common/features.h"
+#include "services/network/public/mojom/service_worker_router_info.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"

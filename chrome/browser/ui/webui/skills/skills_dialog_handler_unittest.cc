@@ -19,6 +19,7 @@
 #include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #include "components/skills/mocks/mock_skills_service.h"
 #include "components/skills/public/skill.mojom.h"
+#include "components/skills/public/skill_metrics.mojom-shared.h"
 #include "components/skills/public/skills_metrics.h"
 #include "components/skills/public/skills_service.h"
 #include "content/public/browser/web_contents.h"

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "components/metrics/call_stacks/call_stack_profile_metrics_provider.h"
+#include "components/metrics/public/mojom/profile_params.mojom-shared.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 
 namespace metrics {

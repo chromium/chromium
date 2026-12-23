@@ -58,6 +58,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/socket_factory.mojom.h"
+#include "services/viz/privileged/mojom/gl/gpu_client_type.mojom-shared.h"
 #include "services/viz/public/mojom/gpu.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/display/display.h"

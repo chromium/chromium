@@ -26,6 +26,7 @@
 #include "extensions/browser/extension_host_registry.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/mojom/api_permission_id.mojom.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"

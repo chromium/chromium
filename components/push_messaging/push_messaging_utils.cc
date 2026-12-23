@@ -8,6 +8,7 @@
 #include "base/version_info/channel.h"
 #include "components/push_messaging/push_messaging_constants.h"
 #include "components/push_messaging/push_messaging_features.h"
+#include "third_party/blink/public/mojom/push_messaging/push_messaging_status.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace push_messaging {

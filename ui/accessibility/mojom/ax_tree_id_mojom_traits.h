@@ -6,6 +6,7 @@
 #define UI_ACCESSIBILITY_MOJOM_AX_TREE_ID_MOJOM_TRAITS_H_
 
 #include "mojo/public/cpp/base/unguessable_token_mojom_traits.h"
+#include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/mojom/ax_tree_id.mojom-shared.h"
 

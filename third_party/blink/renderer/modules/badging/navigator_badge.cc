@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/badging/navigator_badge.h"
 
 #include "build/build_config.h"
+#include "third_party/blink/public/mojom/permissions/permission_status.mojom-shared.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"

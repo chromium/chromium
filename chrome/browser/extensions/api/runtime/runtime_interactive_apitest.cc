@@ -19,6 +19,7 @@
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_host_test_helper.h"
 #include "extensions/browser/script_executor.h"
+#include "extensions/common/mojom/view_type.mojom-shared.h"
 #include "extensions/test/test_extension_dir.h"
 
 namespace extensions {

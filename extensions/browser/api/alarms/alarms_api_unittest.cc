@@ -41,6 +41,7 @@
 #include "extensions/common/extension_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
 
 using JsAlarm = extensions::api::alarms::Alarm;
 

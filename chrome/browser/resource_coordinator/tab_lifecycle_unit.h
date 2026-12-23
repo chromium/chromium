@@ -15,6 +15,7 @@
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_source.h"
 #include "chrome/browser/resource_coordinator/time.h"
 #include "components/performance_manager/public/mojom/lifecycle.mojom-forward.h"
+#include "components/performance_manager/public/mojom/lifecycle.mojom-shared.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents_observer.h"
 

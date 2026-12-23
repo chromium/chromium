@@ -15,6 +15,7 @@
 #include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_credential_source.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-forward.h"
+#include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-shared.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-forward.h"
 
 namespace content::webid {

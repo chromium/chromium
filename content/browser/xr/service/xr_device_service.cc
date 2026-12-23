@@ -10,6 +10,7 @@
 #include "content/public/browser/gpu_client.h"
 #include "content/public/browser/service_process_host.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "services/viz/privileged/mojom/gl/gpu_client_type.mojom-shared.h"
 
 namespace content {
 

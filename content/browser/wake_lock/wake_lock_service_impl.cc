@@ -6,6 +6,7 @@
 
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "services/device/public/mojom/wake_lock.mojom-shared.h"
 #include "services/device/public/mojom/wake_lock_context.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 

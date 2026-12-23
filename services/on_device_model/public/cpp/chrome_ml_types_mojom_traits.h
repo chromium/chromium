@@ -6,6 +6,7 @@
 #define SERVICES_ON_DEVICE_MODEL_PUBLIC_CPP_CHROME_ML_TYPES_MOJOM_TRAITS_H_
 
 #include "services/on_device_model/ml/chrome_ml_types.h"
+#include "services/on_device_model/public/mojom/on_device_model.mojom-shared.h"
 #include "services/on_device_model/public/mojom/on_device_model_service.mojom-shared.h"
 #include "skia/public/mojom/bitmap_skbitmap_mojom_traits.h"
 #include "third_party/skia/include/core/SkBitmap.h"
