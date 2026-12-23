@@ -82,6 +82,8 @@ static_library("test_support") {
 
   if (enable_remoting_host) {
     sources += [
+      "live_browser_scenario_driver.cc",
+      "live_browser_scenario_driver.h",
       "local_cdp_client.cc",
       "local_cdp_client.h",
       "local_cdp_websocket.cc",
@@ -100,6 +102,7 @@ static_library("test_support") {
       "//base/test:test_support",
       "//net/traffic_annotation:test_support",
       "//remoting/protocol:test_support",
+      "//url",
     ]
   }
 
@@ -150,6 +153,7 @@ if (enable_remoting_host) {
 
     sources = [
       "benchmark_profiler_unittest.cc",
+      "live_browser_scenario_driver_unittest.cc",
       "local_cdp_client_unittest.cc",
       "local_cdp_websocket_unittest.cc",
       "synthetic_video_capturer_unittest.cc",
@@ -174,6 +178,7 @@ if (enable_remoting_host) {
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/webrtc_overrides:webrtc_component",
+      "//url",
     ]
   }
 }
