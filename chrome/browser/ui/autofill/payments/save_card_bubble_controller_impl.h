@@ -122,6 +122,15 @@ class SaveCardBubbleControllerImpl
   // controller.
   base::OnceClosure GetEndSaveCardPromptFlowCallback();
 
+  // Gets a callback that ends the save card flow to hand the save card bubble's
+  // `BubbleManager` slot off to the cross-device sign-in QR promo bubble.
+  // Unlike `GetEndSaveCardPromptFlowCallback()`, the `BubbleManager` does not
+  // show the next queued bubble until the QR promo bubble closes.
+  base::OnceClosure GetHandOffToCrossDeviceSigninQrPromoCallback();
+
+  // Returns whether the web contents related to the controller is active.
+  bool IsWebContentsActive() const;
+
   // SaveCardBubbleController:
   std::u16string GetWindowTitle() const override;
   std::u16string GetExplanatoryMessage() const override;
@@ -212,12 +221,13 @@ class SaveCardBubbleControllerImpl
 
   void OpenUrl(const GURL& url);
 
-  // Returns whether the web contents related to the controller is active.
-  bool IsWebContentsActive();
-
   // Hides the bubble if it currently being shown, and sets the bubble to
   // inactive, effectively ending the save card flow.
   void EndSaveCardPromptFlow();
+
+  // Ends the save card flow before the cross-device sign-in QR promo bubble
+  // replaces the save card bubble.
+  void HandOffToCrossDeviceSigninQrPromo();
 
   // Logs metrics when the bubble is closed.
   void LogBubbleCloseMetrics(PaymentsUiClosedReason reason);

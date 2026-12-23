@@ -313,6 +313,13 @@ SaveCardBubbleControllerImpl::GetEndSaveCardPromptFlowCallback() {
                         weak_ptr_factory_.GetWeakPtr());
 }
 
+base::OnceClosure
+SaveCardBubbleControllerImpl::GetHandOffToCrossDeviceSigninQrPromoCallback() {
+  return base::BindOnce(
+      &SaveCardBubbleControllerImpl::HandOffToCrossDeviceSigninQrPromo,
+      weak_ptr_factory_.GetWeakPtr());
+}
+
 std::u16string SaveCardBubbleControllerImpl::GetWindowTitle() const {
   switch (current_bubble_type_) {
     case PaymentsBubbleType::kLocalSave:
@@ -1048,7 +1055,7 @@ void SaveCardBubbleControllerImpl::OpenUrl(const GURL& url) {
       /*navigation_handle_callback=*/{});
 }
 
-bool SaveCardBubbleControllerImpl::IsWebContentsActive() {
+bool SaveCardBubbleControllerImpl::IsWebContentsActive() const {
   if (g_ignore_window_activation_for_testing) {
     return true;
   }
@@ -1064,6 +1071,13 @@ void SaveCardBubbleControllerImpl::EndSaveCardPromptFlow() {
   current_bubble_type_ = PaymentsBubbleType::kInactive;
   confirmation_ui_params_.reset();
   UpdatePageActionIcon();
+}
+
+void SaveCardBubbleControllerImpl::HandOffToCrossDeviceSigninQrPromo() {
+  // The QR promo bubble replaces the save card bubble: do not show the next
+  // queued bubble on top of it.
+  DoNotShowNextQueuedBubbleGuard guard = DoNotShowNextQueuedBubble();
+  EndSaveCardPromptFlow();
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(SaveCardBubbleControllerImpl);

@@ -63,6 +63,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/user_prefs/user_prefs.h"
@@ -108,6 +109,10 @@
 // TODO(crbug.com/407105162): Remove nogncheck when crbug.com/40147906 is fixed.
 #include "components/tabs/public/tab_interface.h"  // nogncheck
 #include "components/webauthn/content/browser/internal_authenticator_impl.h"
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#include "chrome/browser/ui/signin/promos/cross_device_signin_qr_promo_bubble_controller.h"
+#endif
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/407106692): Refactor for Platform-Specific Code Separation.
@@ -384,12 +389,11 @@ void ChromePaymentsAutofillClient::CreditCardUploadCompleted(
   if (SaveCardBubbleControllerImpl* controller =
           SaveCardBubbleControllerImpl::GetOrCreateForWebContents(
               web_contents())) {
-    // Only attempt to show the iOS payment promo if the card was successfully
-    // uploaded and there is no VCN enroll flow callback, and still fallback to
-    // normal confirmation bubble if showing the promo fails.
+    // Only attempt to show the cross-device QR or iOS payment promo if the card
+    // was successfully uploaded and there is no VCN enroll flow callback, and
+    // still fall back to the normal confirmation bubble if showing the promo
+    // fails.
     if (card_saved && !on_confirmation_closed_callback) {
-      base::OnceClosure promo_will_show_callback =
-          controller->GetEndSaveCardPromptFlowCallback();
       base::OnceClosure promo_not_shown_callback =
           controller->GetShowConfirmationForCardSuccessfullySavedCallback();
 
@@ -402,8 +406,39 @@ void ChromePaymentsAutofillClient::CreditCardUploadCompleted(
         return;
       }
 
+      // Post-save sign-in promos do not apply on ChromeOS, and the
+      // cross-device QR promo is currently DICE-only.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+      // The QR promo is anchored to the omnibox of the active tab and replaces
+      // the confirmation bubble. `MaybeShow()` checks tab activation and does
+      // not show on top of another active `BubbleManager` bubble (e.g. if one
+      // appeared while the async card upload was in flight), unless that bubble
+      // is the save card bubble being replaced.
+      if (controller->IsWebContentsActive()) {
+        if (auto* promo_controller =
+                CrossDeviceSigninQrPromoBubbleController::FromWebContents(
+                    web_contents());
+            promo_controller &&
+            promo_controller->MaybeShow(
+                CrossDeviceSigninPromoEntryPoint::kPaymentSave,
+                controller->GetHandOffToCrossDeviceSigninQrPromoCallback(),
+                /*replaced_bubble=*/controller)) {
+          return;
+        }
+      }
+      // Suppress the legacy iOS QR promo when the unified replacement is
+      // enabled (so ineligible/capped users don't fall back to it) or when a
+      // cross-device QR bubble is already open.
+      if (IsCrossDeviceSigninPromoBubbleOpen(browser->GetProfile()) ||
+          IsCrossDeviceSigninPromoEntryPointEnabled(
+              CrossDeviceSigninPromoEntryPoint::kPaymentSave)) {
+        std::move(promo_not_shown_callback).Run();
+        return;
+      }
+#endif
+
       ios_promos_utils::MaybeOverrideCardConfirmationBubbleWithIOSPaymentPromo(
-          browser, std::move(promo_will_show_callback),
+          browser, controller->GetEndSaveCardPromptFlowCallback(),
           std::move(promo_not_shown_callback));
 
       return;
