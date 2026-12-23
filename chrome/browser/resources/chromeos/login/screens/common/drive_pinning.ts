@@ -98,7 +98,7 @@ class DrivePinningScreen extends DrivePinningScreenElementBase {
         .screenFactory
         .establishDrivePinningScreenPipe(
             this.handler.$.bindNewPipeAndPassReceiver())
-        .then((response: any) => {
+        .then(response => {
           this.callbackRouter.$.bindHandle(response.pending.handle);
         });
     this.callbackRouter.setRequiredSpaceInfo.addListener(

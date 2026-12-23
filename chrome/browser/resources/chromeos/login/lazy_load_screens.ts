@@ -74,9 +74,3 @@ function addScreensAsync(): void {
     assert(false, 'NOTREACHED()');
   }
 }
-
-declare global {
-  interface Window {
-    scheduler: any;
-  }
-}

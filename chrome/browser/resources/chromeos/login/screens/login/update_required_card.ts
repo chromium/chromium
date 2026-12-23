@@ -260,7 +260,7 @@ export class UpdateRequired extends UpdateRequiredBase {
   /**
    * Simple equality comparison function.
    */
-  private eq(one: any, another: any): boolean {
+  private eq(one: unknown, another: unknown): boolean {
     return one === another;
   }
 

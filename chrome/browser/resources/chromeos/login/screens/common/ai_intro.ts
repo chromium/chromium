@@ -59,7 +59,7 @@ export class AiIntroScreen extends AiIntroScreenElementBase {
     OobeScreensFactoryBrowserProxy.getInstance()
         .screenFactory
         .establishAiIntroScreenPipe(this.handler.$.bindNewPipeAndPassReceiver())
-        .then((response: any) => {
+        .then(response => {
           this.callbackRouter.$.bindHandle(response.pending.handle);
         });
 

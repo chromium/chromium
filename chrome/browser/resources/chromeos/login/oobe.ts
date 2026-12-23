@@ -27,9 +27,9 @@ traceExecution(TraceEvent.FIRST_LINE_AFTER_IMPORTS);
 declare global {
   interface Window {
     $?: typeof $;
-    MultiTapDetector?: any;
-    Oobe?: any;
-    cr?: {ui?: {Oobe?: any}};
+    MultiTapDetector?: typeof MultiTapDetector;
+    Oobe?: typeof Oobe;
+    cr?: {ui?: {Oobe?: typeof Oobe}};
     OobeAPI?: OobeTestApi.OobeApiProvider;
   }
 }

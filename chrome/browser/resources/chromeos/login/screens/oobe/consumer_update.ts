@@ -158,7 +158,7 @@ class ConsumerUpdateScreen extends ConsumerUpdateScreenElementBase {
         .screenFactory
         .establishConsumerUpdateScreenPipe(
             this.handler.$.bindNewPipeAndPassReceiver())
-        .then((response: any) => {
+        .then(response => {
           this.callbackRouter.$.bindHandle(response.pending.handle);
         });
 

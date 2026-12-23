@@ -48,7 +48,7 @@ export class Oobe extends DisplayManager {
   /**
    * Shows the given screen.
    */
-  static showScreen(screen: {id: string, data: any}): void {
+  static showScreen(screen: {id: string, data: unknown}): void {
     Oobe.getInstance().showScreen(screen);
   }
 

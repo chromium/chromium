@@ -171,7 +171,7 @@ export class DisplayManager {
    * Switches to the next OOBE step.
    * @param nextStepIndex Index of the next step.
    */
-  private toggleStep(nextStepId: string, screenData: any): void {
+  private toggleStep(nextStepId: string, screenData: unknown): void {
     const oldStep = this.currentScreen;
     const newStep = $(nextStepId);
     assertInstanceof(
@@ -280,7 +280,7 @@ export class DisplayManager {
   /**
    * Show screen of given screen id.
    */
-  showScreen(screen: {id: string, data: any}): void {
+  showScreen(screen: {id: string, data: unknown}): void {
     // Do not allow any other screen to clobber the device disabled screen.
     const currentScreen = this.currentScreen;
     if (currentScreen && currentScreen.id === SCREEN_DEVICE_DISABLED) {

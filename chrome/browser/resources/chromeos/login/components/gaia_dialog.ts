@@ -27,6 +27,7 @@ import './common_styles/oobe_dialog_host_styles.css.js';
 import './dialogs/oobe_content_dialog.js';
 import './quick_start_entry_point.js';
 
+import type {AuthCompletedEvent, AuthDomainChangeEvent, AuthFlowChangeEvent, LoadAbortEvent} from '//oobe/gaia_auth_host/authenticator.js';
 import {Authenticator, AuthFlow} from '//oobe/gaia_auth_host/authenticator.js';
 import {assert} from '//resources/js/assert.js';
 import {sendWithPromise} from '//resources/js/cr.js';
@@ -269,112 +270,112 @@ export class GaiaDialog extends GaiaDialogBase {
   override ready(): void {
     super.ready();
     const webview = this.getFrame();
-    this.authenticator = new Authenticator(webview);
+    const authenticator = new Authenticator(webview);
+    this.authenticator = authenticator;
     /**
      * Event listeners for the events triggered by the authenticator.
      */
-    const authenticatorEventListeners: Record<string, (e: any) => void> = {
-      // Note for the lowercase of fired events.
-      'identifierEntered': (e: CustomEvent) => {
-        this.dispatchEvent(new CustomEvent(
-            'identifierentered',
-            {bubbles: true, composed: true, detail: e.detail}));
-      },
-      'loadAbort': (e: CustomEvent) => {
-        this.dispatchEvent(new CustomEvent(
-            'webviewerror', {bubbles: true, composed: true, detail: e.detail}));
-      },
-      'ready': () => {
-        this.dispatchEvent(
-            new CustomEvent('ready', {bubbles: true, composed: true}));
-      },
-      'showView': () => {
-        this.dispatchEvent(
-            new CustomEvent('showview', {bubbles: true, composed: true}));
-      },
-      'menuItemClicked': (e: CustomEvent) => {
-        if (e.detail === 'ee') {
-          this.dispatchEvent(new CustomEvent(
-              'startenrollment', {bubbles: true, composed: true}));
-        }
-      },
-      'backButton': (e: CustomEvent) => {
-        this.canGoBack = !!e.detail;
-        this.getFrame().focus();
-      },
-
-      'setPrimaryActionEnabled': (e: CustomEvent) => {
-        this.primaryActionButtonEnabled = e.detail;
-        this.maybeClickPrimaryActionButtonForTesting();
-      },
-      'setPrimaryActionLabel': (e: CustomEvent) => {
-        this.primaryActionButtonLabel = e.detail;
-        this.maybeClickPrimaryActionButtonForTesting();
-      },
-      'setSecondaryActionEnabled': (e: CustomEvent) => {
-        this.secondaryActionButtonEnabled = e.detail;
-      },
-      'setSecondaryActionLabel': (e: CustomEvent) => {
-        this.secondaryActionButtonLabel = e.detail;
-      },
-      'setAllActionsEnabled': (e: CustomEvent) => {
-        this.primaryActionButtonEnabled = e.detail;
-        this.secondaryActionButtonEnabled = e.detail;
-        this.maybeClickPrimaryActionButtonForTesting();
-      },
-      'videoEnabledChange': (e: CustomEvent) => {
-        this.videoEnabled = e.detail.newValue;
-      },
-      'authFlowChange': (e: CustomEvent) => {
-        this.authFlow = e.detail.newValue;
-      },
-      'authDomainChange': (e: CustomEvent) => {
-        this.authDomain = e.detail.newValue;
-      },
-      'dialogShown': () => {
-        this.navigationEnabled = false;
-        chrome.send('enableShelfButtons', [false]);
-      },
-      'dialogHidden': () => {
-        this.navigationEnabled = true;
-        chrome.send('enableShelfButtons', [true]);
-      },
-      'exit': () => {
-        this.dispatchEvent(
-            new CustomEvent('exit', {bubbles: true, composed: true}));
-      },
-      'removeUserByEmail': (e: CustomEvent) => {
-        this.dispatchEvent(new CustomEvent(
-            'removeuserbyemail',
-            {bubbles: true, composed: true, detail: e.detail}));
-      },
-      'apiPasswordAdded': () => {
-        // Only record the metric for Gaia flow without 3rd-party SAML IdP.
-        if (this.authFlow !== AuthFlow.DEFAULT) {
-          return;
-        }
-        chrome.send(
-            'metricsHandler:recordBooleanHistogram',
-            [CHROMEOS_GAIA_PASSWORD_METRIC, false]);
-        chrome.send('passwordEntered');
-      },
-      'authCompleted': (e: CustomEvent) => {
-        // Only record the metric for Gaia flow without 3rd-party SAML IdP.
-        if (this.authFlow === AuthFlow.DEFAULT) {
-          chrome.send(
-              'metricsHandler:recordBooleanHistogram',
-              [CHROMEOS_GAIA_PASSWORD_METRIC, true]);
-        }
-        this.dispatchEvent(new CustomEvent(
-            'authcompleted',
-            {bubbles: true, composed: true, detail: e.detail}));
-      },
+    const addListener = <T = void>(
+        eventName: string, listener: (e: CustomEvent<T>) => void) => {
+      authenticator.addEventListener(eventName, listener as EventListener);
     };
 
-    for (const eventName in authenticatorEventListeners) {
-      this.authenticator.addEventListener(
-          eventName, authenticatorEventListeners[eventName].bind(this));
-    }
+    // Note for the lowercase of fired events.
+    addListener(
+        'identifierEntered', (e: CustomEvent<{accountIdentifier: string}>) => {
+          this.dispatchEvent(new CustomEvent(
+              'identifierentered',
+              {bubbles: true, composed: true, detail: e.detail}));
+        });
+    addListener('loadAbort', (e: LoadAbortEvent) => {
+      this.dispatchEvent(new CustomEvent(
+          'webviewerror', {bubbles: true, composed: true, detail: e.detail}));
+    });
+    addListener('ready', () => {
+      this.dispatchEvent(
+          new CustomEvent('ready', {bubbles: true, composed: true}));
+    });
+    addListener('showView', () => {
+      this.dispatchEvent(
+          new CustomEvent('showview', {bubbles: true, composed: true}));
+    });
+    addListener('menuItemClicked', (e: CustomEvent<string>) => {
+      if (e.detail === 'ee') {
+        this.dispatchEvent(new CustomEvent(
+            'startenrollment', {bubbles: true, composed: true}));
+      }
+    });
+    addListener('backButton', (e: CustomEvent<unknown>) => {
+      this.canGoBack = !!e.detail;
+      this.getFrame().focus();
+    });
+    addListener('setPrimaryActionEnabled', (e: CustomEvent<boolean>) => {
+      this.primaryActionButtonEnabled = e.detail;
+      this.maybeClickPrimaryActionButtonForTesting();
+    });
+    addListener('setPrimaryActionLabel', (e: CustomEvent<string>) => {
+      this.primaryActionButtonLabel = e.detail;
+      this.maybeClickPrimaryActionButtonForTesting();
+    });
+    addListener('setSecondaryActionEnabled', (e: CustomEvent<boolean>) => {
+      this.secondaryActionButtonEnabled = e.detail;
+    });
+    addListener('setSecondaryActionLabel', (e: CustomEvent<string>) => {
+      this.secondaryActionButtonLabel = e.detail;
+    });
+    addListener('setAllActionsEnabled', (e: CustomEvent<boolean>) => {
+      this.primaryActionButtonEnabled = e.detail;
+      this.secondaryActionButtonEnabled = e.detail;
+      this.maybeClickPrimaryActionButtonForTesting();
+    });
+    addListener(
+        'videoEnabledChange',
+        (e: CustomEvent<{oldValue: boolean, newValue: boolean}>) => {
+          this.videoEnabled = e.detail.newValue;
+        });
+    addListener('authFlowChange', (e: AuthFlowChangeEvent) => {
+      this.authFlow = e.detail.newValue;
+    });
+    addListener('authDomainChange', (e: AuthDomainChangeEvent) => {
+      this.authDomain = e.detail.newValue;
+    });
+    addListener('dialogShown', () => {
+      this.navigationEnabled = false;
+      chrome.send('enableShelfButtons', [false]);
+    });
+    addListener('dialogHidden', () => {
+      this.navigationEnabled = true;
+      chrome.send('enableShelfButtons', [true]);
+    });
+    addListener('exit', () => {
+      this.dispatchEvent(
+          new CustomEvent('exit', {bubbles: true, composed: true}));
+    });
+    addListener('removeUserByEmail', (e: CustomEvent<string>) => {
+      this.dispatchEvent(new CustomEvent(
+          'removeuserbyemail',
+          {bubbles: true, composed: true, detail: e.detail}));
+    });
+    addListener('apiPasswordAdded', () => {
+      // Only record the metric for Gaia flow without 3rd-party SAML IdP.
+      if (this.authFlow !== AuthFlow.DEFAULT) {
+        return;
+      }
+      chrome.send(
+          'metricsHandler:recordBooleanHistogram',
+          [CHROMEOS_GAIA_PASSWORD_METRIC, false]);
+      chrome.send('passwordEntered');
+    });
+    addListener('authCompleted', (e: AuthCompletedEvent) => {
+      // Only record the metric for Gaia flow without 3rd-party SAML IdP.
+      if (this.authFlow === AuthFlow.DEFAULT) {
+        chrome.send(
+            'metricsHandler:recordBooleanHistogram',
+            [CHROMEOS_GAIA_PASSWORD_METRIC, true]);
+      }
+      this.dispatchEvent(new CustomEvent(
+          'authcompleted', {bubbles: true, composed: true, detail: e.detail}));
+    });
 
     sendWithPromise<boolean>('getIsSshConfigured')
         .then(this.updateSshWarningVisibility.bind(this));

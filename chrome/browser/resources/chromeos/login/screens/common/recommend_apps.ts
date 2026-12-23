@@ -23,6 +23,7 @@ import {LoginScreenMixin} from '../../components/mixins/login_screen_mixin.js';
 import {MultiStepMixin} from '../../components/mixins/multi_step_mixin.js';
 import {OobeDialogHostMixin} from '../../components/mixins/oobe_dialog_host_mixin.js';
 import {OobeI18nMixin} from '../../components/mixins/oobe_i18n_mixin.js';
+import type {OobeAppsListApp} from '../../components/oobe_apps_list.js';
 import {OobeAppsList} from '../../components/oobe_apps_list.js';
 
 import {getTemplate} from './recommend_apps.html.js';
@@ -42,15 +43,6 @@ interface AppFetchedData {
   description: string;
   contains_ads: boolean;
   package_name: string;
-}
-
-interface AppData {
-  title: string;
-  icon_url: string;
-  tags: string[];
-  description: string;
-  package_name: string;
-  checked: boolean;
 }
 
 const RecommendAppsElementBase = OobeDialogHostMixin(
@@ -80,7 +72,7 @@ class RecommendAppsElement extends RecommendAppsElementBase {
   }
 
   declare appsSelected: number;
-  declare appList: AppData[];
+  declare appList: OobeAppsListApp[];
   initialized: boolean;
 
   constructor() {

@@ -17,7 +17,7 @@ import '../../components/dialogs/oobe_loading_dialog.js';
 import '../../components/dialogs/oobe_modal_dialog.js';
 import '../../components/gaia_dialog.js';
 
-import type {Authenticator} from '//oobe/gaia_auth_host/authenticator.js';
+import type {Authenticator, AuthParams} from '//oobe/gaia_auth_host/authenticator.js';
 import {AuthFlow, AuthMode, SUPPORTED_PARAMS} from '//oobe/gaia_auth_host/authenticator.js';
 import {assert} from '//resources/js/assert.js';
 import {sendWithPromise} from '//resources/js/cr.js';
@@ -86,6 +86,13 @@ enum EnrollmentNudgeUserAction {
   USE_ANOTHER_ACCOUNT_BUTTON = 1,
   MAX = 2,
 }
+
+type GaiaAuthenticatorParams = Partial<AuthParams>&{
+  webviewPartitionName: string,
+  screenMode: ScreenAuthMode,
+  enterpriseManagedDevice: boolean,
+  hasDeviceOwner: boolean,
+};
 
 const GaiaSigninElementBase =
     LoginScreenMixin(MultiStepMixin(OobeI18nMixin(PolymerElement)));
@@ -269,7 +276,7 @@ export class GaiaSigninElement extends GaiaSigninElementBase {
   declare private isClosable: boolean;
   declare private emailDomain: string;
   declare private authCompleted: boolean;
-  private authenticatorParams: null|any;
+  private authenticatorParams: AuthParams|null;
   private email: string;
   private loadingTimer: number|undefined;
   private loadAnimationGuardTimer: number|undefined;
@@ -560,7 +567,7 @@ export class GaiaSigninElement extends GaiaSigninElementBase {
    * @param data Input for authenticator parameters.
    * @suppress {missingProperties}
    */
-  loadAuthenticator(data: any) {
+  loadAuthenticator(data: GaiaAuthenticatorParams) {
     this.authenticator.setWebviewPartition(data.webviewPartitionName);
 
     this.authCompleted = false;
@@ -569,7 +576,7 @@ export class GaiaSigninElement extends GaiaSigninElementBase {
     // Reset the PIN dialog, in case it's shown.
     this.closePinDialog();
 
-    const params: any = {};
+    const params: Partial<AuthParams> = {};
     SUPPORTED_PARAMS.forEach(name => {
       if (data.hasOwnProperty(name)) {
         params[name] = data[name];
@@ -581,7 +588,7 @@ export class GaiaSigninElement extends GaiaSigninElementBase {
         !(data.enterpriseManagedDevice || data.hasDeviceOwner);
     params.isFirstUser = !(data.enterpriseManagedDevice || data.hasDeviceOwner);
 
-    this.authenticatorParams = params;
+    this.authenticatorParams = params as AuthParams;
 
     this.loadAuthenticator_(params.doSamlRedirect);
     chrome.send('authenticatorLoaded');

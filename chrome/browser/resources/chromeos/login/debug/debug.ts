@@ -269,16 +269,21 @@ interface ScreenDefType {
   index?: number;
   skipScreenshots?: boolean;
   defaultState?: string;
-  data?: any;
+  data?: unknown;
   handledSteps?: string;
   states?: StateDefType[];
-  stateMap?: Record<string, any>;
+  stateMap?: Record<string, StateDefType>;
 }
 
 interface StateDefType {
   id: string;
-  data?: any;
-  trigger?: (screen: HTMLElement|null) => void;
+  data?: unknown;
+  // TODO(crbug.com/494464740): Properly type triggers against their concrete
+  // screen elements instead of using `any`. Several existing debug states call
+  // private, renamed, or removed screen methods (e.g. `connect`,
+  // `ad-password-change`, `fatal-error`, `pin-setup`, `gaia-signin`).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  trigger?: (screen: any) => void;
 }
 
 /**
@@ -300,7 +305,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'searching',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setKeyboardDeviceName('Some Keyboard');
           screen.setPointingDeviceName('Some Mouse');
           screen.setKeyboardState('searching');
@@ -312,7 +317,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'connected',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setKeyboardDeviceName('Some Keyboard');
           screen.setPointingDeviceName('Some Mouse');
           screen.setKeyboardState('connected');
@@ -324,7 +329,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'pairing-pin',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setKeyboardDeviceName('Some Keyboard');
           screen.setPointingDeviceName('Some Mouse');
           screen.setKeyboardState('pairing');
@@ -337,7 +342,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'touchscreen-detected',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setKeyboardDeviceName('Some Keyboard');
           screen.setPointingDeviceName('Some Mouse');
           screen.setKeyboardState('searching');
@@ -360,33 +365,33 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'default',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.closeTimezoneSection_();
         },
       },
       {
         id: 'acessibility',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onWelcomeAccessibilityButtonClicked_();
         },
       },
       {
         id: 'languages',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onWelcomeSelectLanguageButtonClicked_();
         },
       },
       {
         // Available on Chromebox for meetings.
         id: 'timezone',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onWelcomeTimezoneButtonClicked_();
         },
       },
       {
         // Advanced options, shown by long press on "Welcome!" title.
         id: 'adv-options',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onWelcomeLaunchAdvancedOptions_();
         },
       },
@@ -399,7 +404,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'success',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.updateCountdownString(
               'Your device will shut down in 60 seconds. Remove the USB' +
               ' before turning your device back on. Then you can start' +
@@ -431,7 +436,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setError(
               'ChromeOS was unable to connect to Public Wifi. ' +
               'Please select another network or try again.');
@@ -447,26 +452,26 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'download-resources',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setCurrentSetupStep('downloadResources');
         },
       },
       {
         id: 'enrollment',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setCurrentSetupStep('enrollment');
         },
       },
       {
         id: 'done',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setCurrentSetupStep('complete');
           screen.onSetupSucceeded();
         },
       },
       {
         id: 'error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onSetupFailed('Some error message', true);
         },
       },
@@ -487,7 +492,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'overview',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setPerksData(createPerksData());
           screen.setOverviewStep();
         },
@@ -509,7 +514,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // No enrollment domain specified
         id: 'no-domain',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             serial: '1234567890',
             domain: '',
@@ -520,7 +525,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Enrollment domain was specified
         id: 'has-domain',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             serial: '1234567890',
             domain: 'example.com',
@@ -531,7 +536,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Device disabled with location tracking enabled
         id: 'location-tracking',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             serial: '1234567890',
             domain: 'example.com',
@@ -543,7 +548,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Device disabled with restriction schedule
         id: 'restriction-schedule',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             serial: '1234567890',
             domain: 'example.com',
@@ -577,7 +582,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.showError('Some error message', true);
         },
       },
@@ -600,7 +605,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Show offline error during signin
         id: 'signin-offline-error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUiState(2);     // signin
           screen.setErrorState(2);  // offline
           screen.allowGuestSignin(true);
@@ -617,14 +622,14 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'initial',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(0);
           screen.setEnterpriseAndDeviceName('example.com', 'Chromebook');
         },
       },
       {
         id: 'checking-for-update',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(1);
           screen.setUpdateProgressUnavailable(true);
           screen.setEstimatedTimeLeftVisible(false);
@@ -634,7 +639,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'in-progress',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(1);
           screen.setUpdateProgressUnavailable(false);
           screen.setEstimatedTimeLeftVisible(true);
@@ -645,7 +650,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'eol',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(5);
           screen.setEolMessage(
               'Message from admin: please return device somewhere.');
@@ -732,28 +737,28 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'restart-required',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.setScreenState(0);
         },
       },
       {
         id: 'revert-promise',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.setScreenState(1);
         },
       },
       {
         id: 'powerwash-proposal',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.setScreenState(2);
         },
       },
       {
         id: 'powerwash-rollback',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.setScreenState(2);
           screen.setIsRollbackAvailable(true);
@@ -763,14 +768,14 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'powerwash-confirmation',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.setShouldShowConfirmationDialog(true);
         },
       },
       {
         id: 'rollback-error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.setScreenState(3);
         },
@@ -794,7 +799,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'online-gaia',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.loadAuthenticator({
             chromeType: 'chromedevice',
             enterpriseManagedDevice: false,
@@ -806,7 +811,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'enrollment-nudge',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.showEnrollmentNudge('example.com');
         },
       },
@@ -822,14 +827,14 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'default',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({});
         },
       },
       {
         // kAccountsPrefLoginScreenDomainAutoComplete value is set
         id: 'offline-gaia-domain',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             emailDomain: 'somedomain.com',
           });
@@ -838,7 +843,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Device is enterprise-managed.
         id: 'offline-gaia-enterprise',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             enterpriseDomainManager: 'example.com',
           });
@@ -847,7 +852,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Password and email mismatch error message.
         id: 'offline-login-password-mismatch',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setEmailForTest('someuser@gmail.com');
           screen.proceedToPasswordPage();
           screen.showPasswordMismatchMessage();
@@ -863,7 +868,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'default',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.show(
               'Sign-in failed because your password could not be ' +
                   'verified. Please contact your administrator or try again.',
@@ -904,7 +909,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Error dialog
         id: 'error-dialog',
-        trigger: (screen: any) => {
+        trigger: screen => {
           const error = 'Some error text';
           screen.showErrorDialog(error);
         },
@@ -918,7 +923,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'ready',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(1);
           screen.setBatteryState(100, true, true);
           screen.setNecessaryBatteryPercent(40);
@@ -926,7 +931,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'ready-low-battery',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(1);
           screen.setBatteryState(11, false, false);
           screen.setNecessaryBatteryPercent(40);
@@ -934,14 +939,14 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'migrating',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(2);
           screen.setMigrationProgress(0.37);
         },
       },
       {
         id: 'not-enough-space',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIState(4);
           screen.setSpaceInfoInString(
               '1 GB' /* availableSpaceSize */, '2 GB' /* necessarySpaceSize */);
@@ -963,7 +968,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'non-owner',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             isOwner: false,
             email: 'someone@example.com',
@@ -972,7 +977,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'owner',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             isOwner: true,
             email: 'someone@example.com',
@@ -987,7 +992,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'no-error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             passwordInvalid: false,
           });
@@ -995,7 +1000,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'wrong-password',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             passwordInvalid: true,
           });
@@ -1010,7 +1015,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Forced password setup
         id: 'forced',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             showBackButton: false,
             isRecoveryFlow: false,
@@ -1020,7 +1025,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Forced password setup
         id: 'forced-recovery',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             showBackButton: false,
             isRecoveryFlow: true,
@@ -1030,7 +1035,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Forced password setup
         id: 'optional',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             showBackButton: true,
             isRecoveryFlow: false,
@@ -1072,7 +1077,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Password was scraped
         id: 'scraped',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             email: 'someone@example.com',
             manualPasswordInput: false,
@@ -1083,7 +1088,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // Password was scraped
         id: 'scraped-retry',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             email: 'someone@example.com',
             manualPasswordInput: false,
@@ -1094,7 +1099,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       {
         // No password was scraped
         id: 'manual',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({
             email: 'someone@example.com',
             manualPasswordInput: true,
@@ -1111,21 +1116,21 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'add-supervision',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setArcTransition(2);
           screen.setUIStep('progress');
         },
       },
       {
         id: 'remove-supervision',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setArcTransition(1);
           screen.setUIStep('progress');
         },
       },
       {
         id: 'add-management',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setArcTransition(3);
           screen.setManagementEntity('example.com');
           screen.setUIStep('progress');
@@ -1133,7 +1138,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'add-management-unknown-admin',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setArcTransition(3);
           screen.setManagementEntity('');
           screen.setUIStep('progress');
@@ -1141,14 +1146,14 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'error-supervision',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setArcTransition(1);
           screen.setUIStep('error');
         },
       },
       {
         id: 'error-management',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setArcTransition(3);
           screen.setUIStep('error');
         },
@@ -1162,21 +1167,21 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'loading',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({manager: 'TestCompany'});
           screen.setUIStep('loading');
         },
       },
       {
         id: 'loaded',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onBeforeShow({manager: 'TestCompany'});
           screen.setTermsOfService('TOS BEGIN\nThese are the terms\nTOS END');
         },
       },
       {
         id: 'error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setTermsOfServiceLoadError();
         },
       },
@@ -1192,7 +1197,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
         data: {
           isChildAccount: false,
         },
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setIsMinorMode(false);
           screen.showLoadedStep();
         },
@@ -1202,7 +1207,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
         data: {
           isChildAccount: true,
         },
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setIsMinorMode(true);
           screen.showLoadedStep();
         },
@@ -1217,7 +1222,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'regular-owner',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(false);
         },
         data: {
@@ -1235,7 +1240,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'regular',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(true);
         },
         data: {
@@ -1253,7 +1258,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'regular-recovery',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(true);
         },
         data: {
@@ -1271,7 +1276,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'child-owner',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(false);
         },
         data: {
@@ -1289,7 +1294,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'child',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(true);
         },
         data: {
@@ -1322,7 +1327,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'arc-disabled-owner',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(false);
         },
         data: {
@@ -1340,7 +1345,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'arc-disabled',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUsageOptinHidden(true);
         },
         data: {
@@ -1358,7 +1363,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'managed-account',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setBackupMode(true, true);
           screen.setLocationMode(false, true);
           screen.setUsageOptinHidden(true);
@@ -1378,7 +1383,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'play-load-error',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('play-load-error');
         },
         data: {
@@ -1408,7 +1413,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'overview',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
         },
         data: {
@@ -1418,7 +1423,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'loading',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('loading');
         },
         data: {
@@ -1428,7 +1433,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'google-eula',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('google-eula');
         },
         data: {
@@ -1438,7 +1443,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'cros-eula',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('cros-eula');
         },
         data: {
@@ -1464,28 +1469,28 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'progress-0',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onEnrollScanDone(0 /* success */, false, 0);
           screen.onEnrollScanDone(0 /* success */, false, 0);
         },
       },
       {
         id: 'error-immobile',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onEnrollScanDone(0 /* success */, false, 0);
           screen.onEnrollScanDone(6, false, 30);
         },
       },
       {
         id: 'progress-60',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onEnrollScanDone(0 /* success */, false, 0);
           screen.onEnrollScanDone(0 /* success */, false, 60);
         },
       },
       {
         id: 'progress-100',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.onEnrollScanDone(0 /* success */, true, 100);
         },
       },
@@ -1497,21 +1502,21 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'clear-error',
-        trigger: (screen: any) => {
-          (screen.$).pinKeyboard.hideProblem_();
+        trigger: screen => {
+          screen.$.pinKeyboard.hideProblem_();
         },
       },
       {
         id: 'error-warning',
-        trigger: (screen: any) => {
-          (screen.$).pinKeyboard.showProblem_(
+        trigger: screen => {
+          screen.$.pinKeyboard.showProblem_(
               MessageType.TOO_WEAK, ProblemType.WARNING);
         },
       },
       {
         id: 'error-error',
-        trigger: (screen: any) => {
-          (screen.$).pinKeyboard.showProblem_(
+        trigger: screen => {
+          screen.$.pinKeyboard.showProblem_(
               MessageType.TOO_LONG, ProblemType.ERROR);
         },
       },
@@ -1564,7 +1569,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: 'pin-recovery-done',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('done');
         },
         data: {
@@ -1597,7 +1602,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: '3-apps',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.loadAppList([
             {
@@ -1634,7 +1639,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
       },
       {
         id: '5-apps',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.reset();
           screen.loadAppList([
             {
@@ -1795,7 +1800,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'overview',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
           screen.setCategoriesData(createCategoriesData());
         },
@@ -1809,7 +1814,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
     states: [
       {
         id: 'overview',
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
           screen.setAppsAndUseCasesData(createCategoriesAppsData());
         },
@@ -1828,7 +1833,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
           optInDefaultState: true,
           legalFooterVisibility: false,
         },
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
           screen.updateA11ySettingsButtonVisibility(false);
         },
@@ -1840,7 +1845,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
           optInDefaultState: false,
           legalFooterVisibility: false,
         },
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
           screen.updateA11ySettingsButtonVisibility(false);
         },
@@ -1852,7 +1857,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
           optInDefaultState: true,
           legalFooterVisibility: true,
         },
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
           screen.updateA11ySettingsButtonVisibility(false);
         },
@@ -1864,7 +1869,7 @@ const KNOWN_SCREENS: ScreenDefType[] = [
           optInDefaultState: true,
           legalFooterVisibility: true,
         },
-        trigger: (screen: any) => {
+        trigger: screen => {
           screen.setUIStep('overview');
           screen.updateA11ySettingsButtonVisibility(true);
         },
@@ -2308,6 +2313,7 @@ export class DebuggerUi {
     const displayManager = Oobe.getInstance();
     displayManager.showScreen({id: screen.id, data: state.data || {}});
     if (state.trigger) {
+      assert(displayManager.currentScreen);
       state.trigger(displayManager.currentScreen);
     }
   }
@@ -2338,10 +2344,10 @@ export class DebuggerUi {
             if (handledSteps.has(step)) {
               continue;
             }
-            const state = {
+            const state: StateDefType = {
               id: 'step-' + step,
               data: screenDef.data,
-              trigger: (screen: any) => {
+              trigger: screen => {
                 screen.setUIStep(step);
               },
             };

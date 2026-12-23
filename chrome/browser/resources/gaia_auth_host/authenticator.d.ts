@@ -31,7 +31,7 @@ export interface AuthCompletedCredentials {
   passwordAttributes: PasswordAttributes;
   password: string;
   publicSAML: boolean;
-  services: any[];
+  services: string[];
   sessionIndex: string;
   skipForNow: boolean;
   syncTrustedVaultKeys: SyncTrustedVaultKeys;
@@ -61,8 +61,10 @@ export interface AuthParams {
   hl: string;
   ignoreCrOSIdpSetting: boolean;
   isDeviceOwner: boolean;
+  isFirstUser?: boolean;
   isLoginPrimaryAccount: boolean;
   isSupervisedUser: boolean;
+  menuEnterpriseEnrollment?: boolean;
   needPassword?: boolean;
   platformVersion: string;
   readOnlyEmail: boolean;
@@ -82,7 +84,7 @@ export enum AuthMode {
 
 export enum AuthFlow {
   DEFAULT = 0,
-  SAML = 0,
+  SAML = 1,
 }
 
 export const SUPPORTED_PARAMS: string[];

@@ -75,7 +75,7 @@ export class FjordTouchControllerScreen extends
         .screenFactory
         .establishFjordTouchControllerScreenPipe(
             this.handler.$.bindNewPipeAndPassReceiver())
-        .then((response: any) => {
+        .then(response => {
           this.callbackRouter.$.bindHandle(response.pending.handle);
         });
     this.callbackRouter.setNextButtonEnabled.addListener(

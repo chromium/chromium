@@ -18,6 +18,15 @@ import {getTemplate} from './oobe_apps_list.html.js';
 
 const MAX_IMG_LOADING_TIME_SEC = 7;
 
+export interface OobeAppsListApp {
+  title: string;
+  icon_url: string;
+  tags: string[];
+  description: string;
+  package_name: string;
+  checked: boolean;
+}
+
 const OobeAppsListBase = OobeI18nMixin(OobeScrollableMixin(PolymerElement));
 
 export class OobeAppsList extends OobeAppsListBase {
@@ -53,7 +62,7 @@ export class OobeAppsList extends OobeAppsListBase {
     };
   }
 
-  declare appList: any[];
+  declare appList: OobeAppsListApp[];
   declare appsSelected: number;
   declare allSelected: boolean;
   private loadingTimer: number|undefined;
@@ -141,7 +150,7 @@ export class OobeAppsList extends OobeAppsListBase {
   private updateCount(): void {
     let appsSelected = 0;
     this.appList.forEach((app) => {
-      appsSelected += app.checked;
+      appsSelected += app.checked ? 1 : 0;
     });
     this.appsSelected = appsSelected;
     this.allSelected = this.appsSelected === this.appList.length;

@@ -55,7 +55,7 @@ export const LoginScreenMixin = dedupingMixin(
           Oobe.getInstance().registerScreen(this);
         }
 
-        userActed(args: string|any[]): void {
+        userActed(args: string|unknown[]): void {
           if (this.sendPrefix === undefined) {
             console.error('LoginScreenMixin: sendPrefix is undefined');
             return;
@@ -118,7 +118,7 @@ export const LoginScreenMixin = dedupingMixin(
 
 export interface LoginScreenMixinInterface extends OobeBaseMixinInterface {
   initializeLoginScreen(screenName: string): void;
-  userActed(action_id: string|any[]): void;
+  userActed(action_id: string|unknown[]): void;
   getOobeUIInitialState(): OobeUiState;
   get EXTERNAL_API(): string[];
   updateLocalizedContent(): void;

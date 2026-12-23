@@ -148,7 +148,7 @@ export class EncryptionMigration extends EncryptionMigrationBase {
         .screenFactory
         .establishEncryptionMigrationScreenPipe(
             this.handler.$.bindNewPipeAndPassReceiver())
-        .then((response: any) => {
+        .then(response => {
           this.callbackRouter.$.bindHandle(response.pending.handle);
         });
 
