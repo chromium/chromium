@@ -1,5 +1,7 @@
 Tests content is available for a cross-process iframe.
 
+parent response status: 200
+adopted request matches parent requestId: true
 content: <html>
 <head>
 </head>
@@ -8,4 +10,5 @@ content: <html>
 </body>
 </html>
 
+base64Encoded: false
 
