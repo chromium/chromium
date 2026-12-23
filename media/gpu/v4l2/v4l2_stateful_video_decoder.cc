@@ -710,8 +710,15 @@ bool V4L2StatefulVideoDecoder::InitializeCAPTUREQueue() {
 
   const gfx::Size coded_size(v4l2_format.fmt.pix_mp.width,
                              v4l2_format.fmt.pix_mp.height);
+  // After the source change the driver sets the CAPTURE format to one that
+  // fits the stream, e.g. P010 for a 10-bit stream; use its bit depth.
+  std::optional<size_t> stream_bit_depth;
+  if (const auto fourcc =
+          Fourcc::FromV4L2PixFmt(v4l2_format.fmt.pix_mp.pixelformat)) {
+    stream_bit_depth = BitDepth(fourcc->ToVideoPixelFormat());
+  }
   std::vector<ImageProcessor::PixelLayoutCandidate> candidates =
-      EnumeratePixelLayoutCandidates(coded_size);
+      EnumeratePixelLayoutCandidates(coded_size, stream_bit_depth);
 
   // |visible_rect| is a subset of |coded_size| and represents the "natural"
   // size of the video, e.g. a 1080p sequence could have 1920x1080 "natural" or
@@ -818,7 +825,8 @@ bool V4L2StatefulVideoDecoder::InitializeCAPTUREQueue() {
 
 std::vector<ImageProcessor::PixelLayoutCandidate>
 V4L2StatefulVideoDecoder::EnumeratePixelLayoutCandidates(
-    const gfx::Size& coded_size) {
+    const gfx::Size& coded_size,
+    std::optional<size_t> stream_bit_depth) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(CAPTURE_queue_) << "|CAPTURE_queue_| must be created at this point";
 
@@ -833,10 +841,20 @@ V4L2StatefulVideoDecoder::EnumeratePixelLayoutCandidates(
       continue;  // This is fine: means we don't recognize |candidate_fourcc|.
     }
 
-    // TODO(mcasas): Consider what to do when the input bitstream is of higher
-    // bit depth: Some drivers (QC?) will support and enumerate both a high bit
-    // depth and a low bit depth pixel formats. We'd like to choose the higher
-    // bit depth and let Chrome's display pipeline decide what to do.
+    // Some drivers enumerate both high and low bit depth formats for a high
+    // bit depth stream, e.g. P010 and NV12, and down sample to NV12 if it is
+    // selected (the pipeline prefers NV12). Like V4L2VideoDecoder, drop the
+    // candidates that don't match the bit depth of the stream.
+    if (stream_bit_depth) {
+      const size_t candidate_bit_depth =
+          BitDepth(candidate_fourcc->ToVideoPixelFormat());
+      if (candidate_bit_depth != *stream_bit_depth) {
+        VLOG(2) << "CAPTURE queue candidate format "
+                << candidate_fourcc->ToString() << " left out: bit depth "
+                << candidate_bit_depth << ", stream " << *stream_bit_depth;
+        continue;
+      }
+    }
 
     candidates.emplace_back(ImageProcessor::PixelLayoutCandidate{
         .fourcc = *candidate_fourcc, .size = coded_size});

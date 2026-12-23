@@ -7,6 +7,8 @@
 
 #include <linux/videodev2.h>
 
+#include <optional>
+
 #include "base/atomic_ref_count.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/queue.h"
@@ -92,8 +94,11 @@ class MEDIA_GPU_EXPORT V4L2StatefulVideoDecoder : public VideoDecoderMixin {
   // (usually VideoDecoderPipeline) to PickDecoderOutputFormat(), for which we
   // provide some candidates. This method enumerates such candidates, or returns
   // an empty vector.
+  // If |stream_bit_depth| is known, candidates of another bit depth are left
+  // out.
   std::vector<ImageProcessor::PixelLayoutCandidate>
-  EnumeratePixelLayoutCandidates(const gfx::Size& coded_size);
+  EnumeratePixelLayoutCandidates(const gfx::Size& coded_size,
+                                 std::optional<size_t> stream_bit_depth);
 
   // Estimates the number of buffers needed for the |CAPTURE_queue_| and for
   // codec reference requirements.This function cannot fail (at least returns a
