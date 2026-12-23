@@ -595,8 +595,6 @@ source_set("unit_tests") {
     "//ios/web/public/find_in_page",
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",
-    "//ios/web/web_state:web_state_impl_header",
-    "//ios/web/web_state/ui",
     "//net",
     "//net:test_support",
     "//testing/gmock",

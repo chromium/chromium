@@ -240,7 +240,6 @@ source_set("unit_tests") {
     "//ios/chrome/test:ios_chrome_test_with_web_state",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/fakes",
-    "//ios/web/js_messaging:java_script_feature_manager_header",
     "//ios/web/public",
     "//ios/web/public/js_messaging",
     "//ios/web/public/js_messaging:content_world_header",

@@ -301,7 +301,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/web/model:web_internal",
     "//ios/chrome/test:test_support",
     "//ios/web/common:user_agent",
-    "//ios/web/navigation:wk_navigation_util",
     "//ios/web/public/navigation",
     "//ios/web/public/session/proto",
     "//ios/web/public/session/proto:proto_test_util",

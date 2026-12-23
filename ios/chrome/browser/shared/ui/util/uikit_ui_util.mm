@@ -19,10 +19,15 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/check_op.h"
+#import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
+#import "base/location.h"
+#import "base/memory/scoped_refptr.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/not_fatal_until.h"
 #import "base/notreached.h"
 #import "base/numerics/math_constants.h"
+#import "base/task/single_thread_task_runner.h"
 #import "base/trace_event/trace_event.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
@@ -30,8 +35,6 @@
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/common/ui/util/dynamic_type_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
-#import "ios/web/public/thread/web_task_traits.h"
-#import "ios/web/public/thread/web_thread.h"
 #import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -676,6 +679,7 @@ size_t MemoryFootprintForImage(UIImage* image) {
 
 void ExecuteWhenTransitionsComplete(ProceduralBlock action,
                                     UIViewController* viewController) {
+  CHECK(NSThread.isMainThread, base::NotFatalUntil::M168);
   if (!viewController) {
     return;
   }
@@ -686,13 +690,21 @@ void ExecuteWhenTransitionsComplete(ProceduralBlock action,
       viewController.transitionCoordinator;
   if (transitionCoordinator) {
     __weak UIViewController* weakViewController = viewController;
+    // Captures the task runner now: the completion block can run after the
+    // main thread's task runner is torn down, when `GetCurrentDefault()` would
+    // crash. Posting to the captured runner then fails without crashing.
+    scoped_refptr<base::SingleThreadTaskRunner> taskRunner =
+        base::SingleThreadTaskRunner::GetCurrentDefault();
     [transitionCoordinator
         animateAlongsideTransition:nil
                         completion:^(
                             id<UIViewControllerTransitionCoordinatorContext>
                                 context) {
+                          if (!weakViewController) {
+                            return;
+                          }
                           // Re-evaluate in the next run loop turn.
-                          web::GetUIThreadTaskRunner({})->PostTask(
+                          taskRunner->PostTask(
                               FROM_HERE, base::BindOnce(^{
                                 ExecuteWhenTransitionsComplete(
                                     action, weakViewController);
@@ -709,12 +721,18 @@ void ExecuteWhenTransitionsComplete(ProceduralBlock action,
 
   if (provider.activeContextMenuAnimator) {
     __weak UIViewController* weakViewController = viewController;
+    // Captured before registering the block, for the same reason as above.
+    scoped_refptr<base::SingleThreadTaskRunner> taskRunner =
+        base::SingleThreadTaskRunner::GetCurrentDefault();
     [provider.activeContextMenuAnimator addCompletion:^{
+      if (!weakViewController) {
+        return;
+      }
       // Re-evaluate in the next run loop turn.
-      web::GetUIThreadTaskRunner({})->PostTask(
-          FROM_HERE, base::BindOnce(^{
-            ExecuteWhenTransitionsComplete(action, weakViewController);
-          }));
+      taskRunner->PostTask(FROM_HERE, base::BindOnce(^{
+                             ExecuteWhenTransitionsComplete(action,
+                                                            weakViewController);
+                           }));
     }];
   } else {
     action();
