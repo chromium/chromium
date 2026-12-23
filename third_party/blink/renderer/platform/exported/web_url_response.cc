@@ -226,6 +226,8 @@ WebURLResponse WebURLResponse::Create(
 
   response.SetShouldUseSourceHashForJSCodeCache(
       head.should_use_source_hash_for_js_code_cache);
+  response.resource_response_->SetWouldBeBlockedByOrbForMultipartXByteranges(
+      head.would_be_blocked_by_orb_for_multipart_x_byteranges);
 
   const net::HttpResponseHeaders* headers = head.headers.get();
   if (!headers)

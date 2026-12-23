@@ -141,7 +141,10 @@ int CrossOriginReadBlockingChecker::GetNetError() {
 }
 
 void CrossOriginReadBlockingChecker::OnAllowed() {
-  std::move(callback_).Run(Result::kAllowed);
+  std::move(callback_).Run(
+      orb_analyzer_->WouldBeBlockedForMultipartXByteranges()
+          ? Result::kAllowed_WouldBeBlockedForMultipartXByteranges
+          : Result::kAllowed);
 }
 
 void CrossOriginReadBlockingChecker::OnBlocked() {

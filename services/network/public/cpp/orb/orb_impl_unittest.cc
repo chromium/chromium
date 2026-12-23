@@ -2176,4 +2176,220 @@ TEST(CrossOriginReadBlockingTest, PdfMimeTypeAliases) {
   }
 }
 
+TEST(CrossOriginReadBlockingTest, WouldBeBlockedForMultipartXByteranges) {
+  const GURL kTargetUrl("https://target.test/resource.html");
+  const url::Origin kCrossOriginInitiator =
+      url::Origin::Create(GURL("https://initiator.test"));
+  const url::Origin kSameOriginInitiator = url::Origin::Create(kTargetUrl);
+  constexpr char kMultipartBody[] =
+      "\r\n--sample_boundary\r\n"
+      "Content-Type: text/html\r\n"
+      "Content-Range: bytes 0-0/32\r\n\r\n"
+      "<\r\n--sample_boundary\r\n"
+      "Content-Type: text/html\r\n"
+      "Content-Range: bytes 2-31/32\r\n\r\n"
+      "DOCTYPE html><p>sample_data</p>\r\n"
+      "--sample_boundary--\r\n";
+
+  // Cross-origin no-cors multipart/x-byteranges responses that ORB currently
+  // allows at end of sniffing are flagged as would-be-blocked across 206/200,
+  // with/without nosniff, and regardless of MIME type case.
+  for (const char* status_line :
+       {"HTTP/1.1 206 Partial Content", "HTTP/1.1 200 OK"}) {
+    for (bool include_nosniff : {false, true}) {
+      for (const char* content_type :
+           {"multipart/x-byteranges; boundary=sample_boundary",
+            "MULTIPART/X-BYTERANGES; boundary=sample_boundary"}) {
+        SCOPED_TRACE(testing::Message()
+                     << "status=" << status_line << ", include_nosniff="
+                     << include_nosniff << ", content_type=" << content_type);
+        PerFactoryState per_factory_state;
+        OpaqueResponseBlockingAnalyzer analyzer(&per_factory_state);
+        std::string raw_headers = std::string(status_line) + "\n";
+        if (include_nosniff) {
+          raw_headers += "X-Content-Type-Options: nosniff\n";
+        }
+        raw_headers += std::string("Content-Type: ") + content_type + "\n";
+        mojom::URLResponseHeadPtr response = CreateResponse(raw_headers);
+        ASSERT_TRUE(response->headers->GetMimeType(&response->mime_type));
+
+        ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+                  analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                                mojom::RequestMode::kNoCors,
+                                mojom::RequestDestination::kEmpty, *response));
+        ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+                  analyzer.Sniff(kMultipartBody));
+        ASSERT_EQ(ResponseAnalyzer::Decision::kAllow,
+                  analyzer.HandleEndOfSniffableResponseBody());
+        EXPECT_TRUE(analyzer.WouldBeBlockedForMultipartXByteranges());
+      }
+    }
+  }
+
+  // Cross-origin no-cors multipart/x-byteranges allowed via image sniffing is
+  // also flagged.
+  {
+    PerFactoryState per_factory_state;
+    OpaqueResponseBlockingAnalyzer analyzer(&per_factory_state);
+    mojom::URLResponseHeadPtr response = CreateResponse(
+        "HTTP/1.1 200 OK\n"
+        "Content-Type: multipart/x-byteranges; boundary=sample_boundary\n");
+    ASSERT_TRUE(response->headers->GetMimeType(&response->mime_type));
+
+    ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+              analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                            mojom::RequestMode::kNoCors,
+                            mojom::RequestDestination::kImage, *response));
+    constexpr std::string_view kPngHeader("\x89PNG\r\n\x1a\n", 8);
+    ASSERT_EQ(ResponseAnalyzer::Decision::kAllow, analyzer.Sniff(kPngHeader));
+    EXPECT_TRUE(analyzer.WouldBeBlockedForMultipartXByteranges());
+  }
+
+  // Cross-origin no-cors multipart/x-byteranges 206 with a middle-of-resource
+  // Content-Range that is allowed because the URL is in `per_factory_state` is
+  // flagged; without `per_factory_state`, ORB already blocks it so it is not
+  // flagged.
+  {
+    mojom::URLResponseHeadPtr response = CreateResponse(
+        "HTTP/1.1 206 Partial Content\n"
+        "Content-Type: multipart/x-byteranges; boundary=sample_boundary\n"
+        "Content-Range: bytes 10-20/100\n");
+    ASSERT_TRUE(response->headers->GetMimeType(&response->mime_type));
+
+    PerFactoryState allowed_media_state = {kTargetUrl};
+    OpaqueResponseBlockingAnalyzer allowed_analyzer(&allowed_media_state);
+    ASSERT_EQ(
+        ResponseAnalyzer::Decision::kAllow,
+        allowed_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                              mojom::RequestMode::kNoCors,
+                              mojom::RequestDestination::kVideo, *response));
+    EXPECT_TRUE(allowed_analyzer.WouldBeBlockedForMultipartXByteranges());
+
+    PerFactoryState empty_state;
+    OpaqueResponseBlockingAnalyzer blocked_analyzer(&empty_state);
+    ASSERT_EQ(
+        ResponseAnalyzer::Decision::kBlock,
+        blocked_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                              mojom::RequestMode::kNoCors,
+                              mojom::RequestDestination::kVideo, *response));
+    EXPECT_FALSE(blocked_analyzer.WouldBeBlockedForMultipartXByteranges());
+  }
+
+  // Cross-origin no-cors multipart/x-byteranges already blocked by body
+  // sniffing is not flagged.
+  {
+    PerFactoryState per_factory_state;
+    OpaqueResponseBlockingAnalyzer analyzer(&per_factory_state);
+    mojom::URLResponseHeadPtr response = CreateResponse(
+        "HTTP/1.1 206 Partial Content\n"
+        "Content-Type: multipart/x-byteranges; boundary=sample_boundary\n");
+    ASSERT_TRUE(response->headers->GetMimeType(&response->mime_type));
+
+    ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+              analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                            mojom::RequestMode::kNoCors,
+                            mojom::RequestDestination::kEmpty, *response));
+    ASSERT_EQ(
+        ResponseAnalyzer::Decision::kBlock,
+        analyzer.Sniff("<!DOCTYPE html><html><body>secret</body></html>"));
+    EXPECT_FALSE(analyzer.WouldBeBlockedForMultipartXByteranges());
+  }
+
+  // Same-origin no-cors and cross-origin CORS multipart/x-byteranges are not
+  // flagged.
+  {
+    PerFactoryState per_factory_state;
+    OpaqueResponseBlockingAnalyzer same_origin_analyzer(&per_factory_state);
+    OpaqueResponseBlockingAnalyzer cors_analyzer(&per_factory_state);
+    mojom::URLResponseHeadPtr response = CreateResponse(
+        "HTTP/1.1 206 Partial Content\n"
+        "Content-Type: multipart/x-byteranges; boundary=sample_boundary\n");
+    ASSERT_TRUE(response->headers->GetMimeType(&response->mime_type));
+
+    ASSERT_EQ(ResponseAnalyzer::Decision::kAllow,
+              same_origin_analyzer.Init(
+                  kTargetUrl, kSameOriginInitiator, mojom::RequestMode::kNoCors,
+                  mojom::RequestDestination::kEmpty, *response));
+    EXPECT_FALSE(same_origin_analyzer.WouldBeBlockedForMultipartXByteranges());
+
+    ASSERT_EQ(ResponseAnalyzer::Decision::kAllow,
+              cors_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                                 mojom::RequestMode::kCors,
+                                 mojom::RequestDestination::kEmpty, *response));
+    EXPECT_FALSE(cors_analyzer.WouldBeBlockedForMultipartXByteranges());
+  }
+
+  // Cross-origin no-cors multipart/byteranges (already blocked) and
+  // multipart/x-mixed-replace (unaffected) are not flagged.
+  {
+    PerFactoryState per_factory_state;
+    OpaqueResponseBlockingAnalyzer byteranges_analyzer(&per_factory_state);
+    mojom::URLResponseHeadPtr byteranges_response = CreateResponse(
+        "HTTP/1.1 206 Partial Content\n"
+        "Content-Type: multipart/byteranges; boundary=sample_boundary\n");
+    ASSERT_TRUE(byteranges_response->headers->GetMimeType(
+        &byteranges_response->mime_type));
+    ASSERT_EQ(ResponseAnalyzer::Decision::kBlock,
+              byteranges_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                                       mojom::RequestMode::kNoCors,
+                                       mojom::RequestDestination::kEmpty,
+                                       *byteranges_response));
+    EXPECT_FALSE(byteranges_analyzer.WouldBeBlockedForMultipartXByteranges());
+
+    OpaqueResponseBlockingAnalyzer mixed_replace_analyzer(&per_factory_state);
+    mojom::URLResponseHeadPtr mixed_replace_response = CreateResponse(
+        "HTTP/1.1 200 OK\n"
+        "Content-Type: multipart/x-mixed-replace; boundary=sample_boundary\n");
+    ASSERT_TRUE(mixed_replace_response->headers->GetMimeType(
+        &mixed_replace_response->mime_type));
+    ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+              mixed_replace_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                                          mojom::RequestMode::kNoCors,
+                                          mojom::RequestDestination::kImage,
+                                          *mixed_replace_response));
+    ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+              mixed_replace_analyzer.Sniff(kMultipartBody));
+    ASSERT_EQ(ResponseAnalyzer::Decision::kAllow,
+              mixed_replace_analyzer.HandleEndOfSniffableResponseBody());
+    EXPECT_FALSE(
+        mixed_replace_analyzer.WouldBeBlockedForMultipartXByteranges());
+  }
+
+  // Service worker responses: kBasic is not opaque (not flagged), while kOpaque
+  // is subject to ORB (flagged).
+  {
+    PerFactoryState per_factory_state;
+    mojom::URLResponseHeadPtr sw_basic_response = CreateResponse(
+        "HTTP/1.1 206 Partial Content\n"
+        "Content-Type: multipart/x-byteranges; boundary=sample_boundary\n");
+    ASSERT_TRUE(
+        sw_basic_response->headers->GetMimeType(&sw_basic_response->mime_type));
+    sw_basic_response->was_fetched_via_service_worker = true;
+    sw_basic_response->response_type = mojom::FetchResponseType::kBasic;
+
+    OpaqueResponseBlockingAnalyzer basic_analyzer(&per_factory_state);
+    ASSERT_EQ(ResponseAnalyzer::Decision::kAllow,
+              basic_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                                  mojom::RequestMode::kNoCors,
+                                  mojom::RequestDestination::kEmpty,
+                                  *sw_basic_response));
+    EXPECT_FALSE(basic_analyzer.WouldBeBlockedForMultipartXByteranges());
+
+    mojom::URLResponseHeadPtr sw_opaque_response = sw_basic_response->Clone();
+    sw_opaque_response->response_type = mojom::FetchResponseType::kOpaque;
+
+    OpaqueResponseBlockingAnalyzer opaque_analyzer(&per_factory_state);
+    ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+              opaque_analyzer.Init(kTargetUrl, kCrossOriginInitiator,
+                                   mojom::RequestMode::kNoCors,
+                                   mojom::RequestDestination::kEmpty,
+                                   *sw_opaque_response));
+    ASSERT_EQ(ResponseAnalyzer::Decision::kSniffMore,
+              opaque_analyzer.Sniff(kMultipartBody));
+    ASSERT_EQ(ResponseAnalyzer::Decision::kAllow,
+              opaque_analyzer.HandleEndOfSniffableResponseBody());
+    EXPECT_TRUE(opaque_analyzer.WouldBeBlockedForMultipartXByteranges());
+  }
+}
+
 }  // namespace network::orb

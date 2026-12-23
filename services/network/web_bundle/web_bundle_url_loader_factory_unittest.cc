@@ -745,6 +745,70 @@ TEST_F(WebBundleURLLoaderFactoryTest,
   }
 }
 
+TEST_F(WebBundleURLLoaderFactoryTest, MultipartXByterangesWouldBeBlockedFlag) {
+  const GURL kSameOriginMultipartUrl("https://example.com/multipart");
+  const GURL kCrossOriginMultipartUrl("https://other.test/multipart");
+  const GURL kCrossOriginMultipartHtmlUrl("https://other.test/multipart-html");
+  const std::string kMultipartBody =
+      "\r\n--boundary\r\nContent-Type: text/plain\r\n\r\ndata\r\n--boundary--";
+  const std::string kHtmlBody =
+      "<!DOCTYPE html><html><body>secret</body></html>";
+
+  web_package::WebBundleBuilder builder;
+  builder.AddExchange(
+      kSameOriginMultipartUrl,
+      {{":status", "200"},
+       {"content-type", "multipart/x-byteranges; boundary=boundary"}},
+      kMultipartBody);
+  builder.AddExchange(
+      kCrossOriginMultipartUrl,
+      {{":status", "200"},
+       {"content-type", "multipart/x-byteranges; boundary=boundary"}},
+      kMultipartBody);
+  builder.AddExchange(
+      kCrossOriginMultipartHtmlUrl,
+      {{":status", "200"},
+       {"content-type", "multipart/x-byteranges; boundary=boundary"}},
+      kHtmlBody);
+  WriteBundle(builder.CreateBundle());
+  FinishWritingBundle();
+
+  {
+    auto request = StartRequest(kSameOriginMultipartUrl, kResourceRequestId);
+    request.client->RunUntilComplete();
+    EXPECT_EQ(net::OK, request.client->completion_status().error_code);
+    ASSERT_TRUE(request.client->response_head());
+    EXPECT_FALSE(request.client->response_head()
+                     ->would_be_blocked_by_orb_for_multipart_x_byteranges);
+    std::string body;
+    ASSERT_TRUE(mojo::BlockingCopyToString(
+        request.client->response_body_release(), &body));
+    EXPECT_EQ(kMultipartBody, body);
+  }
+
+  {
+    auto request = StartRequest(kCrossOriginMultipartUrl, kResourceRequestId2);
+    request.client->RunUntilComplete();
+    EXPECT_EQ(net::OK, request.client->completion_status().error_code);
+    ASSERT_TRUE(request.client->response_head());
+    EXPECT_TRUE(request.client->response_head()
+                    ->would_be_blocked_by_orb_for_multipart_x_byteranges);
+    std::string body;
+    ASSERT_TRUE(mojo::BlockingCopyToString(
+        request.client->response_body_release(), &body));
+    EXPECT_EQ(kMultipartBody, body);
+  }
+
+  {
+    auto request =
+        StartRequest(kCrossOriginMultipartHtmlUrl, kResourceRequestId3);
+    request.client->RunUntilComplete();
+    ExpectResponseBlockedByOrb(request);
+    EXPECT_FALSE(request.client->response_head()
+                     ->would_be_blocked_by_orb_for_multipart_x_byteranges);
+  }
+}
+
 TEST_F(WebBundleURLLoaderFactoryTest, CrossOriginSniffedLargePayload) {
   const GURL kLargeJsonUrl("https://other.test/large-json");
   const GURL kLargeJsUrl("https://other.test/large-js");

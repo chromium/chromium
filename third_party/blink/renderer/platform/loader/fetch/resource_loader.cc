@@ -914,6 +914,12 @@ void ResourceLoader::DidReceiveResponseInternal(
         mojom::WebFeature::kAuthorizationCoveredByWildcard);
   }
 
+  // TODO(crbug.com/583605728): Remove once compatibility analysis is done.
+  if (response.WouldBeBlockedByOrbForMultipartXByteranges()) {
+    fetcher_->GetUseCounter().CountUse(
+        WebFeature::kOrbWouldBlockMultipartXByteranges);
+  }
+
   if (response.HttpHeaderField(http_names::kSecSessionRegistration) ||
       response.HttpHeaderField(http_names::kSecureSessionRegistration)) {
     fetcher_->GetUseCounter().CountUse(

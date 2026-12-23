@@ -2667,6 +2667,10 @@ bool URLLoader::MaybeBlockResponseForOrb(
       break;
     }
     case network::orb::ResponseAnalyzer::Decision::kAllow:
+      if (orb_analyzer_->WouldBeBlockedForMultipartXByteranges()) {
+        CHECK(response_);
+        response_->would_be_blocked_by_orb_for_multipart_x_byteranges = true;
+      }
       orb_analyzer_.reset();
       is_more_orb_sniffing_needed_ = false;
       break;

@@ -344,4 +344,10 @@ struct URLResponseHead {
   // True if Sec-Private-Verification-Token was removed because cookies were
   // included.
   bool pvt_token_removed_due_to_cookies = false;
+
+  // True if ORB allowed this response, but would block it if
+  // `multipart/x-byteranges` were added to the never-sniffed MIME types list.
+  //
+  // TODO(crbug.com/583605728): Remove this once compatibility analysis is done.
+  bool would_be_blocked_by_orb_for_multipart_x_byteranges = false;
 };

@@ -46,6 +46,7 @@ class COMPONENT_EXPORT(NETWORK_CPP) OpaqueResponseBlockingAnalyzer final
   Decision HandleEndOfSniffableResponseBody() override;
   bool ShouldReportBlockedResponse() const override;
   BlockedResponseHandling ShouldHandleBlockedResponseAs() const override;
+  bool WouldBeBlockedForMultipartXByteranges() const override;
 
   // Each `return Decision::kBlock` in the implementation of
   // OpaqueResponseBlockingAnalyzer has a corresponding enum value below.
@@ -64,6 +65,21 @@ class COMPONENT_EXPORT(NETWORK_CPP) OpaqueResponseBlockingAnalyzer final
   };
 
  private:
+  Decision InitInternal(
+      const GURL& request_url,
+      const std::optional<url::Origin>& request_initiator,
+      mojom::RequestMode request_mode,
+      mojom::RequestDestination request_destination_from_renderer,
+      const network::mojom::URLResponseHead& response);
+  Decision SniffInternal(std::string_view data);
+  Decision HandleEndOfSniffableResponseBodyInternal();
+
+  // Records `decision` in `final_decision_` if it is a final decision
+  // (`kAllow` or `kBlock`, i.e., not `kSniffMore`).
+  //
+  // TODO(crbug.com/583605728): Remove once compatibility analysis is done.
+  void RecordDecisionIfFinal(Decision decision);
+
   void StoreAllowedAudioVideoRequest(const GURL& media_url);
   bool IsAllowedAudioVideoRequest(const GURL& media_url);
 
@@ -94,6 +110,18 @@ class COMPONENT_EXPORT(NETWORK_CPP) OpaqueResponseBlockingAnalyzer final
   // the renderer.
   mojom::RequestDestination request_destination_from_renderer_ =
       mojom::RequestDestination::kEmpty;
+
+  // True if this is a cross-origin opaque response with a
+  // `multipart/x-byteranges` MIME type.
+  //
+  // TODO(crbug.com/583605728): Remove once compatibility analysis is done.
+  bool is_multipart_x_byteranges_ = false;
+
+  // Set once `Init`, `Sniff`, or `HandleEndOfSniffableResponseBody` reaches a
+  // final (`kAllow` or `kBlock`) decision.
+  //
+  // TODO(crbug.com/583605728): Remove once compatibility analysis is done.
+  std::optional<Decision> final_decision_;
 };
 
 }  // namespace network::orb

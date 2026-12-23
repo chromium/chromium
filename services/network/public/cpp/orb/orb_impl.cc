@@ -252,6 +252,18 @@ Decision OpaqueResponseBlockingAnalyzer::Init(
     mojom::RequestMode request_mode,
     mojom::RequestDestination request_destination_from_renderer,
     const network::mojom::URLResponseHead& response) {
+  Decision decision = InitInternal(request_url, request_initiator, request_mode,
+                                   request_destination_from_renderer, response);
+  RecordDecisionIfFinal(decision);
+  return decision;
+}
+
+Decision OpaqueResponseBlockingAnalyzer::InitInternal(
+    const GURL& request_url,
+    const std::optional<url::Origin>& request_initiator,
+    mojom::RequestMode request_mode,
+    mojom::RequestDestination request_destination_from_renderer,
+    const network::mojom::URLResponseHead& response) {
   // Exclude responses that ORB doesn't apply to.
   if (!IsOpaqueResponse(request_initiator, request_mode, response)) {
     return Decision::kAllow;
@@ -348,6 +360,15 @@ Decision OpaqueResponseBlockingAnalyzer::Init(
         // handle audio/video MIME types as "opaque safelisted", to prevent
         // sniffing on them and on XML-based media types in particular.
         CHECK(!IsAudioOrVideoMimeType(mime_type_));
+        // Track whether adding `multipart/x-byteranges` to
+        // `kNeverSniffedMimeTypes` would block this response.
+        //
+        // TODO(crbug.com/583605728): Remove this temporary tracking once
+        // compatibility analysis is done.
+        if (base::EqualsCaseInsensitiveASCII(mime_type_,
+                                             "multipart/x-byteranges")) {
+          is_multipart_x_byteranges_ = true;
+        }
         break;
 
       case MimeType::kInvalidMimeType:
@@ -381,6 +402,12 @@ Decision OpaqueResponseBlockingAnalyzer::Init(
 }
 
 Decision OpaqueResponseBlockingAnalyzer::Sniff(std::string_view data) {
+  Decision decision = SniffInternal(data);
+  RecordDecisionIfFinal(decision);
+  return decision;
+}
+
+Decision OpaqueResponseBlockingAnalyzer::SniffInternal(std::string_view data) {
   std::string sniffed_mime_type;
   net::SniffMimeTypeFromLocalData(data, &sniffed_mime_type);
 
@@ -459,6 +486,13 @@ Decision OpaqueResponseBlockingAnalyzer::Sniff(std::string_view data) {
 }
 
 Decision OpaqueResponseBlockingAnalyzer::HandleEndOfSniffableResponseBody() {
+  Decision decision = HandleEndOfSniffableResponseBodyInternal();
+  RecordDecisionIfFinal(decision);
+  return decision;
+}
+
+Decision
+OpaqueResponseBlockingAnalyzer::HandleEndOfSniffableResponseBodyInternal() {
   // Deviation from spec: We run JSON-or-JS-parser-breaker sniffer on some
   // MIME types. To do so, we have taken them out of IsOpaqueSafelistedMimeType
   // and instead handle them here. So this effectively handles some cases
@@ -510,6 +544,18 @@ OpaqueResponseBlockingAnalyzer::ShouldHandleBlockedResponseAs() const {
   }
 
   return BlockedResponseHandling::kEmptyResponse;
+}
+
+bool OpaqueResponseBlockingAnalyzer::WouldBeBlockedForMultipartXByteranges()
+    const {
+  CHECK(final_decision_.has_value());
+  return is_multipart_x_byteranges_ && final_decision_ == Decision::kAllow;
+}
+
+void OpaqueResponseBlockingAnalyzer::RecordDecisionIfFinal(Decision decision) {
+  if (decision != Decision::kSniffMore) {
+    final_decision_ = decision;
+  }
 }
 
 void OpaqueResponseBlockingAnalyzer::StoreAllowedAudioVideoRequest(

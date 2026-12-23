@@ -6958,6 +6958,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6183" label="V8RegExpMatcherFlagsMismatch"/>
   <int value="6184" label="V8RegExpCustomSpecies"/>
   <int value="6185" label="Http1ResponseToHeadRequest"/>
+  <int value="6186" label="OrbWouldBlockMultipartXByteranges"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->

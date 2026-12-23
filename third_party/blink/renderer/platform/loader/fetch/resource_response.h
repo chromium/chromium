@@ -362,6 +362,13 @@ class PLATFORM_EXPORT ResourceResponse final {
     has_authorization_covered_by_wildcard_on_preflight_ = b;
   }
 
+  bool WouldBeBlockedByOrbForMultipartXByteranges() const {
+    return would_be_blocked_by_orb_for_multipart_x_byteranges_;
+  }
+  void SetWouldBeBlockedByOrbForMultipartXByteranges(bool value) {
+    would_be_blocked_by_orb_for_multipart_x_byteranges_ = value;
+  }
+
   const AtomicString& AlpnNegotiatedProtocol() const {
     return alpn_negotiated_protocol_;
   }
@@ -624,6 +631,12 @@ class PLATFORM_EXPORT ResourceResponse final {
   // response time when determining whether the current version of the script
   // matches the cached bytecode.
   bool should_use_source_hash_for_js_code_cache_ : 1;
+
+  // True if ORB allowed this response, but would block it if
+  // `multipart/x-byteranges` were added to the never-sniffed MIME types list.
+  //
+  // TODO(crbug.com/583605728): Remove this once compatibility analysis is done.
+  bool would_be_blocked_by_orb_for_multipart_x_byteranges_ : 1;
 
   // Pre-computed padding.  This should only be non-zero if |response_type| is
   // set to kOpaque.  In addition, it is only set if the response was provided

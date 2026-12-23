@@ -31,6 +31,11 @@ class CrossOriginReadBlockingChecker {
  public:
   enum class Result {
     kAllowed,
+    // ORB allowed the response, but would block it if `multipart/x-byteranges`
+    // were in the never-sniffed MIME types list.
+    //
+    // TODO(crbug.com/583605728): Remove once compatibility analysis is done.
+    kAllowed_WouldBeBlockedForMultipartXByteranges,
     kBlocked_ShouldReport,
     kBlocked_ShouldNotReport,
     kNetError

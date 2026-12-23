@@ -901,6 +901,10 @@ void WebBundleURLLoaderFactory::SendResponseToLoader(
       loader->BlockResponseForOrb(std::move(response_head));
       return;
     case network::orb::ResponseAnalyzer::Decision::kAllow:
+      if (orb_analyzer->WouldBeBlockedForMultipartXByteranges()) {
+        response_head->would_be_blocked_by_orb_for_multipart_x_byteranges =
+            true;
+      }
       AllowResponse(std::move(loader), std::move(response_head), payload_offset,
                     payload_length);
       return;
@@ -967,6 +971,10 @@ void WebBundleURLLoaderFactory::OnDataAvailableForOrb(
       loader->BlockResponseForOrb(std::move(response_head));
       return;
     case network::orb::ResponseAnalyzer::Decision::kAllow:
+      if (orb_analyzer->WouldBeBlockedForMultipartXByteranges()) {
+        response_head->would_be_blocked_by_orb_for_multipart_x_byteranges =
+            true;
+      }
       AllowResponse(std::move(loader), std::move(response_head), payload_offset,
                     payload_length);
       return;

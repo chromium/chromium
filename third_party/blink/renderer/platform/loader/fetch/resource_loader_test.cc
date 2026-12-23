@@ -136,6 +136,42 @@ class ResourceLoaderTest : public testing::Test {
 
   MockUseCounter* UseCounter() const { return use_counter_; }
 
+  void CheckOrbWouldBlockMultipartXByterangesUseCounter(
+      network::mojom::RequestDestination destination,
+      mojom::blink::RequestContextType context_type,
+      bool would_be_blocked) {
+    SCOPED_TRACE(testing::Message()
+                 << "destination=" << destination
+                 << ", would_be_blocked=" << would_be_blocked);
+    auto* properties = MakeGarbageCollected<TestResourceFetcherProperties>();
+    FetchContext* context = MakeGarbageCollected<MockFetchContext>();
+    auto* fetcher = MakeResourceFetcher(properties, context);
+
+    KURL url("https://b.test/resource");
+    ResourceRequest request(url);
+    request.SetRequestContext(context_type);
+    request.SetRequestDestination(destination);
+    request.SetMode(network::mojom::RequestMode::kNoCors);
+
+    FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+    Resource* resource = RawResource::Fetch(params, fetcher, nullptr);
+    ResourceLoader* loader = resource->Loader();
+
+    ResourceResponse response(url);
+    response.SetHttpStatusCode(206);
+    response.SetType(network::mojom::FetchResponseType::kOpaque);
+    response.SetWouldBeBlockedByOrbForMultipartXByteranges(would_be_blocked);
+
+    EXPECT_CALL(*UseCounter(),
+                CountUse(mojom::WebFeature::kOrbWouldBlockMultipartXByteranges))
+        .Times(would_be_blocked ? 1 : 0);
+
+    loader->DidReceiveResponse(WrappedResourceResponse(response),
+                               mojo::ScopedDataPipeConsumerHandle(),
+                               /*cached_metadata=*/std::nullopt);
+    ::testing::Mock::VerifyAndClear(UseCounter());
+  }
+
  private:
   ScopedMockContextLifecycleNotifier context_lifecycle_notifier_;
   Persistent<MockUseCounter> use_counter_;
@@ -541,6 +577,25 @@ TEST_F(ResourceLoaderTest, CrossOriginRedirect_NoAuthorization) {
   KURL new_url("https://b.test");
   ASSERT_TRUE(WillFollowRedirect(loader, new_url));
   ::testing::Mock::VerifyAndClear(UseCounter());
+}
+
+TEST_F(ResourceLoaderTest, OrbWouldBlockMultipartXByterangesUseCounter) {
+  // Both empty (e.g. no-cors fetch) and non-empty (e.g. image) destinations
+  // record the UseCounter when the flag is set.
+  CheckOrbWouldBlockMultipartXByterangesUseCounter(
+      network::mojom::RequestDestination::kEmpty,
+      mojom::blink::RequestContextType::FETCH,
+      /*would_be_blocked=*/true);
+  CheckOrbWouldBlockMultipartXByterangesUseCounter(
+      network::mojom::RequestDestination::kImage,
+      mojom::blink::RequestContextType::IMAGE,
+      /*would_be_blocked=*/true);
+
+  // Flag not set: counter is not recorded.
+  CheckOrbWouldBlockMultipartXByterangesUseCounter(
+      network::mojom::RequestDestination::kImage,
+      mojom::blink::RequestContextType::IMAGE,
+      /*would_be_blocked=*/false);
 }
 
 namespace {

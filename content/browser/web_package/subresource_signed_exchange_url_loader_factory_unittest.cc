@@ -479,5 +479,82 @@ TEST(SubresourceSignedExchangeURLLoaderFactoryTest,
             "cookie");
 }
 
+void RunMultipartXByterangesRequest(
+    const PrefetchedSignedExchangeCacheEntry& cache_entry,
+    const url::Origin& initiator,
+    bool expect_flag,
+    bool expect_blocked,
+    std::string_view expected_body) {
+  mojo::Remote<network::mojom::URLLoaderFactory> factory;
+  new SubresourceSignedExchangeURLLoaderFactory(
+      factory.BindNewPipeAndPassReceiver(), cache_entry.Clone(), initiator);
+
+  mojo::Remote<network::mojom::URLLoader> loader;
+  network::TestURLLoaderClient client;
+  network::ResourceRequest request;
+  request.url = cache_entry.inner_url();
+  request.request_initiator = initiator;
+  request.mode = network::mojom::RequestMode::kNoCors;
+  request.destination = network::mojom::RequestDestination::kEmpty;
+
+  factory->CreateLoaderAndStart(
+      loader.BindNewPipeAndPassReceiver(), 1,
+      network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
+      net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+  client.RunUntilComplete();
+  ASSERT_EQ(net::OK, client.completion_status().error_code);
+  EXPECT_EQ(expect_blocked,
+            client.completion_status().should_report_orb_blocking);
+  ASSERT_TRUE(client.response_head());
+  EXPECT_EQ(expect_flag,
+            client.response_head()
+                ->would_be_blocked_by_orb_for_multipart_x_byteranges);
+  std::string received_body;
+  ASSERT_TRUE(mojo::BlockingCopyToString(client.response_body_release(),
+                                         &received_body));
+  EXPECT_EQ(expected_body, received_body);
+}
+
+TEST(SubresourceSignedExchangeURLLoaderFactoryTest,
+     MultipartXByterangesWouldBeBlockedFlag) {
+  BrowserTaskEnvironment task_environment;
+  const GURL outer_url("https://distributor.example/data.sxg");
+  const GURL inner_url("https://origin-b.example/data");
+  const auto cross_origin =
+      url::Origin::Create(GURL("https://origin-a.example"));
+  const auto same_origin =
+      url::Origin::Create(GURL("https://origin-b.example"));
+  const std::string body =
+      "\r\n--boundary\r\nContent-Type: text/plain\r\n\r\ndata\r\n--boundary--";
+
+  storage::BlobStorageContext blob_context;
+  auto entry = CreateWorkingCacheEntry(
+      outer_url, inner_url, body, &blob_context,
+      "HTTP/1.1 206 Partial Content\n"
+      "Content-Type: multipart/x-byteranges; boundary=boundary\n\n",
+      "multipart/x-byteranges", "multipart_uuid");
+
+  // Same-origin completes synchronously inside CrossOriginReadBlockingChecker's
+  // constructor before `orb_checker_` is assigned.
+  RunMultipartXByterangesRequest(*entry, same_origin, /*expect_flag=*/false,
+                                 /*expect_blocked=*/false, body);
+  // Cross-origin no-cors multipart/x-byteranges is currently allowed after
+  // sniffing, with the UseCounter flag propagated via the checker callback.
+  RunMultipartXByterangesRequest(*entry, cross_origin, /*expect_flag=*/true,
+                                 /*expect_blocked=*/false, body);
+
+  // Cross-origin no-cors multipart/x-byteranges already blocked by HTML
+  // sniffing must not set the would-be-blocked flag.
+  auto html_entry = CreateWorkingCacheEntry(
+      outer_url, inner_url, "<!DOCTYPE html><html><body>secret</body></html>",
+      &blob_context,
+      "HTTP/1.1 206 Partial Content\n"
+      "Content-Type: multipart/x-byteranges; boundary=boundary\n\n",
+      "multipart/x-byteranges", "multipart_html_uuid");
+  RunMultipartXByterangesRequest(*html_entry, cross_origin,
+                                 /*expect_flag=*/false,
+                                 /*expect_blocked=*/true, /*expected_body=*/"");
+}
+
 }  // namespace
 }  // namespace content

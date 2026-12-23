@@ -125,6 +125,10 @@ void SignedExchangeInnerResponseURLLoader::
     OnCrossOriginReadBlockingCheckComplete(
         CrossOriginReadBlockingChecker::Result result) {
   switch (result) {
+    case CrossOriginReadBlockingChecker::Result::
+        kAllowed_WouldBeBlockedForMultipartXByteranges:
+      response_->would_be_blocked_by_orb_for_multipart_x_byteranges = true;
+      [[fallthrough]];
     case CrossOriginReadBlockingChecker::Result::kAllowed:
       SendResponseBody();
       return;

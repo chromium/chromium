@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
@@ -27,7 +28,10 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
 #include "net/test/test_data_directory.h"
 #include "pdf/buildflags.h"
@@ -2561,6 +2565,54 @@ IN_PROC_BROWSER_TEST_F(ChromeWebPlatformSecurityMetricsBrowserTest,
   // ChromeWebPlatformSecurityMetricsBrowserTest, this should pass.
   EXPECT_EQ("ISO-2022-JP",
             content::EvalJs(web_contents(), "document.characterSet"));
+}
+
+IN_PROC_BROWSER_TEST_F(ChromeWebPlatformSecurityMetricsBrowserTest,
+                       OrbWouldBlockMultipartXByteranges) {
+  net::EmbeddedTestServer server(net::EmbeddedTestServer::TYPE_HTTPS);
+  server.SetCertHostnames({"a.test", "b.test"});
+  server.ServeFilesFromSourceDirectory("content/test/data");
+  server.RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/multipart-x-byteranges") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_PARTIAL_CONTENT);
+        response->set_content_type(
+            "multipart/x-byteranges; boundary=sample_boundary");
+        response->set_content(
+            "\r\n--sample_boundary\r\n"
+            "Content-Type: text/html\r\n\r\n"
+            "sample_data\r\n"
+            "--sample_boundary--\r\n");
+        return response;
+      }));
+  ASSERT_TRUE(server.Start());
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(),
+                                     server.GetURL("a.test", "/title1.html")));
+
+  // Same-origin no-cors fetch is not counted.
+  EXPECT_EQ(
+      "basic",
+      content::EvalJs(web_contents(),
+                      content::JsReplace(
+                          "fetch($1, {mode: 'no-cors'}).then(r => r.type)",
+                          server.GetURL("a.test", "/multipart-x-byteranges"))));
+  CheckCounter(WebFeature::kOrbWouldBlockMultipartXByteranges, 0);
+
+  // Cross-origin no-cors fetch is counted.
+  EXPECT_EQ(
+      "opaque",
+      content::EvalJs(web_contents(),
+                      content::JsReplace(
+                          "fetch($1, {mode: 'no-cors'}).then(r => r.type)",
+                          server.GetURL("b.test", "/multipart-x-byteranges"))));
+  CheckCounter(WebFeature::kOrbWouldBlockMultipartXByteranges, 1);
+
+  EXPECT_TRUE(server.ShutdownAndWaitUntilComplete());
 }
 
 // TODO(arthursonzogni): Add basic test(s) for the WebFeatures:

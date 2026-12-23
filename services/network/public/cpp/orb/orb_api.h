@@ -96,6 +96,15 @@ class COMPONENT_EXPORT(NETWORK_CPP) ResponseAnalyzer {
   // How should a blocked response be treated?
   virtual BlockedResponseHandling ShouldHandleBlockedResponseAs() const = 0;
 
+  // True if the response has a `multipart/x-byteranges` MIME type and would be
+  // blocked by ORB if `multipart/x-byteranges` were in the never-sniffed list,
+  // even though ORB currently allows it. Should only be called after `Init`,
+  // `Sniff`, or `HandleEndOfSniffableResponseBody` has reached a final
+  // decision.
+  //
+  // TODO(crbug.com/583605728): Remove once compatibility analysis is done.
+  virtual bool WouldBeBlockedForMultipartXByteranges() const = 0;
+
   virtual ~ResponseAnalyzer();
 };
 
