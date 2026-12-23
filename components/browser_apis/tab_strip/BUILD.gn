@@ -99,6 +99,18 @@ mojom("mojom") {
           cpp = "::split_tabs::SplitTabVisualData"
         },
         {
+          mojom = "tabs_api.mojom.FaviconKind"
+          cpp = "::tabs_api::FaviconKind"
+        },
+        {
+          mojom = "tabs_api.mojom.TabUnderlinePhase"
+          cpp = "::tabs_api::TabUnderlinePhase"
+        },
+        {
+          mojom = "tabs_api.mojom.TabUnderlineState"
+          cpp = "::tabs_api::TabUnderlineState"
+        },
+        {
           mojom = "tabs_api.mojom.Tab"
           cpp = "::tabs_api::Tab"
         },

@@ -6,6 +6,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import {FaviconKind, TabUnderlinePhase} from '/tab_strip_api/tab_strip_api_data_model.mojom-webui.js';
 import type {Tab as TabData} from '/tab_strip_api/tab_strip_api_data_model.mojom-webui.js';
 import {TabStripUIController} from '/tab_strip_api/tab_strip_ui_controller.mojom-webui.js';
 import type {TabStripUIControllerRemote} from '/tab_strip_api/tab_strip_ui_controller.mojom-webui.js';
@@ -48,14 +49,25 @@ export class TabElement extends CrLitElement {
   }
 
   accessor tabData: TabData = {
+    accessibleName: '',
     alertStates: [],
+    canClose: true,
+    crashedFavicon: null,
     favicon: {dataUrl: 'chrome://favicon2/'},
+    faviconKind: FaviconKind.kDefault,
+    glicUnderline: {phase: TabUnderlinePhase.kHidden, cycleSeq: 0},
     id: '',
     isActive: false,
     isBlocked: false,
+    isCrashed: false,
+    isDetachable: true,
     isSelected: false,
     lastActive: {internalValue: 0n},
+    needsAttention: false,
     networkState: TabNetworkState.kNone,
+    shouldHideThrobber: false,
+    shouldRenderLoadingTitle: false,
+    shouldShowDiscardStatus: false,
     title: '',
     url: '',
   };

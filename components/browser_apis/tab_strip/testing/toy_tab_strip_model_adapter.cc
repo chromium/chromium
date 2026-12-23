@@ -21,8 +21,9 @@ std::vector<tabs::TabHandle> ToyTabStripModelAdapter::GetTabs() const {
 
 tabs_api::types::TabStates ToyTabStripModelAdapter::GetTabStates(
     tabs::TabHandle handle) const {
+  const bool active = tab_strip_->GetToyTabFor(handle)->active;
   return {
-      .is_active = tab_strip_->GetToyTabFor(handle)->active,
+      .is_active = active,
       .is_selected = tab_strip_->GetToyTabFor(handle)->selected,
   };
 }

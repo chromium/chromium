@@ -37,8 +37,9 @@ std::vector<tabs::TabHandle> AndroidTabStripModelAdapter::GetTabs() const {
 types::TabStates AndroidTabStripModelAdapter::GetTabStates(
     tabs::TabHandle handle) const {
   CHECK(handle.Get());
+  const bool is_active = handle.Get()->IsActivated();
   return types::TabStates{
-      .is_active = handle.Get()->IsActivated(),
+      .is_active = is_active,
       .is_selected = handle.Get()->IsSelected(),
   };
 }

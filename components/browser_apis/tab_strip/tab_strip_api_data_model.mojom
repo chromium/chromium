@@ -15,22 +15,70 @@ struct Image {
   url.mojom.Url data_url;
 };
 
+// Visibility and source of a tab's favicon.
+enum FaviconKind {
+  kUnknown = 0,
+  kHidden = 1,
+  kDefault = 2,
+  kCustom = 3,
+};
+
+// Animation phase of a per-tab Glic / contextual-task / dictation underline.
+enum TabUnderlinePhase {
+  kUnknown = 0,
+  kHidden = 1,
+  kShowing = 2,
+  kRampingDown = 3,
+};
+
+// Animation state of a per-tab Glic / contextual-task / dictation underline.
+struct TabUnderlineState {
+  TabUnderlinePhase phase = TabUnderlinePhase.kHidden;
+  uint32 cycle_seq;
+};
+
 struct Tab {
   NodeId id;
   string title;
   url.mojom.Url url;
 
   Image favicon;
+  // Themed favicon for a crashed tab. Null when `is_crashed` is false or no
+  // crashed-tab favicon resource is available.
+  Image? crashed_favicon;
 
   array<tabs.mojom.TabAlertState> alert_states;
   tabs.mojom.TabNetworkState network_state;
 
-  // The current tab is active.
+  // True for the single focused/activated tab in the tab strip.
   bool is_active;
   // The current tab is selected.
   bool is_selected;
+  // Whether the tab can be detached from this tab strip.
+  bool is_detachable = true;
+  // Whether the tab can be closed (false when locked for ChromeOS OnTask or
+  // prevented by web app policy).
+  bool can_close = true;
   // The current tab is blocked (by a modal).
   bool is_blocked;
+  // Whether the tab's renderer process has crashed.
+  bool is_crashed;
+  // Whether the tab needs user attention (background attention dot).
+  bool needs_attention;
+  // Visibility and source of the tab's favicon.
+  FaviconKind favicon_kind = FaviconKind.kDefault;
+  // Whether the loading throbber should be hidden (e.g. unvisited restored
+  // tab).
+  bool should_hide_throbber;
+  // Whether the tab should render a loading placeholder title.
+  bool should_render_loading_title;
+  // Whether the tab should show discard status (supported discarded tabs with a
+  // PROACTIVE or SUGGESTED discard reason).
+  bool should_show_discard_status;
+  // Per-tab Glic / contextual-task / dictation underline animation state.
+  TabUnderlineState glic_underline;
+  // Localized screen-reader accessible label for this tab.
+  string accessible_name;
 
   // Timestamp of the last activation or user interaction with the tab.
   mojo_base.mojom.TimeTicks last_active;
