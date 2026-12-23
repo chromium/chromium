@@ -20,6 +20,7 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/hit_test.h"
+#include "ui/base/x/x11_pointer_grab.h"
 #include "ui/base/x/x11_util.h"
 #include "ui/display/display.h"
 #include "ui/display/screen_base.h"
@@ -909,6 +910,120 @@ TEST_F(X11WindowOzoneTouchTest, TouchStartsWindowManagerMoveWithButton) {
   wm_connection.Sync();
   wm_connection.DispatchAll();
   EXPECT_EQ(1u, button);
+}
+
+// Setting and releasing capture on a window while a drag or move loop holds the
+// pointer grab must leave the loop's grab in place.
+TEST_F(X11WindowOzoneTest, CaptureKeepsMoveLoopPointerGrab) {
+  testing::NiceMock<MockPlatformWindowDelegate> delegate;
+  gfx::AcceleratedWidget widget;
+  EXPECT_CALL(delegate, OnClosed()).Times(1);
+  auto window = CreatePlatformWindow(&delegate, gfx::Rect(0, 0, 100, 100),
+                                     &widget, nullptr);
+
+  // Stand in for the input window of a move loop.
+  auto* connection = x11::Connection::Get();
+  const auto loop_window = connection->GenerateId<x11::Window>();
+  connection->CreateWindow(x11::CreateWindowRequest{
+      .wid = loop_window,
+      .parent = connection->default_root(),
+      .x = -100,
+      .y = -100,
+      .width = 10,
+      .height = 10,
+      .c_class = x11::WindowClass::InputOnly,
+      .override_redirect = x11::Bool32(true),
+  });
+  connection->MapWindow(loop_window);
+  connection->Sync();
+  if (GrabPointer(loop_window, false, nullptr) != x11::GrabStatus::Success) {
+    connection->DestroyWindow({loop_window});
+    GTEST_SKIP() << "Another client holds the pointer grab.";
+  }
+
+  window->SetCapture();
+  EXPECT_TRUE(window->HasCapture());
+  EXPECT_EQ(loop_window, GetActivePointerGrabWindow());
+
+  window->ReleaseCapture();
+  EXPECT_FALSE(window->HasCapture());
+  EXPECT_EQ(loop_window, GetActivePointerGrabWindow());
+
+  // The X server must still report the grab: another client can't grab the
+  // pointer.
+  connection->Sync();
+  x11::Connection other_connection;
+  const auto other_window = other_connection.GenerateId<x11::Window>();
+  other_connection.CreateWindow(x11::CreateWindowRequest{
+      .wid = other_window,
+      .parent = other_connection.default_root(),
+      .width = 10,
+      .height = 10,
+      .c_class = x11::WindowClass::InputOnly,
+      .override_redirect = x11::Bool32(true),
+  });
+  other_connection.MapWindow(other_window);
+  auto reply = other_connection
+                   .GrabPointer(x11::GrabPointerRequest{
+                       .grab_window = other_window,
+                       .pointer_mode = x11::GrabMode::Async,
+                       .keyboard_mode = x11::GrabMode::Async,
+                       .time = x11::Time::CurrentTime,
+                   })
+                   .Sync();
+  ASSERT_TRUE(reply);
+  EXPECT_EQ(x11::GrabStatus::AlreadyGrabbed, reply->status);
+  other_connection.UngrabPointer();
+  other_connection.Sync();
+
+  UngrabPointer();
+  connection->DestroyWindow({loop_window});
+}
+
+// Closing a window that holds capture must release its pointer grab, so that
+// later captures are not mistaken for capture during a move loop.
+TEST_F(X11WindowOzoneTest, CloseWithCaptureReleasesPointerGrab) {
+  auto* connection = x11::Connection::Get();
+  auto is_viewable = [connection](gfx::AcceleratedWidget widget) {
+    auto reply =
+        connection
+            ->GetWindowAttributes({.window = static_cast<x11::Window>(widget)})
+            .Sync();
+    return reply && reply->map_state == x11::MapState::Viewable;
+  };
+  // Tests running in parallel share the X server and its pointer grab, so the
+  // grab may have to be retried until other clients release theirs.
+  auto capture_with_grab = [](PlatformWindow& window,
+                              gfx::AcceleratedWidget widget) {
+    return base::test::RunUntil([&]() {
+      window.SetCapture();
+      if (GetActivePointerGrabWindow() == static_cast<x11::Window>(widget)) {
+        return true;
+      }
+      window.ReleaseCapture();
+      return false;
+    });
+  };
+  testing::NiceMock<MockPlatformWindowDelegate> delegate_1;
+  gfx::AcceleratedWidget widget_1;
+  auto window_1 = CreatePlatformWindow(&delegate_1, gfx::Rect(0, 0, 100, 100),
+                                       &widget_1, nullptr);
+  window_1->Show(/*inactive=*/true);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return is_viewable(widget_1); }));
+  ASSERT_TRUE(capture_with_grab(*window_1, widget_1));
+
+  window_1->PrepareForShutdown();
+  window_1.reset();
+  ASSERT_EQ(x11::Window::None, GetActivePointerGrabWindow());
+
+  testing::NiceMock<MockPlatformWindowDelegate> delegate_2;
+  gfx::AcceleratedWidget widget_2;
+  auto window_2 = CreatePlatformWindow(&delegate_2, gfx::Rect(0, 0, 100, 100),
+                                       &widget_2, nullptr);
+  window_2->Show(/*inactive=*/true);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return is_viewable(widget_2); }));
+  EXPECT_TRUE(capture_with_grab(*window_2, widget_2));
+  window_2->ReleaseCapture();
 }
 
 }  // namespace ui
