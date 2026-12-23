@@ -678,6 +678,7 @@ void HTMLInputElement::UpdateType(const AtomicString& type_attribute_value) {
   UpdateHasBeenPasswordField(new_type_name);
 
   MaybeSetHasBeenHeuristicCustomPasswordJS();
+  DidUpdateValue();
 
   SetNeedsValidityCheck();
   if ((could_be_successful_submit_button || CanBeSuccessfulSubmitButton()) &&
@@ -956,6 +957,7 @@ void HTMLInputElement::ParseAttribute(
           StyleChangeReasonForTracing::FromAttribute(html_names::kValueAttr));
       needs_to_update_view_value_ = true;
     }
+    DidUpdateValue();
     SetNeedsValidityCheck();
     input_type_->WarnIfValueIsInvalidAndElementIsVisible(value);
     input_type_->InRangeChanged();
@@ -1493,6 +1495,7 @@ void HTMLInputElement::SetNonAttributeValue(const String& sanitized_value) {
   DCHECK_EQ(input_type_->GetValueMode(), ValueMode::kValue);
   non_attribute_value_ = sanitized_value;
   has_dirty_value_ = true;
+  DidUpdateValue();
   SetNeedsValidityCheck();
   input_type_->InRangeChanged();
 }
@@ -1580,6 +1583,7 @@ void HTMLInputElement::SetValueFromRenderer(const String value) {
   SetValueBeforeFirstUserEditIfNotSet();
   non_attribute_value_ = value;
   has_dirty_value_ = true;
+  DidUpdateValue();
   if (InnerEditorElement()) {
     needs_to_update_view_value_ = false;
   }

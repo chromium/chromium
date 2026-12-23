@@ -106,6 +106,21 @@ void WebFormControlElement::SetUserHasEditedTheField(bool value) {
   }
 }
 
+bool WebFormControlElement::SensitiveValueFilled() const {
+  if (auto* control =
+          ::blink::DynamicTo<HTMLFormControlElementWithState>(*private_)) {
+    return control->SensitiveValueFilled();
+  }
+  return false;
+}
+
+void WebFormControlElement::SetSensitiveValueFilled(bool is_sensitive) {
+  if (auto* control =
+          ::blink::DynamicTo<HTMLFormControlElementWithState>(*private_)) {
+    control->SetSensitiveValueFilled(is_sensitive);
+  }
+}
+
 void WebFormControlElement::SetAutofillState(WebAutofillState autofill_state) {
   Unwrap<HTMLFormControlElement>()->SetAutofillState(autofill_state);
 }
@@ -151,9 +166,10 @@ void WebFormControlElement::DispatchBlurEvent() {
       nullptr, mojom::blink::FocusType::kForward, nullptr);
 }
 
-
-void WebFormControlElement::SetAutofillValue(const WebString& value,
-                                             WebAutofillState autofill_state) {
+void WebFormControlElement::SetAutofillValue(
+    const WebString& value,
+    WebAutofillState autofill_state,
+    IsSensitiveAutofillValue is_sensitive) {
   // The input and change events will be sent in setValue.
   if (IsA<HTMLInputElement>(*private_) || IsA<HTMLTextAreaElement>(*private_)) {
     if (!Focused())
@@ -165,7 +181,8 @@ void WebFormControlElement::SetAutofillValue(const WebString& value,
         *Event::CreateBubble(event_type_names::kKeydown));
 
     Unwrap<TextControlElement>()->SetAutofillValue(
-        value, value.IsEmpty() ? WebAutofillState::kNotFilled : autofill_state);
+        value, value.IsEmpty() ? WebAutofillState::kNotFilled : autofill_state,
+        is_sensitive);
 
     Unwrap<Element>()->DispatchScopedEvent(
         *Event::CreateBubble(event_type_names::kKeyup));
@@ -175,7 +192,7 @@ void WebFormControlElement::SetAutofillValue(const WebString& value,
   } else if (auto* select = ::blink::DynamicTo<HTMLSelectElement>(*private_)) {
     if (!Focused())
       DispatchFocusEvent();
-    select->SetAutofillValue(value, autofill_state);
+    select->SetAutofillValue(value, autofill_state, is_sensitive);
     if (!Focused())
       DispatchBlurEvent();
   }

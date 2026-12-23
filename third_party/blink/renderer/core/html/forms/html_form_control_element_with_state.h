@@ -60,6 +60,15 @@ class CORE_EXPORT HTMLFormControlElementWithState
   }
   void SetUserHasEditedTheFieldAndBlurred();
 
+  // Tracks whether a sensitive value (e.g., a password, payment instrument, or
+  // one-time code) was filled into this form control.
+  // See //docs/security/sensitive-field-values.md.
+  bool SensitiveValueFilled() const { return sensitive_value_filled_; }
+  void SetSensitiveValueFilled(bool is_sensitive);
+
+  void CloneNonAttributePropertiesFrom(const Element&,
+                                       NodeCloningData&) override;
+
   void ForceUserValid();
 
   bool MatchesUserInvalidPseudo();
@@ -123,6 +132,10 @@ class CORE_EXPORT HTMLFormControlElementWithState
   // Flag that is set by form submission to force :user-valid/:user-invalid to
   // start applying regardless of the InteractedState.
   bool force_user_valid_ = false;
+
+  // Flag indicating that a sensitive value (e.g. a password, payment
+  // instrument, or one-time code) was filled into this form control.
+  bool sensitive_value_filled_ = false;
 };
 
 template <>

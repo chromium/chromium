@@ -16,6 +16,7 @@ include_rules = [
     "+base/time/time.h",
     "+base/types/expected.h",
     "+base/types/expected_macros.h",
+    "+base/types/strong_alias.h",
     "+base/uuid.h",
     "+build/build_config.h",
     "+build/buildflag.h",

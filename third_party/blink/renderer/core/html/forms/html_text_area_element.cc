@@ -560,6 +560,7 @@ String HTMLTextAreaElement::SanitizeUserInputValue(const String& proposed_value,
 
 void HTMLTextAreaElement::UpdateValue() {
   value_ = SerializeInnerEditorValue();
+  DidUpdateValue();
   NotifyFormStateChanged();
   is_dirty_ = true;
   UpdatePlaceholderVisibility();
@@ -614,8 +615,10 @@ void HTMLTextAreaElement::SetValueCommon(const String& new_value,
 
   // Return early because we don't want to trigger other side effects when the
   // value isn't changing. This is interoperable.
-  if (normalized_value == Value())
+  if (normalized_value == Value()) {
+    DidUpdateValue();
     return;
+  }
 
   const String old_value = Value();
 
@@ -629,6 +632,7 @@ void HTMLTextAreaElement::SetValueCommon(const String& new_value,
   if (event_behavior != TextFieldEventBehavior::kDispatchNoEvent)
     SetValueBeforeFirstUserEditIfNotSet();
   value_ = normalized_value;
+  DidUpdateValue();
   SetInnerEditorValue(value_);
 
   // Programmatic value changes trigger a full-replace update so

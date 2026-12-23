@@ -48,8 +48,10 @@ std::vector<WebElement> WebSelectElement::GetListItems() const {
   return items;
 }
 
-void WebSelectElement::SetAutofillOption(WebOptionElement* option,
-                                         WebAutofillState autofill_state) {
+void WebSelectElement::SetAutofillOption(
+    WebOptionElement* option,
+    WebAutofillState autofill_state,
+    IsSensitiveAutofillValue is_sensitive) {
   if (!Focused()) {
     DispatchFocusEvent();
   }
@@ -62,9 +64,10 @@ void WebSelectElement::SetAutofillOption(WebOptionElement* option,
   HTMLSelectElement* select = Unwrap<HTMLSelectElement>();
   HTMLOptionElement* option_element = *option;
   if (option_element->OwnerSelectElement() == select) {
-    select->SetAutofillOption(option_element, autofill_state);
+    select->SetAutofillOption(option_element, autofill_state, is_sensitive);
   } else {
-    select->SetAutofillValue(option_element->value(), autofill_state);
+    select->SetAutofillValue(option_element->value(), autofill_state,
+                             is_sensitive);
   }
   if (!Focused()) {
     DispatchBlurEvent();

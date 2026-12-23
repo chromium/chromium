@@ -16,6 +16,8 @@
 #include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
+#include "third_party/blink/public/web/web_option_element.h"
+#include "third_party/blink/public/web/web_select_element.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
@@ -31,6 +33,8 @@
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_option_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
@@ -930,6 +934,67 @@ TEST_F(WebFormControlElementTest,
 
   element.SetAutofillValue("valueTooLong");
   EXPECT_EQ(element.Value().Ascii(), "value");
+}
+
+TEST_F(WebFormControlElementTest, SensitiveValueFilledWebAPI) {
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <input id=text type=text>
+    <textarea id=area></textarea>
+    <select id=sel>
+      <option id=o1 value=01>01</option>
+      <option id=o2 value=12>12</option>
+    </select>
+  )HTML");
+
+  WebFormControlElement input(
+      To<HTMLFormControlElement>(GetElementById("text")));
+  EXPECT_FALSE(input.SensitiveValueFilled());
+  input.SetAutofillValue("4111", WebAutofillState::kAutofilled,
+                         IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(input.SensitiveValueFilled());
+  input.SetSensitiveValueFilled(false);
+  EXPECT_FALSE(input.SensitiveValueFilled());
+
+  WebFormControlElement textarea(
+      To<HTMLFormControlElement>(GetElementById("area")));
+  textarea.SetAutofillValue("secret", WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(textarea.SensitiveValueFilled());
+
+  WebSelectElement select(To<HTMLSelectElement>(GetElementById("sel")));
+  WebOptionElement option2(To<HTMLOptionElement>(GetElementById("o2")));
+  select.SetAutofillOption(&option2, WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select.SensitiveValueFilled());
+
+  // Rebuilding options during focus triggers the SetAutofillValue fallback in
+  // WebSelectElement::SetAutofillOption() and must still forward is_sensitive.
+  class RebuildSelectOnFocusListener final : public NativeEventListener {
+   public:
+    explicit RebuildSelectOnFocusListener(HTMLSelectElement* select)
+        : select_(select) {}
+    void Invoke(ExecutionContext*, Event*) override {
+      select_->SetInnerHTMLWithoutTrustedTypes(
+          "<option value=01>01</option><option value=12>12</option>");
+    }
+    void Trace(Visitor* visitor) const override {
+      visitor->Trace(select_);
+      NativeEventListener::Trace(visitor);
+    }
+
+   private:
+    Member<HTMLSelectElement> select_;
+  };
+
+  select.SetSensitiveValueFilled(false);
+  auto* select_element = To<HTMLSelectElement>(GetElementById("sel"));
+  select_element->addEventListener(
+      event_type_names::kFocus,
+      MakeGarbageCollected<RebuildSelectOnFocusListener>(select_element));
+  select.SetAutofillOption(&option2, WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_EQ(select.Value(), "12");
+  EXPECT_TRUE(select.SensitiveValueFilled());
 }
 
 class WebFormControlElementGetOwningFormForAutofillTest

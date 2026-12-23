@@ -136,8 +136,14 @@ class CORE_EXPORT HTMLSelectElement final
   // to simulate a reset of a <select> element.
   void SetAutofillState(
       WebAutofillState = WebAutofillState::kAutofilled) override;
-  void SetAutofillValue(const String& value, WebAutofillState);
-  void SetAutofillOption(HTMLOptionElement* option, WebAutofillState);
+  void SetAutofillValue(
+      const String& value,
+      WebAutofillState,
+      IsSensitiveAutofillValue is_sensitive = IsSensitiveAutofillValue(false));
+  void SetAutofillOption(
+      HTMLOptionElement* option,
+      WebAutofillState,
+      IsSensitiveAutofillValue is_sensitive = IsSensitiveAutofillValue(false));
 
   String SuggestedValue() const;
   // Sets the suggested value and puts the element into

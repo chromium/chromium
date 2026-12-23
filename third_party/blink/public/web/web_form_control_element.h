@@ -108,6 +108,8 @@ class BLINK_EXPORT WebFormControlElement : public WebElement {
   void SetAutofillState(enum WebAutofillState);
   bool UserHasEditedTheField() const;
   void SetUserHasEditedTheField(bool value);
+  bool SensitiveValueFilled() const;
+  void SetSensitiveValueFilled(bool is_sensitive);
 
   // Returns true if autocomplete attribute of the element is not set as "off".
   bool AutoComplete() const;
@@ -129,7 +131,8 @@ class BLINK_EXPORT WebFormControlElement : public WebElement {
   // dispatched.
   void SetAutofillValue(
       const WebString& value,
-      WebAutofillState autofill_state = WebAutofillState::kAutofilled);
+      WebAutofillState autofill_state = WebAutofillState::kAutofilled,
+      IsSensitiveAutofillValue is_sensitive = IsSensitiveAutofillValue(false));
   // Triggers the emission of a focus event.
   void DispatchFocusEvent();
   // Triggers the emission of a blur event.

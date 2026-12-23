@@ -351,17 +351,34 @@ void HTMLSelectElement::SelectOptionByElement(HTMLOptionElement* option,
     select_type_->ListBoxOnChange();
 }
 
-void HTMLSelectElement::SetAutofillValue(const String& value,
-                                         WebAutofillState autofill_state) {
-  auto interacted_state = interacted_state_;
-  SelectOptionByValue(value, true, autofill_state);
-  interacted_state_ = interacted_state;
+void HTMLSelectElement::SetAutofillValue(
+    const String& value,
+    WebAutofillState autofill_state,
+    IsSensitiveAutofillValue is_sensitive) {
+  HTMLOptionElement* option = nullptr;
+  for (auto& item : GetOptionList()) {
+    if (item.value() == value) {
+      option = &item;
+      break;
+    }
+  }
+  SetAutofillOption(option, autofill_state, is_sensitive);
 }
 
-void HTMLSelectElement::SetAutofillOption(HTMLOptionElement* option,
-                                          WebAutofillState autofill_state) {
+void HTMLSelectElement::SetAutofillOption(
+    HTMLOptionElement* option,
+    WebAutofillState autofill_state,
+    IsSensitiveAutofillValue is_sensitive) {
+  if (option && option->OwnerSelectElement() != this) {
+    return;
+  }
   auto interacted_state = interacted_state_;
+  // Set before dispatching input/change events so handlers (e.g., cloneNode)
+  // observe the sensitive state, then re-assert after events in case a
+  // listener reset or cleared the selection.
+  SetSensitiveValueFilled(is_sensitive && option != nullptr);
   SelectOptionByElement(option, true, autofill_state);
+  SetSensitiveValueFilled(is_sensitive && SelectedOption() != nullptr);
   interacted_state_ = interacted_state;
 }
 
@@ -1121,6 +1138,9 @@ void HTMLSelectElement::OptionRemoved(HTMLOptionElement& option,
   if (IsPreviewed() || option.Selected()) {
     SetAutofillState(WebAutofillState::kNotFilled);
   }
+  if (SensitiveValueFilled() && !SelectedOption()) {
+    SetSensitiveValueFilled(false);
+  }
   SetNeedsValidityCheck();
   select_type_->ClearLastOnChangeSelection();
 
@@ -1184,6 +1204,10 @@ void HTMLSelectElement::SelectOption(HTMLOptionElement* element,
   if (flags & kDeselectOtherOptionsFlag)
     should_update_popup |= DeselectItemsWithoutValidation(element);
 
+  if (SensitiveValueFilled() && !SelectedOption()) {
+    SetSensitiveValueFilled(false);
+  }
+
   if (!(flags & kDontUpdateSelectedcontentFlag)) {
     if (IsMultiple()) {
       UpdateSelectednessOfClonedOptions();
@@ -1232,6 +1256,9 @@ void HTMLSelectElement::SelectOptionFromPopoverPickerOrListbox(
           option_from_list.SetSelectedState(false);
         }
       }
+    }
+    if (SensitiveValueFilled() && !SelectedOption()) {
+      SetSensitiveValueFilled(false);
     }
     SetNeedsValidityCheck();
     if (UsesMenuList()) {

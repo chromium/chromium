@@ -65,8 +65,10 @@ class BLINK_EXPORT WebSelectElement final : public WebFormControlElement {
   // with duplicate values.
   // Also dispatches focus/blur events before and after modifying the option
   // respectively.
-  void SetAutofillOption(WebOptionElement* option,
-                         WebAutofillState autofill_state);
+  void SetAutofillOption(
+      WebOptionElement* option,
+      WebAutofillState autofill_state,
+      IsSensitiveAutofillValue is_sensitive = IsSensitiveAutofillValue(false));
 
   // Similar to `SetAutofillOption()` in terms of its advantages over
   // `WebFormControlElement::SetSuggestedValue()`. Does not dispatch any events.

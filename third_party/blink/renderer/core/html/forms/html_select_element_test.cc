@@ -1919,4 +1919,81 @@ TEST_F(HTMLSelectElementTest, SetSelectedForBindingNoOpPreservesAutofillState) {
   EXPECT_TRUE(listbox->IsAutofilled());
 }
 
+TEST_F(HTMLSelectElementTest, SensitiveValueFilledLifecycle) {
+  SetHtmlInnerHTML(R"HTML(
+    <form id=f>
+      <select id=main>
+        <option id=o1 value=01>01</option>
+        <option id=o2 value=12>12</option>
+      </select>
+    </form>
+    <select id=other>
+      <option id=foreign value=99>99</option>
+    </select>
+  )HTML");
+  auto* form = To<HTMLFormElement>(GetElementById("f"));
+  auto* select = To<HTMLSelectElement>(GetElementById("main"));
+  auto* option1 = To<HTMLOptionElement>(GetElementById("o1"));
+  auto* option2 = To<HTMLOptionElement>(GetElementById("o2"));
+  auto* foreign = To<HTMLOptionElement>(GetElementById("foreign"));
+
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  // Unowned option must be ignored and not set SensitiveValueFilled().
+  select->SetAutofillOption(foreign, WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  // Sensitive SetAutofillOption sets the flag.
+  select->SetAutofillOption(option2, WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select->SensitiveValueFilled());
+
+  // Cloning propagates the flag.
+  auto& clone = To<HTMLSelectElement>(select->CloneWithoutChildren());
+  EXPECT_TRUE(clone.SensitiveValueFilled());
+
+  // Undo (is_sensitive = false) clears the flag.
+  select->SetAutofillOption(option1, WebAutofillState::kNotFilled,
+                            IsSensitiveAutofillValue(false));
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  // Sensitive SetAutofillValue sets the flag; non-matching value clears it.
+  select->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select->SensitiveValueFilled());
+  select->SetAutofillValue("nonexistent", WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  // Form reset clears the flag.
+  select->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select->SensitiveValueFilled());
+  form->reset();
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  // Clearing selection via selectedIndex = -1 or non-matching value clears the
+  // flag.
+  select->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select->SensitiveValueFilled());
+  select->setSelectedIndex(-1);
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  select->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select->SensitiveValueFilled());
+  select->setValueForBinding("nonexistent");
+  EXPECT_FALSE(select->SensitiveValueFilled());
+
+  // Removing all options clears the flag.
+  select->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                           IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(select->SensitiveValueFilled());
+  option1->remove();
+  option2->remove();
+  EXPECT_FALSE(select->SensitiveValueFilled());
+}
+
 }  // namespace blink

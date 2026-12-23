@@ -1413,14 +1413,30 @@ void TextControlElement::AppendDirnameToFormData(FormData& form_data) const {
   }
 }
 
-void TextControlElement::SetAutofillValue(const String& value,
-                                          WebAutofillState autofill_state) {
+void TextControlElement::SetAutofillValue(
+    const String& value,
+    WebAutofillState autofill_state,
+    IsSensitiveAutofillValue is_sensitive) {
+  const String truncated_value = value.substr(0, maxLength());
+  // Set before `SetValue()` so synchronous `input`/`change` handlers (e.g.,
+  // `cloneNode()`) observe the sensitive state while the value is populated.
+  SetSensitiveValueFilled(is_sensitive && !truncated_value.empty());
   // Set the value trimmed to the max length of the field and dispatch the input
   // and change events.
-  SetValue(value.substr(0, maxLength()),
+  SetValue(truncated_value,
            TextFieldEventBehavior::kDispatchInputAndChangeEvent,
            TextControlSetValueSelection::kSetSelectionToEnd,
            value.empty() ? WebAutofillState::kNotFilled : autofill_state);
+  // Re-assert after `SetValue()` so clear-and-reformat event handlers cannot
+  // drop `sensitive_value_filled_`, while handlers or sanitization leaving the
+  // control empty clear it.
+  SetSensitiveValueFilled(is_sensitive && !Value().empty());
+}
+
+void TextControlElement::DidUpdateValue() {
+  if (SensitiveValueFilled() && Value().empty()) {
+    SetSensitiveValueFilled(false);
+  }
 }
 
 void TextControlElement::SetAutofillState(WebAutofillState autofill_state) {

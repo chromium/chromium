@@ -13,8 +13,10 @@
 #include "components/viz/common/surfaces/tracked_element_rects.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_selection_mode.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/dom/text.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
@@ -903,6 +905,42 @@ TEST_F(HTMLTextAreaElementTest, GetTextInfoSyntheticBoldItalic) {
               ElementsAre(TextRunIs({"XX"}, gfx::RectF(0, 0, 20, 10),
                                     /*is_synthetic_bold=*/true,
                                     /*is_synthetic_italic=*/true)));
+}
+
+TEST_F(HTMLTextAreaElementTest, SensitiveValueFilledLifecycle) {
+  SetBodyContent("<form id=f><textarea id=test>initial</textarea></form>");
+  auto* form = To<HTMLFormElement>(GetElementById("f"));
+  HTMLTextAreaElement& textarea = TestElement();
+
+  EXPECT_FALSE(textarea.SensitiveValueFilled());
+
+  textarea.SetAutofillValue("secret note", WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(textarea.SensitiveValueFilled());
+
+  // Non-empty setRangeText and SetValue preserve the flag.
+  textarea.setRangeText("", 0, 0,
+                        V8SelectionMode(V8SelectionMode::Enum::kPreserve),
+                        ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(textarea.SensitiveValueFilled());
+  textarea.SetValue("updated secret");
+  EXPECT_TRUE(textarea.SensitiveValueFilled());
+
+  // Cloning propagates the flag.
+  auto& clone = To<HTMLTextAreaElement>(textarea.CloneWithoutChildren());
+  EXPECT_TRUE(clone.SensitiveValueFilled());
+
+  // Clearing to empty clears the flag.
+  textarea.SetValue("");
+  EXPECT_FALSE(textarea.SensitiveValueFilled());
+
+  // Form reset clears the flag even when default value is non-empty.
+  textarea.SetAutofillValue("secret note", WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(textarea.SensitiveValueFilled());
+  form->reset();
+  EXPECT_EQ(textarea.Value(), "initial");
+  EXPECT_FALSE(textarea.SensitiveValueFilled());
 }
 
 }  // namespace blink

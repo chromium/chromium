@@ -6936,6 +6936,13 @@
       status: "stable",
     },
     {
+      // Tracks when a form control has been filled with a sensitive value
+      // (such as a password, payment instrument, or one-time code) so
+      // downstream redaction consumers can protect it.
+      name: "SensitiveValueFilledTracking",
+      status: "stable",
+    },
+    {
       name: "SensorExtraClasses",
       public: true,
       status: "experimental",

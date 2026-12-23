@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
@@ -420,6 +421,24 @@ void HTMLFormControlElementWithState::DidRecalcStyle(
 
 void HTMLFormControlElementWithState::ResetImpl() {
   ClearUserHasEditedTheField();
+  SetSensitiveValueFilled(false);
+}
+
+void HTMLFormControlElementWithState::SetSensitiveValueFilled(
+    bool is_sensitive) {
+  if (is_sensitive &&
+      !RuntimeEnabledFeatures::SensitiveValueFilledTrackingEnabled()) {
+    return;
+  }
+  sensitive_value_filled_ = is_sensitive;
+}
+
+void HTMLFormControlElementWithState::CloneNonAttributePropertiesFrom(
+    const Element& source,
+    NodeCloningData& data) {
+  const auto& source_element = To<HTMLFormControlElementWithState>(source);
+  SetSensitiveValueFilled(source_element.SensitiveValueFilled());
+  HTMLFormControlElement::CloneNonAttributePropertiesFrom(source, data);
 }
 
 int HTMLFormControlElementWithState::DefaultTabIndex() const {
