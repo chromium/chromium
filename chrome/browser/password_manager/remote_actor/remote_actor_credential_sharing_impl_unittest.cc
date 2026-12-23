@@ -23,6 +23,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
 #include "base/types/expected.h"
@@ -60,9 +61,13 @@
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/sync/test/mock_sync_service.h"
+#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/test_renderer_host.h"
@@ -71,6 +76,7 @@
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "net/http/http_response_headers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -101,6 +107,7 @@ constexpr char kManualAuthSearchResultHistogram[] =
     "PasswordManager.RemoteActorManualAuthentication.Search.Result";
 constexpr char kGeminiOrigin[] = "https://gemini.google.com";
 constexpr char kSearchOrigin[] = "https://search.google.com";
+constexpr char kGoogleOrigin[] = "https://www.google.com";
 
 class MockBadMessageHelper {
  public:
@@ -228,7 +235,10 @@ std::unique_ptr<KeyedService> CreateMockRemoteActorCredentialSharingService(
 class RemoteActorCredentialSharingImplTest
     : public ChromeRenderViewHostTestHarness {
  public:
-  RemoteActorCredentialSharingImplTest() {
+  explicit RemoteActorCredentialSharingImplTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
+      : ChromeRenderViewHostTestHarness(time_source) {
     feature_list_.InitWithFeatures(
         /*enabled_features=*/
         {features::kRemoteActorCredentialSharing,
@@ -301,6 +311,47 @@ class RemoteActorCredentialSharingImplTest
     if (main_rfh()) {
       main_rfh()->GetProcess()->Init();
     }
+  }
+
+  // Recreates `web_contents()` in a fresh BrowsingInstance after isolating
+  // `kSearchOrigin` for `profile()`, then navigates the main frame to
+  // `main_url`.
+  void RecreateWebContentsWithIsolatedSearchAndNavigate(const GURL& main_url) {
+    content::ChildProcessSecurityPolicy::GetInstance()
+        ->AddFutureIsolatedOrigins(
+            {url::Origin::Create(GURL(kSearchOrigin))},
+            content::ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+            profile());
+    SetContents(CreateTestWebContents());
+    autofill::ChromeAutofillClient::CreateForWebContents(web_contents());
+    CreatePasswordManagerClient();
+    NavigateAndCommit(main_url);
+    content::RenderFrameHostTester::For(main_rfh())
+        ->InitializeRenderFrameIfNeeded();
+  }
+
+  content::RenderFrameHost* CreateSubframe(content::RenderFrameHost* parent,
+                                           const std::string& name,
+                                           const GURL& url,
+                                           bool sandbox_opaque = false) {
+    content::RenderFrameHost* child =
+        content::RenderFrameHostTester::For(parent)->AppendChild(name);
+    auto simulator =
+        content::NavigationSimulator::CreateRendererInitiated(url, child);
+    if (sandbox_opaque) {
+      auto headers =
+          base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+      headers->SetHeader("Content-Security-Policy", "sandbox");
+      simulator->SetResponseHeaders(headers);
+    }
+    simulator->Commit();
+    content::RenderFrameHost* committed = simulator->GetFinalRenderFrameHost();
+    if (committed) {
+      committed->GetProcess()->Init();
+      content::RenderFrameHostTester::For(committed)
+          ->InitializeRenderFrameIfNeeded();
+    }
+    return committed;
   }
 
   void SignIn(const std::string& email) {
@@ -566,9 +617,10 @@ class RemoteActorCredentialSharingImplTest
       const std::string& domain,
       const std::string& task_id,
       bool default_save_to_gpm,
-      bool simulate_user_activation = true) {
+      bool simulate_user_activation = true,
+      content::RenderFrameHost* rfh = nullptr) {
     if (simulate_user_activation) {
-      SimulateTransientUserActivation();
+      SimulateTransientUserActivation(rfh);
     }
     base::test::TestFuture<void> shown_future;
     manual_entry_dialog_shown_quit_closure_ = shown_future.GetCallback();
@@ -4023,6 +4075,1100 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       prefs->HasPrefPath(prefs::kRemoteActorManualAuthSaveToGpmDefault));
   EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
             3);
+}
+
+// Uses `MOCK_TIME` so Blink's 5-second transient user activation lifespan does
+// not expire mid-test under slow/ASan runs.
+class RemoteActorCredentialSharingImplMockTimeTest
+    : public RemoteActorCredentialSharingImplTest {
+ public:
+  RemoteActorCredentialSharingImplMockTimeTest()
+      : RemoteActorCredentialSharingImplTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+TEST_F(RemoteActorCredentialSharingImplMockTimeTest,
+       SearchSubframe_ChecksActivationChainsAndHonorsAlreadyConsented) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation,
+       features::kRemoteActorCredentialSharingAlreadyConsented,
+       features::kRemoteActorManualAuthenticationSearch},
+      /*disabled_features=*/
+      {features::kRemoteActorCredentialSharingRequireUserActivation});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  ASSERT_NE(subframe->GetSiteInstance(), main_rfh()->GetSiteInstance());
+  ASSERT_TRUE(subframe->GetSiteInstance()->RequiresDedicatedProcess());
+  ASSERT_EQ(subframe->GetSiteInstance()->GetSecurityPrincipal().GetHost(),
+            "search.google.com");
+
+  // Production `BindReceiver()` binds an allowed Search subframe.
+  {
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        prod_remote;
+    RemoteActorCredentialSharingImpl::BindReceiver(
+        prod_remote.BindNewEndpointAndPassDedicatedReceiver(), subframe);
+    prod_remote.FlushForTesting();
+    EXPECT_TRUE(prod_remote.is_connected());
+    EXPECT_NE(RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe),
+              nullptr);
+  }
+
+  // Create a second allowed Search subframe bound with the test dialog factory.
+  content::RenderFrameHost* subframe_with_dialog =
+      CreateSubframe(main_rfh(), "search_iframe_dialog", GURL(kSearchOrigin));
+  ASSERT_NE(subframe_with_dialog, nullptr);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe_with_dialog);
+
+  base::HistogramTester histograms;
+  SimulateTransientUserActivation(subframe_with_dialog);
+
+  // When `kRemoteActorCredentialSharingAlreadyConsented` is enabled, a
+  // subframe honors `user_has_already_consented = true` for a single match
+  // (skipping the dialog) while still checking transient user activation
+  // without consuming it.
+  {
+    base::test::TestFuture<bool> result;
+    auto options = chrome::mojom::RequestAgentAuthenticationOptions::New();
+    options->user_has_already_consented = true;
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    remote->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "search_task_1",
+        std::move(options), result.GetCallback());
+    EXPECT_TRUE(result.Get());
+    EXPECT_EQ(dialog_shown_count_, 0);
+    EXPECT_TRUE(subframe_with_dialog->HasTransientUserActivation());
+  }
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+  histograms.ExpectUniqueSample(
+      kSearchResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+
+  // Because `RequestAgentAuthentication()` did not consume transient user
+  // activation, chaining `RequestAgentManualAuthentication()` on the same click
+  // succeeds and consumes the activation.
+  base::test::TestFuture<chrome::mojom::RequestAgentManualAuthenticationResult>
+      manual_result = StartManualAuthAndWaitForDialog(
+          remote, account_info_.GetGaiaId().ToString(), "example.com",
+          "search_manual_chain", /*default_save_to_gpm=*/false,
+          /*simulate_user_activation=*/false, subframe_with_dialog);
+  EXPECT_FALSE(subframe_with_dialog->HasTransientUserActivation());
+  ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+  last_manual_entry_dialog_controller_->Cancel();
+  EXPECT_EQ(manual_result.Get(),
+            chrome::mojom::RequestAgentManualAuthenticationResult::kCancelled);
+
+  // Once activation is consumed, a subsequent `RequestAgentAuthentication()`
+  // without a fresh click fails even with `AlreadyConsented` enabled and
+  // `RequireUserActivation` off.
+  base::test::TestFuture<bool> second_result;
+  auto options = chrome::mojom::RequestAgentAuthenticationOptions::New();
+  options->user_has_already_consented = true;
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "search_task_2",
+      std::move(options), second_result.GetCallback());
+  EXPECT_FALSE(second_result.Get());
+  histograms.ExpectTotalCount(kSearchResultHistogram, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingImplMockTimeTest,
+       SearchSubframe_AlreadyConsentedDisabledShowsDialog) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation},
+      /*disabled_features=*/
+      {features::kRemoteActorCredentialSharingAlreadyConsented,
+       features::kRemoteActorCredentialSharingRequireUserActivation});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe);
+
+  base::HistogramTester histograms;
+  SimulateTransientUserActivation(subframe);
+  base::test::TestFuture<bool> result;
+  base::test::TestFuture<void> dialog_shown_future;
+  dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
+  auto options = chrome::mojom::RequestAgentAuthenticationOptions::New();
+  options->user_has_already_consented = true;
+  remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
+                                     "example.com", "search_task_disabled",
+                                     std::move(options), result.GetCallback());
+  EXPECT_TRUE(dialog_shown_future.Wait());
+  EXPECT_EQ(dialog_shown_count_, 1);
+  EXPECT_TRUE(subframe->HasTransientUserActivation());
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  EXPECT_TRUE(result.Get());
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+  histograms.ExpectUniqueSample(
+      kSearchResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_RequiresSubframeTransientActivationEvenWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation},
+      /*disabled_features=*/
+      {features::kRemoteActorCredentialSharingRequireUserActivation});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe);
+
+  base::HistogramTester histograms;
+
+  // Without any activation, subframe call fails closed before reaching the
+  // sharing flow.
+  {
+    base::test::TestFuture<bool> result;
+    remote->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "task_no_gesture",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
+    EXPECT_FALSE(result.Get());
+  }
+
+  // Activation on the parent `www.google.com` frame does not satisfy the
+  // subframe's activation requirement.
+  {
+    SimulateTransientUserActivation(main_rfh());
+    EXPECT_FALSE(subframe->HasTransientUserActivation());
+    base::test::TestFuture<bool> result;
+    remote->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com",
+        "task_parent_gesture",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
+    EXPECT_FALSE(result.Get());
+  }
+
+  histograms.ExpectTotalCount(kResultHistogram, 0);
+  histograms.ExpectTotalCount(kSearchResultHistogram, 0);
+  EXPECT_EQ(dialog_shown_count_, 0);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_RejectsHiddenWebContents) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation},
+      /*disabled_features=*/{});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe);
+
+  // 1. WebContents already hidden at request time -> returns false without
+  //    showing a dialog or consuming transient activation.
+  web_contents()->WasHidden();
+  SimulateTransientUserActivation(subframe);
+  {
+    base::test::TestFuture<bool> result;
+    remote->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "task_hidden_1",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
+    EXPECT_FALSE(result.Get());
+    EXPECT_TRUE(subframe->HasTransientUserActivation());
+    EXPECT_EQ(dialog_shown_count_, 0);
+  }
+
+  // 2. WebContents hidden asynchronously before `ShowCredentialSelection()` ->
+  //    aborts without showing a dialog.
+  web_contents()->WasShown();
+  SimulateTransientUserActivation(subframe);
+  {
+    RemoteActorCredentialSharingImpl* impl =
+        RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe);
+    ASSERT_NE(impl, nullptr);
+    base::HistogramTester histograms;
+    base::test::TestFuture<bool> result;
+    impl->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "task_hidden_2",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
+    web_contents()->WasHidden();
+    EXPECT_FALSE(result.Get());
+    EXPECT_EQ(dialog_shown_count_, 0);
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram, RemoteActorCredentialSharingResult::kOtherError,
+        1);
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_TabLevelConcurrencyBlocksSecondIframe) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation},
+      /*disabled_features=*/{});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe_1 =
+      CreateSubframe(main_rfh(), "search_iframe_1", GURL(kSearchOrigin));
+  content::RenderFrameHost* subframe_2 =
+      CreateSubframe(main_rfh(), "search_iframe_2", GURL(kSearchOrigin));
+  ASSERT_NE(subframe_1, nullptr);
+  ASSERT_NE(subframe_2, nullptr);
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote_1 =
+      BindForFrame(subframe_1);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote_2 =
+      BindForFrame(subframe_2);
+
+  // Open dialog from subframe_1.
+  SimulateTransientUserActivation(subframe_1);
+  base::test::TestFuture<bool> first_result;
+  base::test::TestFuture<void> dialog_shown_future;
+  dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
+  remote_1->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "task_iframe_1",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      first_result.GetCallback());
+  EXPECT_TRUE(dialog_shown_future.Wait());
+  ASSERT_NE(last_dialog_controller_, nullptr);
+
+  // Concurrent request from subframe_2 is blocked at the WebContents level.
+  {
+    base::HistogramTester histograms;
+    SimulateTransientUserActivation(subframe_2);
+    base::test::TestFuture<bool> second_result;
+    remote_2->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "task_iframe_2",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        second_result.GetCallback());
+    EXPECT_FALSE(second_result.Get());
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram,
+        RemoteActorCredentialSharingResult::kRequestAlreadyInProgress, 1);
+  }
+
+  // Cancel subframe_1 dialog, then verify subframe_2 can proceed.
+  SimulateDialogSelection(std::nullopt);
+  EXPECT_FALSE(first_result.Get());
+
+  SimulateTransientUserActivation(subframe_2);
+  base::test::TestFuture<bool> third_result;
+  base::test::TestFuture<void> second_dialog_future;
+  dialog_shown_quit_closure_ = second_dialog_future.GetCallback();
+  remote_2->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "task_iframe_3",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      third_result.GetCallback());
+  EXPECT_TRUE(second_dialog_future.Wait());
+  SimulateDialogSelection(std::nullopt);
+  EXPECT_FALSE(third_result.Get());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_RejectsDisallowedContextsAndKillSwitches) {
+  auto verify_subframe_rejected = [&](content::RenderFrameHost* subframe) {
+    ASSERT_NE(subframe, nullptr);
+    // `BindReceiver()` silently drops disallowed subframes.
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        bind_remote;
+    RemoteActorCredentialSharingImpl::BindReceiver(
+        bind_remote.BindNewEndpointAndPassDedicatedReceiver(), subframe);
+    bind_remote.FlushForTesting();
+    EXPECT_FALSE(bind_remote.is_connected());
+    EXPECT_EQ(RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe),
+              nullptr);
+
+    // Direct `RequestAgentAuthentication()` triggers a bad message.
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    SimulateTransientUserActivation(subframe);
+    MockBadMessageHelper bad_message_helper;
+    base::test::TestFuture<std::string> bad_message_future;
+    EXPECT_CALL(bad_message_helper, OnBadMessage)
+        .WillOnce([&bad_message_future](const std::string& error) {
+          bad_message_future.SetValue(error);
+        });
+    remote->RequestAgentAuthentication(
+        "123456789", "example.com", "task_1",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        base::DoNothing());
+    EXPECT_THAT(bad_message_future.Get(),
+                testing::HasSubstr(
+                    "RemoteActorCredentialSharing: Request from subframe"));
+  };
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/
+        {features::kRemoteActorCredentialSharingSearch,
+         features::kRemoteActorCredentialSharingSearchIframe,
+         features::kRemoteActorCredentialSharingOriginIsolation},
+        /*disabled_features=*/{});
+
+    // 1. Wrong embedder origin (`https://evil.example`).
+    {
+      SCOPED_TRACE("wrong embedder");
+      RecreateWebContentsWithIsolatedSearchAndNavigate(
+          GURL("https://evil.example"));
+      verify_subframe_rejected(
+          CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin)));
+    }
+
+    // 2. Non-www Google embedder (`https://google.com`).
+    {
+      SCOPED_TRACE("apex google.com embedder");
+      RecreateWebContentsWithIsolatedSearchAndNavigate(
+          GURL("https://google.com"));
+      verify_subframe_rejected(
+          CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin)));
+    }
+
+    // 3. Nested grandchild iframe (`www.google.com -> www.google.com ->
+    //    search.google.com`).
+    {
+      SCOPED_TRACE("nested grandchild iframe");
+      RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+      content::RenderFrameHost* middle =
+          CreateSubframe(main_rfh(), "middle", GURL(kGoogleOrigin));
+      ASSERT_NE(middle, nullptr);
+      verify_subframe_rejected(
+          CreateSubframe(middle, "grandchild", GURL(kSearchOrigin)));
+    }
+
+    // 4. Isolated Gemini iframe inside `www.google.com` (distinct SiteInstance,
+    //    uniquely pinning the `RemoteActorType::kSearch` check).
+    {
+      SCOPED_TRACE("gemini iframe");
+      content::ChildProcessSecurityPolicy::GetInstance()
+          ->AddFutureIsolatedOrigins(
+              {url::Origin::Create(GURL(kGeminiOrigin))},
+              content::ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+              profile());
+      RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+      content::RenderFrameHost* gemini_subframe =
+          CreateSubframe(main_rfh(), "gemini_iframe", GURL(kGeminiOrigin));
+      ASSERT_NE(gemini_subframe, nullptr);
+      ASSERT_NE(gemini_subframe->GetSiteInstance(),
+                main_rfh()->GetSiteInstance());
+      verify_subframe_rejected(gemini_subframe);
+    }
+
+    // 5. Sandboxed opaque `search.google.com` iframe.
+    {
+      SCOPED_TRACE("sandboxed opaque iframe");
+      RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+      content::RenderFrameHost* opaque_subframe =
+          CreateSubframe(main_rfh(), "opaque_iframe", GURL(kSearchOrigin),
+                         /*sandbox_opaque=*/true);
+      ASSERT_NE(opaque_subframe, nullptr);
+      ASSERT_TRUE(opaque_subframe->GetLastCommittedOrigin().opaque());
+      verify_subframe_rejected(opaque_subframe);
+    }
+  }
+
+  // 6. Non-isolated `search.google.com` iframe:
+  //    (a) sharing eTLD+1 SiteInstance with `www.google.com`;
+  //    (b) distinct SiteInstance (when only `www.google.com` is isolated),
+  //        specifically exercising the `GetHost() == origin.host()` check.
+  {
+    SCOPED_TRACE("non-isolated process");
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/
+        {features::kRemoteActorCredentialSharingSearch,
+         features::kRemoteActorCredentialSharingSearchIframe,
+         features::kRemoteActorCredentialSharingOriginIsolation},
+        /*disabled_features=*/{::features::kOriginKeyedProcessesByDefault});
+    // (a) Fresh profile without `AddFutureIsolatedOrigins` so
+    // `search.google.com` shares the `https://google.com` SiteInstance.
+    {
+      SCOPED_TRACE("shared eTLD+1 SiteInstance");
+      std::unique_ptr<TestingProfile> unisolated_profile =
+          std::make_unique<TestingProfile>();
+      std::unique_ptr<content::WebContents> contents =
+          content::WebContentsTester::CreateTestWebContents(
+              unisolated_profile.get(), nullptr);
+      content::NavigationSimulator::NavigateAndCommitFromBrowser(
+          contents.get(), GURL(kGoogleOrigin));
+      content::RenderFrameHost* parent = contents->GetPrimaryMainFrame();
+      parent->GetProcess()->Init();
+      content::RenderFrameHostTester::For(parent)
+          ->InitializeRenderFrameIfNeeded();
+      content::RenderFrameHost* unisolated_subframe =
+          CreateSubframe(parent, "unisolated_search", GURL(kSearchOrigin));
+      ASSERT_NE(unisolated_subframe, nullptr);
+      ASSERT_EQ(unisolated_subframe->GetSiteInstance(),
+                parent->GetSiteInstance());
+      verify_subframe_rejected(unisolated_subframe);
+    }
+
+    // (b) Isolate only `www.google.com` so `search.google.com` lands in a
+    // distinct site-keyed `google.com` SiteInstance (`GetHost() !=
+    // "search.google.com"`).
+    {
+      SCOPED_TRACE("distinct site-keyed SiteInstance");
+      std::unique_ptr<TestingProfile> google_only_isolated_profile =
+          std::make_unique<TestingProfile>();
+      content::ChildProcessSecurityPolicy::GetInstance()
+          ->AddFutureIsolatedOrigins(
+              {url::Origin::Create(GURL(kGoogleOrigin))},
+              content::ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+              google_only_isolated_profile.get());
+      std::unique_ptr<content::WebContents> contents =
+          content::WebContentsTester::CreateTestWebContents(
+              google_only_isolated_profile.get(), nullptr);
+      content::NavigationSimulator::NavigateAndCommitFromBrowser(
+          contents.get(), GURL(kGoogleOrigin));
+      content::RenderFrameHost* parent = contents->GetPrimaryMainFrame();
+      parent->GetProcess()->Init();
+      content::RenderFrameHostTester::For(parent)
+          ->InitializeRenderFrameIfNeeded();
+      content::RenderFrameHost* site_keyed_subframe =
+          CreateSubframe(parent, "site_keyed_search", GURL(kSearchOrigin));
+      ASSERT_NE(site_keyed_subframe, nullptr);
+      ASSERT_NE(site_keyed_subframe->GetSiteInstance(),
+                parent->GetSiteInstance());
+      ASSERT_TRUE(
+          site_keyed_subframe->GetSiteInstance()->RequiresDedicatedProcess());
+      ASSERT_EQ(site_keyed_subframe->GetSiteInstance()
+                    ->GetSecurityPrincipal()
+                    .GetHost(),
+                "google.com");
+      verify_subframe_rejected(site_keyed_subframe);
+    }
+  }
+
+  // 7. Kill switches disabled (`SearchIframe`, `OriginIsolation`, `Search`).
+  for (const base::Feature* disabled_feature : {
+           &features::kRemoteActorCredentialSharingSearchIframe,
+           &features::kRemoteActorCredentialSharingOriginIsolation,
+           &features::kRemoteActorCredentialSharingSearch,
+       }) {
+    SCOPED_TRACE(disabled_feature->name);
+    base::test::ScopedFeatureList feature_list;
+    std::vector<base::test::FeatureRef> enabled = {
+        features::kRemoteActorCredentialSharingSearch,
+        features::kRemoteActorCredentialSharingSearchIframe,
+        features::kRemoteActorCredentialSharingOriginIsolation,
+    };
+    std::erase_if(enabled, [disabled_feature](const base::test::FeatureRef& f) {
+      return &*f == disabled_feature;
+    });
+    feature_list.InitWithFeatures(enabled, {*disabled_feature});
+
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    verify_subframe_rejected(
+        CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin)));
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_PendingDeletionReturnsFalseWithoutBadMessage) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation},
+      /*disabled_features=*/{});
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe);
+
+  content::LeaveInPendingDeletionState(subframe);
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://example.com"), subframe);
+  ASSERT_EQ(subframe->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kPendingDeletion);
+
+  MockBadMessageHelper bad_message_helper;
+  EXPECT_CALL(bad_message_helper, OnBadMessage).Times(0);
+
+  base::test::TestFuture<bool> result;
+  remote->RequestAgentAuthentication(
+      "123456789", "example.com", "task_pending_delete",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
+  EXPECT_FALSE(result.Get());
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_NavigationDuringGetLoginsOrDialogAbortsFlow) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation},
+      /*disabled_features=*/{});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+
+  // 1. Navigating the subframe away during async `GetLogins()` (leaving it in
+  //    pending deletion while the primary page stays active) must abort before
+  //    `ShowCredentialSelection()` without showing a dialog.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe =
+        CreateSubframe(main_rfh(), "search_iframe_1", GURL(kSearchOrigin));
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    RemoteActorCredentialSharingImpl* impl =
+        RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe);
+    ASSERT_NE(impl, nullptr);
+
+    SimulateTransientUserActivation(subframe);
+    base::HistogramTester histograms;
+    base::test::TestFuture<bool> result;
+    impl->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "task_nav_pre",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
+    content::LeaveInPendingDeletionState(subframe);
+    content::NavigationSimulator::NavigateAndCommitFromDocument(
+        GURL("https://example.com"), subframe);
+    ASSERT_EQ(subframe->GetLifecycleState(),
+              content::RenderFrameHost::LifecycleState::kPendingDeletion);
+
+    EXPECT_FALSE(result.Get());
+    EXPECT_EQ(dialog_shown_count_, 0);
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram, RemoteActorCredentialSharingResult::kOtherError,
+        1);
+  }
+
+  // 2. Navigating the subframe away while the credential selection dialog is
+  //    open must abort in `OnDialogResult()` without calling `SharePassword()`.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe =
+        CreateSubframe(main_rfh(), "search_iframe_2", GURL(kSearchOrigin));
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+
+    SimulateTransientUserActivation(subframe);
+    base::HistogramTester histograms;
+    base::test::TestFuture<bool> result;
+    base::test::TestFuture<void> dialog_shown_future;
+    dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
+    remote->RequestAgentAuthentication(
+        account_info_.GetGaiaId().ToString(), "example.com", "task_nav_mid",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        result.GetCallback());
+    EXPECT_TRUE(dialog_shown_future.Wait());
+    ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+    content::LeaveInPendingDeletionState(subframe);
+    content::NavigationSimulator::NavigateAndCommitFromDocument(
+        GURL("https://example.com"), subframe);
+    ASSERT_EQ(subframe->GetLifecycleState(),
+              content::RenderFrameHost::LifecycleState::kPendingDeletion);
+
+    EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+    SimulateDialogSelection(*last_dialog_credentials_[0]);
+    EXPECT_FALSE(result.Get());
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram, RemoteActorCredentialSharingResult::kOtherError,
+        1);
+  }
+
+  // 3. Navigating a primary main frame away while the dialog is open (making
+  //    the originating frame inactive / non-primary) also aborts in
+  //    `OnDialogResult()` without calling `SharePassword()`.
+  {
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        SetUpAndBindFlow(GURL(kSearchOrigin), /*sign_in=*/false);
+    content::RenderFrameHost* old_main_rfh = main_rfh();
+    base::HistogramTester histograms;
+    base::test::TestFuture<bool> result =
+        StartAuthAndWaitForDialog(remote, "task_main_nav_mid");
+    ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+    content::LeaveInPendingDeletionState(old_main_rfh);
+    NavigateAndCommit(GURL("https://example.com"));
+    ASSERT_FALSE(old_main_rfh->IsActive());
+    ASSERT_FALSE(old_main_rfh->GetPage().IsPrimary());
+
+    EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+    SimulateDialogSelection(*last_dialog_credentials_[0]);
+    EXPECT_FALSE(result.Get());
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram, RemoteActorCredentialSharingResult::kOtherError,
+        1);
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_SaveAgentPasswordStaysPrimaryMainFrameOnly) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation,
+       features::kRemoteActorCredentialSharingSaveNewCredential},
+      /*disabled_features=*/{});
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe_save", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe);
+  SimulateTransientUserActivation(subframe);
+
+  MockBadMessageHelper bad_message_helper;
+  base::test::TestFuture<std::string> bad_message_future;
+  EXPECT_CALL(bad_message_helper, OnBadMessage)
+      .WillOnce([&bad_message_future](const std::string& error) {
+        bad_message_future.SetValue(error);
+      });
+  remote->SaveAgentPassword(
+      chrome::mojom::SaveAgentPasswordOptions::New(
+          "123456789", "example.com", u"alice", u"secret123",
+          /*save_to_passbox=*/false, /*save_to_gpm=*/true, std::nullopt),
+      base::DoNothing());
+  EXPECT_THAT(bad_message_future.Get(),
+              testing::HasSubstr(
+                  "RemoteActorCredentialSharing: Save request from subframe"));
+}
+
+TEST_F(
+    RemoteActorCredentialSharingImplTest,
+    SearchSubframe_ManualAuthentication_AllowedConsumesActivationAndRecordsMetrics) {
+  using MojoResult = chrome::mojom::RequestAgentManualAuthenticationResult;
+  using UmaResult = RemoteActorManualAuthenticationResult;
+
+  // Disable `RequireUserActivation` globally to prove Search subframes still
+  // strictly require and consume transient user activation.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation,
+       features::kRemoteActorManualAuthenticationSearch},
+      /*disabled_features=*/
+      {features::kRemoteActorManualAuthenticationRequireUserActivation});
+  SignIn("user@gmail.com");
+
+  RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+  content::RenderFrameHost* subframe =
+      CreateSubframe(main_rfh(), "search_iframe_manual", GURL(kSearchOrigin));
+  ASSERT_NE(subframe, nullptr);
+  ASSERT_NE(subframe->GetSiteInstance(), main_rfh()->GetSiteInstance());
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      BindForFrame(subframe);
+  const std::string gaia = account_info_.GetGaiaId().ToString();
+
+  // 1. Without user activation, subframe manual auth fails without logging UMA.
+  {
+    base::HistogramTester histograms;
+    EXPECT_EQ(RequestManualAuth(remote, gaia, "example.com", "task_no_act",
+                                /*default_save_to_gpm=*/true,
+                                /*simulate_user_activation=*/false, subframe),
+              MojoResult::kFailed);
+    EXPECT_EQ(manual_entry_dialog_shown_count_, 0);
+    histograms.ExpectTotalCount(kManualAuthResultHistogram, 0);
+    histograms.ExpectTotalCount(kManualAuthSearchResultHistogram, 0);
+  }
+
+  // 2. With transient user activation, subframe manual auth consumes it,
+  //    preserves `default_save_to_gpm`, uploads, and records Search UMA.
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<MojoResult> result = StartManualAuthAndWaitForDialog(
+        remote, gaia, "example.com", "task_subframe_ok",
+        /*default_save_to_gpm=*/true, /*simulate_user_activation=*/true,
+        subframe);
+    EXPECT_FALSE(subframe->HasTransientUserActivation());
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    EXPECT_EQ(last_manual_entry_dialog_controller_->default_save_to_gpm(),
+              std::optional<bool>(true));
+
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    last_manual_entry_dialog_controller_->Submit(u"alice", u"pw123",
+                                                 /*save_to_gpm=*/true);
+    EXPECT_EQ(result.Get(), MojoResult::kSuccess);
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                  UmaResult::kSuccess, 1);
+    histograms.ExpectTotalCount(kManualAuthGeminiResultHistogram, 0);
+  }
+
+  // 3. A second call without fresh activation is rejected (not logged).
+  {
+    base::HistogramTester histograms;
+    EXPECT_EQ(RequestManualAuth(remote, gaia, "example.com", "task_second",
+                                /*default_save_to_gpm=*/false,
+                                /*simulate_user_activation=*/false, subframe),
+              MojoResult::kFailed);
+    histograms.ExpectTotalCount(kManualAuthResultHistogram, 0);
+  }
+}
+
+TEST_F(
+    RemoteActorCredentialSharingImplTest,
+    SearchSubframe_ManualAuthentication_RejectsHiddenInactiveAndConcurrentFlows) {
+  using MojoResult = chrome::mojom::RequestAgentManualAuthenticationResult;
+  using UmaResult = RemoteActorManualAuthenticationResult;
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/
+      {features::kRemoteActorCredentialSharingSearch,
+       features::kRemoteActorCredentialSharingSearchIframe,
+       features::kRemoteActorCredentialSharingOriginIsolation,
+       features::kRemoteActorManualAuthenticationSearch},
+      /*disabled_features=*/{});
+  SignIn("user@gmail.com");
+  AddProfileLogin();
+  const std::string gaia = account_info_.GetGaiaId().ToString();
+
+  // 1. Hidden WebContents at request time -> kFailed + kOtherError, consumes
+  //    activation.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe =
+        CreateSubframe(main_rfh(), "search_hidden_1", GURL(kSearchOrigin));
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    base::HistogramTester histograms;
+    web_contents()->WasHidden();
+    EXPECT_EQ(RequestManualAuth(remote, gaia, "example.com", "task_hidden_1",
+                                /*default_save_to_gpm=*/false,
+                                /*simulate_user_activation=*/true, subframe),
+              MojoResult::kFailed);
+    EXPECT_FALSE(subframe->HasTransientUserActivation());
+    EXPECT_EQ(manual_entry_dialog_shown_count_, 0);
+    histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                  UmaResult::kOtherError, 1);
+  }
+
+  // 2. WebContents hidden asynchronously during `NeverSavedChecker` -> aborts
+  //    in `OnNeverSavedChecked()` without showing a dialog.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe =
+        CreateSubframe(main_rfh(), "search_hidden_2", GURL(kSearchOrigin));
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    RemoteActorCredentialSharingImpl* impl =
+        RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe);
+    ASSERT_NE(impl, nullptr);
+    SimulateTransientUserActivation(subframe);
+    base::HistogramTester histograms;
+    base::test::TestFuture<MojoResult> result;
+    impl->RequestAgentManualAuthentication(
+        chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+            gaia, "example.com", "task_hidden_2",
+            /*default_save_to_gpm=*/true),
+        result.GetCallback());
+    web_contents()->WasHidden();
+    EXPECT_EQ(result.Get(), MojoResult::kFailed);
+    EXPECT_EQ(manual_entry_dialog_shown_count_, 0);
+    histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                  UmaResult::kOtherError, 1);
+  }
+
+  // 3. Navigating the subframe away during `NeverSavedChecker` aborts in
+  //    `OnNeverSavedChecked()` without showing a dialog.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe =
+        CreateSubframe(main_rfh(), "search_nav_pre", GURL(kSearchOrigin));
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    RemoteActorCredentialSharingImpl* impl =
+        RemoteActorCredentialSharingImpl::GetForCurrentDocument(subframe);
+    ASSERT_NE(impl, nullptr);
+    SimulateTransientUserActivation(subframe);
+    base::HistogramTester histograms;
+    base::test::TestFuture<MojoResult> result;
+    impl->RequestAgentManualAuthentication(
+        chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+            gaia, "example.com", "task_nav_pre",
+            /*default_save_to_gpm=*/true),
+        result.GetCallback());
+    content::LeaveInPendingDeletionState(subframe);
+    content::NavigationSimulator::NavigateAndCommitFromDocument(
+        GURL("https://example.com"), subframe);
+    ASSERT_EQ(subframe->GetLifecycleState(),
+              content::RenderFrameHost::LifecycleState::kPendingDeletion);
+    EXPECT_EQ(result.Get(), MojoResult::kFailed);
+    EXPECT_EQ(manual_entry_dialog_shown_count_, 0);
+    histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                  UmaResult::kOtherError, 1);
+  }
+
+  // 4. Navigating the subframe away while dialog is open aborts on Submit in
+  //    `OnDialogResult()` without calling `SharePassword()`, and a pending-
+  //    deletion eligible Search subframe rejects without a Mojo bad message.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe =
+        CreateSubframe(main_rfh(), "search_nav_mid", GURL(kSearchOrigin));
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    base::HistogramTester histograms;
+    base::test::TestFuture<MojoResult> result = StartManualAuthAndWaitForDialog(
+        remote, gaia, "example.com", "task_nav_mid",
+        /*default_save_to_gpm=*/true, /*simulate_user_activation=*/true,
+        subframe);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+
+    content::LeaveInPendingDeletionState(subframe);
+    content::NavigationSimulator::NavigateAndCommitFromDocument(
+        GURL("https://example.com"), subframe);
+    ASSERT_EQ(subframe->GetLifecycleState(),
+              content::RenderFrameHost::LifecycleState::kPendingDeletion);
+
+    EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+    last_manual_entry_dialog_controller_->Submit(u"alice", u"pw123",
+                                                 /*save_to_gpm=*/false);
+    EXPECT_EQ(result.Get(), MojoResult::kFailed);
+    histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                  UmaResult::kOtherError, 1);
+
+    // Calling again on the pending-deletion eligible subframe returns kFailed
+    // gracefully without reporting a Mojo bad message.
+    MockBadMessageHelper bad_message_helper;
+    EXPECT_CALL(bad_message_helper, OnBadMessage).Times(0);
+    EXPECT_EQ(RequestManualAuth(remote, gaia, "example.com", "task_nav_after",
+                                /*default_save_to_gpm=*/false,
+                                /*simulate_user_activation=*/false, subframe),
+              MojoResult::kFailed);
+  }
+
+  // 5. Cross-frame concurrency: active sharing flow in subframe_1 blocks
+  //    manual auth in subframe_2, and active manual auth in subframe_1 blocks
+  //    sharing flow in subframe_2.
+  {
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    content::RenderFrameHost* subframe_1 =
+        CreateSubframe(main_rfh(), "search_conc_1", GURL(kSearchOrigin));
+    content::RenderFrameHost* subframe_2 =
+        CreateSubframe(main_rfh(), "search_conc_2", GURL(kSearchOrigin));
+    ASSERT_NE(subframe_1, nullptr);
+    ASSERT_NE(subframe_2, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        remote_1 = BindForFrame(subframe_1);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        remote_2 = BindForFrame(subframe_2);
+
+    // Active sharing flow in subframe_1 blocks manual auth in subframe_2.
+    SimulateTransientUserActivation(subframe_1);
+    base::test::TestFuture<bool> share_result;
+    base::test::TestFuture<void> share_dialog_future;
+    dialog_shown_quit_closure_ = share_dialog_future.GetCallback();
+    remote_1->RequestAgentAuthentication(
+        gaia, "example.com", "task_share_active",
+        chrome::mojom::RequestAgentAuthenticationOptions::New(),
+        share_result.GetCallback());
+    EXPECT_TRUE(share_dialog_future.Wait());
+    {
+      base::HistogramTester histograms;
+      EXPECT_EQ(
+          RequestManualAuth(remote_2, gaia, "example.com", "task_m_block",
+                            /*default_save_to_gpm=*/false,
+                            /*simulate_user_activation=*/true, subframe_2),
+          MojoResult::kFailed);
+      histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                    UmaResult::kRequestAlreadyInProgress, 1);
+    }
+    SimulateDialogSelection(std::nullopt);
+    EXPECT_FALSE(share_result.Get());
+
+    // Active manual auth in subframe_1 blocks sharing flow in subframe_2.
+    base::test::TestFuture<MojoResult> manual_result =
+        StartManualAuthAndWaitForDialog(
+            remote_1, gaia, "example.com", "task_manual_active",
+            /*default_save_to_gpm=*/false,
+            /*simulate_user_activation=*/true, subframe_1);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    {
+      base::HistogramTester histograms;
+      SimulateTransientUserActivation(subframe_2);
+      base::test::TestFuture<bool> blocked_share;
+      remote_2->RequestAgentAuthentication(
+          gaia, "example.com", "task_s_block",
+          chrome::mojom::RequestAgentAuthenticationOptions::New(),
+          blocked_share.GetCallback());
+      EXPECT_FALSE(blocked_share.Get());
+      histograms.ExpectUniqueSample(
+          kSearchResultHistogram,
+          RemoteActorCredentialSharingResult::kRequestAlreadyInProgress, 1);
+    }
+    last_manual_entry_dialog_controller_->Cancel();
+    EXPECT_EQ(manual_result.Get(), MojoResult::kCancelled);
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       SearchSubframe_ManualAuthentication_RejectsDisallowedContextsAndFlags) {
+  auto expect_bad_message = [&](content::RenderFrameHost* subframe,
+                                std::string_view expected_substr) {
+    ASSERT_NE(subframe, nullptr);
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(subframe);
+    SimulateTransientUserActivation(subframe);
+    MockBadMessageHelper bad_message_helper;
+    base::test::TestFuture<std::string> bad_message_future;
+    EXPECT_CALL(bad_message_helper, OnBadMessage)
+        .WillOnce([&bad_message_future](const std::string& error) {
+          bad_message_future.SetValue(error);
+        });
+    remote->RequestAgentManualAuthentication(
+        chrome::mojom::RequestAgentManualAuthenticationOptions::New(
+            "123456789", "example.com", "task_manual",
+            /*default_save_to_gpm=*/false),
+        base::DoNothing());
+    EXPECT_THAT(bad_message_future.Get(), testing::HasSubstr(expected_substr));
+  };
+
+  // 1. Search manual-auth flag disabled (even when Gemini manual-auth flag is
+  //    enabled) -> feature-disabled bad message.
+  {
+    SCOPED_TRACE("search manual auth flag disabled");
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/
+        {features::kRemoteActorCredentialSharingSearch,
+         features::kRemoteActorCredentialSharingSearchIframe,
+         features::kRemoteActorCredentialSharingOriginIsolation,
+         features::kRemoteActorManualAuthentication},
+        /*disabled_features=*/
+        {features::kRemoteActorManualAuthenticationSearch});
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    expect_bad_message(
+        CreateSubframe(main_rfh(), "search_flag_off", GURL(kSearchOrigin)),
+        "RemoteActorCredentialSharing: Manual authentication feature disabled");
+  }
+
+  // 2. Search iframe kill switch disabled -> subframe bad message.
+  {
+    SCOPED_TRACE("search iframe kill switch disabled");
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/
+        {features::kRemoteActorCredentialSharingSearch,
+         features::kRemoteActorCredentialSharingOriginIsolation,
+         features::kRemoteActorManualAuthenticationSearch},
+        /*disabled_features=*/
+        {features::kRemoteActorCredentialSharingSearchIframe});
+    RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+    expect_bad_message(
+        CreateSubframe(main_rfh(), "search_kill_off", GURL(kSearchOrigin)),
+        "RemoteActorCredentialSharing: Manual authentication request from "
+        "subframe");
+  }
+
+  // 3. Wrong embedder, nested grandchild iframe, and isolated Gemini iframe ->
+  //    subframe bad message.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/
+        {features::kRemoteActorCredentialSharingSearch,
+         features::kRemoteActorCredentialSharingSearchIframe,
+         features::kRemoteActorCredentialSharingOriginIsolation,
+         features::kRemoteActorManualAuthentication,
+         features::kRemoteActorManualAuthenticationSearch},
+        /*disabled_features=*/{});
+
+    {
+      SCOPED_TRACE("wrong embedder");
+      RecreateWebContentsWithIsolatedSearchAndNavigate(
+          GURL("https://evil.example"));
+      expect_bad_message(
+          CreateSubframe(main_rfh(), "evil_embedder", GURL(kSearchOrigin)),
+          "RemoteActorCredentialSharing: Manual authentication request from "
+          "subframe");
+    }
+
+    {
+      SCOPED_TRACE("nested grandchild iframe");
+      RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+      content::RenderFrameHost* middle =
+          CreateSubframe(main_rfh(), "middle", GURL(kGoogleOrigin));
+      ASSERT_NE(middle, nullptr);
+      expect_bad_message(
+          CreateSubframe(middle, "grandchild", GURL(kSearchOrigin)),
+          "RemoteActorCredentialSharing: Manual authentication request from "
+          "subframe");
+    }
+
+    {
+      SCOPED_TRACE("isolated gemini iframe");
+      content::ChildProcessSecurityPolicy::GetInstance()
+          ->AddFutureIsolatedOrigins(
+              {url::Origin::Create(GURL(kGeminiOrigin))},
+              content::ChildProcessSecurityPolicy::IsolatedOriginSource::TEST,
+              profile());
+      RecreateWebContentsWithIsolatedSearchAndNavigate(GURL(kGoogleOrigin));
+      expect_bad_message(
+          CreateSubframe(main_rfh(), "gemini_iframe", GURL(kGeminiOrigin)),
+          "RemoteActorCredentialSharing: Manual authentication request from "
+          "subframe");
+    }
+  }
 }
 
 }  // namespace

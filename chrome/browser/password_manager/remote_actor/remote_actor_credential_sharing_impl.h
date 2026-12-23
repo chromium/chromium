@@ -88,15 +88,35 @@ class RemoteActorCredentialSharingImpl
   // Returns true if a manual-authentication flow is currently in flight.
   bool HasActiveManualAuth() const;
 
-  // Validates Mojo request preconditions (e.g., primary main frame, user
-  // gesture).
+  // Returns true if any frame in this WebContents currently has an active
+  // sharing or manual-authentication flow.
+  bool HasActiveFlowInWebContents() const;
+
+  // Validates Mojo request preconditions (e.g., primary main frame or allowed
+  // isolated agent subframe — depends on actor type, currently Search only —
+  // user gesture, visibility).
   bool ValidateRequestPreconditions(const std::string& gaia_id,
                                     const std::string& domain,
                                     const std::string& task_id);
 
-  // Verifies that `render_frame_host()` is in the primary main frame (reporting
-  // `subframe_bad_message` for genuine subframes) and that the renderer process
-  // is allowed to access its committed origin.
+  // Verifies that the renderer process is allowed to access
+  // `render_frame_host()`'s committed origin.
+  bool ValidateProcessAccess();
+
+  // Verifies that `render_frame_host()` is either a top-level, non-guest
+  // primary main frame or a direct single-level (`A -> B`) isolated Search
+  // subframe (reporting `subframe_bad_message` for disallowed subframes, while
+  // returning false gracefully for guest main frames and BFCached or
+  // pending-deletion primary main frames and eligible Search subframes) and
+  // that the renderer process is allowed to access its committed origin.
+  bool ValidateAllowedFrameAndProcessAccess(
+      std::string_view subframe_bad_message);
+
+  // Verifies that `render_frame_host()` is a top-level, non-guest primary main
+  // frame (reporting `subframe_bad_message` for genuine subframes, while
+  // returning false gracefully for guest main frames and BFCached or
+  // pending-deletion main frames) and that the renderer process is allowed to
+  // access its committed origin.
   bool ValidateMainFrameAndProcessAccess(std::string_view subframe_bad_message);
 
   // Validates Mojo preconditions for `SaveAgentPassword()`, reporting a Mojo
@@ -104,22 +124,27 @@ class RemoteActorCredentialSharingImpl
   bool ValidateSavePreconditions(
       const chrome::mojom::SaveAgentPasswordOptionsPtr& options);
 
-  // Validates Mojo preconditions for `RequestAgentManualAuthentication()`,
-  // reporting a Mojo bad message if a compromised renderer violates IPC
-  // invariants. Returns the resolved `RemoteActorType` on success, or
-  // `std::nullopt` on failure.
+  // Validates Mojo preconditions for `RequestAgentManualAuthentication()`
+  // (primary main frame or allowed isolated Search subframe, process access,
+  // actor flag, and arguments), reporting a Mojo bad message if a compromised
+  // renderer violates IPC invariants. Returns the resolved `RemoteActorType` on
+  // success, or `std::nullopt` on failure.
   std::optional<RemoteActorType> ValidateManualAuthenticationPreconditions(
       const chrome::mojom::RequestAgentManualAuthenticationOptionsPtr& options);
 
-  // Returns true if the request is allowed via transient user activation on
-  // `render_frame_host()`, a one-time fallback for a popup with a same-site
-  // opener whose navigation was initiated by a user gesture, or because
-  // `kRemoteActorCredentialSharingRequireUserActivation` is disabled.
+  // Returns true if the request has valid user activation: for primary main
+  // frames, transient user activation on `render_frame_host()`, a one-time
+  // fallback for a popup with a same-site opener whose navigation was initiated
+  // by a user gesture, or `kRemoteActorCredentialSharingRequireUserActivation`
+  // disabled; for subframes, strictly transient user activation (checked
+  // without consuming, with no popup fallback or flag bypass).
   bool HasValidUserActivation();
 
-  // Consumes transient user activation on `render_frame_host()` or the one-time
-  // same-site popup fallback, falling back to querying
-  // `is_activation_required` only when no activation is present.
+  // Consumes valid user activation: for primary main frames, transient user
+  // activation on `render_frame_host()` or the one-time same-site popup
+  // fallback, falling back to querying `is_activation_required` only when no
+  // activation is present; for subframes, strictly consumes transient user
+  // activation (no popup fallback or flag bypass).
   bool ConsumeValidUserActivation(
       base::FunctionRef<bool()> is_activation_required);
 

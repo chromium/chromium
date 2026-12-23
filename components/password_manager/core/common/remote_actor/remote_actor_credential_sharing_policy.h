@@ -39,6 +39,20 @@ std::optional<RemoteActorType> GetRemoteActorTypeForOrigin(
 // Returns true if remote actor credential sharing is allowed for `origin`.
 bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin);
 
+// Returns true if `origin` is allowed to embed a `https://search.google.com`
+// direct child iframe that invokes `chrome.requestAgentAuthentication()` or
+// `chrome.requestAgentManualAuthentication()`. Strictly matches
+// `https://www.google.com` (default HTTPS port 443, non-opaque).
+bool IsAllowedSearchIframeEmbedderOrigin(const url::Origin& origin);
+
+// Returns true if a direct child iframe with `origin` embedded in
+// `parent_origin` satisfies the origin-pair policy for isolated Search
+// iframes: non-opaque `origin`, `IsAllowedSearchIframeEmbedderOrigin` for
+// `parent_origin`, distinct from `parent_origin`, and
+// `RemoteActorType::kSearch` enabled for `origin`.
+bool IsAllowedSearchSubframeOriginPair(const url::Origin& origin,
+                                       const url::Origin& parent_origin);
+
 // Returns true if manual authentication is enabled for `actor_type`.
 bool IsRemoteActorManualAuthenticationEnabledForActor(
     RemoteActorType actor_type);

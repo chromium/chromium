@@ -4,6 +4,7 @@
 
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -463,6 +464,99 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
     feature_list.InitAndDisableFeature(
         features::kRemoteActorCredentialSharingOriginIsolation);
     EXPECT_TRUE(GetRemoteActorOriginsRequiringDedicatedProcess().empty());
+  }
+#endif  // BUILDFLAG(IS_IOS)
+}
+
+TEST_F(RemoteActorCredentialSharingPolicyTest,
+       AllowedSearchIframeEmbedderOrigin) {
+  EXPECT_TRUE(IsAllowedSearchIframeEmbedderOrigin(
+      url::Origin::Create(GURL("https://www.google.com"))));
+  EXPECT_TRUE(IsAllowedSearchIframeEmbedderOrigin(
+      url::Origin::Create(GURL("https://www.google.com:443"))));
+
+  const url::Origin disallowed_origins[] = {
+      url::Origin(),
+      url::Origin::Create(GURL("https://www.google.com"))
+          .DeriveNewOpaqueOrigin(),
+      url::Origin::Create(GURL("http://www.google.com")),
+      url::Origin::Create(GURL("https://www.google.com:8443")),
+      url::Origin::Create(GURL("https://google.com")),
+      url::Origin::Create(GURL("https://sub.www.google.com")),
+      url::Origin::Create(GURL("https://www.google.co.uk")),
+      url::Origin::Create(GURL("https://search.google.com")),
+      url::Origin::Create(GURL("https://example.com")),
+  };
+  for (const auto& origin : disallowed_origins) {
+    SCOPED_TRACE(origin);
+    EXPECT_FALSE(IsAllowedSearchIframeEmbedderOrigin(origin));
+  }
+}
+
+TEST_F(RemoteActorCredentialSharingPolicyTest,
+       AllowedSearchSubframeOriginPair) {
+  const url::Origin kSearchOrigin =
+      url::Origin::Create(GURL("https://search.google.com"));
+  const url::Origin kGoogleOrigin =
+      url::Origin::Create(GURL("https://www.google.com"));
+  const url::Origin kGeminiOrigin =
+      url::Origin::Create(GURL("https://gemini.google.com"));
+
+  EXPECT_TRUE(IsAllowedSearchSubframeOriginPair(kSearchOrigin, kGoogleOrigin));
+  EXPECT_FALSE(IsAllowedSearchSubframeOriginPair(
+      kSearchOrigin.DeriveNewOpaqueOrigin(), kGoogleOrigin));
+  EXPECT_FALSE(IsAllowedSearchSubframeOriginPair(kGeminiOrigin, kGoogleOrigin));
+  EXPECT_FALSE(IsAllowedSearchSubframeOriginPair(kGoogleOrigin, kGoogleOrigin));
+  EXPECT_FALSE(IsAllowedSearchSubframeOriginPair(
+      kSearchOrigin, url::Origin::Create(GURL("https://example.com"))));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kRemoteActorCredentialSharingSearch);
+  EXPECT_FALSE(IsAllowedSearchSubframeOriginPair(kSearchOrigin, kGoogleOrigin));
+}
+
+TEST_F(RemoteActorCredentialSharingPolicyTest,
+       SearchIframeFlagRequiresSearchAndOriginIsolation) {
+#if BUILDFLAG(IS_IOS)
+  EXPECT_FALSE(features::RemoteActorCredentialSharingSearchIframeEnabled());
+#else
+  EXPECT_TRUE(features::RemoteActorCredentialSharingSearchIframeEnabled());
+
+  // Disabling the iframe kill switch turns off iframe exposure while keeping
+  // dedicated process isolation active for `https://search.google.com`.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kRemoteActorCredentialSharingSearchIframe);
+    EXPECT_FALSE(features::RemoteActorCredentialSharingSearchIframeEnabled());
+    EXPECT_TRUE(features::RemoteActorCredentialSharingOriginIsolationEnabled());
+    EXPECT_TRUE(std::ranges::contains(
+        GetRemoteActorOriginsRequiringDedicatedProcess(),
+        url::Origin::Create(GURL("https://search.google.com"))));
+  }
+
+  // Disabling origin isolation also turns off iframe exposure.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kRemoteActorCredentialSharingOriginIsolation);
+    EXPECT_FALSE(features::RemoteActorCredentialSharingSearchIframeEnabled());
+  }
+
+  // Disabling Search credential sharing also turns off iframe exposure.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kRemoteActorCredentialSharingSearch);
+    EXPECT_FALSE(features::RemoteActorCredentialSharingSearchIframeEnabled());
+  }
+
+  // Disabling Gemini credential sharing does not affect Search iframe exposure.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kRemoteActorCredentialSharing);
+    EXPECT_TRUE(features::RemoteActorCredentialSharingSearchIframeEnabled());
   }
 #endif  // BUILDFLAG(IS_IOS)
 }

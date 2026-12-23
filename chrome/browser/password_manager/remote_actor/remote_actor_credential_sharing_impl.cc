@@ -32,8 +32,11 @@
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "content/public/browser/child_process_security_policy.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/message.h"
@@ -110,6 +113,70 @@ chrome::mojom::RequestAgentManualAuthenticationResult ToMojoManualAuthResult(
   NOTREACHED();
 }
 
+// Returns true if `rfh` is a top-level, non-guest primary main frame (not
+// embedded in a `<webview>` / Controlled Frame GuestView or outer document).
+bool IsAllowedPrimaryMainFrame(content::RenderFrameHost& rfh) {
+  return rfh.IsInPrimaryMainFrame() &&
+         rfh.GetParentOrOuterDocumentOrEmbedder() == nullptr &&
+         !rfh.GetSiteInstance()->GetSecurityPrincipal().IsGuest();
+}
+
+// Checks the structural, origin, and process-isolation invariants for a direct
+// single-level Search child iframe (`https://search.google.com`) embedded in a
+// top-level `https://www.google.com` document, independent of whether the page
+// is currently active or primary.
+//
+// Only a direct `A -> B` topology (`www.google.com` top-level main frame ->
+// `search.google.com` child) is allowed; any deeper nesting (e.g., `A -> A ->
+// B` or `A -> A -> A -> B`) is rejected.
+bool HasAllowedSearchSubframeOriginAndIsolation(content::RenderFrameHost& rfh) {
+  if (!features::RemoteActorCredentialSharingSearchIframeEnabled()) {
+    return false;
+  }
+
+  content::RenderFrameHost* parent = rfh.GetParent();
+  if (!parent || parent != rfh.GetMainFrame() ||
+      parent->GetParentOrOuterDocumentOrEmbedder() != nullptr) {
+    return false;
+  }
+
+  const url::Origin& origin = rfh.GetLastCommittedOrigin();
+  if (!IsAllowedSearchSubframeOriginPair(origin,
+                                         parent->GetLastCommittedOrigin())) {
+    return false;
+  }
+
+  content::SiteInstance* site_instance = rfh.GetSiteInstance();
+  if (site_instance == parent->GetSiteInstance()) {
+    return false;
+  }
+  const content::SecurityPrincipal& security_principal =
+      site_instance->GetSecurityPrincipal();
+  // Reject <webview> / Controlled Frame guests, whose embedders can inject
+  // scripts into guest frames. Also mirror
+  // `ShouldExposeGoogleAccountsPrivateApi()` by requiring both a dedicated
+  // process and a host-level security principal: `RequiresDedicatedProcess()`
+  // alone still holds when sharing a site-locked `google.com` process (e.g.,
+  // with `www.google.com` or logical-only OAC), while
+  // `GetHost() == origin.host()` verifies the host-level principal and
+  // `RequiresDedicatedProcess()` rejects non-dedicated/shared processes (e.g.,
+  // `--disable-site-isolation-trials`).
+  return !security_principal.IsGuest() &&
+         site_instance->RequiresDedicatedProcess() &&
+         security_principal.GetHost() == origin.host();
+}
+
+bool IsAllowedSearchSubframe(content::RenderFrameHost& rfh) {
+  if (!rfh.IsActive() || !rfh.IsRenderFrameLive() ||
+      !rfh.GetPage().IsPrimary()) {
+    return false;
+  }
+  content::RenderFrameHost* parent = rfh.GetParent();
+  if (!parent || !parent->IsInPrimaryMainFrame()) {
+    return false;
+  }
+  return HasAllowedSearchSubframeOriginAndIsolation(rfh);
+}
 }  // namespace
 
 DOCUMENT_USER_DATA_KEY_IMPL(RemoteActorCredentialSharingImpl);
@@ -119,13 +186,14 @@ void RemoteActorCredentialSharingImpl::BindReceiver(
     mojo::PendingAssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
         receiver,
     content::RenderFrameHost* rfh) {
-  if (!rfh->IsInPrimaryMainFrame()) {
-    return;
-  }
-  if (!IsRemoteActorCredentialSharingAllowedForOrigin(
-          rfh->GetLastCommittedOrigin())) {
-    rfh->GetProcess()->ShutdownForBadMessage(
-        content::RenderProcessHost::CrashReportMode::GENERATE_CRASH_DUMP);
+  if (IsAllowedPrimaryMainFrame(*rfh)) {
+    if (!IsRemoteActorCredentialSharingAllowedForOrigin(
+            rfh->GetLastCommittedOrigin())) {
+      rfh->GetProcess()->ShutdownForBadMessage(
+          content::RenderProcessHost::CrashReportMode::GENERATE_CRASH_DUMP);
+      return;
+    }
+  } else if (!IsAllowedSearchSubframe(*rfh)) {
     return;
   }
 
@@ -187,6 +255,33 @@ bool RemoteActorCredentialSharingImpl::HasActiveManualAuth() const {
   return manual_auth_flow_ && manual_auth_flow_->IsActive();
 }
 
+bool RemoteActorCredentialSharingImpl::HasActiveFlowInWebContents() const {
+  if (HasActiveSharingFlow() || HasActiveManualAuth()) {
+    return true;
+  }
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host());
+  if (!web_contents) {
+    return false;
+  }
+  bool has_active_flow = false;
+  web_contents->GetPrimaryMainFrame()->ForEachRenderFrameHostWithAction(
+      [&has_active_flow](content::RenderFrameHost* rfh) {
+        if (!rfh->IsActive() || !rfh->GetPage().IsPrimary()) {
+          return content::RenderFrameHost::FrameIterationAction::kSkipChildren;
+        }
+        if (auto* impl =
+                RemoteActorCredentialSharingImpl::GetForCurrentDocument(rfh);
+            impl &&
+            (impl->HasActiveSharingFlow() || impl->HasActiveManualAuth())) {
+          has_active_flow = true;
+          return content::RenderFrameHost::FrameIterationAction::kStop;
+        }
+        return content::RenderFrameHost::FrameIterationAction::kContinue;
+      });
+  return has_active_flow;
+}
+
 void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     const std::string& gaia_id,
     const std::string& domain,
@@ -207,7 +302,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     return;
   }
 
-  if (HasActiveSharingFlow() || HasActiveManualAuth()) {
+  if (HasActiveFlowInWebContents()) {
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kRequestAlreadyInProgress,
         *actor_type);
@@ -339,7 +434,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
     PostMojoResult(std::move(callback), ToMojoManualAuthResult(uma_result));
   };
 
-  if (HasActiveSharingFlow() || save_controller_ || HasActiveManualAuth()) {
+  if (HasActiveFlowInWebContents() || save_controller_) {
     reject_request(UmaResult::kRequestAlreadyInProgress);
     return;
   }
@@ -379,12 +474,8 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
     const std::string& gaia_id,
     const std::string& domain,
     const std::string& task_id) {
-  if (!ValidateMainFrameAndProcessAccess(
+  if (!ValidateAllowedFrameAndProcessAccess(
           "RemoteActorCredentialSharing: Request from subframe")) {
-    return false;
-  }
-
-  if (!HasValidUserActivation()) {
     return false;
   }
 
@@ -396,23 +487,24 @@ bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
     return false;
   }
 
-  return true;
-}
-
-bool RemoteActorCredentialSharingImpl::ValidateMainFrameAndProcessAccess(
-    std::string_view subframe_bad_message) {
-  content::RenderFrameHost& target_frame = render_frame_host();
-
-  if (!target_frame.IsInPrimaryMainFrame()) {
-    // Only kill the renderer if the caller is genuinely a subframe or nested
-    // frame; a top-level main frame can race into BFCache or pending deletion
-    // while a legitimate Mojo call is in flight.
-    if (target_frame.GetParentOrOuterDocument()) {
-      receiver_.ReportBadMessage(subframe_bad_message);
-    }
+  if (!HasValidUserActivation()) {
     return false;
   }
 
+  if (!render_frame_host().IsInPrimaryMainFrame()) {
+    content::WebContents* web_contents =
+        content::WebContents::FromRenderFrameHost(&render_frame_host());
+    if (!web_contents ||
+        web_contents->GetVisibility() != content::Visibility::VISIBLE) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool RemoteActorCredentialSharingImpl::ValidateProcessAccess() {
+  content::RenderFrameHost& target_frame = render_frame_host();
   auto* policy = content::ChildProcessSecurityPolicy::GetInstance();
   if (!policy->CanAccessDataForOrigin(
           target_frame.GetProcess()->GetID().GetUnsafeValue(),
@@ -423,6 +515,43 @@ bool RemoteActorCredentialSharingImpl::ValidateMainFrameAndProcessAccess(
   }
 
   return true;
+}
+
+bool RemoteActorCredentialSharingImpl::ValidateAllowedFrameAndProcessAccess(
+    std::string_view subframe_bad_message) {
+  content::RenderFrameHost& target_frame = render_frame_host();
+  if (!IsAllowedPrimaryMainFrame(target_frame) &&
+      !IsAllowedSearchSubframe(target_frame)) {
+    // Only kill the renderer if the caller is a disallowed subframe (not a
+    // `<webview>` / Controlled Frame guest main frame, nor a top-level main
+    // frame or eligible Search subframe that raced into BFCache or pending
+    // deletion while a legitimate Mojo call was in flight).
+    if (target_frame.GetParentOrOuterDocument() &&
+        !HasAllowedSearchSubframeOriginAndIsolation(target_frame)) {
+      receiver_.ReportBadMessage(subframe_bad_message);
+    }
+    return false;
+  }
+
+  return ValidateProcessAccess();
+}
+
+bool RemoteActorCredentialSharingImpl::ValidateMainFrameAndProcessAccess(
+    std::string_view subframe_bad_message) {
+  content::RenderFrameHost& target_frame = render_frame_host();
+
+  if (!IsAllowedPrimaryMainFrame(target_frame)) {
+    // Only kill the renderer if the caller is genuinely a subframe or nested
+    // frame; a `<webview>` / Controlled Frame guest main frame or a top-level
+    // main frame racing into BFCache or pending deletion returns false without
+    // killing the renderer.
+    if (target_frame.GetParentOrOuterDocument()) {
+      receiver_.ReportBadMessage(subframe_bad_message);
+    }
+    return false;
+  }
+
+  return ValidateProcessAccess();
 }
 
 bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
@@ -461,7 +590,7 @@ bool RemoteActorCredentialSharingImpl::ValidateSavePreconditions(
 std::optional<RemoteActorType>
 RemoteActorCredentialSharingImpl::ValidateManualAuthenticationPreconditions(
     const chrome::mojom::RequestAgentManualAuthenticationOptionsPtr& options) {
-  if (!ValidateMainFrameAndProcessAccess(
+  if (!ValidateAllowedFrameAndProcessAccess(
           "RemoteActorCredentialSharing: Manual authentication request from "
           "subframe")) {
     return std::nullopt;
@@ -495,6 +624,13 @@ RemoteActorCredentialSharingImpl::ValidateManualAuthenticationPreconditions(
 }
 
 bool RemoteActorCredentialSharingImpl::HasValidUserActivation() {
+  if (!render_frame_host().IsInPrimaryMainFrame()) {
+    // Subframe requests strictly require transient user activation (no popup
+    // fallback and no `kRemoteActorCredentialSharingRequireUserActivation`
+    // bypass), checked without consuming so callers can chain
+    // `requestAgentManualAuthentication()` on the same click.
+    return render_frame_host().HasTransientUserActivation();
+  }
   // Transient activation or a one-time same-site popup activation is always
   // enough. Query `kRemoteActorCredentialSharingRequireUserActivation` only as
   // a fallback so user-activated calls do not activate the field trial
@@ -508,6 +644,11 @@ bool RemoteActorCredentialSharingImpl::HasValidUserActivation() {
 
 bool RemoteActorCredentialSharingImpl::ConsumeValidUserActivation(
     base::FunctionRef<bool()> is_activation_required) {
+  if (!render_frame_host().IsInPrimaryMainFrame()) {
+    // Subframe requests strictly require and consume transient user activation
+    // (no popup fallback and no `is_activation_required` bypass).
+    return render_frame_host().ConsumeTransientUserActivation();
+  }
   // Consume transient activation or the one-time same-site popup fallback
   // first, querying `is_activation_required` only as a fallback so
   // user-activated calls do not activate the field trial prematurely.

@@ -130,6 +130,20 @@ bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin) {
   return GetRemoteActorTypeForOrigin(origin).has_value();
 }
 
+bool IsAllowedSearchIframeEmbedderOrigin(const url::Origin& origin) {
+  static const base::NoDestructor<url::Origin> kAllowedEmbedderOrigin(
+      url::Origin::Create(GURL("https://www.google.com")));
+  return !origin.opaque() && origin == *kAllowedEmbedderOrigin;
+}
+
+bool IsAllowedSearchSubframeOriginPair(const url::Origin& origin,
+                                       const url::Origin& parent_origin) {
+  return !origin.opaque() &&
+         IsAllowedSearchIframeEmbedderOrigin(parent_origin) &&
+         origin != parent_origin &&
+         GetRemoteActorTypeForOrigin(origin) == RemoteActorType::kSearch;
+}
+
 bool IsRemoteActorManualAuthenticationEnabledForActor(
     RemoteActorType actor_type) {
   switch (actor_type) {

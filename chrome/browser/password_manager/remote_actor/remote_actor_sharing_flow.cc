@@ -34,7 +34,9 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_controller.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "url/origin.h"
 
@@ -131,7 +133,9 @@ void RemoteActorSharingFlow::ShowCredentialSelection(
     base::OnceCallback<void(CredentialOrError)> callback) {
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(&render_frame_host_.get());
-  if (!web_contents) {
+  if (!web_contents || !render_frame_host_->IsActive() ||
+      !render_frame_host_->GetPage().IsPrimary() ||
+      web_contents->GetVisibility() != content::Visibility::VISIBLE) {
     std::move(callback).Run(
         base::unexpected(RemoteActorCredentialSharingResult::kOtherError));
     return;
@@ -184,6 +188,12 @@ void RemoteActorSharingFlow::OnDialogResult(
   if (!selected_form) {
     std::move(callback).Run(base::unexpected(
         RemoteActorCredentialSharingResult::kUserCancelledDialog));
+    return;
+  }
+  if (!render_frame_host_->IsActive() ||
+      !render_frame_host_->GetPage().IsPrimary()) {
+    std::move(callback).Run(
+        base::unexpected(RemoteActorCredentialSharingResult::kOtherError));
     return;
   }
   std::move(callback).Run(std::move(*selected_form));

@@ -42,10 +42,12 @@ BASE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential,
 BASE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// When enabled, requires transient/popup user activation for
-// `chrome.requestAgentAuthentication()` in both the renderer and browser
-// processes. Disabled by default so requests do not require user activation
-// unless explicitly enabled.
+// When enabled, requires transient/popup user activation for primary
+// main-frame `chrome.requestAgentAuthentication()` calls in both the renderer
+// and browser processes. Disabled by default so primary main-frame requests do
+// not require user activation unless explicitly enabled; Search subframes
+// always require transient user activation (checked without consuming)
+// regardless of this flag.
 BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -55,6 +57,13 @@ BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
 // processes on Desktop so they cannot share a renderer process with other
 // `*.google.com` or `*.corp.google.com` origins. Enabled by default.
 BASE_FEATURE(kRemoteActorCredentialSharingOriginIsolation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Kill switch for allowing `https://search.google.com` direct child iframes
+// embedded in `https://www.google.com` to call
+// `chrome.requestAgentAuthentication()` and
+// `chrome.requestAgentManualAuthentication()` on Desktop. Enabled by default.
+BASE_FEATURE(kRemoteActorCredentialSharingSearchIframe,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 // When enabled, skips device reauthentication when auto-sharing a single
@@ -75,9 +84,11 @@ BASE_FEATURE(kRemoteActorManualAuthenticationSearch,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, requires and consumes transient/popup user activation for
-// `chrome.requestAgentManualAuthentication()` in both the renderer and browser
-// processes. Enabled by default so manual authentication requires a user
-// gesture unless explicitly disabled.
+// primary main-frame `chrome.requestAgentManualAuthentication()` calls in both
+// the renderer and browser processes. Enabled by default so manual
+// authentication requires a user gesture unless explicitly disabled; Search
+// subframes always require and consume transient user activation regardless of
+// this flag.
 BASE_FEATURE(kRemoteActorManualAuthenticationRequireUserActivation,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_IOS)
@@ -166,6 +177,17 @@ bool RemoteActorCredentialSharingOriginIsolationEnabled() {
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return base::FeatureList::IsEnabled(
       kRemoteActorCredentialSharingOriginIsolation);
+#else
+  return false;
+#endif
+}
+
+bool RemoteActorCredentialSharingSearchIframeEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return RemoteActorCredentialSharingSearchEnabled() &&
+         RemoteActorCredentialSharingOriginIsolationEnabled() &&
+         base::FeatureList::IsEnabled(
+             kRemoteActorCredentialSharingSearchIframe);
 #else
   return false;
 #endif

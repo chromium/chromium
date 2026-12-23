@@ -41,6 +41,7 @@
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -290,7 +291,8 @@ void RemoteActorManualAuthFlow::OnNeverSavedChecked(
 
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(&render_frame_host_.get());
-  if (!render_frame_host_->IsInPrimaryMainFrame() || !web_contents ||
+  if (!render_frame_host_->IsActive() ||
+      !render_frame_host_->GetPage().IsPrimary() || !web_contents ||
       web_contents->GetVisibility() != content::Visibility::VISIBLE) {
     Finish(std::move(request.callback),
            RemoteActorManualAuthenticationResult::kOtherError);
@@ -354,7 +356,8 @@ void RemoteActorManualAuthFlow::OnDialogResult(
     NOTREACHED();
   }
 
-  if (!render_frame_host_->IsInPrimaryMainFrame() ||
+  if (!render_frame_host_->IsActive() ||
+      !render_frame_host_->GetPage().IsPrimary() ||
       dialog_result->password.empty() ||
       dialog_result->username.size() >
           kMaxSaveAgentPasswordCredentialFieldLength ||
