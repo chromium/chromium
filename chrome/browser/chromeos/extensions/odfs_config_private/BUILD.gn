@@ -16,6 +16,7 @@ static_library("odfs_config_private") {
   public_deps = [ "//extensions/browser" ]
 
   deps = [
+    "//chrome/browser/chromeos/enterprise/cloud_storage:cloud_storage_policy_utils",
     "//chrome/browser/extensions",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/webui/ash/cloud_upload",

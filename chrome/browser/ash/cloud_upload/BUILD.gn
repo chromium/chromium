@@ -13,6 +13,7 @@ static_library("cloud_upload") {
   deps = [
     "//ash/constants",
     "//base",
+    "//chrome/browser/chromeos/enterprise/cloud_storage:cloud_storage_policy_utils",
     "//chrome/browser/policy",
     "//chrome/browser/profiles:profile",
     "//chromeos/ash/experiences/extensions/common/api",

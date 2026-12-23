@@ -8,8 +8,6 @@ static_library("cloud_storage") {
   sources = [
     "one_drive_pref_observer.cc",
     "one_drive_pref_observer.h",
-    "policy_utils.cc",
-    "policy_utils.h",
   ]
 
   public_deps = [
@@ -18,6 +16,7 @@ static_library("cloud_storage") {
   ]
 
   deps = [
+    ":cloud_storage_policy_utils",
     "//ash/constants",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/ash/cloud_upload",
@@ -30,10 +29,21 @@ static_library("cloud_storage") {
     "//content/public/browser",
     "//extensions/browser",
   ]
+}
 
-  allow_circular_includes_from = [
-    "//chrome/browser/ash/cloud_upload",
-    "//chrome/browser/chromeos/extensions/odfs_config_private",
+source_set("cloud_storage_policy_utils") {
+  sources = [
+    "policy_utils.cc",
+    "policy_utils.h",
+  ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    "//ash/constants",
+    "//chrome/browser/profiles:profile",
+    "//chromeos/ash/experiences/extensions/common/api",
+    "//components/prefs",
   ]
 }
 
