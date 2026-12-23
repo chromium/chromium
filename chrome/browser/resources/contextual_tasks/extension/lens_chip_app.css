@@ -9,6 +9,11 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  --lens-chip-close-bg: #fff;
+  --lens-chip-close-icon-color: #56595e;
+  --lens-chip-close-shadow: 0px 2px 6px rgba(60, 64, 67, 0.16);
+  --lens-chip-focus-outline-color: #336ef3;
+  --lens-chip-image-scrim: rgba(0, 0, 0, 0.03);
   border-radius: 8px;
   box-sizing: border-box;
   color-scheme: light;
@@ -22,6 +27,9 @@
 }
 
 :host([dark-mode]) {
+  --lens-chip-close-bg: #22242a;
+  --lens-chip-close-icon-color: #e6e8f0;
+  --lens-chip-close-shadow: 0px 2px 6px rgba(23, 23, 23, 0.32);
   color-scheme: dark;
 }
 
@@ -85,6 +93,106 @@
   direction: rtl;
 }
 
+:host([close-style='corner']) {
+  border-radius: 0;
+  box-sizing: border-box;
+  cursor: grab;
+  overflow: visible;
+  padding-block-end: 0;
+  padding-block-start: 16px;
+  padding-inline-end: 10px;
+  padding-inline-start: 0;
+}
+
+:host([close-style='corner']) .chip {
+  overflow: visible;
+}
+
+:host([close-style='corner']) .thumbnail {
+  border-radius: 20px;
+  cursor: grab;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+:host([close-style='corner']) .thumbnail::after {
+  background-color: var(--lens-chip-image-scrim);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+/* Clip the overhanging bleed at rest so hovering the transparent top and
+ * trailing strips keeps the button hidden, while entering the inner corner hits
+ * #closeButton immediately and activates cursor: pointer on the first move. */
+:host([close-style='corner']) #closeButton {
+  align-items: flex-start;
+  background: transparent;
+  block-size: 52px;
+  border: none;
+  border-radius: 0;
+  box-sizing: border-box;
+  clip-path: inset(16px 10px 0 0);
+  cursor: pointer;
+  display: flex;
+  inline-size: 52px;
+  inset-block-end: auto;
+  inset-block-start: -16px;
+  inset-inline-end: -10px;
+  inset-inline-start: auto;
+  justify-content: flex-end;
+  margin: 0;
+  opacity: 0;
+  outline: none;
+  overflow: visible;
+  padding-block-end: 0;
+  padding-block-start: 12px;
+  padding-inline-end: 6px;
+  padding-inline-start: 0;
+  pointer-events: auto;
+  position: absolute;
+  transition: none;
+  z-index: 2;
+}
+
+:host-context([dir='rtl']):host([close-style='corner']) #closeButton {
+  clip-path: inset(16px 0 0 10px);
+}
+
+:host([close-style='corner']) .chip:hover #closeButton,
+:host([close-style='corner']) .chip:focus-within #closeButton {
+  clip-path: none;
+  opacity: 1;
+}
+
+:host([close-style='corner']) .close-badge {
+  align-items: center;
+  background-color: var(--lens-chip-close-bg);
+  block-size: 20px;
+  border-radius: 50%;
+  box-shadow: var(--lens-chip-close-shadow);
+  box-sizing: border-box;
+  color: var(--lens-chip-close-icon-color);
+  display: flex;
+  inline-size: 20px;
+  justify-content: center;
+}
+
+:host([close-style='corner']) .close-badge .close-icon {
+  block-size: 20px;
+  display: block;
+  fill: currentColor;
+  inline-size: 20px;
+}
+
+:host([close-style='corner']) #closeButton:focus-visible .close-badge {
+  outline: 2px solid var(--lens-chip-focus-outline-color);
+  outline-offset: 2px;
+}
 
 @media (forced-colors: active) {
   /* Inset the chip by 1px and match the embedder's corner radius so the
@@ -111,6 +219,32 @@
   #closeButton:focus-visible:focus {
     outline: 2px solid Highlight;
     outline-offset: -3px;
+  }
+
+  :host([close-style='corner']) .chip {
+    border: none;
+    border-radius: 0;
+  }
+
+  :host([close-style='corner']) .thumbnail {
+    border: 2px solid ButtonText;
+    border-radius: 19px;
+    box-sizing: border-box;
+  }
+
+  :host([close-style='corner']) #closeButton:focus-visible:focus {
+    outline: none;
+  }
+
+  :host([close-style='corner']) .close-badge {
+    background-color: ButtonFace;
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+
+  :host([close-style='corner']) #closeButton:focus-visible .close-badge {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
 

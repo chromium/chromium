@@ -37,6 +37,11 @@ export class LensChipAppElement extends CrLitElement {
         reflect: true,
         attribute: 'dark-mode',
       },
+      closeStyle: {
+        type: String,
+        reflect: true,
+        attribute: 'close-style',
+      },
       label_: {type: String},
       dismissLabel_: {type: String},
     };
@@ -44,6 +49,7 @@ export class LensChipAppElement extends CrLitElement {
 
   protected accessor dataUri: string = '';
   protected accessor darkMode: boolean = false;
+  protected accessor closeStyle: string = '';
 
   protected accessor label_: string =
       loadTimeData.getString('lensRegionChipLabel');
@@ -60,6 +66,7 @@ export class LensChipAppElement extends CrLitElement {
 
     const params = new URLSearchParams(window.location.search);
     this.darkMode = params.get('cs') === '1';
+    this.closeStyle = params.get('close_style') === 'corner' ? 'corner' : '';
 
     this.fetchPreview_();
 
@@ -105,6 +112,14 @@ export class LensChipAppElement extends CrLitElement {
 
   getDarkModeForTesting(): boolean {
     return this.darkMode;
+  }
+
+  setCloseStyleForTesting(closeStyle: string) {
+    this.closeStyle = closeStyle;
+  }
+
+  getCloseStyleForTesting(): string {
+    return this.closeStyle;
   }
 
   private getPageHandler_(): ExtensionPageHandlerInterface {

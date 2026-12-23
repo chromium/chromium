@@ -463,4 +463,366 @@ suite('LensChipTest', () => {
           window.IntersectionObserver = OriginalIntersectionObserver;
         }
       });
+
+  test(
+      'Defaults to full-tile close button when close_style is omitted or ' +
+          'unknown',
+      async () => {
+        const originalUrl = window.location.href;
+        let testApp: LensChipAppElement|undefined;
+        try {
+          for (const query of ['?cs=0', '?close_style=unknown']) {
+            window.history.replaceState({}, '', query);
+            browserProxy.handler.resetResolver('getLensCropPreview');
+            browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+
+            testApp = document.createElement('lens-chip-app');
+            document.body.appendChild(testApp);
+            await browserProxy.handler.whenCalled('getLensCropPreview');
+            await microtasksFinished();
+
+            assertEquals('', testApp.getCloseStyleForTesting(), query);
+            assertTrue(testApp.getAttribute('close-style') !== 'corner', query);
+
+            const closeButton =
+                testApp.shadowRoot?.querySelector<HTMLElement>('#closeButton');
+            assertTrue(!!closeButton, query);
+            assertEquals('CR-ICON-BUTTON', closeButton.tagName, query);
+            assertEquals(
+                'cr:close', closeButton.getAttribute('iron-icon'), query);
+            assertEquals(
+                null, testApp.shadowRoot?.querySelector('.thumbnail'), query);
+            assertEquals(
+                null, testApp.shadowRoot?.querySelector('.close-badge'), query);
+
+            testApp.remove();
+            testApp = undefined;
+          }
+        } finally {
+          testApp?.remove();
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Corner close style renders padded thumbnail and overhanging badge',
+      async () => {
+        const originalUrl = window.location.href;
+        try {
+          document.body.style.width = '90px';
+          document.body.style.height = '96px';
+          window.history.replaceState({}, '', '?close_style=corner');
+          browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          await browserProxy.handler.whenCalled('getLensCropPreview');
+          await microtasksFinished();
+
+          assertEquals('corner', app.getCloseStyleForTesting());
+          assertEquals('corner', app.getAttribute('close-style'));
+
+          const appStyle = getComputedStyle(app);
+          assertEquals('0px', appStyle.borderRadius);
+          assertEquals('grab', appStyle.cursor);
+          assertEquals('visible', appStyle.overflow);
+          assertEquals('16px', appStyle.paddingTop);
+          assertEquals('10px', appStyle.paddingRight);
+          assertEquals('0px', appStyle.paddingBottom);
+          assertEquals('0px', appStyle.paddingLeft);
+
+          const chipRoot =
+              app.shadowRoot?.querySelector<HTMLElement>('#chipRoot');
+          const thumbnail =
+              app.shadowRoot?.querySelector<HTMLElement>('.thumbnail');
+          const cropImage =
+              thumbnail?.querySelector<HTMLImageElement>('#cropImage');
+          assertTrue(!!chipRoot);
+          assertTrue(!!thumbnail);
+          assertTrue(!!cropImage);
+          assertEquals(chipRoot, thumbnail.parentElement);
+          assertEquals('visible', getComputedStyle(chipRoot).overflow);
+          assertEquals('20px', getComputedStyle(thumbnail).borderRadius);
+          assertEquals('grab', getComputedStyle(thumbnail).cursor);
+          assertEquals('hidden', getComputedStyle(thumbnail).overflow);
+          assertEquals(
+              'rgba(0, 0, 0, 0.03)',
+              getComputedStyle(thumbnail, '::after').backgroundColor);
+
+          const chipRect = chipRoot.getBoundingClientRect();
+          assertTrue(Math.abs(chipRect.width - 80) < 1);
+          assertTrue(Math.abs(chipRect.height - 80) < 1);
+
+          const closeButton =
+              app.shadowRoot?.querySelector<HTMLButtonElement>('#closeButton');
+          assertTrue(!!closeButton);
+          assertEquals('BUTTON', closeButton.tagName);
+          assertEquals('button', closeButton.type);
+          assertEquals(chipRoot, closeButton.parentElement);
+          assertEquals(
+              'Remove selected region', closeButton.getAttribute('aria-label'));
+          assertEquals(
+              'Remove selected region', closeButton.getAttribute('title'));
+
+          const closeBadge =
+              closeButton.querySelector<HTMLElement>('.close-badge');
+          assertTrue(!!closeBadge);
+          const closeIcon =
+              closeBadge.querySelector<SVGSVGElement>('svg.close-icon');
+          assertTrue(!!closeIcon);
+          assertEquals('0 -960 960 960', closeIcon.getAttribute('viewBox'));
+          assertTrue(!!closeIcon.querySelector('path'));
+
+          const buttonRect = closeButton.getBoundingClientRect();
+          assertTrue(Math.abs(buttonRect.width - 52) < 1);
+          assertTrue(Math.abs(buttonRect.height - 52) < 1);
+
+          const badgeRect = closeBadge.getBoundingClientRect();
+          assertTrue(Math.abs(badgeRect.width - 20) < 1);
+          assertTrue(Math.abs(badgeRect.height - 20) < 1);
+          assertTrue(Math.abs(chipRect.top - badgeRect.top - 4) < 1);
+          assertTrue(Math.abs(badgeRect.right - chipRect.right - 4) < 1);
+
+          const iconRect = closeIcon.getBoundingClientRect();
+          assertTrue(Math.abs(iconRect.width - 20) < 1);
+          assertTrue(Math.abs(iconRect.height - 20) < 1);
+
+          const closeButtonStyle = getComputedStyle(closeButton);
+          assertEquals('auto', closeButtonStyle.pointerEvents);
+          assertEquals('pointer', closeButtonStyle.cursor);
+          assertEquals('0s', closeButtonStyle.transitionDuration);
+          if (chipRoot.matches(':hover, :focus-within')) {
+            assertEquals('none', closeButtonStyle.clipPath);
+          } else {
+            assertEquals('0', closeButtonStyle.opacity);
+            assertEquals('inset(16px 10px 0px 0px)', closeButtonStyle.clipPath);
+          }
+        } finally {
+          app?.remove();
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Corner close style mirrors host padding and resting clip-path in RTL',
+      async () => {
+        const originalUrl = window.location.href;
+        const originalDir = document.documentElement.getAttribute('dir');
+        try {
+          document.documentElement.setAttribute('dir', 'rtl');
+          document.body.style.width = '90px';
+          document.body.style.height = '96px';
+          window.history.replaceState({}, '', '?close_style=corner');
+          browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          await browserProxy.handler.whenCalled('getLensCropPreview');
+          await microtasksFinished();
+
+          const appStyle = getComputedStyle(app);
+          assertEquals('rtl', appStyle.direction);
+          assertEquals('16px', appStyle.paddingTop);
+          assertEquals('0px', appStyle.paddingRight);
+          assertEquals('0px', appStyle.paddingBottom);
+          assertEquals('10px', appStyle.paddingLeft);
+
+          const chipRoot =
+              app.shadowRoot?.querySelector<HTMLElement>('#chipRoot');
+          const closeButton =
+              app.shadowRoot?.querySelector<HTMLButtonElement>('#closeButton');
+          const closeBadge =
+              closeButton?.querySelector<HTMLElement>('.close-badge');
+          assertTrue(!!chipRoot);
+          assertTrue(!!closeButton);
+          assertTrue(!!closeBadge);
+
+          const chipRect = chipRoot.getBoundingClientRect();
+          const badgeRect = closeBadge.getBoundingClientRect();
+          assertTrue(Math.abs(chipRect.top - badgeRect.top - 4) < 1);
+          assertTrue(Math.abs(chipRect.left - badgeRect.left - 4) < 1);
+
+          const closeButtonStyle = getComputedStyle(closeButton);
+          if (chipRoot.matches(':hover, :focus-within')) {
+            assertEquals('none', closeButtonStyle.clipPath);
+          } else {
+            assertEquals('inset(16px 0px 0px 10px)', closeButtonStyle.clipPath);
+          }
+        } finally {
+          app?.remove();
+          if (originalDir === null) {
+            document.documentElement.removeAttribute('dir');
+          } else {
+            document.documentElement.setAttribute('dir', originalDir);
+          }
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test('Corner close style dismisses only on close button click', async () => {
+    const originalUrl = window.location.href;
+    try {
+      window.history.replaceState({}, '', '?close_style=corner');
+      browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+
+      app = document.createElement('lens-chip-app');
+      document.body.appendChild(app);
+      await browserProxy.handler.whenCalled('getLensCropPreview');
+      await microtasksFinished();
+
+      let closeChipEvents = 0;
+      app.addEventListener('close-chip', () => {
+        closeChipEvents++;
+      });
+
+      const thumbnail =
+          app.shadowRoot?.querySelector<HTMLElement>('.thumbnail');
+      const cropImage =
+          app.shadowRoot?.querySelector<HTMLImageElement>('#cropImage');
+      const closeButton =
+          app.shadowRoot?.querySelector<HTMLButtonElement>('#closeButton');
+      assertTrue(!!thumbnail);
+      assertTrue(!!cropImage);
+      assertTrue(!!closeButton);
+
+      thumbnail.click();
+      cropImage.click();
+      await microtasksFinished();
+      assertEquals(0, closeChipEvents);
+      assertEquals(0, browserProxy.handler.getCallCount('removeLensCrop'));
+      assertEquals(MOCK_DATA_URI, app.getDataUriForTesting());
+
+      const closeEventPromise = eventToPromise('close-chip', app);
+      closeButton.click();
+      await closeEventPromise;
+      await browserProxy.handler.whenCalled('removeLensCrop');
+
+      assertEquals(1, closeChipEvents);
+      assertEquals(1, browserProxy.handler.getCallCount('removeLensCrop'));
+      assertEquals('', app.getDataUriForTesting());
+    } finally {
+      app?.remove();
+      window.history.replaceState({}, '', originalUrl);
+    }
+  });
+
+  test(
+      'Corner close style applies verified light and dark theme tokens',
+      async () => {
+        const originalUrl = window.location.href;
+        try {
+          window.history.replaceState({}, '', '?close_style=corner&cs=0');
+          browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          await browserProxy.handler.whenCalled('getLensCropPreview');
+          await microtasksFinished();
+
+          const closeBadge =
+              app.shadowRoot?.querySelector<HTMLElement>('.close-badge');
+          assertTrue(!!closeBadge);
+
+          assertFalse(app.getDarkModeForTesting());
+          assertFalse(app.hasAttribute('dark-mode'));
+          const lightBadgeStyle = getComputedStyle(closeBadge);
+          assertEquals('rgb(255, 255, 255)', lightBadgeStyle.backgroundColor);
+          assertEquals('rgb(86, 89, 94)', lightBadgeStyle.color);
+          assertEquals(
+              'rgba(60, 64, 67, 0.16) 0px 2px 6px 0px',
+              lightBadgeStyle.boxShadow);
+          assertEquals(
+              '#336ef3',
+              getComputedStyle(app)
+                  .getPropertyValue('--lens-chip-focus-outline-color')
+                  .trim());
+
+          app.setDarkModeForTesting(true);
+          await microtasksFinished();
+
+          assertTrue(app.hasAttribute('dark-mode'));
+          const darkBadgeStyle = getComputedStyle(closeBadge);
+          assertEquals('rgb(34, 36, 42)', darkBadgeStyle.backgroundColor);
+          assertEquals('rgb(230, 232, 240)', darkBadgeStyle.color);
+          assertEquals(
+              'rgba(23, 23, 23, 0.32) 0px 2px 6px 0px',
+              darkBadgeStyle.boxShadow);
+          assertEquals(
+              '#336ef3',
+              getComputedStyle(app)
+                  .getPropertyValue('--lens-chip-focus-outline-color')
+                  .trim());
+        } finally {
+          app?.remove();
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Corner close style defines forced-colors border, badge, and focus rules',
+      async () => {
+        browserProxy.handler.setLensCropPreviewResult(MOCK_DATA_URI);
+        app = document.createElement('lens-chip-app');
+        document.body.appendChild(app);
+        await browserProxy.handler.whenCalled('getLensCropPreview');
+        await microtasksFinished();
+
+        const forcedColorsRules = new Map<string, CSSStyleDeclaration>();
+        for (const sheet of app.shadowRoot.adoptedStyleSheets) {
+          for (const rule of Array.from(sheet.cssRules)) {
+            if (rule instanceof CSSMediaRule &&
+                rule.conditionText.includes('forced-colors: active') &&
+                !rule.conditionText.includes('min-width') &&
+                !rule.conditionText.includes('min-height')) {
+              for (const child of Array.from(rule.cssRules)) {
+                if (child instanceof CSSStyleRule) {
+                  forcedColorsRules.set(
+                      child.selectorText.trim().replace(/'/g, '"'),
+                      child.style);
+                }
+              }
+            }
+          }
+        }
+
+        const chipStyle =
+            forcedColorsRules.get(':host([close-style="corner"]) .chip');
+        assertTrue(!!chipStyle);
+        assertEquals('none', chipStyle.borderStyle);
+
+        const thumbnailStyle =
+            forcedColorsRules.get(':host([close-style="corner"]) .thumbnail');
+        assertTrue(!!thumbnailStyle);
+        assertEquals('2px', thumbnailStyle.borderWidth);
+        assertEquals('solid', thumbnailStyle.borderStyle);
+        assertEquals('buttontext', thumbnailStyle.borderColor.toLowerCase());
+        assertEquals('19px', thumbnailStyle.borderRadius);
+        assertEquals('border-box', thumbnailStyle.boxSizing);
+        assertEquals(
+            '', thumbnailStyle.getPropertyValue('forced-color-adjust'));
+
+        const closeFocusResetStyle = forcedColorsRules.get(
+            ':host([close-style="corner"]) #closeButton:focus-visible:focus');
+        assertTrue(!!closeFocusResetStyle);
+        assertEquals('none', closeFocusResetStyle.outlineStyle);
+
+        const badgeStyle =
+            forcedColorsRules.get(':host([close-style="corner"]) .close-badge');
+        assertTrue(!!badgeStyle);
+        assertEquals('buttonface', badgeStyle.backgroundColor.toLowerCase());
+        assertEquals('buttontext', badgeStyle.color.toLowerCase());
+        assertEquals('1px', badgeStyle.borderWidth);
+        assertEquals('solid', badgeStyle.borderStyle);
+        assertEquals('buttontext', badgeStyle.borderColor.toLowerCase());
+        assertEquals('', badgeStyle.getPropertyValue('forced-color-adjust'));
+
+        const badgeFocusStyle = forcedColorsRules.get(
+            ':host([close-style="corner"]) ' +
+            '#closeButton:focus-visible .close-badge');
+        assertTrue(!!badgeFocusStyle);
+        assertEquals('2px', badgeFocusStyle.outlineWidth);
+        assertEquals('solid', badgeFocusStyle.outlineStyle);
+        assertEquals('highlight', badgeFocusStyle.outlineColor.toLowerCase());
+        assertEquals('2px', badgeFocusStyle.outlineOffset);
+      });
 });
