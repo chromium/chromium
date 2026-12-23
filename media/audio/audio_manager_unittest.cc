@@ -31,6 +31,8 @@
 #include "media/audio/audio_device_description.h"
 #include "media/audio/audio_device_info_accessor_for_tests.h"
 #include "media/audio/audio_device_name.h"
+#include "media/audio/audio_io.h"
+#include "media/audio/audio_output_dispatcher.h"
 #include "media/audio/audio_output_proxy.h"
 #include "media/audio/audio_unittest_util.h"
 #include "media/audio/fake_audio_log_factory.h"
@@ -38,6 +40,9 @@
 #include "media/audio/mock_audio_debug_recording_manager.h"
 #include "media/audio/test_audio_thread.h"
 #include "media/base/audio_bus.h"
+#include "media/base/audio_latency.h"
+#include "media/base/audio_parameters.h"
+#include "media/base/channel_layout.h"
 #include "media/base/limits.h"
 #include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
@@ -275,6 +280,48 @@ TEST_F(AudioManagerTest, HandleDefaultDeviceIDs) {
   // AudioManagerBase code.
   CreateAudioManagerForTesting<FakeAudioManager>();
   HandleDefaultDeviceIDsTest();
+  base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(AudioManagerTest, OutputStreamProxySeparatesDispatchersByLatencyTag) {
+  CreateAudioManagerForTesting<FakeAudioManager>();
+
+  AudioParameters interactive_params(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                     ChannelLayoutConfig::Stereo(), 48000, 480);
+  interactive_params.set_latency_tag(AudioLatency::Type::kInteractive);
+
+  AudioParameters playback_params(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                  ChannelLayoutConfig::Stereo(), 48000, 480);
+  playback_params.set_latency_tag(AudioLatency::Type::kPlayback);
+
+  AudioOutputStream* interactive_stream =
+      audio_manager_->MakeAudioOutputStreamProxy(
+          interactive_params, AudioDeviceDescription::kDefaultDeviceId);
+  ASSERT_NE(interactive_stream, nullptr);
+  AudioOutputDispatcher* interactive_dispatcher =
+      static_cast<AudioOutputProxy*>(interactive_stream)
+          ->get_dispatcher_for_testing();
+  interactive_stream->Close();
+
+  AudioOutputStream* playback_stream =
+      audio_manager_->MakeAudioOutputStreamProxy(
+          playback_params, AudioDeviceDescription::kDefaultDeviceId);
+  ASSERT_NE(playback_stream, nullptr);
+  AudioOutputDispatcher* playback_dispatcher =
+      static_cast<AudioOutputProxy*>(playback_stream)
+          ->get_dispatcher_for_testing();
+  EXPECT_NE(interactive_dispatcher, playback_dispatcher);
+  playback_stream->Close();
+
+  AudioOutputStream* interactive_reuse_stream =
+      audio_manager_->MakeAudioOutputStreamProxy(
+          interactive_params, AudioDeviceDescription::kDefaultDeviceId);
+  ASSERT_NE(interactive_reuse_stream, nullptr);
+  EXPECT_EQ(interactive_dispatcher,
+            static_cast<AudioOutputProxy*>(interactive_reuse_stream)
+                ->get_dispatcher_for_testing());
+  interactive_reuse_stream->Close();
+
   base::RunLoop().RunUntilIdle();
 }
 

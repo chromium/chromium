@@ -686,8 +686,14 @@ AudioOutputStream* AudioManagerBase::MakeAudioOutputStreamProxy(
           // 2) Unified IO is used, input_params and output_params of the
           // existing
           //    dispatcher are the same as the request dispatcher.
+          // Also compare output latency tags since AudioParameters::Equals()
+          // ignores them and platform audio backends and stats reporters can
+          // vary by latency tag (`output_params` always inherits `params`'s
+          // latency tag above).
           return params.Equals(dispatcher->input_params) &&
                  output_params.Equals(dispatcher->output_params) &&
+                 output_params.latency_tag() ==
+                     dispatcher->output_params.latency_tag() &&
                  output_device_id == dispatcher->output_device_id;
         });
     if (it != output_dispatchers_.end()) {
