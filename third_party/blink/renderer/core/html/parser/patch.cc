@@ -55,7 +55,8 @@ class [[nodiscard]] NodeRemovalScope {
   STACK_ALLOCATED();
 
  public:
-  explicit NodeRemovalScope(Document& document) : document_(document) {}
+  NodeRemovalScope(Document& document, Document* parser_document)
+      : document_(document), parser_document_(parser_document) {}
 
   void Remove(Node* node) { nodes_to_remove.push_back(node); }
 
@@ -70,6 +71,13 @@ class [[nodiscard]] NodeRemovalScope {
   ~NodeRemovalScope() {
     ThrowOnDynamicMarkupInsertionCountIncrementer
         throw_on_dynamic_markup_insertions(&document_);
+    std::optional<ThrowOnDynamicMarkupInsertionCountIncrementer>
+        throw_on_parser_dynamic_markup_insertions;
+    if (parser_document_ && parser_document_ != &document_ &&
+        RuntimeEnabledFeatures::
+            HTMLParserThrowOnDynamicMarkupInsertionInParserDocumentEnabled()) {
+      throw_on_parser_dynamic_markup_insertions.emplace(parser_document_);
+    }
     if (!invocation_) {
       for (Node* node : nodes_to_remove) {
         node->remove();
@@ -98,6 +106,7 @@ class [[nodiscard]] NodeRemovalScope {
 
  private:
   Document& document_;
+  Document* parser_document_;
   HeapVector<Member<Node>> nodes_to_remove;
   ActiveTemplateInvocation* invocation_ = nullptr;
   ContainerNode* parent_ = nullptr;
@@ -193,7 +202,8 @@ Patch* Patch::Prepare(
     bool is_customized_builtin,
     StreamingSanitizer* parent_sanitizer,
     ParserContentPolicy content_policy,
-    std::optional<const PatchMarkerMap*> fragment_patch_markers) {
+    std::optional<const PatchMarkerMap*> fragment_patch_markers,
+    Document* parser_document) {
   if (marker_name.empty()) {
     return nullptr;
   }
@@ -283,7 +293,7 @@ Patch* Patch::Prepare(
     DCHECK_EQ(processing_instruction->target(), *kStartTarget);
     ContainerNode* pi_parent = processing_instruction->parentNode();
     int marker_depth = 0;
-    NodeRemovalScope remove_scope(scope->GetDocument());
+    NodeRemovalScope remove_scope(scope->GetDocument(), parser_document);
 
     for (Node* node = processing_instruction->nextSibling(); node;
          node = node->nextSibling()) {

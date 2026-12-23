@@ -17,6 +17,7 @@
 namespace blink {
 class ActiveTemplateInvocation;
 class ContainerNode;
+class Document;
 class Element;
 class ExternalPatchLoader;
 class HTMLTemplateElement;
@@ -36,7 +37,8 @@ class Patch : public GarbageCollected<Patch> {
                         StreamingSanitizer* parent_sanitizer,
                         ParserContentPolicy content_policy,
                         std::optional<const PatchMarkerMap*>
-                            fragment_patch_markers = std::nullopt);
+                            fragment_patch_markers = std::nullopt,
+                        Document* parser_document = nullptr);
 
   virtual ~Patch() = default;
 

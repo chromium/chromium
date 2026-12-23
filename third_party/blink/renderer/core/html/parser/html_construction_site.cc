@@ -1107,11 +1107,12 @@ void HTMLConstructionSite::InsertHTMLTemplateElement(
   } else {
     patch_content_policy = kAllowScriptingContentAndMarkAsParserInserted;
   }
-  if (Patch* patch = Patch::Prepare(current_insertion_location.parent,
-                                    context_element_.Get(), patch_target,
-                                    *template_element, is_customized_builtin,
-                                    sanitizer_.Get(), patch_content_policy,
-                                    FragmentPatchMarkersForLookup())) {
+  if (Patch* patch = Patch::Prepare(
+          current_insertion_location.parent, context_element_.Get(),
+          patch_target, *template_element, is_customized_builtin,
+          sanitizer_.Get(), patch_content_policy,
+          FragmentPatchMarkersForLookup(),
+          is_parsing_fragment_ ? nullptr : document_.Get())) {
     UseCounter::Count(OwnerDocumentForCurrentNode(), WebFeature::kHTMLPatching);
     template_element->SetPatch(patch);
 
@@ -1564,6 +1565,13 @@ Element* HTMLConstructionSite::CreateElement(
     // "6.1 Increment the document's throw-on-dynamic-insertion counter."
     ThrowOnDynamicMarkupInsertionCountIncrementer
         throw_on_dynamic_markup_insertions(&document);
+    std::optional<ThrowOnDynamicMarkupInsertionCountIncrementer>
+        throw_on_parser_dynamic_markup_insertions;
+    if (document_ != &document &&
+        RuntimeEnabledFeatures::
+            HTMLParserThrowOnDynamicMarkupInsertionInParserDocumentEnabled()) {
+      throw_on_parser_dynamic_markup_insertions.emplace(document_.Get());
+    }
 
     // "6.2 If the JavaScript execution context stack is empty,
     // then perform a microtask checkpoint."

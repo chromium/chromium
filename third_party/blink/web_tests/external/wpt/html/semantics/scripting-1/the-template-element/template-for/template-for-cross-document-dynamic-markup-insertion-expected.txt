@@ -17,21 +17,5 @@ This is a testharness.js-based test.
   assert_true: pagehide should have fired expected true got false
 [FAIL] Moving scope to a third document during the removal loop keeps guarding scope's original node document
   assert_true: second iframe pagehide should have fired expected true got false
-[FAIL] document.open() throws InvalidStateError on both parser and target Documents in constructor inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.write() throws InvalidStateError on both parser and target Documents in constructor inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.writeln() throws InvalidStateError on both parser and target Documents in constructor inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.close() throws InvalidStateError on both parser and target Documents in constructor inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.open() throws InvalidStateError on both parser and target Documents in attributeChangedCallback inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.write() throws InvalidStateError on both parser and target Documents in attributeChangedCallback inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.writeln() throws InvalidStateError on both parser and target Documents in attributeChangedCallback inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
-[FAIL] document.close() throws InvalidStateError on both parser and target Documents in attributeChangedCallback inside cross-document <template for>
-  assert_throws_dom: function "() => {\n        if (parserCaught !== null) {\n          throw parserCaught;\n        }\n      }" did not throw
 Harness: the test ran to completion.
 
