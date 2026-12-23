@@ -15,15 +15,18 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
-#include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/android/android_manifest.h"
+#include "components/optimization_guide/core/model_execution/android/android_manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/configs/summarize_solution_config.h"
 #include "components/optimization_guide/core/model_execution/manifest_provider.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
@@ -475,28 +478,6 @@ TEST_F(ModelBrokerAndroidTest, ComponentConfigAppliesBeforeFirstUse) {
   auto session = future.Take();
   ASSERT_TRUE(session);
   EXPECT_EQ(session->GetTokenLimits().max_execute_tokens, 1234u);
-}
-
-TEST_F(ModelBrokerAndroidTest, FailedManifestLoadPreservesCurrentSolution) {
-  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
-  auto session =
-      DownloadModelAndCreateSession(client, mojom::OnDeviceFeature::kSummarize);
-  ASSERT_TRUE(session);
-  auto& subscriber = client.GetSubscriber(mojom::OnDeviceFeature::kSummarize);
-  auto original_client = subscriber.client()->GetWeakPtr();
-
-  fake_broker_.broker().OnManifestLoaded(
-      base::unexpected(AndroidManifest::LoadResult::kParseFailed));
-
-  // Verify the existing session still works.
-  base::test::TestFuture<std::optional<uint32_t>> token_count;
-  session->GetSizeInTokens("input", token_count.GetCallback());
-  ASSERT_EQ(token_count.Get(), 5u);
-  ASSERT_TRUE(original_client);
-  ASSERT_TRUE(subscriber.client());
-  EXPECT_EQ(subscriber.client()->GetWeakPtr().get(), original_client.get());
-  EXPECT_EQ(subscriber.client()->token_limits().max_execute_tokens,
-            kAndroidMaxExecuteTokens);
 }
 
 TEST_F(ExampleProtoModelBrokerAndroidTest,
@@ -1074,10 +1055,16 @@ class ModelBrokerAndroidManifestTest : public testing::Test {
     provider_->Notify(directory_.GetPath());
   }
 
-  // The barrier runs after the replies for earlier loads finish.
+  // Waits for all pending background manifest loads and their main-sequence
+  // replies to finish.
   bool WaitForManifestLoads() {
+    // Runs all queued ThreadPool tasks (including `load_task_runner_` loads)
+    // to completion so their replies are posted to the main sequence.
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    // Barriers behind those already-posted main-sequence replies.
     base::test::TestFuture<void> done;
-    broker_->broker().FlushManifestLoadsForTesting(done.GetCallback());
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, done.GetCallback());
     return done.Wait();
   }
 
@@ -1188,6 +1175,34 @@ TEST_F(ModelBrokerAndroidManifestTest, InvalidFilesPreserveAcceptedConfig) {
   provider_->Notify(directory_.GetPath());
   ASSERT_TRUE(WaitForManifestLoads());
   EXPECT_TRUE(accepted_client);
+}
+
+TEST_F(ModelBrokerAndroidManifestTest,
+       FailedManifestLoadPreservesCurrentSolution) {
+  ModelBrokerClient client(broker_->BindAndPassRemote(), nullptr);
+  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> initial;
+  client.CreateSession(mojom::OnDeviceFeature::kSummarize,
+                       SessionConfigParams{}, initial.GetCallback());
+  auto session = initial.Take();
+  ASSERT_TRUE(session);
+  auto& subscriber = client.GetSubscriber(mojom::OnDeviceFeature::kSummarize);
+  auto original_client = subscriber.client()->GetWeakPtr();
+
+  ASSERT_TRUE(base::WriteFile(
+      directory_.GetPath().Append(kAndroidSummarizerConfigFileName),
+      "invalid protobuf"));
+  provider_->Notify(directory_.GetPath());
+  ASSERT_TRUE(WaitForManifestLoads());
+
+  // Verify the existing session still works.
+  base::test::TestFuture<std::optional<uint32_t>> token_count;
+  session->GetSizeInTokens("input", token_count.GetCallback());
+  ASSERT_EQ(token_count.Get(), 5u);
+  ASSERT_TRUE(original_client);
+  ASSERT_TRUE(subscriber.client());
+  EXPECT_EQ(subscriber.client()->GetWeakPtr().get(), original_client.get());
+  EXPECT_EQ(subscriber.client()->token_limits().max_execute_tokens,
+            kAndroidMaxExecuteTokens);
 }
 
 TEST_F(ModelBrokerAndroidManifestTest, LoadsConfigsInNotificationOrder) {

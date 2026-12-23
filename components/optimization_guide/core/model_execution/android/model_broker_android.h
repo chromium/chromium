@@ -6,16 +6,11 @@
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_ANDROID_MODEL_BROKER_ANDROID_H_
 
 #include <memory>
-#include <optional>
 
-#include "base/callback_list.h"
 #include "base/feature_list.h"
-#include "base/files/file_path.h"
-#include "base/functional/callback_forward.h"
-#include "base/memory/scoped_refptr.h"
-#include "base/token.h"
-#include "base/types/expected.h"
+#include "base/memory/weak_ptr.h"
 #include "components/optimization_guide/core/model_execution/android/android_manifest.h"
+#include "components/optimization_guide/core/model_execution/android/android_manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/broker_init.h"
 #include "components/optimization_guide/core/model_execution/model_broker_impl.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
@@ -28,22 +23,24 @@
 #include "services/on_device_model/on_device_model_mojom_impl.h"
 #include "services/on_device_model/public/mojom/download_observer.mojom.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+
+class PrefService;
+
+namespace base {
+class Token;
+}  // namespace base
 
 namespace on_device_model {
 struct AICoreModelSpec;
 class OnDeviceModelMojomImpl;
 }  // namespace on_device_model
 
-namespace base {
-class SequencedTaskRunner;
-}  // namespace base
-
 namespace optimization_guide {
 
 namespace features {
 BASE_DECLARE_FEATURE(kAICorePrompt);
 BASE_DECLARE_FEATURE(kAICoreTest);
-BASE_DECLARE_FEATURE(kAndroidModelConfigComponentLoading);
 }  // namespace features
 
 class ModelBrokerAndroid;
@@ -82,13 +79,6 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer)
       override;
 
-  // Handles a manifest load result. On success, activates the loaded snapshot
-  // and updates solution providers. On failure, preserves the current manifest.
-  // Sessions backed by a replaced snapshot cannot start new executions, but
-  // in-flight executions can finish.
-  void OnManifestLoaded(
-      base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest);
-
   // Returns whether `manifest_id` matches the active manifest's snapshot ID.
   // Used by solutions to detect replacement.
   bool IsManifestActive(const base::Token& manifest_id) const;
@@ -101,8 +91,8 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
   mojo::Remote<on_device_model::mojom::OnDeviceModel>& GetOrCreateModelRemote(
       proto::ModelExecutionFeature feature);
 
-  // Runs `callback` after earlier manifest loads have been processed.
-  void FlushManifestLoadsForTesting(base::OnceClosure callback);
+  // Replaces the active manifest snapshot for testing.
+  void SetManifestForTesting(AndroidManifest manifest);
 
  private:
   struct ModelService {
@@ -131,11 +121,7 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
 
   void OnDownloadProgressUpdated(int64_t downloaded_bytes, int64_t total_bytes);
 
-  void OnManifestReady(std::optional<base::FilePath> directory);
-  void OnComponentManifestLoaded(
-      base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest);
-
-  const raw_ref<PrefService> local_state_;
+  void OnManifestChanged();
 
   // Tracks which assets have been used recently.
   UsageTracker usage_tracker_;
@@ -147,16 +133,9 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
   // Tracks and updates the broker subscribers.
   ModelBrokerImpl impl_;
 
-  // Stores the solution configs for Android model execution. Initialized lazily
-  // from built-ins unless component configs arrive first; replaced on component
-  // updates.
-  std::optional<AndroidManifest> manifest_;
-
-  // Supplies notifications when component config directories become available.
-  std::unique_ptr<ManifestProvider> manifest_provider_;
-  base::CallbackListSubscription manifest_ready_subscription_;
-  // Loads component configs in notification order.
-  scoped_refptr<base::SequencedTaskRunner> manifest_task_runner_;
+  // Manages component manifest loading, built-in fallback, and model-allowed
+  // policy evaluation. Must outlive `solution_factory_`.
+  AndroidManifestMonitor manifest_monitor_;
 
   // The factory for building solutions.
   // Creating this object may be expensive, so it is lazy-initialized.

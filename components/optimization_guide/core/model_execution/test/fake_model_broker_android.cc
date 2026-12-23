@@ -9,6 +9,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
+#include "components/optimization_guide/core/model_execution/android/android_manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/manifest_provider.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/core/model_execution/test/fake_android_manifest_asset.h"
@@ -79,7 +80,7 @@ void FakeModelBrokerAndroid::UnInstallBaseModel() {
 
 void FakeModelBrokerAndroid::UpdateManifest(
     std::unique_ptr<FakeAndroidManifestAsset> asset) {
-  EnsureBroker().OnManifestLoaded(asset->CreateManifest());
+  EnsureBroker().SetManifestForTesting(asset->CreateManifest());
 }
 
 ModelBrokerAndroid& FakeModelBrokerAndroid::EnsureBroker() {

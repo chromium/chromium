@@ -137,7 +137,8 @@ Android:
 ```mermaid
 classDiagram
     OnDeviceCapability <|-- ModelBrokerAndroid
-    ModelBrokerAndroid *-- AndroidManifest
+    ModelBrokerAndroid *-- AndroidManifestMonitor
+    AndroidManifestMonitor *-- AndroidManifest
     ModelBrokerAndroid *-- UsageTracker
     ModelBrokerAndroid *-- ModelBrokerImpl
     ModelBrokerAndroid *-- SolutionFactory

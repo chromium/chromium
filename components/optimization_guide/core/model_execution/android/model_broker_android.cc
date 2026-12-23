@@ -14,30 +14,25 @@
 #include "base/check_op.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
-#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
-#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
-#include "base/task/sequenced_task_runner.h"
-#include "base/task/task_traits.h"
-#include "base/task/thread_pool.h"
 #include "base/token.h"
 #include "base/types/expected.h"
 #include "build/branding_buildflags.h"
 #include "components/optimization_guide/core/model_execution/android/android_manifest.h"
+#include "components/optimization_guide/core/model_execution/android/android_manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/manifest_provider.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
-#include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/proto/model_quality_metadata.pb.h"
 #include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
+#include "mojo/public/cpp/base/proto_wrapper.h"
 #include "services/on_device_model/android/backend_model_impl_android.h"
 #include "services/on_device_model/android/downloader_params.mojom.h"
 #include "services/on_device_model/android/model_downloader_android.h"
@@ -80,15 +75,6 @@ std::optional<AICoreFeature> GetAICoreFeatureFor(
       break;
   }
   return std::nullopt;
-}
-
-bool IsModelAllowed(PrefService* local_state) {
-  return features::IsOnDeviceExecutionEnabled() &&
-         model_execution::prefs::
-                 GetGenAILocalFoundationalModelEnterprisePolicySettings(
-                     local_state) ==
-             model_execution::prefs::
-                 GenAILocalFoundationalModelEnterprisePolicySettings::kAllowed;
 }
 
 proto::OnDeviceModelVersions GetModelVersions(const AICoreModelSpec& spec) {
@@ -234,10 +220,6 @@ BASE_FEATURE(kAICorePrompt, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAICorePrompt, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 BASE_FEATURE(kAICoreTest, base::FEATURE_DISABLED_BY_DEFAULT);
-// TODO(crbug.com/584946010): Enable only after component configs are served
-// and validated.
-BASE_FEATURE(kAndroidModelConfigComponentLoading,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 }  // namespace features
 
 ModelBrokerAndroid::ModelService::ModelService() = default;
@@ -349,7 +331,7 @@ void ModelBrokerAndroid::SolutionFactory::OnPriorityIncrease(
 
 void ModelBrokerAndroid::SolutionFactory::MaybeStartDownload(
     mojom::OnDeviceFeature feature) {
-  if (!IsModelAllowed(&(*parent_->local_state_))) {
+  if (!parent_->manifest_monitor_.IsModelAllowed()) {
     // Refresh availability since MakeSolution evaluates policy directly.
     UpdateSolutionProvider(feature);
     return;
@@ -438,7 +420,7 @@ ModelBrokerAndroid::SolutionFactory::MakeSolution(
         OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
   }
 
-  if (!IsModelAllowed(&(*parent_->local_state_))) {
+  if (!parent_->manifest_monitor_.IsModelAllowed()) {
     return base::unexpected(OnDeviceModelEligibilityReason::kFeatureNotEnabled);
   }
 
@@ -454,12 +436,9 @@ ModelBrokerAndroid::SolutionFactory::MakeSolution(
     return base::unexpected(spec_it->second.error());
   }
 
-  // EnsureSolutionFactory initializes the manifest before constructing the
-  // factory. Add a CHECK to ensure the manifest exists.
-  CHECK(parent_->manifest_);
+  const AndroidManifest& manifest = parent_->manifest_monitor_.GetManifest();
   const AICoreModelSpec& spec = spec_it->second.value();
-  const auto selected =
-      parent_->manifest_->SelectConfig(ToUseCaseName(feature), spec);
+  const auto selected = manifest.SelectConfig(ToUseCaseName(feature), spec);
   if (selected.compatibility) {
     const auto previous = recorded_selections_.find(feature);
     if (previous == recorded_selections_.end() ||
@@ -467,7 +446,7 @@ ModelBrokerAndroid::SolutionFactory::MakeSolution(
         !parent_->IsModelSpecActive(*aicore_feature,
                                     previous->second.model_spec)) {
       recorded_selections_.insert_or_assign(
-          feature, RecordedSelection{parent_->manifest_->id(), spec});
+          feature, RecordedSelection{manifest.id(), spec});
       base::UmaHistogramEnumeration(
           base::StrCat(
               {"OptimizationGuide.ModelExecution.AndroidConfigCompatibility.",
@@ -482,7 +461,7 @@ ModelBrokerAndroid::SolutionFactory::MakeSolution(
 
   return std::make_unique<SolutionImpl>(parent_->weak_ptr_factory_.GetWeakPtr(),
                                         *selected.config, *aicore_feature, spec,
-                                        parent_->manifest_->id());
+                                        manifest.id());
 }
 
 void ModelBrokerAndroid::SolutionFactory::
@@ -582,71 +561,23 @@ void ModelBrokerAndroid::SolutionFactory::OnAICoreModelStatusChecked(
 ModelBrokerAndroid::ModelBrokerAndroid(
     PrefService& local_state,
     std::unique_ptr<ManifestProvider> manifest_provider)
-    : local_state_(local_state),
-      usage_tracker_(&local_state),
+    : usage_tracker_(&local_state),
       impl_(usage_tracker_,
             base::BindRepeating(&ModelBrokerAndroid::EnsureSolutionFactory,
                                 base::Unretained(this)),
             base::BindRepeating(
                 &ModelBrokerAndroid::AddModelDownloadProgressObserver,
                 base::Unretained(this))),
-      manifest_provider_(std::move(manifest_provider)) {
-  CHECK(manifest_provider_);
+      manifest_monitor_(
+          local_state,
+          std::move(manifest_provider),
+          base::BindRepeating(&ModelBrokerAndroid::OnManifestChanged,
+                              base::Unretained(this))) {
   impl_.SetFeatureConfigs(AndroidManifest::GetFeatureRoutingConfigs());
-  if (features::IsOnDeviceExecutionEnabled() &&
-      base::FeatureList::IsEnabled(
-          features::kAndroidModelConfigComponentLoading)) {
-    // TODO(crbug.com/585244210): Use BrokerInit's task runner to support
-    // priority increases for manifest loading.
-    manifest_task_runner_ = base::ThreadPool::CreateSequencedTaskRunner(
-        {base::MayBlock(), base::TaskPriority::BEST_EFFORT});
-    manifest_ready_subscription_ = manifest_provider_->ListenForManifestReady(
-        base::BindRepeating(&ModelBrokerAndroid::OnManifestReady,
-                            weak_ptr_factory_.GetWeakPtr()));
-  }
 }
 ModelBrokerAndroid::~ModelBrokerAndroid() = default;
 
-// TODO(crbug.com/585296921): Move manifest loading, fallback selection, and
-// policy handling into an AndroidManifestMonitor.
-void ModelBrokerAndroid::OnManifestReady(
-    std::optional<base::FilePath> directory) {
-  if (!directory) {
-    return;
-  }
-  AndroidManifest::Load(
-      *manifest_task_runner_, *directory,
-      base::BindOnce(&ModelBrokerAndroid::OnComponentManifestLoaded,
-                     weak_ptr_factory_.GetWeakPtr()));
-}
-
-void ModelBrokerAndroid::OnComponentManifestLoaded(
-    base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest) {
-  if (!manifest) {
-    // kSuccess is a histogram result, not a valid error, so error() should
-    // never return kSuccess.
-    CHECK_NE(manifest.error(), AndroidManifest::LoadResult::kSuccess);
-  }
-
-  base::UmaHistogramEnumeration(
-      "OptimizationGuide.ModelExecution.AndroidManifestLoadResult",
-      manifest ? AndroidManifest::LoadResult::kSuccess : manifest.error());
-
-  OnManifestLoaded(std::move(manifest));
-}
-
-void ModelBrokerAndroid::OnManifestLoaded(
-    base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest) {
-  if (!manifest) {
-    return;
-  }
-
-  // Activating a different snapshot invalidates solutions whose snapshot IDs
-  // no longer match. Store it even before first use, without initializing
-  // AICore.
-  // TODO(crbug.com/585296918): Avoid invalidating solutions when manifest
-  // content is unchanged.
-  manifest_ = std::move(*manifest);
+void ModelBrokerAndroid::OnManifestChanged() {
   if (solution_factory_) {
     solution_factory_->UpdateSolutionProviders();
   }
@@ -654,7 +585,7 @@ void ModelBrokerAndroid::OnManifestLoaded(
 
 bool ModelBrokerAndroid::IsManifestActive(
     const base::Token& manifest_id) const {
-  return manifest_ && manifest_->id() == manifest_id;
+  return manifest_monitor_.IsManifestActive(manifest_id);
 }
 
 bool ModelBrokerAndroid::IsModelSpecActive(
@@ -667,20 +598,6 @@ bool ModelBrokerAndroid::IsModelSpecActive(
   const auto* current_spec = solution_factory_->GetModelSpec(aicore_feature);
   return current_spec && current_spec->name == spec.name &&
          current_spec->version == spec.version;
-}
-
-void ModelBrokerAndroid::FlushManifestLoadsForTesting(
-    base::OnceClosure callback) {
-  if (!manifest_task_runner_) {
-    // Component loading is disabled, so there are no loads to wait for; run
-    // the callback immediately.
-    std::move(callback).Run();
-    return;
-  }
-  // The barrier runs after earlier loads, and its reply follows their replies
-  // on the broker sequence.
-  manifest_task_runner_->PostTaskAndReply(FROM_HERE, base::DoNothing(),
-                                          std::move(callback));
 }
 
 void ModelBrokerAndroid::BindModelBroker(
@@ -748,14 +665,12 @@ ModelBrokerAndroid::GetOrCreateModelRemote(AICoreFeature feature) {
   return model_services_.at(feature).remote;
 }
 
+void ModelBrokerAndroid::SetManifestForTesting(AndroidManifest manifest) {
+  manifest_monitor_.SetManifestForTesting(std::move(manifest));  // IN-TEST
+}
+
 void ModelBrokerAndroid::EnsureSolutionFactory(
     BrokerInit::TaskCallback done_callback) {
-  // Preserve a component snapshot received before first use. Initialize the
-  // fallback before the factory can request solutions.
-  if (!manifest_) {
-    manifest_ = AndroidManifest::CreateFromBuiltin();
-  }
-
   if (!solution_factory_) {
     solution_factory_ = std::make_unique<SolutionFactory>(*this);
     // Download callbacks can call `SolutionImpl::IsValid()`, which uses

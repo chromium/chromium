@@ -352,6 +352,8 @@ source_set("ondevice") {
       sources += [
         "model_execution/android/android_manifest.cc",
         "model_execution/android/android_manifest.h",
+        "model_execution/android/android_manifest_monitor.cc",
+        "model_execution/android/android_manifest_monitor.h",
         "model_execution/android/model_broker_android.cc",
         "model_execution/android/model_broker_android.h",
       ]
