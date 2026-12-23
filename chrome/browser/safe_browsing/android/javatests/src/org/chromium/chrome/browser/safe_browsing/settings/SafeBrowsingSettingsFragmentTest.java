@@ -29,6 +29,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -440,9 +441,9 @@ public class SafeBrowsingSettingsFragmentTest {
         // Settings in a tab doesn't have a help button or menu.
         Assume.assumeTrue(!SettingsInTab.shouldOpenSettingsInTab());
 
-        startSettings();
         HelpAndFeedbackLauncherFactory.setInstanceForTesting(mHelpAndFeedbackLauncher);
-        onView(withId(R.id.menu_id_targeted_help)).perform(click());
+        startSettings();
+        ViewFinder.waitForView(withId(R.id.menu_id_targeted_help)).click();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Mockito.verify(mHelpAndFeedbackLauncher)
