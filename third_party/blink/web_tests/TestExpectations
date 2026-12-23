@@ -3204,7 +3204,7 @@ crbug.com/579025370 external/wpt/long-animation-frame/loaf-script-block.html [ F
 crbug.com/579025370 [ Linux ] external/wpt/long-animation-frame/loaf-script-window-attribution.html [ Failure ]
 crbug.com/579025370 [ Mac ] external/wpt/long-animation-frame/loaf-script-window-attribution.html [ Failure Timeout ]
 crbug.com/579025370 [ Win ] external/wpt/long-animation-frame/loaf-script-window-attribution.html [ Failure ]
-crbug.com/579025372 external/wpt/html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html [ Failure ]
+crbug.com/579025372 external/wpt/html/semantics/forms/the-select-element/customizable-select/switch-picker-appearance-timing.tentative.html [ Failure Pass ]
 crbug.com/579025370 [ Linux ] external/wpt/web-bundle/subresource-loading/reuse-web-bundle-resource.https.tentative.html [ Failure Pass ]
 crbug.com/579025087 external/wpt/webtransport/stream-stats.https.any.html [ Failure ]
 crbug.com/579025087 external/wpt/webtransport/stream-stats.https.any.worker.html [ Failure ]

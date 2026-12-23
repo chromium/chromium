@@ -135,6 +135,24 @@ void PostChangingAppearanceConsoleWarning(HTMLSelectElement& select) {
       "As a result, it was closed to avoid circularity problems.");
 }
 
+void ScheduleHidePopupOnAppearanceChange(HTMLSelectElement& select) {
+  // The picker, as the result of CSS, changed `appearance` values while open.
+  // We close it in that case to avoid circularity, posting a task so we don't
+  // mutate style or top-layer state in the middle of style recalc.
+  PostChangingAppearanceConsoleWarning(select);
+  select.GetDocument()
+      .GetTaskRunner(TaskType::kDOMManipulation)
+      ->PostTask(FROM_HERE,
+                 BindOnce(
+                     [](HTMLSelectElement* select) {
+                       if (select->UsesMenuList()) {
+                         select->HidePopup(
+                             SelectPopupHideBehavior::kNoEventsOrFocusing);
+                       }
+                     },
+                     WrapPersistent(&select)));
+}
+
 class PopoverElementForAppearanceBase : public HTMLDivElement {
  public:
   explicit PopoverElementForAppearanceBase(Document& document)
@@ -214,20 +232,7 @@ class PopoverElementForAppearanceBase : public HTMLDivElement {
       if (appearance_state_ != AppearanceState::kNoStyle &&
           appearance_state_ != new_appearance_state && select &&
           select->PopupIsVisible()) {
-        // The picker, as the result of CSS, changed `appearance` values upon
-        // opening. Per spec, we close it in that case, to avoid circularity.
-        PostChangingAppearanceConsoleWarning(*select);
-        // Post a task to close the popup, so we don't change style in the
-        // middle of style recalc.
-        GetDocument()
-            .GetTaskRunner(TaskType::kUserInteraction)
-            ->PostTask(FROM_HERE,
-                       BindOnce(
-                           [](HTMLSelectElement* select) {
-                             select->HidePopup(
-                                 SelectPopupHideBehavior::kNoEventsOrFocusing);
-                           },
-                           WrapPersistent(select)));
+        ScheduleHidePopupOnAppearanceChange(*select);
       }
       if (new_appearance_state == AppearanceState::kAppearanceBase) {
         UseCounter::Count(GetDocument(),
@@ -994,10 +999,7 @@ void MenuListSelectType::DidRecalcStyle(const StyleRecalcChange change) {
         select_->SupportsBaseAppearance(style->EffectiveAppearance());
     if (is_appearance_base_select_ != is_appearance_base_select) {
       if (PopupIsVisible()) {
-        // The picker, as the result of CSS, changed `appearance` values upon
-        // opening. Per spec, we close it in that case, to avoid circularity.
-        PostChangingAppearanceConsoleWarning(*select_);
-        HidePopup(SelectPopupHideBehavior::kNoEventsOrFocusing);
+        ScheduleHidePopupOnAppearanceChange(*select_);
       }
 
       is_appearance_base_select_ = is_appearance_base_select;
