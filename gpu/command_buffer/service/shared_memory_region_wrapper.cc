@@ -4,7 +4,6 @@
 
 #include "gpu/command_buffer/service/shared_memory_region_wrapper.h"
 
-#include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/numerics/checked_math.h"
 #include "base/system/sys_info.h"
@@ -124,6 +123,9 @@ bool SharedMemoryRegionWrapper::Initialize(
         viz::SharedMemoryOffsetForSharedImageFormat(format, plane_index, size);
 
     planes_[plane_index].offset = memory_offset + plane_offset;
+    planes_[plane_index].size = viz::SharedMemoryPlaneSizeForSharedImageFormat(
+                                    format, plane_index, size)
+                                    .value();
     planes_[plane_index].stride = viz::SharedMemoryRowSizeForSharedImageFormat(
                                       format, plane_index, size.width())
                                       .value();
@@ -136,10 +138,11 @@ bool SharedMemoryRegionWrapper::IsValid() const {
   return mapping_.IsValid();
 }
 
-const uint8_t* SharedMemoryRegionWrapper::GetMemory(int plane_index) const {
+base::span<const uint8_t> SharedMemoryRegionWrapper::GetMemory(
+    int plane_index) const {
   DCHECK(IsValid());
-  return UNSAFE_TODO(mapping_.GetMemoryAs<const uint8_t>() +
-                     planes_[plane_index].offset);
+  return mapping_.GetMemoryAsSpan<const uint8_t>().subspan(
+      planes_[plane_index].offset, planes_[plane_index].size);
 }
 
 size_t SharedMemoryRegionWrapper::GetStride(int plane_index) const {
@@ -149,20 +152,18 @@ size_t SharedMemoryRegionWrapper::GetStride(int plane_index) const {
 
 base::span<const uint8_t> SharedMemoryRegionWrapper::GetMemoryPlanes() const {
   DCHECK(IsValid());
-  auto full_mapped_span = UNSAFE_TODO(base::span(
-      mapping_.GetMemoryAs<const uint8_t>(), mapping_.mapped_size()));
   // It is possible that the first plane starts at a non-zero offset. So we
   // subspan at this offset.
-  return full_mapped_span.subspan(planes_[0].offset);
+  return mapping_.GetMemoryAsSpan<const uint8_t>().subspan(planes_[0].offset);
 }
 
 SkPixmap SharedMemoryRegionWrapper::MakePixmapForPlane(const SkImageInfo& info,
                                                        int plane_index) const {
   DCHECK(IsValid());
 
-  SkPixmap pixmap(info, GetMemory(plane_index), GetStride(plane_index));
-  DCHECK_LE(planes_[plane_index].offset + pixmap.computeByteSize(),
-            mapping_.mapped_size());
+  base::span<const uint8_t> plane_memory = GetMemory(plane_index);
+  SkPixmap pixmap(info, plane_memory.data(), GetStride(plane_index));
+  DCHECK_LE(pixmap.computeByteSize(), plane_memory.size());
   return pixmap;
 }
 

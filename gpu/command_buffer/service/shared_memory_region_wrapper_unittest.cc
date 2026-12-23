@@ -4,6 +4,7 @@
 
 #include "gpu/command_buffer/service/shared_memory_region_wrapper.h"
 
+#include "base/containers/span.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_image_backing_factory.h"
@@ -28,6 +29,7 @@ TEST(SharedMemoryRegionWrapperTest, SinglePlaneRGBA_8888) {
 
   SharedMemoryRegionWrapper wrapper;
   EXPECT_TRUE(wrapper.Initialize(std::move(handle), size, format));
+  EXPECT_EQ(wrapper.GetMemory(0).size(), 40000u);
 }
 
 TEST(SharedMemoryRegionWrapperTest, MultiPlaneY_UV_420) {
@@ -39,12 +41,15 @@ TEST(SharedMemoryRegionWrapperTest, MultiPlaneY_UV_420) {
   SharedMemoryRegionWrapper wrapper;
   EXPECT_TRUE(wrapper.Initialize(std::move(handle), size, format));
 
-  uint8_t* memory_y_plane = wrapper.GetMemory(0);
-  uint8_t* memory_uv_plane = wrapper.GetMemory(1);
+  base::span<const uint8_t> memory_planes = wrapper.GetMemoryPlanes();
+  base::span<const uint8_t> memory_y_plane = wrapper.GetMemory(0);
+  base::span<const uint8_t> memory_uv_plane = wrapper.GetMemory(1);
 
-  // UV plane should be 100*100*1 bytes after Y plane.
-  size_t offset = memory_uv_plane - memory_y_plane;
-  EXPECT_EQ(offset, 10000u);
+  // Y plane is 100*100*1 bytes and UV plane is 50*50*2 bytes after Y plane.
+  EXPECT_EQ(memory_y_plane.data(), memory_planes.data());
+  EXPECT_EQ(memory_y_plane.size(), 10000u);
+  EXPECT_EQ(memory_uv_plane.data(), memory_planes.subspan(10000u).data());
+  EXPECT_EQ(memory_uv_plane.size(), 5000u);
 }
 
 TEST(SharedMemoryRegionWrapperTest, MultiPlaneY_V_U_420) {
@@ -56,17 +61,19 @@ TEST(SharedMemoryRegionWrapperTest, MultiPlaneY_V_U_420) {
   SharedMemoryRegionWrapper wrapper;
   EXPECT_TRUE(wrapper.Initialize(std::move(handle), size, format));
 
-  uint8_t* memory_y_plane = wrapper.GetMemory(0);
-  uint8_t* memory_v_plane = wrapper.GetMemory(1);
-  uint8_t* memory_u_plane = wrapper.GetMemory(2);
+  base::span<const uint8_t> memory_planes = wrapper.GetMemoryPlanes();
+  base::span<const uint8_t> memory_y_plane = wrapper.GetMemory(0);
+  base::span<const uint8_t> memory_v_plane = wrapper.GetMemory(1);
+  base::span<const uint8_t> memory_u_plane = wrapper.GetMemory(2);
 
-  // V plane should be 100*100*1 bytes after Y plane.
-  size_t v_offset = memory_v_plane - memory_y_plane;
-  EXPECT_EQ(v_offset, 10000u);
-
-  // U plane should be 50*50*1 bytes after V plane.
-  size_t u_offset = memory_u_plane - memory_v_plane;
-  EXPECT_EQ(u_offset, 2500u);
+  // Y plane is 100*100*1 bytes, V plane is 50*50*1 bytes after Y plane, and U
+  // plane is 50*50*1 bytes after V plane.
+  EXPECT_EQ(memory_y_plane.data(), memory_planes.data());
+  EXPECT_EQ(memory_y_plane.size(), 10000u);
+  EXPECT_EQ(memory_v_plane.data(), memory_planes.subspan(10000u).data());
+  EXPECT_EQ(memory_v_plane.size(), 2500u);
+  EXPECT_EQ(memory_u_plane.data(), memory_planes.subspan(12500u).data());
+  EXPECT_EQ(memory_u_plane.size(), 2500u);
 }
 
 TEST(SharedMemoryRegionWrapperTest, BufferTooSmallWrongFormat) {
