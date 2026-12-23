@@ -9,6 +9,7 @@
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "chrome/browser/extensions/extension_view.h"
+#include "chrome/browser/ui/android/extensions/side_panel/internal/jni/ExtensionSidePanelContents_shared_jni.h"
 #include "chrome/browser/ui/side_panel/android/side_panel_native_view_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -62,10 +63,10 @@ class ExtensionSidePanelContentsAndroid : public SidePanelNativeViewAndroid,
  private:
   ExtensionSidePanelContentsAndroid(
       ExtensionViewHost* host,
-      jni_zero::ScopedJavaLocalRef<jobject> java_object);
+      jni_zero::JavaRef<JExtensionSidePanelContents> java_object);
 
   raw_ptr<ExtensionViewHost> host_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JExtensionSidePanelContents> java_object_;
   base::ObserverList<Observer> observers_;
 };
 

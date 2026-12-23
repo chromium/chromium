@@ -7,26 +7,12 @@ package org.chromium.chrome.browser.ui.side_panel;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
-import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
 /** Content inside a side panel container. */
 @NullMarked
 public final class SidePanelContent {
-    /** Lets side panel content handle back, e.g. to close an open menu in its web page. */
-    public interface BackPressDelegate {
-        /** Returns whether the content wants to handle back. */
-        NonNullObservableSupplier<Boolean> getBackPressStateSupplier();
-
-        /**
-         * Handles back. Only called while {@link #getBackPressStateSupplier()} is true.
-         *
-         * @return Whether back was handled. If not, the rest of the browser handles it.
-         */
-        boolean onBackPressed();
-    }
-
     /**
      * The feature-specific View.
      *
@@ -44,14 +30,14 @@ public final class SidePanelContent {
     public final @Nullable String mTitle;
 
     /** Handles back for the content, or null if the content doesn't. */
-    public final @Nullable BackPressDelegate mBackPressDelegate;
+    public final @Nullable SidePanelBackPressDelegate mBackPressDelegate;
 
     public SidePanelContent(
             View view,
             boolean showHeader,
             @Nullable Drawable icon,
             @Nullable String title,
-            @Nullable BackPressDelegate backPressDelegate) {
+            @Nullable SidePanelBackPressDelegate backPressDelegate) {
         mView = view;
         mShowHeader = showHeader;
         mIcon = icon;

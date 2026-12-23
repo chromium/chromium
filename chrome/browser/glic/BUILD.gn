@@ -137,6 +137,7 @@ source_set("glic") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/subscription_eligibility",
     "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/side_panel",
     "//components/actor/core:task_id",
     "//components/autofill/core/browser/integrators/actor:actor_form_filling_types",
     "//components/background_task_scheduler:public",
@@ -169,7 +170,6 @@ source_set("glic") {
 
   deps = [
     ":private_types",
-    "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/tabs:page_context_eligibility_helper",
     "//chrome/common",
     "//components/actor/core",

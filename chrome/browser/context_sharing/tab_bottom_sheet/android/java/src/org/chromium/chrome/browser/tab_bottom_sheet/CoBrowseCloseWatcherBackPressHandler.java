@@ -12,7 +12,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelBackPressDelegate;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 
@@ -22,8 +22,7 @@ import org.chromium.content_public.browser.WebContents;
  * sheet, or focused in the side panel), so it doesn't take back presses from other UI.
  */
 @NullMarked
-class CoBrowseCloseWatcherBackPressHandler
-        implements SidePanelContent.BackPressDelegate, Destroyable {
+class CoBrowseCloseWatcherBackPressHandler implements SidePanelBackPressDelegate, Destroyable {
     private final SettableNonNullObservableSupplier<Boolean> mBackPressChangedSupplier =
             ObservableSuppliers.createNonNull(false);
     private final NullableObservableSupplier<WebContents> mWebContentsSupplier;

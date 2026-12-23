@@ -9,6 +9,7 @@
 
 #include <memory>
 
+#include "chrome/browser/ui/side_panel/internal/android/jni_headers/WindowScopedSidePanelRegistryBridge_shared_jni.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -18,9 +19,10 @@ class BrowserWindowInterface;
 // Java `WindowScopedSidePanelRegistryBridge`.
 class WindowScopedSidePanelRegistryBridge final {
  public:
-  WindowScopedSidePanelRegistryBridge(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> java_bridge,
-                                      BrowserWindowInterface* browser);
+  WindowScopedSidePanelRegistryBridge(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWindowScopedSidePanelRegistryBridge> java_bridge,
+      BrowserWindowInterface* browser);
   WindowScopedSidePanelRegistryBridge(
       const WindowScopedSidePanelRegistryBridge&) = delete;
   WindowScopedSidePanelRegistryBridge& operator=(
@@ -29,12 +31,13 @@ class WindowScopedSidePanelRegistryBridge final {
   ~WindowScopedSidePanelRegistryBridge();
 
   // Implements Java `WindowScopedSidePanelRegistryBridge.Natives#destroy`.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   SidePanelRegistry* GetSidePanelRegistryForTesting() const;
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> java_bridge() const;
+  jni_zero::ScopedJavaLocalRef<JWindowScopedSidePanelRegistryBridge>
+  java_bridge() const;
 
   jni_zero::ScopedJavaGlobalWeakRef java_bridge_;
   std::unique_ptr<SidePanelRegistry> side_panel_registry_;

@@ -145,9 +145,9 @@ std::unique_ptr<SidePanelEntry> CreateSidePanelEntry(
              SidePanelEntryScope& scope) {
             ui::WindowAndroid* window_android =
                 browser->GetWindow()->GetNativeWindow();
-            ScopedJavaLocalRef<jobject> java_view =
-                Java_SidePanelCoordinatorAndroidBrowserTestSupport_createTestView(
-                    AttachCurrentThread(), window_android);
+            ScopedJavaLocalRef<JView> java_view =
+                SidePanelCoordinatorAndroidBrowserTestSupportJni::
+                    createTestView(AttachCurrentThread(), window_android);
             auto native_view =
                 std::make_unique<SidePanelNativeViewAndroid>(java_view);
 
@@ -454,12 +454,12 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorAndroidBrowserTest,
   // Arrange:
 
   auto entry_key = SidePanelEntryKey(SidePanelEntryId::kAboutThisSite);
-  ScopedJavaGlobalRef<jobject> entry_java_view;
+  ScopedJavaGlobalRef<JView> entry_java_view;
   std::unique_ptr<SidePanelEntry> entry =
       CreateSidePanelEntry(entry_key, browser_,
                            /*on_view_created=*/
                            base::BindRepeating(
-                               [](ScopedJavaGlobalRef<jobject>* java_view,
+                               [](ScopedJavaGlobalRef<JView>* java_view,
                                   SidePanelNativeViewAndroid* native_view) {
                                  *java_view = native_view->view();
                                },
@@ -528,8 +528,8 @@ IN_PROC_BROWSER_TEST_F(
   tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
   auto* registry = SidePanelRegistry::From(active_tab);
 
-  ScopedJavaGlobalRef<jobject> first_java_view;
-  ScopedJavaGlobalRef<jobject> second_java_view;
+  ScopedJavaGlobalRef<JView> first_java_view;
+  ScopedJavaGlobalRef<JView> second_java_view;
   auto first_entry_key = SidePanelEntryKey(SidePanelEntryId::kAboutThisSite);
   auto second_entry_key =
       SidePanelEntryKey(SidePanelEntryId::kTestTabScopedEntry);
@@ -537,7 +537,7 @@ IN_PROC_BROWSER_TEST_F(
       CreateSidePanelEntry(first_entry_key, browser_,
                            /*on_view_created=*/
                            base::BindRepeating(
-                               [](ScopedJavaGlobalRef<jobject>* java_view,
+                               [](ScopedJavaGlobalRef<JView>* java_view,
                                   SidePanelNativeViewAndroid* native_view) {
                                  *java_view = native_view->view();
                                },
@@ -546,7 +546,7 @@ IN_PROC_BROWSER_TEST_F(
       CreateSidePanelEntry(second_entry_key, browser_,
                            /*on_view_created=*/
                            base::BindRepeating(
-                               [](ScopedJavaGlobalRef<jobject>* java_view,
+                               [](ScopedJavaGlobalRef<JView>* java_view,
                                   SidePanelNativeViewAndroid* native_view) {
                                  *java_view = native_view->view();
                                },

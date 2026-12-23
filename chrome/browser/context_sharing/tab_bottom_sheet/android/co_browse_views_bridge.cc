@@ -46,7 +46,7 @@ CoBrowseViewsBridge::GetViewFromCoBrowseViews(
 }
 
 // static
-jni_zero::ScopedJavaLocalRef<JSidePanelContent_BackPressDelegate>
+jni_zero::ScopedJavaLocalRef<JSidePanelBackPressDelegate>
 CoBrowseViewsBridge::GetSidePanelBackPressDelegateFromCoBrowseViews(
     jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views) {
   if (!java_co_browse_views) {

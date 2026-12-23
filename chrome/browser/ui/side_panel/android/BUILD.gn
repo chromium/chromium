@@ -15,8 +15,12 @@ source_set("android") {
     "side_panel_native_view_android.h",
   ]
 
-  deps = [
+  public_deps = [
     ":jni_headers",
+    "//ui/android:ui_android_jni_headers",  # For JView.
+  ]
+
+  deps = [
     "//base",
     "//third_party/jni_zero",
     "//ui/base",
@@ -27,6 +31,7 @@ source_set("android") {
 android_library("java") {
   sources = [
     "java/src/org/chromium/chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.java",
+    "java/src/org/chromium/chrome/browser/ui/side_panel/SidePanelBackPressDelegate.java",
     "java/src/org/chromium/chrome/browser/ui/side_panel/SidePanelContainerCoordinator.java",
     "java/src/org/chromium/chrome/browser/ui/side_panel/SidePanelContent.java",
     "java/src/org/chromium/chrome/browser/ui/side_panel/SidePanelUtils.java",
@@ -73,5 +78,8 @@ android_library_factory("dev_factory_java") {
 
 generate_jni("jni_headers") {
   visibility = [ ":*" ]
-  sources = [ "java/src/org/chromium/chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.java" ]
+  sources = [
+    "java/src/org/chromium/chrome/browser/ui/side_panel/AndroidSidePanelEnabledFn.java",
+    "java/src/org/chromium/chrome/browser/ui/side_panel/SidePanelBackPressDelegate.java",
+  ]
 }

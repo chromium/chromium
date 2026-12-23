@@ -32,17 +32,16 @@ std::unique_ptr<SidePanelNativeViewAndroid> CreateTestEntryView(
     SidePanelEntryScope& scope) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::make_unique<SidePanelNativeViewAndroid>(
-      Java_SidePanelContainerCoordinatorIntegrationTestSupport_createTestView(
+      SidePanelContainerCoordinatorIntegrationTestSupportJni::createTestView(
           env, tab->GetJavaObject()),
-      Java_SidePanelContainerCoordinatorIntegrationTestSupport_getTestEntryBackPressDelegate(
-          env));
+      SidePanelContainerCoordinatorIntegrationTestSupportJni::
+          getTestEntryBackPressDelegate(env));
 }
 
 }  // namespace
 
 static void
 JNI_SidePanelContainerCoordinatorIntegrationTestSupport_ShowDevSidePanel(
-    JNIEnv* env,
     TabAndroid* tab,
     bool suppress_animations) {
   CHECK(tab);
@@ -57,7 +56,6 @@ JNI_SidePanelContainerCoordinatorIntegrationTestSupport_ShowDevSidePanel(
 
 static void
 JNI_SidePanelContainerCoordinatorIntegrationTestSupport_CloseSidePanel(
-    JNIEnv* env,
     TabAndroid* tab,
     bool suppress_animations) {
   CHECK(tab);
@@ -71,7 +69,6 @@ JNI_SidePanelContainerCoordinatorIntegrationTestSupport_CloseSidePanel(
 
 static void
 JNI_SidePanelContainerCoordinatorIntegrationTestSupport_ShowTestEntrySidePanel(
-    JNIEnv* env,
     TabAndroid* tab,
     bool suppress_animations) {
   CHECK(tab);
@@ -99,7 +96,6 @@ JNI_SidePanelContainerCoordinatorIntegrationTestSupport_ShowTestEntrySidePanel(
 
 static void
 JNI_SidePanelContainerCoordinatorIntegrationTestSupport_ClearPersistedPanelWidths(
-    JNIEnv* env,
     Profile* profile) {
   CHECK(profile);
   profile->GetPrefs()->ClearPref(prefs::kSidePanelIdToWidth);
@@ -107,7 +103,6 @@ JNI_SidePanelContainerCoordinatorIntegrationTestSupport_ClearPersistedPanelWidth
 
 static void
 JNI_SidePanelContainerCoordinatorIntegrationTestSupport_SetPersistedDevPanelWidth(
-    JNIEnv* env,
     Profile* profile,
     int32_t width_dp) {
   CHECK(profile);

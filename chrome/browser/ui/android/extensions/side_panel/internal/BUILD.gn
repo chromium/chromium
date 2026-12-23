@@ -27,8 +27,11 @@ source_set("internal") {
     "extension_side_panel_manager_bridge.cc",
     "extension_side_panel_manager_bridge.h",
   ]
-  deps = [
+  public_deps = [
     ":jni",
+    "//chrome/browser/ui/side_panel/android",
+  ]
+  deps = [
     "//base",
     "//chrome/browser/extensions",
     "//chrome/browser/profiles:profile",
@@ -36,7 +39,6 @@ source_set("internal") {
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/extensions",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
-    "//chrome/browser/ui/side_panel/android",
     "//components/input",
     "//content/public/browser",
     "//extensions/browser",

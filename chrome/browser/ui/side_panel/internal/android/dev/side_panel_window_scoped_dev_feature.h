@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/ui/side_panel/internal/android/dev_jni_headers/SidePanelWindowScopedDevFeatureImpl_shared_jni.h"
 #include "chrome/browser/ui/side_panel/side_panel_native_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -17,9 +18,10 @@ class SidePanelEntryScope;
 // The native counterpart of the Java `SidePanelWindowScopedDevFeatureImpl`.
 class SidePanelWindowScopedDevFeature {
  public:
-  SidePanelWindowScopedDevFeature(JNIEnv* env,
-                                  jni_zero::JavaRef<jobject> java_dev_feature,
-                                  BrowserWindowInterface* browser_window);
+  SidePanelWindowScopedDevFeature(
+      JNIEnv* env,
+      jni_zero::JavaRef<JSidePanelWindowScopedDevFeatureImpl> java_dev_feature,
+      BrowserWindowInterface* browser_window);
   ~SidePanelWindowScopedDevFeature();
 
   SidePanelWindowScopedDevFeature(const SidePanelWindowScopedDevFeature&) =
@@ -33,7 +35,8 @@ class SidePanelWindowScopedDevFeature {
 
  private:
   SidePanelNativeView GetOrCreateView(SidePanelEntryScope& scope) const;
-  jni_zero::ScopedJavaLocalRef<jobject> java_dev_feature() const;
+  jni_zero::ScopedJavaLocalRef<JSidePanelWindowScopedDevFeatureImpl>
+  java_dev_feature() const;
 
   const jni_zero::ScopedJavaGlobalWeakRef java_dev_feature_;
   const raw_ptr<BrowserWindowInterface> browser_window_;

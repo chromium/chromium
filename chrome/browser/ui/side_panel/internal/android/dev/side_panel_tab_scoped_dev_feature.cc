@@ -31,7 +31,7 @@ SidePanelNativeView CreateSidePanelDevView(tabs::TabInterface* tab,
     return nullptr;
   }
 
-  auto view = Java_SidePanelTabScopedDevFeatureImpl_createTabScopedView(
+  auto view = SidePanelTabScopedDevFeatureImplJni::createTabScopedView(
       env, tab_android->GetJavaObject());
   return std::make_unique<SidePanelNativeViewAndroid>(view);
 }
@@ -57,7 +57,6 @@ SidePanelTabScopedDevFeature::SidePanelTabScopedDevFeature(
 SidePanelTabScopedDevFeature::~SidePanelTabScopedDevFeature() = default;
 
 void JNI_SidePanelTabScopedDevFeatureImpl_ToggleTabScopedDevFeature(
-    JNIEnv* env,
     TabAndroid* tab_android) {
   CHECK(tab_android);
 

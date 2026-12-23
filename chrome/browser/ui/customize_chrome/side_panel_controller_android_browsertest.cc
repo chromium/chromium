@@ -211,9 +211,9 @@ SidePanelEntryKey RegisterTestEntry(tabs::TabInterface* tab,
           [](BrowserWindowInterface* browser,
              SidePanelEntryScope& /*scope*/) -> SidePanelNativeView {
             return std::make_unique<SidePanelNativeViewAndroid>(
-                Java_SidePanelCoordinatorAndroidBrowserTestSupport_createTestView(
-                    jni_zero::AttachCurrentThread(),
-                    GetWindowAndroid(browser)));
+                SidePanelCoordinatorAndroidBrowserTestSupportJni::
+                    createTestView(jni_zero::AttachCurrentThread(),
+                                   GetWindowAndroid(browser)));
           },
           base::Unretained(browser)),
       /*default_content_width_callback=*/base::NullCallback());
@@ -381,7 +381,7 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
   // Hold the Java WindowAndroid rather than the native pointer: the native
   // WindowAndroid is destroyed on detach and its heap slot can be reused by
   // the destination WindowAndroid allocation.
-  jni_zero::ScopedJavaLocalRef<jobject> src_side_panel_window =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> src_side_panel_window =
       side_panel_contents->GetTopLevelNativeWindow()->GetJavaObject();
 
   BrowserWindowInterface* dst_window =

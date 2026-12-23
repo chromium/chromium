@@ -27,7 +27,7 @@ import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.context_sharing.R;
-import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelBackPressDelegate;
 import org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables;
 import org.chromium.content_public.browser.WebContents;
 
@@ -360,7 +360,7 @@ public class CoBrowseViews {
      * these views aren't in a side panel or don't support it.
      */
     @CalledByNative
-    SidePanelContent.@Nullable BackPressDelegate getSidePanelBackPressDelegate() {
+    @Nullable SidePanelBackPressDelegate getSidePanelBackPressDelegate() {
         return mContainerType == CoBrowseContainerType.SIDE_PANEL ? mCloseWatcherHandler : null;
     }
 

@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/side_panel/internal/android/window_scoped_side_panel_registry_bridge.h"
 
-#include <jni.h>
-
 #include <memory>
 
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -33,26 +31,25 @@ class WindowScopedSidePanelRegistryBridgeUnitTest : public testing::Test {
 
   WindowScopedSidePanelRegistryBridge* InvokeJavaCreateNativePtr() const {
     return reinterpret_cast<WindowScopedSidePanelRegistryBridge*>(
-        Java_WindowScopedSidePanelRegistryBridgeNativeUnitTestSupport_invokeCreateNativePtr(
-            AttachCurrentThread(), java_test_support_, mock_browser_.get()));
+        java_test_support_->invokeCreateNativePtr(AttachCurrentThread(),
+                                                  mock_browser_.get()));
   }
 
   WindowScopedSidePanelRegistryBridge* InvokeJavaGetNativePtrForTesting()
       const {
     return reinterpret_cast<WindowScopedSidePanelRegistryBridge*>(
-        Java_WindowScopedSidePanelRegistryBridgeNativeUnitTestSupport_invokeGetNativePtrForTesting(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetNativePtrForTesting(
+            AttachCurrentThread()));
   }
 
   void InvokeJavaDestroyNativePtr() const {
-    Java_WindowScopedSidePanelRegistryBridgeNativeUnitTestSupport_invokeDestroyNativePtr(
-        AttachCurrentThread(), java_test_support_);
+    java_test_support_->invokeDestroyNativePtr(AttachCurrentThread());
   }
 
  protected:
   void SetUpJavaSupport() {
     java_test_support_ =
-        Java_WindowScopedSidePanelRegistryBridgeNativeUnitTestSupport_Constructor(
+        WindowScopedSidePanelRegistryBridgeNativeUnitTestSupportJni::New(
             AttachCurrentThread());
   }
 
@@ -62,7 +59,8 @@ class WindowScopedSidePanelRegistryBridgeUnitTest : public testing::Test {
         .WillByDefault(testing::ReturnRef(unowned_user_data_host_));
   }
 
-  ScopedJavaGlobalRef<jobject> java_test_support_;
+  ScopedJavaGlobalRef<JWindowScopedSidePanelRegistryBridgeNativeUnitTestSupport>
+      java_test_support_;
   std::unique_ptr<MockBrowserWindowInterface> mock_browser_;
   ui::UnownedUserDataHost unowned_user_data_host_;
 };

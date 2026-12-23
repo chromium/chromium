@@ -29,15 +29,18 @@ source_set("android") {
     "window_scoped_side_panel_registry_bridge.h",
   ]
 
-  deps = [
+  public_deps = [
     ":jni_headers",
+    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
+  ]
+
+  deps = [
     "//base",
     "//chrome/browser/android:tabs_public",
     "//chrome/browser/tab_list",
     "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/side_panel",
-    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/side_panel/android",
     "//chrome/common:constants",
     "//components/prefs",
@@ -69,15 +72,18 @@ source_set("dev") {
     "dev/side_panel_window_scoped_dev_feature.h",
   ]
 
+  public_deps = [
+    ":dev_jni_headers",
+    "//chrome/browser/ui/side_panel",
+    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
+  ]
+
   deps = [
     ":android",
-    ":dev_jni_headers",
     "//base",
     "//chrome/app/theme:theme_resources",
     "//chrome/browser/android:tabs_public",
     "//chrome/browser/ui/browser_window",
-    "//chrome/browser/ui/side_panel",
-    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/side_panel/android",
     "//components/tabs:public",
     "//third_party/jni_zero",

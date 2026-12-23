@@ -18,7 +18,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.side_panel.AndroidSidePanelEnabledFn;
-import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelBackPressDelegate;
 
 /**
  * Test support for {@code SidePanelContainerCoordinatorIntegrationTest}.
@@ -34,7 +34,7 @@ import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
  */
 @NullMarked
 public final class SidePanelContainerCoordinatorIntegrationTestSupport {
-    private static SidePanelContent.@Nullable BackPressDelegate sTestEntryBackPressDelegate;
+    private static @Nullable SidePanelBackPressDelegate sTestEntryBackPressDelegate;
 
     private SidePanelContainerCoordinatorIntegrationTestSupport() {}
 
@@ -43,7 +43,7 @@ public final class SidePanelContainerCoordinatorIntegrationTestSupport {
      * content created after this call.
      */
     public static void setTestEntryBackPressDelegate(
-            SidePanelContent.@Nullable BackPressDelegate delegate) {
+            @Nullable SidePanelBackPressDelegate delegate) {
         sTestEntryBackPressDelegate = delegate;
     }
 
@@ -119,7 +119,7 @@ public final class SidePanelContainerCoordinatorIntegrationTestSupport {
     }
 
     @CalledByNative
-    private static SidePanelContent.@Nullable BackPressDelegate getTestEntryBackPressDelegate() {
+    private static @Nullable SidePanelBackPressDelegate getTestEntryBackPressDelegate() {
         return sTestEntryBackPressDelegate;
     }
 

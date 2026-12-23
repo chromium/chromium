@@ -40,9 +40,9 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   static jni_zero::ScopedJavaLocalRef<JView> GetViewFromCoBrowseViews(
       jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views);
 
-  // Returns the Java `SidePanelContent.BackPressDelegate` of a CoBrowseViews
-  // object, or null if it has none.
-  static jni_zero::ScopedJavaLocalRef<JSidePanelContent_BackPressDelegate>
+  // Returns the Java `SidePanelBackPressDelegate` of a CoBrowseViews object,
+  // or null if it has none.
+  static jni_zero::ScopedJavaLocalRef<JSidePanelBackPressDelegate>
   GetSidePanelBackPressDelegateFromCoBrowseViews(
       jni_zero::JavaRef<JCoBrowseViews> java_co_browse_views);
 

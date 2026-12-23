@@ -73,8 +73,10 @@ source_set("side_panel") {
   }
 
   if (is_android) {
-    public_deps += [ "//chrome/browser/ui/android/tab_model" ]
-    deps += [ "//chrome/browser/ui/side_panel/android" ]
+    public_deps += [
+      "//chrome/browser/ui/android/tab_model",
+      "//chrome/browser/ui/side_panel/android",
+    ]
   }
 }
 

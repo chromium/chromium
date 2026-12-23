@@ -199,7 +199,7 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
     private void startOpeningPanel(
             @JniType("Profile*") Profile profile,
             View sidePanelNativeView,
-            SidePanelContent.@Nullable BackPressDelegate backPressDelegate,
+            @Nullable SidePanelBackPressDelegate backPressDelegate,
             @JniType("std::u16string_view") String title,
             @JniType("std::optional<SkBitmap>") @Nullable Bitmap icon,
             boolean shouldShowHeader,
@@ -226,7 +226,7 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
     private void startReplacingPanelContent(
             @JniType("Profile*") Profile profile,
             View sidePanelNativeView,
-            SidePanelContent.@Nullable BackPressDelegate backPressDelegate,
+            @Nullable SidePanelBackPressDelegate backPressDelegate,
             @JniType("std::u16string_view") @Nullable String title,
             @JniType("std::optional<SkBitmap>") @Nullable Bitmap icon,
             boolean shouldShowHeader,
@@ -247,7 +247,7 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
 
     private static SidePanelContent createSidePanelContent(
             View sidePanelNativeView,
-            SidePanelContent.@Nullable BackPressDelegate backPressDelegate,
+            @Nullable SidePanelBackPressDelegate backPressDelegate,
             boolean shouldShowHeader,
             @Nullable Bitmap icon,
             @Nullable String title) {

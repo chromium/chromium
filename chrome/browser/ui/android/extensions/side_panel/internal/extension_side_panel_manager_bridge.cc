@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/android/extensions/side_panel/internal/extension_side_panel_manager_bridge.h"
 
-#include <jni.h>
-
 #include "base/check.h"
 #include "chrome/browser/ui/android/extensions/side_panel/internal/jni/ExtensionSidePanelManagerBridgeImpl_jni.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -16,7 +14,6 @@
 // Implements Java |ExtensionSidePanelManagerBridgeImpl.Natives#create|.
 static jni_zero::JniUniquePtr<ExtensionSidePanelManagerBridge>
 JNI_ExtensionSidePanelManagerBridgeImpl_Create(
-    JNIEnv* env,
     BrowserWindowInterface* browser_window) {
   return jni_zero::MakeUnique<ExtensionSidePanelManagerBridge>(browser_window);
 }

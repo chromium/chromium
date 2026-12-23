@@ -11,7 +11,7 @@
 
 // static
 bool AndroidSidePanelEnabledFn::IsEnabled() {
-  return Java_AndroidSidePanelEnabledFn_isEnabled(
+  return AndroidSidePanelEnabledFnJni::isEnabled(
       jni_zero::AttachCurrentThread());
 }
 

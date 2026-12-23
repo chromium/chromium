@@ -136,7 +136,7 @@ SidePanelCoordinatorAndroid* SidePanelCoordinatorAndroid::From(
 
 SidePanelCoordinatorAndroid::SidePanelCoordinatorAndroid(
     JNIEnv* env,
-    JavaRef<jobject> java_coordinator,
+    JavaRef<JSidePanelCoordinatorAndroidBridge> java_coordinator,
     BrowserWindowInterface* browser)
     : SidePanelUIBase(browser),
       java_coordinator_(env, java_coordinator),
@@ -153,8 +153,7 @@ SidePanelCoordinatorAndroid::~SidePanelCoordinatorAndroid() {
   size_t erased = GetCoordinatorsMap().erase(browser());
   CHECK_EQ(erased, 1u);
   ClearCachedEntryViews(/*include_active_entry=*/true);
-  Java_SidePanelCoordinatorAndroidBridge_clearNativePtr(AttachCurrentThread(),
-                                                        java_coordinator());
+  java_coordinator()->clearNativePtr(AttachCurrentThread());
 }
 
 void SidePanelCoordinatorAndroid::Destroy() {
@@ -221,7 +220,7 @@ void SidePanelCoordinatorAndroid::OnPanelResized(int width_dp) {
   SPLOG("OnPanelResized - width_dp: " << width_dp);
 
   // Persisted widths only apply while manual resizing is enabled.
-  if (!Java_SidePanelResizeManager_isManualResizeEnabled(
+  if (!SidePanelResizeManagerJni::isManualResizeEnabled(
           AttachCurrentThread())) {
     return;
   }
@@ -588,8 +587,8 @@ void SidePanelCoordinatorAndroid::ResetContentsWidthOverride() {
 }
 
 bool SidePanelCoordinatorAndroid::CanShow() const {
-  return Java_SidePanelCoordinatorAndroidBridge_canShow(
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  return java_coordinator()->canShow(AttachCurrentThread(),
+                                     browser()->GetProfile());
 }
 
 void SidePanelCoordinatorAndroid::OnActiveTabChanged(
@@ -610,8 +609,8 @@ SidePanelCoordinatorAndroid::GetWebContentsForTest(  // IN-TEST
 
 void SidePanelCoordinatorAndroid::DisableAnimationsForTesting() {  // IN-TEST
   if (java_coordinator()) {
-    Java_SidePanelCoordinatorAndroidBridge_disableAnimationsForTesting(  // IN-TEST
-        AttachCurrentThread(), java_coordinator());
+    java_coordinator()->disableAnimationsForTesting(  // IN-TEST
+        AttachCurrentThread());
   }
 }
 
@@ -625,38 +624,38 @@ SidePanelState SidePanelCoordinatorAndroid::GetStateForTesting() {  // IN-TEST
 }
 
 int SidePanelCoordinatorAndroid::GetContainerWidthForTesting() {  // IN-TEST
-  return Java_SidePanelCoordinatorAndroidBridge_getContainerWidthForTesting(  // IN-TEST
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  return java_coordinator()->getContainerWidthForTesting(         // IN-TEST
+      AttachCurrentThread(), browser()->GetProfile());
 }
 
 void SidePanelCoordinatorAndroid::
     PauseContentReplacementForTesting() {  // IN-TEST
-  Java_SidePanelCoordinatorAndroidBridge_pauseContentReplacementForTesting(  // IN-TEST
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  java_coordinator()->pauseContentReplacementForTesting(  // IN-TEST
+      AttachCurrentThread(), browser()->GetProfile());
 }
 
 void SidePanelCoordinatorAndroid::
     ResumeContentReplacementForTesting() {  // IN-TEST
-  Java_SidePanelCoordinatorAndroidBridge_resumeContentReplacementForTesting(  // IN-TEST
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  java_coordinator()->resumeContentReplacementForTesting(  // IN-TEST
+      AttachCurrentThread(), browser()->GetProfile());
 }
 
 void SidePanelCoordinatorAndroid::
     SimulateAutoCloseConditionForTesting() {  // IN-TEST
-  Java_SidePanelCoordinatorAndroidBridge_simulateAutoCloseConditionForTesting(  // IN-TEST
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  java_coordinator()->simulateAutoCloseConditionForTesting(  // IN-TEST
+      AttachCurrentThread(), browser()->GetProfile());
 }
 
 void SidePanelCoordinatorAndroid::
     SimulateAutoRestoreConditionForTesting() {  // IN-TEST
-  Java_SidePanelCoordinatorAndroidBridge_simulateAutoRestoreConditionForTesting(  // IN-TEST
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  java_coordinator()->simulateAutoRestoreConditionForTesting(  // IN-TEST
+      AttachCurrentThread(), browser()->GetProfile());
 }
 
 void SidePanelCoordinatorAndroid::
     SimulateTopControlsHeightChangeForTesting() {  // IN-TEST
-  Java_SidePanelCoordinatorAndroidBridge_simulateTopControlsHeightChangeForTesting(  // IN-TEST
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+  java_coordinator()->simulateTopControlsHeightChangeForTesting(  // IN-TEST
+      AttachCurrentThread(), browser()->GetProfile());
 }
 
 bool SidePanelCoordinatorAndroid::
@@ -804,8 +803,8 @@ void SidePanelCoordinatorAndroid::StartOpeningPanel(
   std::u16string_view title = SidePanelUtil::GetTitleText(entry, browser());
 
   JNIEnv* env = AttachCurrentThread();
-  Java_SidePanelCoordinatorAndroidBridge_startOpeningPanel(
-      env, java_coordinator(), browser()->GetProfile(), native_view->view(),
+  java_coordinator()->startOpeningPanel(
+      env, browser()->GetProfile(), native_view->view(),
       native_view->back_press_delegate(), title,
       GetHeaderIconBitmap(entry, browser()), entry->should_show_header(),
       GetPersistedPanelWidthDp(*entry), suppress_animations);
@@ -853,9 +852,8 @@ void SidePanelCoordinatorAndroid::StartClosingPanel(
   }
   ClearCachedEntryViews();
 
-  Java_SidePanelCoordinatorAndroidBridge_startClosingPanel(
-      AttachCurrentThread(), java_coordinator(), browser()->GetProfile(),
-      suppress_animations);
+  java_coordinator()->startClosingPanel(
+      AttachCurrentThread(), browser()->GetProfile(), suppress_animations);
 }
 
 void SidePanelCoordinatorAndroid::FinishClosingPanel() {
@@ -951,8 +949,8 @@ void SidePanelCoordinatorAndroid::StartReplacingPanelContent(
   std::u16string_view title = SidePanelUtil::GetTitleText(new_entry, browser());
 
   JNIEnv* env = AttachCurrentThread();
-  Java_SidePanelCoordinatorAndroidBridge_startReplacingPanelContent(
-      env, java_coordinator(), browser()->GetProfile(), native_view->view(),
+  java_coordinator()->startReplacingPanelContent(
+      env, browser()->GetProfile(), native_view->view(),
       native_view->back_press_delegate(), title,
       GetHeaderIconBitmap(new_entry, browser()),
       new_entry->should_show_header(), GetPersistedPanelWidthDp(*new_entry));
@@ -960,8 +958,7 @@ void SidePanelCoordinatorAndroid::StartReplacingPanelContent(
 }
 
 void SidePanelCoordinatorAndroid::CompletePendingUiChanges() {
-  Java_SidePanelCoordinatorAndroidBridge_endAnimations(AttachCurrentThread(),
-                                                       java_coordinator());
+  java_coordinator()->endAnimations(AttachCurrentThread());
   CHECK(state_ == SidePanelState::kClosed || state_ == SidePanelState::kShown)
       << "Side panel should be in a stable state after ending all animations.";
 
@@ -970,8 +967,8 @@ void SidePanelCoordinatorAndroid::CompletePendingUiChanges() {
 
 void SidePanelCoordinatorAndroid::CompletePendingContentReplacement() {
   if (pending_replaced_entry_) {
-    Java_SidePanelCoordinatorAndroidBridge_completePendingContentReplacement(
-        AttachCurrentThread(), java_coordinator(), browser()->GetProfile());
+    java_coordinator()->completePendingContentReplacement(
+        AttachCurrentThread(), browser()->GetProfile());
     CHECK(!pending_replaced_entry_)
         << "Pending replaced entry should be cleared after completing "
            "content replacement.";
@@ -1008,10 +1005,12 @@ void SidePanelCoordinatorAndroid::ClearCachedEntryViews(
   }
 }
 
-ScopedJavaLocalRef<jobject> SidePanelCoordinatorAndroid::java_coordinator()
-    const {
-  ScopedJavaLocalRef<jobject> local_ref =
-      java_coordinator_.get(AttachCurrentThread());
+ScopedJavaLocalRef<JSidePanelCoordinatorAndroidBridge>
+SidePanelCoordinatorAndroid::java_coordinator() const {
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  ScopedJavaLocalRef<JSidePanelCoordinatorAndroidBridge> local_ref =
+      java_coordinator_.get(AttachCurrentThread())
+          .As<JSidePanelCoordinatorAndroidBridge>();
 
   CHECK(local_ref) << "Java SidePanelCoordinatorAndroid is the sole owner of "
                       "C++ SidePanelCoordinatorAndroid, so the Java object "
@@ -1036,7 +1035,7 @@ SidePanelEntry* SidePanelCoordinatorAndroid::GetEntryForCurrentKeyNonNull()
 std::optional<int32_t> SidePanelCoordinatorAndroid::GetPersistedPanelWidthDp(
     const SidePanelEntry& entry) const {
   // Persisted widths only apply while manual resizing is enabled.
-  if (!Java_SidePanelResizeManager_isManualResizeEnabled(
+  if (!SidePanelResizeManagerJni::isManualResizeEnabled(
           AttachCurrentThread())) {
     return std::nullopt;
   }
@@ -1121,7 +1120,7 @@ SidePanelCoordinatorAndroid::GetKeyToShow(TabAndroid* tab) const {
 // static
 static int64_t JNI_SidePanelCoordinatorAndroidBridge_Create(
     JNIEnv* env,
-    JavaRef<jobject> caller,
+    JavaRef<JSidePanelCoordinatorAndroidBridge> caller,
     BrowserWindowInterface* browser_window) {
   SPLOG(
       "JNI_SidePanelCoordinatorAndroidBridge_Create - ptr: " << browser_window);

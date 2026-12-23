@@ -20,21 +20,21 @@ namespace extensions {
 
 namespace {
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
+jni_zero::ScopedJavaLocalRef<JExtensionSidePanelContents> CreateJavaObject(
     ExtensionViewHost* host,
     ui::WindowAndroid* window_android) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ExtensionSidePanelContents_create(
-      env, host->host_contents(), window_android->GetJavaObject());
+  return ExtensionSidePanelContentsJni::create(env, host->host_contents(),
+                                               window_android->GetJavaObject());
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> GetViewFromJavaObject(
-    jni_zero::JavaRef<jobject> java_obj) {
+jni_zero::ScopedJavaLocalRef<JView> GetViewFromJavaObject(
+    jni_zero::JavaRef<JExtensionSidePanelContents> java_obj) {
   if (!java_obj) {
     return nullptr;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ExtensionSidePanelContents_getView(env, java_obj);
+  return java_obj->getView(env);
 }
 
 }  // namespace
@@ -48,7 +48,7 @@ ExtensionSidePanelContentsAndroid::ExtensionSidePanelContentsAndroid(
 
 ExtensionSidePanelContentsAndroid::ExtensionSidePanelContentsAndroid(
     ExtensionViewHost* host,
-    jni_zero::ScopedJavaLocalRef<jobject> java_object)
+    jni_zero::JavaRef<JExtensionSidePanelContents> java_object)
     : SidePanelNativeViewAndroid(GetViewFromJavaObject(java_object)),
       host_(host),
       java_object_(java_object) {
@@ -65,7 +65,7 @@ ExtensionSidePanelContentsAndroid::~ExtensionSidePanelContentsAndroid() {
   if (java_object_) {
     host_->set_view(nullptr);
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_ExtensionSidePanelContents_destroy(env, java_object_);
+    java_object_->destroy(env);
   }
   for (auto& observer : observers_) {
     observer.OnViewDestroying();
@@ -101,8 +101,9 @@ bool ExtensionSidePanelContentsAndroid::HandleKeyboardEvent(
     return false;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ExtensionSidePanelContents_handleKeyboardEvent(env, java_object_,
-                                                             event.os_event);
+  // `gfx::NativeEvent` is an untyped `jobject` ref on Android; for a
+  // `NativeWebKeyboardEvent` it holds a `KeyEvent`.
+  return java_object_->handleKeyboardEvent(env, event.os_event.As<JKeyEvent>());
 }
 
 void ExtensionSidePanelContentsAndroid::OnLoaded() {

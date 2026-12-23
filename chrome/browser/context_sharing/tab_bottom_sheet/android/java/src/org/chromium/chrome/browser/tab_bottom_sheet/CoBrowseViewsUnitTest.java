@@ -44,7 +44,7 @@ import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.context_sharing.R;
-import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelBackPressDelegate;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.EventForwarder;
@@ -583,7 +583,7 @@ public class CoBrowseViewsUnitTest {
                 createGlicViews(CoBrowseContainerType.SIDE_PANEL, focusedFrame);
         verify(mWebUi).setFocusChangeListener(mFocusListenerCaptor.capture());
         // The side panel container asks this delegate.
-        SidePanelContent.BackPressDelegate delegate = coBrowseViews.getSidePanelBackPressDelegate();
+        SidePanelBackPressDelegate delegate = coBrowseViews.getSidePanelBackPressDelegate();
         assertNotNull(delegate);
         assertEquals(
                 coBrowseViews.getCloseWatcherBackPressStateSupplier(),

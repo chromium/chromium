@@ -1174,7 +1174,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
     }
 
     /** Side panel content back handling for tests. Only used on the UI thread. */
-    private static class TestBackPressDelegate implements SidePanelContent.BackPressDelegate {
+    private static class TestBackPressDelegate implements SidePanelBackPressDelegate {
         private final NonNullObservableSupplier<Boolean> mBackPressStateSupplier;
         private boolean mHandlesBack = true;
         private int mBackPressCount;

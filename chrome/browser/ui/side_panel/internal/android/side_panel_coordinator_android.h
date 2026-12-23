@@ -10,6 +10,7 @@
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "chrome/browser/ui/side_panel/internal/android/jni_headers/SidePanelCoordinatorAndroidBridge_shared_jni.h"
 #include "chrome/browser/ui/side_panel/internal/android/side_panel_deferred_entry_tracker.h"
 #include "chrome/browser/ui/side_panel/internal/android/side_panel_tab_model_observer.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
@@ -37,9 +38,10 @@ class SidePanelCoordinatorAndroid : public SidePanelUIBase {
   // Note: Production callers should prefer `SidePanelUI::From(browser)`.
   static SidePanelCoordinatorAndroid* From(BrowserWindowInterface* browser);
 
-  SidePanelCoordinatorAndroid(JNIEnv* env,
-                              jni_zero::JavaRef<jobject> java_coordinator,
-                              BrowserWindowInterface* browser);
+  SidePanelCoordinatorAndroid(
+      JNIEnv* env,
+      jni_zero::JavaRef<JSidePanelCoordinatorAndroidBridge> java_coordinator,
+      BrowserWindowInterface* browser);
 
   ~SidePanelCoordinatorAndroid() override;
 
@@ -186,7 +188,8 @@ class SidePanelCoordinatorAndroid : public SidePanelUIBase {
   };
   std::optional<ShowableKey> GetKeyToShow(TabAndroid* tab) const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_coordinator() const;
+  jni_zero::ScopedJavaLocalRef<JSidePanelCoordinatorAndroidBridge>
+  java_coordinator() const;
 
   // Starts opening the side panel.
   // This should only be called when the side panel isn't currently shown.
