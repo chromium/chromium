@@ -73,16 +73,20 @@ void BASE_EXPORT Alias(const void* var);
 
 }  // namespace debug
 
-// The canonical definitions/declarations for `strlcpy()`, `u16cstrlcpy()`,
-// and `wcslcpy()` are in //base/strings/string_util.{cc,h}. These prototypes
-// are forward declared here to avoid having to include string_utils.h and its
-// transitive tree of headers in an otherwise small header (which is itself
-// included in some very popular headers).
-BASE_EXPORT size_t strlcpy(char* dst, const char* src, size_t dst_size);
-BASE_EXPORT size_t u16cstrlcpy(char16_t* dst,
-                               const char16_t* src,
-                               size_t dst_size);
-BASE_EXPORT size_t wcslcpy(wchar_t* dst, const wchar_t* src, size_t dst_size);
+// Forward declare the legacy overloads to avoid including
+// base/strings/string_util.h and its dependencies in this widely used header.
+//
+// PRECONDITIONS: `dst` must have room for `dst_size` characters and `src` must
+// be NUL-terminated.
+UNSAFE_BUFFER_USAGE BASE_EXPORT size_t strlcpy(char* dst,
+                                               const char* src,
+                                               size_t dst_size);
+UNSAFE_BUFFER_USAGE BASE_EXPORT size_t u16cstrlcpy(char16_t* dst,
+                                                   const char16_t* src,
+                                                   size_t dst_size);
+UNSAFE_BUFFER_USAGE BASE_EXPORT size_t wcslcpy(wchar_t* dst,
+                                               const wchar_t* src,
+                                               size_t dst_size);
 
 }  // namespace base
 

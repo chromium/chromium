@@ -1576,18 +1576,22 @@ TEST(StringUtilTest, ReplaceStringPlaceholdersConsecutiveDollarSigns) {
 }
 
 TEST(StringUtilTest, LcpyTest) {
+  // SAFETY: The pointer overloads below receive NUL-terminated literals and
+  // either zero or the actual size of the destination array.
+
   // Test the normal case where we fit in our buffer.
   {
     char dst[10];
     char16_t u16dst[10];
     wchar_t wdst[10];
-    EXPECT_EQ(7U, strlcpy(dst, "abcdefg", std::size(dst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(strlcpy(dst, "abcdefg", std::size(dst))));
     EXPECT_EQ(base::span(dst).first<8u>(),
               base::span_with_nul_from_cstring("abcdefg"));
-    EXPECT_EQ(7U, u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst)));
+    EXPECT_EQ(
+        7U, UNSAFE_BUFFERS(u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst))));
     EXPECT_EQ(base::span(u16dst).first<8u>(),
               base::span_with_nul_from_cstring(u"abcdefg"));
-    EXPECT_EQ(7U, wcslcpy(wdst, L"abcdefg", std::size(wdst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(wcslcpy(wdst, L"abcdefg", std::size(wdst))));
     EXPECT_EQ(base::span(wdst).first<8u>(),
               base::span_with_nul_from_cstring(L"abcdefg"));
 
@@ -1608,13 +1612,13 @@ TEST(StringUtilTest, LcpyTest) {
     char dst[2] = {1, 2};
     char16_t u16dst[2] = {1, 2};
     wchar_t wdst[2] = {1, 2};
-    EXPECT_EQ(7U, strlcpy(dst, "abcdefg", 0));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(strlcpy(dst, "abcdefg", 0)));
     EXPECT_EQ(1, dst[0]);
     EXPECT_EQ(2, dst[1]);
-    EXPECT_EQ(7U, u16cstrlcpy(u16dst, u"abcdefg", 0));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(u16cstrlcpy(u16dst, u"abcdefg", 0)));
     EXPECT_EQ(char16_t{1}, u16dst[0]);
     EXPECT_EQ(char16_t{2}, u16dst[1]);
-    EXPECT_EQ(7U, wcslcpy(wdst, L"abcdefg", 0));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(wcslcpy(wdst, L"abcdefg", 0)));
     EXPECT_EQ(static_cast<wchar_t>(1), wdst[0]);
     EXPECT_EQ(static_cast<wchar_t>(2), wdst[1]);
 
@@ -1634,11 +1638,12 @@ TEST(StringUtilTest, LcpyTest) {
     char dst[8];
     char16_t u16dst[8];
     wchar_t wdst[8];
-    EXPECT_EQ(7U, strlcpy(dst, "abcdefg", std::size(dst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(strlcpy(dst, "abcdefg", std::size(dst))));
     EXPECT_EQ(base::span(dst), base::span_with_nul_from_cstring("abcdefg"));
-    EXPECT_EQ(7U, u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst)));
+    EXPECT_EQ(
+        7U, UNSAFE_BUFFERS(u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst))));
     EXPECT_EQ(base::span(u16dst), base::span_with_nul_from_cstring(u"abcdefg"));
-    EXPECT_EQ(7U, wcslcpy(wdst, L"abcdefg", std::size(wdst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(wcslcpy(wdst, L"abcdefg", std::size(wdst))));
     EXPECT_EQ(base::span(wdst), base::span_with_nul_from_cstring(L"abcdefg"));
 
     EXPECT_EQ(7U, strlcpy(dst, "abcdefg"));
@@ -1654,11 +1659,12 @@ TEST(StringUtilTest, LcpyTest) {
     char dst[7];
     char16_t u16dst[7];
     wchar_t wdst[7];
-    EXPECT_EQ(7U, strlcpy(dst, "abcdefg", std::size(dst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(strlcpy(dst, "abcdefg", std::size(dst))));
     EXPECT_EQ(base::span(dst), base::span_with_nul_from_cstring("abcdef"));
-    EXPECT_EQ(7U, u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst)));
+    EXPECT_EQ(
+        7U, UNSAFE_BUFFERS(u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst))));
     EXPECT_EQ(base::span(u16dst), base::span_with_nul_from_cstring(u"abcdef"));
-    EXPECT_EQ(7U, wcslcpy(wdst, L"abcdefg", std::size(wdst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(wcslcpy(wdst, L"abcdefg", std::size(wdst))));
     EXPECT_EQ(base::span(wdst), base::span_with_nul_from_cstring(L"abcdef"));
 
     EXPECT_EQ(7U, strlcpy(dst, "abcdefg"));
@@ -1674,11 +1680,12 @@ TEST(StringUtilTest, LcpyTest) {
     char dst[3];
     char16_t u16dst[3];
     wchar_t wdst[3];
-    EXPECT_EQ(7U, strlcpy(dst, "abcdefg", std::size(dst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(strlcpy(dst, "abcdefg", std::size(dst))));
     EXPECT_EQ(base::span(dst), base::span_with_nul_from_cstring("ab"));
-    EXPECT_EQ(7U, u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst)));
+    EXPECT_EQ(
+        7U, UNSAFE_BUFFERS(u16cstrlcpy(u16dst, u"abcdefg", std::size(u16dst))));
     EXPECT_EQ(base::span(u16dst), base::span_with_nul_from_cstring(u"ab"));
-    EXPECT_EQ(7U, wcslcpy(wdst, L"abcdefg", std::size(wdst)));
+    EXPECT_EQ(7U, UNSAFE_BUFFERS(wcslcpy(wdst, L"abcdefg", std::size(wdst))));
     EXPECT_EQ(base::span(wdst), base::span_with_nul_from_cstring(L"ab"));
 
     EXPECT_EQ(7U, strlcpy(dst, "abcdefg"));

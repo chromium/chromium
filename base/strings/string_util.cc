@@ -460,18 +460,18 @@ size_t wcslcpy(span<wchar_t> dst, std::wstring_view src) {
 }
 
 size_t strlcpy(char* dst, const char* src, size_t dst_size) {
-  return internal::lcpyT(
-      UNSAFE_TODO(base::span(dst, dst_size), std::string_view(src)));
+  // SAFETY: The caller guarantees that `dst` holds `dst_size` characters.
+  return strlcpy(UNSAFE_BUFFERS(span(dst, dst_size)), src);
 }
 
 size_t u16cstrlcpy(char16_t* dst, const char16_t* src, size_t dst_size) {
-  return internal::lcpyT(UNSAFE_TODO(base::span(dst, dst_size)),
-                         std::u16string_view(src));
+  // SAFETY: The caller guarantees that `dst` holds `dst_size` characters.
+  return u16cstrlcpy(UNSAFE_BUFFERS(span(dst, dst_size)), src);
 }
 
 size_t wcslcpy(wchar_t* dst, const wchar_t* src, size_t dst_size) {
-  return internal::lcpyT(UNSAFE_TODO(base::span(dst, dst_size)),
-                         std::wstring_view(src));
+  // SAFETY: The caller guarantees that `dst` holds `dst_size` characters.
+  return wcslcpy(UNSAFE_BUFFERS(span(dst, dst_size)), src);
 }
 
 bool EqualsCaseInsensitiveASCII(std::string_view a, std::string_view b) {

@@ -67,18 +67,20 @@ BASE_EXPORT size_t strlcpy(span<char> dst, std::string_view src);
 BASE_EXPORT size_t u16cstrlcpy(span<char16_t> dst, std::u16string_view src);
 BASE_EXPORT size_t wcslcpy(span<wchar_t> dst, std::wstring_view src);
 
-// Copies |src| to |dst|, where |dst_size| is the total allocated size of |dst|.
-// Copies at most |dst_size|-1 characters, and always NULL terminates |dst|, as
-// long as |dst_size| is not 0.  Returns the length of |src| in characters.
-// If the return value is >= dst_size, then the output was truncated.
-// NOTE: All sizes are in number of characters, NOT in bytes.
+// These overloads treat `dst_size` as the destination capacity in characters.
+// Prefer the span overloads above.
 //
-// TODO: crbug.com/40284755 - Make these UNSAFE_BUFFER_USAGE.
-BASE_EXPORT size_t strlcpy(char* dst, const char* src, size_t dst_size);
-BASE_EXPORT size_t u16cstrlcpy(char16_t* dst,
-                               const char16_t* src,
-                               size_t dst_size);
-BASE_EXPORT size_t wcslcpy(wchar_t* dst, const wchar_t* src, size_t dst_size);
+// PRECONDITIONS: `dst` must have room for `dst_size` characters and `src` must
+// be NUL-terminated.
+UNSAFE_BUFFER_USAGE BASE_EXPORT size_t strlcpy(char* dst,
+                                               const char* src,
+                                               size_t dst_size);
+UNSAFE_BUFFER_USAGE BASE_EXPORT size_t u16cstrlcpy(char16_t* dst,
+                                                   const char16_t* src,
+                                                   size_t dst_size);
+UNSAFE_BUFFER_USAGE BASE_EXPORT size_t wcslcpy(wchar_t* dst,
+                                               const wchar_t* src,
+                                               size_t dst_size);
 
 // Scan a wprintf format string to determine whether it's portable across a
 // variety of systems.  This function only checks that the conversion
