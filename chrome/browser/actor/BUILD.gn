@@ -884,6 +884,7 @@ source_set("browser_tests") {
     "tools/window_management_tool_browsertest.cc",
     "transport/actor_keyed_service_adapter_browsertest.cc",
     "transport/browser_actuator_actor_flow_delegate_browsertest.cc",
+    "transport/user_confirmation_yield_browsertest.cc",
   ]
 
   if (is_win || is_mac || is_linux || is_chromeos) {
@@ -895,6 +896,7 @@ source_set("browser_tests") {
     ":impl_test_support",
     ":test_support",
     ":tools_test_support",
+    ":transport_test_support",
     "ui:event_dispatcher",
     "//chrome/browser:chrome_content_browser_client",
     "//chrome/browser/affiliations",
