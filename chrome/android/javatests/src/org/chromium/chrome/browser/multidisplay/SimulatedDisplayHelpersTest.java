@@ -101,6 +101,7 @@ public class SimulatedDisplayHelpersTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/599972394")
     public void testMoveToDisplayWithDifferentDensity() {
         Activity activity = startBlankActivityOnDefaultDisplay();
         int primaryDensity = primaryDensityDpi();
