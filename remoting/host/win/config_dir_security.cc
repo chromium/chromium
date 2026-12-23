@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/base_paths_win.h"
+#include "base/check_is_test.h"
 #include "base/containers/adapters.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
@@ -70,6 +71,36 @@ ConfigDirMoveFileExCallback GetMoveFileExCallback() {
   auto& state = GetMoveFileExCallbackState();
   base::AutoLock lock(state.lock);
   return state.callback;
+}
+
+struct AfterCreateDirectoryCallbackState {
+  base::Lock lock;
+  ConfigDirAfterCreateDirectoryCallback callback GUARDED_BY(lock);
+};
+
+AfterCreateDirectoryCallbackState& GetAfterCreateDirectoryCallbackState() {
+  static base::NoDestructor<AfterCreateDirectoryCallbackState> state;
+  return *state;
+}
+
+ConfigDirAfterCreateDirectoryCallback GetAfterCreateDirectoryCallback() {
+  auto& state = GetAfterCreateDirectoryCallbackState();
+  base::AutoLock lock(state.lock);
+  return state.callback;
+}
+
+bool CreateDirectoryForConfigDir(const base::FilePath& path,
+                                 SECURITY_ATTRIBUTES* sa) {
+  if (!::CreateDirectoryW(path.value().c_str(), sa)) {
+    return false;
+  }
+  ConfigDirAfterCreateDirectoryCallback callback =
+      GetAfterCreateDirectoryCallback();
+  if (!callback.is_null()) {
+    CHECK_IS_TEST();
+    callback.Run(path);
+  }
+  return true;
 }
 
 bool MoveFileForConfigDir(const base::FilePath& from,
@@ -341,6 +372,15 @@ base::win::ScopedHandle OpenAndVerifyDirectory(
   return handle;
 }
 
+bool HasExpectedCreatedDirectorySecurity(HANDLE handle,
+                                         ACCESS_MASK allowed_non_admin_mask) {
+  std::optional<SecurityDescriptorInspection> inspection =
+      InspectFileSecurityDescriptor(
+          handle, {.allowed_non_admin_mask = allowed_non_admin_mask});
+  return inspection.has_value() && inspection->trusted_owner &&
+         inspection->safe_dacl;
+}
+
 // Opens a sibling `<name>.new.<token>` or `<name>.old.<token>` directory
 // without privileged retry and verifies that it is a non-reparse directory
 // owned by `SY`/`BA` with a traverse-only non-admin DACL (matching
@@ -367,11 +407,8 @@ base::win::ScopedHandle OpenVerifiedSetupOwnedSiblingDir(
     return base::win::ScopedHandle();
   }
 
-  std::optional<SecurityDescriptorInspection> inspection =
-      InspectFileSecurityDescriptor(
-          handle.Get(), {.allowed_non_admin_mask = kTraverseOnlyNonAdminMask});
-  if (!inspection.has_value() || !inspection->trusted_owner ||
-      !inspection->safe_dacl) {
+  if (!HasExpectedCreatedDirectorySecurity(handle.Get(),
+                                           kTraverseOnlyNonAdminMask)) {
     return base::win::ScopedHandle();
   }
   return handle;
@@ -677,12 +714,23 @@ base::win::ScopedHandle TryReplaceEmptyIntermediateDirectory(
 
   // Fails closed with `ERROR_ALREADY_EXISTS` if another process created the
   // directory in the meantime.
-  if (!::CreateDirectoryW(cur_path.value().c_str(), intermediate_dir_sa)) {
+  if (!CreateDirectoryForConfigDir(cur_path, intermediate_dir_sa)) {
     PLOG(ERROR) << "Failed to recreate intermediate directory: "
                 << cur_path.value();
     return base::win::ScopedHandle();
   }
-  return OpenAndVerifyDirectory(cur_path, canonical_cur);
+  base::win::ScopedHandle recreated =
+      OpenAndVerifyDirectory(cur_path, canonical_cur);
+  if (!recreated.is_valid()) {
+    return base::win::ScopedHandle();
+  }
+  if (!HasExpectedCreatedDirectorySecurity(recreated.Get(),
+                                           kReadOnlyNonAdminMask)) {
+    LOG(ERROR) << "Recreated intermediate directory failed ownership or DACL "
+               << "verification: " << cur_path.value();
+    return base::win::ScopedHandle();
+  }
+  return recreated;
 }
 
 // Replaces an unrecorded or weakened pre-existing `target_dir` with a freshly
@@ -702,6 +750,11 @@ base::win::ScopedHandle TryReplaceEmptyIntermediateDirectory(
 // had an untrusted owner or permissive DACL before hardening (so an attacker
 // could hold a stale metadata handle), leaves the setup-owned staging directory
 // intact for recovery on the next run instead of moving files back through it.
+//
+// `out_expected_info` is always reset on entry. When replacement succeeds on
+// the staged-replacement path (`retained_entries > 0`), it is populated with
+// the verified staging directory's `BY_HANDLE_FILE_INFORMATION`; otherwise it
+// remains `std::nullopt`.
 bool ReplacePreExistingConfigDirectory(
     const base::FilePath& target_dir,
     const base::FilePath& canonical_parent,
@@ -711,7 +764,9 @@ bool ReplacePreExistingConfigDirectory(
     size_t retained_entries,
     SECURITY_ATTRIBUTES* config_dir_sa,
     const base::win::SecurityDescriptor& admin_only_sd,
-    base::win::ScopedHandle* dir_handle) {
+    base::win::ScopedHandle* dir_handle,
+    std::optional<BY_HANDLE_FILE_INFORMATION>& out_expected_info) {
+  out_expected_info.reset();
   if (retained_entries == 0) {
     LOG(WARNING) << "Replacing empty pre-existing configuration directory: "
                  << target_dir.value();
@@ -722,7 +777,7 @@ bool ReplacePreExistingConfigDirectory(
     }
     // Fails closed with `ERROR_ALREADY_EXISTS` if the directory was created
     // again in the meantime.
-    if (!::CreateDirectoryW(target_dir.value().c_str(), config_dir_sa)) {
+    if (!CreateDirectoryForConfigDir(target_dir, config_dir_sa)) {
       PLOG(ERROR) << "Failed to recreate configuration directory: "
                   << target_dir.value();
       return false;
@@ -755,7 +810,7 @@ bool ReplacePreExistingConfigDirectory(
                  << "extended-length form: " << staging_dir.value();
       return false;
     }
-    if (::CreateDirectoryW(long_staging_dir->value().c_str(), config_dir_sa)) {
+    if (CreateDirectoryForConfigDir(*long_staging_dir, config_dir_sa)) {
       created_staging = true;
       break;
     }
@@ -773,6 +828,19 @@ bool ReplacePreExistingConfigDirectory(
   base::win::ScopedHandle staging_handle =
       OpenAndVerifyDirectory(staging_dir, staging_dir);
   if (!staging_handle.is_valid()) {
+    return false;
+  }
+  if (!HasExpectedCreatedDirectorySecurity(staging_handle.Get(),
+                                           kTraverseOnlyNonAdminMask)) {
+    LOG(ERROR) << "Staging configuration directory failed ownership or DACL "
+               << "verification: " << staging_dir.value();
+    return false;
+  }
+  BY_HANDLE_FILE_INFORMATION staging_info = {};
+  if (!::GetFileInformationByHandle(staging_handle.Get(), &staging_info)) {
+    PLOG(ERROR) << "GetFileInformationByHandle failed for "
+                << staging_dir.value();
+    staging_handle.Close();
     ::RemoveDirectoryW(long_staging_dir->value().c_str());
     return false;
   }
@@ -956,6 +1024,8 @@ bool ReplacePreExistingConfigDirectory(
     return false;
   }
 
+  out_expected_info = staging_info;
+
   // `staging_dir` is now live at `target_dir`. Best-effort delete `old_dir`: if
   // deletion fails (for example on a filesystem without POSIX delete while a
   // running host's `FilePathWatcher` still holds a handle to `old_dir`),
@@ -977,6 +1047,13 @@ void SetConfigDirMoveFileExCallbackForTesting(
   base::AutoLock lock(state.lock);
   state.callback =
       callback.is_null() ? DefaultMoveFileExCallback() : std::move(callback);
+}
+
+void SetConfigDirAfterCreateDirectoryCallbackForTesting(
+    ConfigDirAfterCreateDirectoryCallback callback) {
+  auto& state = GetAfterCreateDirectoryCallbackState();
+  base::AutoLock lock(state.lock);
+  state.callback = std::move(callback);
 }
 
 bool SecureConfigDirectory(const base::FilePath& config_dir,
@@ -1091,8 +1168,7 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
     canonical_cur = canonical_cur.Append((*components)[i]);
 
     bool created_ancestor = false;
-    if (::CreateDirectoryW(cur_path.value().c_str(), &intermediate_dir_sa)) {
-      created_dirs.push_back(cur_path);
+    if (CreateDirectoryForConfigDir(cur_path, &intermediate_dir_sa)) {
       created_ancestor = true;
     } else if (::GetLastError() != ERROR_ALREADY_EXISTS) {
       PLOG(ERROR) << "Failed to create intermediate directory: "
@@ -1114,12 +1190,24 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
     pinned_handles.push_back(std::move(opened_ancestor));
     HANDLE ancestor_handle = pinned_handles.back().Get();
 
-    if (!InspectAndHardenIntermediateDirectory(ancestor_handle, cur_path,
-                                               *intermediate_dir_sd)) {
-      cleanup_on_failure();
-      return false;
-    }
-    if (!created_ancestor) {
+    if (created_ancestor) {
+      // A newly created intermediate directory already has
+      // `intermediate_dir_sa`; fail closed instead of hardening in place if a
+      // concurrent swap replaced it with an untrusted or permissive directory.
+      if (!HasExpectedCreatedDirectorySecurity(ancestor_handle,
+                                               kReadOnlyNonAdminMask)) {
+        LOG(ERROR) << "Newly created intermediate directory failed ownership "
+                   << "or DACL verification: " << cur_path.value();
+        cleanup_on_failure();
+        return false;
+      }
+      created_dirs.push_back(cur_path);
+    } else {
+      if (!InspectAndHardenIntermediateDirectory(ancestor_handle, cur_path,
+                                                 *intermediate_dir_sd)) {
+        cleanup_on_failure();
+        return false;
+      }
       base::win::ScopedHandle replaced_ancestor =
           TryReplaceEmptyIntermediateDirectory(
               cur_path, canonical_cur, *intermediate_dir_sd,
@@ -1142,8 +1230,7 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
           canonical_cur, canonical_config_dir, components->back());
 
   bool created_target_dir = false;
-  if (::CreateDirectoryW(target_dir.value().c_str(), &config_dir_sa)) {
-    created_dirs.push_back(target_dir);
+  if (CreateDirectoryForConfigDir(target_dir, &config_dir_sa)) {
     created_target_dir = true;
   } else if (::GetLastError() != ERROR_ALREADY_EXISTS) {
     PLOG(ERROR) << "Failed to create configuration directory: "
@@ -1166,23 +1253,31 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
     return false;
   }
 
-  // Inspect pre-existing `target_dir` before overwriting its SD to determine
-  // whether it is either the setup-owned staging directory just recovered
-  // above, or already the setup-owned directory recorded in HKLM without
-  // weakened permissions.
+  // Verify a newly created `target_dir` still carries the trusted owner and
+  // traverse-only DACL from `config_dir_sa` before writing an SD or recording
+  // its file ID, so a concurrent swap under an intermediate directory cannot
+  // trick setup into hardening an attacker-retained directory in place. For a
+  // pre-existing `target_dir`, inspect it before overwriting its SD to
+  // determine whether it is either the setup-owned staging directory just
+  // recovered above, or already the setup-owned directory recorded in HKLM
+  // without weakened permissions.
   bool is_recovered_trusted_dir = false;
   bool is_recorded_trusted_dir = false;
   bool target_had_safe_owner_and_dacl = false;
-  if (!created_target_dir) {
+  if (created_target_dir) {
+    if (!HasExpectedCreatedDirectorySecurity(dir_handle.Get(),
+                                             kTraverseOnlyNonAdminMask)) {
+      LOG(ERROR) << "Newly created configuration directory failed ownership or "
+                 << "DACL verification: " << target_dir.value();
+      cleanup_on_failure();
+      return false;
+    }
+    created_dirs.push_back(target_dir);
+  } else {
     if (recovered_dir_info.has_value() &&
         SameFileObject(target_info, *recovered_dir_info)) {
-      std::optional<SecurityDescriptorInspection> inspection =
-          InspectFileSecurityDescriptor(
-              dir_handle.Get(),
-              {.allowed_non_admin_mask = kTraverseOnlyNonAdminMask});
-      is_recovered_trusted_dir = inspection.has_value() &&
-                                 inspection->trusted_owner &&
-                                 inspection->safe_dacl;
+      is_recovered_trusted_dir = HasExpectedCreatedDirectorySecurity(
+          dir_handle.Get(), kTraverseOnlyNonAdminMask);
     }
     if (!is_recovered_trusted_dir) {
       std::optional<SecurityDescriptorInspection> inspection =
@@ -1230,16 +1325,26 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
   bool should_record_id = created_target_dir || is_recovered_trusted_dir;
   if (!created_target_dir && !is_recovered_trusted_dir &&
       !is_recorded_trusted_dir) {
+    std::optional<BY_HANDLE_FILE_INFORMATION> expected_replaced_info;
     if (!ReplacePreExistingConfigDirectory(
             target_dir, canonical_cur, canonical_config_dir, target_info,
             target_had_safe_owner_and_dacl, retained_entries, &config_dir_sa,
-            *admin_only_sd, &dir_handle)) {
+            *admin_only_sd, &dir_handle, expected_replaced_info)) {
       cleanup_on_failure();
       return false;
     }
     dir_handle = OpenAndVerifyDirectory(target_dir, canonical_config_dir);
     if (!dir_handle.is_valid() ||
         !::GetFileInformationByHandle(dir_handle.Get(), &final_info)) {
+      cleanup_on_failure();
+      return false;
+    }
+    if (!HasExpectedCreatedDirectorySecurity(dir_handle.Get(),
+                                             kTraverseOnlyNonAdminMask) ||
+        (expected_replaced_info.has_value() &&
+         !SameFileObject(final_info, *expected_replaced_info))) {
+      LOG(ERROR) << "Replaced configuration directory failed security or "
+                 << "identity verification: " << target_dir.value();
       cleanup_on_failure();
       return false;
     }

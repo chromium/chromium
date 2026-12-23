@@ -17,11 +17,22 @@ namespace remoting {
 using ConfigDirMoveFileExCallback =
     base::RepeatingCallback<BOOL(const wchar_t*, const wchar_t*, DWORD)>;
 
+// Function signature for running test hooks immediately after a successful
+// `::CreateDirectoryW` call in `SecureConfigDirectory()`.
+using ConfigDirAfterCreateDirectoryCallback =
+    base::RepeatingCallback<void(const base::FilePath&)>;
+
 // Sets a callback invoked instead of `::MoveFileExW` during unit tests to
 // simulate rename failures and sharing violations deterministically. Passing a
 // null callback restores `::MoveFileExW`.
 void SetConfigDirMoveFileExCallbackForTesting(
     ConfigDirMoveFileExCallback callback);
+
+// Sets a callback invoked immediately after `::CreateDirectoryW` succeeds
+// during unit tests to simulate concurrent directory-swap races
+// deterministically. Passing a null callback clears the hook.
+void SetConfigDirAfterCreateDirectoryCallbackForTesting(
+    ConfigDirAfterCreateDirectoryCallback callback);
 
 // Creates and hardens the host configuration directory `config_dir`, which
 // must be below `%ProgramData%` (`DIR_COMMON_APP_DATA`); any other path fails.

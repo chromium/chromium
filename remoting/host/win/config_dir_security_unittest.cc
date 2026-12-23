@@ -1524,4 +1524,417 @@ TEST_F(ConfigDirSecurityTest, FailsWhenIntermediateDirIsReparsePoint) {
       base::PathExists(target_dir.GetPath().Append(L"Chrome Remote Desktop")));
 }
 
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenNewlyCreatedConfigDirIsSwappedBeforePinning) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir = temp_dir_.GetPath().Append(L"swapped_new_config");
+  base::FilePath aside_dir = temp_dir_.GetPath().Append(L"swapped_new_aside");
+  base::FilePath permissive_dir =
+      temp_dir_.GetPath().Append(L"permissive_new_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(permissive_dir, kAdminOwnedPermissiveDirSddl));
+  std::optional<uint64_t> permissive_file_id =
+      GetDirectoryFileId(permissive_dir);
+  ASSERT_TRUE(permissive_file_id.has_value());
+  std::optional<std::wstring> permissive_sddl_before =
+      GetOwnerAndDaclSddl(permissive_dir);
+  ASSERT_TRUE(permissive_sddl_before.has_value());
+
+  bool swapped = false;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value() == config_dir.BaseName().value()) {
+          swapped = true;
+          EXPECT_TRUE(::MoveFileExW(config_dir.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(permissive_dir.value().c_str(),
+                                    config_dir.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(config_dir));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), permissive_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(config_dir), permissive_sddl_before);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenNewlyCreatedConfigDirIsSwappedWithUntrustedOwner) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  std::vector<uint8_t> token_user_buf;
+  PSID current_user_sid = GetCurrentProcessUserSid(&token_user_buf);
+  ASSERT_NE(current_user_sid, nullptr);
+  if (IsTrustedPrincipal(current_user_sid)) {
+    GTEST_SKIP() << "Requires non-BA/SY TokenUser to simulate untrusted owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"swapped_untrusted_new_config");
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"swapped_untrusted_new_aside");
+  // Safe SY/BA-only DACL, but owned by an untrusted SID so only the
+  // `trusted_owner` check rejects the swap.
+  base::FilePath untrusted_dir =
+      temp_dir_.GetPath().Append(L"untrusted_owner_new_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(untrusted_dir, kAdminOwnedDirSddl));
+  ASSERT_NO_FATAL_FAILURE(SetOwner(untrusted_dir, current_user_sid));
+  std::optional<uint64_t> untrusted_file_id = GetDirectoryFileId(untrusted_dir);
+  ASSERT_TRUE(untrusted_file_id.has_value());
+  std::optional<std::wstring> untrusted_sddl_before =
+      GetOwnerAndDaclSddl(untrusted_dir);
+  ASSERT_TRUE(untrusted_sddl_before.has_value());
+
+  bool swapped = false;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value() == config_dir.BaseName().value()) {
+          swapped = true;
+          EXPECT_TRUE(::MoveFileExW(config_dir.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(untrusted_dir.value().c_str(),
+                                    config_dir.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(config_dir));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), untrusted_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(config_dir), untrusted_sddl_before);
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenNewlyCreatedIntermediateDirIsSwappedBeforePinning) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath vendor_dir = temp_dir_.GetPath().Append(L"swapped_vendor");
+  base::FilePath config_dir = vendor_dir.Append(L"Chrome Remote Desktop");
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"swapped_vendor_aside");
+  base::FilePath permissive_dir =
+      temp_dir_.GetPath().Append(L"permissive_vendor");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(permissive_dir, kAdminOwnedPermissiveDirSddl));
+  std::optional<uint64_t> permissive_file_id =
+      GetDirectoryFileId(permissive_dir);
+  ASSERT_TRUE(permissive_file_id.has_value());
+  std::optional<std::wstring> permissive_sddl_before =
+      GetOwnerAndDaclSddl(permissive_dir);
+  ASSERT_TRUE(permissive_sddl_before.has_value());
+
+  bool swapped = false;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value() == vendor_dir.BaseName().value()) {
+          swapped = true;
+          EXPECT_TRUE(::MoveFileExW(vendor_dir.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(permissive_dir.value().c_str(),
+                                    vendor_dir.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(vendor_dir));
+  EXPECT_EQ(GetDirectoryFileId(vendor_dir), permissive_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(vendor_dir), permissive_sddl_before);
+  EXPECT_FALSE(base::PathExists(config_dir));
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenRecreatedEmptyIntermediateDirIsSwappedBeforePinning) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath vendor_dir =
+      temp_dir_.GetPath().Append(L"recreated_empty_vendor");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(vendor_dir, kAdminOwnedPermissiveDirSddl));
+  base::FilePath config_dir = vendor_dir.Append(L"Chrome Remote Desktop");
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"recreated_empty_vendor_aside");
+  base::FilePath permissive_dir =
+      temp_dir_.GetPath().Append(L"permissive_recreated_vendor");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(permissive_dir, kAdminOwnedPermissiveDirSddl));
+  std::optional<uint64_t> permissive_file_id =
+      GetDirectoryFileId(permissive_dir);
+  ASSERT_TRUE(permissive_file_id.has_value());
+  std::optional<std::wstring> permissive_sddl_before =
+      GetOwnerAndDaclSddl(permissive_dir);
+  ASSERT_TRUE(permissive_sddl_before.has_value());
+
+  bool swapped = false;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value() == vendor_dir.BaseName().value()) {
+          swapped = true;
+          EXPECT_TRUE(::MoveFileExW(vendor_dir.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(permissive_dir.value().c_str(),
+                                    vendor_dir.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(vendor_dir));
+  EXPECT_EQ(GetDirectoryFileId(vendor_dir), permissive_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(vendor_dir), permissive_sddl_before);
+  EXPECT_FALSE(base::PathExists(config_dir));
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenRecreatedEmptyConfigDirIsSwappedBeforePinning) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"recreated_empty_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"recreated_empty_config_aside");
+  base::FilePath permissive_dir =
+      temp_dir_.GetPath().Append(L"permissive_recreated_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(permissive_dir, kAdminOwnedPermissiveDirSddl));
+  std::optional<uint64_t> permissive_file_id =
+      GetDirectoryFileId(permissive_dir);
+  ASSERT_TRUE(permissive_file_id.has_value());
+  std::optional<std::wstring> permissive_sddl_before =
+      GetOwnerAndDaclSddl(permissive_dir);
+  ASSERT_TRUE(permissive_sddl_before.has_value());
+
+  bool swapped = false;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value() == config_dir.BaseName().value()) {
+          swapped = true;
+          EXPECT_TRUE(::MoveFileExW(config_dir.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(permissive_dir.value().c_str(),
+                                    config_dir.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(config_dir));
+  EXPECT_EQ(GetDirectoryFileId(config_dir), permissive_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(config_dir), permissive_sddl_before);
+}
+
+TEST_F(ConfigDirSecurityTest, FailsClosedWhenStagingDirIsSwappedBeforePinning) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"swapped_staging_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"swapped_staging_aside");
+  base::FilePath permissive_dir =
+      temp_dir_.GetPath().Append(L"permissive_staging");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(permissive_dir, kAdminOwnedPermissiveDirSddl));
+  std::optional<uint64_t> permissive_file_id =
+      GetDirectoryFileId(permissive_dir);
+  ASSERT_TRUE(permissive_file_id.has_value());
+  std::optional<std::wstring> permissive_sddl_before =
+      GetOwnerAndDaclSddl(permissive_dir);
+  ASSERT_TRUE(permissive_sddl_before.has_value());
+
+  bool swapped = false;
+  base::FilePath swapped_staging_path;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value().find(L".new.") != std::wstring::npos) {
+          swapped = true;
+          swapped_staging_path = temp_dir_.GetPath().Append(path.BaseName());
+          EXPECT_TRUE(::MoveFileExW(swapped_staging_path.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(permissive_dir.value().c_str(),
+                                    swapped_staging_path.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(swapped_staging_path));
+  EXPECT_EQ(GetDirectoryFileId(swapped_staging_path), permissive_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(swapped_staging_path), permissive_sddl_before);
+
+  std::string host_contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &host_contents));
+  EXPECT_EQ(host_contents, "host-secret");
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenStagingDirIsSwappedWithUntrustedOwner) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  std::vector<uint8_t> token_user_buf;
+  PSID current_user_sid = GetCurrentProcessUserSid(&token_user_buf);
+  ASSERT_NE(current_user_sid, nullptr);
+  if (IsTrustedPrincipal(current_user_sid)) {
+    GTEST_SKIP() << "Requires non-BA/SY TokenUser to simulate untrusted owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"swapped_untrusted_staging_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"swapped_untrusted_staging_aside");
+  // Safe SY/BA-only DACL, but owned by an untrusted SID so only the
+  // `trusted_owner` check rejects the swap.
+  base::FilePath untrusted_dir =
+      temp_dir_.GetPath().Append(L"untrusted_owner_staging");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(untrusted_dir, kAdminOwnedDirSddl));
+  ASSERT_NO_FATAL_FAILURE(SetOwner(untrusted_dir, current_user_sid));
+  std::optional<uint64_t> untrusted_file_id = GetDirectoryFileId(untrusted_dir);
+  ASSERT_TRUE(untrusted_file_id.has_value());
+  std::optional<std::wstring> untrusted_sddl_before =
+      GetOwnerAndDaclSddl(untrusted_dir);
+  ASSERT_TRUE(untrusted_sddl_before.has_value());
+
+  bool swapped = false;
+  base::FilePath swapped_staging_path;
+  base::ScopedClosureRunner reset_create_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirAfterCreateDirectoryCallbackForTesting({}); }));
+  SetConfigDirAfterCreateDirectoryCallbackForTesting(
+      base::BindLambdaForTesting([&](const base::FilePath& path) {
+        if (!swapped &&
+            path.BaseName().value().find(L".new.") != std::wstring::npos) {
+          swapped = true;
+          swapped_staging_path = temp_dir_.GetPath().Append(path.BaseName());
+          EXPECT_TRUE(::MoveFileExW(swapped_staging_path.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(untrusted_dir.value().c_str(),
+                                    swapped_staging_path.value().c_str(), 0));
+        }
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_TRUE(base::DirectoryExists(swapped_staging_path));
+  EXPECT_EQ(GetDirectoryFileId(swapped_staging_path), untrusted_file_id);
+  EXPECT_EQ(GetOwnerAndDaclSddl(swapped_staging_path), untrusted_sddl_before);
+
+  std::string host_contents;
+  ASSERT_TRUE(base::ReadFileToString(host_json, &host_contents));
+  EXPECT_EQ(host_contents, "host-secret");
+}
+
+TEST_F(ConfigDirSecurityTest,
+       FailsClosedWhenStagedConfigDirIsSwappedBeforeReopen) {
+  if (!base::IsCurrentProcessElevated()) {
+    GTEST_SKIP() << "Requires an elevated token to set BA owner.";
+  }
+
+  base::FilePath config_dir =
+      temp_dir_.GetPath().Append(L"swapped_post_replace_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(config_dir, kAdminOwnedDirSddl));
+  base::FilePath host_json = config_dir.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(host_json, "O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)"));
+  ASSERT_TRUE(base::WriteFile(host_json, "host-secret"));
+
+  // Use a `BA`-owned, admin-only decoy directory so ownership and DACL checks
+  // pass and only the file-object identity check catches the swap.
+  base::FilePath decoy_dir =
+      temp_dir_.GetPath().Append(L"decoy_post_replace_config");
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(decoy_dir, kAdminOwnedDirSddl));
+  base::win::ScopedHandle decoy_handle =
+      OpenDirectoryWithAttributeAccess(decoy_dir);
+  ASSERT_TRUE(decoy_handle.is_valid());
+  std::optional<uint64_t> decoy_file_id = GetFileId(decoy_handle.Get());
+  ASSERT_TRUE(decoy_file_id.has_value());
+
+  base::FilePath aside_dir =
+      temp_dir_.GetPath().Append(L"swapped_post_replace_aside");
+
+  bool swapped = false;
+  base::ScopedClosureRunner reset_move_cb(base::BindLambdaForTesting(
+      [] { SetConfigDirMoveFileExCallbackForTesting({}); }));
+  SetConfigDirMoveFileExCallbackForTesting(base::BindLambdaForTesting(
+      [&](const wchar_t* existing, const wchar_t* new_name,
+          DWORD flags) -> BOOL {
+        BOOL result = ::MoveFileExW(existing, new_name, flags);
+        if (result && !swapped && existing && new_name &&
+            std::wstring_view(existing).find(L".new.") !=
+                std::wstring_view::npos &&
+            base::FilePath(new_name).BaseName().value() ==
+                config_dir.BaseName().value()) {
+          swapped = true;
+          EXPECT_TRUE(::MoveFileExW(config_dir.value().c_str(),
+                                    aside_dir.value().c_str(), 0));
+          EXPECT_TRUE(::MoveFileExW(decoy_dir.value().c_str(),
+                                    config_dir.value().c_str(), 0));
+        }
+        return result;
+      }));
+
+  EXPECT_FALSE(SecureConfigDirectory(config_dir));
+  EXPECT_TRUE(swapped);
+  EXPECT_EQ(GetDirectoryFileId(config_dir), decoy_file_id);
+
+  // Confirm the decoy directory's file ID was not recorded in HKLM: a
+  // subsequent run must replace it rather than keeping it in place.
+  reset_move_cb.RunAndReset();
+  ASSERT_TRUE(SecureConfigDirectory(config_dir));
+  std::optional<uint64_t> new_file_id = GetDirectoryFileId(config_dir);
+  ASSERT_TRUE(new_file_id.has_value());
+  EXPECT_NE(*new_file_id, *decoy_file_id);
+}
+
 }  // namespace remoting
