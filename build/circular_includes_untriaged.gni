@@ -214,7 +214,6 @@ allow_circular_includes_from_untriaged = [
   "//third_party/blink/renderer/modules:modules",
   "//third_party/blink/renderer/platform/loader:loader",
   "//third_party/blink/renderer/platform:platform",
-  "//third_party/blink/renderer/platform:test_support",
   "//third_party/dav1d:dav1d_arm",
   "//third_party/dav1d:dav1d_riscv",
   "//third_party/dav1d:dav1d_x86",

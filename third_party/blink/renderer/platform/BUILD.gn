@@ -2089,8 +2089,20 @@ component("platform") {
   configs += blink_symbols_config
 }
 
-static_library("test_support") {
+group("test_support") {
   visibility += [ "//third_party/blink/*" ]
+  testonly = true
+
+  public_deps = [
+    ":test_support_sources",
+    "//third_party/blink/renderer/platform/blob:test_support",
+    "//third_party/blink/renderer/platform/loader:test_support",
+    "//third_party/blink/renderer/platform/media:test_support",
+  ]
+}
+
+static_library("test_support_sources") {
+  visibility += [ "//third_party/blink/renderer/platform/loader:test_support" ]
   testonly = true
 
   defines = [ "BLINK_PLATFORM_TEST_IMPLEMENTATION" ]
@@ -2210,10 +2222,7 @@ static_library("test_support") {
     "//testing/perf",
     "//third_party/blink/public:test_headers",
     "//third_party/blink/public/test/mojom:modules_test_automation_blink",
-    "//third_party/blink/renderer/platform/blob:test_support",
     "//third_party/blink/renderer/platform/heap:test_support",
-    "//third_party/blink/renderer/platform/loader:test_support",
-    "//third_party/blink/renderer/platform/media:test_support",
     "//third_party/blink/renderer/platform/scheduler:test_support",
     "//ui/gfx:test_support",
   ]
@@ -2236,8 +2245,6 @@ static_library("test_support") {
   if (use_dawn) {
     deps += [ "//third_party/dawn/src/dawn/native" ]
   }
-  allow_circular_includes_from =
-      [ "//third_party/blink/renderer/platform/loader:test_support" ]
 
   if (is_win) {
     cflags = [ "/wd4267" ]  # Truncation from size_t to int.

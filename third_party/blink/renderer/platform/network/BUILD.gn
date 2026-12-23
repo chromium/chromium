@@ -110,7 +110,7 @@ source_set("unit_tests") {
 }
 
 source_set("test_support") {
-  visibility = [ "//third_party/blink/renderer/platform:test_support" ]
+  visibility = [ "//third_party/blink/renderer/platform:test_support_sources" ]
   testonly = true
 
   sources = [ "mime/mock_mime_registry.h" ]

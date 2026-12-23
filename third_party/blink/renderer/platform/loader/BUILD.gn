@@ -338,6 +338,7 @@ source_set("test_support") {
     "//skia",
     "//third_party/blink/public:blink_headers",
     "//third_party/blink/renderer/platform",
+    "//third_party/blink/renderer/platform:test_support_sources",
     "//third_party/blink/renderer/platform/blob:generator",
     "//third_party/blink/renderer/platform/heap:test_support",
     "//third_party/blink/renderer/platform/scheduler:test_support",
