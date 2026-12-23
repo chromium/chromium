@@ -150,6 +150,8 @@ def _ensure_mmap_capable_test_data_root(adb_path: str, serial: str) -> None:
         run_shell(
             adb_path,
             serial,
+            f'find {source_root} -type d '
+            '-exec setfattr -x system.posix_acl_default {} + && '
             f'chown -R shell:shell {source_root} && chmod -R 777 {source_root}',
         )
         return
@@ -158,6 +160,8 @@ def _ensure_mmap_capable_test_data_root(adb_path: str, serial: str) -> None:
         adb_path,
         serial,
         f'mkdir -p {source_root} {target_root} && '
+        f'find {source_root} -type d '
+        '-exec setfattr -x system.posix_acl_default {} + && '
         f'chown -R shell:shell {source_root} && '
         f'chmod -R 777 {source_root} {target_root} && '
         f'chcon -R u:object_r:media_rw_data_file:s0 {source_root} && '

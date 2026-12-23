@@ -196,17 +196,24 @@ class ProvisionStarviewTest(unittest.TestCase):
             '',  # wait for /storage/emulated
             '',  # symlink + Download dirs
             '/dev/block/dm-0 on /data type ext4 (rw)\n',  # mount
-            '',  # mkdir + chown + chmod + chcon + mount --bind
+            '',  # mkdir + setfattr + chown + chmod + chcon + mount --bind
         ]
 
         provision_starview._ensure_mmap_capable_test_data_root(
             '/usr/bin/adb', 'usb-123'
         )
 
-        self.assertIn(
-            'mount --bind /mnt/pass_through/0/emulated/0/chromium_tests_root '
-            '/sdcard/chromium_tests_root',
-            mock_shell.call_args_list[-1].args[2],
+        source_root = '/mnt/pass_through/0/emulated/0/chromium_tests_root'
+        mock_shell.assert_called_with(
+            '/usr/bin/adb',
+            'usb-123',
+            f'mkdir -p {source_root} /sdcard/chromium_tests_root && '
+            f'find {source_root} -type d '
+            '-exec setfattr -x system.posix_acl_default {} + && '
+            f'chown -R shell:shell {source_root} && '
+            f'chmod -R 777 {source_root} /sdcard/chromium_tests_root && '
+            f'chcon -R u:object_r:media_rw_data_file:s0 {source_root} && '
+            f'mount --bind {source_root} /sdcard/chromium_tests_root',
         )
         self.assertEqual(mock_shell.call_count, 4)
 
@@ -218,7 +225,7 @@ class ProvisionStarviewTest(unittest.TestCase):
             '',  # wait for /storage/emulated
             '',  # symlink + Download dirs
             'remotevol on /sdcard/chromium_tests_root type remotevol (rw)\n',
-            '',  # chown + chmod
+            '',  # setfattr + chown + chmod
         ]
 
         provision_starview._ensure_mmap_capable_test_data_root(
@@ -229,6 +236,8 @@ class ProvisionStarviewTest(unittest.TestCase):
         mock_shell.assert_called_with(
             '/usr/bin/adb',
             'usb-123',
+            f'find {source_root} -type d '
+            '-exec setfattr -x system.posix_acl_default {} + && '
             f'chown -R shell:shell {source_root} && chmod -R 777 {source_root}',
         )
         self.assertEqual(mock_shell.call_count, 4)
