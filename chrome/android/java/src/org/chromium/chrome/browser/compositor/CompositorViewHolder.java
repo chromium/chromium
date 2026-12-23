@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.compositor;
 
-import static androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE;
-
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocus;
@@ -31,18 +29,15 @@ import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.FrameLayout;
 
 import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Callback;
-import org.chromium.base.DeviceInfo;
 import org.chromium.base.InputHintChecker;
 import org.chromium.base.ObserverList;
 import org.chromium.base.TraceEvent;
@@ -61,7 +56,6 @@ import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
 import org.chromium.chrome.browser.compositor.layouts.LayoutRenderHost;
 import org.chromium.chrome.browser.compositor.layouts.components.LayoutTab;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.EventFilter.EventType;
@@ -131,8 +125,6 @@ public class CompositorViewHolder extends FrameLayout
                 TabObscuringHandler.Observer,
                 SideUiObserver,
                 ViewGroup.OnHierarchyChangeListener {
-    private static final long SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS = 500;
-
     /**
      * Initializer interface used to decouple initialization from the class that owns the
      * CompositorViewHolder.
@@ -197,8 +189,6 @@ public class CompositorViewHolder extends FrameLayout
     /** The toolbar control container. */
     private @Nullable ControlContainer mControlContainer;
 
-    private boolean mShowingFullscreen;
-
     /**
      * Holders of the states of the foreground tabs. The first one holds the tab that this view
      * shows in single-tab mode. The second one is for the second tab of Split View. A holder has no
@@ -223,10 +213,9 @@ public class CompositorViewHolder extends FrameLayout
 
     private @Nullable ApplicationViewportInsetTracker mApplicationBottomInsetSupplier;
 
-    // Handlers for changes to viewport and system UI fullscreen insets.
+    // Handler for changes to viewport insets.
     private final Callback<ViewportInsets> mOnViewportInsetsChanged =
             _ -> handleWindowInsetChanged();
-    private final Runnable mSystemUiFullscreenResizeRunnable = this::handleWindowInsetChanged;
 
     // Tracks the effective WebContents height inset currently applied while keyboard and Android
     // layout transitions are in progress.
@@ -308,6 +297,8 @@ public class CompositorViewHolder extends FrameLayout
             new CompositorBufferSwapCallbackTracker(() -> mCompositorView);
 
     private final CompositorDragAndDropHandler mDragAndDropHandler;
+
+    private final CompositorFullscreenTracker mFullscreenTracker;
 
     private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
 
@@ -437,6 +428,12 @@ public class CompositorViewHolder extends FrameLayout
                 };
         mDragAndDropHandler =
                 new CompositorDragAndDropHandler(() -> mActivity, mForegroundTabHolders);
+        mFullscreenTracker =
+                new CompositorFullscreenTracker(
+                        /* hostView= */ this,
+                        () -> mActivity,
+                        mForegroundTabHolders,
+                        /* listener= */ this::handleWindowInsetChanged);
         internalInit();
     }
 
@@ -488,15 +485,7 @@ public class CompositorViewHolder extends FrameLayout
                 0,
                 new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        setOnSystemUiVisibilityChangeListener(visibility -> handleSystemUiVisibilityChange());
-        if (isFullscreenApiMigrationEnabled()) {
-            setOnApplyWindowInsetsListener(
-                    (view, windowInsets) -> {
-                        handleSystemUiVisibilityChange();
-                        return windowInsets;
-                    });
-        }
-        handleSystemUiVisibilityChange();
+        mFullscreenTracker.init();
 
         setDefaultFocusHighlightEnabled(false);
     }
@@ -519,7 +508,7 @@ public class CompositorViewHolder extends FrameLayout
         //
         // [1] -
         // https://developer.android.com/reference/android/view/WindowManager.LayoutParams.html#FLAG_FULLSCREEN
-        if (mShowingFullscreen
+        if (mFullscreenTracker.isFullscreen()
                 && KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this)) {
             getWindowVisibleDisplayFrame(mCacheRect);
 
@@ -544,84 +533,6 @@ public class CompositorViewHolder extends FrameLayout
             if (mLastNormalSize.x != width || mLastNormalSize.y != height) {
                 mLastNormalSize.set(width, height);
             }
-        }
-    }
-
-    @VisibleForTesting
-    void handleSystemUiVisibilityChange() {
-        // TODO(crbug.com/590252660): Decide which ContentView to use when two tabs are shown.
-        View view = getFirstForegroundTabHolder().getContentView();
-        if (view == null || !ViewCompat.isAttachedToWindow(view)) view = this;
-
-        int uiVisibility = 0;
-        while (view != null) {
-            uiVisibility |= view.getSystemUiVisibility();
-            if (!(view.getParent() instanceof View)) break;
-            view = (View) view.getParent();
-        }
-
-        boolean isInFullscreen = isInFullscreenMode(uiVisibility, view);
-        boolean layoutFullscreen = isLayoutFullscreen(uiVisibility);
-
-        if (mShowingFullscreen == isInFullscreen) return;
-        mShowingFullscreen = isInFullscreen;
-
-        removeCallbacks(mSystemUiFullscreenResizeRunnable);
-
-        // If SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN is set, defer updating the viewport to allow
-        // Android's animations to complete.  The getWindowVisibleDisplayFrame values do not get
-        // updated until a fair amount after onSystemUiVisibilityChange is broadcast.
-        //
-        // SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS was chosen by increasing the time until the UI did
-        // not reliably jump from updating the viewport too early.
-        long delay = layoutFullscreen ? SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS : 0;
-        postDelayed(mSystemUiFullscreenResizeRunnable, delay);
-    }
-
-    private static boolean isFullscreenApiMigrationEnabled() {
-        return ChromeFeatures.FullscreenInsetsApiMigration.isEnabled() || DeviceInfo.isAutomotive();
-    }
-
-    private boolean isInFullscreenMode(int uiVisibility, View view) {
-        // If the fullscreen api migration is enabled, check the updated API instead.
-        if (isFullscreenApiMigrationEnabled()) {
-            if (view != null
-                    && view.getRootWindowInsets() != null
-                    && mActivity != null
-                    && mActivity.getWindow() != null
-                    && mActivity.getWindow().getDecorView() != null) {
-                Window window = mActivity.getWindow();
-                return !WindowInsetsCompat.toWindowInsetsCompat(view.getRootWindowInsets(), view)
-                                .isVisible(WindowInsetsCompat.Type.statusBars())
-                        || WindowCompat.getInsetsController(window, window.getDecorView())
-                                        .getSystemBarsBehavior()
-                                == BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE;
-            } else {
-                return false;
-            }
-        } else {
-            // SYSTEM_UI_FLAG_FULLSCREEN is cleared when showing the soft keyboard in older version
-            // of
-            // Android (prior to P).  The immersive mode flags are not cleared, so use those in
-            // combination to detect this state.
-            return (uiVisibility & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0
-                    || (uiVisibility & View.SYSTEM_UI_FLAG_IMMERSIVE) != 0
-                    || (uiVisibility & View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) != 0;
-        }
-    }
-
-    private boolean isLayoutFullscreen(int uiVisibility) {
-        if (isFullscreenApiMigrationEnabled()) {
-            if (mActivity != null
-                    && mActivity.getWindow() != null
-                    && mActivity.getWindow().getDecorView() != null) {
-                // TODO(crbug.com/41492646): Coordinate usage of #setDecorFitsSystemWindows
-                return !mActivity.getWindow().getDecorView().getFitsSystemWindows();
-            } else {
-                return false;
-            }
-        } else {
-            return (uiVisibility & View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN) != 0;
         }
     }
 
@@ -818,7 +729,7 @@ public class CompositorViewHolder extends FrameLayout
 
     /** Should be called for cleanup when the CompositorView instance is no longer used. */
     public void shutDown() {
-        removeCallbacks(mSystemUiFullscreenResizeRunnable);
+        mFullscreenTracker.destroy();
         if (mInsetObserver != null) {
             mInsetObserver.removeWindowInsetsAnimationListener(mKeyboardAnimationListener);
             mInsetObserver = null;
@@ -1383,7 +1294,7 @@ public class CompositorViewHolder extends FrameLayout
         // reported by the delegate may not match the actual IME inset. Retrieve the raw IME inset
         // from WindowInsets to ensure we have the correct keyboard height, which also correctly
         // accounts for different navigation bar modes (e.g., 3-button vs gesture).
-        if (mShowingFullscreen && getRootView().getRootWindowInsets() != null) {
+        if (mFullscreenTracker.isFullscreen() && getRootView().getRootWindowInsets() != null) {
             WindowInsetsCompat windowInsetsCompat =
                     WindowInsetsCompat.toWindowInsetsCompat(
                             getRootView().getRootWindowInsets(), getRootView());
@@ -2366,5 +2277,9 @@ public class CompositorViewHolder extends FrameLayout
 
     void setContentViewScrollingStateForTesting(boolean scrolling) {
         getFirstForegroundTabHolder().setContentViewScrollingForTesting(scrolling); // IN-TEST
+    }
+
+    CompositorFullscreenTracker getFullscreenTrackerForTesting() {
+        return mFullscreenTracker;
     }
 }

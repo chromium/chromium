@@ -282,7 +282,7 @@ final class WindowStateManager {
         var window = activity.getWindow();
         var windowManager = activity.getWindowManager();
 
-        // See CompositorViewHolder#isInFullscreenMode
+        // See CompositorFullscreenTracker#isFullscreen(int, View)
         return !windowManager
                         .getMaximumWindowMetrics()
                         .getWindowInsets()

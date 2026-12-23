@@ -697,7 +697,7 @@ public class CompositorViewHolderUnitTest {
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
 
         mCompositorViewHolder.onNativeLibraryReady(mWindowAndroid, null, null);
-        mCompositorViewHolder.handleSystemUiVisibilityChange();
+        mCompositorViewHolder.getFullscreenTrackerForTesting().handleSystemUiVisibilityChange();
     }
 
     @Test
