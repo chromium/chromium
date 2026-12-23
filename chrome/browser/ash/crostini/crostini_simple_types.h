@@ -5,18 +5,18 @@
 #ifndef CHROME_BROWSER_ASH_CROSTINI_CROSTINI_SIMPLE_TYPES_H_
 #define CHROME_BROWSER_ASH_CROSTINI_CROSTINI_SIMPLE_TYPES_H_
 
+#include <stdint.h>
+
 #include <string>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "chromeos/ash/components/dbus/cicerone/cicerone_service.pb.h"
-#include "chromeos/ash/components/dbus/vm_concierge/concierge_service.pb.h"
 
 // This file contains simple C++ types. Simple isn't a precise term, but as a
 // guideline enums and PoD structs are simple while structs/classes with
 // methods other than trivial or defaulted constructors or destructors are not.
 // Importantly, #include'ing this file will not depend on eventually executing
-// "#include <dbus/dbus.h>",
+// "#include <dbus/dbus.h>" or pulling in generated protobuf headers.
 
 namespace crostini {
 
@@ -166,14 +166,6 @@ enum class ContainerVersion {
   BOOKWORM,
 };
 
-struct VmInfo {
-  VmState state;
-  vm_tools::concierge::VmInfo info;
-  // Record if a container started signal has been received in current run of
-  // a vm. VMs without a container can also emit such as signal, e.g. Baguette.
-  bool container_started;
-};
-
 struct StreamingExportStatus {
   uint32_t total_files;
   uint64_t total_bytes;
@@ -198,17 +190,6 @@ struct ContainerInfo {
   base::FilePath homedir;
   std::string ipv4_address;
   uint32_t sftp_vsock_port;
-};
-
-// Return type when getting app icons from within a container.
-struct Icon {
-  std::string desktop_file_id;
-
-  // Icon file content in specified format.
-  std::string content;
-
-  // Icon format (e.g. PNG, SVG)
-  vm_tools::cicerone::DesktopIcon::Format format;
 };
 
 // These values are persisted to logs. Entries should not be renumbered and

@@ -75,6 +75,25 @@ class BaguetteInstaller;
 class CrostiniLowDiskNotification;
 class CrostiniSshfs;
 
+struct VmInfo {
+  VmState state;
+  vm_tools::concierge::VmInfo info;
+  // Record if a container started signal has been received in current run of
+  // a vm. VMs without a container can also emit such as signal, e.g. Baguette.
+  bool container_started;
+};
+
+// Return type when getting app icons from within a container.
+struct Icon {
+  std::string desktop_file_id;
+
+  // Icon file content in specified format.
+  std::string content;
+
+  // Icon format (e.g. PNG, SVG)
+  vm_tools::cicerone::DesktopIcon::Format format;
+};
+
 class ExportContainerProgressObserver {
  public:
   // A successfully started container export will continually fire progress

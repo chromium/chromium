@@ -20,7 +20,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/values.h"
-#include "chrome/browser/ash/crostini/crostini_simple_types.h"
 #include "chrome/browser/ash/guest_os/guest_id.h"
 #include "chrome/browser/ash/guest_os/guest_os_external_protocol_handler.h"
 #include "chrome/browser/ash/guest_os/public/types.h"
@@ -43,6 +42,10 @@ class Time;
 namespace apps {
 class SvgIconTranscoder;
 }  // namespace apps
+
+namespace crostini {
+struct Icon;
+}  // namespace crostini
 
 namespace vm_tools {
 namespace apps {
