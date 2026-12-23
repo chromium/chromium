@@ -11,14 +11,12 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
-#import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/test/test_timeouts.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_pref_names.h"
-#import "components/signin/public/base/signin_switches.h"
 #import "components/signin/public/identity_manager/identity_test_environment.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -52,8 +50,6 @@ class AddAccountSigninManagerTest
   AddAccountSigninManagerTest() {
     test_pref_service_.registry()->RegisterStringPref(
         prefs::kGoogleServicesLastSignedInUsername, std::string());
-    base::test::ScopedFeatureList enable_feature(
-        switches::kSupportAddSessionEmailPrefill);
     add_account_signin_manager_.delegate = mock_delegate_;
 
     switch (GetParam()) {

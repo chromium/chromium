@@ -11,7 +11,6 @@
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_pref_names.h"
-#import "components/signin/public/base/signin_switches.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/signin/model/signin_util.h"
 #import "ios/chrome/browser/signin/model/system_identity_interaction_manager.h"
@@ -114,10 +113,7 @@ void LogAddAccountToDeviceHistograms(SigninAddAccountToDeviceResult result,
       userEmail = base::SysUTF8ToNSString(primaryAccount.email);
       break;
     case AddAccountSigninIntent::kAddAccount:
-      if (base::FeatureList::IsEnabled(
-              switches::kSupportAddSessionEmailPrefill)) {
-        userEmail = _prefilledEmail;
-      }
+      userEmail = _prefilledEmail;
       break;
     case AddAccountSigninIntent::kResignin:
       DUMP_WILL_BE_CHECK(primaryAccount.IsEmpty())
