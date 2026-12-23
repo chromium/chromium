@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.media;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.ActivityManager.AppTask;
@@ -48,6 +50,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.init.BrowserParts;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.lifecycle.TopResumedActivityChangedObserver;
 import org.chromium.chrome.browser.lifecycle.WindowFocusChangedObserver;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -137,6 +140,7 @@ public class DocumentPictureInPictureActivityUnitTest {
     @Mock private InsetObserver mInsetObserver;
     @Mock private Clipboard mClipboard;
     @Mock private WindowFocusChangedObserver mWindowFocusObserver;
+    @Mock private TopResumedActivityChangedObserver mTopResumedObserver;
 
     private final Set<TabObserver> mInitiatorTabObservers = new LinkedHashSet<>();
     private TestDocumentPictureInPictureActivity mActivity;
@@ -759,6 +763,43 @@ public class DocumentPictureInPictureActivityUnitTest {
         inOrder.verify(mWindowFocusObserver).onWindowFocusChanged(true);
         inOrder.verify(mClipboard).onWindowFocusChanged(false);
         inOrder.verify(mWindowFocusObserver).onWindowFocusChanged(false);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testOnTopResumedActivityChanged_NotifiesClipboardBeforeObservers() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        when(mActivityWindowAndroid.isActivityTopResumedSupported()).thenReturn(false);
+        mActivity.getLifecycleDispatcher().register(mTopResumedObserver);
+
+        mActivity.onTopResumedActivityChanged(true);
+        mActivity.onTopResumedActivityChanged(false);
+
+        InOrder inOrder = inOrder(mClipboard, mTopResumedObserver);
+        inOrder.verify(mClipboard).onWindowFocusChanged(true);
+        inOrder.verify(mTopResumedObserver).onTopResumedActivityChanged(true);
+        inOrder.verify(mTopResumedObserver).onTopResumedActivityChanged(false);
+        verifyNoMoreInteractions(mClipboard);
+        verify(mActivityWindowAndroid, never()).onActivityTopResumedChanged(anyBoolean());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testOnTopResumedActivityChanged_ForwardsToSupportedWindowAfterClipboard() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        when(mActivityWindowAndroid.isActivityTopResumedSupported()).thenReturn(true);
+        mActivity.getLifecycleDispatcher().register(mTopResumedObserver);
+
+        mActivity.onTopResumedActivityChanged(true);
+        mActivity.onTopResumedActivityChanged(false);
+
+        InOrder inOrder = inOrder(mClipboard, mActivityWindowAndroid, mTopResumedObserver);
+        inOrder.verify(mClipboard).onWindowFocusChanged(true);
+        inOrder.verify(mActivityWindowAndroid).onActivityTopResumedChanged(true);
+        inOrder.verify(mTopResumedObserver).onTopResumedActivityChanged(true);
+        inOrder.verify(mActivityWindowAndroid).onActivityTopResumedChanged(false);
+        inOrder.verify(mTopResumedObserver).onTopResumedActivityChanged(false);
+        verifyNoMoreInteractions(mClipboard);
     }
 
     private void createInitiatorTabController(boolean includeWindowOptions) {

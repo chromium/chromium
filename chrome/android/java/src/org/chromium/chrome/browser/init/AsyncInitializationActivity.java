@@ -972,6 +972,18 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
     public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
         super.onTopResumedActivityChanged(isTopResumedActivity);
 
+        if (isTopResumedActivity) {
+            // Re-validate the clipboard cache before WindowAndroid or lifecycle observers restore
+            // web contents focus (e.g., when a dialog holds window focus and onWindowFocusChanged
+            // does not fire).
+            Clipboard.getInstance().onWindowFocusChanged(true);
+        }
+        // Update WindowAndroid state first so lifecycle observers read the updated state.
+        ActivityWindowAndroid windowAndroid = getWindowAndroid();
+        if (windowAndroid != null && windowAndroid.isActivityTopResumedSupported()) {
+            windowAndroid.onActivityTopResumedChanged(isTopResumedActivity);
+        }
+
         mLifecycleDispatcher.dispatchOnTopResumedActivityChanged(isTopResumedActivity);
         mNativeInitializationController.onTopResumedActivityChanged(isTopResumedActivity);
     }

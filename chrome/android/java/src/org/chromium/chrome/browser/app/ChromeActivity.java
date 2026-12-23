@@ -1953,17 +1953,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         super.onResume();
     }
 
-    @Override
-    public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
-        // Update WindowAndroid state first so code triggered by super.onTopResumedActivityChanged()
-        // can get the correct states from WindowAndroid.
-        WindowAndroid windowAndroid = getWindowAndroid();
-        if (windowAndroid != null) {
-            windowAndroid.onActivityTopResumedChanged(isTopResumedActivity);
-        }
-        super.onTopResumedActivityChanged(isTopResumedActivity);
-    }
-
     /**
      * WARNING: DO NOT USE THIS METHOD. PASS TabObscuringHandler TO THE OBJECT CONSTRUCTOR INSTEAD.
      *
