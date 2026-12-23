@@ -111,6 +111,7 @@ class OptionalButtonView extends FrameLayout implements TransitionListener {
 
     private @State int mState;
     private boolean mTransitionStarted;
+    private @Nullable OnPreDrawListener mTransitionPreDrawListener;
 
     private @AdaptiveToolbarButtonVariant int mCurrentButtonVariant =
             AdaptiveToolbarButtonVariant.NONE;
@@ -299,9 +300,11 @@ class OptionalButtonView extends FrameLayout implements TransitionListener {
 
     @Override
     protected void onDetachedFromWindow() {
-        if (isRunningTransition()) {
-            onTransitionEnd(null);
-        }
+        removeTransitionPreDrawListener();
+        // End the running Transition so it drops this view as a listener instead of calling
+        // onTransitionEnd again after detach.
+        cancelTransition();
+        // Ending the transition can re-post the action chip collapse, so this must come last.
         removePendingDelayedRunnables();
         super.onDetachedFromWindow();
     }
@@ -647,6 +650,7 @@ class OptionalButtonView extends FrameLayout implements TransitionListener {
 
     @Override
     public void onTransitionEnd(@Nullable Transition transition) {
+        removeTransitionPreDrawListener();
         if (transition != null) {
             transition.removeListener(this);
         }
@@ -1120,6 +1124,7 @@ class OptionalButtonView extends FrameLayout implements TransitionListener {
 
     private void beginDelayedTransition(Transition transition) {
         mOnBeforeDelayedTransitionCallback.run();
+        removeTransitionPreDrawListener();
 
         mTransitionStarted = false;
         if (mFakeBeginTransitionForTesting != null) {
@@ -1132,24 +1137,32 @@ class OptionalButtonView extends FrameLayout implements TransitionListener {
 
         // Add a pre-draw listener to detect if the transition was dropped by the framework.
         // It will run after TransitionManager's OnPreDrawListener.
-        getViewTreeObserver()
-                .addOnPreDrawListener(
-                        new OnPreDrawListener() {
-                            @Override
-                            public boolean onPreDraw() {
-                                getViewTreeObserver().removeOnPreDrawListener(this);
-                                // Post to the handler to avoid modifying state during traversal
-                                getHandler()
-                                        .post(
-                                                () -> {
-                                                    if (isRunningTransition()
-                                                            && !mTransitionStarted) {
-                                                        onTransitionEnd(null);
-                                                    }
-                                                });
-                                return true;
-                            }
-                        });
+        OnPreDrawListener listener =
+                new OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        // dispatchOnPreDraw can call a listener removed earlier in the same pass.
+                        if (mTransitionPreDrawListener != this) return true;
+                        removeTransitionPreDrawListener();
+                        // Post to the handler to avoid modifying state during traversal.
+                        getHandler()
+                                .post(
+                                        () -> {
+                                            if (isRunningTransition() && !mTransitionStarted) {
+                                                onTransitionEnd(null);
+                                            }
+                                        });
+                        return true;
+                    }
+                };
+        mTransitionPreDrawListener = listener;
+        getViewTreeObserver().addOnPreDrawListener(listener);
+    }
+
+    private void removeTransitionPreDrawListener() {
+        if (mTransitionPreDrawListener == null) return;
+        getViewTreeObserver().removeOnPreDrawListener(mTransitionPreDrawListener);
+        mTransitionPreDrawListener = null;
     }
 
     private int getDimensionPixelSize(@DimenRes int dimenId) {

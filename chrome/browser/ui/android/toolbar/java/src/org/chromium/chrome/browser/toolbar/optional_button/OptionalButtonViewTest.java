@@ -37,6 +37,7 @@ import android.view.View.OnClickListener;
 import android.view.View.OnLongClickListener;
 import android.view.ViewGroup;
 import android.view.ViewGroup.LayoutParams;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -127,6 +128,16 @@ public class OptionalButtonViewTest {
         mButtonBackground =
                 mOptionalButtonView.findViewById(R.id.swappable_icon_secondary_background);
         mButton = mOptionalButtonView.findViewById(R.id.optional_toolbar_button);
+    }
+
+    private Handler attachAndLayOutView() {
+        Handler handler = mock(Handler.class);
+        mOptionalButtonView.setHandlerForTesting(handler);
+        mTransitionRoot.addView(mOptionalButtonView);
+        // Attaching clears the laid-out state, and an unlaid-out view skips the animated path that
+        // registers the fallback listener.
+        mOptionalButtonView.layout(0, 0, 10, 10);
+        return handler;
     }
 
     private ButtonDataImpl getDataForStaticNewTabIconButton() {
@@ -366,6 +377,79 @@ public class OptionalButtonViewTest {
         // The click listener should be restored since the state machine was forcefully completed.
         mInnerButton.performClick();
         verify(buttonData.getButtonSpec().getOnClickListener()).onClick(any());
+    }
+
+    @Test
+    public void testPendingTransitionFallbackPostsWhenAttached() {
+        // Control for the detach test below: with the same setup but no removeView, the fallback
+        // must post, otherwise that test could pass without the listener ever being registered.
+        Handler handler = attachAndLayOutView();
+        mOptionalButtonView.updateButtonWithAnimation(getDataForReaderModeIconButton());
+        verify(mMockBeginDelayedTransition).onResult(any());
+
+        mOptionalButtonView.getViewTreeObserver().dispatchOnPreDraw();
+
+        verify(handler).post(any(Runnable.class));
+    }
+
+    @Test
+    public void testPendingTransitionFallbackRemovedWhenDetached() {
+        Handler handler = attachAndLayOutView();
+        mOptionalButtonView.updateButtonWithAnimation(getDataForReaderModeIconButton());
+        verify(mMockBeginDelayedTransition).onResult(any());
+        ViewTreeObserver observer = mOptionalButtonView.getViewTreeObserver();
+
+        // A theme change recreates the activity and detaches this view before the next draw.
+        mTransitionRoot.removeView(mOptionalButtonView);
+        observer.dispatchOnPreDraw();
+
+        verify(handler, never()).post(any(Runnable.class));
+    }
+
+    @Test
+    public void testPendingTransitionFallbackRemovedWhenTransitionEnds() {
+        Handler handler = attachAndLayOutView();
+        mOptionalButtonView.updateButtonWithAnimation(getDataForReaderModeIconButton());
+        verify(mMockBeginDelayedTransition).onResult(any());
+        ViewTreeObserver observer = mOptionalButtonView.getViewTreeObserver();
+
+        mOptionalButtonView.onTransitionStart(null);
+        mOptionalButtonView.onTransitionEnd(null);
+        observer.dispatchOnPreDraw();
+
+        verify(handler, never()).post(any(Runnable.class));
+    }
+
+    @Test
+    public void testPendingTransitionFallbackIgnoresReplacedListener() {
+        // A stale pre-draw listener must not end or post for the transition that replaced it.
+        Handler handler = attachAndLayOutView();
+        ViewTreeObserver observer = mOptionalButtonView.getViewTreeObserver();
+
+        // Registered before the first transition, so it runs before that transition's listener in
+        // the pre-draw pass. It starts a replacement transition, which replaces the listener.
+        ButtonData replacementButtonData = getDataForReaderModeActionChip();
+        observer.addOnPreDrawListener(
+                new ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        observer.removeOnPreDrawListener(this);
+                        mOptionalButtonView.updateButtonWithAnimation(replacementButtonData);
+                        return true;
+                    }
+                });
+        mOptionalButtonView.updateButtonWithAnimation(getDataForReaderModeIconButton());
+
+        observer.dispatchOnPreDraw();
+
+        verify(mMockBeginDelayedTransition, times(2)).onResult(any());
+        // The replacement's own pre-draw has not run, so no fallback may be posted for it.
+        verify(handler, never()).post(any(Runnable.class));
+
+        // The replacement's listener must still be registered to post its own fallback.
+        observer.dispatchOnPreDraw();
+
+        verify(handler).post(any(Runnable.class));
     }
 
     @Test
@@ -1191,6 +1275,38 @@ public class OptionalButtonViewTest {
         mShadowLooper.idleFor(collapseDelay + 1, TimeUnit.MILLISECONDS);
         verify(transitionStartedCallback, never())
                 .onResult(TransitionType.COLLAPSING_ACTION_CHIP);
+    }
+
+    @Test
+    public void testDetachMidActionChipExpansion_endsTransitionAndCancelsCollapse() {
+        // Detaching mid-expansion must end the transition and cancel its pending collapse.
+        // The real TransitionManager must own the running transition so that detaching ends it.
+        mOptionalButtonView.setFakeBeginDelayedTransitionForTesting(null);
+        mTransitionRoot.addView(mOptionalButtonView);
+        mOptionalButtonView.layout(0, 0, 10, 10);
+
+        ButtonDataImpl actionChipButtonData = getDataForReaderModeActionChip();
+        int collapseDelay = actionChipButtonData.getButtonSpec().getActionChipCollapseDelayMs();
+        Callback<Integer> transitionStartedCallback = MockitoHelper.mockCallback();
+        Callback<Integer> transitionFinishedCallback = MockitoHelper.mockCallback();
+        mOptionalButtonView.setTransitionStartedCallback(transitionStartedCallback);
+        mOptionalButtonView.setTransitionFinishedCallback(transitionFinishedCallback);
+
+        mOptionalButtonView.updateButtonWithAnimation(actionChipButtonData);
+        mTransitionRoot.getViewTreeObserver().dispatchOnPreDraw();
+
+        // The expansion must still be in flight, so the detach below is what ends it.
+        verify(transitionStartedCallback).onResult(TransitionType.EXPANDING_ACTION_CHIP);
+        verify(transitionFinishedCallback, never()).onResult(TransitionType.EXPANDING_ACTION_CHIP);
+
+        mTransitionRoot.removeView(mOptionalButtonView);
+        verify(transitionFinishedCallback).onResult(TransitionType.EXPANDING_ACTION_CHIP);
+
+        // Advance past the transition duration and the collapse delay. If the transition still
+        // reaches this view after detach, its end re-posts the collapse and it runs here.
+        mShadowLooper.idleFor(collapseDelay * 2, TimeUnit.MILLISECONDS);
+        mOptionalButtonView.onTransitionStart(null);
+        verify(transitionStartedCallback, never()).onResult(TransitionType.COLLAPSING_ACTION_CHIP);
     }
 
     @Test
