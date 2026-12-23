@@ -108,7 +108,10 @@ gfx::Insets ChromeLayoutProvider::GetInsetsMetric(int metric) const {
       // with other items.
       return gfx::Insets::VH(0, 12);
     case INSETS_ACTION_APP_MENU_BLOCK_ENTRY_BUTTON:
-      return gfx::Insets::VH(9, 2);
+      // The horizontal inset keeps longer labels (e.g. "New Isolated tab") from
+      // running edge to edge and lets them wrap onto two lines, consistent with
+      // the other block entries such as "New Isolated window".
+      return gfx::Insets::VH(9, 10);
     default:
       return LayoutProvider::GetInsetsMetric(metric);
   }
