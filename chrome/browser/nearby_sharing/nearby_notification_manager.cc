@@ -586,11 +586,7 @@ class SuccessNotificationDelegate : public NearbyNotificationDelegate {
   }
 
   void OpenTextLink() {
-    CHECK_GT(share_target_.text_attachments.size(), 0u,
-             base::NotFatalUntil::M160);
-    if (share_target_.text_attachments.empty()) {
-      return;
-    }
+    CHECK_GT(share_target_.text_attachments.size(), 0u);
     GURL url(share_target_.text_attachments[0].text_body());
     if (!IsNavigableHttpUrl(url)) {
       return;

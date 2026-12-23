@@ -9,6 +9,7 @@
 
 #include "ash/public/cpp/session/session_controller.h"
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/safe_base_name.h"
@@ -1068,10 +1069,7 @@ void NearbySharingServiceImpl::Open(const ShareTarget& share_target,
 }
 
 void NearbySharingServiceImpl::OpenURL(GURL url) {
-  CHECK(profile_, base::NotFatalUntil::M160);
-  if (!profile_) {
-    return;
-  }
+  CHECK(profile_);
   if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
     return;
   }
