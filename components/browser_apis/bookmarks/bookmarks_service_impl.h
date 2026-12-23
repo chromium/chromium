@@ -8,13 +8,15 @@
 #include <memory>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/uuid.h"
 #include "components/browser_apis/bookmarks/bookmarks_service.h"
 #include "components/browser_apis/bookmarks/bookmarks_view.h"
 #include "components/browser_apis/bookmarks/bookmarks_view_observer.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
+
+class PrefService;
 
 namespace bookmarks {
 class BookmarkNode;
@@ -25,7 +27,8 @@ namespace bookmarks_api {
 class BookmarksServiceImpl : public BookmarksService,
                              public BookmarksViewObserver {
  public:
-  explicit BookmarksServiceImpl(std::unique_ptr<BookmarksView> view);
+  // `view` must be non-null; `prefs` must outlive this instance.
+  BookmarksServiceImpl(std::unique_ptr<BookmarksView> view, PrefService& prefs);
   BookmarksServiceImpl(const BookmarksServiceImpl&) = delete;
   BookmarksServiceImpl& operator=(const BookmarksServiceImpl&) = delete;
   ~BookmarksServiceImpl() override;
@@ -51,6 +54,7 @@ class BookmarksServiceImpl : public BookmarksService,
       const std::vector<base::Uuid>& ids) override;
 
  private:
+  bool CanEditBookmarks() const;
   bool IsRootNode(const bookmarks::BookmarkNode* node) const;
   mojom::BookmarkNodePtr ConvertNode(const bookmarks::BookmarkNode* node);
   mojom::RootNodePtr ConvertRootNode(const bookmarks::BookmarkNode* node);
@@ -66,6 +70,7 @@ class BookmarksServiceImpl : public BookmarksService,
   mojom::BookmarksServiceBridge bridge_{this};
 
   std::unique_ptr<BookmarksView> view_;
+  const raw_ref<PrefService> prefs_;
   mojo::ReceiverSet<mojom::BookmarksService> receivers_;
   mojo::AssociatedRemoteSet<mojom::BookmarksObserver> observers_;
 };

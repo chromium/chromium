@@ -11,9 +11,12 @@
 #include "build/build_config.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/browser_apis/bookmarks/testing/default_bookmarks_view.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/testing_pref_service.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -34,13 +37,15 @@ class BookmarksServiceImplTest : public testing::Test {
 
  protected:
   BookmarksServiceImplTest() {
+    prefs_.registry()->RegisterBooleanPref(
+        bookmarks::prefs::kEditBookmarksEnabled, true);
     auto client = std::make_unique<bookmarks::TestBookmarkClient>();
     client_ = client.get();
     model_ = std::make_unique<bookmarks::BookmarkModel>(std::move(client));
     model_->LoadEmptyForTest();
     auto view = std::make_unique<DefaultBookmarksView>(model_.get());
     view_ = view.get();
-    service_ = std::make_unique<BookmarksServiceImpl>(std::move(view));
+    service_ = std::make_unique<BookmarksServiceImpl>(std::move(view), prefs_);
 
     mojo::PendingRemote<mojom::BookmarksService> pending_remote;
     service_->Accept(pending_remote.InitWithNewPipeAndPassReceiver());
@@ -55,6 +60,7 @@ class BookmarksServiceImplTest : public testing::Test {
   }
 
   base::test::TaskEnvironment task_environment_;
+  TestingPrefServiceSimple prefs_;
   raw_ptr<bookmarks::TestBookmarkClient> client_;
   std::unique_ptr<bookmarks::BookmarkModel> model_;
   raw_ptr<DefaultBookmarksView> view_;
@@ -806,6 +812,74 @@ TEST_F(BookmarksServiceImplTest, MoveBookmarkNode_RejectsSelfAndDescendant) {
   EXPECT_EQ(grandchild_result.error()->code,
             mojo_base::mojom::Code::kInvalidArgument);
   EXPECT_EQ(folder->parent(), bar);
+}
+
+TEST_F(BookmarksServiceImplTest, MutationsRejectedWhenEditingDisabled) {
+  const bookmarks::BookmarkNode* bar = model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* other = model_->other_node();
+  const bookmarks::BookmarkNode* node =
+      model_->AddURL(bar, 0, u"Title", GURL("https://example.com"));
+  prefs_.SetBoolean(bookmarks::prefs::kEditBookmarksEnabled, false);
+
+  // Reads still succeed when editing is disabled.
+  EXPECT_TRUE(service_->GetBookmark(GetUuid(node)).has_value());
+
+  // All mutation RPCs return `kPermissionDenied` without mutating the model.
+  auto create_result = service_->CreateBookmarkNode(
+      GetUuid(bar), 0,
+      MakeUrlNode(std::nullopt, "New", GURL("https://new.example.com")));
+  ASSERT_FALSE(create_result.has_value());
+  EXPECT_EQ(create_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  auto update_result = service_->UpdateBookmarkNode(
+      MakeUrlNode(GetUuid(node), "Updated", GURL("https://updated.com")));
+  ASSERT_FALSE(update_result.has_value());
+  EXPECT_EQ(update_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  auto move_result =
+      service_->MoveBookmarkNode(GetUuid(node), GetUuid(other), 0);
+  ASSERT_FALSE(move_result.has_value());
+  EXPECT_EQ(move_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  auto delete_result = service_->DeleteBookmarkNodes({GetUuid(node)});
+  ASSERT_FALSE(delete_result.has_value());
+  EXPECT_EQ(delete_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  // Policy enforcement runs before input validation (empty batches, null nodes,
+  // and unknown UUIDs all return `kPermissionDenied`).
+  auto empty_delete_result = service_->DeleteBookmarkNodes({});
+  ASSERT_FALSE(empty_delete_result.has_value());
+  EXPECT_EQ(empty_delete_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  auto null_create_result =
+      service_->CreateBookmarkNode(GetUuid(bar), 0, nullptr);
+  ASSERT_FALSE(null_create_result.has_value());
+  EXPECT_EQ(null_create_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  auto missing_move_result = service_->MoveBookmarkNode(
+      base::Uuid::GenerateRandomV4(), GetUuid(other), 0);
+  ASSERT_FALSE(missing_move_result.has_value());
+  EXPECT_EQ(missing_move_result.error()->code,
+            mojo_base::mojom::Code::kPermissionDenied);
+
+  EXPECT_EQ(bar->children().size(), 1u);
+  EXPECT_EQ(node->GetTitle(), u"Title");
+
+  // Re-enabling editing allows mutations again.
+  prefs_.SetBoolean(bookmarks::prefs::kEditBookmarksEnabled, true);
+  EXPECT_TRUE(
+      service_
+          ->CreateBookmarkNode(GetUuid(bar), 1,
+                               MakeUrlNode(std::nullopt, "Allowed",
+                                           GURL("https://allowed.example.com")))
+          .has_value());
+  EXPECT_EQ(bar->children().size(), 2u);
 }
 
 // Note: This test infers deduplication and descendant pruning indirectly from

@@ -1,6 +1,7 @@
 include_rules = [
   "+components/bookmarks",
   "+components/keyed_service/core",
+  "+components/prefs",
   "+mojo/public",
   "+url",
 ]

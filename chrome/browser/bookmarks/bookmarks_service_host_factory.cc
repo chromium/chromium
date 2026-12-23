@@ -18,6 +18,7 @@
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/browser_apis/bookmarks/bookmarks_service_host.h"
 #include "components/browser_apis/bookmarks/bookmarks_view.h"
+#include "components/prefs/pref_service.h"
 
 namespace {
 
@@ -73,12 +74,18 @@ BookmarksServiceHostFactory::BuildServiceInstanceForBrowserContext(
   bookmarks::ManagedBookmarkService* managed_service =
       ManagedBookmarkServiceFactory::GetForProfile(profile);
   CHECK(managed_service);
+  // `profile` is already redirected to the original profile via
+  // `ProfileSelection::kRedirectedToOriginal`; `GetOriginalProfile()` is
+  // defensive so editability policy and pref lifetime match `BookmarkModel` and
+  // `ManagedBookmarkService`.
+  PrefService* prefs = profile->GetOriginalProfile()->GetPrefs();
+  CHECK(prefs);
   // Safe to use base::Unretained because this factory DependsOn both
   // BookmarkModelFactory and ManagedBookmarkServiceFactory, and
   // BookmarksServiceHost::Shutdown() resets the callback before either
   // dependency is shut down.
   return std::make_unique<bookmarks_api::BookmarksServiceHost>(
-      model,
+      model, prefs,
       base::BindOnce(&CreateCombinedBookmarksView, base::Unretained(model),
                      base::Unretained(managed_service)));
 }

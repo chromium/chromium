@@ -15,9 +15,11 @@
 namespace bookmarks_api {
 
 BookmarksServiceHost::BookmarksServiceHost(bookmarks::BookmarkModel* model,
+                                           PrefService* prefs,
                                            ViewFactory view_factory)
-    : model_(model), view_factory_(std::move(view_factory)) {
+    : model_(model), prefs_(prefs), view_factory_(std::move(view_factory)) {
   CHECK(model_);
+  CHECK(prefs_);
   CHECK(view_factory_);
   observation_.Observe(model_);
   if (model_->loaded()) {
@@ -62,9 +64,10 @@ void BookmarksServiceHost::InitializeService() {
     return;
   }
   CHECK(model_);
+  CHECK(prefs_);
   CHECK(view_factory_);
-  bookmarks_service_ =
-      std::make_unique<BookmarksServiceImpl>(std::move(view_factory_).Run());
+  bookmarks_service_ = std::make_unique<BookmarksServiceImpl>(
+      std::move(view_factory_).Run(), *prefs_);
   // Drain via a local to guard against re-entrancy.
   auto queued_receivers = std::exchange(queued_receivers_, {});
   for (auto& receiver : queued_receivers) {
@@ -78,6 +81,7 @@ void BookmarksServiceHost::ShutdownService() {
   queued_receivers_.clear();
   view_factory_.Reset();
   model_ = nullptr;
+  prefs_ = nullptr;
 }
 
 }  // namespace bookmarks_api

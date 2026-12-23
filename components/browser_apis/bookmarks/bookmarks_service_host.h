@@ -16,6 +16,8 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
+class PrefService;
+
 namespace bookmarks {
 class BookmarkModel;
 class BookmarkModelObserver;
@@ -39,10 +41,11 @@ class BookmarksServiceHost : public KeyedService,
  public:
   using ViewFactory = base::OnceCallback<std::unique_ptr<BookmarksView>()>;
 
-  // `model` and `view_factory` must be non-null. `model` is observed and
-  // retained as a raw pointer until `Shutdown()` or
+  // `model`, `prefs`, and `view_factory` must be non-null. `model` and `prefs`
+  // are retained as raw pointers until `Shutdown()` or
   // `BookmarkModelBeingDeleted()`.
   BookmarksServiceHost(bookmarks::BookmarkModel* model,
+                       PrefService* prefs,
                        ViewFactory view_factory);
 
   BookmarksServiceHost(const BookmarksServiceHost&) = delete;
@@ -73,6 +76,7 @@ class BookmarksServiceHost : public KeyedService,
   void ShutdownService();
 
   raw_ptr<bookmarks::BookmarkModel> model_;
+  raw_ptr<PrefService> prefs_;
   ViewFactory view_factory_;
   base::ScopedObservation<bookmarks::BookmarkModel,
                           bookmarks::BookmarkModelObserver>
