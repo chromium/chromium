@@ -4,8 +4,11 @@
 
 #import "ios/chrome/browser/authentication/signin/fullscreen_promo/model/fullscreen_signin_promo_scene_agent.h"
 
+#import "base/check.h"
+#import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
+#import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/objc/identity_manager_observer_bridge.h"
@@ -43,15 +46,21 @@
 
   // The PrefService used to check if the history sync can be skipped.
   raw_ptr<PrefService> _prefService;
+
+  // The Feature Engagement Tracker waited on before reading promo trigger
+  // counts.
+  raw_ptr<feature_engagement::Tracker> _tracker;
 }
 
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager
                           authService:(AuthenticationService*)authService
                       identityManager:(signin::IdentityManager*)identityManager
                           syncService:(syncer::SyncService*)syncService
-                          prefService:(PrefService*)prefService {
+                          prefService:(PrefService*)prefService
+                              tracker:(feature_engagement::Tracker*)tracker {
   self = [super init];
   if (self) {
+    CHECK(tracker);
     _promosManager = promosManager;
     _authService = authService;
     _identityManagerObserver =
@@ -59,6 +68,7 @@
                                                                 self);
     _syncService = syncService;
     _prefService = prefService;
+    _tracker = tracker;
   }
   return self;
 }
@@ -93,30 +103,54 @@
   _authService = nullptr;
   _syncService = nullptr;
   _prefService = nullptr;
+  _tracker = nullptr;
   [self.sceneState.profileState removeObserver:self];
   [self.sceneState removeObserver:self];
 }
 
 #pragma mark - Private
 
-// Registers or deregisters the sign-in fullscreen promo if the profile
-// initialization is over and the scene is in the foreground.
+// Waits for the Feature Engagement Tracker to initialize, then registers or
+// deregisters the sign-in fullscreen promo if profile initialization is over
+// and the scene is in the foreground.
 - (void)handlePromoRegistration {
-  // Check that the profile initialization is over (the stage
-  // ProfileInitStage::kFinal is reached).
-  // added
-  if (self.sceneState.profileState.initStage < ProfileInitStage::kFinal) {
+  SceneState* sceneState = self.sceneState;
+  if (sceneState.profileState.initStage < ProfileInitStage::kFinal ||
+      sceneState.activationLevel < SceneActivationLevelForegroundActive) {
     return;
   }
 
-  //  Check that the scene is in the foreground.
-  if (self.sceneState.activationLevel < SceneActivationLevelForegroundActive) {
+  // `ShouldPresentUserSigninUpgrade()` reads FET trigger counts, which require
+  // an initialized tracker.
+  __weak __typeof(self) weakSelf = self;
+  _tracker->AddOnInitializedCallback(base::BindOnce(^(bool initialized) {
+    [weakSelf didInitializeFeatureEngagementTracker:initialized];
+  }));
+}
+
+// Registers or deregisters the sign-in fullscreen promo once the Feature
+// Engagement Tracker finishes initializing.
+- (void)didInitializeFeatureEngagementTracker:(BOOL)initialized {
+  // `_promosManager` is cleared if the scene UI was torn down while waiting.
+  if (!_promosManager) {
     return;
   }
 
-  if (!self.sceneState.profileState.currentUIBlocker &&
+  if (!initialized) {
+    _promosManager->DeregisterPromo(promos_manager::Promo::FullscreenSignin);
+    return;
+  }
+
+  SceneState* sceneState = self.sceneState;
+  ProfileState* profileState = sceneState.profileState;
+  if (profileState.initStage < ProfileInitStage::kFinal ||
+      sceneState.activationLevel < SceneActivationLevelForegroundActive) {
+    return;
+  }
+
+  if (!profileState.currentUIBlocker &&
       signin::ShouldPresentUserSigninUpgrade(
-          self.sceneState.browserProviderInterface.mainBrowser->GetProfile(),
+          sceneState.browserProviderInterface.mainBrowser->GetProfile(),
           version_info::GetVersion())) {
     _promosManager->RegisterPromoForSingleDisplay(
         promos_manager::Promo::FullscreenSignin);

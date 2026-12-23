@@ -70,6 +70,7 @@ source_set("signin_impl") {
     "//ios/chrome/browser/authentication/ui_bundled/signin/instant_signin",
     "//ios/chrome/browser/authentication/ui_bundled/signin/logging",
     "//ios/chrome/browser/authentication/ui_bundled/signin/signin_history_sync",
+    "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/metrics/model:activity_reporter",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/application_context",

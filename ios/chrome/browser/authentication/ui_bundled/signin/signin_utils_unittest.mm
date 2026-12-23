@@ -100,6 +100,8 @@ class SigninUtilsTest : public PlatformTest {
         ChromeAccountManagerServiceFactory::GetForProfile(profile_);
     mock_tracker_ = static_cast<feature_engagement::test::MockTracker*>(
         feature_engagement::TrackerFactory::GetForProfile(profile_));
+    ON_CALL(*mock_tracker_, IsInitialized())
+        .WillByDefault(testing::Return(true));
   }
 
   void TearDown() override {
@@ -125,6 +127,22 @@ class SigninUtilsTest : public PlatformTest {
   FakeSystemIdentityManager* fake_system_identity_manager() {
     return FakeSystemIdentityManager::FromSystemIdentityManager(
         GetApplicationContext()->GetSystemIdentityManager());
+  }
+
+  void StubFullscreenSigninPromoTriggerCount(int trigger_count) {
+    feature_engagement::Tracker::EventList event_list;
+    event_list.emplace_back(
+        feature_engagement::EventConfig(
+            feature_engagement::events::kIOSSigninFullscreenPromoTrigger,
+            feature_engagement::Comparator(feature_engagement::ANY, 0),
+            feature_engagement::kMaxStoragePeriod,
+            feature_engagement::kMaxStoragePeriod),
+        trigger_count);
+    EXPECT_CALL(*mock_tracker_,
+                ListEvents(testing::Ref(
+                    feature_engagement::kIPHiOSPromoSigninFullscreenFeature)))
+        .Times(testing::AtLeast(1))
+        .WillRepeatedly(testing::Return(event_list));
   }
 
  protected:
@@ -295,6 +313,7 @@ TEST_F(SigninUtilsTest, TestWillDisplayTwoMajorVersions) {
   const base::Version version_3_0("3.0");
   signin::RecordFullscreenSigninPromoStarted(
       identity_manager_, account_manager_service_, version_1_0);
+  StubFullscreenSigninPromoTriggerCount(1);
   EXPECT_TRUE(signin::ShouldPresentUserSigninUpgrade(profile_, version_3_0));
   EXPECT_FALSE(
       GetLocalState()
@@ -315,19 +334,27 @@ TEST_F(SigninUtilsTest, TestWillShowTwoTimesOnly) {
   const base::Version version_3_0("3.0");
   const base::Version version_5_0("5.0");
 
-  // Mock sign-in fullscreen promo FET feature with 2 triggers.
-  int interaction_count = 2;
-  std::vector<std::pair<feature_engagement::EventConfig, int>> event_list;
+  // Mock sign-in fullscreen promo FET feature with 2 lifetime triggers
+  // alongside an empty 30-day window entry (matching
+  // `GetClientSideiOSPromoFeatureConfig()`).
+  feature_engagement::Tracker::EventList event_list;
+  event_list.emplace_back(
+      feature_engagement::EventConfig(
+          feature_engagement::events::kIOSSigninFullscreenPromoTrigger,
+          feature_engagement::Comparator(feature_engagement::EQUAL, 0),
+          /*window=*/30, /*storage=*/365),
+      0);
   event_list.emplace_back(
       feature_engagement::EventConfig(
           feature_engagement::events::kIOSSigninFullscreenPromoTrigger,
           feature_engagement::Comparator(feature_engagement::ANY, 0),
           feature_engagement::kMaxStoragePeriod,
           feature_engagement::kMaxStoragePeriod),
-      interaction_count);
+      2);
   EXPECT_CALL(*mock_tracker_,
               ListEvents(testing::Ref(
                   feature_engagement::kIPHiOSPromoSigninFullscreenFeature)))
+      .Times(testing::AtLeast(1))
       .WillRepeatedly(testing::Return(event_list));
 
   signin::RecordFullscreenSigninPromoStarted(
@@ -341,6 +368,28 @@ TEST_F(SigninUtilsTest, TestWillShowTwoTimesOnly) {
           .is_null());
 }
 
+// Tests that the two-display cap reads FET trigger events rather than
+// `kSigninPromoViewDisplayCountKey` when the two diverge.
+TEST_F(SigninUtilsTest, TestUsesFETTriggerCountInsteadOfUserDefaults) {
+  fake_system_identity_manager()->AddIdentity(
+      [FakeSystemIdentity fakeIdentity1]);
+  const base::Version version_1_0("1.0");
+  const base::Version version_3_0("3.0");
+  const base::Version version_5_0("5.0");
+
+  // User default count is 1, but FET reports 2 triggers: do not show.
+  signin::RecordFullscreenSigninPromoStarted(
+      identity_manager_, account_manager_service_, version_1_0);
+  StubFullscreenSigninPromoTriggerCount(2);
+  EXPECT_FALSE(signin::ShouldPresentUserSigninUpgrade(profile_, version_3_0));
+
+  // User default count is 2, but FET reports 1 trigger: still show.
+  signin::RecordFullscreenSigninPromoStarted(
+      identity_manager_, account_manager_service_, version_3_0);
+  StubFullscreenSigninPromoTriggerCount(1);
+  EXPECT_TRUE(signin::ShouldPresentUserSigninUpgrade(profile_, version_5_0));
+}
+
 // Show the sign-in upgrade on version 1.0.
 // Show the sign-in upgrade on version 3.0.
 // Move to version 5.0.
@@ -350,6 +399,7 @@ TEST_F(SigninUtilsTest, TestWillShowForNewAccountAdded) {
   const base::Version version_1_0("1.0");
   const base::Version version_3_0("3.0");
   const base::Version version_5_0("5.0");
+  StubFullscreenSigninPromoTriggerCount(2);
   signin::RecordFullscreenSigninPromoStarted(
       identity_manager_, account_manager_service_, version_1_0);
   signin::RecordFullscreenSigninPromoStarted(

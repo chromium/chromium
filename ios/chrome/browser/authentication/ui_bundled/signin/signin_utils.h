@@ -107,6 +107,7 @@ class ProfileSignoutRequest {
 };
 
 // Returns true if this user sign-in upgrade should be shown for `profile`.
+// The `feature_engagement::Tracker` for `profile` must already be initialized.
 bool ShouldPresentUserSigninUpgrade(ProfileIOS* profile,
                                     const base::Version& current_version);
 

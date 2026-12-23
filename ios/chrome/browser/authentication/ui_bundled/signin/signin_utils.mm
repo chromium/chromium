@@ -4,14 +4,21 @@
 
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 
+#import <algorithm>
+
 #import "base/barrier_callback.h"
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/not_fatal_until.h"
 #import "base/rand_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/time/time.h"
 #import "base/version.h"
+#import "components/feature_engagement/public/configuration.h"
+#import "components/feature_engagement/public/event_constants.h"
+#import "components/feature_engagement/public/feature_constants.h"
+#import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/ios/browser/features.h"
 #import "components/signin/public/base/consent_level.h"
@@ -28,6 +35,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/change_profile/change_profile_settings_continuation.h"
 #import "ios/chrome/browser/authentication/ui_bundled/change_profile/change_profile_signout_continuation.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
+#import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -288,12 +296,29 @@ bool ShouldPresentUserSigninUpgrade(ProfileIOS* profile,
     return false;
   }
 
-  // TODO(crbug.com/416634715): Replace user defaults interaction count with FET
-  // event count. The sign-in promo should be shown twice, even if no account
-  // has been added.
-  NSInteger display_count =
-      [defaults integerForKey:kSigninPromoViewDisplayCountKey];
-  if (display_count <= 1) {
+  // The sign-in promo should be shown twice, even if no account has been added.
+  // `Tracker::ListEvents()` silently returns an empty list before
+  // initialization finishes, so require callers to wait on
+  // `AddOnInitializedCallback()`.
+  feature_engagement::Tracker* tracker =
+      feature_engagement::TrackerFactory::GetForProfile(profile);
+  const bool tracker_initialized = tracker->IsInitialized();
+  CHECK(tracker_initialized, base::NotFatalUntil::M165);
+  if (!tracker_initialized) {
+    return false;
+  }
+  // `GetClientSideiOSPromoFeatureConfig()` appends a 30-day window entry with
+  // the same event name alongside the lifetime trigger entry; take the largest
+  // count so eligibility does not depend on iteration order.
+  int trigger_count = 0;
+  for (const auto& [event_config, count] : tracker->ListEvents(
+           feature_engagement::kIPHiOSPromoSigninFullscreenFeature)) {
+    if (event_config.name ==
+        feature_engagement::events::kIOSSigninFullscreenPromoTrigger) {
+      trigger_count = std::max(trigger_count, count);
+    }
+  }
+  if (trigger_count <= 1) {
     return true;
   }
 

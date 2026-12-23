@@ -2226,6 +2226,26 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
       PolicyWatcherBrowserAgent::FromBrowser(self.mainInterface.browser);
   policyWatcherAgent->Initialize(policyChangeCommandsHandler);
 
+  // Add this agent before `PromosManagerSceneAgent` below. When the scene
+  // becomes active, both agents wait for the Feature Engagement Tracker to be
+  // initialized: this one to decide whether the fullscreen sign-in promo should
+  // be registered, `PromosManagerSceneAgent` to choose which promo to display.
+  // The tracker answers these waits in the order they were made, so adding this
+  // agent first guarantees that the sign-in promo registration is up to date
+  // before the next promo is chosen.
+  [sceneState
+      addAgent:
+          [[FullscreenSigninPromoSceneAgent alloc]
+              initWithPromosManager:promosManager
+                        authService:AuthenticationServiceFactory::GetForProfile(
+                                        profile)
+                    identityManager:IdentityManagerFactory::GetForProfile(
+                                        profile)
+                        syncService:SyncServiceFactory::GetForProfile(profile)
+                        prefService:profile->GetPrefs()
+                            tracker:feature_engagement::TrackerFactory::
+                                        GetForProfile(profile)]];
+
   if (ShouldPromoManagerDisplayPromos()) {
     [sceneState addAgent:[[PromosManagerSceneAgent alloc]
                              initWithCommandDispatcher:mainCommandDispatcher]];
@@ -2251,19 +2271,6 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   // scenarios.
   [sceneState addAgent:[[CredentialProviderPromoSceneAgent alloc]
                            initWithPromosManager:promosManager]];
-
-  AuthenticationService* authService =
-      AuthenticationServiceFactory::GetForProfile(profile);
-  PrefService* prefService = profile->GetPrefs();
-  [sceneState
-      addAgent:[[FullscreenSigninPromoSceneAgent alloc]
-                   initWithPromosManager:promosManager
-                             authService:authService
-                         identityManager:IdentityManagerFactory::GetForProfile(
-                                             profile)
-                             syncService:SyncServiceFactory::GetForProfile(
-                                             profile)
-                             prefService:prefService]];
 
   if (base::FeatureList::IsEnabled(switches::kCrossDeviceSignin)) {
     id<SceneSignInCommands> sceneSignInHandler =

@@ -274,12 +274,14 @@ std::optional<FeatureConfig> GetStandardPromoConfig(
     config.session_rate = kNoRestrictions;
     config.used = EventConfig("signin_fullscreen_promo_used", kAlwaysTrue,
                               kMaxStoragePeriod, kMaxStoragePeriod);
-    // Uses `kAlwaysTrueRelaxed` with a non-zero window because
+    // Uses `kAlwaysTrueRelaxed` with `kMaxStoragePeriod` because
     // `PromosManagerImpl::SortPromos` calls `Tracker::HasEverTriggered` with
-    // `from_window=true`.
+    // `from_window=true` and the lifetime event count is queried elsewhere via
+    // `Tracker::ListEvents()`.
     config.trigger =
         EventConfig(events::kIOSSigninFullscreenPromoTrigger,
                     kAlwaysTrueRelaxed, kMaxStoragePeriod, kMaxStoragePeriod);
+    config.storage_type = StorageType::DEVICE;
     return config;
   } else if (kIPHiOSReaderModeLargeOmniboxEntrypointFeature.name ==
              feature->name) {

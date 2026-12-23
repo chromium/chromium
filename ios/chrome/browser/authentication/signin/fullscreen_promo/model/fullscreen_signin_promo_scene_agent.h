@@ -9,6 +9,10 @@
 
 #import "ios/chrome/browser/shared/coordinator/scene/observing_scene_state_agent.h"
 
+namespace feature_engagement {
+class Tracker;
+}
+
 namespace signin {
 class IdentityManager;
 }
@@ -29,7 +33,8 @@ class PrefService;
                           authService:(AuthenticationService*)authService
                       identityManager:(signin::IdentityManager*)identityManager
                           syncService:(syncer::SyncService*)syncService
-                          prefService:(PrefService*)prefService;
+                          prefService:(PrefService*)prefService
+                              tracker:(feature_engagement::Tracker*)tracker;
 @end
 
 #endif  // IOS_CHROME_BROWSER_AUTHENTICATION_SIGNIN_FULLSCREEN_PROMO_MODEL_FULLSCREEN_SIGNIN_PROMO_SCENE_AGENT_H_
