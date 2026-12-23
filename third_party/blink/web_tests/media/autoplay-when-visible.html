@@ -2,6 +2,10 @@
 <title>Test behaviour of autoplay muted videos with regards to visibility</title>
 <script src="../resources/testharness.js"></script>
 <script src="../resources/testharnessreport.js"></script>
+<style>
+  #inscreen:playing { outline-style: solid; }
+  #offscreen:paused { outline-style: dashed; }
+</style>
 <body>
 <script>
   internals.settings.setAutoplayPolicy('user-gesture-required');
@@ -60,12 +64,20 @@
     var offscreenNoAutoplay = document.querySelector('#offscreen-no-autoplay');
     var audio = document.querySelector('audio');
 
+    assert_equals(getComputedStyle(inscreen).outlineStyle, 'none',
+                  'The visible video should not match :playing before autoplay');
+
     inscreen.addEventListener('playing', t.step_func(function() {
       // The offscreen videos shouldn't play.
       assert_true(offscreen.paused);
       assert_true(offscreenNoAutoplay.paused);
       assert_false(inscreen.paused);
       assert_true(audio.paused, 'audio should not play');
+
+      assert_equals(getComputedStyle(inscreen).outlineStyle, 'solid',
+                    'The visible video should match :playing after autoplay');
+      assert_equals(getComputedStyle(offscreen).outlineStyle, 'dashed',
+                    'The offscreen video should still match :paused');
 
       // inscreen autoplay video should have loaded.
       assert_greater_than_equal(inscreen.readyState, HTMLMediaElement.HAVE_ENOUGH_DATA);
@@ -79,6 +91,9 @@
         assert_false(offscreen.paused);
         assert_true(offscreenNoAutoplay.paused);
         assert_true(audio.paused, 'audio should not play');
+
+        assert_equals(getComputedStyle(offscreen).outlineStyle, 'none',
+                      'The video should stop matching :paused when it autoplays');
 
         // offscreen autoplay video should have loaded.
         assert_greater_than_equal(offscreen.readyState, HTMLMediaElement.HAVE_ENOUGH_DATA);
