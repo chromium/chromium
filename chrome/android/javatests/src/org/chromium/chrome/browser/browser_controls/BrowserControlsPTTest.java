@@ -13,12 +13,14 @@ import static org.chromium.content_public.browser.test.util.JavaScriptUtils.exec
 
 import static java.lang.Boolean.parseBoolean;
 
+import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
+import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -28,13 +30,17 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.Element;
+import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.base.test.util.ScalableTimeout;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -54,6 +60,7 @@ import org.chromium.chrome.test.transit.browser_controls.BrowserControlsOffsetCo
 import org.chromium.chrome.test.transit.browser_controls.BrowserControlsPositionCondition;
 import org.chromium.chrome.test.transit.browser_controls.BrowserControlsStateCondition;
 import org.chromium.chrome.test.transit.page.BasePageStation;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.PageLoadCallbackCondition;
 import org.chromium.chrome.test.transit.page.WebContentsPresentCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
@@ -62,11 +69,17 @@ import org.chromium.chrome.test.transit.testhtmls.TopBottomLinksPageStation.TopF
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
 import org.chromium.net.test.EmbeddedTestServer;
+import org.chromium.net.test.util.TestWebServer;
 import org.chromium.third_party.android.swiperefresh.SwipeRefreshLayout;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Browser test for {@link TopControlsStacker}. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -78,11 +91,15 @@ public class BrowserControlsPTTest {
     // Long fallback delay so fast-path tests do not race slow-load reveal on loaded bots.
     private static final String ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK =
             ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION + ":fallback_show_after_ms/60000";
+    private static final String ENABLE_HIDE_ON_SAME_ORIGIN_NAV_SHORT_FALLBACK =
+            ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION + ":fallback_show_after_ms/500";
     private static final String SCROLLABLE_PAGE_PATH =
             "/chrome/test/data/android/green_scroll.html";
     private static final String SHORT_PAGE_PATH = "/chrome/test/data/android/short_page.html";
     private static final String OVERFLOW_HIDDEN_PAGE_PATH =
             "/chrome/test/data/android/overflow_hidden.html";
+    private static final List<Pair<String, String>> HTML_CONTENT_TYPE_HEADERS =
+            List.of(Pair.create("Content-Type", "text/html; charset=utf-8"));
 
     @Rule
     public AutoResetCtaTransitTestRule mActivityTestRule =
@@ -127,6 +144,132 @@ public class BrowserControlsPTTest {
                     () ->
                             dragVerticallyInVisibleViewport(
                                     mActivityElement.value(), /* dragDown= */ true));
+        }
+    }
+
+    /**
+     * Records top-controls offset transitions while attached to verify that controls either stay
+     * fully hidden across a same-origin navigation or snap shown without intermediate slide-in
+     * animation frames on a cross-origin redirect commit.
+     */
+    private static class ControlsOffsetRecorder
+            implements BrowserControlsStateProvider.Observer, AutoCloseable {
+        private final BrowserControlsStateProvider mProvider;
+        private final List<Integer> mObservedTopOffsets = new ArrayList<>();
+        // Written on UI thread in onControlsOffsetChanged; read on instrumentation thread.
+        volatile boolean mSawNonHiddenOffset;
+        volatile boolean mSawIntermediateOffset;
+
+        ControlsOffsetRecorder(ChromeTabbedActivity activity) {
+            mProvider = activity.getBrowserControlsManager();
+            ThreadUtils.runOnUiThreadBlocking(() -> mProvider.addObserver(this));
+        }
+
+        @Override
+        public void onControlsOffsetChanged(
+                int topOffset,
+                int topControlsMinHeightOffset,
+                boolean topControlsMinHeightChanged,
+                int bottomOffset,
+                int bottomControlsMinHeightOffset,
+                boolean bottomControlsMinHeightChanged,
+                boolean requestNewFrame,
+                boolean isVisibilityForced) {
+            if (mProvider.getTopControlsHeight() <= 0) return;
+            synchronized (mObservedTopOffsets) {
+                mObservedTopOffsets.add(topOffset);
+            }
+            if (!BrowserControlsUtils.isToolbarScrolledOffScreen(mProvider)) {
+                mSawNonHiddenOffset = true;
+                // Excludes 0 (the fully-shown snap target) to detect only mid-animation frames.
+                if (topOffset < 0) mSawIntermediateOffset = true;
+            }
+        }
+
+        String describeOffsets() {
+            synchronized (mObservedTopOffsets) {
+                return "observedTopOffsets=" + mObservedTopOffsets;
+            }
+        }
+
+        @Override
+        public void close() {
+            ThreadUtils.runOnUiThreadBlocking(() -> mProvider.removeObserver(this));
+        }
+    }
+
+    /** A loaded page with top controls scrolled off and a link ready to navigate from. */
+    private record HiddenControlsPage<T extends WebPageStation>(
+            T page,
+            String startUrl,
+            String linkId,
+            BrowserControlsFacility<T> scrolledOffFacility) {
+        /**
+         * Avoids touch because edge-to-edge can place links behind the system gesture navigation
+         * bar once browser controls scroll off.
+         */
+        TripBuilder clickLinkViaDomTo() {
+            return page.runJsTo("document.getElementById('" + linkId + "').click()");
+        }
+    }
+
+    /**
+     * Stalls a {@link TestWebServer} response on a latch so tests can assert pre-commit browser
+     * controls state before releasing commit. Implements {@link AutoCloseable} so the server thread
+     * always unblocks before {@link TestWebServer#close()} joins it.
+     */
+    private static final class StalledResponse implements AutoCloseable {
+        private final String mUrl;
+        private final CountDownLatch mRequestReceived = new CountDownLatch(1);
+        private final CountDownLatch mAllowCommit = new CountDownLatch(1);
+        private final AtomicBoolean mCommitAllowedInTime = new AtomicBoolean();
+
+        private StalledResponse(TestWebServer webServer, String path) {
+            mUrl =
+                    webServer.setResponseWithRunnableAction(
+                            path,
+                            htmlPageWithoutFavicon("<body>Loaded</body>"),
+                            HTML_CONTENT_TYPE_HEADERS,
+                            () -> {
+                                mRequestReceived.countDown();
+                                try {
+                                    mCommitAllowedInTime.set(
+                                            mAllowCommit.await(
+                                                    ScalableTimeout.scaleTimeout(10_000),
+                                                    TimeUnit.MILLISECONDS));
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                }
+                            });
+        }
+
+        static StalledResponse register(TestWebServer webServer, String path) {
+            return new StalledResponse(webServer, path);
+        }
+
+        String url() {
+            return mUrl;
+        }
+
+        Condition requestReceivedCondition() {
+            return SimpleConditions.instrumentationThreadCondition(
+                    "Stalled request received for " + mUrl,
+                    () -> Condition.whether(mRequestReceived.getCount() == 0));
+        }
+
+        void releaseCommit() {
+            mAllowCommit.countDown();
+        }
+
+        void assertReleasedInTime() {
+            assertTrue(
+                    "Server timed out waiting to release stalled response for " + mUrl,
+                    mCommitAllowedInTime.get());
+        }
+
+        @Override
+        public void close() {
+            mAllowCommit.countDown();
         }
     }
 
@@ -211,6 +354,108 @@ public class BrowserControlsPTTest {
     @Test
     @LargeTest
     @Restriction(DeviceFormFactor.PHONE)
+    @EnableFeatures(ENABLE_HIDE_ON_SAME_ORIGIN_NAV_SHORT_FALLBACK)
+    public void topControlsShownOnSlowSameOriginLinkNavigation() throws Throwable {
+        try (TestWebServer webServer = TestWebServer.start();
+                StalledResponse stalled = StalledResponse.register(webServer, "/slow.html")) {
+            HiddenControlsPage<WebPageStation> hiddenControlsPage =
+                    loadStartPageAndHideControls(webServer, "/slow.html");
+            HistogramWatcher watcher =
+                    HistogramWatcher.newSingleRecordWatcher(
+                            "Android.SameOriginMinimization.NavigationType",
+                            /* SAME_ORIGIN_FALLBACK_SHOWN_ON_SLOW_LOAD */ 3);
+            verifyPreCommitRevealAndCommit(hiddenControlsPage, stalled);
+            watcher.assertExpected();
+        }
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
+    @EnableFeatures(ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK)
+    public void topControlsShownOnCrossOriginLinkNavigation() throws Throwable {
+        // TestWebServer defaults to localhost, cross-origin from EmbeddedTestServer's 127.0.0.1.
+        try (TestWebServer webServer = TestWebServer.start();
+                StalledResponse stalled =
+                        StalledResponse.register(webServer, "/cross_origin.html")) {
+            HiddenControlsPage<TopBottomLinksPageStation> hiddenControlsPage =
+                    hideControlsOnEmbeddedPage(stalled.url());
+            verifyPreCommitRevealAndCommit(hiddenControlsPage, stalled);
+        }
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
+    @EnableFeatures(ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK)
+    public void topControlsShownOnCrossOriginRedirectFromSameOriginLink() throws Throwable {
+        // TestWebServer defaults to localhost, cross-origin from EmbeddedTestServer's 127.0.0.1.
+        try (TestWebServer webServer = TestWebServer.start();
+                StalledResponse stalled =
+                        StalledResponse.register(webServer, "/redirect_target.html")) {
+            // Serve the same-origin 302 redirect from EmbeddedTestServer so single-threaded
+            // TestWebServer only handles the stalled cross-origin target request.
+            String redirectUrl =
+                    mActivityTestRule
+                            .getTestServer()
+                            .getURL("/server-redirect-302?" + stalled.url());
+            HiddenControlsPage<TopBottomLinksPageStation> hiddenControlsPage =
+                    hideControlsOnEmbeddedPage(redirectUrl);
+
+            try (var offsetRecorder =
+                    new ControlsOffsetRecorder(hiddenControlsPage.page().getActivity())) {
+                hiddenControlsPage.clickLinkViaDomTo().waitFor(stalled.requestReceivedCondition());
+                mViewportTestUtils.waitForFramePresented();
+                int constraintsBeforeCommit =
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () ->
+                                        TabBrowserControlsConstraintsHelper.getConstraints(
+                                                hiddenControlsPage.page().getTab()));
+                assertEquals(
+                        "Same-origin start and cross-origin redirect should keep controls"
+                                + " unlocked before commit",
+                        BrowserControlsState.BOTH,
+                        constraintsBeforeCommit);
+                assertFalse(
+                        "Controls should stay hidden before cross-origin redirect commits ("
+                                + offsetRecorder.describeOffsets()
+                                + ")",
+                        offsetRecorder.mSawNonHiddenOffset);
+
+                // Once the cross-origin response commits, controls snap to shown without
+                // slide-in animation. (Note: if ControlsInBrowser moves show animations onto
+                // Android ValueAnimator, TestAnimations disables them by default.)
+                hiddenControlsPage
+                        .page()
+                        .runTo(stalled::releaseCommit)
+                        .reach(
+                                WebPageStation.at(stalled.url())
+                                        .inSameTab(hiddenControlsPage.page()));
+                stalled.assertReleasedInTime();
+                assertFalse(
+                        "Cross-origin redirect should snap without slide-in animation ("
+                                + offsetRecorder.describeOffsets()
+                                + ")",
+                        offsetRecorder.mSawIntermediateOffset);
+            }
+        }
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void topControlsShownOnSameOriginLinkNavigationWhenFeatureDisabled() throws Throwable {
+        try (TestWebServer webServer = TestWebServer.start();
+                StalledResponse stalled = StalledResponse.register(webServer, "/slow.html")) {
+            verifyPreCommitRevealAndCommit(
+                    loadStartPageAndHideControls(webServer, "/slow.html"), stalled);
+        }
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK)
     public void twoStepPullToRefreshWhenTopControlsHidden() throws Throwable {
         // Compare against window.innerHeight (expanded viewport while controls are hidden);
@@ -280,36 +525,125 @@ public class BrowserControlsPTTest {
         }
     }
 
-    private ScrolledOffWebPageStation navigateFromHiddenTopControlsToSameOriginPage(
-            EmbeddedTestServer testServer, String destinationPath) throws Throwable {
-        String destinationUrl = testServer.getURL(destinationPath);
+    private <T extends WebPageStation> void verifyPreCommitRevealAndCommit(
+            HiddenControlsPage<T> hiddenControlsPage, StalledResponse stalled) {
+        hiddenControlsPage
+                .clickLinkViaDomTo()
+                .waitForAnd(
+                        stalled.requestReceivedCondition(),
+                        tabControlsConstraints(
+                                hiddenControlsPage.page(), BrowserControlsState.SHOWN))
+                .reach(hiddenControlsPage.scrolledOffFacility().shownWithToolbar());
+        assertEquals(
+                hiddenControlsPage.startUrl(),
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> hiddenControlsPage.page().getTab().getUrl().getSpec()));
+
+        hiddenControlsPage
+                .page()
+                .runTo(stalled::releaseCommit)
+                .reach(WebPageStation.at(stalled.url()).inSameTab(hiddenControlsPage.page()));
+        stalled.assertReleasedInTime();
+    }
+
+    private HiddenControlsPage<TopBottomLinksPageStation> hideControlsOnEmbeddedPage(
+            String destinationHref) throws Throwable {
         // Extend the page to 400vh and scroll controls off inside a Public Transit Trip using
         // visible-viewport coordinates so the drag clears BrowserControlsScrollSnapAnimation's
         // trigger threshold on high-density screens without hitting the bottom exclusion zone.
         executeJavaScriptAndWaitForResult(
                 mPage.webContentsElement.value(),
                 "document.body.style.height = '400vh';"
-                        + " document.getElementById('bottom_link').href = '"
-                        + destinationPath
-                        + "';");
-        mPage.runTo(() -> dragVerticallyInVisibleViewport(mActivity, /* dragDown= */ false))
-                .withRetry()
-                .exitFacilityAnd(mPage.topFacility)
-                .reach(BrowserControlsFacility.scrolledOffWithToolbar(mPage));
+                        + "document.getElementById('bottom_link').href = "
+                        + JSONObject.quote(destinationHref)
+                        + ";");
+        // Wait for the 400vh body height to commit to the compositor before dragging.
+        mViewportTestUtils.waitForFramePresented();
+        BrowserControlsFacility<TopBottomLinksPageStation> scrolledOff =
+                scrollControlsOff(mPage, mPage.topFacility);
+        String startUrl =
+                ThreadUtils.runOnUiThreadBlocking(() -> mPage.getTab().getUrl().getSpec());
+        return new HiddenControlsPage<>(mPage, startUrl, "bottom_link", scrolledOff);
+    }
 
-        // Click via DOM rather than touch because edge-to-edge can place links behind the system
-        // gesture navigation bar once browser controls scroll off.
+    /** Navigates away from {@link #mPage} to a {@link TestWebServer} page and hides controls. */
+    private HiddenControlsPage<WebPageStation> loadStartPageAndHideControls(
+            TestWebServer webServer, String destinationHref) throws Throwable {
+        String startUrl =
+                webServer.setResponse(
+                        "/start.html",
+                        htmlPageWithoutFavicon(
+                                "<body style=\"margin: 0; height: 400vh;\">"
+                                        + "<a id=\"nav_link\" href=\""
+                                        + destinationHref
+                                        + "\">Next</a></body>"),
+                        HTML_CONTENT_TYPE_HEADERS);
+        WebPageStation startPage = mPage.loadWebPageProgrammatically(startUrl);
+        BrowserControlsFacility<WebPageStation> scrolledOff = scrollControlsOff(startPage);
+        return new HiddenControlsPage<>(startPage, startUrl, "nav_link", scrolledOff);
+    }
+
+    private <T extends WebPageStation> BrowserControlsFacility<T> scrollControlsOff(
+            T page, Facility<?>... facilitiesToExit) throws Throwable {
+        BrowserControlsFacility<T> scrolledOff =
+                page.runTo(
+                                () ->
+                                        dragVerticallyInVisibleViewport(
+                                                page.getActivity(), /* dragDown= */ false))
+                        .withRetry()
+                        .exitFacilitiesAnd(facilitiesToExit)
+                        .reach(BrowserControlsFacility.scrolledOffWithToolbar(page));
+        // Settle trailing scroll-off frames before attaching offset recorders or navigating.
+        mViewportTestUtils.waitForFramePresented();
+        return scrolledOff;
+    }
+
+    // Avoids /favicon.ico requests queuing behind a stalled response on single-threaded
+    // TestWebServer.
+    private static String htmlPageWithoutFavicon(String body) {
+        return "<!doctype html>"
+                + "<meta name=\"viewport\" content=\"width=device-width\">"
+                + "<link rel=\"icon\" href=\"data:,\">"
+                + body;
+    }
+
+    private ScrolledOffWebPageStation navigateFromHiddenTopControlsToSameOriginPage(
+            EmbeddedTestServer testServer, String destinationPath) throws Throwable {
+        String destinationUrl = testServer.getURL(destinationPath);
+        HiddenControlsPage<TopBottomLinksPageStation> hiddenControlsPage =
+                hideControlsOnEmbeddedPage(destinationPath);
+
         var destinationBuilder =
                 ScrolledOffWebPageStation.newBuilder()
                         .withExpectedUrlSubstring(destinationUrl)
-                        .inSameTab(mPage);
-        ScrolledOffWebPageStation destination =
-                mPage.runJsTo("document.getElementById('bottom_link').click()")
-                        .reach(destinationBuilder);
+                        .inSameTab(hiddenControlsPage.page());
+        ScrolledOffWebPageStation destination;
+        try (var offsetRecorder =
+                new ControlsOffsetRecorder(hiddenControlsPage.page().getActivity())) {
+            destination = hiddenControlsPage.clickLinkViaDomTo().reach(destinationBuilder);
+            assertFalse(
+                    "Same-origin navigation should keep controls hidden without transient reveal ("
+                            + offsetRecorder.describeOffsets()
+                            + ")",
+                    offsetRecorder.mSawNonHiddenOffset);
+        }
         // Ensure the committed document's RenderFrameMetadata (including root_overflow_y_hidden)
         // has been produced and presented before subsequent gestures.
         mViewportTestUtils.waitForFramePresented();
         return destination;
+    }
+
+    private static Condition tabControlsConstraints(
+            CtaPageStation station, @BrowserControlsState int expected) {
+        return SimpleConditions.uiThreadCondition(
+                "Tab browser controls constraints is "
+                        + BrowserControlsStateCondition.constraintsToString(expected),
+                () ->
+                        Condition.whetherEquals(
+                                expected,
+                                TabBrowserControlsConstraintsHelper.getConstraints(
+                                        station.getTab()),
+                                BrowserControlsStateCondition::constraintsToString));
     }
 
     /**
