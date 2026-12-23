@@ -168,10 +168,9 @@ void CdmPrefServiceHelper::ClearCdmPreferenceData(
     const base::RepeatingCallback<bool(const GURL&)>& filter) {
   DVLOG(1) << __func__ << " From [" << start << ", " << end << "]";
 
-  ScopedDictPrefUpdate update(user_prefs, prefs::kMediaCdmOriginData);
-
   std::vector<std::string> origins_to_delete;
-  for (auto [origin, origin_value] : *update) {
+  for (auto [origin, origin_value] :
+       user_prefs->GetDict(prefs::kMediaCdmOriginData)) {
     // Null filter indicates that we should delete everything.
     if (filter && !filter.Run(GURL(origin))) {
       continue;
@@ -198,8 +197,11 @@ void CdmPrefServiceHelper::ClearCdmPreferenceData(
   }
 
   // Remove CDM preference data.
-  for (const auto& origin_str : origins_to_delete) {
-    update->Remove(origin_str);
+  if (!origins_to_delete.empty()) {
+    ScopedDictPrefUpdate update(user_prefs, prefs::kMediaCdmOriginData);
+    for (const auto& origin_str : origins_to_delete) {
+      update->Remove(origin_str);
+    }
   }
 
   DVLOG(1) << __func__ << "Done removing CDM preference data";
