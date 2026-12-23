@@ -1543,6 +1543,43 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
     });
 
+    // Regression test for crbug.com/590502199: on a thread switch the
+    // browser can drop a tab context that was attached just before the
+    // switch, and then suggests the same tab again for the new thread.
+    test(
+        'chip dropped by the browser can be re-suggested for the same tab',
+        async () => {
+          loadTimeData.overrideValues({
+            webUIOmniboxAskGAboutThisPageEnabled: true,
+          });
+          await mountApp();
+          const {innerComposebox, wrapper} = parts;
+          wrapper.isSidePanel = true;
+          await wrapper.updateComplete;
+          await innerComposebox.updateComplete;
+
+          const tab = createTabInfo(1, 'Auto tab', 'https://a.example.com');
+          await expectAddTabContext(
+              AUTO_TOKEN, () => pushAutoTab(tab, 'OmniboxPageAction'));
+          await settle();
+          assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
+
+          await pushAutoTab(null, 'OmniboxPageAction');
+          searchboxCallbackRouterRemote.onContextualInputStatusChanged(
+              AUTO_TOKEN, ContextUploadStatus.kUploadReplaced, null);
+          await searchboxCallbackRouterRemote.$.flushForTesting();
+          await settle();
+          assertEquals(0, innerComposebox.attachedContext.size);
+          assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
+
+          await expectAddTabContext(
+              REPLACEMENT_TOKEN, () => pushAutoTab(tab, 'OmniboxPageAction'));
+          await settle();
+          assertEquals(1, innerComposebox.attachedContext.size);
+          assertTrue(hasFileWithTabId(1));
+          assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
+        });
+
     test(
         'ghost file upload finishing before addTabContext stays completed',
         async () => {

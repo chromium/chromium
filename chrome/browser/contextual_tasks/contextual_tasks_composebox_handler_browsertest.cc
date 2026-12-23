@@ -29,6 +29,7 @@
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
@@ -70,6 +71,7 @@
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/lens/contextual_input.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -2142,6 +2144,93 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
 
   EXPECT_EQ(handler_->GetNumTabsDelayed(), 0);
   EXPECT_FALSE(handler_->IsAnyContextUploading());
+}
+
+// Regression test for crbug.com/590502199. A tab that the page attached just
+// before a task change is dropped by OnTaskChanged(). The page must be told, or
+// it keeps showing a chip for context the browser no longer has.
+IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
+                       OnTaskChanged_NotifiesPageOfDroppedDelayedTab) {
+  tabs::TabInterface* active_tab =
+      TabListInterface::From(browser())->GetActiveTab();
+  int32_t active_tab_id = active_tab->GetHandle().raw_value();
+  std::optional<base::UnguessableToken> token_opt;
+  base::MockCallback<ContextualSearchboxHandler::AddTabContextCallback>
+      callback;
+  EXPECT_CALL(callback, Run(testing::_)).WillOnce([&](const auto& result) {
+    ASSERT_TRUE(result.has_value());
+    token_opt = result.value();
+  });
+  handler_->AddTabContext(active_tab_id, /*delay_upload=*/true,
+                          searchbox::mojom::TabAttachmentSource::kAutoActive,
+                          callback.Get());
+  ASSERT_TRUE(token_opt.has_value());
+  ASSERT_EQ(handler_->GetNumTabsDelayed(), 1);
+
+  EXPECT_CALL(mock_searchbox_page_, OnContextualInputStatusChanged(
+                                        testing::_, testing::_, testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      mock_searchbox_page_,
+      OnContextualInputStatusChanged(
+          *token_opt, contextual_search::ContextUploadStatus::kUploadReplaced,
+          testing::_))
+      .Times(1);
+
+  handler_->OnTaskChanged();
+  searchbox_page_receiver_.FlushForTesting();
+
+  EXPECT_EQ(handler_->GetNumTabsDelayed(), 0);
+}
+
+// Same as above, for a tab whose context was uploaded immediately.
+IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
+                       OnTaskChanged_NotifiesPageOfDroppedUploadedTab) {
+  tabs::TabInterface* active_tab = browser()->GetActiveTabInterface();
+  ASSERT_NE(active_tab, nullptr);
+  int32_t tab_handle_id = active_tab->GetHandle().raw_value();
+  SessionID session_id = sessions::SessionTabHelper::IdForTab(web_contents());
+
+  EXPECT_CALL(*mock_tab_controller_, GetPageContext(testing::_))
+      .WillRepeatedly([session_id](auto callback) {
+        auto data = std::make_unique<lens::ContextualInputData>();
+        data->context_id = 123;
+        data->tab_session_id = session_id;
+        data->is_page_context_eligible = true;
+        data->page_url = GURL("https://example.com");
+        std::move(callback).Run(std::move(data));
+      });
+
+  base::MockCallback<ContextualTasksComposeboxHandler::AddTabContextCallback>
+      callback;
+  std::optional<base::UnguessableToken> token_opt;
+  base::RunLoop run_loop;
+  EXPECT_CALL(callback, Run(testing::_)).WillOnce([&](const auto& result) {
+    ASSERT_TRUE(result.has_value());
+    token_opt = result.value();
+    run_loop.Quit();
+  });
+  handler_->AddTabContext(tab_handle_id, /*delay_upload=*/false,
+                          searchbox::mojom::TabAttachmentSource::kAutoActive,
+                          callback.Get());
+  run_loop.Run();
+  ASSERT_TRUE(token_opt.has_value());
+  ASSERT_THAT(handler_->GetSelectedTabIds(), testing::Contains(tab_handle_id));
+
+  EXPECT_CALL(mock_searchbox_page_, OnContextualInputStatusChanged(
+                                        testing::_, testing::_, testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      mock_searchbox_page_,
+      OnContextualInputStatusChanged(
+          *token_opt, contextual_search::ContextUploadStatus::kUploadReplaced,
+          testing::_))
+      .Times(1);
+
+  handler_->OnTaskChanged();
+  searchbox_page_receiver_.FlushForTesting();
+
+  EXPECT_THAT(handler_->GetSelectedTabIds(), testing::IsEmpty());
 }
 
 // Verifies that a genuine upload expiration reported by the context controller
@@ -4790,24 +4879,39 @@ IN_PROC_BROWSER_TEST_F(
       TabListInterface::From(browser())->GetActiveTab();
   ASSERT_NE(active_tab, nullptr);
   const int32_t active_tab_id = active_tab->GetHandle().raw_value();
+  const SessionID tab_session_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+
+  // Upload the tab immediately so its token is minted by the session handle;
+  // only such tokens can be submitted (delayed tabs are never submitted).
+  EXPECT_CALL(*mock_tab_controller_, GetPageContext(testing::_))
+      .WillRepeatedly([tab_session_id](auto callback) {
+        auto data = std::make_unique<lens::ContextualInputData>();
+        data->context_id = 123;
+        data->tab_session_id = tab_session_id;
+        data->is_page_context_eligible = true;
+        data->page_url = GURL("https://example.com");
+        std::move(callback).Run(std::move(data));
+      });
   std::optional<base::UnguessableToken> token_opt;
   base::MockCallback<ContextualSearchboxHandler::AddTabContextCallback>
       callback;
+  base::RunLoop run_loop;
   EXPECT_CALL(callback, Run(testing::_)).WillOnce([&](const auto& result) {
     ASSERT_TRUE(result.has_value());
     token_opt = result.value();
+    run_loop.Quit();
   });
-  handler_->AddTabContext(active_tab_id, /*delay_upload=*/true,
+  handler_->AddTabContext(active_tab_id, /*delay_upload=*/false,
                           searchbox::mojom::TabAttachmentSource::kContextMenu,
                           callback.Get());
+  run_loop.Run();
   ASSERT_TRUE(token_opt.has_value());
   const auto submitted_token = *token_opt;
   ASSERT_THAT(handler_->GetSelectedTabIds(), testing::Contains(active_tab_id));
 
   session_handle_->SetSubmittedContextTokens({submitted_token});
 
-  const SessionID tab_session_id =
-      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
   session_handle_->SetPersistedTabs(
       {{tab_session_id, {submitted_token, lens::LensOverlayRequestId()}}});
   session_handle_->set_deselected_tabs_urls(
@@ -4818,7 +4922,19 @@ IN_PROC_BROWSER_TEST_F(
   restored_tab.title = "Restored";
   session_handle_->SetRestoredTabs({restored_tab});
 
+  // The page no longer tracks the submitted tab as an attachment, so it must
+  // not be told the tab was dropped; otherwise the status is stashed in the
+  // page's `earlyTerminalUploads` map and never consumed.
+  EXPECT_CALL(mock_searchbox_page_, OnContextualInputStatusChanged(
+                                        testing::_, testing::_, testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(
+      mock_searchbox_page_,
+      OnContextualInputStatusChanged(submitted_token, testing::_, testing::_))
+      .Times(0);
+
   handler_->OnTaskChanged();
+  searchbox_page_receiver_.FlushForTesting();
 
   EXPECT_TRUE(session_handle_->GetSubmittedContextTokens().empty());
   EXPECT_TRUE(session_handle_->GetPersistedTabs().empty());

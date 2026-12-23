@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <optional>
 #include <set>
+#include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/base64.h"
@@ -588,6 +589,32 @@ void ContextualTasksComposeboxHandler::UpdateStateFromUrl(const GURL& url) {
 }
 
 void ContextualTasksComposeboxHandler::OnTaskChanged() {
+  // The page can attach a tab right before the task changes (e.g. the
+  // auto-suggested tab when starting a new thread). ClearFiles() drops that
+  // context here without the page knowing, so remember the attached tabs and
+  // tell the page about the ones that are gone below. Tabs already submitted
+  // in the previous thread are skipped: the page has already removed them from
+  // its attached context, so a kUploadReplaced status for them would only be
+  // stashed in its `earlyTerminalUploads` map and never consumed. Delayed tabs
+  // are never submitted (their tokens are minted locally rather than by the
+  // session handle, and SubmitQuery() clears `delayed_tabs_` before uploading
+  // them), so they are always included.
+  std::set<base::UnguessableToken> submitted_tokens;
+  if (auto* session_handle = GetContextualSessionHandle()) {
+    for (const auto& token :
+         session_handle->GetActiveSubmittedContextTokens()) {
+      submitted_tokens.insert(token);
+    }
+  }
+  std::vector<base::UnguessableToken> attached_tab_tokens;
+  for (const auto& [token, tab_id] : selected_tabs) {
+    if (!submitted_tokens.contains(token)) {
+      attached_tab_tokens.push_back(token);
+    }
+  }
+  for (const auto& [token, tab_id] : delayed_tabs_) {
+    attached_tab_tokens.push_back(token);
+  }
   if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox)) {
     // The session handle can be carried over from the side panel WebContents
     // (via UpdateContextualSearchWebContentsHelperForTask) and still hold the
@@ -604,6 +631,13 @@ void ContextualTasksComposeboxHandler::OnTaskChanged() {
     }
   }
   ClearFiles(/*should_block_auto_suggested_tabs=*/false);
+  if (SearchboxHandler::page_) {
+    for (const auto& token : attached_tab_tokens) {
+      SearchboxHandler::page_->OnContextualInputStatusChanged(
+          token, contextual_search::ContextUploadStatus::kUploadReplaced,
+          std::nullopt);
+    }
+  }
   SetSmartTabSharingActive(false);
   if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox)) {
     if (auto* browser = web_ui_interface_->GetBrowser()) {
