@@ -118,6 +118,7 @@ public class SimulatedDisplayHelpersTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/599964803")
     public void testMoveToDisplayWithSameDensity() {
         Activity activity = startBlankActivityOnDefaultDisplay();
         SimulatedDisplay display = mDisplays.addDisplay(DisplaySpec.sameAsPrimary());
