@@ -53,7 +53,7 @@ ${!this.isSidePanel_ ? html`
         ${this.launchpadEnabled_ ? html`
           <a role="menuitem" href="#launchpad" data-route="launchpad"
               class="cr-nav-menu-item">
-            <cr-icon icon="cr:chrome-extension-filled"></cr-icon>
+            <cr-icon icon="context-hub:summarize-auto"></cr-icon>
             LaunchPad
           </a>
         ` : ''}

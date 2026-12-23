@@ -439,7 +439,9 @@ suite('TodoItem', () => {
         assertNull(query('.todo-metadata'));
         query<CrIconButtonElement>('#moreButton')!.click();
         await microtasksFinished();
-        assertTrue(!!query('#menuViewSourceButton'));
+        const viewSourceButton = query('#menuViewSourceButton');
+        assertTrue(!!viewSourceButton);
+        assertEquals('View source', viewSourceButton.textContent.trim());
       });
 
   test('feedback mode toggles thumbs and score visibility', async () => {
@@ -610,6 +612,9 @@ suite('TodoItem', () => {
 
     const menu = query<CrActionMenuElement>('#menu')!;
     assertTrue(menu.open);
+    const moreButtonRect = moreButton.getBoundingClientRect();
+    const menuRect = menu.$.dialog.getBoundingClientRect();
+    assertTrue(menuRect.top >= moreButtonRect.bottom);
 
     query<HTMLButtonElement>('#dismissButton')!.click();
     const dismissArgs = await launchpadHandler.whenCalled('updateTaskStatus');

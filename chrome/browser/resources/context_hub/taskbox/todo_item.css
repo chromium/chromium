@@ -13,6 +13,7 @@
   border-radius: 16px;
   container-type: inline-size;
   display: block;
+  font-family: 'Google Sans Text', Roboto, sans-serif;
   overflow: hidden;
   transition: background-color 150ms ease;
 }
@@ -225,6 +226,7 @@
 .action-pill-button {
   font-size: 13px;
   font-weight: 500;
+  min-width: 0;
   padding: 0 12px;
   white-space: nowrap;
 }

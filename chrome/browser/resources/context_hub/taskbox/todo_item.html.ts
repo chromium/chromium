@@ -122,7 +122,7 @@ export function getHtml(this: TodoItemElement) {
     <button class="dropdown-item" id="menuViewSourceButton"
         @click="${this.onMenuViewSourceClick_}">
       <cr-icon class="menu-item-icon" icon="cr:open-in-new"></cr-icon>
-      <span>View source(s)</span>
+      <span>View source</span>
     </button>
   ` : nothing}
   ${this.feedbackMode && this.hasBugReportUrl_() ? html`

@@ -15,6 +15,11 @@
   color: var(--cr-primary-text-color);
   display: flex;
   flex-direction: column;
+  /* TODO(crbug.com/599926850): Remove hardcoded font-family overrides across
+   * Context Hub (app.css, ai_taskbox.css, todo_item.css) to inherit from
+   * text_defaults.css, or consolidate into a shared CSS custom property with
+   * consistent fallbacks. */
+  font-family: 'Google Sans Text', 'Google Sans', Roboto, sans-serif;
   height: 100vh;
   overflow: hidden;
 }
@@ -33,6 +38,7 @@
 .logo-section {
   align-items: center;
   display: flex;
+  font-family: 'Google Sans', Roboto, sans-serif;
   font-size: 22px;
   font-weight: 500;
   gap: 16px;
@@ -110,6 +116,10 @@ aside {
 
 .view-host {
   display: contents;
+}
+
+.cr-nav-menu-item cr-icon {
+  margin-inline-end: 16px;
 }
 
 .cr-nav-menu-item.disabled {

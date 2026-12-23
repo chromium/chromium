@@ -10,6 +10,7 @@ import '//resources/cr_elements/icons.html.js';
 import '../icons.html.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {AnchorAlignment} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -398,7 +399,11 @@ export class TodoItemElement extends CrLitElement {
 
   protected onMoreButtonClick_(e: Event) {
     e.stopPropagation();
-    this.$.menu.showAt(e.currentTarget as HTMLElement);
+    this.$.menu.showAt(e.currentTarget as HTMLElement, {
+      anchorAlignmentX: AnchorAlignment.BEFORE_END,
+      anchorAlignmentY: AnchorAlignment.AFTER_END,
+      noOffset: true,
+    });
   }
 
   private resetInFlightStatusState_(flushPendingCompletion: boolean) {

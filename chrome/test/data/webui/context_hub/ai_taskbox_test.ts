@@ -16,7 +16,7 @@ import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_b
 import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -237,6 +237,7 @@ suite('AiTaskboxLaunchpad', () => {
     assertEquals(1, handler.getCallCount('generateTasks'));
     assertTrue(refreshButton.disabled);
     assertTrue(refreshButton.hidden);
+    assertEquals('none', getComputedStyle(refreshButton).display);
     assertTrue(!!$('.spinner'));
     assertEquals('Refreshing...', statusText.textContent.trim());
 
@@ -257,6 +258,7 @@ suite('AiTaskboxLaunchpad', () => {
 
     assertFalse(refreshButton.disabled);
     assertFalse(refreshButton.hidden);
+    assertNotEquals('none', getComputedStyle(refreshButton).display);
     assertFalse(!!$('.spinner'));
     assertEquals('Updated just now', statusText.textContent.trim());
     assertDeepEquals(
@@ -319,9 +321,14 @@ suite('AiTaskboxLaunchpad', () => {
     $<CrIconButtonElement>('#refreshButton')!.click();
     await microtasksFinished();
 
-    assertFalse($<CrIconButtonElement>('#refreshButton')!.disabled);
+    const refreshButton = $<CrIconButtonElement>('#refreshButton')!;
+    assertFalse(refreshButton.disabled);
+    assertTrue(refreshButton.classList.contains('icon-refresh'));
+    assertEquals('Refresh to-dos', refreshButton.getAttribute('title'));
+    assertEquals('Refresh to-dos', refreshButton.getAttribute('aria-label'));
     assertEquals('Your to-dos', $('.greeting-title')!.textContent.trim());
     assertTrue(!!$('.empty-icon-circle.error'));
+    assertNull($('.empty-clover-bg'));
     assertEquals(
         'cr:error',
         $('.empty-icon-circle.error cr-icon')!.getAttribute('icon'));
@@ -336,6 +343,7 @@ suite('AiTaskboxLaunchpad', () => {
 
     const errorRefreshButton = $<CrButtonElement>('.empty-refresh-button')!;
     assertTrue(!!errorRefreshButton);
+    assertTrue(!!errorRefreshButton.querySelector('.icon-refresh'));
     handler.setResultFor('generateTasks', Promise.resolve({success: true}));
     errorRefreshButton.click();
     await microtasksFinished();
@@ -420,6 +428,7 @@ suite('AiTaskboxLaunchpad', () => {
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
             'No to-dos yet', $('.empty-title')!.textContent.trim());
+        assertNull($('.empty-clover-bg'));
 
         // After an explicit generation returning no active tasks with a server
         // generation timestamp, both the timestamp and "You're all caught up!"
@@ -445,6 +454,10 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(
             'New to-dos from your apps and tabs will show up here.',
             $('.empty-subtitle')!.textContent.trim());
+        assertTrue(!!$('.empty-icon-circle.caught-up'));
+        const cloverBg = $('.empty-clover-bg');
+        assertTrue(!!cloverBg);
+        assertEquals('context-hub:cookie', cloverBg.getAttribute('icon'));
         assertNull($('.empty-refresh-button'));
       });
 
@@ -727,6 +740,7 @@ suite('AiTaskboxLaunchpad', () => {
 
     assertFalse(refreshButton.disabled);
     assertFalse(refreshButton.hidden);
+    assertNotEquals('none', getComputedStyle(refreshButton).display);
     assertFalse(!!$('.spinner'));
     assertEquals('Updated just now', statusText.textContent.trim());
     assertDeepEquals(
@@ -747,6 +761,7 @@ suite('AiTaskboxLaunchpad', () => {
 
     assertFalse(refreshButton.disabled);
     assertFalse(refreshButton.hidden);
+    assertNotEquals('none', getComputedStyle(refreshButton).display);
     assertFalse(!!$('.spinner'));
     assertEquals('Updated just now', statusText.textContent.trim());
     assertDeepEquals(
@@ -1181,6 +1196,7 @@ suite('AiTaskboxLaunchpad', () => {
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
             'No to-dos yet', $('.empty-title')!.textContent.trim());
+        assertNull($('.empty-clover-bg'));
       });
 
   test('treats invalid lastGenerationTime values as absent', async () => {

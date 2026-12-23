@@ -54,6 +54,7 @@ interface EmptyCardConfig {
   title: string;
   subtitle: string;
   showRefresh: boolean;
+  showCloverBg: boolean;
 }
 
 export interface AiTaskboxElement {
@@ -549,6 +550,7 @@ export class AiTaskboxElement extends CrLitElement {
         subtitle:
             'Check your connection or try refreshing again in a moment.',
         showRefresh: true,
+        showCloverBg: false,
       };
     }
     if (this.lastGmailGenerationTime_ !== null) {
@@ -558,6 +560,7 @@ export class AiTaskboxElement extends CrLitElement {
         title: 'You\'re all caught up',
         subtitle: 'New to-dos from your apps and tabs will show up here.',
         showRefresh: false,
+        showCloverBg: true,
       };
     }
     return {
@@ -568,6 +571,7 @@ export class AiTaskboxElement extends CrLitElement {
           'To-dos from your Gmail and Chrome activity will show up here ' +
           'once synced.',
       showRefresh: true,
+      showCloverBg: false,
     };
   }
 

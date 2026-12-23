@@ -31,9 +31,9 @@ export function getHtml(this: AiTaskboxElement) {
         <span class="last-updated-text">
           ${this.getRefreshStatusText_()}
         </span>
-        <cr-icon-button id="refreshButton" iron-icon="cr:sync" title="Refresh"
-            aria-label="Refresh Todos" ?hidden="${this.isGeneratingGmailTodos_}"
-            ?disabled="${
+        <cr-icon-button id="refreshButton" class="icon-refresh no-overlap"
+            title="Refresh to-dos" aria-label="Refresh to-dos"
+            ?hidden="${this.isGeneratingGmailTodos_}" ?disabled="${
   !this.launchpadEnabled_ || this.isGeneratingGmailTodos_}"
             @click="${this.onGenerateGmailTodosClick_}">
         </cr-icon-button>
@@ -83,6 +83,15 @@ export function getHtml(this: AiTaskboxElement) {
                 ${
                   this.getEmptyCardConfig_()
                       .circleClass}">
+              ${
+                  this.getEmptyCardConfig_()
+                      .showCloverBg ?
+                  html`
+                <cr-icon class="empty-clover-bg" icon="context-hub:cookie"
+                    aria-hidden="true">
+                </cr-icon>
+              ` :
+                                ''}
               <cr-icon icon="${
                   this.getEmptyCardConfig_()
                       .icon}"></cr-icon>
@@ -104,6 +113,10 @@ export function getHtml(this: AiTaskboxElement) {
               <cr-button class="tonal-button empty-refresh-button"
                   ?disabled="${!this.launchpadEnabled_}"
                   @click="${this.onGenerateGmailTodosClick_}">
+                <span slot="prefix-icon"
+                    class="cr-icon icon-refresh empty-refresh-icon"
+                    aria-hidden="true">
+                </span>
                 Refresh
               </cr-button>
             ` :
