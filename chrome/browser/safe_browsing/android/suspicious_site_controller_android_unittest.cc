@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/common/url_constants.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -187,6 +188,8 @@ class SuspiciousSiteControllerAndroidTest
   void AttachWindow() {
     if (!window_) {
       window_ = ui::WindowAndroid::CreateForTesting();
+    }
+    if (!web_contents()->GetTopLevelNativeWindow()) {
       window_->get()->AddChild(web_contents()->GetNativeView());
     }
   }
@@ -2404,6 +2407,226 @@ TEST_F(SuspiciousSiteControllerAndroidTest, PrerenderedFrameResourceIsIgnored) {
   SuspiciousSiteControllerAndroid::ShowForWebContents(web_contents(), resource);
   EXPECT_FALSE(
       SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       BackToSafetySkipsSuspiciousAndBlobEntries) {
+  const GURL safe_url("https://safe.com/");
+  const GURL suspicious_url("https://suspicious.com/page");
+  const GURL first_blob_url("blob:https://suspicious.com/1234-5678");
+  const GURL second_blob_url("blob:https://suspicious.com/5678-9012");
+
+  NavigateAndCommit(safe_url);
+
+  SuspiciousSiteControllerAndroid* controller =
+      AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      first_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      second_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()),
+            controller);
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            safe_url);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       BackToSafetySkipsSameHostPushStateAndDataEntries) {
+  const GURL safe_url("https://safe.com/");
+  const GURL suspicious_url("https://suspicious.com/page");
+  const GURL push_state_url("https://suspicious.com/spoof");
+  const GURL data_url("data:text/html,spoof");
+  const GURL blob_url("blob:https://suspicious.com/1234-5678");
+
+  NavigateAndCommit(safe_url);
+
+  SuspiciousSiteControllerAndroid* controller =
+      AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      push_state_url, web_contents()->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  content::NavigationSimulator::CreateRendererInitiated(
+      data_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()),
+            controller);
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            safe_url);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       BackToSafetyHandlesOpaqueAndCrossHostBlobsRedirectsAndNtpFallback) {
+  const GURL other_blob_url("blob:https://other.com/keep");
+  const GURL safe_url("https://safe.com/");
+  const GURL original_hop_url("https://origin-hop.com/start");
+  const GURL redirect_hop_url("https://mid-hop.com/mid");
+  const GURL suspicious_url("https://suspicious.com/page");
+  const GURL opaque_blob_url("blob:null/opaque-1");
+  const GURL same_host_blob_url("blob:https://suspicious.com/second");
+
+  // 1. Preceding cross-host non-opaque blob: entry must not be skipped, while
+  // opaque blob:null and flagged entries are skipped.
+  NavigateAndCommit(other_blob_url);
+  SuspiciousSiteControllerAndroid* controller =
+      AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  content::NavigationSimulator::CreateRendererInitiated(
+      opaque_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      same_host_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()),
+            controller);
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            other_blob_url);
+
+  // 2. resource->original_url and resource->redirect_urls are skipped.
+  NavigateAndCommit(safe_url);
+  NavigateAndCommit(original_hop_url);
+  NavigateAndCommit(redirect_hop_url);
+  AttachWindow();
+  auto nav2 = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  nav2->Start();
+  security_interstitials::UnsafeResource resource;
+  resource.original_url = original_hop_url;
+  resource.redirect_urls = {redirect_hop_url};
+  resource.url = suspicious_url;
+  resource.threat_type = SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+  resource.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource.is_async_check = true;
+  resource.navigation_id = nav2->GetNavigationHandle()->GetNavigationId();
+  resource.rfh_locator =
+      security_interstitials::UnsafeResourceLocator::CreateForFrameTreeNodeId(
+          web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId().value());
+  SuspiciousSiteControllerAndroid::ShowForWebContents(web_contents(), resource);
+  controller = SuspiciousSiteControllerAndroid::FromWebContents(web_contents());
+  ASSERT_NE(controller, nullptr);
+  nav2->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      same_host_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            safe_url);
+
+  // 3. Exhausting all entries falls back to the New Tab Page.
+  SetContents(CreateTestWebContents());
+  controller = AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  content::NavigationSimulator::CreateRendererInitiated(
+      same_host_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetVisibleURL(), GURL(chrome::kChromeUINewTabURL));
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       BackToSafetyHandlesFilesystemAboutBlankAndFileEntries) {
+  const GURL other_fs_url("filesystem:https://other.com/temporary/keep.html");
+  const GURL same_host_fs_url(
+      "filesystem:https://suspicious.com/temporary/skip.html");
+  const GURL suspicious_url("https://suspicious.com/page");
+  const GURL blob_url("blob:https://suspicious.com/1234-5678");
+  const GURL file_url("file:///tmp/safe.html");
+
+  // 1. Same-host filesystem: and about:blank entries are skipped, while a
+  // preceding cross-host filesystem: entry is preserved.
+  NavigateAndCommit(other_fs_url);
+  NavigateAndCommit(same_host_fs_url);
+  SuspiciousSiteControllerAndroid* controller =
+      AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("about:blank"), web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(web_contents()->GetLastCommittedURL(), GURL("about:blank"));
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()),
+            controller);
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            other_fs_url);
+
+  // 2. A preceding file:/// entry is preserved.
+  SetContents(CreateTestWebContents());
+  NavigateAndCommit(file_url);
+  controller = AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerAndroid::FromWebContents(web_contents()),
+            controller);
+
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            file_url);
+}
+
+TEST_F(SuspiciousSiteControllerAndroidTest,
+       KillSwitchDisablesBackToSafetyHistoryWalk) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kSuspiciousSiteWarningPersistOnNonHttpNavigation);
+
+  const GURL prev_same_host_url("https://suspicious.com/prev");
+  const GURL suspicious_url("https://suspicious.com/page");
+
+  NavigateAndCommit(prev_same_host_url);
+
+  SuspiciousSiteControllerAndroid* controller =
+      AttachWindowAndCommitFlaggedNavigation(suspicious_url);
+  ASSERT_NE(controller, nullptr);
+
+  // With the kill switch disabled, HandleBackNavigation() reverts to GoBack()
+  // instead of walking past same-host entries.
+  controller->HandleBackNavigation(
+      SuspiciousSiteControllerAndroid::UserInteraction::kBackToSafetyButton);
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            prev_same_host_url);
 }
 
 }  // namespace safe_browsing

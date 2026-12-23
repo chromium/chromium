@@ -4,6 +4,7 @@
 
 #include "chrome/browser/safe_browsing/android/suspicious_site_controller_android.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "base/check.h"
@@ -62,6 +63,30 @@ base::OnceClosure* GetShownCallback() {
 base::OnceClosure* GetDismissedCallback() {
   static base::NoDestructor<base::OnceClosure> callback;
   return callback.get();
+}
+
+bool ShouldSkipNonHttpHistoryEntry(const GURL& entry_url,
+                                   std::string_view warning_host) {
+  // Only hostless non-HTTP(S) URLs can be persisted without a Safe Browsing
+  // check (matching `ShouldPersistWarningForDocument()`).
+  if (entry_url.SchemeIsHTTPOrHTTPS() || entry_url.has_host()) {
+    return false;
+  }
+  // `blob:` and `filesystem:` encode their creator's origin in the URL when
+  // non-opaque; skip opaque ones (precursor is not stored in NavigationEntry)
+  // or ones matching the flagged site so unrelated sites' blob pages remain
+  // reachable.
+  if (entry_url.SchemeIsBlob() || entry_url.SchemeIsFileSystem()) {
+    const url::Origin entry_origin = url::Origin::Create(entry_url);
+    return entry_origin.opaque() ||
+           (!warning_host.empty() && entry_origin.host() == warning_host);
+  }
+  // `about:blank`, `about:srcdoc`, and `data:` carry no origin in the URL
+  // itself, so NavigationEntry cannot tell whether the flagged page pushed
+  // them; skip them conservatively without skipping `file:` or other non-web
+  // hostless schemes.
+  return entry_url.IsAboutBlank() || entry_url.IsAboutSrcdoc() ||
+         entry_url.SchemeIs(url::kDataScheme);
 }
 
 }  // namespace
@@ -548,9 +573,44 @@ void SuspiciousSiteControllerAndroid::HandleBackNavigation(
   content::WebContents* contents = web_contents();
   CHECK(contents);
   auto& controller = contents->GetController();
-  if (controller.CanGoBack()) {
-    controller.GoBack();
-  } else {
+  bool navigated_back = false;
+  if (!base::FeatureList::IsEnabled(
+          kSuspiciousSiteWarningPersistOnNonHttpNavigation)) {
+    if (controller.CanGoBack()) {
+      controller.GoBack();
+      navigated_back = true;
+    }
+  } else if (const std::optional<int> back_index =
+                 controller.GetIndexForGoBack();
+             back_index.has_value()) {
+    const std::string_view warning_host = GetWarningSiteHost();
+    for (int i = *back_index; i >= 0; --i) {
+      content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+      if (!entry || entry->GetURL().is_empty()) {
+        continue;
+      }
+      const GURL& entry_url = entry->GetURL();
+      const bool is_flagged_entry =
+          (!warning_host.empty() && entry_url.host() == warning_host) ||
+          (resource_.has_value() &&
+           (entry_url == resource_->original_url ||
+            entry_url == resource_->url ||
+            std::ranges::contains(resource_->redirect_urls, entry_url)));
+      const bool is_persisted_non_http_entry =
+          ShouldSkipNonHttpHistoryEntry(entry_url, warning_host);
+      if (is_flagged_entry || is_persisted_non_http_entry) {
+        continue;
+      }
+      if (i == *back_index) {
+        controller.GoBack();
+      } else {
+        controller.GoToIndex(i);
+      }
+      navigated_back = true;
+      break;
+    }
+  }
+  if (!navigated_back) {
     controller.LoadURLWithParams(content::NavigationController::LoadURLParams(
         GURL(chrome::kChromeUINewTabURL)));
   }
