@@ -920,6 +920,9 @@ WebInputEventResult EventHandler::HandleMousePressEvent(
     return WebInputEventResult::kNotHandled;
 
   HitTestRequest request(HitTestRequest::kActive);
+  if (!mouse_event.FromTouch()) {
+    frame_->LocalFrameRoot().GetEventHandler().CancelDeferredTapActiveTimer();
+  }
   // Save the document point we generate in case the window coordinate is
   // invalidated by what happens when we dispatch the event.
   PhysicalOffset document_point = frame_->View()->ConvertFromRootFrame(
@@ -1203,6 +1206,14 @@ WebInputEventResult EventHandler::HandleMouseMoveOrLeaveEvent(
   MouseEventWithHitTestResults mev = MouseEventWithHitTestResults(
       mouse_event, out_location, HitTestResult(request, out_location));
 
+  // If a prior touch tap deferred clearing its :active state via
+  // `active_interval_timer_`, clear only its :active chain now so the timer
+  // cannot later overwrite the mouse's :hover state without disturbing an
+  // active mouse press or churning :hover.
+  if (!request.ReadOnly() && !request.Active()) {
+    frame_->LocalFrameRoot().GetEventHandler().CancelDeferredTapActiveTimer();
+  }
+
   // We don't want to do a hit-test in MouseLeave scenarios because there
   // might actually be some other frame above this one at the specified
   // coordinate. So we avoid the hit test but still clear the hover/active
@@ -1365,6 +1376,7 @@ WebInputEventResult EventHandler::HandleMouseReleaseEvent(
 
   // Mouse events simulated from touch should not hit-test again.
   DCHECK(!mouse_event.FromTouch());
+  frame_->LocalFrameRoot().GetEventHandler().CancelDeferredTapActiveTimer();
   HitTestRequest::HitTestRequestType hit_type = HitTestRequest::kRelease;
   HitTestRequest request(hit_type);
   MouseEventWithHitTestResults mev = GetMouseEventTarget(request, mouse_event);
@@ -2123,6 +2135,9 @@ GestureEventWithHitTestResults EventHandler::TargetGestureEvent(
       HitTestResultForGestureEvent(gesture_event, hit_type);
   // Now apply hover/active state to the final target.
   HitTestRequest request(hit_type | HitTestRequest::kAllowChildFrameContent);
+  if (!request.ReadOnly() || should_keep_active_for_min_interval) {
+    ClearLastKnownMousePositionInLocalSubtree();
+  }
   if (!request.ReadOnly()) {
     UpdateCrossFrameHoverActiveState(
         request.Active(), event_with_hit_test_results.GetHitTestResult()
@@ -2529,6 +2544,11 @@ void EventHandler::HoverTimerFired(TimerBase*) {
   DCHECK(frame_);
   DCHECK(frame_->GetDocument());
 
+  if (RuntimeEnabledFeatures::ClearMousePositionOnTouchHoverEnabled() &&
+      mouse_event_manager_->IsMousePositionUnknown()) {
+    return;
+  }
+
   if (auto* layout_object = frame_->ContentLayoutObject()) {
     if (LocalFrameView* view = frame_->View()) {
       HitTestRequest request(HitTestRequest::kMove);
@@ -2547,12 +2567,50 @@ void EventHandler::ActiveIntervalTimerFired(TimerBase*) {
   TRACE_EVENT0("input", "EventHandler::activeIntervalTimerFired");
 
   if (frame_ && frame_->GetDocument() && last_deferred_tap_element_) {
+    if (RuntimeEnabledFeatures::ClearMousePositionOnTouchHoverEnabled() &&
+        !last_deferred_tap_element_->isConnected()) {
+      ClearDeferredTapActiveState();
+      return;
+    }
     // FIXME: Enable condition when http://crbug.com/226842 lands
     // m_lastDeferredTapElement.get() == m_frame->document()->activeElement()
     HitTestRequest request(HitTestRequest::kTouchEvent |
                            HitTestRequest::kRelease);
     frame_->GetDocument()->UpdateHoverActiveState(
         request.Active(), !request.Move(), last_deferred_tap_element_.Get());
+  }
+  last_deferred_tap_element_ = nullptr;
+}
+
+void EventHandler::CancelDeferredTapActiveTimer() {
+  DCHECK_EQ(frame_, &frame_->LocalFrameRoot());
+  if (!RuntimeEnabledFeatures::ClearMousePositionOnTouchHoverEnabled() ||
+      !active_interval_timer_.IsActive()) {
+    return;
+  }
+  active_interval_timer_.Stop();
+  ClearDeferredTapActiveState();
+}
+
+void EventHandler::ClearDeferredTapActiveState() {
+  DCHECK_EQ(frame_, &frame_->LocalFrameRoot());
+  if (!last_deferred_tap_element_) {
+    return;
+  }
+  Document* root_doc = frame_->GetDocument();
+  bool did_clear_root = false;
+  Document* doc = &last_deferred_tap_element_->GetDocument();
+  while (doc) {
+    doc->ClearActiveState();
+    if (doc == root_doc) {
+      did_clear_root = true;
+      break;
+    }
+    Element* owner = doc->LocalOwner();
+    doc = owner ? &owner->GetDocument() : nullptr;
+  }
+  if (!did_clear_root && root_doc) {
+    root_doc->ClearActiveState();
   }
   last_deferred_tap_element_ = nullptr;
 }
@@ -2808,6 +2866,27 @@ void EventHandler::ReleaseMouseCaptureFromCurrentFrame() {
     subframe->GetEventHandler().ReleaseMouseCaptureFromCurrentFrame();
   pointer_event_manager_->ReleaseMousePointerCapture();
   capturing_subframe_element_ = nullptr;
+}
+
+void EventHandler::ClearLastKnownMousePositionInLocalSubtree() {
+  DCHECK(frame_->IsLocalRoot());
+  if (!RuntimeEnabledFeatures::ClearMousePositionOnTouchHoverEnabled()) {
+    return;
+  }
+  cursor_update_timer_.Stop();
+  ClearLastKnownMousePositionRecursive();
+}
+
+void EventHandler::ClearLastKnownMousePositionRecursive() {
+  mouse_event_manager_->SetLastMousePositionAsUnknown();
+  hover_timer_.Stop();
+  for (Frame* child = frame_->Tree().FirstChild(); child;
+       child = child->Tree().NextSibling()) {
+    if (auto* child_local_frame = DynamicTo<LocalFrame>(child)) {
+      child_local_frame->GetEventHandler()
+          .ClearLastKnownMousePositionRecursive();
+    }
+  }
 }
 
 void EventHandler::ResetLastMousePositionForWebTest() {
