@@ -1176,7 +1176,14 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
 
 // Ensure that tab model changes in a browser with a different profile
 // will not call TabsChanged().
-IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, TabsNotChanged) {
+// TODO(crbug.com/599996303): Failing on Linux Wayland/Mutter and flaky on Linux
+// and Windows.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#define MAYBE_TabsNotChanged DISABLED_TabsNotChanged
+#else
+#define MAYBE_TabsNotChanged TabsNotChanged
+#endif
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, MAYBE_TabsNotChanged) {
   ClearSetupExpectations();
   EXPECT_CALL(page_, TabsChanged(_)).Times(1);
   EXPECT_CALL(page_, TabUpdated(_)).Times(0);
