@@ -4,9 +4,6 @@
 
 package org.chromium.chrome.browser.reader_mode;
 
-import static androidx.test.espresso.action.ViewActions.swipeLeft;
-import static androidx.test.espresso.action.ViewActions.swipeRight;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.chromium.base.test.transit.Triggers.noopTo;
@@ -153,13 +150,11 @@ public class ReaderModeTest {
 
         noopTo().waitFor(new TabFontSizeCondition(tab, EXPECTED_DEFAULT_FONT_SIZE));
         expandedSheet
-                .fontSizeSlider
-                .performViewActionTo(swipeRight())
+                .setMaxFontSizeTo()
                 .waitFor(new TabFontSizeCondition(tab, expectedMaxFontSize));
 
         expandedSheet
-                .fontSizeSlider
-                .performViewActionTo(swipeLeft())
+                .setMinFontSizeTo()
                 .waitFor(new TabFontSizeCondition(tab, EXPECTED_DEFAULT_FONT_SIZE));
 
         // Collapse the bottom sheet.
