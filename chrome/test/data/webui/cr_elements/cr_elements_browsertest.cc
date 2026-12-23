@@ -86,8 +86,16 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrTooltip) {
   RunTest("cr_elements/cr_tooltip_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrTooltipIcon) {
+  RunTest("cr_elements/cr_tooltip_icon_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrTree) {
   RunTest("cr_elements/cr_tree_test.js", "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrTreeItem) {
+  RunTest("cr_elements/cr_tree_item_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrUrlListItem) {

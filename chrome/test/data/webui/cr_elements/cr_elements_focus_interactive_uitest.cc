@@ -9,6 +9,10 @@
 
 typedef WebUIMochaFocusTest CrElementsFocusTest;
 
+IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrTabBox) {
+  RunTest("cr_elements/cr_tab_box_focus_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrTabs) {
   RunTest("cr_elements/cr_tabs_test.js", "mocha.run()");
 }
