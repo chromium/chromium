@@ -399,7 +399,6 @@ suite('CrComponentsRealboxMatchTest', () => {
     // Virtual focus selection changes, including onto this match's keyword
     // chip, action and remove button, are narrated by the hosting searchbox.
     // The match's own label stays put so nothing else narrates them.
-    matchEl.virtualFocusEnabled = true;
     const match = createAutocompleteMatch();
     match.a11yLabel = 'Search Google';
     match.suggestTemplate.secondaryText = createFormattedString('Google');
@@ -442,7 +441,6 @@ suite('CrComponentsRealboxMatchTest', () => {
   test('VirtualFocusSelectionDoesNotAnnounce', async () => {
     // The hosting searchbox's input narrates virtual focus selection changes,
     // so matches must not compete with it.
-    matchEl.virtualFocusEnabled = true;
     const match = createAutocompleteMatch();
     match.a11yLabel = 'Search Google';
     matchEl.match = match;

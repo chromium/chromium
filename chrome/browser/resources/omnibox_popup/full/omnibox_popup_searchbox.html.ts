@@ -69,7 +69,6 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
     <cr-searchbox-compose-button id="composeButton" slot="compose-button"
         ?dynamic="${this.searchboxDynamicAnimation_}"
         ?has-user-input="${this.hasUserInput_}"
-        ?virtual-focus-enabled="${this.virtualFocusEnabled}"
         ?hidden="${!this.aimButtonVisible_}"
         label-text="${this.aimButtonConfig_.text}"
         tooltip-title="${this.aimButtonConfig_.title}"
@@ -86,7 +85,6 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
   <div class="dropdownContainer">
     <cr-searchbox-dropdown id="matches" part="searchbox-dropdown"
         exportparts="dropdown-content" role="listbox" .result="${this.result}"
-        .virtualFocusEnabled="${this.isVirtualFocusEnabled_()}"
         .selection="${this.selection}"
         ?can-show-secondary-side="${this.canShowSecondarySide}"
         ?has-secondary-side="${this.hasSecondarySide}"

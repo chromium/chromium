@@ -40,7 +40,6 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
     ${this.composeButtonEnabled ? html`
       <cr-searchbox-compose-button id="composeButton" slot="compose-button"
           ?has-user-input="${this.hasUserInput_}"
-          ?virtual-focus-enabled="${this.virtualFocusEnabled}"
           ?has-virtual-focus="${this.isAiModeVirtualFocused()}"
           ?dropdown-is-visible="${this.dropdownIsVisible}"
           @compose-click="${this.onComposeClick_}">
@@ -51,7 +50,6 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
     <cr-searchbox-dropdown id="matches" part="searchbox-dropdown"
         exportparts="dropdown-content" role="listbox" .result="${this.result}"
         .selection="${this.selection}"
-        .virtualFocusEnabled="${this.virtualFocusEnabled}"
         @selection-changed="${this.onSelectionChanged}"
         @match-click="${this.onMatchClick}"
         @keyword-click="${this.onKeywordClick}"

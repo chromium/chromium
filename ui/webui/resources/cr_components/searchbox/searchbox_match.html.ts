@@ -44,8 +44,7 @@ export function getHtml(this: SearchboxMatchElement) {
           hint="${this.match.keywordModel.chipHint}"
           icon-path="//resources/images/icon_search.svg"
           aria-label="${this.match.keywordModel.chipA11y}"
-          @execute-action="${this.onKeywordExecuteAction_}"
-          tabindex="${this.virtualFocusEnabled ? -1 : 1}">
+          @execute-action="${this.onKeywordExecuteAction_}" tabindex="-1">
       </cr-searchbox-action>
     </div>
   ` : ''}
@@ -57,14 +56,13 @@ export function getHtml(this: SearchboxMatchElement) {
             suggestion-contents="${item.suggestionContents}"
             icon-path="${item.iconPath}" aria-label="${item.a11yLabel}"
             action-index="${index}" @execute-action="${this.onExecuteAction_}"
-            tabindex="${this.virtualFocusEnabled ? -1 : 2}">
+            tabindex="-1">
         </cr-searchbox-action>
       </div>
     `)}
   </div>
   <cr-icon-button id="remove"
-      class="action-icon icon-clear ${this.getRemoveCssClass_()}"
-      tabindex="${this.virtualFocusEnabled ? -1 : 3}"
+      class="action-icon icon-clear ${this.getRemoveCssClass_()}" tabindex="-1"
       aria-label="${this.removeButtonAriaLabel_}"
       title="${this.removeButtonTitle_}"
       ?hidden="${!this.match.supportsDeletion}"

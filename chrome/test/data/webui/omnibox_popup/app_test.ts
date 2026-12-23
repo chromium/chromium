@@ -44,6 +44,7 @@ suite('AppTest', function() {
       addContext: 'Add tabs and more',
       contextButtonShapeIsOblong: false,
       composeboxShowLensIcon: false,
+      webuiOmniboxPopupSelectionControlEnabled: false,
     });
 
     testProxy = new TestSearchboxBrowserProxy();
@@ -197,6 +198,52 @@ suite('AppTest', function() {
 
     // Ensure dropdown hides.
     assertFalse(isVisible(app.getDropdown()));
+  });
+
+  test('SelectsFirstDefaultMatchInitiallyAndAfterEmptyResults', async () => {
+    const defaultResult = createAutocompleteResult({
+      input: 'a',
+      matches: [
+        createSearchMatch({allowedToBeDefaultMatch: true}),
+        createSearchMatch({allowedToBeDefaultMatch: false}),
+      ],
+    });
+    const expectedLine0Selection = {
+      line: 0,
+      state: SelectionLineState.kNormal,
+      actionIndex: 0,
+    };
+
+    // Initial result selects line 0 even before `.result` updates from null.
+    testProxy.page.autocompleteResultChanged(defaultResult);
+    await microtasksFinished();
+
+    assertDeepEquals(expectedLine0Selection, app.getDropdown().selection);
+    let matchEls =
+        app.getDropdown().shadowRoot.querySelectorAll('cr-searchbox-match');
+    assertEquals(2, matchEls.length);
+    assertTrue(matchEls[0]!.hasAttribute('selected'));
+    assertFalse(matchEls[1]!.hasAttribute('selected'));
+
+    // Empty result clears selection.
+    testProxy.page.autocompleteResultChanged(
+        createAutocompleteResult({input: '', matches: []}));
+    await microtasksFinished();
+
+    assertDeepEquals(
+        {line: -1, state: SelectionLineState.kNormal, actionIndex: 0},
+        app.getDropdown().selection);
+
+    // Subsequent default match after empty results selects line 0 again.
+    testProxy.page.autocompleteResultChanged(defaultResult);
+    await microtasksFinished();
+
+    assertDeepEquals(expectedLine0Selection, app.getDropdown().selection);
+    matchEls =
+        app.getDropdown().shadowRoot.querySelectorAll('cr-searchbox-match');
+    assertEquals(2, matchEls.length);
+    assertTrue(matchEls[0]!.hasAttribute('selected'));
+    assertFalse(matchEls[1]!.hasAttribute('selected'));
   });
 
   test('SecondarySideShows', async () => {

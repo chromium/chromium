@@ -143,7 +143,6 @@ export class SearchboxMatchElement extends CrLitElement {
       showEllipsis: {type: Boolean},
       sideType: {type: Number},
 
-      virtualFocusEnabled: {type: Boolean},
       resultSequenceId: {type: Number},
 
       //========================================================================
@@ -206,7 +205,6 @@ export class SearchboxMatchElement extends CrLitElement {
   accessor sideType: SideType = SideType.kDefaultPrimary;
   accessor showThumbnail: boolean = false;
   accessor showEllipsis: boolean = false;
-  accessor virtualFocusEnabled: boolean = true;
   accessor resultSequenceId: number = 0;
   private accessor secondaryTextIsUrl_: boolean = false;
   private accessor isTopChromeSearchbox_: boolean =
@@ -269,7 +267,6 @@ export class SearchboxMatchElement extends CrLitElement {
     super.firstUpdated(changedProperties);
     this.addEventListener('click', (event) => this.onMatchClick_(event));
     this.addEventListener('auxclick', (event) => this.onMatchClick_(event));
-    this.addEventListener('focusin', () => this.onMatchFocusin_());
     this.addEventListener(
         'mousedown', (event) => this.onMatchMouseDown_(event));
   }
@@ -363,15 +360,8 @@ export class SearchboxMatchElement extends CrLitElement {
     }
   }
 
-  private onMatchFocusin_() {
-    this.fire('match-focusin', this.matchIndex);
-  }
-
   private onMatchMouseDown_(e: MouseEvent) {
-    if (this.virtualFocusEnabled ||
-        this.match.keywordModel?.type === KeywordType.kInstant) {
-      e.preventDefault();  // Prevents default browser action (focus loss).
-    }
+    e.preventDefault();  // Prevents default browser action (focus loss).
     this.pageHandler_.onNavigationLikely(
         this.matchIndex, this.match.destinationUrl,
         NavigationPredictor.kMouseDown);

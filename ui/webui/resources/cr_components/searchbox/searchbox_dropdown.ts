@@ -19,9 +19,6 @@ import type {SearchboxMatchElement} from './searchbox_match.js';
 import {selectionsEqual} from './searchbox_selection_mixin.js';
 import {renderTypeToClass, sideTypeToClass} from './utils.js';
 
-// The '%' operator in JS returns negative numbers. This workaround avoids that.
-const remainder = (lhs: number, rhs: number) => ((lhs % rhs) + rhs) % rhs;
-
 export interface SearchboxDropdownElement {
   $: {
     content: HTMLElement,
@@ -71,13 +68,6 @@ export class SearchboxDropdownElement extends CrLitElement {
 
       result: {type: Object},
 
-      // TODO(crbug.com/519713849): Remove selectedMatchIndex once
-      // kRealboxVirtualFocusNavigation is launched.
-      selectedMatchIndex: {
-        type: Number,
-        notify: true,
-      },
-
       /** Omnibox focused selection state. */
       selection: {
         type: Object,
@@ -85,8 +75,6 @@ export class SearchboxDropdownElement extends CrLitElement {
       },
 
       showThumbnail: {type: Boolean},
-
-      virtualFocusEnabled: {type: Boolean},
 
       //========================================================================
       // Private properties
@@ -106,14 +94,8 @@ export class SearchboxDropdownElement extends CrLitElement {
   accessor hasSecondarySide: boolean = false;
   accessor hasEmptyInput: boolean = false;
   accessor result: AutocompleteResult|null = null;
-  // TODO(crbug.com/519713849): Remove selectedMatchIndex once
-  // kRealboxVirtualFocusNavigation is launched.
-  accessor selectedMatchIndex: number = -1;
   accessor selection: OmniboxPopupSelection = kDefaultSelection;
   accessor showThumbnail: boolean = false;
-  accessor virtualFocusEnabled: boolean =
-      loadTimeData.valueExists('realboxVirtualFocusNavigation') &&
-      loadTimeData.getBoolean('realboxVirtualFocusNavigation');
   private accessor showSecondarySide_: boolean = false;
   // Hiding duplicate descriptions is only needed when the
   // Omnibox_AskGSuggestionSidePanelDescription param is on, since that's when
@@ -143,7 +125,7 @@ export class SearchboxDropdownElement extends CrLitElement {
       this.showSecondarySide_ = this.computeShowSecondarySide_();
     }
 
-    if (changedProperties.has('result') && this.virtualFocusEnabled) {
+    if (changedProperties.has('result')) {
       if (this.selection.state !== SelectionLineState.kNormal &&
           this.selection.state !== SelectionLineState.kFocusedButtonAim) {
         this.selection = {
@@ -180,78 +162,31 @@ export class SearchboxDropdownElement extends CrLitElement {
 
   /** Unselects the currently selected match, if any. */
   unselect() {
-    this.selectedMatchIndex = -1;
     this.selection = kDefaultSelection;
-    if (this.virtualFocusEnabled) {
-      this.fire('selection-changed', {value: this.selection});
-    }
-  }
-
-  /** Focuses the selected match, if any. */
-  focusSelected() {
-    this.selectableMatchElements[this.selectedMatchIndex]?.focus();
-  }
-
-  /** Selects the first match. */
-  selectFirst() {
-    return this.selectIndex(0);
+    this.fire('selection-changed', {value: this.selection});
   }
 
   /** Selects the match at the given index. */
   selectIndex(index: number) {
-    this.selectedMatchIndex = index;
-    if (this.virtualFocusEnabled) {
-      const match = this.result?.matches[index];
-      const newSelection: OmniboxPopupSelection =
-          match && (!match.isHidden || match.allowedToBeDefaultMatch) ?
-          {
-            line: index,
-            state: SelectionLineState.kNormal,
-            actionIndex: 0,
-          } :
-          kDefaultSelection;
-      if (!selectionsEqual(this.selection, newSelection)) {
-        this.selection = newSelection;
-        this.fire('selection-changed', {value: this.selection});
-      }
+    const match = this.result?.matches[index];
+    const newSelection: OmniboxPopupSelection =
+        match && (!match.isHidden || match.allowedToBeDefaultMatch) ?
+        {
+          line: index,
+          state: SelectionLineState.kNormal,
+          actionIndex: 0,
+        } :
+        kDefaultSelection;
+    if (!selectionsEqual(this.selection, newSelection)) {
+      this.selection = newSelection;
+      this.fire('selection-changed', {value: this.selection});
     }
     return this.updateComplete;
   }
 
   updateSelection(
       _oldSelection: OmniboxPopupSelection, selection: OmniboxPopupSelection) {
-    this.selectIndex(selection.line);
     this.selection = selection;
-  }
-
-  /**
-   * Selects the previous match with respect to the currently selected one.
-   * Selects the last match if the first one or no match is currently selected.
-   */
-  selectPrevious() {
-    // The value of -1 for |this.selectedMatchIndex| indicates no selection.
-    // Therefore subtract one from the maximum of its value and 0.
-    const previous = Math.max(this.selectedMatchIndex, 0) - 1;
-    this.selectedMatchIndex =
-        remainder(previous, this.selectableMatchElements.length);
-    return this.updateComplete;
-  }
-
-  /** Selects the last match. */
-  selectLast() {
-    this.selectedMatchIndex = this.selectableMatchElements.length - 1;
-    return this.updateComplete;
-  }
-
-  /**
-   * Selects the next match with respect to the currently selected one.
-   * Selects the first match if the last one or no match is currently selected.
-   */
-  selectNext() {
-    const next = this.selectedMatchIndex + 1;
-    this.selectedMatchIndex =
-        remainder(next, this.selectableMatchElements.length);
-    return this.updateComplete;
   }
 
   //============================================================================
@@ -328,9 +263,7 @@ export class SearchboxDropdownElement extends CrLitElement {
   }
 
   protected isSelected_(match: AutocompleteMatch): boolean {
-    const selectedIndex = this.virtualFocusEnabled ? this.selection.line :
-                                                     this.selectedMatchIndex;
-    return this.matchIndex_(match) === selectedIndex;
+    return this.matchIndex_(match) === this.selection.line;
   }
 
   /**

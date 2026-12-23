@@ -215,10 +215,15 @@ export class OmniboxPopupAppElement extends SearchboxSelectionMixin
       return;
     }
 
+    const dropdown = this.getDropdown();
     if (result.matches[0]?.allowedToBeDefaultMatch) {
-      this.getDropdown().selectFirst();
-    } else if (this.getDropdown().selectedMatchIndex >= result.matches.length) {
-      this.getDropdown().unselect();
+      dropdown.updateSelection(dropdown.selection, {
+        line: 0,
+        state: SelectionLineState.kNormal,
+        actionIndex: 0,
+      });
+    } else if (dropdown.selection.line >= result.matches.length) {
+      dropdown.unselect();
     }
   }
 

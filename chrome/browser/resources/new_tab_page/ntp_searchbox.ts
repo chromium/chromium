@@ -91,8 +91,6 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
         reflect: true,
       },
 
-      virtualFocusEnabled: {type: Boolean},
-
       composeboxEnabled: {type: Boolean},
 
       composeButtonEnabled: {type: Boolean},
@@ -236,9 +234,6 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
       loadTimeData.getBoolean('searchboxCr23Theming');
   accessor searchboxSteadyStateShadow: boolean =
       loadTimeData.getBoolean('searchboxCr23SteadyStateShadow');
-  override accessor virtualFocusEnabled: boolean =
-      loadTimeData.valueExists('realboxVirtualFocusNavigation') &&
-      loadTimeData.getBoolean('realboxVirtualFocusNavigation');
   // `contextManagementInComposeboxEnabled` is also passed in from parent, but
   // adding as a backup for tests.
   accessor contextManagementInComposeboxEnabled: boolean =

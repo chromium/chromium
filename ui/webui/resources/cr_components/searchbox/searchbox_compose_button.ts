@@ -100,10 +100,6 @@ export class SearchboxComposeButtonElement extends
         type: Boolean,
         reflect: true,
       },
-      virtualFocusEnabled: {
-        type: Boolean,
-        reflect: true,
-      },
       dropdownIsVisible: {
         type: Boolean,
       },
@@ -126,7 +122,6 @@ export class SearchboxComposeButtonElement extends
 
   accessor hasVirtualFocus: boolean = false;
   accessor dropdownIsVisible: boolean = false;
-  accessor virtualFocusEnabled: boolean = false;
 
   protected accessor isFuseboxEnabled_: boolean =
       loadTimeData.getBoolean('isFuseboxEnabled');

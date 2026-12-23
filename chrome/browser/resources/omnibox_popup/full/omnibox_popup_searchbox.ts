@@ -198,10 +198,6 @@ export class OmniboxPopupSearchboxElement extends
     return this.aimButtonVisible_;
   }
 
-  protected isVirtualFocusEnabled_(): boolean {
-    return this.virtualFocusEnabled;
-  }
-
   static get is() {
     return 'omnibox-popup-searchbox';
   }
@@ -216,9 +212,6 @@ export class OmniboxPopupSearchboxElement extends
 
   static override get properties() {
     return {
-      virtualFocusEnabled: {
-        type: Boolean,
-      },
       omniboxPopupDebugEnabled_: {
         type: Boolean,
         reflect: true,
@@ -358,8 +351,6 @@ export class OmniboxPopupSearchboxElement extends
       },
     };
   }
-
-  override accessor virtualFocusEnabled: boolean = true;
 
   accessor canShowSecondarySide: boolean =
       canShowSecondarySideMediaQueryList.matches;

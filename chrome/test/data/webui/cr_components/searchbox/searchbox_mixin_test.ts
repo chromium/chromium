@@ -25,7 +25,7 @@ import type {AutocompleteMatch} from 'chrome://resources/mojo/components/omnibox
 import {KeywordActivationMethod, KeywordType, SelectionLineState} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {SecondaryTextPlacement} from 'chrome://resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {$$, eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {assertIconMaskImageUrl, assertStyle, createAutocompleteResult, createClipboardEvent, createKeyboardEvent, createMatchKeywordModel, createSearchMatch, createSuggestTemplateInfo, createUrlMatch} from './searchbox_test_utils.js';
 import {TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';
@@ -64,18 +64,13 @@ class TestSearchboxMixinElement extends TestElementBase {
         <cr-searchbox-compose-button id="composeButton"
             slot="compose-button"
             ?has-virtual-focus="${this.isAiModeVirtualFocused()}"
-            ?dropdown-is-visible="${this.dropdownIsVisible}"
-            .virtualFocusEnabled="${this.virtualFocusEnabled}">
+            ?dropdown-is-visible="${this.dropdownIsVisible}">
         </cr-searchbox-compose-button>
         <cr-searchbox-dropdown id="matches"
             role="listbox"
             .result="${this.result}"
-            .selectedMatchIndex="${this.selectedMatchIndex}"
-            .virtualFocusEnabled="${this.virtualFocusEnabled}"
             .selection="${this.selection}"
             @selection-changed="${this.onSelectionChanged}"
-            @match-focusin="${this.onMatchFocusin}"
-            @selected-match-index-changed="${this.onSelectedMatchIndexChanged}"
             @keyword-click="${this.onKeywordClick}">
         </cr-searchbox-dropdown>
       </div>
@@ -90,11 +85,6 @@ class TestSearchboxMixinElement extends TestElementBase {
   showContextEntrypointOverride = false;
   override get showContextEntrypoint(): boolean {
     return this.showContextEntrypointOverride;
-  }
-
-  virtualFocusEnabledOverride = false;
-  override get virtualFocusEnabled(): boolean {
-    return this.virtualFocusEnabledOverride;
   }
 
   override getInputElement(): SearchboxInputElement {
@@ -543,24 +533,6 @@ suite('SearchboxMixinTest', () => {
     assertEquals(0, testProxy.handler.getCallCount('openAutocompleteMatch'));
   });
 
-  test('onMatchFocusin selects match and updates input', async () => {
-    const matches = [createSearchMatch({
-      fillIntoEdit: 'test fill',
-    })];
-    element.result = createAutocompleteResult({
-      matches: matches,
-    });
-    element.selectedMatchIndex = 0;
-    element.selectedMatch = matches[0] || null;
-    await microtasksFinished();
-
-    element.getDropdownElement().fire('match-focusin', 0);
-    await microtasksFinished();
-
-    assertEquals(0, element.selectedMatchIndex);
-    assertEquals('test fill', element.getInputElement().inputElement.value);
-  });
-
   test(
       'onInputWrapperFocusout stops autocomplete or clears matches',
       async () => {
@@ -608,7 +580,6 @@ suite('SearchboxMixinTest', () => {
   test(
       'onInputWrapperFocusout resets virtual-focus button selection to kNormal',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         element.isAimButtonVisibleOverride = true;
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, 'hello');
@@ -900,7 +871,7 @@ suite('SearchboxMixinTest', () => {
     // matches arrive.
     mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
     await microtasksFinished();
-    assertEquals(1, element.selectedMatchIndex);
+    assertEquals(1, element.selection.line);
     await simulateUserTextInput(mockInput, 'hello world');
     const queryId = element.activeQueryId;
     mockInput.inputElement.dispatchEvent(
@@ -1077,11 +1048,8 @@ suite('SearchboxMixinTest', () => {
     assertEquals(
         window.getComputedStyle(matchEls[0]!.$.remove).display, 'none');
 
-    matchEls[1]!.dispatchEvent(new Event('focusin', {
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-    }));
+    element.setSelection(
+        {line: 1, state: SelectionLineState.kNormal, actionIndex: 0});
     await microtasksFinished();
     assertNotEquals(
         window.getComputedStyle(matchEls[1]!.$.remove).display, 'none');
@@ -1418,19 +1386,19 @@ suite('SearchboxMixinTest', () => {
         element.preserveSelectionOnMatchDeletion = true;
         const mockInput = element.getInputElement();
         const matches = await showDeletableMatches(element);
-        assertEquals(0, element.selectedMatchIndex);
+        assertEquals(0, element.selection.line);
 
         mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await microtasksFinished();
         mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await microtasksFinished();
-        assertEquals(2, element.selectedMatchIndex);
+        assertEquals(2, element.selection.line);
 
         mockInput.inputElement.dispatchEvent(
             createKeyboardEvent('Delete', {shiftKey: true}));
         await respondToMatchDeletion(element, testProxy, matches, 2);
 
-        assertEquals(2, element.selectedMatchIndex);
+        assertEquals(2, element.selection.line);
         assertEquals('https://local.test/2', mockInput.inputElement.value);
       });
 
@@ -1910,18 +1878,14 @@ suite('SearchboxMixinTest', () => {
             'cr-searchbox-match');
         assertEquals(2, matchEls.length);
 
-        matchEls[0]!.dispatchEvent(new Event('focusin', {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }));
+        mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await microtasksFinished();
 
         assertTrue(matchEls[0]!.hasAttribute('selected'));
         assertEquals('hello world', mockInput.inputElement.value);
         assertIconMaskImageUrl(mockInput.$.icon, 'clock.svg');
 
-        matchEls[0]!.dispatchEvent(new FocusEvent('focusout', {
+        mockInput.inputElement.dispatchEvent(new FocusEvent('focusout', {
           bubbles: true,
           cancelable: true,
           composed: true,
@@ -2000,18 +1964,14 @@ suite('SearchboxMixinTest', () => {
             'cr-searchbox-match');
         assertEquals(2, matchEls.length);
 
-        matchEls[0]!.dispatchEvent(new Event('focusin', {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }));
+        mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await microtasksFinished();
 
         assertTrue(matchEls[0]!.hasAttribute('selected'));
         assertEquals('hello world', mockInput.inputElement.value);
         assertIconMaskImageUrl(mockInput.$.icon, 'clock.svg');
 
-        matchEls[0]!.dispatchEvent(new FocusEvent('focusout', {
+        mockInput.inputElement.dispatchEvent(new FocusEvent('focusout', {
           bubbles: true,
           cancelable: true,
           composed: true,
@@ -2074,7 +2034,7 @@ suite('SearchboxMixinTest', () => {
       'pressing Enter on input too quickly then deleting a match', async () => {
         const mockInput = element.getInputElement();
         const matches = await showDeletableMatches(element);
-        assertEquals(0, element.selectedMatchIndex);
+        assertEquals(0, element.selection.line);
 
         // Press Enter before the 'https://local.' matches arrive, then delete
         // the first match.
@@ -2259,133 +2219,6 @@ suite('SearchboxMixinTest', () => {
     assertEquals(matches[0]!.destinationUrl, args.url);
     assertFalse(args.modifiers.shiftKey);
     assertEquals(1, testProxy.handler.getCallCount('openAutocompleteMatch'));
-  });
-
-  // TODO(crbug.com/453570027): Test is flaky.
-  test.skip(
-      'pressing Escape selects the first match / hides matches', async () => {
-        const mockInput = element.getInputElement();
-        await simulateUserTextInput(mockInput, 'hello');
-
-        const matches = [createSearchMatch(), createUrlMatch()];
-        element.onAutocompleteResultChanged(createAutocompleteResult({
-          queryId: element.activeQueryId,
-          input: mockInput.inputElement.value.trimStart(),
-          matches: matches,
-        }));
-        await microtasksFinished();
-        assertTrue(element.dropdownIsVisible);
-
-        let matchEls = element.getDropdownElement().shadowRoot.querySelectorAll(
-            'cr-searchbox-match');
-        assertEquals(2, matchEls.length);
-
-        matchEls[1]!.focus();
-        matchEls[1]!.dispatchEvent(new Event('focusin', {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }));
-        await microtasksFinished();
-
-        assertTrue(matchEls[1]!.hasAttribute('selected'));
-        assertEquals('https://helloworld.com', mockInput.inputElement.value);
-        assertEquals(
-            matchEls[1], element.getDropdownElement().shadowRoot.activeElement);
-
-        let escapeEvent = createKeyboardEvent('Escape');
-        mockInput.inputElement.dispatchEvent(escapeEvent);
-        assertTrue(escapeEvent.defaultPrevented);
-        await microtasksFinished();
-
-        assertTrue(matchEls[0]!.hasAttribute('selected'));
-        assertEquals('hello world', mockInput.inputElement.value);
-        assertEquals(
-            matchEls[0], element.getDropdownElement().shadowRoot.activeElement);
-
-        escapeEvent = createKeyboardEvent('Escape');
-        mockInput.inputElement.dispatchEvent(escapeEvent);
-        assertTrue(escapeEvent.defaultPrevented);
-        await microtasksFinished();
-        assertFalse(element.dropdownIsVisible);
-
-        matchEls = element.getDropdownElement().shadowRoot.querySelectorAll(
-            'cr-searchbox-match');
-        assertEquals(0, matchEls.length);
-
-        mockInput.inputElement.dispatchEvent(new MouseEvent(
-            'mousedown', {button: 0, bubbles: true, composed: true}));
-        element.onAutocompleteResultChanged(createAutocompleteResult({
-          queryId: element.activeQueryId,
-          matches: matches,
-        }));
-        await microtasksFinished();
-        assertTrue(element.dropdownIsVisible);
-
-        matchEls = element.getDropdownElement().shadowRoot.querySelectorAll(
-            'cr-searchbox-match');
-        assertEquals(2, matchEls.length);
-
-        escapeEvent = createKeyboardEvent('Escape');
-        mockInput.inputElement.dispatchEvent(escapeEvent);
-        assertTrue(escapeEvent.defaultPrevented);
-        await microtasksFinished();
-        assertFalse(element.dropdownIsVisible);
-
-        matchEls = element.getDropdownElement().shadowRoot.querySelectorAll(
-            'cr-searchbox-match');
-        assertEquals(0, matchEls.length);
-      });
-
-  // TODO(crbug.com/453570027): Test is flaky.
-  test.skip('focus indicator', async () => {
-    const mockInput = element.getInputElement();
-    mockInput.inputElement.focus();
-    await simulateUserTextInput(mockInput, 'clear browsing history');
-
-    const matches = [createSearchMatch({
-      actions: [{
-        hint: 'Clear Browsing History',
-        suggestionContents: '',
-        iconPath: 'chrome://theme/current-channel-logo',
-        a11yLabel: '',
-      }],
-      fillIntoEdit: 'clear browsing history',
-      supportsDeletion: true,
-    })];
-    element.onAutocompleteResultChanged(createAutocompleteResult({
-      queryId: element.activeQueryId,
-      input: mockInput.inputElement.value.trimStart(),
-      matches: matches,
-    }));
-    await microtasksFinished();
-    assertTrue(element.dropdownIsVisible);
-
-    const matchEls = element.getDropdownElement().shadowRoot.querySelectorAll(
-        'cr-searchbox-match');
-    const focusIndicator = matchEls[0]!.$.focusIndicator;
-
-    const arrowDownEvent = createKeyboardEvent('ArrowDown');
-    mockInput.inputElement.dispatchEvent(arrowDownEvent);
-    await microtasksFinished();
-
-    assertTrue(matchEls[0]!.hasAttribute('selected'));
-    assertEquals('clear browsing history', mockInput.inputElement.value);
-    assertTrue(isVisible(focusIndicator));
-
-    const action = $$<HTMLElement>(matchEls[0]!, '#action')!;
-    action.focus();
-
-    assertTrue(matchEls[0]!.hasAttribute('selected'));
-    assertEquals(action, matchEls[0]!.shadowRoot.activeElement);
-    assertFalse(isVisible(focusIndicator));
-
-    const removeButton = matchEls[0]!.$.remove;
-    removeButton.focus();
-
-    assertTrue(matchEls[0]!.hasAttribute('selected'));
-    assertEquals(removeButton, matchEls[0]!.shadowRoot.activeElement);
-    assertFalse(isVisible(focusIndicator));
   });
 
   test('space-at-end keyword entry', async () => {
@@ -2694,7 +2527,8 @@ suite('SearchboxMixinTest', () => {
             '//resources/cr_components/searchbox/icons/search_cr23.svg');
 
         // Select the 2nd match (which does not have a keywordModel).
-        element.selectedMatchIndex = 1;
+        element.setSelection(
+            {line: 1, state: SelectionLineState.kNormal, actionIndex: 0});
         await microtasksFinished();
         await mockInput.updateComplete;
         await mockInput.$.icon.updateComplete;
@@ -2816,46 +2650,54 @@ suite('SearchboxMixinTest', () => {
         assertTrue(event.defaultPrevented);
       });
 
-  test('Tab key on non-default match does not enter keyword mode', async () => {
-    const defaultMatch = createSearchMatch({
-      allowedToBeDefaultMatch: true,
-      suggestTemplate:
-          createSuggestTemplateInfo({primaryText: 'google search'}),
-    });
-    const secondaryMatchWithKeyword = createSearchMatch({
-      allowedToBeDefaultMatch: false,
-      suggestTemplate:
-          createSuggestTemplateInfo({primaryText: 'google bookmarks'}),
-      keywordModel: createMatchKeywordModel({
-        type: KeywordType.kChip,
-        keyword: 'google.com',
-        chipHint: 'Search Google',
-      }),
-    });
-    element.onAutocompleteResultChanged(createAutocompleteResult({
-      queryId: element.activeQueryId,
-      input: 'google',
-      matches: [defaultMatch, secondaryMatchWithKeyword],
-    }));
-    await microtasksFinished();
+  test(
+      'Tab key on non-default match with keyword chip enters keyword mode',
+      async () => {
+        const defaultMatch = createSearchMatch({
+          allowedToBeDefaultMatch: true,
+          suggestTemplate:
+              createSuggestTemplateInfo({primaryText: 'google search'}),
+        });
+        const secondaryMatchWithKeyword = createSearchMatch({
+          allowedToBeDefaultMatch: false,
+          suggestTemplate:
+              createSuggestTemplateInfo({primaryText: 'google bookmarks'}),
+          keywordModel: createMatchKeywordModel({
+            type: KeywordType.kChip,
+            keyword: 'google.com',
+            chipHint: 'Search Google',
+          }),
+        });
+        element.onAutocompleteResultChanged(createAutocompleteResult({
+          queryId: element.activeQueryId,
+          input: 'google',
+          matches: [defaultMatch, secondaryMatchWithKeyword],
+        }));
+        await microtasksFinished();
 
-    // Select the second (non-default) match.
-    await element.getDropdownElement().selectIndex(1);
-    await microtasksFinished();
+        // Select the second (non-default) match.
+        await element.getDropdownElement().selectIndex(1);
+        await microtasksFinished();
 
-    const event = new KeyboardEvent('keydown', {
-      key: 'Tab',
-      bubbles: true,
-      cancelable: true,
-    });
-    element.handleKeyNavigation(event);
-    await microtasksFinished();
+        const event = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          bubbles: true,
+          cancelable: true,
+        });
+        await element.handleKeyNavigation(event);
+        await microtasksFinished();
 
-    assertFalse(
-        element.inputKeywordModel !== null &&
-        element.inputKeywordModel.type === KeywordType.kInKeyword);
-    assertFalse(event.defaultPrevented);
-  });
+        assertTrue(event.defaultPrevented);
+        assertDeepEquals(
+            {
+              line: 1,
+              state: SelectionLineState.kKeywordMode,
+              actionIndex: 0,
+            },
+            element.selection);
+        assertEquals(KeywordType.kInKeyword, element.inputKeywordModel?.type);
+        assertEquals('google.com', element.inputKeywordModel?.keyword);
+      });
 
   test(
       'Tab key during IME composition does not enter keyword mode',
@@ -3006,7 +2848,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
 
     element = document.createElement('test-searchbox-mixin') as
         TestSearchboxMixinElement;
-    element.virtualFocusEnabledOverride = true;
     document.body.appendChild(element);
     await microtasksFinished();
   });
@@ -3019,9 +2860,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     delete document.ariaNotify;
   });
 
-  test('matchIndex returns selection line when virtual focus enabled', () => {
-    element.virtualFocusEnabledOverride = true;
-
+  test('matchIndex returns selection line or default match fallback', () => {
     // Line selection >= 0 returns selection.line directly.
     element.setSelection(
         {line: 2, state: SelectionLineState.kNormal, actionIndex: 0});
@@ -3041,23 +2880,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     assertEquals(-1, element.matchIndex);
 
     element.result = null;
-    assertEquals(-1, element.matchIndex);
-
-    // When virtual focus is disabled, uses selectedMatchIndex or default match
-    // fallback.
-    element.virtualFocusEnabledOverride = false;
-    element.selectedMatchIndex = 3;
-    assertEquals(3, element.matchIndex);
-
-    element.selectedMatchIndex = -1;
-    element.result = createAutocompleteResult({
-      matches: [createSearchMatch({allowedToBeDefaultMatch: true})],
-    });
-    assertEquals(0, element.matchIndex);
-
-    element.result = createAutocompleteResult({
-      matches: [createSearchMatch({allowedToBeDefaultMatch: false})],
-    });
     assertEquals(-1, element.matchIndex);
   });
 
@@ -3675,7 +3497,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'post-deletion updates selection and fills input with sliding match',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, 'query');
 
@@ -3723,7 +3544,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'Space activates focused buttons except AIM and keyword mode',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, 'query');
 
@@ -3780,7 +3600,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'Shift + Arrow keys do not trigger virtual focus navigation',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, 'query');
 
@@ -4388,7 +4207,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
         contextChip.slot = 'contextual-entrypoint';
         element.getInputElement().appendChild(contextChip);
 
-        element.virtualFocusEnabledOverride = true;
         element.dropdownIsVisible = true;
 
         const tabEvent = new KeyboardEvent('keydown', {
@@ -4409,7 +4227,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'two tabs from contextual-entrypoint reach virtual AI mode focus',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         element.isAimButtonVisibleOverride = true;
         element.dropdownIsVisible = true;
 
@@ -4458,7 +4275,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'ArrowDown through instant keyword mode matches enters keyword mode',
       async () => {
-        element.virtualFocusEnabledOverride = true;
 
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, '@');
@@ -4521,7 +4337,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'Tab key in Virtual Focus activates keyword mode on keyword chip',
       async () => {
-        element.virtualFocusEnabledOverride = true;
 
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, 'youtube.com');
@@ -4580,7 +4395,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'Enter on keyword chip opens the selection only with text after keyword',
       async () => {
-        element.virtualFocusEnabledOverride = true;
 
         const mockInput = element.getInputElement();
         await simulateUserTextInput(mockInput, 'youtube.com cats');
@@ -4962,7 +4776,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
   test(
       'Shift+Delete removes virtually focused match in ZPS and typed queries',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         const mockInput = element.getInputElement();
 
         // 1. Zero-prefix state (allowedToBeDefaultMatch: false):
@@ -4987,8 +4800,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
         }));
         await microtasksFinished();
 
-        // ArrowDown to select first ZPS match (selection.line = 0, while legacy
-        // selectedMatchIndex remains -1).
+        // ArrowDown to select first ZPS match.
         mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await microtasksFinished();
         assertEquals(0, element.selection.line);
@@ -5048,7 +4860,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
       'post-deletion clamps selection on last match and resets when all ' +
           'matches are deleted',
       async () => {
-        element.virtualFocusEnabledOverride = true;
         const mockInput = element.getInputElement();
 
         const match0 = createSearchMatch({
@@ -5256,7 +5067,6 @@ suite('SearchboxMixinVirtualFocusTest', () => {
       });
 
   test('post-deletion results narrate the remaining selection', async () => {
-    element.virtualFocusEnabledOverride = true;
     const mockInput = element.getInputElement();
     mockInput.inputElement.focus();
 

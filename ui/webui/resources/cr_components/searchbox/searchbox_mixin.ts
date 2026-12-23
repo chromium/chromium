@@ -43,9 +43,6 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
   (superClass) implements SearchboxMixinInterface {
     static get properties() {
       return {
-        virtualFocusEnabled: {
-          type: Boolean,
-        },
         dropdownIsVisible: {
           type: Boolean,
           reflect: true,
@@ -66,10 +63,6 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
 
         selectedMatch: {
           type: Object,
-        },
-
-        selectedMatchIndex: {
-          type: Number,
         },
 
         inputKeywordModel: {
@@ -99,7 +92,6 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
     composeboxSource: string = loadTimeData.valueExists('composeboxSource') ?
         loadTimeData.getString('composeboxSource') :
         'Unknown';
-    accessor virtualFocusEnabled: boolean = true;
     accessor searchboxAriaDescription: string = '';
     accessor dropdownIsVisible: boolean = false;
     // Tracks the latest query sent for autocompletion. Used to filter out
@@ -126,17 +118,10 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
     accessor singleLineOnInlineAutocomplete: boolean = false;
     accessor result: AutocompleteResult|null = null;
     accessor selectedMatch: AutocompleteMatch|null = null;
-    accessor selectedMatchIndex: number = -1;
 
     get matchIndex(): number {
-      if (this.virtualFocusEnabled) {
-        if (this.selection.line >= 0) {
-          return this.selection.line;
-        }
-        return (this.result?.matches?.[0]?.allowedToBeDefaultMatch) ? 0 : -1;
-      }
-      if (this.selectedMatchIndex >= 0) {
-        return this.selectedMatchIndex;
+      if (this.selection.line >= 0) {
+        return this.selection.line;
       }
       return (this.result?.matches?.[0]?.allowedToBeDefaultMatch) ? 0 : -1;
     }
@@ -259,9 +244,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       this.searchboxEventTracker_.add(this, 'match-remove', (e: Event) => {
         // Like `OmniboxEditModel::TryDeletingPopupLine()`, only move the
         // selection to the deleted line if a match was selected.
-        const hasSelectedMatch = this.virtualFocusEnabled ?
-            this.selection.line >= 0 :
-            this.selectedMatchIndex >= 0;
+        const hasSelectedMatch = this.selection.line >= 0;
         this.onMatchDeletionRequested_(
             hasSelectedMatch ? (e as CustomEvent<number|null>).detail : null);
       });
@@ -310,12 +293,10 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       const changedPrivateProperties =
           changedProperties as Map<PropertyKey, unknown>;
       if (changedPrivateProperties.has('result') ||
-          changedPrivateProperties.has('selectedMatchIndex') ||
           changedPrivateProperties.has('selection')) {
         this.selectedMatch = this.computeSelectedMatch_();
       }
       if (changedPrivateProperties.has('result') ||
-          changedPrivateProperties.has('selectedMatchIndex') ||
           changedPrivateProperties.has('selectedMatch') ||
           changedPrivateProperties.has('selection')) {
         this.keywordModeManager_.onSelectedMatchChanged(
@@ -582,12 +563,8 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         await this.selectLineAfterMatchDeletion_(lineAfterDeletion);
       } else if (firstMatch && firstMatch.allowedToBeDefaultMatch) {
         // Select the default match and update the input.
-        if (this.virtualFocusEnabled) {
-          const available = this.getAvailableSelections(this.result);
-          this.setSelection(available[0] || kDefaultSelection);
-        } else {
-          this.getDropdownElement().selectFirst();
-        }
+        const available = this.getAvailableSelections(this.result);
+        this.setSelection(available[0] || kDefaultSelection);
         const applyAutocompletion =
             this.shouldApplyDefaultMatchAutocompletion();
         this.getInputElement().setInput({
@@ -615,10 +592,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
             state: SelectionLineState.kNormal,
             actionIndex: 0,
           };
-          if (this.virtualFocusEnabled) {
-            this.setSelection(selection);
-          }
-          await this.getDropdownElement().selectIndex(index);
+          this.setSelection(selection);
           await this.updateComplete;
           this.fillInputForSelection(selection);
         } else {
@@ -686,11 +660,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         state: SelectionLineState.kNormal,
         actionIndex: 0,
       };
-      if (this.virtualFocusEnabled) {
-        this.setSelection(selection);
-      } else {
-        await this.getDropdownElement().selectIndex(line);
-      }
+      this.setSelection(selection);
       // Wait for `selectedMatch` to be updated.
       await this.updateComplete;
       this.fillInputForSelection(selection);
@@ -773,8 +743,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         this.clearAutocompleteMatches();
       } else {
         this.dropdownIsVisible = false;
-        if (this.virtualFocusEnabled &&
-            this.selection.state !== SelectionLineState.kNormal &&
+        if (this.selection.state !== SelectionLineState.kNormal &&
             this.selection.state !== SelectionLineState.kKeywordMode) {
           this.setSelection({
             line: this.selection.line,
@@ -1269,23 +1238,14 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       }
 
       if (e.key === ' ' || e.key === '\u3000') {
-        if (this.virtualFocusEnabled && this.dropdownIsVisible &&
-            !e.isComposing && !hasKeyModifiers(e)) {
+        if (this.dropdownIsVisible && !e.isComposing && !hasKeyModifiers(e)) {
           this.handleVirtualFocusSpace(e);
         }
         return;
       }
 
       if (e.key === 'Tab') {
-        if (!this.virtualFocusEnabled && !e.shiftKey && !e.isComposing &&
-            this.keywordModeManager_.acceptTab(
-                this.selectedMatch, this.matchIndex)) {
-          e.preventDefault();
-          return;
-        }
-
-        if (!this.virtualFocusEnabled || !this.dropdownIsVisible ||
-            !this.isVirtualFocusEventTarget_(e)) {
+        if (!this.dropdownIsVisible || !this.isVirtualFocusEventTarget_(e)) {
           return;
         }
         await this.handleVirtualFocusTab_(e);
@@ -1322,8 +1282,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         return;
       }
 
-      if (this.virtualFocusEnabled && e.key === 'Enter' &&
-          this.handleVirtualFocusEnter(e)) {
+      if (e.key === 'Enter' && this.handleVirtualFocusEnter(e)) {
         return;
       }
 
@@ -1352,47 +1311,45 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         return;
       }
 
-      if (this.virtualFocusEnabled) {
-        let step = SelectionStep.kStateOrLine;
-        let direction = SelectionDirection.kForward;
-        let valid = false;
+      let step = SelectionStep.kStateOrLine;
+      let direction = SelectionDirection.kForward;
+      let valid = false;
 
-        if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-          if (e.key === 'ArrowDown') {
-            step = SelectionStep.kWholeLine;
-            direction = SelectionDirection.kForward;
-            valid = true;
-          } else if (e.key === 'ArrowUp') {
-            step = SelectionStep.kWholeLine;
-            direction = SelectionDirection.kBackward;
-            valid = true;
-          } else if (e.key === 'PageDown') {
-            step = SelectionStep.kAllLines;
-            direction = SelectionDirection.kForward;
-            valid = true;
-          } else if (e.key === 'PageUp' || e.key === 'Escape') {
-            step = SelectionStep.kAllLines;
-            direction = SelectionDirection.kBackward;
-            valid = true;
-          }
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.key === 'ArrowDown') {
+          step = SelectionStep.kWholeLine;
+          direction = SelectionDirection.kForward;
+          valid = true;
+        } else if (e.key === 'ArrowUp') {
+          step = SelectionStep.kWholeLine;
+          direction = SelectionDirection.kBackward;
+          valid = true;
+        } else if (e.key === 'PageDown') {
+          step = SelectionStep.kAllLines;
+          direction = SelectionDirection.kForward;
+          valid = true;
+        } else if (e.key === 'PageUp' || e.key === 'Escape') {
+          step = SelectionStep.kAllLines;
+          direction = SelectionDirection.kBackward;
+          valid = true;
         }
+      }
 
-        if (valid) {
-          const nextSelection = this.getNextSelection(
-              this.result, this.selection, direction, step);
+      if (valid) {
+        const nextSelection =
+            this.getNextSelection(this.result, this.selection, direction, step);
 
-          if (selectionsEqual(nextSelection, this.selection)) {
-            if (e.key === 'Escape') {
-              this.getInputElement().setInput({text: '', inline: ''});
-              this.clearAutocompleteMatches();
-              e.preventDefault();
-            }
-            return;
+        if (selectionsEqual(nextSelection, this.selection)) {
+          if (e.key === 'Escape') {
+            this.getInputElement().setInput({text: '', inline: ''});
+            this.clearAutocompleteMatches();
+            e.preventDefault();
           }
-
-          await this.applyKeyboardSelection_(e, nextSelection);
           return;
         }
+
+        await this.applyKeyboardSelection_(e, nextSelection);
+        return;
       }
 
       if (e.key === 'Enter') {
@@ -1401,77 +1358,6 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
           this.handleEnterNavigation_(e);
         }
         return;
-      }
-
-      // Do not handle the following keys if there are key modifiers.
-      if (hasKeyModifiers(e)) {
-        return;
-      }
-
-      // Clear the input as well as the matches when 'Escape' is pressed if the
-      // the first match is selected or there are no selected matches.
-      if (e.key === 'Escape' && this.selectedMatchIndex <= 0) {
-        this.getInputElement().setInput({text: '', inline: ''});
-        this.clearAutocompleteMatches();
-        e.preventDefault();
-        return;
-      }
-      // Legacy fallback for Arrow keys and Tab. (Tab does nothing).
-      e.preventDefault();
-
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' ||
-          e.key === 'PageDown' || e.key === 'PageUp') {
-        this.pageHandler().stopAutocomplete(/*clearResult=*/ false);
-      }
-
-      if (e.key === 'ArrowDown') {
-        await this.getDropdownElement().selectNext();
-      } else if (e.key === 'ArrowUp') {
-        await this.getDropdownElement().selectPrevious();
-      } else if (e.key === 'Escape' || e.key === 'PageUp') {
-        await this.getDropdownElement().selectFirst();
-      } else if (e.key === 'PageDown') {
-        await this.getDropdownElement().selectLast();
-      }
-
-      await this.updateComplete;
-
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (this.selectedMatch) {
-          this.pageHandler().onNavigationLikely(
-              this.selectedMatchIndex, this.selectedMatch.destinationUrl,
-              NavigationPredictor.kUpOrDownArrowButton);
-        }
-      }
-
-      // Focus the selected match if focus is currently in the matches.
-      if (this.shadowRoot.activeElement === this.getDropdownElement()) {
-        this.getDropdownElement().focusSelected();
-      }
-
-      // Update the input.
-      if (this.selectedMatch) {
-        const newFill = this.computeMatchFillIntoEdit(this.selectedMatch);
-        const isDefaultMatch = this.selectedMatchIndex === 0 &&
-            this.selectedMatch.allowedToBeDefaultMatch &&
-            this.shouldApplyDefaultMatchAutocompletion();
-        const newInline =
-            isDefaultMatch ? this.selectedMatch.inlineAutocompletion : '';
-        const newFillEnd = newFill.length - newInline.length;
-        const text = newFill.substr(0, newFillEnd);
-        if (!this.keywordModeManager_.isInKeywordMode) {
-          assert(text);
-        }
-        const isMatchPreview =
-            this.isMatchPreview_(this.selectedMatch, this.selectedMatchIndex);
-        this.getInputElement().setInput({
-          text: text,
-          inline: newInline,
-          additionalText: isDefaultMatch ? this.selectedMatch.additionalText :
-                                           '',
-          moveCursorToEnd: newInline.length === 0,
-          isMatchPreview: isMatchPreview,
-        });
       }
     }
 
@@ -1482,33 +1368,9 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
            (!match.allowedToBeDefaultMatch && selectionLine === 0));
     }
 
-    onSelectedMatchIndexChanged(e: CustomEvent<{value: number}>) {
-      this.selectedMatchIndex = e.detail.value;
-    }
-
     onMatchClick() {
       this.keywordModeManager_.exit();
       this.clearAutocompleteMatches();
-    }
-
-    async onMatchFocusin(e: CustomEvent<number>) {
-      if (this.virtualFocusEnabled) {
-        return;
-      }
-      // Select the match that received focus.
-      await this.getDropdownElement().selectIndex(e.detail);
-      // Input selection (if any) likely drops due to focus change. Simply fill
-      // the input with the match and move the cursor to the end.
-      const input = this.getInputElement();
-      assert(input);
-      if (this.selectedMatch) {
-        input.setInput({
-          text: this.computeMatchFillIntoEdit(this.selectedMatch),
-          inline: '',
-          moveCursorToEnd: true,
-          isMatchPreview: true,
-        });
-      }
     }
 
     computeMatchFillIntoEdit(match: AutocompleteMatch): string {
@@ -1532,9 +1394,6 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         state: SelectionLineState.kKeywordMode,
         actionIndex: 0,
       };
-      if (!this.virtualFocusEnabled) {
-        this.selectedMatchIndex = selection.line;
-      }
       this.setSelection(selection);
       await this.updateComplete;
       this.updateInputForSelection(selection, 'click');
@@ -1623,7 +1482,6 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
 
 export interface SearchboxMixinInterface extends
     SearchboxSelectionMixinInterface {
-  virtualFocusEnabled: boolean;
   matchIndex: number;
   composeboxSource: string;
   controlKeyState: ControlKeyState;
@@ -1636,7 +1494,6 @@ export interface SearchboxMixinInterface extends
   result: AutocompleteResult|null;
   searchboxAriaDescription: string;
   selectedMatch: AutocompleteMatch|null;
-  selectedMatchIndex: number;
   readonly inputKeywordModel: InputKeywordModel|null;
   keywordModeManager: KeywordModeManager;
   showThumbnail: boolean;
@@ -1674,7 +1531,6 @@ export interface SearchboxMixinInterface extends
   updateStateForKeydown(e: KeyboardEvent): void;
   onInputWrapperKeydown(e: KeyboardEvent): Promise<void>;
   onMatchClick(): void;
-  onMatchFocusin(e: CustomEvent<number>): void;
   onKeywordClick(e: Event): void;
   openContextMenu(): void;
   openCtrlEnterMatch(matchIndex: number, e: KeyboardEvent): void;
@@ -1683,7 +1539,6 @@ export interface SearchboxMixinInterface extends
     isComposing: boolean,
     event?: Event,
   }>): void;
-  onSelectedMatchIndexChanged(e: CustomEvent<{value: number}>): void;
   pageHandler(): PageHandlerInterface;
   queryAutocomplete(
       input: string, preventInlineAutocomplete: boolean,

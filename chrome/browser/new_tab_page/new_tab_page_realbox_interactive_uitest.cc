@@ -1386,21 +1386,7 @@ IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceInteractiveTest,
                            "(el) => el.value === 'a'"));
 }
 
-// Pins kRealboxVirtualFocusNavigation on, independent of whether
-// fieldtrial_testing_config.json is applied.
-class NtpRealboxDefaultExperienceVirtualFocusInteractiveTest
-    : public NtpRealboxDefaultExperienceInteractiveTest {
- public:
-  NtpRealboxDefaultExperienceVirtualFocusInteractiveTest() {
-    virtual_focus_feature_list_.InitAndEnableFeature(
-        ntp_features::kRealboxVirtualFocusNavigation);
-  }
-
- private:
-  base::test::ScopedFeatureList virtual_focus_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceVirtualFocusInteractiveTest,
+IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceInteractiveTest,
                        RemoveSuggestionViaKeyboard) {
   RunTestSequence(
       AddInstrumentedTab(kNtpElementId, chrome::ChromeUINewTabURLAsGURL()),
@@ -1440,55 +1426,4 @@ IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceVirtualFocusInteractiveTest,
                            "(el) => el && ![...el.shadowRoot.querySelectorAll("
                            "'cr-searchbox-match')].some(m => "
                            "m.match.supportsDeletion)"));
-}
-
-// Pins kRealboxVirtualFocusNavigation off to cover the legacy native-focus
-// behavior.
-// TODO(crbug.com/483160026): Remove once kRealboxVirtualFocusNavigation
-// launches.
-class NtpRealboxDefaultExperienceLegacyFocusInteractiveTest
-    : public NtpRealboxDefaultExperienceInteractiveTest {
- public:
-  NtpRealboxDefaultExperienceLegacyFocusInteractiveTest() {
-    virtual_focus_feature_list_.InitAndDisableFeature(
-        ntp_features::kRealboxVirtualFocusNavigation);
-  }
-
- private:
-  base::test::ScopedFeatureList virtual_focus_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceLegacyFocusInteractiveTest,
-                       RemoveSuggestionViaKeyboard) {
-  RunTestSequence(
-      AddInstrumentedTab(kNtpElementId, chrome::ChromeUINewTabURLAsGURL()),
-      WaitForElementToRender(kNtpElementId, kRealboxInput),
-      // Seed history result to populate the dropdown
-      SeedSearchboxResult("a"), SeedSearchboxResult("b"),
-      // Click on Realbox to show the dropdown
-      ClickElement(kNtpElementId, kRealboxInput),
-      WaitForElementVisibilityChange(kSearchboxDropdown,
-                                     /*expected_visible=*/true),
-      // Pressing Tab should focus the AIM button.
-      SendKeyPress(kNtpElementId, ui::VKEY_TAB),
-      WaitForJsConditionAt(kNtpElementId, kComposeButton,
-                           "(el) => el && el.matches(':focus')"),
-      // Pressing Tab again should focus the inline autocomplete match.
-      SendKeyPress(kNtpElementId, ui::VKEY_TAB),
-      WaitForJsConditionAt(kNtpElementId, kRealboxInput,
-                           "(el) => el.value === 'b'"),
-      // Pressing Tab again should focus the remove button.
-      SendKeyPress(kNtpElementId, ui::VKEY_TAB),
-      WaitForJsConditionAt(kNtpElementId, kRealboxMatchRemoveButton,
-                           "(el) => el && el.matches(':focus')"),
-      // Trigger the remove button via ENTER
-      SendKeyPress(kNtpElementId, ui::VKEY_RETURN),
-      // After removing the current match, the next match remove button should
-      // be focused.
-      WaitForJsConditionAt(kNtpElementId, kRealboxInput,
-                           "(el) => el.value === 'a'"),
-      SendKeyPress(kNtpElementId, ui::VKEY_RETURN),
-      // After all matches are removed, the input should be empty.
-      WaitForJsConditionAt(kNtpElementId, kRealboxInput,
-                           "(el) => el.value === ''"));
 }

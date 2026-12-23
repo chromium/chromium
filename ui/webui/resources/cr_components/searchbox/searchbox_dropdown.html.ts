@@ -23,9 +23,7 @@ export function getHtml(this: SearchboxDropdownElement) {
         <div class="matches ${this.renderTypeClassForGroup_(groupId)}">
           ${this.matchesForGroup_(groupId).map(match => html`
             <cr-searchbox-match id="match-${this.matchIndex_(match)}"
-                .selection="${this.selection}"
-                .virtualFocusEnabled="${this.virtualFocusEnabled}"
-                tabindex="${this.virtualFocusEnabled ? -1 : 0}" role="option"
+                .selection="${this.selection}" tabindex="-1" role="option"
                 aria-describedby="${this.getAriaDescribedByForGroup_(groupId)}"
                 .match="${match}" match-index="${this.matchIndex_(match)}"
                 .resultSequenceId="${this.result!.sequenceId}"

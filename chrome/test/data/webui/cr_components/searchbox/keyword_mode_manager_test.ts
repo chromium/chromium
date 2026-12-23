@@ -545,15 +545,8 @@ suite('KeywordModeManagerTest', () => {
           'trailing space',
       () => {
         // Case 1: 'yout<tab><backspace>' -> restore 'youtube.com'
-        const match = createSearchMatch({
-          allowedToBeDefaultMatch: true,
-          keywordModel: createMatchKeywordModel({
-            type: KeywordType.kChip,
-            keyword: 'youtube.com',
-            chipHint: 'Search YouTube',
-          }),
-        });
-        assertTrue(manager.acceptTab(match, /*matchIndex=*/ 0));
+        manager.enter(
+            'youtube.com', 'Search YouTube', KeywordModeEntryMethod.TAB);
 
         assertTrue(manager.handleBackspace({
           value: '',
@@ -826,52 +819,6 @@ suite('KeywordModeManagerTest', () => {
     });
 
     manager.handleKeywordClick(matchWithKeyword);
-    assertTrue(manager.isInKeywordMode);
-    assertEquals('youtube.com', manager.activeKeyword);
-    assertTrue(!!manager.inputKeywordModel);
-    assertEquals(
-        'Search YouTube videos', manager.inputKeywordModel.placeholder);
-    assertEquals(1, keywordEnteredCount);
-  });
-
-  test('acceptTab', () => {
-    const matchWithoutKeyword = createSearchMatch({
-      allowedToBeDefaultMatch: true,
-      keywordModel: undefined,
-    });
-    const matchWithKeyword = createSearchMatch({
-      allowedToBeDefaultMatch: true,
-      keywordModel: createMatchKeywordModel({
-        type: KeywordType.kChip,
-        keyword: 'youtube.com',
-        chipHint: 'Search YouTube',
-        placeholder: 'Search YouTube videos',
-      }),
-    });
-    const matchWithKeywordNotAllowedDefault = createSearchMatch({
-      allowedToBeDefaultMatch: false,
-      keywordModel: createMatchKeywordModel({
-        type: KeywordType.kChip,
-        keyword: 'youtube.com',
-        chipHint: 'Search YouTube',
-      }),
-    });
-
-    // Null match -> false.
-    assertFalse(manager.acceptTab(null, /*matchIndex=*/ 0));
-
-    // Match without keyword -> false.
-    assertFalse(manager.acceptTab(matchWithoutKeyword, /*matchIndex=*/ 0));
-
-    // Non-default matchIndex with keyword -> false.
-    assertFalse(manager.acceptTab(matchWithKeyword, /*matchIndex=*/ 1));
-
-    // Match not allowed to be default -> false.
-    assertFalse(manager.acceptTab(
-        matchWithKeywordNotAllowedDefault, /*matchIndex=*/ 0));
-
-    // Default match with keyword -> enters keyword mode and notifies delegate.
-    assertTrue(manager.acceptTab(matchWithKeyword, /*matchIndex=*/ 0));
     assertTrue(manager.isInKeywordMode);
     assertEquals('youtube.com', manager.activeKeyword);
     assertTrue(!!manager.inputKeywordModel);
