@@ -328,8 +328,6 @@ constexpr NSTimeInterval kEligibilityPollTimeout = 5.0;
 // Returns the appropriate detent value for a sheet presentation in `context`.
 - (CGFloat)resolveDetentValueForSheetPresentation:
     (id<UISheetPresentationControllerDetentResolutionContext>)context {
-  // TODO(crbug.com/432213672): Add a protocol with
-  // `resolveDetentValueForSheetPresentation:`.
   if (_readerModeOptionsViewController ==
       _navigationController.topViewController) {
     return [_readerModeOptionsViewController
