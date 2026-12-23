@@ -317,4 +317,7 @@ BASE_FEATURE(kActorTransportCredentialSelectionYield,
 BASE_FEATURE(kActorTransportUserConfirmationYield,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kActorTransportNavigationConfirmationYield,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace actor

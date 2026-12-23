@@ -308,6 +308,10 @@ BASE_DECLARE_FEATURE(kActorTransportCredentialSelectionYield);
 // actuation transport instead of failing the task closed.
 BASE_DECLARE_FEATURE(kActorTransportUserConfirmationYield);
 
+// Controls yielding novel cross-origin navigation confirmation requests as
+// `AgentYield` over actuation transport instead of auto-approving.
+BASE_DECLARE_FEATURE(kActorTransportNavigationConfirmationYield);
+
 }  // namespace actor
 
 #endif  // COMPONENTS_ACTOR_CORE_ACTOR_FEATURES_H_

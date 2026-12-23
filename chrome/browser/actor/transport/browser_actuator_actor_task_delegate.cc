@@ -33,6 +33,7 @@
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/credential_selection_payload.h"
 #include "chrome/browser/actor/transport/credential_selection_yield_handler.h"
+#include "chrome/browser/actor/transport/navigation_confirmation_yield_handler.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
 #include "chrome/browser/actor/transport/user_confirmation_yield_handler.h"
 #include "chrome/common/actor/action_result.h"
@@ -257,18 +258,56 @@ void BrowserActuatorActorTaskDelegate::RequestToConfirmNavigation(
     TaskId task_id,
     const url::Origin& navigation_origin,
     NavigationConfirmationCallback callback) {
-  // TODO(crbug.com/591850700): Forward navigation confirmation request over
-  // transport. Until then, auto-approve without stopping the task so
-  // navigations can complete, and revisit the `Actor.NavigationGating` metrics
-  // this records. The response is posted so the requesting tool is never
-  // re-entered.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          std::move(callback),
-          webui::mojom::NavigationConfirmationResponse::New(
-              webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
-                  true))));
+  if (!base::FeatureList::IsEnabled(
+          kActorTransportNavigationConfirmationYield)) {
+    // Until navigation confirmation yields are enabled, auto-approve without
+    // stopping the task so navigations can complete. The response is posted so
+    // the requesting tool is never re-entered.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            std::move(callback),
+            webui::mojom::NavigationConfirmationResponse::New(
+                webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
+                    true))));
+    return;
+  }
+
+  if (navigation_origin.opaque()) {
+    PostFailNavigationConfirmation(std::move(callback));
+    return;
+  }
+
+  std::optional<uint64_t> generation =
+      yield_coordinator_->GetActiveActGeneration(task_id);
+  if (!generation.has_value()) {
+    PostFailNavigationConfirmation(std::move(callback));
+    return;
+  }
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  if (!task || task->GetState() != ActorTask::State::kActing) {
+    PostFailNavigationConfirmation(std::move(callback));
+    return;
+  }
+
+  proto::AgentYield agent_yield;
+  agent_yield.mutable_navigation_confirmation()->set_navigation_origin(
+      navigation_origin.Serialize());
+
+  // Agent-resolved yields do not wait on user think time and use a bounded TTL
+  // rather than 24 hours.
+  static constexpr base::TimeDelta kNavigationConfirmationYieldTtl =
+      base::Seconds(60);
+  auto [handler_cb, fallback_cb] = base::SplitOnceCallback(std::move(callback));
+  auto handler = std::make_unique<NavigationConfirmationYieldHandler>(
+      std::move(handler_cb));
+  if (!yield_coordinator_->BeginYield(
+          task_id, *generation, std::move(agent_yield),
+          base::Time::Now() + kNavigationConfirmationYieldTtl,
+          std::move(handler))) {
+    PostFailNavigationConfirmation(std::move(fallback_cb));
+  }
 }
 
 void BrowserActuatorActorTaskDelegate::RequestToShowAutofillSuggestionsDialog(
@@ -418,6 +457,21 @@ void BrowserActuatorActorTaskDelegate::PostNoSubscriberUserConfirmation(
 void BrowserActuatorActorTaskDelegate::DeliverNoSubscriberUserConfirmation(
     std::unique_ptr<UserConfirmationYieldHandler> handler) {
   handler->FailWithNoSubscriber();
+}
+
+void BrowserActuatorActorTaskDelegate::PostFailNavigationConfirmation(
+    NavigationConfirmationCallback callback) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &BrowserActuatorActorTaskDelegate::DeliverFailNavigationConfirmation,
+          weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+void BrowserActuatorActorTaskDelegate::DeliverFailNavigationConfirmation(
+    NavigationConfirmationCallback callback) {
+  std::move(callback).Run(
+      NavigationConfirmationYieldHandler::MakeNoSubscriberResponse());
 }
 
 void BrowserActuatorActorTaskDelegate::OnCredentialSelectionPayloadUploaded(

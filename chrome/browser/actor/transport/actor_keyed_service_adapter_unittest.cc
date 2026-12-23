@@ -2985,6 +2985,211 @@ TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
   }
 }
 
+class ActorKeyedServiceAdapterNavigationConfirmationTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  ActorKeyedServiceAdapterNavigationConfirmationTest()
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            MakeEnabledFeatures()) {}
+
+ protected:
+  using Step = browser_actuator::BrowserActuatorFlow::Step;
+
+  static base::test::ScopedFeatureList MakeEnabledFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{kActorTransportNavigationConfirmationYield,
+                              browser_actuator::kBrowserActuatorFlowLogging},
+        /*disabled_features=*/{});
+    return features;
+  }
+
+  void StartLongWaitAct(
+      TaskId task_id,
+      ResponseFuture<proto::PerformActionsResponse>& act_future,
+      int wait_time_ms = 5000) {
+    proto::PerformActionsRequest request;
+    request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
+    request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    adapter_.Act(task_id, request, act_future.GetCallback());
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+  }
+
+  ActorTaskDelegate* GetActiveTaskDelegate(TaskId task_id) {
+    ActorTask* task = actor_service_->GetTask(task_id);
+    CHECK(task);
+    CHECK(task->delegate());
+    return task->delegate().get();
+  }
+
+  bool Stop(TaskId task_id, proto::StopTaskRequest::Reason reason) {
+    proto::StopTaskRequest request;
+    request.set_reason(reason);
+    base::test::TestFuture<bool> future;
+    adapter_.StopTask(task_id, request, future.GetCallback());
+    return future.Get();
+  }
+};
+
+TEST_F(ActorKeyedServiceAdapterNavigationConfirmationTest,
+       NavigationConfirmationYieldAndResolveEndToEnd) {
+  TaskId task_id = StartTask();
+  ResponseFuture<proto::PerformActionsResponse> act_future;
+  StartLongWaitAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  GetActiveTaskDelegate(task_id)->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  ASSERT_TRUE(act_future.Wait());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT);
+  EXPECT_EQ(act_future.Get()
+                .agent_yield()
+                .navigation_confirmation()
+                .navigation_origin(),
+            "https://example.com");
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kActing);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_FALSE(task->flow_logger()->is_awaiting_user_confirmation());
+  EXPECT_TRUE(flow_recorder_.batches().empty());
+
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(act_future.Get().agent_yield().yield_id());
+  resolve_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  resolve_request.mutable_navigation_confirmation()->set_permission_granted(
+      true);
+  ResponseFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, resolve_request, resolve_future.GetCallback());
+  ASSERT_TRUE(confirm_future.IsReady());
+  ASSERT_TRUE(confirm_future.Get()->result->is_permission_granted());
+  EXPECT_TRUE(confirm_future.Get()->result->get_permission_granted());
+
+  task_environment_.FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(resolve_future.Wait());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(resolve_future.Get().perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(0)),
+      AllOf(testing::Not(testing::Contains(
+                Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED)),
+            testing::Not(testing::Contains(
+                Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE))));
+}
+
+TEST_F(ActorKeyedServiceAdapterNavigationConfirmationTest,
+       PauseTaskAndStopTaskMidYieldInvalidateAndDropCallback) {
+  // 1. PauseTask mid-yield invalidates the yield and drops the callback.
+  {
+    TaskId task_id = StartTask();
+    ResponseFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    bool callback_invoked = false;
+    bool drop_guard_ran = false;
+    base::ScopedClosureRunner drop_guard(
+        base::BindLambdaForTesting([&]() { drop_guard_ran = true; }));
+    GetActiveTaskDelegate(task_id)->RequestToConfirmNavigation(
+        task_id, url::Origin::Create(GURL("https://example.com")),
+        base::BindOnce(
+            [](bool* invoked, base::ScopedClosureRunner /*guard*/,
+               webui::mojom::NavigationConfirmationResponsePtr) {
+              *invoked = true;
+            },
+            &callback_invoked, std::move(drop_guard)));
+    ASSERT_TRUE(act_future.Wait());
+    const std::string yield_id = act_future.Get().agent_yield().yield_id();
+    EXPECT_FALSE(drop_guard_ran);
+
+    ResponseFuture<proto::PauseTaskResponse> pause_future;
+    proto::PauseTaskRequest pause_req;
+    pause_req.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+    adapter_.PauseTask(task_id, pause_req, pause_future.GetCallback());
+    EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_TRUE(drop_guard_ran);
+    EXPECT_FALSE(callback_invoked);
+
+    proto::ResolveYieldRequest stale_resolve;
+    stale_resolve.set_yield_id(yield_id);
+    stale_resolve.mutable_navigation_confirmation()->set_permission_granted(
+        true);
+    ResponseFuture<proto::ResolveYieldResponse> resolve_future;
+    adapter_.ResolveYield(task_id, stale_resolve, resolve_future.GetCallback());
+    ASSERT_TRUE(resolve_future.IsReady());
+    EXPECT_EQ(resolve_future.Get().status(),
+              proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+    ResponseFuture<proto::ResumeTaskResponse> resume_future;
+    proto::ResumeTaskRequest resume_req;
+    resume_req.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    adapter_.ResumeTask(task_id, resume_req, resume_future.GetCallback());
+    ASSERT_TRUE(resume_future.Wait());
+    EXPECT_EQ(resume_future.Get().status(),
+              proto::ResumeTaskResponse::STATUS_OK);
+
+    proto::PerformActionsRequest short_wait;
+    short_wait.add_actions()->mutable_wait()->set_wait_time_ms(0);
+    short_wait.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    ResponseFuture<proto::PerformActionsResponse> next_future;
+    adapter_.Act(task_id, short_wait, next_future.GetCallback());
+    ASSERT_TRUE(next_future.Wait());
+    EXPECT_EQ(next_future.Get().status(),
+              proto::PerformActionsResponse::STATUS_OK);
+  }
+
+  // 2. StopTask mid-yield invalidates the yield and drops the callback.
+  {
+    TaskId task_id = StartTask();
+    ResponseFuture<proto::PerformActionsResponse> act_future;
+    StartLongWaitAct(task_id, act_future);
+
+    bool callback_invoked = false;
+    bool drop_guard_ran = false;
+    base::ScopedClosureRunner drop_guard(
+        base::BindLambdaForTesting([&]() { drop_guard_ran = true; }));
+    GetActiveTaskDelegate(task_id)->RequestToConfirmNavigation(
+        task_id, url::Origin::Create(GURL("https://example.com")),
+        base::BindOnce(
+            [](bool* invoked, base::ScopedClosureRunner /*guard*/,
+               webui::mojom::NavigationConfirmationResponsePtr) {
+              *invoked = true;
+            },
+            &callback_invoked, std::move(drop_guard)));
+    ASSERT_TRUE(act_future.Wait());
+    const std::string yield_id = act_future.Get().agent_yield().yield_id();
+    EXPECT_FALSE(drop_guard_ran);
+
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+    EXPECT_TRUE(drop_guard_ran);
+    EXPECT_FALSE(callback_invoked);
+
+    proto::ResolveYieldRequest stale_resolve;
+    stale_resolve.set_yield_id(yield_id);
+    stale_resolve.mutable_navigation_confirmation()->set_permission_granted(
+        true);
+    ResponseFuture<proto::ResolveYieldResponse> resolve_future;
+    adapter_.ResolveYield(task_id, stale_resolve, resolve_future.GetCallback());
+    ASSERT_TRUE(resolve_future.IsReady());
+    EXPECT_EQ(resolve_future.Get().status(),
+              proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  }
+}
+
 class ActorKeyedServiceAdapterFlowLoggingTest
     : public ActorKeyedServiceAdapterTest {
  public:

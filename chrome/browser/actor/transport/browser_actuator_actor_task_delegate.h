@@ -143,6 +143,9 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
       std::unique_ptr<UserConfirmationYieldHandler> handler);
   void DeliverNoSubscriberUserConfirmation(
       std::unique_ptr<UserConfirmationYieldHandler> handler);
+  void PostFailNavigationConfirmation(NavigationConfirmationCallback callback);
+  void DeliverFailNavigationConfirmation(
+      NavigationConfirmationCallback callback);
   void OnCredentialSelectionPayloadUploaded(
       TaskId task_id,
       uint64_t generation,

@@ -219,29 +219,6 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   }
 }
 
-// Navigation confirmation is temporarily auto-approved so navigations can
-// complete: the callback gets permission granted and the task keeps running.
-TEST_F(BrowserActuatorActorTaskDelegateTest,
-       ConfirmNavigationAutoApprovesWithoutStoppingTask) {
-  TaskId task_id = CreateTaskAndRecordStateChanges();
-  base::HistogramTester histograms;
-  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
-      future;
-
-  delegate_->RequestToConfirmNavigation(
-      task_id, url::Origin::Create(GURL("https://example.com")),
-      future.GetCallback());
-  EXPECT_FALSE(future.IsReady());
-
-  ASSERT_TRUE(future.Wait());
-  webui::mojom::NavigationConfirmationResponsePtr response = future.Take();
-  ASSERT_TRUE(response);
-  ASSERT_TRUE(response->result->is_permission_granted());
-  EXPECT_TRUE(response->result->get_permission_granted());
-  histograms.ExpectTotalCount("Actor.Transport.UnsupportedDialogRequest", 0);
-  EXPECT_TRUE(actor_service_->GetTask(task_id));
-}
-
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        AutofillSuggestionsDialogDeclinesAndStopsTask) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
@@ -2052,6 +2029,519 @@ TEST_F(BrowserActuatorActorTaskDelegateUserConfirmationTest,
     EXPECT_FALSE(act_future.IsReady());
     EXPECT_EQ(task->GetState(), ActorTask::State::kReflecting);
   }
+}
+
+class BrowserActuatorActorTaskDelegateNavigationConfirmationTest
+    : public BrowserActuatorActorTaskDelegateTest {
+ public:
+  BrowserActuatorActorTaskDelegateNavigationConfirmationTest()
+      : BrowserActuatorActorTaskDelegateTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            MakeEnabledFeatures()) {}
+
+ protected:
+  static base::test::ScopedFeatureList MakeEnabledFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(kActorTransportNavigationConfirmationYield);
+    return features;
+  }
+};
+
+class BrowserActuatorActorTaskDelegateNavigationConfirmationKillswitchOffTest
+    : public BrowserActuatorActorTaskDelegateTest {
+ public:
+  BrowserActuatorActorTaskDelegateNavigationConfirmationKillswitchOffTest()
+      : BrowserActuatorActorTaskDelegateTest(
+            base::test::TaskEnvironment::TimeSource::DEFAULT,
+            MakeDisabledFeatures()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeDisabledFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitAndDisableFeature(kActorTransportNavigationConfirmationYield);
+    return features;
+  }
+};
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationKillswitchOffTest,
+       KillswitchDisabledAutoApprovesWithoutYieldingOrStoppingTask) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  EXPECT_FALSE(confirm_future.IsReady());
+  EXPECT_FALSE(act_future.IsReady());
+
+  ASSERT_TRUE(confirm_future.Wait());
+  webui::mojom::NavigationConfirmationResponsePtr response =
+      confirm_future.Take();
+  ASSERT_TRUE(response);
+  ASSERT_TRUE(response->result->is_permission_granted());
+  EXPECT_TRUE(response->result->get_permission_granted());
+  histograms.ExpectTotalCount("Actor.Transport.UnsupportedDialogRequest", 0);
+  EXPECT_FALSE(act_future.IsReady());
+  EXPECT_EQ(task->GetState(), ActorTask::State::kActing);
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+
+  CompleteOkAct(std::move(started_act));
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       AllowsNavigationAndSerializesOriginWithPort) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  const base::Time request_time = base::Time::Now();
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://sub.example.com:8443/path")),
+      confirm_future.GetCallback());
+
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT);
+  EXPECT_FALSE(act_future.Get().has_user_yield());
+  ASSERT_TRUE(act_future.Get().has_agent_yield());
+  EXPECT_EQ(act_future.Get()
+                .agent_yield()
+                .navigation_confirmation()
+                .navigation_origin(),
+            "https://sub.example.com:8443");
+  EXPECT_EQ(
+      act_future.Get().agent_yield().expiration_timestamp_sec(),
+      (request_time + base::Seconds(60) - base::Time::UnixEpoch()).InSeconds());
+  EXPECT_EQ(task->GetState(), ActorTask::State::kActing);
+  EXPECT_FALSE(confirm_future.IsReady());
+
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(act_future.Get().agent_yield().yield_id());
+  resolve_request.mutable_navigation_confirmation()->set_permission_granted(
+      true);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  yield_coordinator_.ResolveYield(task_id, resolve_request,
+                                  resolve_future.GetCallback());
+
+  ASSERT_TRUE(confirm_future.IsReady());
+  ASSERT_TRUE(confirm_future.Get()->result->is_permission_granted());
+  EXPECT_TRUE(confirm_future.Get()->result->get_permission_granted());
+  EXPECT_EQ(task->GetState(), ActorTask::State::kActing);
+
+  CompleteOkAct(std::move(started_act));
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(resolve_future.Get().perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       DeniesNavigationWithoutStoppingTask) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  ASSERT_TRUE(act_future.IsReady());
+
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(act_future.Get().agent_yield().yield_id());
+  resolve_request.mutable_navigation_confirmation()->set_permission_granted(
+      false);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  yield_coordinator_.ResolveYield(task_id, resolve_request,
+                                  resolve_future.GetCallback());
+
+  ASSERT_TRUE(confirm_future.IsReady());
+  ASSERT_TRUE(confirm_future.Get()->result->is_permission_granted());
+  EXPECT_FALSE(confirm_future.Get()->result->get_permission_granted());
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+
+  CompleteOkAct(std::move(started_act));
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(resolve_future.Get().perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       InvalidResolutionLeavesYieldActiveForRetry) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  ASSERT_TRUE(act_future.IsReady());
+  const std::string yield_id = act_future.Get().agent_yield().yield_id();
+
+  proto::ResolveYieldRequest mismatched_request;
+  mismatched_request.set_yield_id(yield_id);
+  mismatched_request.mutable_user_confirmation()->set_permission_granted(true);
+  base::test::TestFuture<proto::ResolveYieldResponse> invalid_future;
+  yield_coordinator_.ResolveYield(task_id, mismatched_request,
+                                  invalid_future.GetCallback());
+  ASSERT_TRUE(invalid_future.IsReady());
+  EXPECT_EQ(invalid_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_INVALID_ANSWER);
+  EXPECT_FALSE(confirm_future.IsReady());
+
+  proto::ResolveYieldRequest valid_request;
+  valid_request.set_yield_id(yield_id);
+  valid_request.mutable_navigation_confirmation()->set_permission_granted(true);
+  base::test::TestFuture<proto::ResolveYieldResponse> valid_future;
+  yield_coordinator_.ResolveYield(task_id, valid_request,
+                                  valid_future.GetCallback());
+
+  ASSERT_TRUE(confirm_future.IsReady());
+  ASSERT_TRUE(confirm_future.Get()->result->is_permission_granted());
+  EXPECT_TRUE(confirm_future.Get()->result->get_permission_granted());
+
+  CompleteOkAct(std::move(started_act));
+  ASSERT_TRUE(valid_future.IsReady());
+  EXPECT_EQ(valid_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       OpaqueOriginFailsClosedWithoutStoppingTask) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(task_id, url::Origin(),
+                                        confirm_future.GetCallback());
+  EXPECT_FALSE(confirm_future.IsReady());
+  EXPECT_FALSE(act_future.IsReady());
+
+  ASSERT_TRUE(confirm_future.Wait());
+  ASSERT_TRUE(confirm_future.Get()->result->is_error_reason());
+  EXPECT_EQ(confirm_future.Get()->result->get_error_reason(),
+            webui::mojom::ConfirmationRequestErrorReason::
+                kRequestPromiseNoSubscriber);
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+
+  CompleteOkAct(std::move(started_act));
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       NoActiveActOrConcurrentYieldFailsClosedWithoutStoppingTask) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  // No active act.
+  {
+    base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+        confirm_future;
+    delegate_->RequestToConfirmNavigation(
+        task_id, url::Origin::Create(GURL("https://example.com")),
+        confirm_future.GetCallback());
+    EXPECT_FALSE(confirm_future.IsReady());
+    ASSERT_TRUE(confirm_future.Wait());
+    ASSERT_TRUE(confirm_future.Get()->result->is_error_reason());
+    EXPECT_EQ(confirm_future.Get()->result->get_error_reason(),
+              webui::mojom::ConfirmationRequestErrorReason::
+                  kRequestPromiseNoSubscriber);
+    EXPECT_TRUE(actor_service_->GetTask(task_id));
+  }
+
+  // Concurrent yield while a yield is already pending.
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      first_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://first.example.com")),
+      first_future.GetCallback());
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_YIELDED_TO_AGENT);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      second_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://second.example.com")),
+      second_future.GetCallback());
+  EXPECT_FALSE(second_future.IsReady());
+  ASSERT_TRUE(second_future.Wait());
+  ASSERT_TRUE(second_future.Get()->result->is_error_reason());
+  EXPECT_EQ(second_future.Get()->result->get_error_reason(),
+            webui::mojom::ConfirmationRequestErrorReason::
+                kRequestPromiseNoSubscriber);
+  EXPECT_FALSE(first_future.IsReady());
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+
+  // First yield still resolves cleanly.
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(act_future.Get().agent_yield().yield_id());
+  resolve_request.mutable_navigation_confirmation()->set_permission_granted(
+      true);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  yield_coordinator_.ResolveYield(task_id, resolve_request,
+                                  resolve_future.GetCallback());
+  ASSERT_TRUE(first_future.IsReady());
+  EXPECT_TRUE(first_future.Get()->result->get_permission_granted());
+  CompleteOkAct(std::move(started_act));
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+}
+
+struct NonActingNavigationConfirmationTestCase {
+  const char* name;
+  void (*transition)(ActorTask&);
+  ActorTask::State expected_state;
+};
+
+class BrowserActuatorActorTaskDelegateNavigationConfirmationNonActingStateTest
+    : public BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+      public testing::WithParamInterface<
+          NonActingNavigationConfirmationTestCase> {};
+
+TEST_P(BrowserActuatorActorTaskDelegateNavigationConfirmationNonActingStateTest,
+       FailsClosedWithoutYieldingOrStoppingTask) {
+  const NonActingNavigationConfirmationTestCase& test_case = GetParam();
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+  test_case.transition(*task);
+  ASSERT_EQ(task->GetState(), test_case.expected_state);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  EXPECT_FALSE(confirm_future.IsReady());
+  EXPECT_FALSE(act_future.IsReady());
+
+  ASSERT_TRUE(confirm_future.Wait());
+  ASSERT_TRUE(confirm_future.Get()->result->is_error_reason());
+  EXPECT_EQ(confirm_future.Get()->result->get_error_reason(),
+            webui::mojom::ConfirmationRequestErrorReason::
+                kRequestPromiseNoSubscriber);
+  EXPECT_EQ(task->GetState(), test_case.expected_state);
+  EXPECT_FALSE(act_future.IsReady());
+
+  CompleteOkAct(std::move(started_act));
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    BrowserActuatorActorTaskDelegateNavigationConfirmationNonActingStateTest,
+    testing::Values(
+        NonActingNavigationConfirmationTestCase{
+            .name = "Created",
+            .transition = [](ActorTask&) {},
+            .expected_state = ActorTask::State::kCreated,
+        },
+        NonActingNavigationConfirmationTestCase{
+            .name = "Reflecting",
+            .transition =
+                [](ActorTask& task) {
+                  task.SetState(ActorTask::State::kActing);
+                  task.SetState(ActorTask::State::kReflecting);
+                },
+            .expected_state = ActorTask::State::kReflecting,
+        },
+        NonActingNavigationConfirmationTestCase{
+            .name = "PausedByUser",
+            .transition =
+                [](ActorTask& task) {
+                  task.SetState(ActorTask::State::kActing);
+                  task.Pause(/*from_actor=*/false);
+                },
+            .expected_state = ActorTask::State::kPausedByUser,
+        },
+        NonActingNavigationConfirmationTestCase{
+            .name = "PausedByActor",
+            .transition =
+                [](ActorTask& task) {
+                  task.SetState(ActorTask::State::kActing);
+                  task.Pause(/*from_actor=*/true);
+                },
+            .expected_state = ActorTask::State::kPausedByActor,
+        },
+        NonActingNavigationConfirmationTestCase{
+            .name = "WaitingOnUserActorControl",
+            .transition =
+                [](ActorTask& task) {
+                  task.SetState(ActorTask::State::kActing);
+                  task.Interrupt(
+                      /*retain_user_control=*/false,
+                      ActorTask::InterruptReason::kWaitingUserConfirmation);
+                },
+            .expected_state = ActorTask::State::kWaitingOnUser,
+        },
+        NonActingNavigationConfirmationTestCase{
+            .name = "WaitingOnUserUserControl",
+            .transition =
+                [](ActorTask& task) {
+                  task.SetState(ActorTask::State::kActing);
+                  task.Interrupt(
+                      /*retain_user_control=*/true,
+                      ActorTask::InterruptReason::kWaitingUserTakeOver);
+                },
+            .expected_state = ActorTask::State::kWaitingOnUser,
+        }),
+    [](const testing::TestParamInfo<NonActingNavigationConfirmationTestCase>&
+           info) { return info.param.name; });
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       StoppedTaskFailsClosedWithoutYielding) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(actor_service_->GetTask(task_id), nullptr);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  EXPECT_FALSE(confirm_future.IsReady());
+  EXPECT_FALSE(act_future.IsReady());
+  ASSERT_TRUE(confirm_future.Wait());
+  ASSERT_TRUE(confirm_future.Get()->result->is_error_reason());
+  EXPECT_EQ(confirm_future.Get()->result->get_error_reason(),
+            webui::mojom::ConfirmationRequestErrorReason::
+                kRequestPromiseNoSubscriber);
+  EXPECT_FALSE(act_future.IsReady());
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       YieldExpirationDeliversNoSubscriberAndDrainsSilently) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      confirm_future;
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      confirm_future.GetCallback());
+  ASSERT_TRUE(act_future.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(60));
+  ASSERT_TRUE(confirm_future.IsReady());
+  ASSERT_TRUE(confirm_future.Get()->result->is_error_reason());
+  EXPECT_EQ(confirm_future.Get()->result->get_error_reason(),
+            webui::mojom::ConfirmationRequestErrorReason::
+                kRequestPromiseNoSubscriber);
+
+  // Draining completes silently without building a second response.
+  int build_count = 0;
+  yield_coordinator_.CompleteAct(
+      std::move(started_act), [&build_count](const proto::ObservationConfig*) {
+        ++build_count;
+        proto::PerformActionsResponse response;
+        response.set_status(proto::PerformActionsResponse::STATUS_OK);
+        return response;
+      });
+  EXPECT_EQ(build_count, 0);
+
+  // In-flight entry is released for subsequent acts.
+  base::test::TestFuture<proto::PerformActionsResponse> next_act_future;
+  auto next_started = StartInFlightAct(task_id, next_act_future);
+  CompleteOkAct(std::move(next_started));
+  ASSERT_TRUE(next_act_future.IsReady());
+  EXPECT_EQ(next_act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+TEST_F(BrowserActuatorActorTaskDelegateNavigationConfirmationTest,
+       InvalidatePendingYieldDropsCallbackWithoutRunningIt) {
+  TaskId task_id = CreateTaskAndRecordStateChanges();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->SetState(ActorTask::State::kActing);
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  auto started_act = StartInFlightAct(task_id, act_future);
+
+  bool callback_invoked = false;
+  bool drop_guard_ran = false;
+  base::ScopedClosureRunner drop_guard(
+      base::BindLambdaForTesting([&]() { drop_guard_ran = true; }));
+
+  delegate_->RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      base::BindOnce(
+          [](bool* invoked, base::ScopedClosureRunner /*guard*/,
+             webui::mojom::NavigationConfirmationResponsePtr) {
+            *invoked = true;
+          },
+          &callback_invoked, std::move(drop_guard)));
+  ASSERT_TRUE(act_future.IsReady());
+  EXPECT_FALSE(drop_guard_ran);
+
+  yield_coordinator_.InvalidatePendingYield(task_id);
+  EXPECT_TRUE(drop_guard_ran);
+  EXPECT_FALSE(callback_invoked);
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+
+  CompleteOkAct(std::move(started_act));
 }
 
 }  // namespace
