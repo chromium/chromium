@@ -19,6 +19,10 @@ import java.util.List;
 public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
     private @Nullable List<HistoryItem> mHistory;
     private boolean mHasMorePotentialMatches;
+    private int mHistoryDeletedCount;
+    private boolean mHasOtherFormsCalled;
+    private boolean mHasOtherForms;
+    private @Nullable List<String> mAppIds;
     private final CallbackHelper mQueryCallback;
 
     public TestBrowsingHistoryObserver() {
@@ -33,13 +37,20 @@ public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
     }
 
     @Override
-    public void onHistoryDeleted() {}
+    public void onHistoryDeleted() {
+        mHistoryDeletedCount++;
+    }
 
     @Override
-    public void hasOtherFormsOfBrowsingData(boolean hasOtherForms) {}
+    public void hasOtherFormsOfBrowsingData(boolean hasOtherForms) {
+        mHasOtherFormsCalled = true;
+        mHasOtherForms = hasOtherForms;
+    }
 
     @Override
-    public void onQueryAppsComplete(List<String> items) {}
+    public void onQueryAppsComplete(List<String> items) {
+        mAppIds = items;
+    }
 
     /**
      * Simple accessor to the internal CallbackHelper.
@@ -64,5 +75,33 @@ public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
      */
     public boolean hasMorePotentialMatches() {
         return mHasMorePotentialMatches;
+    }
+
+    /**
+     * @return The number of times {@link #onHistoryDeleted()} has been called.
+     */
+    public int getHistoryDeletedCount() {
+        return mHistoryDeletedCount;
+    }
+
+    /**
+     * @return Whether {@link #hasOtherFormsOfBrowsingData(boolean)} has been called.
+     */
+    public boolean hasOtherFormsOfBrowsingDataCalled() {
+        return mHasOtherFormsCalled;
+    }
+
+    /**
+     * @return The latest value passed to {@link #hasOtherFormsOfBrowsingData(boolean)}.
+     */
+    public boolean getLastHasOtherForms() {
+        return mHasOtherForms;
+    }
+
+    /**
+     * @return The latest list of app IDs passed to {@link #onQueryAppsComplete(List)}.
+     */
+    public @Nullable List<String> getAppIds() {
+        return mAppIds;
     }
 }

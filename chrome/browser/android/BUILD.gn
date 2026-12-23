@@ -1404,6 +1404,7 @@ source_set("unit_tests") {
     "//components/contextual_search:test_support",
     "//components/feed/core/common:feed_core_common",
     "//components/history/core/browser",
+    "//components/history/core/common",
     "//components/javascript_dialogs",
     "//components/keyed_service/core",
     "//components/lens",
