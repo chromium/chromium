@@ -5,8 +5,10 @@
 #include "components/optimization_guide/core/model_execution/broker_init.h"
 
 #include <optional>
+#include <vector>
 
 #include "base/functional/bind.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -20,6 +22,7 @@ constexpr char kConsumerWaitLatencyHistogram[] =
     "OptimizationGuide.OnDeviceModel.ModelBrokerConsumerWaitLatency";
 
 TEST(BrokerInitTest, QueuesTasksUntilCompleteAndIgnoresSubsequentComplete) {
+  base::test::TaskEnvironment task_environment;
   BrokerInit init;
   EXPECT_FALSE(init.is_complete());
 
@@ -35,6 +38,9 @@ TEST(BrokerInitTest, QueuesTasksUntilCompleteAndIgnoresSubsequentComplete) {
       on_device_model::CapabilityFlags::kImageInput};
   init.Complete(initial_capabilities);
   EXPECT_TRUE(init.is_complete());
+  // Queued tasks run asynchronously to avoid re-entrancy into Complete().
+  EXPECT_FALSE(first_task.IsReady());
+  EXPECT_FALSE(second_task.IsReady());
   EXPECT_EQ(first_task.Get(), initial_capabilities);
   EXPECT_EQ(second_task.Get(), initial_capabilities);
 
@@ -111,7 +117,8 @@ TEST(BrokerInitTest, RecordsZeroConsumerWaitLatencyForPostInitConsumerTask) {
   init.QueueTask(non_consumer.GetCallback());
   task_environment.FastForwardBy(base::Seconds(12));
   init.Complete({});
-  EXPECT_TRUE(non_consumer.IsReady());
+  EXPECT_FALSE(non_consumer.IsReady());
+  EXPECT_TRUE(non_consumer.Wait());
   histogram_tester.ExpectTotalCount(kConsumerWaitLatencyHistogram, 0);
 
   task_environment.FastForwardBy(base::Seconds(5));
@@ -168,6 +175,68 @@ TEST(BrokerInitTest, DoesNotRecordConsumerWaitLatencyIfDestroyedBeforeInit) {
 
   EXPECT_FALSE(consumer_task.IsReady());
   histogram_tester.ExpectTotalCount(kConsumerWaitLatencyHistogram, 0);
+}
+
+TEST(BrokerInitTest, PreservesFifoOrderAcrossPendingFlushAndReentrantTasks) {
+  base::test::TaskEnvironment task_environment;
+  BrokerInit init;
+  std::vector<int> order;
+
+  init.QueueTask(
+      base::BindLambdaForTesting([&](const on_device_model::Capabilities&) {
+        order.push_back(1);
+        init.QueueTask(base::BindLambdaForTesting(
+            [&](const on_device_model::Capabilities&) { order.push_back(4); }));
+      }));
+  init.QueueTask(base::BindLambdaForTesting(
+      [&](const on_device_model::Capabilities&) { order.push_back(2); }));
+
+  init.Complete({});
+  // Tasks queued after Complete() but before the flush runs stay behind
+  // previously queued tasks.
+  init.QueueTask(base::BindLambdaForTesting(
+      [&](const on_device_model::Capabilities&) { order.push_back(3); }));
+  EXPECT_TRUE(order.empty());
+
+  task_environment.RunUntilIdle();
+  EXPECT_EQ(order, (std::vector<int>{1, 2, 3, 4}));
+
+  // Once the flush finishes, newly queued tasks run immediately.
+  init.QueueTask(base::BindLambdaForTesting(
+      [&](const on_device_model::Capabilities&) { order.push_back(5); }));
+  EXPECT_EQ(order, (std::vector<int>{1, 2, 3, 4, 5}));
+}
+
+TEST(BrokerInitTest, DestructionBeforeFlushCancelsPendingTasks) {
+  base::test::TaskEnvironment task_environment;
+  std::optional<BrokerInit> init(std::in_place);
+  bool ran = false;
+
+  init->QueueTask(base::BindLambdaForTesting(
+      [&](const on_device_model::Capabilities&) { ran = true; }));
+  init->Complete({});
+  init.reset();
+
+  task_environment.RunUntilIdle();
+  EXPECT_FALSE(ran);
+}
+
+TEST(BrokerInitTest, DestructionDuringFlushStopsSafely) {
+  base::test::TaskEnvironment task_environment;
+  std::optional<BrokerInit> init(std::in_place);
+  std::vector<int> order;
+
+  init->QueueTask(
+      base::BindLambdaForTesting([&](const on_device_model::Capabilities&) {
+        order.push_back(1);
+        init.reset();
+      }));
+  init->QueueTask(base::BindLambdaForTesting(
+      [&](const on_device_model::Capabilities&) { order.push_back(2); }));
+
+  init->Complete({});
+  task_environment.RunUntilIdle();
+  EXPECT_EQ(order, (std::vector<int>{1}));
 }
 
 }  // namespace

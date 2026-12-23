@@ -6,8 +6,11 @@
 
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 
 namespace optimization_guide {
@@ -20,10 +23,13 @@ constexpr char kConsumerWaitLatencyHistogram[] =
 }  // namespace
 
 BrokerInit::BrokerInit() = default;
-BrokerInit::~BrokerInit() = default;
+BrokerInit::~BrokerInit() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
 
 void BrokerInit::QueueTask(TaskCallback task) {
-  if (is_complete()) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_complete() && !flush_scheduled_) {
     std::move(task).Run(*capabilities_);
     return;
   }
@@ -31,6 +37,7 @@ void BrokerInit::QueueTask(TaskCallback task) {
 }
 
 void BrokerInit::QueueConsumerTask(TaskCallback task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!consumer_wait_timer_.has_value()) {
     consumer_wait_timer_.emplace();
     if (is_complete()) {
@@ -42,6 +49,7 @@ void BrokerInit::QueueConsumerTask(TaskCallback task) {
 }
 
 void BrokerInit::Complete(on_device_model::Capabilities capabilities) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_complete()) {
     return;
   }
@@ -50,8 +58,26 @@ void BrokerInit::Complete(on_device_model::Capabilities capabilities) {
                                    consumer_wait_timer_->Elapsed());
   }
   capabilities_ = capabilities;
-  for (auto& task : std::exchange(tasks_, {})) {
+  if (!tasks_.empty()) {
+    flush_scheduled_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&BrokerInit::FlushTasks,
+                                  weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void BrokerInit::FlushTasks() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const on_device_model::Capabilities capabilities = *capabilities_;
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  while (weak_this && !tasks_.empty()) {
+    TaskCallback task = std::move(tasks_.front());
+    tasks_.pop_front();
     std::move(task).Run(capabilities);
+  }
+  if (weak_this) {
+    flush_scheduled_ = false;
+    tasks_.shrink_to_fit();
   }
 }
 
