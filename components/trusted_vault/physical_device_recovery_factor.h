@@ -23,6 +23,7 @@
 namespace trusted_vault {
 
 class SecureBoxKeyPair;
+struct TrustedVaultKeyAndVersion;
 
 // Result of loading or generating the local physical device key pair.
 struct PhysicalDeviceKeyPairResult {
@@ -111,10 +112,22 @@ class PhysicalDeviceRecoveryFactor : public LocalRecoveryFactor {
     std::unique_ptr<TrustedVaultConnection::Request> request;
   };
 
-  void OnKeysDownloaded(SecurityDomainId security_domain_id,
-                        TrustedVaultDownloadKeysStatus status,
-                        const std::vector<std::vector<uint8_t>>& new_vault_keys,
-                        int last_vault_key_version);
+  void OnKeysDownloaded(
+      SecurityDomainId security_domain_id,
+      const std::vector<TrustedVaultKeyAndVersion>& requested_keys,
+      TrustedVaultDownloadKeysStatus status,
+      const std::vector<std::vector<uint8_t>>& new_vault_keys,
+      int last_vault_key_version);
+  // Initiates a non-creating `ReregisterLocalDevice()` probe to confirm whether
+  // the security domain was reset on the server.
+  void StartResetConfirmation(SecurityDomainId security_domain_id,
+                              AttemptRecoveryCallback cb);
+  // Handles completion of a reset-confirmation probe.
+  void OnResetConfirmationCompleted(
+      SecurityDomainId security_domain_id,
+      const std::vector<TrustedVaultKeyAndVersion>& probed_keys,
+      TrustedVaultRegistrationStatus status,
+      int unused_key_version);
   void FulfillRecoveryWithFailure(
       SecurityDomainId security_domain_id,
       TrustedVaultDownloadKeysStatusForUMA status_for_uma,

@@ -110,6 +110,8 @@ GetRecoverKeysOutcomeForUMAFromRecoveryStatus(
     case LocalRecoveryFactor::RecoveryStatus::kNoNewKeys:
       return TrustedVaultRecoverKeysOutcomeForUMA::kNoNewKeys;
     case LocalRecoveryFactor::RecoveryStatus::kFailure:
+    // TODO(b/587291121): Record a dedicated kSecurityDomainReset outcome.
+    case LocalRecoveryFactor::RecoveryStatus::kSecurityDomainReset:
       return TrustedVaultRecoverKeysOutcomeForUMA::kFailure;
   }
 
@@ -1061,6 +1063,9 @@ void StandaloneTrustedVaultBackend::OnKeysRecovered(
       break;
     }
     case LocalRecoveryFactor::RecoveryStatus::kFailure:
+    // TODO(b/587291121): Clear local domain state and continue to remaining
+    // recovery factors on confirmed reset.
+    case LocalRecoveryFactor::RecoveryStatus::kSecurityDomainReset:
       break;
   }
 

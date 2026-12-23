@@ -44,6 +44,9 @@ class LocalRecoveryFactor {
     kFailure,
     // Keys were successfully recovered and verified, but no new keys exist.
     kNoNewKeys,
+    // The security domain was confirmed to have been reset or corrupted on the
+    // server, so local domain state should be cleared.
+    kSecurityDomainReset,
   };
 
   using AttemptRecoveryCallback = base::OnceCallback<void(

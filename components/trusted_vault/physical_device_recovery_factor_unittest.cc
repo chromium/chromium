@@ -188,6 +188,31 @@ class PhysicalDeviceRecoveryFactorTest : public testing::Test {
     EXPECT_EQ(status, expected_state);
   }
 
+  static auto CaptureDownloadNewKeysCallback(
+      TrustedVaultConnection::DownloadNewKeysCallback* callback_out) {
+    return [callback_out](const CoreAccountInfo&, SecurityDomainId,
+                          const std::vector<TrustedVaultKeyAndVersion>&,
+                          std::unique_ptr<SecureBoxKeyPair>,
+                          TrustedVaultConnection::DownloadNewKeysCallback cb) {
+      *callback_out = std::move(cb);
+      return std::make_unique<TrustedVaultConnection::Request>();
+    };
+  }
+
+  static auto CaptureReregisterLocalDeviceCallback(
+      TrustedVaultConnection::RegisterAuthenticationFactorCallback*
+          callback_out) {
+    return
+        [callback_out](
+            const CoreAccountInfo&, SecurityDomainId,
+            const std::vector<TrustedVaultKeyAndVersion>&,
+            const SecureBoxPublicKey&,
+            TrustedVaultConnection::RegisterAuthenticationFactorCallback cb) {
+          *callback_out = std::move(cb);
+          return std::make_unique<TrustedVaultConnection::Request>();
+        };
+  }
+
  private:
   std::unique_ptr<NiceMock<MockTrustedVaultThrottlingConnection>> connection_ =
       nullptr;
@@ -1254,6 +1279,599 @@ TEST_F(PhysicalDeviceRecoveryFactorTest,
       "TrustedVault.DownloadKeysStatus.PhysicalDevice.HwProtected",
       TrustedVaultDownloadKeysStatusForUMA::kCorruptedLocalDeviceRegistration,
       /*expected_bucket_count=*/1);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldRejoinAndHealEvictedMemberOnMissingMembershipWhenFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  const std::vector<std::vector<uint8_t>> kLocalKeys = {
+      GetConstantTrustedVaultKey(), kVaultKey};
+  constexpr int kRotatedKeyVersion = kLastKeyVersion + 1;
+  StoreKeysAndMimicDeviceRegistration(account_info(), kLocalKeys,
+                                      kRotatedKeyVersion);
+
+  for (TrustedVaultDownloadKeysStatus download_status : {
+           TrustedVaultDownloadKeysStatus::kMemberNotFound,
+           TrustedVaultDownloadKeysStatus::kMembershipNotFound,
+       }) {
+    for (TrustedVaultRegistrationStatus rejoin_status : {
+             TrustedVaultRegistrationStatus::kSuccess,
+             TrustedVaultRegistrationStatus::kAlreadyRegistered,
+         }) {
+      SCOPED_TRACE(testing::Message()
+                   << "download_status=" << static_cast<int>(download_status)
+                   << " rejoin_status=" << static_cast<int>(rejoin_status));
+      storage()->SetLastRegistrationReturnedLocalDataObsolete(
+          account_info().gaia, SecurityDomainId::kChromeSync, true);
+
+      TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+      EXPECT_CALL(*connection(),
+                  DownloadNewKeys(account_info(),
+                                  Eq(SecurityDomainId::kChromeSync), _, _, _))
+          .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+
+      TrustedVaultConnection::RegisterAuthenticationFactorCallback
+          rejoin_callback;
+      EXPECT_CALL(*connection(),
+                  ReregisterLocalDevice(Eq(account_info()),
+                                        Eq(SecurityDomainId::kChromeSync),
+                                        Eq(GetTrustedVaultKeysWithVersions(
+                                            kLocalKeys, kRotatedKeyVersion)),
+                                        _, _))
+          .WillOnce(CaptureReregisterLocalDeviceCallback(&rejoin_callback));
+      EXPECT_CALL(*connection(), RecordFailedRequestForThrottling).Times(0);
+
+      base::HistogramTester histogram_tester;
+      base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+          recovery_callback;
+      recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                         recovery_callback.Get());
+      ASSERT_FALSE(download_keys_callback.is_null());
+
+      std::move(download_keys_callback).Run(download_status, {}, 0);
+      ASSERT_FALSE(rejoin_callback.is_null());
+
+      EXPECT_CALL(recovery_callback,
+                  Run(SecurityDomainId::kChromeSync,
+                      LocalRecoveryFactor::RecoveryStatus::kNoNewKeys,
+                      kLocalKeys, kRotatedKeyVersion));
+      std::move(rejoin_callback).Run(rejoin_status, kRotatedKeyVersion);
+
+      EXPECT_TRUE(
+          recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+      EXPECT_FALSE(storage()->GetLastRegistrationReturnedLocalDataObsolete(
+          account_info().gaia, SecurityDomainId::kChromeSync));
+      histogram_tester.ExpectUniqueSample(
+          "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+          TrustedVaultDownloadKeysStatusForUMA::kNoNewKeys, 1);
+      Mock::VerifyAndClearExpectations(connection());
+    }
+  }
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldConfirmResetAfterRejoinReturnsLocalDataObsolete) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+
+  for (bool was_registered : {true, false}) {
+    SCOPED_TRACE(testing::Message() << "was_registered=" << was_registered);
+    TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+    if (was_registered) {
+      StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
+                                          kLastKeyVersion);
+      EXPECT_CALL(*connection(),
+                  DownloadNewKeys(account_info(),
+                                  Eq(SecurityDomainId::kChromeSync), _, _, _))
+          .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+    } else {
+      storage()->ClearDomainDataForUser(account_info().gaia,
+                                        SecurityDomainId::kChromeSync);
+      StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
+      ASSERT_FALSE(
+          recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+    }
+
+    TrustedVaultConnection::RegisterAuthenticationFactorCallback
+        rejoin_callback;
+    EXPECT_CALL(*connection(),
+                ReregisterLocalDevice(
+                    Eq(account_info()), Eq(SecurityDomainId::kChromeSync),
+                    Eq(std::vector<TrustedVaultKeyAndVersion>{
+                        TrustedVaultKeyAndVersion(kVaultKey, kLastKeyVersion)}),
+                    _, _))
+        .WillOnce(CaptureReregisterLocalDeviceCallback(&rejoin_callback));
+    EXPECT_CALL(*connection(), RecordFailedRequestForThrottling).Times(0);
+
+    base::HistogramTester histogram_tester;
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                       recovery_callback.Get());
+    if (was_registered) {
+      ASSERT_FALSE(download_keys_callback.is_null());
+      std::move(download_keys_callback)
+          .Run(TrustedVaultDownloadKeysStatus::kMemberNotFound, {}, 0);
+    }
+    ASSERT_FALSE(rejoin_callback.is_null());
+
+    EXPECT_CALL(recovery_callback,
+                Run(SecurityDomainId::kChromeSync,
+                    LocalRecoveryFactor::RecoveryStatus::kSecurityDomainReset,
+                    IsEmpty(), 0));
+    std::move(rejoin_callback)
+        .Run(TrustedVaultRegistrationStatus::kLocalDataObsolete, 0);
+
+    histogram_tester.ExpectUniqueSample(
+        "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+        TrustedVaultDownloadKeysStatusForUMA::kDeviceNotRegistered, 1);
+    Mock::VerifyAndClearExpectations(connection());
+  }
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldPreserveKeysWhenResetConfirmationFails) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+
+  struct FailureCase {
+    TrustedVaultRegistrationStatus rejoin_status;
+    bool expect_throttle;
+    TrustedVaultDownloadKeysStatusForUMA expected_uma_status;
+  };
+  for (const FailureCase& test_case : {
+           FailureCase{TrustedVaultRegistrationStatus::kNetworkError,
+                       /*expect_throttle=*/false,
+                       TrustedVaultDownloadKeysStatusForUMA::kNetworkError},
+           FailureCase{
+               TrustedVaultRegistrationStatus::kTransientAccessTokenFetchError,
+               /*expect_throttle=*/false,
+               TrustedVaultDownloadKeysStatusForUMA::
+                   kAccessTokenFetchingFailure},
+           FailureCase{
+               TrustedVaultRegistrationStatus::kPersistentAccessTokenFetchError,
+               /*expect_throttle=*/false,
+               TrustedVaultDownloadKeysStatusForUMA::
+                   kAccessTokenFetchingFailure},
+           FailureCase{TrustedVaultRegistrationStatus::kOtherError,
+                       /*expect_throttle=*/true,
+                       TrustedVaultDownloadKeysStatusForUMA::kOtherError},
+       }) {
+    SCOPED_TRACE(testing::Message()
+                 << "rejoin_status="
+                 << static_cast<int>(test_case.rejoin_status));
+    StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
+                                        kLastKeyVersion);
+    TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+    EXPECT_CALL(*connection(), DownloadNewKeys)
+        .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+    TrustedVaultConnection::RegisterAuthenticationFactorCallback
+        rejoin_callback;
+    EXPECT_CALL(*connection(), ReregisterLocalDevice)
+        .WillOnce(CaptureReregisterLocalDeviceCallback(&rejoin_callback));
+    if (test_case.expect_throttle) {
+      EXPECT_CALL(*connection(),
+                  RecordFailedRequestForThrottling(
+                      Eq(account_info()), Eq(SecurityDomainId::kChromeSync)));
+    } else {
+      EXPECT_CALL(*connection(), RecordFailedRequestForThrottling).Times(0);
+    }
+
+    base::HistogramTester histogram_tester;
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                       recovery_callback.Get());
+    std::move(download_keys_callback)
+        .Run(TrustedVaultDownloadKeysStatus::kMemberNotFound, {}, 0);
+
+    EXPECT_CALL(
+        recovery_callback,
+        Run(SecurityDomainId::kChromeSync,
+            LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+    std::move(rejoin_callback).Run(test_case.rejoin_status, 0);
+
+    EXPECT_FALSE(
+        recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+    EXPECT_EQ(storage()->GetVaultKeys(account_info().gaia,
+                                      SecurityDomainId::kChromeSync),
+              std::vector<std::vector<uint8_t>>{kVaultKey});
+    histogram_tester.ExpectUniqueSample(
+        "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+        test_case.expected_uma_status, 1);
+    Mock::VerifyAndClearExpectations(connection());
+  }
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldConfirmResetDirectlyWhenFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+
+  const struct TestCase {
+    std::vector<std::vector<uint8_t>> vault_keys;
+    int last_key_version;
+    TrustedVaultDownloadKeysStatus download_status;
+  } kTestCases[] = {
+      {{kVaultKey},
+       kLastKeyVersion,
+       TrustedVaultDownloadKeysStatus::kKeyProofsVerificationFailed},
+      {{kVaultKey},
+       kLastKeyVersion,
+       TrustedVaultDownloadKeysStatus::kMembershipCorrupted},
+      {{kVaultKey},
+       kLastKeyVersion,
+       TrustedVaultDownloadKeysStatus::kMembershipEmpty},
+      {{GetConstantTrustedVaultKey()},
+       /*last_key_version=*/100,
+       TrustedVaultDownloadKeysStatus::kMemberNotFound},
+      {{GetConstantTrustedVaultKey()},
+       /*last_key_version=*/100,
+       TrustedVaultDownloadKeysStatus::kMembershipNotFound},
+  };
+
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "download_status="
+                 << static_cast<int>(test_case.download_status)
+                 << " last_key_version=" << test_case.last_key_version);
+    // Seed storage directly with a valid device private key and registered
+    // state so constant-key cases can run `DownloadNewKeys`.
+    GetOrCreatePhysicalDeviceKeyPair(storage(), account_info().gaia);
+    StoreKeys(account_info(), test_case.vault_keys, test_case.last_key_version);
+    storage()->SetRecoveryFactorRegistered(
+        account_info().gaia, SecurityDomainId::kChromeSync,
+        LocalRecoveryFactorType::kPhysicalDevice, true);
+
+    TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+    EXPECT_CALL(*connection(), DownloadNewKeys)
+        .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+    EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                       recovery_callback.Get());
+    ASSERT_FALSE(download_keys_callback.is_null());
+
+    EXPECT_CALL(recovery_callback,
+                Run(SecurityDomainId::kChromeSync,
+                    LocalRecoveryFactor::RecoveryStatus::kSecurityDomainReset,
+                    IsEmpty(), 0));
+    std::move(download_keys_callback).Run(test_case.download_status, {}, 0);
+
+    Mock::VerifyAndClearExpectations(connection());
+  }
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldNotRejoinUnregisteredDeviceWhenThrottled) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
+  ASSERT_FALSE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+
+  EXPECT_CALL(*connection(), AreRequestsThrottled).WillOnce(Return(true));
+  EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+  base::HistogramTester histogram_tester;
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  EXPECT_CALL(recovery_callback,
+              Run(SecurityDomainId::kChromeSync,
+                  LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+  base::RunLoop run_loop;
+  recovery_factor()->AttemptRecovery(
+      SecurityDomainId::kChromeSync,
+      recovery_callback.Get().Then(run_loop.QuitClosure()));
+  run_loop.Run();
+
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+      TrustedVaultDownloadKeysStatusForUMA::kThrottledClientSide, 1);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldRejoinAndHealUnregisteredDeviceWithNonConstantKeys) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
+  ASSERT_FALSE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+
+  TrustedVaultConnection::RegisterAuthenticationFactorCallback rejoin_callback;
+  EXPECT_CALL(*connection(), DownloadNewKeys).Times(0);
+  EXPECT_CALL(*connection(),
+              ReregisterLocalDevice(
+                  Eq(account_info()), Eq(SecurityDomainId::kChromeSync),
+                  Eq(std::vector<TrustedVaultKeyAndVersion>{
+                      TrustedVaultKeyAndVersion(kVaultKey, kLastKeyVersion)}),
+                  _, _))
+      .WillOnce(CaptureReregisterLocalDeviceCallback(&rejoin_callback));
+
+  base::HistogramTester histogram_tester;
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                     recovery_callback.Get());
+  ASSERT_FALSE(rejoin_callback.is_null());
+  EXPECT_TRUE(storage()
+                  ->GetPhysicalDeviceRecoveryFactorData(account_info().gaia)
+                  .has_private_key_material());
+
+  EXPECT_CALL(
+      recovery_callback,
+      Run(SecurityDomainId::kChromeSync,
+          LocalRecoveryFactor::RecoveryStatus::kNoNewKeys,
+          std::vector<std::vector<uint8_t>>{kVaultKey}, kLastKeyVersion));
+  std::move(rejoin_callback)
+      .Run(TrustedVaultRegistrationStatus::kSuccess, kLastKeyVersion);
+  EXPECT_TRUE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+      TrustedVaultDownloadKeysStatusForUMA::kNoNewKeys, 1);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldFailRecoveryWhenLocalKeysChangeDuringResetConfirmation) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+
+  struct ConcurrentMutationCase {
+    bool clear_keys;
+    TrustedVaultRegistrationStatus rejoin_status;
+  };
+  for (const ConcurrentMutationCase& test_case : {
+           ConcurrentMutationCase{/*clear_keys=*/true,
+                                  TrustedVaultRegistrationStatus::kSuccess},
+           ConcurrentMutationCase{
+               /*clear_keys=*/false,
+               TrustedVaultRegistrationStatus::kLocalDataObsolete},
+       }) {
+    SCOPED_TRACE(testing::Message()
+                 << "clear_keys=" << test_case.clear_keys << " rejoin_status="
+                 << static_cast<int>(test_case.rejoin_status));
+    StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
+    ASSERT_FALSE(
+        recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+
+    TrustedVaultConnection::RegisterAuthenticationFactorCallback
+        rejoin_callback;
+    EXPECT_CALL(*connection(), ReregisterLocalDevice)
+        .WillOnce(CaptureReregisterLocalDeviceCallback(&rejoin_callback));
+
+    base::HistogramTester histogram_tester;
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                       recovery_callback.Get());
+    ASSERT_FALSE(rejoin_callback.is_null());
+
+    // Mutate local keys while reset confirmation is in flight.
+    if (test_case.clear_keys) {
+      storage()->ClearDomainDataForUser(account_info().gaia,
+                                        SecurityDomainId::kChromeSync);
+    } else {
+      StoreKeys(account_info(), {{9, 8, 7}}, kLastKeyVersion + 1);
+    }
+
+    EXPECT_CALL(
+        recovery_callback,
+        Run(SecurityDomainId::kChromeSync,
+            LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+    std::move(rejoin_callback).Run(test_case.rejoin_status, kLastKeyVersion);
+
+    EXPECT_FALSE(
+        recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+    histogram_tester.ExpectUniqueSample(
+        "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+        TrustedVaultDownloadKeysStatusForUMA::kAborted, 1);
+    Mock::VerifyAndClearExpectations(connection());
+  }
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldFailWithoutRejoinWhenUnregisteredDeviceHasOnlyConstantKey) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+
+  StoreKeys(account_info(), {GetConstantTrustedVaultKey()}, kLastKeyVersion);
+  ASSERT_FALSE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+
+  EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+  base::HistogramTester histogram_tester;
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  EXPECT_CALL(recovery_callback,
+              Run(SecurityDomainId::kChromeSync,
+                  LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+  base::RunLoop run_loop;
+  recovery_factor()->AttemptRecovery(
+      SecurityDomainId::kChromeSync,
+      recovery_callback.Get().Then(run_loop.QuitClosure()));
+  run_loop.Run();
+
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+      TrustedVaultDownloadKeysStatusForUMA::kDeviceNotRegistered, 1);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldNotRejoinWhenStoredKeyVersionsAreNonPositive) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+
+  const struct InvalidVersionCase {
+    std::vector<std::vector<uint8_t>> vault_keys;
+    int last_key_version;
+  } kInvalidVersionCases[] = {
+      {{kVaultKey}, /*last_key_version=*/0},
+      {{GetConstantTrustedVaultKey(), kVaultKey}, /*last_key_version=*/1},
+  };
+
+  for (const InvalidVersionCase& test_case : kInvalidVersionCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "keys_size=" << test_case.vault_keys.size()
+                 << " last_key_version=" << test_case.last_key_version);
+
+    // Unregistered path: must not call `ReregisterLocalDevice()` and must fail
+    // with `kCorruptedLocalDeviceRegistration`.
+    storage()->ClearDomainDataForUser(account_info().gaia,
+                                      SecurityDomainId::kChromeSync);
+    StoreKeys(account_info(), test_case.vault_keys, test_case.last_key_version);
+    ASSERT_FALSE(
+        recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+
+    EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+    {
+      base::HistogramTester histogram_tester;
+      base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+          recovery_callback;
+      EXPECT_CALL(
+          recovery_callback,
+          Run(SecurityDomainId::kChromeSync,
+              LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+      base::RunLoop run_loop;
+      recovery_factor()->AttemptRecovery(
+          SecurityDomainId::kChromeSync,
+          recovery_callback.Get().Then(run_loop.QuitClosure()));
+      run_loop.Run();
+      histogram_tester.ExpectUniqueSample(
+          "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+          TrustedVaultDownloadKeysStatusForUMA::
+              kCorruptedLocalDeviceRegistration,
+          1);
+    }
+    Mock::VerifyAndClearExpectations(connection());
+
+    // Registered `DownloadNewKeys()` path: missing membership must not call
+    // `ReregisterLocalDevice()` or report `kSecurityDomainReset`; instead mark
+    // unregistered and fail with `kCorruptedLocalDeviceRegistration`.
+    GetOrCreatePhysicalDeviceKeyPair(storage(), account_info().gaia);
+    storage()->SetRecoveryFactorRegistered(
+        account_info().gaia, SecurityDomainId::kChromeSync,
+        LocalRecoveryFactorType::kPhysicalDevice, true);
+
+    TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+    EXPECT_CALL(*connection(), DownloadNewKeys)
+        .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+    EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+
+    base::HistogramTester histogram_tester;
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    base::RunLoop run_loop;
+    recovery_factor()->AttemptRecovery(
+        SecurityDomainId::kChromeSync,
+        recovery_callback.Get().Then(run_loop.QuitClosure()));
+    ASSERT_FALSE(download_keys_callback.is_null());
+
+    EXPECT_CALL(
+        recovery_callback,
+        Run(SecurityDomainId::kChromeSync,
+            LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+    std::move(download_keys_callback)
+        .Run(TrustedVaultDownloadKeysStatus::kMemberNotFound, {}, 0);
+    run_loop.Run();
+
+    EXPECT_FALSE(
+        recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+    EXPECT_EQ(storage()->GetVaultKeys(account_info().gaia,
+                                      SecurityDomainId::kChromeSync),
+              test_case.vault_keys);
+    histogram_tester.ExpectUniqueSample(
+        "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+        TrustedVaultDownloadKeysStatusForUMA::kCorruptedLocalDeviceRegistration,
+        1);
+    Mock::VerifyAndClearExpectations(connection());
+  }
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldAbortRecoveryWhenLocalKeysChangeDuringKeyDownload) {
+  base::test::ScopedFeatureList feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
+                                      kLastKeyVersion);
+
+  TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+  EXPECT_CALL(*connection(), DownloadNewKeys)
+      .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+  EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+
+  base::HistogramTester histogram_tester;
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                     recovery_callback.Get());
+  ASSERT_FALSE(download_keys_callback.is_null());
+
+  // Mutate local keys while `DownloadNewKeys()` is in flight.
+  StoreKeys(account_info(), {{9, 8, 7}}, kLastKeyVersion + 1);
+
+  EXPECT_CALL(recovery_callback,
+              Run(SecurityDomainId::kChromeSync,
+                  LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+  std::move(download_keys_callback)
+      .Run(TrustedVaultDownloadKeysStatus::kKeyProofsVerificationFailed, {}, 0);
+
+  EXPECT_TRUE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.DownloadKeysStatus.PhysicalDevice.ChromeSync",
+      TrustedVaultDownloadKeysStatusForUMA::kAborted, 1);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldNotConfirmResetOrRejoinWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kTrustedVaultClearLocalStateOnReset);
+
+  // Unregistered device with non-constant keys does not attempt rejoin.
+  StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
+  EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+  {
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    EXPECT_CALL(recovery_callback,
+                Run(SecurityDomainId::kChromeSync,
+                    LocalRecoveryFactor::RecoveryStatus::kFailure, _, _));
+    base::RunLoop run_loop;
+    recovery_factor()->AttemptRecovery(
+        SecurityDomainId::kChromeSync,
+        recovery_callback.Get().Then(run_loop.QuitClosure()));
+    run_loop.Run();
+  }
+
+  // Missing/corrupted/proof-failed download statuses return kFailure and mark
+  // not registered without invoking rejoin.
+  for (TrustedVaultDownloadKeysStatus download_status : {
+           TrustedVaultDownloadKeysStatus::kMemberNotFound,
+           TrustedVaultDownloadKeysStatus::kMembershipNotFound,
+           TrustedVaultDownloadKeysStatus::kKeyProofsVerificationFailed,
+           TrustedVaultDownloadKeysStatus::kMembershipCorrupted,
+           TrustedVaultDownloadKeysStatus::kMembershipEmpty,
+       }) {
+    SCOPED_TRACE(testing::Message()
+                 << "download_status=" << static_cast<int>(download_status));
+    StoreKeysAndMimicDeviceRegistration(account_info(), {kVaultKey},
+                                        kLastKeyVersion);
+    TrustedVaultConnection::DownloadNewKeysCallback download_keys_callback;
+    EXPECT_CALL(*connection(), DownloadNewKeys)
+        .WillOnce(CaptureDownloadNewKeysCallback(&download_keys_callback));
+    EXPECT_CALL(*connection(), ReregisterLocalDevice).Times(0);
+
+    base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+        recovery_callback;
+    recovery_factor()->AttemptRecovery(SecurityDomainId::kChromeSync,
+                                       recovery_callback.Get());
+    EXPECT_CALL(recovery_callback,
+                Run(SecurityDomainId::kChromeSync,
+                    LocalRecoveryFactor::RecoveryStatus::kFailure, _, _));
+    std::move(download_keys_callback).Run(download_status, {}, 0);
+
+    EXPECT_FALSE(
+        recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+    Mock::VerifyAndClearExpectations(connection());
+  }
 }
 
 }  // namespace
