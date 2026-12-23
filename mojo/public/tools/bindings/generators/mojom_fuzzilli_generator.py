@@ -199,7 +199,7 @@ class Generator(generator.Generator):
     # primary interface, are considered secondary interfaces
     self.primary_interface = None
     # How JS uses each interface of the profile, by unique name.
-    self.interfaces_uses = {}
+    self.interface_uses = {}
 
     # Track each type by the side whence they are used. This ensures that the
     # generated profiles do not include constructors or CodeGenerators that
@@ -249,7 +249,7 @@ class Generator(generator.Generator):
       "mojo_scripts_page_path": self._GetMojoScriptsPagePath(),
       "primary": self.primary_interface,
       # `InterfaceUse`s of all interfaces.
-      "interface_uses": list(self.interfaces_uses.values()),
+      "interface_uses": list(self.interface_uses.values()),
       "js_arrays": list(self.js_arrays.values()),
       # Union of `js_arrays` and `browser_arrays`
       "arrays": list((self.js_arrays | self.browser_arrays).values()),
@@ -288,7 +288,7 @@ class Generator(generator.Generator):
     # Chains should never pass through the primary interface. For instance,
     # if `Foo` --> `Primary` --> `Bar`, then emit only `Primary` --> `Bar`
     primary_name = self._FormatUniqueName(self.primary_interface)
-    for name, use in self.interfaces_uses.items():
+    for name, use in self.interface_uses.items():
       if use.js_calls:
         visit(use.interface, [], {name, primary_name})
 
@@ -417,9 +417,9 @@ class Generator(generator.Generator):
 
     interface = kind.kind if is_pending else kind
     name = self._FormatUniqueName(interface)
-    if name not in self.interfaces_uses:
-      self.interfaces_uses[name] = InterfaceUse(interface)
-    use = self.interfaces_uses[name]
+    if name not in self.interface_uses:
+      self.interface_uses[name] = InterfaceUse(interface)
+    use = self.interface_uses[name]
 
     if is_pending:
       passes = use.js_sent_endpoints if is_in_js else use.browser_sent_endpoints
@@ -682,7 +682,7 @@ class Generator(generator.Generator):
   # Returns `interface` if JS calls it, i.e. holds a `Remote` of it, and None
   # otherwise.
   def _GetJsCalledInterface(self, interface):
-    use = self.interfaces_uses.get(self._FormatUniqueName(interface))
+    use = self.interface_uses.get(self._FormatUniqueName(interface))
     return use.interface if use and use.js_calls else None
 
   def _IsAnyPendingRemoteKind(self, kind):
