@@ -31,7 +31,7 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 
   indexeddb_internal_folder = "content/browser/indexed_db"
   indexeddb_bucket_folder = "components/services/storage/privileged/mojom"

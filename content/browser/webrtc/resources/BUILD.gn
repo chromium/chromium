@@ -28,7 +28,7 @@ build_webui("build") {
     "webrtc_internals.js",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 
   ts_deps = [ "//ui/webui/resources/js:build_ts" ]
 

@@ -138,7 +138,7 @@ target in any other folder, with some important possible differences below:
      `/shared/settings/`.
 *    `ts_composite` must be set to true, because other library targets will
      depend on the shared code.
-*    `webui_context_type` should be set based on all UIs using the code. In
+*    `import_urls_type` should be set based on all UIs using the code. In
      particular, if both trusted and untrusted UIs will use the shared
      library, this should be set to `relative` so that no absolute `chrome://`
      or `chrome-untrusted://` paths are allowed (since such paths will not
