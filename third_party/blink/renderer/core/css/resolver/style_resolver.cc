@@ -2491,9 +2491,11 @@ const ComputedStyle& StyleResolver::StyleForPage(uint32_t page_index,
                               page_index, page_name,
                               cascade.MutableMatchResult());
 
-  collector.MatchPageRules(CSSDefaultStyleSheets::Instance().DefaultHtmlStyle(),
-                           CascadeOrigin::kUserAgent, nullptr /* tree_scope */,
-                           nullptr /* layer_map */);
+  collector.CollectPageRules(
+      CSSDefaultStyleSheets::Instance().DefaultHtmlStyle());
+  collector.SortAndTransferMatchedPageRules(CascadeOrigin::kUserAgent,
+                                            nullptr /* tree_scope */,
+                                            nullptr /* layer_map */);
 
   // Calling this function without being in print mode is unusual and special,
   // but it happens from unit tests, if nothing else.
@@ -2594,8 +2596,9 @@ void StyleResolver::StyleForPageMargins(const ComputedStyle& page_style,
     PageRuleCollector margin_rule_collector(
         &page_style, entry.at_rule_id, page_index, page_name,
         margin_cascade.MutableMatchResult());
-    margin_rule_collector.MatchPageRules(
-        CSSDefaultStyleSheets::Instance().DefaultHtmlStyle(),
+    margin_rule_collector.CollectPageRules(
+        CSSDefaultStyleSheets::Instance().DefaultHtmlStyle());
+    margin_rule_collector.SortAndTransferMatchedPageRules(
         CascadeOrigin::kUserAgent, /*tree_scope=*/nullptr,
         /*layer_map=*/nullptr);
 

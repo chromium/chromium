@@ -74,24 +74,15 @@ PageRuleCollector::PageRuleCollector(const ComputedStyle* root_element_style,
           at_rule_id_ <= CSSAtRuleID::kCSSAtRuleRightBottom));
 }
 
-void PageRuleCollector::MatchPageRules(RuleSet* rules,
-                                       CascadeOrigin origin,
-                                       TreeScope* tree_scope,
-                                       const CascadeLayerMap* layer_map) {
-  if (!rules) {
+void PageRuleCollector::SortAndTransferMatchedPageRules(
+    CascadeOrigin origin,
+    TreeScope* tree_scope,
+    const CascadeLayerMap* layer_map) {
+  if (matched_page_rules_.empty()) {
     return;
   }
 
-  rules->CompactRulesIfNeeded();
-  HeapVector<CascadeLayered<StyleRulePage>> matched_page_rules;
-  MatchPageRulesForList(matched_page_rules, rules->PageRules());
-  if (matched_page_rules.empty()) {
-    return;
-  }
-
-  // TODO(crbug.com/463591206): We're only sorting within each RuleSet,
-  // which seems wrong.
-  StableSort(matched_page_rules,
+  StableSort(matched_page_rules_,
              [layer_map](const CascadeLayered<StyleRulePage>& r1,
                          const CascadeLayered<StyleRulePage>& r2) {
                std::weak_ordering ordering =
@@ -114,7 +105,7 @@ void PageRuleCollector::MatchPageRules(RuleSet* rules,
       static_cast<uint8_t>(ValidPropertyFilter::kPageContext);
   options.origin = origin;
 
-  for (CascadeLayered<StyleRulePage>& layered_rule : matched_page_rules) {
+  for (CascadeLayered<StyleRulePage>& layered_rule : matched_page_rules_) {
     const StyleRulePage* rule = layered_rule.value;
     if (at_rule_id_ == CSSAtRuleID::kCSSAtRulePage) {
       // TODO: If we we support @page within mixins, we may need to support
@@ -133,6 +124,7 @@ void PageRuleCollector::MatchPageRules(RuleSet* rules,
       }
     }
   }
+  matched_page_rules_.clear();
 }
 
 static bool CheckPageSelectorComponents(const CSSSelector* selector,
@@ -159,10 +151,12 @@ static bool CheckPageSelectorComponents(const CSSSelector* selector,
   return true;
 }
 
-void PageRuleCollector::MatchPageRulesForList(
-    HeapVector<CascadeLayered<StyleRulePage>>& matched_rules,
-    const HeapVector<CascadeLayered<StyleRulePage>>& rules) {
-  for (CascadeLayered<StyleRulePage> layered_rule : rules) {
+void PageRuleCollector::CollectPageRules(RuleSet* rules) {
+  if (!rules) {
+    return;
+  }
+  rules->CompactRulesIfNeeded();
+  for (CascadeLayered<StyleRulePage> layered_rule : rules->PageRules()) {
     StyleRulePage* rule = layered_rule.value;
 
     if (!CheckPageSelectorComponents(rule->Selector(), is_left_page_,
@@ -177,7 +171,7 @@ void PageRuleCollector::MatchPageRulesForList(
     }
 
     // Add this rule to our list of matched rules.
-    matched_rules.push_back(layered_rule);
+    matched_page_rules_.push_back(layered_rule);
   }
 }
 

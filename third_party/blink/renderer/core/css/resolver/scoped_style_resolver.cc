@@ -363,9 +363,10 @@ void ScopedStyleResolver::MatchPageRules(PageRuleCollector& collector) {
   // Currently, only @page rules in the document scope apply.
   DCHECK(scope_->RootNode().IsDocumentNode());
   for (const auto& [sheet, rule_set] : active_style_sheets_) {
-    collector.MatchPageRules(rule_set.Get(), CascadeOrigin::kAuthor, scope_,
-                             GetCascadeLayerMap());
+    collector.CollectPageRules(rule_set.Get());
   }
+  collector.SortAndTransferMatchedPageRules(CascadeOrigin::kAuthor, scope_,
+                                            GetCascadeLayerMap());
 }
 
 void ScopedStyleResolver::RebuildCascadeLayerMap(

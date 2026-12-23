@@ -40,12 +40,15 @@ class PageRuleCollectorTest : public PageTestBase {
         &initial_style, CSSAtRuleID::kCSSAtRulePage, /* page_index */ 0,
         /* page_name */ AtomicString("page"), cascade.MutableMatchResult());
 
-    collector.MatchPageRules(ua_ruleset, CascadeOrigin::kUserAgent,
-                             nullptr /* tree_scope */, nullptr /* layer_map */);
+    collector.CollectPageRules(ua_ruleset);
+    collector.SortAndTransferMatchedPageRules(CascadeOrigin::kUserAgent,
+                                              nullptr /* tree_scope */,
+                                              nullptr /* layer_map */);
 
-    collector.MatchPageRules(author_ruleset, CascadeOrigin::kAuthor,
-                             &GetDocument() /* tree_scope */,
-                             nullptr /* layer_map */);
+    collector.CollectPageRules(author_ruleset);
+    collector.SortAndTransferMatchedPageRules(CascadeOrigin::kAuthor,
+                                              &GetDocument() /* tree_scope */,
+                                              nullptr /* layer_map */);
 
     cascade.Apply();
 

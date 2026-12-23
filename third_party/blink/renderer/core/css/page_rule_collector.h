@@ -27,7 +27,7 @@
 #include "third_party/blink/renderer/core/css/cascade_layered.h"
 #include "third_party/blink/renderer/core/css/parser/css_at_rule_id.h"
 #include "third_party/blink/renderer/core/css/resolver/match_result.h"
-#include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 
 namespace blink {
 
@@ -45,12 +45,14 @@ class CORE_EXPORT PageRuleCollector {
                     const AtomicString& page_name,
                     MatchResult&);
 
+  // Collect all matching rules for one origin and tree scope before sorting.
+  void CollectPageRules(RuleSet*);
+
   // TreeScope is required for CascadeOrigin::kAuthor,
   // and ignored for other origins.
-  void MatchPageRules(RuleSet* rules,
-                      CascadeOrigin,
-                      TreeScope*,
-                      const CascadeLayerMap* layer_map);
+  void SortAndTransferMatchedPageRules(CascadeOrigin,
+                                       TreeScope*,
+                                       const CascadeLayerMap* layer_map);
   const MatchResult& MatchedResult() { return result_; }
 
  private:
@@ -62,16 +64,13 @@ class CORE_EXPORT PageRuleCollector {
   }
   bool IsFirstPage(uint32_t page_index) const;
 
-  void MatchPageRulesForList(
-      HeapVector<CascadeLayered<StyleRulePage>>& matched_rules,
-      const HeapVector<CascadeLayered<StyleRulePage>>& rules);
-
   const bool is_left_page_;
   const bool is_first_page_;
   const CSSAtRuleID at_rule_id_;
   const AtomicString page_name_;
 
   MatchResult& result_;
+  HeapVector<CascadeLayered<StyleRulePage>> matched_page_rules_;
 };
 
 }  // namespace blink
