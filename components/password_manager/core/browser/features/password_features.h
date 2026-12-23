@@ -251,9 +251,6 @@ BASE_DECLARE_FEATURE(kTouchToFillPasswordInputProtection);
 BASE_DECLARE_FEATURE(kTouchToFillSheetShowsFrameOrigin);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-// Starts passwords resync when undecryptable passwords are detected.
-BASE_DECLARE_FEATURE(kTriggerPasswordResyncWhenUndecryptablePasswordsDetected);
-
 // Controls rollout of storing `PasswordString` password values encrypted in
 // memory via `crypto::ProcessBoundU16String`. When disabled, `PasswordString`
 // keeps the password as a plaintext `std::u16string`; when enabled, it uses

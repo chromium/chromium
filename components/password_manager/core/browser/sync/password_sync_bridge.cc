@@ -295,12 +295,9 @@ void PasswordSyncBridge::Init(
       batch = std::make_unique<syncer::MetadataBatch>();
       sync_metadata_read_error = SyncMetadataReadError::
           kPasswordsRequireRedownloadForPotentialNotesOnTheServer;
-    } else if (
-        DoesPasswordStoreContainUndecryptablePasswords(password_store_sync_) &&
-        ShouldRecoverPasswordsDuringMerge() &&
-        base::FeatureList::IsEnabled(
-            features::
-                kTriggerPasswordResyncWhenUndecryptablePasswordsDetected)) {
+    } else if (DoesPasswordStoreContainUndecryptablePasswords(
+                   password_store_sync_) &&
+               ShouldRecoverPasswordsDuringMerge()) {
       // Some locally undecryptable credentials were detected, force initial
       // sync by dropping the sync metadata. This is only done if
       // ShouldRecoverPasswordsDuringMerge() returns true to avoid triggering
