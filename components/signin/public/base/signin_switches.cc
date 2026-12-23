@@ -98,7 +98,7 @@ const base::FeatureParam<std::string>
     kBuildExternalPrivacyContextAgeMismatchLearnMoreUrl{
         &kBuildExternalPrivacyContext, "AgeMismatchLearnMoreUrl",
         "https://support.google.com/families/answer/"
-        "7087030#zippy=%2Ciphone-and-ipad"};
+        "7087030?format=embed#zippy=%2Ciphone-and-ipad"};
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
