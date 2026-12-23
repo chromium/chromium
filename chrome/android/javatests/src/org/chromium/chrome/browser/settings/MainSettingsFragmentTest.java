@@ -520,6 +520,19 @@ public class MainSettingsFragmentTest {
 
     @Test
     @SmallTest
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_3")
+    public void testSettingsIaReorganizationDirection3_noPrivacySummary() {
+        startSettings();
+
+        // Direction 3 keeps safety check on the top level, so privacy and security doesn't list it.
+        Assert.assertNull(mMainSettings.findPreference(MainSettings.PREF_PRIVACY).getSummary());
+        Assert.assertEquals(
+                mMainSettings.getString(R.string.prefs_summary_languages),
+                mMainSettings.findPreference(MainSettings.PREF_LANGUAGES).getSummary().toString());
+    }
+
+    @Test
+    @SmallTest
     @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
     public void testSettingsIaReorganization_valueSummariesAreKept() {
         Mockito.doReturn(true).when(mMockTemplateUrlService).isLoaded();

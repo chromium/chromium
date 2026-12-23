@@ -104,6 +104,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /** The main settings screen, shown when the user first opens Settings. */
@@ -612,8 +613,9 @@ public class MainSettings extends ChromeBaseSettingsFragment
         if (ChromeFeatureList.isEnabled(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)) {
             groupPreferences();
             applyRowIcons();
+            hideRowSummaries(SettingsIaArmHelper.getRowsWithHiddenSummary());
         } else {
-            hideRowSummaries();
+            hideRowSummaries(SettingsIaArmHelper.ROWS_WITH_SUMMARY);
         }
     }
 
@@ -666,11 +668,11 @@ public class MainSettings extends ChromeBaseSettingsFragment
     }
 
     /**
-     * Clears the one line summaries that main_preferences.xml gives some top-level rows, which are
-     * only shown under SettingsIaReorganization.
+     * Clears the one line summaries that main_preferences.xml gives the top-level rows of {@code
+     * keys}. The summaries are only shown under SettingsIaReorganization, and some arms hide some.
      */
-    private void hideRowSummaries() {
-        for (String key : SettingsIaArmHelper.ROWS_WITH_SUMMARY) {
+    private void hideRowSummaries(Set<String> keys) {
+        for (String key : keys) {
             Preference preference = mAllPreferences.get(key);
             if (preference != null) preference.setSummary(null);
         }

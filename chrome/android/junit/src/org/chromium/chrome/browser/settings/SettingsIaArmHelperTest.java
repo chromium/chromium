@@ -305,6 +305,49 @@ public class SettingsIaArmHelperTest {
     }
 
     @Test
+    public void testGetRowsWithHiddenSummary() {
+        assertTrue(
+                SettingsIaArmHelper.getRowsWithHiddenSummary(SettingsIaArmHelper.Arm.DIRECTION_1)
+                        .isEmpty());
+        assertTrue(
+                SettingsIaArmHelper.getRowsWithHiddenSummary(SettingsIaArmHelper.Arm.DIRECTION_2)
+                        .isEmpty());
+        // Direction 3 keeps safety check on the top level, so privacy and security's summary,
+        // which lists safety check, is hidden.
+        assertEquals(
+                Set.of(MainSettings.PREF_PRIVACY),
+                SettingsIaArmHelper.getRowsWithHiddenSummary(SettingsIaArmHelper.Arm.DIRECTION_3));
+        for (@SettingsIaArmHelper.Arm String arm : ARMS) {
+            assertTrue(
+                    arm,
+                    SettingsIaArmHelper.ROWS_WITH_SUMMARY.containsAll(
+                            SettingsIaArmHelper.getRowsWithHiddenSummary(arm)));
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_3")
+    public void testUpdateSearchIndex_removesHiddenSummaries() {
+        addEntryWithSummary(MainSettings.PREF_PRIVACY, "Browsing data, safety check");
+        addEntryWithSummary(MainSettings.PREF_APPEARANCE, "Theme, toolbar");
+
+        SettingsIaArmHelper.updateSearchIndex(mContext, mIndexData, mProvider);
+
+        assertNull(entry(MainSettings.PREF_PRIVACY).summary);
+        assertEquals("Theme, toolbar", entry(MainSettings.PREF_APPEARANCE).summary);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_2")
+    public void testUpdateSearchIndex_keepsSummariesOfOtherArms() {
+        addEntryWithSummary(MainSettings.PREF_PRIVACY, "Browsing data, safety check");
+
+        SettingsIaArmHelper.updateSearchIndex(mContext, mIndexData, mProvider);
+
+        assertEquals("Browsing data, safety check", entry(MainSettings.PREF_PRIVACY).summary);
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION + ":arm/direction_1")
     public void testUpdateSearchIndex_skipsMissingAndUngroupedRows() {
         addEntry(MainSettings.PREF_SETTINGS_PROMO_CARD, null);

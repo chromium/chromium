@@ -88,6 +88,12 @@ public final class SettingsIaArmHelper {
                     MainSettings.PREF_LANGUAGES,
                     MainSettings.PREF_ACCESSIBILITY);
 
+    /**
+     * Rows of {@link #ROWS_WITH_SUMMARY} whose summary direction 3 hides. Privacy and security's
+     * summary lists safety check, which direction 3 keeps on the top level.
+     */
+    private static final Set<String> HIDDEN_SUMMARY_DIRECTION_3 = Set.of(MainSettings.PREF_PRIVACY);
+
     private SettingsIaArmHelper() {}
 
     /**
@@ -212,10 +218,20 @@ public final class SettingsIaArmHelper {
                 && getRowsNestedInPrivacy().contains(mainSettingsKey);
     }
 
+    /** Returns the rows of {@link #ROWS_WITH_SUMMARY} whose summary the current arm hides. */
+    static Set<String> getRowsWithHiddenSummary() {
+        return getRowsWithHiddenSummary(getArm());
+    }
+
+    /** Returns the rows of {@link #ROWS_WITH_SUMMARY} whose summary {@code arm} hides. */
+    static Set<String> getRowsWithHiddenSummary(@Arm String arm) {
+        return Arm.DIRECTION_3.equals(arm) ? HIDDEN_SUMMARY_DIRECTION_3 : Set.of();
+    }
+
     /**
      * Updates the top-level settings search entries for the current arm: each row is shown under
-     * its group's name, since the old category headers are no longer on the page, and rows nested
-     * in privacy and security are removed from the top level.
+     * its group's name, since the old category headers are no longer on the page, rows nested in
+     * privacy and security are removed from the top level and summaries the arm hides are removed.
      */
     static void updateSearchIndex(
             Context context, SettingsIndexData indexData, BaseSearchIndexProvider provider) {
@@ -223,6 +239,7 @@ public final class SettingsIaArmHelper {
         for (String key : getRowsNestedInPrivacy(arm)) {
             indexData.removeEntry(provider.getUniqueId(key));
         }
+        removeSummaries(getRowsWithHiddenSummary(arm), indexData, provider);
         for (Group group : getGroups(arm)) {
             String name = context.getString(group.nameRes);
             for (String key : group.keys) {
@@ -241,7 +258,12 @@ public final class SettingsIaArmHelper {
      */
     static void removeSummariesFromSearchIndex(
             SettingsIndexData indexData, BaseSearchIndexProvider provider) {
-        for (String key : ROWS_WITH_SUMMARY) {
+        removeSummaries(ROWS_WITH_SUMMARY, indexData, provider);
+    }
+
+    private static void removeSummaries(
+            Set<String> keys, SettingsIndexData indexData, BaseSearchIndexProvider provider) {
+        for (String key : keys) {
             String id = provider.getUniqueId(key);
             SettingsIndexData.Entry entry = indexData.getEntry(id);
             if (entry == null) continue;
