@@ -5,6 +5,7 @@
 import 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
 
 import type {ComposeboxFaviconGroupElement} from 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
+import {getUrlForCss} from 'chrome://resources/js/icon.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
@@ -147,24 +148,31 @@ suite('ComposeboxFaviconGroupTest', () => {
   });
 
   test('Retain original favicon for submitted tabs', async () => {
-    element.submittedTabIds = new Set([1]);
+    const callbacks: Array<(url?: string) => void> = [];
+    element.addEventListener('wait-for-tab-load', (e: Event) => {
+      callbacks.push((e as CustomEvent).detail.onTabLoaded);
+    });
+
     element.tabs = [
       createTab({tabId: 1, url: 'https://google.com'}),
     ];
     await element.updateComplete;
 
-    const internalElement = element as any;
-    internalElement.loadedFavicons_ = new Map([[
-      1,
-      {
-        url: 'https://google.com',
-        cssUrl: 'url("data:image/png;base64,wikipedia")',
-      },
-    ]]);
+    assertEquals(1, callbacks.length);
+    callbacks[0]!('data:image/png;base64,wikipedia');
+    await element.updateComplete;
 
-    const faviconUrl = internalElement.getFaviconUrl_(element.tabs[0]);
+    const item = element.shadowRoot.querySelector<HTMLElement>('.favicon-item');
+    assertTrue(!!item);
+    assertEquals(
+        getUrlForCss('data:image/png;base64,wikipedia'),
+        item.style.getPropertyValue('--favicon-image').trim());
 
-    assertFalse(faviconUrl.includes('data:image/png;base64,wikipedia'));
+    element.submittedTabIds = new Set([1]);
+    await element.updateComplete;
+
+    const faviconUrl = item.style.getPropertyValue('--favicon-image');
+    assertFalse(faviconUrl.includes('wikipedia'));
     assertTrue(faviconUrl.includes('chrome://favicon2/'));
     assertTrue(faviconUrl.includes('pageUrl=https%3A%2F%2Fgoogle.com'));
   });

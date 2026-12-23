@@ -351,6 +351,14 @@ suite('ContextualEntrypointButton', () => {
   });
 
   suite('getTabs_', () => {
+    setup(async () => {
+      loadTimeData.overrideValues({
+        tabFaviconChipsToCoinsEnabled: true,
+      });
+      entrypointButton = createEntrypointButton();
+      await microtasksFinished();
+    });
+
     const tab1: TabInfo = {
       tabId: 1,
       title: 'Tab 1',
@@ -398,14 +406,12 @@ suite('ContextualEntrypointButton', () => {
       entrypointButton.smartTabSharingActive = false;
       await entrypointButton.updateComplete;
 
-      const tabs = (entrypointButton as any).getTabs_();
-      assertEquals(4, tabs.length);
-      // sharedTabs reversed first: [tab2, tab1]
-      assertEquals(tab2, tabs[0]);
-      assertEquals(tab1, tabs[1]);
-      // restoredTabs reversed after: [tab4, tab3]
-      assertEquals(tab4, tabs[2]);
-      assertEquals(tab3, tabs[3]);
+      const faviconGroup =
+          entrypointButton.shadowRoot.querySelector('composebox-favicon-group');
+      assertTrue(!!faviconGroup);
+      // sharedTabs reversed first ([tab2, tab1]), then restoredTabs reversed
+      // ([tab4, tab3]).
+      assertDeepEquals([tab2, tab1, tab4, tab3], faviconGroup.tabs);
     });
 
     test('handles empty sharedTabs', async () => {
@@ -413,52 +419,39 @@ suite('ContextualEntrypointButton', () => {
       entrypointButton.restoredTabs = [tab3, tab4];
       await entrypointButton.updateComplete;
 
-      const tabs = (entrypointButton as any).getTabs_();
-      assertEquals(2, tabs.length);
+      const faviconGroup =
+          entrypointButton.shadowRoot.querySelector('composebox-favicon-group');
+      assertTrue(!!faviconGroup);
       // Only restoredTabs reversed: [tab4, tab3].
-      assertEquals(tab4, tabs[0]);
-      assertEquals(tab3, tabs[1]);
+      assertDeepEquals([tab4, tab3], faviconGroup.tabs);
     });
 
-    test('handles null or empty restoredTabs', async () => {
+    test('handles empty restoredTabs', async () => {
       entrypointButton.sharedTabs = [tab1, tab2];
-      entrypointButton.restoredTabs = null as any;
-      await entrypointButton.updateComplete;
-
-      let tabs = (entrypointButton as any).getTabs_();
-      assertEquals(2, tabs.length);
-      // Only sharedTabs reversed: [tab2, tab1].
-      assertEquals(tab2, tabs[0]);
-      assertEquals(tab1, tabs[1]);
-
       entrypointButton.restoredTabs = [];
       await entrypointButton.updateComplete;
 
-      tabs = (entrypointButton as any).getTabs_();
-      assertEquals(2, tabs.length);
-      assertEquals(tab2, tabs[0]);
-      assertEquals(tab1, tabs[1]);
+      const faviconGroup =
+          entrypointButton.shadowRoot.querySelector('composebox-favicon-group');
+      assertTrue(!!faviconGroup);
+      // Only sharedTabs reversed: [tab2, tab1].
+      assertDeepEquals([tab2, tab1], faviconGroup.tabs);
     });
 
-
-    test('returns empty array when smartTabSharingActive is true', async () => {
-      entrypointButton.sharedTabs = [
-        {
-          tabId: 1,
-          title: 'Tab 1',
-          url: 'https://example1.com',
-          showInCurrentTabChip: false,
-          showInPreviousTabChip: false,
-          isLoading: false,
-          recentTab: false,
-          lastActive: {internalValue: 0n},
-        },
-      ];
+    test('hides favicon group when smartTabSharingActive is true', async () => {
+      entrypointButton.sharedTabs = [tab1];
       entrypointButton.smartTabSharingActive = true;
-      await entrypointButton.updateComplete;
+      await microtasksFinished();
 
-      const tabs = (entrypointButton as any).getTabs_();
-      assertEquals(0, tabs.length);
+      const faviconGroup =
+          entrypointButton.shadowRoot.querySelector('composebox-favicon-group');
+      assertFalse(!!faviconGroup);
+      const entrypoint =
+          entrypointButton.shadowRoot.querySelector('#entrypoint');
+      assertTrue(!!entrypoint);
+      assertEquals(
+          entrypointButton.i18n('addContextTitle'),
+          entrypoint.getAttribute('aria-label'));
     });
   });
 

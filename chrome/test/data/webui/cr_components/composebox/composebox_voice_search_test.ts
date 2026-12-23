@@ -122,14 +122,7 @@ suite('ComposeboxVoiceSearch', () => {
   });
 
   teardown(async () => {
-    const el = composeboxElement?.shadowRoot?.querySelector<HTMLElement>(
-        'cr-composebox-voice-search');
-    if (el) {
-      const mockVoiceSearch = el as any;
-      mockVoiceSearch.state_ = -1;
-      mockVoiceSearch.voiceRecognition_?.abort();
-      mockVoiceSearch.voiceModeEndCleanup_();
-    }
+    composeboxElement?.remove();
     await microtasksFinished();
   });
 
@@ -1917,9 +1910,11 @@ suite('ComposeboxVoiceSearch', () => {
 
         // Non-empty transcript restores gradient mask and scrollable overflow.
         voiceSearchElement.liveTranscriptEnabled = true;
-        (voiceSearchElement as any).transcript_ = 'hello world';
-        voiceSearchElement.requestUpdate();
-        await voiceSearchElement.updateComplete;
+        const result = createResults(1);
+        Object.assign(
+            result.results[0]![0]!, {confidence: 1, transcript: 'hello world'});
+        mockSpeechRecognition.onresult!(result);
+        await microtasksFinished();
 
         assertFalse(input.classList.contains('empty'));
         assertTrue(window.getComputedStyle(input).maskImage !== 'none');
