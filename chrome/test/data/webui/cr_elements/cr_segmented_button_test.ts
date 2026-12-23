@@ -170,35 +170,6 @@ suite('cr-segmented-button', () => {
         () => pressAndReleaseKeyOn(options[2]!, -1, [], 'Home'), options[0]!);
   });
 
-  test('Ripple', () => {
-    assertFalse(options[0]!.hasRipple());
-    assertFalse(!!options[0]!.$.button.querySelector('cr-ripple'));
-
-    options[0]!.fire('up');
-    assertTrue(options[0]!.hasRipple());
-    const ripple = options[0]!.$.button.querySelector('cr-ripple');
-    assertTrue(!!ripple);
-    assertFalse(ripple.holdDown);
-  });
-
-  test('NoRipple', () => {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    // Create a new option with noRipple set before connecting, as
-    // CrRadioButtonMixinLit only checks noRipple in connectedCallback().
-    const option = document.createElement('cr-segmented-button-option');
-    option.noRipple = true;
-    document.body.appendChild(option);
-
-    assertFalse(option.hasRipple());
-    option.fire('up');
-    assertFalse(option.hasRipple());
-    assertFalse(!!option.$.button.querySelector('cr-ripple'));
-
-    option.fire('blur');
-    assertFalse(option.hasRipple());
-    assertFalse(!!option.$.button.querySelector('cr-ripple'));
-  });
-
   test('HideIconsWhenNarrowContainer', async () => {
     segmentedButton.style.width = '100px';
     segmentedButton.selected = 'one';

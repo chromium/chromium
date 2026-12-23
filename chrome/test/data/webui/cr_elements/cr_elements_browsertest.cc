@@ -230,10 +230,18 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrPolicyIndicator) {
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSegmentedButton) {
   RunTest("cr_elements/cr_segmented_button_test.js", "mocha.run()");
 }
+
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSegmentedButtonOption) {
+  RunTest("cr_elements/cr_segmented_button_option_test.js", "mocha.run()");
+}
 #endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID) || \
     BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrToolbarSelectionOverlay) {
+  RunTest("cr_elements/cr_toolbar_selection_overlay_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsTest, FindShortcutMixinLit) {
   RunTest("cr_elements/find_shortcut_mixin_lit_test.js", "mocha.run()");
 }
