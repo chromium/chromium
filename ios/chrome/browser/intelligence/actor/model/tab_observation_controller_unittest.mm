@@ -514,6 +514,29 @@ TEST_F(TabObservationControllerTest, JpegScreenshotDisabledRequestsPng) {
   EXPECT_EQ("image/png", response->screenshot_mime_type);
 }
 
+// Tests that tab observations enable `allow_pdf_apc` on the
+// `PageContextWrapperConfig`.
+TEST_F(TabObservationControllerTest, EnablesAllowPdfApc) {
+  FakePageContextWrapperFactory fake_factory;
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(GURL("https://example.com/report.pdf"));
+
+  base::test::TestFuture<std::unique_ptr<TabObservationResponse>> future;
+  std::unique_ptr<TabObservationController> controller =
+      TabObservationController::ObserveTab(kTaskId, &journal_, &web_state,
+                                           future.GetCallback(), &fake_factory);
+
+  FakePageContextWrapper* wrapper = fake_factory.last_wrapper();
+  ASSERT_NE(nil, wrapper);
+  EXPECT_TRUE(wrapper.config.allow_pdf_apc());
+  EXPECT_FALSE(wrapper.shouldGetFullPagePDF);
+
+  auto page_context =
+      std::make_unique<optimization_guide::proto::PageContext>();
+  [wrapper completeWithPageContext:std::move(page_context)];
+  ASSERT_NE(nullptr, future.Get());
+}
+
 // Tests that tab observations include cross-site frames when both
 // `kActorTabObservationIncludeCrossSiteFrames` and
 // `kPageContextScreenshotIframeInfoForAllFrames` are enabled.

@@ -606,9 +606,11 @@ bool IsUncheckedUrlIneligible(const GURL& url,
 
   _activeAccountEmail = GetActiveAccountEmail(_webState.get());
 
+  const BOOL allowPDF =
+      _shouldGetFullPagePDF ||
+      (_shouldGetAnnotatedPageContent && _config->allow_pdf_apc());
   if (_asyncTasksToComplete > 0 &&
-      !CanExtractPageContextForWebState(_webState.get(),
-                                        _shouldGetFullPagePDF)) {
+      !CanExtractPageContextForWebState(_webState.get(), allowPDF)) {
     _notExtractable = YES;
     [self asyncWorkCompletedForPageContext];
     return;

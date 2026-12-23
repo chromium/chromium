@@ -24,6 +24,7 @@ TEST_F(PageContextWrapperConfigTest, BuilderDefaults_FlagsDisabled) {
   EXPECT_FALSE(config.use_rich_extraction());
   EXPECT_FALSE(config.use_rich_extraction_with_actionable());
   EXPECT_FALSE(config.extract_password_screenshot_redactions());
+  EXPECT_FALSE(config.allow_pdf_apc());
   EXPECT_TRUE(config.block_unsafe_pages());
   EXPECT_EQ(config.snapshot_cache_policy(),
             PageContextWrapperConfig::SnapshotCachePolicy::
@@ -52,12 +53,14 @@ TEST_F(PageContextWrapperConfigTest, BuilderSetters) {
           .SetScreenshotFormat(
               PageContextWrapperConfig::ScreenshotFormat::kJpeg)
           .SetScreenshotQuality(0.4f)
+          .SetAllowPdfApc(true)
           .Build();
 
   EXPECT_TRUE(config.graft_cross_origin_frame_content());
   EXPECT_TRUE(config.use_rich_extraction());
   EXPECT_TRUE(config.use_rich_extraction_with_actionable());
   EXPECT_TRUE(config.extract_password_screenshot_redactions());
+  EXPECT_TRUE(config.allow_pdf_apc());
   EXPECT_EQ(config.snapshot_cache_policy(),
             PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache);
   EXPECT_EQ(config.screenshot_format(),

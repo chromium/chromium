@@ -317,6 +317,7 @@ id<ActorTaskInterventionDelegate> GetTestInterventionDelegate() {
           .SetIncludeSameSiteOnly(
               !IsActorTabObservationIncludeCrossSiteFramesEnabled())
           .SetExtractAutofill(true)
+          .SetAllowPdfApc(true)
           .SetSnapshotCachePolicy(
               PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache)
           .Build();

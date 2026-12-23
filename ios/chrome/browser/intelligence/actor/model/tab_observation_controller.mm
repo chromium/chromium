@@ -166,6 +166,7 @@ void TabObservationController::StartTabObservation(
   builder.SetIncludeSameSiteOnly(
       !IsActorTabObservationIncludeCrossSiteFramesEnabled());
   builder.SetExtractAutofill(true);
+  builder.SetAllowPdfApc(true);
   builder.SetSnapshotCachePolicy(
       PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache);
   if (IsActorTabObservationScreenshotJpegEnabled()) {

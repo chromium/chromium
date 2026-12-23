@@ -87,6 +87,7 @@
 #import "ios/testing/embedded_test_server_handlers.h"
 #import "ios/web/common/features.h"
 #import "ios/web/public/browser_state.h"
+#import "ios/web/public/content_type_util.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
@@ -109,6 +110,7 @@
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
+#import "net/test/embedded_test_server/http_response.h"
 #import "net/test/embedded_test_server/request_handler_util.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -640,6 +642,24 @@ class PageContextWrapperTest : public PlatformTest {
                                            ^(PageContextWrapper* wrapper) {
                                              wrapper.shouldGetSnapshot = YES;
                                            });
+  }
+
+  // Returns a rich actionable config with `allow_pdf_apc` enabled.
+  PageContextWrapperConfig PdfApcConfig() const {
+    return PageContextWrapperConfigBuilder()
+        .SetDefaultRichExtraction(true)
+        .SetUseRichExtractionWithActionable(true)
+        .SetAllowPdfApc(true)
+        .Build();
+  }
+
+  // Configures `fake_web_state()` as a non-HTML document with `mime_type` at
+  // `url`.
+  void ConfigureFakeNonHtmlWebState(std::string_view mime_type,
+                                    const GURL& url) {
+    fake_web_state()->SetContentsMimeType(std::string(mime_type));
+    fake_web_state()->SetContentIsHTML(false);
+    fake_web_state()->SetCurrentURL(url);
   }
 
   // Calls a script on the webview of the web_state().
@@ -13523,6 +13543,182 @@ TEST_F(PageContextWrapperTest,
   fake_web_state()->SetWebViewProxy(nil);
   ASSERT_TRUE(unredacted_response.has_value());
   EXPECT_TRUE(unredacted_response.value()->has_tab_screenshot());
+}
+
+// Tests that an HTTP(S) PDF WebState passes the eligibility gate when
+// `allow_pdf_apc` is enabled (reaching APC extraction instead of failing with
+// `kPageNotExtractableError`), and still fails with `kPageNotExtractableError`
+// when disabled.
+TEST_F(PageContextWrapperTest, AllowPdfApcPassesEligibilityGate) {
+  ConfigureFakeNonHtmlWebState(web::kPDFMimeType,
+                               GURL("https://example.com/annual_letter.pdf"));
+
+  // Default config (`allow_pdf_apc == false`) rejects PDFs when
+  // `shouldGetFullPagePDF` is NO.
+  PageContextWrapperConfig default_config =
+      PageContextWrapperConfigBuilder()
+          .SetDefaultRichExtraction(true)
+          .SetUseRichExtractionWithActionable(true)
+          .Build();
+  PageContextWrapperCallbackResponse rejected_response =
+      RunPageContextWrapperWithConfig(
+          fake_web_state(), default_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_FALSE(rejected_response.has_value());
+  EXPECT_EQ(rejected_response.error(),
+            PageContextWrapperError::kPageNotExtractableError);
+
+  // With `allow_pdf_apc == true`, the PDF passes the eligibility gate and
+  // attempts JS APC extraction (returning `kAPCError` on a `FakeWebState` with
+  // no `WebFrame`s rather than `kPageNotExtractableError`).
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      fake_web_state(), PdfApcConfig(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kAPCError);
+}
+
+// Tests that `allow_pdf_apc` still rejects HTTP(S) PDFs when APC extraction is
+// not requested and rejects unsupported non-PDF MIME types even when APC is
+// requested.
+TEST_F(PageContextWrapperTest, AllowPdfApcRequiresApcAndPdfMimeType) {
+  const PageContextWrapperConfig pdf_apc_config = PdfApcConfig();
+
+  // Requesting only a snapshot (without `shouldGetAnnotatedPageContent`) on an
+  // HTTP(S) PDF must still fail the eligibility gate.
+  ConfigureFakeNonHtmlWebState(web::kPDFMimeType,
+                               GURL("https://example.com/annual_letter.pdf"));
+  PageContextWrapperCallbackResponse snapshot_only_response =
+      RunPageContextWrapperWithConfig(fake_web_state(), pdf_apc_config,
+                                      ^(PageContextWrapper* wrapper) {
+                                        wrapper.shouldGetSnapshot = YES;
+                                      });
+  ASSERT_FALSE(snapshot_only_response.has_value());
+  EXPECT_EQ(snapshot_only_response.error(),
+            PageContextWrapperError::kPageNotExtractableError);
+
+  // An unsupported non-PDF MIME type must still fail the eligibility gate even
+  // when `allow_pdf_apc` and `shouldGetAnnotatedPageContent` are enabled.
+  ConfigureFakeNonHtmlWebState("application/zip",
+                               GURL("https://example.com/archive.zip"));
+  PageContextWrapperCallbackResponse zip_response =
+      RunPageContextWrapperWithConfig(
+          fake_web_state(), pdf_apc_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_FALSE(zip_response.has_value());
+  EXPECT_EQ(zip_response.error(),
+            PageContextWrapperError::kPageNotExtractableError);
+}
+
+// Tests that `allow_pdf_apc` still rejects non-HTTP(S) PDF URLs and detaches on
+// protected PDF URLs.
+TEST_F(PageContextWrapperTest, AllowPdfApcRespectsUrlAndProtectedGates) {
+  const PageContextWrapperConfig pdf_apc_config = PdfApcConfig();
+
+  ConfigureFakeNonHtmlWebState(web::kPDFMimeType,
+                               GURL("file:///tmp/local.pdf"));
+  PageContextWrapperCallbackResponse file_response =
+      RunPageContextWrapperWithConfig(
+          fake_web_state(), pdf_apc_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_FALSE(file_response.has_value());
+  EXPECT_EQ(file_response.error(),
+            PageContextWrapperError::kPageNotExtractableError);
+
+  ConfigureFakeNonHtmlWebState(
+      web::kPDFMimeType, GURL("https://protected.example.com/secret.pdf"));
+  ios::provider::test::SetProtectedUrlForTesting(true);
+  PageContextWrapperCallbackResponse protected_response =
+      RunPageContextWrapperWithConfig(
+          fake_web_state(), pdf_apc_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_FALSE(protected_response.has_value());
+  EXPECT_EQ(protected_response.error(),
+            PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that `allow_pdf_apc` succeeds end-to-end on a real `WKWebView` loading
+// an HTTP PDF, returning both populated `annotated_page_content` and
+// `tab_screenshot` without raw `pdf_data`.
+TEST_F(PageContextWrapperTest,
+       AllowPdfApcExtractsApcAndScreenshotFromPdfWebView) {
+  NSData* pdf_data =
+      [[[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 200, 200)]
+          PDFDataWithActions:^(UIGraphicsPDFRendererContext* context) {
+            [context beginPage];
+            [@"Sample PDF content" drawAtPoint:CGPointMake(10, 10)
+                                withAttributes:nil];
+          }];
+  std::string pdf_bytes(static_cast<const char*>(pdf_data.bytes),
+                        pdf_data.length);
+
+  test_server_.RegisterRequestHandler(base::BindRepeating(
+      &net::test_server::HandlePrefixedRequest, "/sample.pdf",
+      base::BindRepeating(
+          [](const std::string& bytes,
+             const net::test_server::HttpRequest& request)
+              -> std::unique_ptr<net::test_server::HttpResponse> {
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_content_type(web::kPDFMimeType);
+            response->set_content(bytes);
+            return response;
+          },
+          std::move(pdf_bytes))));
+  ASSERT_TRUE(test_server_.Start());
+
+  const GURL pdf_url = test_server_.GetURL("/sample.pdf");
+  web::test::LoadUrl(web_state(), pdf_url);
+  ASSERT_TRUE(WaitForCommittedUrl(pdf_url));
+  ASSERT_EQ(web_state()->GetContentsMimeType(), web::kPDFMimeType);
+
+  web::WebFramesManager* frames_manager = web_state()->GetWebFramesManager(
+      extractor_feature()->GetSupportedContentWorld());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
+        return frames_manager->GetMainWebFrame() != nullptr;
+      }));
+
+  // Default config (`allow_pdf_apc == false`) still rejects the live PDF tab.
+  PageContextWrapperConfig default_config =
+      PageContextWrapperConfigBuilder()
+          .SetDefaultRichExtraction(true)
+          .SetUseRichExtractionWithActionable(true)
+          .Build();
+  PageContextWrapperCallbackResponse rejected_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), default_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+            wrapper.shouldGetSnapshot = YES;
+          });
+  ASSERT_FALSE(rejected_response.has_value());
+  EXPECT_EQ(rejected_response.error(),
+            PageContextWrapperError::kPageNotExtractableError);
+
+  // With `allow_pdf_apc == true`, extraction returns both APC and screenshot.
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), PdfApcConfig(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+        wrapper.shouldGetSnapshot = YES;
+      });
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value());
+  const optimization_guide::proto::PageContext& page_context =
+      *response.value();
+  EXPECT_EQ(page_context.url(), pdf_url.spec());
+  EXPECT_TRUE(page_context.has_annotated_page_content());
+  EXPECT_TRUE(page_context.annotated_page_content().has_main_frame_data());
+  EXPECT_EQ(page_context.annotated_page_content().main_frame_data().url(),
+            pdf_url.spec());
+  EXPECT_TRUE(page_context.annotated_page_content().has_root_node());
+  ASSERT_TRUE(page_context.has_tab_screenshot());
+  EXPECT_FALSE(page_context.tab_screenshot().empty());
+  EXPECT_FALSE(page_context.has_pdf_data());
 }
 
 // Fixture configuring `IdentityManager` on `TestProfileIOS` to test native

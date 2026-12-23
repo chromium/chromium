@@ -29,7 +29,8 @@ PageContextWrapperConfig::PageContextWrapperConfig(
     bool include_same_site_only,
     SnapshotCachePolicy snapshot_cache_policy,
     ScreenshotFormat screenshot_format,
-    std::optional<float> screenshot_quality)
+    std::optional<float> screenshot_quality,
+    bool allow_pdf_apc)
     : graft_cross_origin_frame_content_(graft_cross_origin_frame_content),
       use_rich_extraction_(use_rich_extraction),
       use_rich_extraction_with_actionable_(use_rich_extraction_with_actionable),
@@ -47,7 +48,8 @@ PageContextWrapperConfig::PageContextWrapperConfig(
       include_same_site_only_(include_same_site_only),
       snapshot_cache_policy_(snapshot_cache_policy),
       screenshot_format_(screenshot_format),
-      screenshot_quality_(screenshot_quality) {}
+      screenshot_quality_(screenshot_quality),
+      allow_pdf_apc_(allow_pdf_apc) {}
 
 bool PageContextWrapperConfig::graft_cross_origin_frame_content() const {
   return graft_cross_origin_frame_content_ || use_rich_extraction();
@@ -133,6 +135,10 @@ bool PageContextWrapperConfig::block_unsafe_pages() const {
   return block_unsafe_pages_;
 }
 
+bool PageContextWrapperConfig::allow_pdf_apc() const {
+  return allow_pdf_apc_;
+}
+
 PageContextWrapperConfigBuilder::PageContextWrapperConfigBuilder() {
   graft_cross_origin_frame_content_ = false;
   use_rich_extraction_ = false;
@@ -149,6 +155,7 @@ PageContextWrapperConfigBuilder::PageContextWrapperConfigBuilder() {
   snapshot_cache_policy_ = PageContextWrapperConfig::SnapshotCachePolicy::
       kCaptureWhenVisibleOrUncached;
   screenshot_format_ = PageContextWrapperConfig::ScreenshotFormat::kPng;
+  allow_pdf_apc_ = false;
 }
 
 PageContextWrapperConfigBuilder::~PageContextWrapperConfigBuilder() = default;
@@ -268,6 +275,12 @@ PageContextWrapperConfigBuilder::SetScreenshotQuality(float quality) {
   return *this;
 }
 
+PageContextWrapperConfigBuilder&
+PageContextWrapperConfigBuilder::SetAllowPdfApc(bool allow_pdf_apc) {
+  allow_pdf_apc_ = allow_pdf_apc;
+  return *this;
+}
+
 PageContextWrapperConfig PageContextWrapperConfigBuilder::Build() const {
   bool extract_autofill_credit_card_redactions =
       extract_autofill_credit_card_redactions_ ||
@@ -290,5 +303,5 @@ PageContextWrapperConfig PageContextWrapperConfigBuilder::Build() const {
       include_sensitive_payments_for_redaction, extract_autofill_otp_redactions,
       extract_password_screenshot_redactions, block_unsafe_pages_,
       include_same_site_only_, snapshot_cache_policy_, screenshot_format_,
-      screenshot_quality_);
+      screenshot_quality_, allow_pdf_apc_);
 }
