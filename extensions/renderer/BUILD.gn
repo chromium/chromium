@@ -384,6 +384,7 @@ source_set("unit_tests") {
     "bindings/api_request_handler_unittest.cc",
     "bindings/api_response_validator_unittest.cc",
     "bindings/api_signature_unittest.cc",
+    "bindings/api_type_reference_map_unittest.cc",
     "bindings/argument_spec_builder.cc",
     "bindings/argument_spec_builder.h",
     "bindings/argument_spec_unittest.cc",

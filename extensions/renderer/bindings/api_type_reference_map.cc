@@ -5,7 +5,9 @@
 #include "extensions/renderer/bindings/api_type_reference_map.h"
 
 #include <ostream>
+#include <utility>
 
+#include "base/check_op.h"
 #include "extensions/renderer/bindings/api_signature.h"
 #include "extensions/renderer/bindings/argument_spec.h"
 
@@ -17,8 +19,8 @@ APITypeReferenceMap::~APITypeReferenceMap() = default;
 
 void APITypeReferenceMap::AddSpec(const std::string& name,
                                   std::unique_ptr<ArgumentSpec> spec) {
-  DCHECK(!type_refs_.contains(name));
-  type_refs_[name] = std::move(spec);
+  CHECK(type_refs_.try_emplace(name, std::move(spec)).second)
+      << "Cannot re-register spec for: " << name;
 }
 
 const ArgumentSpec* APITypeReferenceMap::GetSpec(
@@ -34,9 +36,8 @@ const ArgumentSpec* APITypeReferenceMap::GetSpec(
 void APITypeReferenceMap::AddAPIMethodSignature(
     const std::string& name,
     std::unique_ptr<APISignature> signature) {
-  DCHECK(!api_methods_.contains(name))
+  CHECK(api_methods_.try_emplace(name, std::move(signature)).second)
       << "Cannot re-register signature for: " << name;
-  api_methods_[name] = std::move(signature);
 }
 
 const APISignature* APITypeReferenceMap::GetAPIMethodSignature(
@@ -52,9 +53,8 @@ const APISignature* APITypeReferenceMap::GetAPIMethodSignature(
 void APITypeReferenceMap::AddTypeMethodSignature(
     const std::string& name,
     std::unique_ptr<APISignature> signature) {
-  DCHECK(!type_methods_.contains(name))
+  CHECK(type_methods_.try_emplace(name, std::move(signature)).second)
       << "Cannot re-register signature for: " << name;
-  type_methods_[name] = std::move(signature);
 }
 
 const APISignature* APITypeReferenceMap::GetTypeMethodSignature(
@@ -86,9 +86,8 @@ const APISignature* APITypeReferenceMap::GetAsyncResponseSignature(
 void APITypeReferenceMap::AddCustomSignature(
     const std::string& name,
     std::unique_ptr<APISignature> signature) {
-  DCHECK(!custom_signatures_.contains(name))
+  CHECK(custom_signatures_.try_emplace(name, std::move(signature)).second)
       << "Cannot re-register signature for: " << name;
-  custom_signatures_[name] = std::move(signature);
 }
 
 const APISignature* APITypeReferenceMap::GetCustomSignature(
@@ -100,9 +99,8 @@ const APISignature* APITypeReferenceMap::GetCustomSignature(
 void APITypeReferenceMap::AddEventSignature(
     const std::string& event_name,
     std::unique_ptr<APISignature> signature) {
-  DCHECK(!event_signatures_.contains(event_name))
+  CHECK(event_signatures_.try_emplace(event_name, std::move(signature)).second)
       << "Cannot re-register signature for: " << event_name;
-  event_signatures_[event_name] = std::move(signature);
 }
 
 const APISignature* APITypeReferenceMap::GetEventSignature(
