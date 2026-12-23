@@ -2464,6 +2464,10 @@ bool LocationBarView::OpenContextMenu() {
 
     omnibox_context_menu_ = std::make_unique<OmniboxContextMenu>(
         GetWidget(), omnibox_popup_file_selector_.get(), web_contents);
+    if (omnibox_context_menu_->IsEmpty()) {
+      omnibox_context_menu_.reset();
+      return false;
+    }
     gfx::Point point(0, location_icon_view_->height());
     views::View::ConvertPointToScreen(location_icon_view_, &point);
     run_omnibox_context_menu_callback_.Run(omnibox_context_menu_.get(), point);

@@ -9,7 +9,10 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_context_menu.h"
 #include "chrome/browser/ui/views/omnibox/test_location_bar.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -17,7 +20,11 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/native_ui_types.h"
+#include "ui/views/controls/menu/menu_controller.h"
 
 namespace {
 
@@ -80,6 +87,35 @@ TEST_F(OmniboxPopupWebUIBaseContentTest, NullSizerSkipsBoundsSyncAndResize) {
   base::RunLoop().RunUntilIdle();
 
   EXPECT_EQ(gfx::Size(400, 300), content_->GetPreferredSize({}));
+}
+
+TEST_F(OmniboxPopupWebUIBaseContentTest,
+       OmniboxContextMenuIsEmptyMatchesMenuItems) {
+  OmniboxPopupFileSelector file_selector(gfx::NativeWindow{});
+  OmniboxContextMenu menu(/*parent_widget=*/nullptr, &file_selector,
+                          web_contents_);
+  EXPECT_TRUE(menu.IsEmpty());
+
+  menu.controller_for_testing()->menu_model()->AddItem(1, u"Test item");
+  EXPECT_FALSE(menu.IsEmpty());
+}
+
+TEST_F(OmniboxPopupWebUIBaseContentTest,
+       OmniboxContextMenuRunMenuAtInvokesCloseCallbackWhenEmpty) {
+  OmniboxPopupFileSelector file_selector(gfx::NativeWindow{});
+  int close_count = 0;
+  std::unique_ptr<OmniboxContextMenu> menu;
+  menu = std::make_unique<OmniboxContextMenu>(
+      /*parent_widget=*/nullptr, &file_selector, web_contents_,
+      base::BindLambdaForTesting([&]() {
+        ++close_count;
+        menu.reset();
+      }));
+
+  menu->RunMenuAt(gfx::Point(), ui::mojom::MenuSourceType::kMouse);
+  EXPECT_EQ(close_count, 1);
+  EXPECT_EQ(menu, nullptr);
+  EXPECT_EQ(views::MenuController::GetActiveInstance(), nullptr);
 }
 
 }  // namespace

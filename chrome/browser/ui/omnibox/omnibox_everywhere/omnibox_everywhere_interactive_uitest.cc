@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <vector>
+
 #include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
@@ -49,6 +51,7 @@
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_handler.h"
+#include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
@@ -56,6 +59,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/contextual_search/pref_names.h"
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -70,6 +74,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/buildflags/buildflags.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -86,7 +92,9 @@
 #include "ui/display/screen.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/menu/menu_config.h"
+#include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/interaction/interactive_views_test.h"
 #include "ui/views/test/widget_activation_waiter.h"
@@ -510,6 +518,32 @@ class EligibleAimEligibilityService : public ChromeAimEligibilityService {
   }
 };
 
+class MockOmniboxEverywherePage : public mojom::Page {
+ public:
+  mojo::PendingRemote<mojom::Page> BindAndGetRemote() {
+    receiver_.reset();
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  MOCK_METHOD(void, OnContextMenuClosed, (), (override));
+  MOCK_METHOD(void, OnOverflowMenuClosed, (), (override));
+  MOCK_METHOD(void,
+              OpenComposebox,
+              (mojom::ComposeboxInitialStatePtr initial_state),
+              (override));
+  MOCK_METHOD(void, OnContextUploadCancelled, (), (override));
+  MOCK_METHOD(void, FocusInput, (), (override));
+  MOCK_METHOD(void, OnDemoted, (), (override));
+  MOCK_METHOD(void,
+              UpdateOtherEligibleProfilesForSwitch,
+              (std::vector<mojom::OtherEligibleProfileInfoPtr> profiles),
+              (override));
+
+ private:
+  mojo::Receiver<mojom::Page> receiver_{this};
+};
+
 }  // namespace
 
 // Runs Omnibox Everywhere in ephemeral mode with AI Mode eligible (bots are
@@ -529,6 +563,51 @@ class OmniboxEverywhereAimEligibleBrowserTest
         }));
   }
 };
+
+// When the context menu has no items (empty SearchboxConfig with content
+// sharing disabled), `ShowContextActionMenu()` skips running the empty menu and
+// notifies the page that the menu closed.
+IN_PROC_BROWSER_TEST_F(OmniboxEverywhereAimEligibleBrowserTest,
+                       EmptyContextActionMenuDoesNotShow) {
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kDisabled));
+
+  testing::NiceMock<MockOmniboxEverywherePage> mock_page;
+  mojo::Remote<mojom::PageHandler> page_handler_remote;
+
+  OmniboxEverywhereUIManager ui_manager;
+  ui_manager.ShowForProfile(browser()->GetProfile(),
+                            browser()->GetWindow()->GetNativeWindow());
+  views::Widget* widget = ui_manager.widget();
+  ASSERT_TRUE(widget);
+  EXPECT_TRUE(widget->IsVisible());
+
+  ASSERT_TRUE(ui_manager.contents_wrapper_for_testing());
+  content::WebContents* web_contents =
+      ui_manager.contents_wrapper_for_testing()->web_contents();
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
+  ASSERT_TRUE(web_contents->GetWebUI());
+  auto* controller =
+      web_contents->GetWebUI()->GetController()->GetAs<OmniboxEverywhereUI>();
+  ASSERT_TRUE(controller);
+  ASSERT_FALSE(controller->file_selector_for_testing());
+
+  static_cast<mojom::PageHandlerFactory*>(controller)
+      ->CreatePageHandler(mock_page.BindAndGetRemote(),
+                          page_handler_remote.BindNewPipeAndPassReceiver());
+  EXPECT_CALL(mock_page, OnContextMenuClosed()).Times(1);
+
+  controller->ShowContextActionMenu(gfx::Rect(10, 10, 20, 20));
+  mock_page.FlushForTesting();
+  EXPECT_TRUE(controller->file_selector_for_testing());
+  EXPECT_EQ(views::MenuController::GetActiveInstance(), nullptr);
+
+  ui_manager.Close();
+  ui_manager.Shutdown();
+}
 
 #if BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_ShowAndDismissViaHotkey DISABLED_ShowAndDismissViaHotkey

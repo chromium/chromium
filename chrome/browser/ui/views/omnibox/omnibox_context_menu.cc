@@ -8,7 +8,7 @@
 #include <memory>
 
 #include "base/auto_reset.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
@@ -159,6 +159,10 @@ OmniboxContextMenu::~OmniboxContextMenu() {
 
 void OmniboxContextMenu::RunMenuAt(const gfx::Point& point,
                                    ui::mojom::MenuSourceType source_type) {
+  if (IsEmpty()) {
+    OnMenuClosed(nullptr);
+    return;
+  }
   if (menu_ && menu_->HasSubmenu()) {
     if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
         base::FeatureList::IsEnabled(omnibox::kContextManagementInOmnibox)) {
@@ -207,6 +211,11 @@ void OmniboxContextMenu::RunMenuAt(const gfx::Point& point,
       std::nullopt,
       glic::GlicNudgeActivity::kNudgeIgnoredOmniboxContextMenuInteraction,
       base::DoNothing());
+}
+
+bool OmniboxContextMenu::IsEmpty() const {
+  return !controller_ || !controller_->menu_model() ||
+         controller_->menu_model()->GetItemCount() == 0;
 }
 
 void OmniboxContextMenu::Cancel() {
@@ -266,7 +275,8 @@ void OmniboxContextMenu::OnMenuClosed(views::MenuItemView* menu) {
   is_closing_ = true;
   view_shadows_.clear();
   if (on_menu_closed_) {
-    on_menu_closed_.Run();
+    base::RepeatingClosure on_menu_closed = on_menu_closed_;
+    on_menu_closed.Run();
   }
 }
 

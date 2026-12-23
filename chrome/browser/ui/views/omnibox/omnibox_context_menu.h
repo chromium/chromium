@@ -41,10 +41,17 @@ class OmniboxContextMenu : public views::MenuDelegate,
   ~OmniboxContextMenu() override;
 
   views::MenuItemView* menu() const { return menu_; }
+  OmniboxContextMenuController* controller_for_testing() const {
+    return controller_.get();
+  }
 
-  // Shows the context menu at the specified point.
+  // Shows the context menu at the specified point. If the menu has no items,
+  // invokes `on_menu_closed_` without showing a popup.
   void RunMenuAt(const gfx::Point& point,
                  ui::mojom::MenuSourceType source_type);
+
+  // Returns true if the menu has no items.
+  bool IsEmpty() const;
 
   // Cancels the active menu runner.
   void Cancel();

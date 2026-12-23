@@ -887,9 +887,10 @@ class LocationBarViewAddContextButtonBrowserTest
   ~LocationBarViewAddContextButtonBrowserTest() override = default;
 
  protected:
-  // Waits for the composebox `InputStateModel` and allows browser tabs, since
-  // the button needs an allowed input and these tests get no server config.
-  void AllowBrowserTabInput() {
+  // Waits for the composebox `InputStateModel` and allows browser tab and image
+  // inputs, since the button needs an allowed input, these tests get no server
+  // config, and `about:blank` does not produce a shareable tab menu item.
+  void AllowTabAndImageInputs() {
     LocationBarView* location_bar_view = GetLocationBarView();
     contextual_search::InputStateModel* input_state_model = nullptr;
     ASSERT_TRUE(base::test::RunUntil([&]() {
@@ -902,6 +903,8 @@ class LocationBarViewAddContextButtonBrowserTest
     omnibox::SearchboxConfig config;
     config.add_input_type_configs()->set_input_type(
         omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+    config.add_input_type_configs()->set_input_type(
+        omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
     input_state_model->UpdateConfig(config);
   }
 
@@ -948,7 +951,7 @@ IN_PROC_BROWSER_TEST_F(LocationBarViewAddContextButtonBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return aim_presenter->GetWebUIContent() != nullptr; }));
 
-  ASSERT_NO_FATAL_FAILURE(AllowBrowserTabInput());
+  ASSERT_NO_FATAL_FAILURE(AllowTabAndImageInputs());
 
   // The "Add Context" button does show up when the Omnibox popup is open.
   location_bar_view->FocusLocation(/*is_user_initiated=*/true,
@@ -995,7 +998,7 @@ IN_PROC_BROWSER_TEST_F(LocationBarViewAddContextButtonBrowserTest,
   // pref is initially true to show the button.
   prefs->SetBoolean(omnibox::kShowAiModeOmniboxButton, true);
 
-  ASSERT_NO_FATAL_FAILURE(AllowBrowserTabInput());
+  ASSERT_NO_FATAL_FAILURE(AllowTabAndImageInputs());
 
   // Force "Add content" button to show by focusing and typing.
   location_bar_view->FocusLocation(/*is_user_initiated=*/true,

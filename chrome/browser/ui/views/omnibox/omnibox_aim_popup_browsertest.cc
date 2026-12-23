@@ -19,6 +19,7 @@
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -47,11 +48,13 @@
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
+#include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
 #include "components/contextual_search/input_state_model.h"
+#include "components/contextual_search/pref_names.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
@@ -62,6 +65,7 @@
 #include "components/permissions/test/mock_permission_prompt_factory.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/permissions/test/permission_request_observer.h"
+#include "components/prefs/pref_service.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_ui.h"
@@ -70,6 +74,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
@@ -1440,6 +1445,16 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
 // so opening it creates the AIM content.
 IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
                        ClassicPopupContextMenuCreatesAimContent) {
+  // Populate at least one item so the menu is non-empty and opens.
+  omnibox::SearchboxConfig& config =
+      static_cast<MockAimEligibilityService*>(
+          AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()))
+          ->config();
+  config.add_model_configs()->set_model(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  config.add_model_configs()->set_model(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+
   auto* aim_presenter = location_bar()->GetOmniboxPopupAimPresenter();
   ASSERT_TRUE(aim_presenter);
   ASSERT_FALSE(aim_presenter->GetWebUIContent());
@@ -1597,6 +1612,54 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
   if (ui::FakeSelectFileDialog* dialog = factory.GetLastDialog()) {
     dialog->CallFileSelectionCanceled();
   }
+}
+
+// When the context menu has no items (e.g. empty `SearchboxConfig` with
+// content sharing disabled so Drive fallback is omitted),
+// `ShowCustomContextMenu()` skips running the empty menu.
+IN_PROC_BROWSER_TEST_F(OmniboxAimPopupOnDemandCreationBrowserTest,
+                       EmptyContextMenuDoesNotShow) {
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kDisabled));
+
+  auto* aim_presenter = location_bar()->GetOmniboxPopupAimPresenter();
+  ASSERT_TRUE(aim_presenter);
+  ASSERT_FALSE(aim_presenter->GetWebUIContent());
+
+  auto* popup_view = location_bar()->GetOmniboxPopupView();
+  ASSERT_TRUE(popup_view);
+  ASSERT_TRUE(popup_view->popup_host());
+
+  location_bar()->GetOmniboxController()->popup_state_manager()->SetPopupState(
+      OmniboxPopupState::kClassic);
+  popup_view->popup_host()->Show();
+  OmniboxPopupWebUIBaseContent* classic_content =
+      popup_view->popup_host()->GetWebUIContent();
+  ASSERT_TRUE(classic_content);
+  ASSERT_TRUE(classic_content->GetWidget());
+  ASSERT_TRUE(content::WaitForLoadStop(classic_content->GetWebContents()));
+
+  auto* classic_popup_ui = classic_content->GetWebContents()
+                               ->GetWebUI()
+                               ->GetController()
+                               ->GetAs<OmniboxPopupUI>();
+  ASSERT_TRUE(classic_popup_ui);
+  testing::NiceMock<MockOmniboxPopupPage> mock_popup_page;
+  mojo::Remote<omnibox_popup::mojom::PageHandler> popup_handler_remote;
+  classic_popup_ui->CreatePageHandler(
+      mock_popup_page.BindAndGetRemote(),
+      popup_handler_remote.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(classic_content->CanReleaseContentsWrapper());
+  EXPECT_CALL(mock_popup_page, OnContextMenuClosed()).Times(1);
+
+  classic_content->ShowCustomContextMenu(gfx::Point(), /*menu_model=*/nullptr);
+  mock_popup_page.FlushForTesting();
+  EXPECT_TRUE(aim_presenter->GetWebUIContent());
+  EXPECT_FALSE(aim_presenter->IsShown());
+  EXPECT_EQ(views::MenuController::GetActiveInstance(), nullptr);
+  EXPECT_TRUE(classic_content->CanReleaseContentsWrapper());
 }
 
 namespace {
