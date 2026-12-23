@@ -10,6 +10,7 @@
 #include <string>
 
 #include "ash/public/cpp/shelf_types.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash::pixel_test {
 
@@ -65,6 +66,21 @@ struct InitParams {
 
 // Returns true if `params` describes a valid combination of settings.
 bool IsValidInitParams(const InitParams& params);
+
+// Formats `params` into a canonical, GTest-safe (`[a-zA-Z0-9_]+`) parameter
+// name in deterministic axis order:
+//   Dark|Light -> Blur|NoBlur -> RTL|LTR -> Tablet|Clamshell ->
+//   sanitized display_spec -> ShelfAlignment -> PolicyWallpaper.
+//
+// Unset optional fields emit no token so adding selective slices later never
+// renames existing baselines. Returns "Default" when all fields are default.
+std::string ToParamName(const InitParams& params);
+
+// GTest parameter name generator for `INSTANTIATE_TEST_SUITE_P` suites
+// parameterized by `pixel_test::InitParams`.
+struct ParamNameGenerator {
+  std::string operator()(const testing::TestParamInfo<InitParams>& info) const;
+};
 
 // GTest printer for readable failure diagnostics.
 void PrintTo(const InitParams& params, std::ostream* os);

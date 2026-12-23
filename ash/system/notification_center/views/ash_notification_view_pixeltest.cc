@@ -52,9 +52,9 @@ ui::ImageModel GetTestGreenIcon() {
 }
 }  // namespace
 
-class AshPixelTestBase : public AshTestBase {
+class AshNotificationViewPixelTestBase : public AshTestBase {
  public:
-  explicit AshPixelTestBase(bool enable_system_blur)
+  explicit AshNotificationViewPixelTestBase(bool enable_system_blur)
       : enable_system_blur_(enable_system_blur) {}
 
   // AshTestBase:
@@ -80,10 +80,11 @@ class AshPixelTestBase : public AshTestBase {
 
 // Pixel tests for Chrome OS Notification views.
 class AshNotificationViewPixelTest
-    : public AshPixelTestBase,
+    : public AshNotificationViewPixelTestBase,
       public testing::WithParamInterface</*IsSystemBlurEnabled()=*/bool> {
  public:
-  AshNotificationViewPixelTest() : AshPixelTestBase(IsSystemBlurEnabled()) {}
+  AshNotificationViewPixelTest()
+      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
 
   bool IsSystemBlurEnabled() const { return GetParam(); }
 
@@ -94,11 +95,11 @@ class AshNotificationViewPixelTest
             SetTooltipEnabledForTesting(false);
     counter_expand_button_tooltip_disable_resetter_ =
         CounterExpandButton::SetTooltipEnabledForTesting(false);
-    AshPixelTestBase::SetUp();
+    AshNotificationViewPixelTestBase::SetUp();
   }
 
   void TearDown() override {
-    AshPixelTestBase::TearDown();
+    AshNotificationViewPixelTestBase::TearDown();
     counter_expand_button_tooltip_disable_resetter_.reset();
     notification_control_buttons_view_tooltip_enabled_resetter_.reset();
   }
@@ -319,12 +320,12 @@ TEST_P(AshNotificationViewPixelTest, NotificationPopupFocusRing) {
 // Tests that a notification's icon is sized and positioned correctly at
 // different sizes.
 class AshNotificationViewIconPixelTest
-    : public AshPixelTestBase,
+    : public AshNotificationViewPixelTestBase,
       public testing::WithParamInterface<
           std::tuple<int /*icon size*/, bool /*system blur enabled*/>> {
  public:
   AshNotificationViewIconPixelTest()
-      : AshPixelTestBase(IsSystemBlurEnabled()) {}
+      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
 
   int GetIconSize() { return std::get<0>(GetParam()); }
   bool IsSystemBlurEnabled() { return std::get<1>(GetParam()); }
@@ -379,13 +380,13 @@ TEST_P(AshNotificationViewIconPixelTest, DISABLED_NotificationIcon) {
 }
 
 class AshNotificationViewTitlePixelTest
-    : public AshPixelTestBase,
+    : public AshNotificationViewPixelTestBase,
       public testing::WithParamInterface<
           std::tuple<const char* /*notification title string*/,
                      bool /*system blur enabled*/>> {
  public:
   AshNotificationViewTitlePixelTest()
-      : AshPixelTestBase(IsSystemBlurEnabled()) {}
+      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
 
   const std::string GetTitle() { return std::get<0>(GetParam()); }
   bool IsSystemBlurEnabled() { return std::get<1>(GetParam()); }
@@ -433,14 +434,14 @@ TEST_P(AshNotificationViewTitlePixelTest, DISABLED_NotificationTitleTest) {
 }
 
 class AshNotificationViewCollapsedLongTextPixelTest
-    : public AshPixelTestBase,
+    : public AshNotificationViewPixelTestBase,
       public testing::WithParamInterface<
           std::tuple<bool /*whether there is an icon*/,
                      bool /*whether there is a settings control button*/,
                      bool /*system blur enabled*/>> {
  public:
   AshNotificationViewCollapsedLongTextPixelTest()
-      : AshPixelTestBase(IsSystemBlurEnabled()) {}
+      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
 
   bool HasIcon() { return std::get<0>(GetParam()); }
   bool HasSettingsControlButton() { return std::get<1>(GetParam()); }
