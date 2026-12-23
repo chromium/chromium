@@ -14,31 +14,34 @@
 
 namespace media {
 
+namespace {
+
+struct FifoSegmentSizes {
+  size_t size;
+  size_t wrap_size;
+};
+
 // Given current position in the FIFO, the maximum number of elements in the
-// FIFO and the size of the input; this method provides two output results:
-// |size| and |wrap_size|. These two results can then be utilized for memcopy
-// operations to and from the FIFO.
-// Under "normal" circumstances, |size| will be equal to |in_size| and
-// |wrap_size| will be zero. This case corresponding to the non-wrapping case
-// where we have not yet reached the "edge" of the FIFO. If |pos| + |in_size|
+// FIFO and the size of the input, returns two segment sizes (`size` and
+// `wrap_size`) to be utilized for copy operations to and from the FIFO.
+// Under "normal" circumstances, `size` will be equal to `in_size` and
+// `wrap_size` will be zero. This case corresponds to the non-wrapping case
+// where we have not yet reached the "edge" of the FIFO. If `pos` + `in_size`
 // exceeds the total size of the FIFO, we must wrap around and start reusing
-// a part the allocated memory. The size of this part is given by |wrap_size|.
-static void GetSizes(size_t pos,
-                     size_t max_size,
-                     size_t in_size,
-                     size_t* size,
-                     size_t* wrap_size) {
+// a part of the allocated memory. The size of this part is given by
+// `wrap_size`.
+FifoSegmentSizes GetSizes(size_t pos, size_t max_size, size_t in_size) {
   const size_t frames_before_end = base::CheckSub(max_size, pos).ValueOrDie();
   if (in_size > frames_before_end) {
     // Wrapping is required => derive size of each segment.
-    *size = max_size - pos;
-    *wrap_size = in_size - *size;
-  } else {
-    // Wrapping is not required.
-    *size = in_size;
-    *wrap_size = 0u;
+    const size_t size = max_size - pos;
+    return {.size = size, .wrap_size = in_size - size};
   }
+  // Wrapping is not required.
+  return {.size = in_size, .wrap_size = 0u};
 }
+
+}  // namespace
 
 // Updates the read/write position with |step| modulo the maximum number of
 // elements in the FIFO to ensure that the position counters wraps around at
@@ -73,9 +76,8 @@ void AudioFifo::Push(const AudioBus* source, int source_size) {
 
   // Figure out if wrapping is needed and if so what segment sizes we need
   // when adding the new audio bus content to the FIFO.
-  size_t append_size = 0u;
-  size_t wrap_size = 0u;
-  GetSizes(write_pos_, max_frames_, source_frames, &append_size, &wrap_size);
+  const auto [append_size, wrap_size] =
+      GetSizes(write_pos_, max_frames_, source_frames);
 
   // Copy all channels from the source to the FIFO. Wrap around if needed.
   for (auto [data_src, fifo_dest] :
@@ -121,9 +123,8 @@ void AudioFifo::Consume(AudioBus* destination,
 
   // Figure out if wrapping is needed and if so what segment sizes we need
   // when removing audio bus content from the FIFO.
-  size_t consume_size = 0u;
-  size_t wrap_size = 0u;
-  GetSizes(read_pos_, max_frames_, frame_count, &consume_size, &wrap_size);
+  const auto [consume_size, wrap_size] =
+      GetSizes(read_pos_, max_frames_, frame_count);
 
   // For all channels, remove the requested amount of data from the FIFO
   // and copy the content to the destination. Wrap around if needed.

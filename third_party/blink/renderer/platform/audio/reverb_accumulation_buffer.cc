@@ -67,12 +67,11 @@ void ReverbAccumulationBuffer::ReadAndClear(base::span<float> destination) {
                                              buffer_length);
 }
 
-void ReverbAccumulationBuffer::UpdateReadIndex(
-    uint32_t* read_index,
+uint32_t ReverbAccumulationBuffer::NextReadIndex(
+    uint32_t read_index,
     uint32_t number_of_frames) const {
-  // Update caller's readIndex
-  *read_index = base::checked_cast<uint32_t>((*read_index + number_of_frames) %
-                                             buffer_.size());
+  return base::checked_cast<uint32_t>((read_index + number_of_frames) %
+                                      buffer_.size());
 }
 
 uint32_t ReverbAccumulationBuffer::Accumulate(base::span<const float> source,

@@ -63,7 +63,8 @@ class ReverbAccumulationBuffer final {
                       uint32_t* read_index,
                       size_t delay_frames);
 
-  void UpdateReadIndex(uint32_t* read_index, uint32_t number_of_frames) const;
+  [[nodiscard]] uint32_t NextReadIndex(uint32_t read_index,
+                                       uint32_t number_of_frames) const;
 
  private:
   AudioFloatArray buffer_;

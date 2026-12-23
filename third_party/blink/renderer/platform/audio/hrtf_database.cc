@@ -111,13 +111,10 @@ unsigned HRTFDatabase::NumberOfRawElevations() {
   return kNumberOfRawElevations;
 }
 
-void HRTFDatabase::GetKernelsFromAzimuthElevation(double azimuth_blend,
-                                                  unsigned azimuth_index,
-                                                  unsigned elevation_index,
-                                                  HRTFKernel*& kernel_l,
-                                                  HRTFKernel*& kernel_r,
-                                                  double& frame_delay_l,
-                                                  double& frame_delay_r) const {
+HRTFElevation::HRTFKernels HRTFDatabase::GetKernelsFromAzimuthElevation(
+    double azimuth_blend,
+    unsigned azimuth_index,
+    unsigned elevation_index) const {
   SECURITY_DCHECK(elevation_index < elevations_.size());
   SECURITY_DCHECK(!elevations_.empty());
 
@@ -125,11 +122,10 @@ void HRTFDatabase::GetKernelsFromAzimuthElevation(double azimuth_blend,
     elevation_index = elevations_.size() - 1;
   }
 
-  HRTFElevation* hrtf_elevation = elevations_[elevation_index].get();
+  const HRTFElevation* hrtf_elevation = elevations_[elevation_index].get();
   DCHECK(hrtf_elevation);
 
-  hrtf_elevation->GetKernelsFromAzimuth(azimuth_blend, azimuth_index, kernel_l,
-                                        kernel_r, frame_delay_l, frame_delay_r);
+  return hrtf_elevation->GetKernelsFromAzimuth(azimuth_blend, azimuth_index);
 }
 
 }  // namespace blink

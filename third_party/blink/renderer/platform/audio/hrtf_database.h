@@ -38,8 +38,6 @@
 
 namespace blink {
 
-class HRTFKernel;
-
 class HRTFDatabase final {
   USING_FAST_MALLOC(HRTFDatabase);
 
@@ -59,22 +57,18 @@ class HRTFDatabase final {
   // kernels.
   static unsigned IndexFromElevationAngle(double elevation_angle);
 
-  // getKernelsFromAzimuthElevation() returns a left and right ear kernel, and
-  // an interpolated left and right frame delay for the given azimuth and
-  // elevation.
-  // azimuthBlend must be in the range 0 -> 1.
-  // Valid values for azimuthIndex are
-  //     0 -> HRTFElevation::NumberOfTotalAzimuths - 1
+  // Returns a left and right ear kernel, and an interpolated left and right
+  // frame delay for the given azimuth and elevation.
+  // `azimuth_blend` must be in the range 0 -> 1.
+  // Valid values for `azimuth_index` are
+  //     0 -> HRTFElevation::NumberOfAzimuths() - 1
   //     (corresponding to angles of 0 -> 360).
-  // Valid values for elevation_index are those returned by
+  // Valid values for `elevation_index` are those returned by
   // IndexFromElevationAngle().
-  void GetKernelsFromAzimuthElevation(double azimuth_blend,
-                                      unsigned azimuth_index,
-                                      unsigned elevation_index,
-                                      HRTFKernel*& kernel_l,
-                                      HRTFKernel*& kernel_r,
-                                      double& frame_delay_l,
-                                      double& frame_delay_r) const;
+  HRTFElevation::HRTFKernels GetKernelsFromAzimuthElevation(
+      double azimuth_blend,
+      unsigned azimuth_index,
+      unsigned elevation_index) const;
 
  private:
   Vector<std::unique_ptr<HRTFElevation>> elevations_;

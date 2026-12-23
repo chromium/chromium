@@ -4,6 +4,7 @@
 
 #include "media/audio/audio_device_description.h"
 
+#include <string_view>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -51,7 +52,7 @@ constexpr char kHeadphonesPrefix[] = "Headphones";
 constexpr char kHeadsetPrefix[] = "Headset";
 constexpr char kBluetoothSuffix[] = "(Bluetooth)";
 
-void RedactDeviceName(std::string& name) {
+std::string RedactDeviceName(std::string_view name) {
   // The goal is to sanitize the device name to prevent PII leakage (e.g.,
   // "Henrik's AirPods") while preserving useful native OS formatting such as
   // audio profiles, form factors, and connection types.
@@ -94,12 +95,12 @@ void RedactDeviceName(std::string& name) {
     if (has_parentheses) {
       // Reconstruct the Windows format, e.g.: "Headphones (AirPods)
       // (Bluetooth)"
-      name = form_factor + "(" + base_name + ")" + suffix;
-    } else {
-      // Fallback if no form factor parentheses were detected.
-      name = base_name + suffix;
+      return form_factor + "(" + base_name + ")" + suffix;
     }
+    // Fallback if no form factor parentheses were detected.
+    return base_name + suffix;
   }
+  return std::string(name);
 }
 
 }  // namespace
@@ -185,7 +186,7 @@ std::string AudioDeviceDescription::GetCommunicationsDeviceName(
 void AudioDeviceDescription::LocalizeDeviceDescriptions(
     AudioDeviceDescriptions* device_descriptions) {
   for (auto& description : *device_descriptions) {
-    RedactDeviceName(description.device_name);
+    description.device_name = RedactDeviceName(description.device_name);
 
     if (media::AudioDeviceDescription::IsDefaultDevice(description.unique_id)) {
       description.device_name =

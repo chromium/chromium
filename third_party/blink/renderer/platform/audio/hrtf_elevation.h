@@ -31,6 +31,7 @@
 
 #include <memory>
 
+#include "base/memory/stack_allocated.h"
 #include "third_party/blink/renderer/platform/audio/hrtf_kernel.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -70,15 +71,21 @@ class PLATFORM_EXPORT HRTFElevation final {
   // Total number of azimuths after interpolation.
   static unsigned NumberOfAzimuths();
 
-  // Returns the left and right kernels for the given azimuth index.
-  // The interpolated delays based on azimuthBlend: 0 -> 1 are returned in
-  // frameDelayL and frameDelayR.
-  void GetKernelsFromAzimuth(double azimuth_blend,
-                             unsigned azimuth_index,
-                             HRTFKernel*& kernel_l,
-                             HRTFKernel*& kernel_r,
-                             double& frame_delay_l,
-                             double& frame_delay_r);
+  struct HRTFKernels {
+    STACK_ALLOCATED();
+
+   public:
+    HRTFKernel* kernel_l = nullptr;
+    HRTFKernel* kernel_r = nullptr;
+    double frame_delay_l = 0.0;
+    double frame_delay_r = 0.0;
+  };
+
+  // Returns the left and right kernels for the given azimuth index, along with
+  // the interpolated left and right frame delays based on `azimuth_blend`
+  // (0 -> 1).
+  HRTFKernels GetKernelsFromAzimuth(double azimuth_blend,
+                                    unsigned azimuth_index) const;
 
  private:
   HRTFElevation(std::unique_ptr<HRTFKernelList> kernel_list_l,

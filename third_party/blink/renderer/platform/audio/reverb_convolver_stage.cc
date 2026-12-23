@@ -188,8 +188,8 @@ void ReverbConvolverStage::Process(base::span<const float> source) {
     // For the first m_preDelayLength frames don't process the convolver,
     // instead simply buffer in the pre-delay.  But while buffering the
     // pre-delay, we still need to update our index.
-    accumulation_buffer_->UpdateReadIndex(&accumulation_read_index_,
-                                          frames_to_process);
+    accumulation_read_index_ = accumulation_buffer_->NextReadIndex(
+        accumulation_read_index_, frames_to_process);
   } else {
     // Now, run the convolution (into the delay buffer).
     // An expensive FFT will happen every fftSize / 2 frames.

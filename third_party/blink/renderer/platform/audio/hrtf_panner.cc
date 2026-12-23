@@ -47,11 +47,14 @@ constexpr double kMaxDelayTimeSeconds = 0.002;
 
 constexpr int kUninitializedAzimuth = -1;
 
+struct AzimuthIndexAndBlend {
+  int index;
+  double blend;
+};
+
 // Given an azimuth angle in the range -180 -> +180, returns the corresponding
-// azimuth index for the database, and azimuthBlend which is an interpolation
-// value from 0 -> 1.
-int CalculateDesiredAzimuthIndexAndBlend(double azimuth,
-                                         double& azimuth_blend) {
+// azimuth index for the database and an interpolation blend value from 0 -> 1.
+AzimuthIndexAndBlend CalculateDesiredAzimuthIndexAndBlend(double azimuth) {
   // Convert the azimuth angle from the range -180 -> +180 into the range 0 ->
   // 360.  The azimuth index may then be calculated from this positive value.
   if (azimuth < 0) {
@@ -65,13 +68,16 @@ int CalculateDesiredAzimuthIndexAndBlend(double azimuth,
   const double desired_azimuth_index_float = azimuth / angle_between_azimuths;
   const int desired_azimuth_index =
       static_cast<int>(desired_azimuth_index_float);
-  azimuth_blend =
+  const double azimuth_blend =
       desired_azimuth_index_float - static_cast<double>(desired_azimuth_index);
 
   // We don't immediately start using this azimuth index, but instead approach
   // this index from the last index we rendered at.  This minimizes the clicks
   // and graininess for moving sources which occur otherwise.
-  return ClampTo(desired_azimuth_index, 0, number_of_azimuths - 1);
+  return {
+      .index = ClampTo(desired_azimuth_index, 0, number_of_azimuths - 1),
+      .blend = azimuth_blend,
+  };
 }
 
 }  // namespace
@@ -188,9 +194,8 @@ void HRTFPanner::Pan(double desired_azimuth,
   base::span<float> destination_r =
       output_bus->ChannelByType(AudioBus::kChannelRight)->MutableSpan();
 
-  double azimuth_blend = 0.0;
-  const int desired_azimuth_index =
-      CalculateDesiredAzimuthIndexAndBlend(azimuth, azimuth_blend);
+  const auto [desired_azimuth_index, azimuth_blend] =
+      CalculateDesiredAzimuthIndexAndBlend(azimuth);
   const unsigned desired_elevation_index =
       HRTFDatabase::IndexFromElevationAngle(elevation);
 
@@ -241,20 +246,12 @@ void HRTFPanner::Pan(double desired_azimuth,
         std::min(kFramesPerSegment, frames_to_process - offset);
 
     // Get the HRTFKernels and interpolated delays.
-    HRTFKernel* kernel_l1 = nullptr;
-    HRTFKernel* kernel_r1 = nullptr;
-    HRTFKernel* kernel_l2 = nullptr;
-    HRTFKernel* kernel_r2 = nullptr;
-    double frame_delay_l1 = 0.0;
-    double frame_delay_r1 = 0.0;
-    double frame_delay_l2 = 0.0;
-    double frame_delay_r2 = 0.0;
-    database->GetKernelsFromAzimuthElevation(
-        azimuth_blend, azimuth_index1_, elevation_index1_, kernel_l1, kernel_r1,
-        frame_delay_l1, frame_delay_r1);
-    database->GetKernelsFromAzimuthElevation(
-        azimuth_blend, azimuth_index2_, elevation_index2_, kernel_l2, kernel_r2,
-        frame_delay_l2, frame_delay_r2);
+    const auto [kernel_l1, kernel_r1, frame_delay_l1, frame_delay_r1] =
+        database->GetKernelsFromAzimuthElevation(azimuth_blend, azimuth_index1_,
+                                                 elevation_index1_);
+    const auto [kernel_l2, kernel_r2, frame_delay_l2, frame_delay_r2] =
+        database->GetKernelsFromAzimuthElevation(azimuth_blend, azimuth_index2_,
+                                                 elevation_index2_);
 
     DCHECK(kernel_l1);
     DCHECK(kernel_r1);
