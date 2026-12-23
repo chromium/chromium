@@ -15,6 +15,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "google_apis/gaia/gaia_id.h"
 
 namespace signin {
@@ -36,6 +37,11 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
           callback,
       base::TimeDelta timeout) override;
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  void GetBestCrossDeviceAccountWhenReady(
+      base::OnceCallback<void(std::optional<GaiaId>)> callback,
+      base::TimeDelta timeout) override;
+#endif
   void GetPreviewPreferenceForAccount(
       const GaiaId& gaia_id,
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
@@ -74,6 +80,12 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
     preferred_account_for_switching_ = std::move(preference);
   }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  void SetBestCrossDeviceAccount(std::optional<GaiaId> gaia_id) {
+    best_cross_device_account_ = std::move(gaia_id);
+  }
+#endif
+
   void TriggerCallback(std::optional<AccountPreviewPreference> pref);
   bool has_pending_callback() const { return !pending_callback_.is_null(); }
   base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
@@ -110,6 +122,23 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
     return last_switching_account_request_timeout_;
   }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // If `set_defer_best_cross_device_account_requests(true)` is set,
+  // `GetBestCrossDeviceAccountWhenReady()` simulates an in-flight batch fetch
+  // by storing callbacks and applying `timeout` until
+  // `RunPendingBestCrossDeviceAccountRequests()` is called or `timeout`
+  // elapses.
+  void set_defer_best_cross_device_account_requests(bool defer) {
+    defer_best_cross_device_account_requests_ = defer;
+  }
+  void RunPendingBestCrossDeviceAccountRequests(std::optional<GaiaId> gaia_id);
+  bool HasPendingBestCrossDeviceAccountRequests() const;
+  std::optional<base::TimeDelta>
+  last_best_cross_device_account_request_timeout() const {
+    return last_best_cross_device_account_request_timeout_;
+  }
+#endif
+
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   // If `set_defer_preferred_account_requests(true)` is set,
   // `GetPreferredAccountForSigninAsync()` stores the callbacks instead of
@@ -138,6 +167,12 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
 
   void OnPendingSwitchingAccountRequestTimedOut(
       PendingSwitchingAccountRequest* request);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  struct PendingBestCrossDeviceAccountRequest;
+
+  void OnPendingBestCrossDeviceAccountRequestTimedOut(
+      PendingBestCrossDeviceAccountRequest* request);
+#endif
 
   bool defer_callbacks_ = false;
   std::optional<AccountPreviewPreference> preference_;
@@ -155,6 +190,14 @@ class TestAccountPreviewDataService : public AccountPreviewDataService {
   std::optional<base::TimeDelta> last_switching_account_request_timeout_;
   std::vector<std::unique_ptr<PendingSwitchingAccountRequest>>
       pending_switching_account_requests_;
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  std::optional<GaiaId> best_cross_device_account_;
+  bool defer_best_cross_device_account_requests_ = false;
+  std::optional<base::TimeDelta>
+      last_best_cross_device_account_request_timeout_;
+  std::vector<std::unique_ptr<PendingBestCrossDeviceAccountRequest>>
+      pending_best_cross_device_account_requests_;
+#endif
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   bool defer_preferred_account_requests_ = false;
   std::optional<base::TimeDelta> last_preferred_account_request_timeout_;

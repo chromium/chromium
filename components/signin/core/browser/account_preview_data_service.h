@@ -13,6 +13,7 @@
 #include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/core/browser/account_preview_data.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -104,6 +105,19 @@ class AccountPreviewDataService : public KeyedService {
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
           callback,
       base::TimeDelta timeout) = 0;
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Asynchronously returns the GaiaId of the best cross-device secondary
+  // account for switching analysis, using a relaxed version of the selection
+  // rules used in `GetPreferredAccountForSwitching()` (see
+  // `ComputeBestCrossDeviceAccount()` for the full rules). Never use this to
+  // gate switching promo UI; use `GetPreferredAccountForSwitching()` instead.
+  //
+  // Same waiting semantics as `GetPreferredAccountForSwitchingWhenReady()`.
+  virtual void GetBestCrossDeviceAccountWhenReady(
+      base::OnceCallback<void(std::optional<GaiaId>)> callback,
+      base::TimeDelta timeout) = 0;
+#endif
 
   // Retrieves the preview preference for a single account specified by
   // `gaia_id`. If data is already cached in memory or stored in prefs (as the

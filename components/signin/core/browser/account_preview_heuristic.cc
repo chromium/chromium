@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
@@ -364,6 +366,37 @@ SigninCandidateSelection SelectPreferredCandidateForSignin(
   };
 }
 
+struct RegularSecondarySearchResult {
+  bool has_regular_secondary = false;
+  bool has_regular_secondary_with_preview_data = false;
+  raw_ptr<const AccountPreviewHeuristicContext> best_secondary = nullptr;
+  SyncDataScore best_secondary_score;
+};
+
+RegularSecondarySearchResult FindBestCrossDeviceRegularSecondary(
+    base::span<const AccountPreviewHeuristicContext> secondaries) {
+  RegularSecondarySearchResult result;
+  for (const auto& account : secondaries) {
+    if (!account.is_regular_account()) {
+      continue;
+    }
+    result.has_regular_secondary = true;
+    if (!account.preview_data) {
+      continue;
+    }
+    result.has_regular_secondary_with_preview_data = true;
+    if (!account.has_other_devices()) {
+      continue;
+    }
+    SyncDataScore score = CalculateSyncDataScore(*account.preview_data);
+    if (!result.best_secondary || score > result.best_secondary_score) {
+      result.best_secondary = &account;
+      result.best_secondary_score = score;
+    }
+  }
+  return result;
+}
+
 struct SwitchingCandidateSelection {
   raw_ptr<const AccountPreviewHeuristicContext> candidate = nullptr;
   AccountSwitchingSelectionOutcome outcome =
@@ -416,53 +449,36 @@ SwitchingCandidateSelection SelectPreferredCandidateForSwitching(
     };
   }
 
-  bool has_regular_secondary = false;
-  bool has_regular_secondary_with_preview_data = false;
-  const AccountPreviewHeuristicContext* best_secondary = nullptr;
-  SyncDataScore best_secondary_score;
-  for (const auto& account : accounts.subspan(1u)) {
-    if (!account.is_regular_account()) {
-      continue;
-    }
-    has_regular_secondary = true;
-    if (!account.preview_data) {
-      continue;
-    }
-    has_regular_secondary_with_preview_data = true;
-    if (!account.has_other_devices()) {
-      continue;
-    }
-    SyncDataScore score = CalculateSyncDataScore(*account.preview_data);
-    if (!best_secondary || score > best_secondary_score) {
-      best_secondary = &account;
-      best_secondary_score = score;
-    }
-  }
+  RegularSecondarySearchResult secondary_search =
+      FindBestCrossDeviceRegularSecondary(accounts.subspan(1u));
 
-  if (!has_regular_secondary) {
+  if (!secondary_search.has_regular_secondary) {
     return {
         .outcome = AccountSwitchingSelectionOutcome::
             kWouldNotShowNoRegularSecondaryAccount,
     };
   }
 
-  if (!has_regular_secondary_with_preview_data) {
+  if (!secondary_search.has_regular_secondary_with_preview_data) {
     return {
         .outcome = AccountSwitchingSelectionOutcome::
             kWouldNotShowSecondaryMissingPreviewData,
     };
   }
 
-  if (!best_secondary) {
+  if (!secondary_search.best_secondary) {
     return {
         .outcome = AccountSwitchingSelectionOutcome::
             kWouldNotShowNoSecondaryWithOtherDevices,
     };
   }
 
+  const AccountPreviewHeuristicContext* best_secondary =
+      secondary_search.best_secondary;
+
   const int primary_score =
       CalculateSyncDataScore(*primary_account.preview_data).total_score;
-  const int secondary_score = best_secondary_score.total_score;
+  const int secondary_score = secondary_search.best_secondary_score.total_score;
 
   if (primary_score >= kSwitchingPrimaryScoreUpperLimit) {
     return {
@@ -560,5 +576,30 @@ AccountSwitchingSelectionResult ComputeAccountSwitchingSelection(
       .outcome = selection.outcome,
   };
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+std::optional<GaiaId> ComputeBestCrossDeviceAccount(
+    base::span<const AccountPreviewHeuristicContext> accounts) {
+  if (accounts.size() < 2 || !accounts[0].is_primary) {
+    return std::nullopt;
+  }
+
+  const AccountPreviewHeuristicContext& primary_account = accounts[0];
+  if (!primary_account.preview_data || primary_account.has_other_devices()) {
+    return std::nullopt;
+  }
+
+  // Unlike `ComputeAccountSwitchingSelection()`, the primary account's sync
+  // data score is intentionally not compared here: a cross-device secondary is
+  // returned even if the primary account has a higher sync data score.
+  const AccountPreviewHeuristicContext* best_secondary =
+      FindBestCrossDeviceRegularSecondary(accounts.subspan(1u)).best_secondary;
+  if (!best_secondary || best_secondary->is_signed_in_on_other_profile) {
+    return std::nullopt;
+  }
+
+  return best_secondary->gaia_id;
+}
+#endif
 
 }  // namespace signin

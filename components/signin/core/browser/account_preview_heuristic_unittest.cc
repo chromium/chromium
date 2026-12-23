@@ -1441,6 +1441,116 @@ TEST_F(AccountPreviewHeuristicTest,
   EXPECT_EQ(res.preference->gaia_id, GaiaId("sec_medium_eligible"));
 }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST_F(AccountPreviewHeuristicTest, ComputeBestCrossDeviceAccount) {
+  std::vector<DevicePreview> devices = {CreateDevicePreview(
+      "device1", base::Time::Now(),
+      sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE)};
+  AccountPreviewData low_primary_data = CreatePreviewData({
+      .passwords = switches::kPasswordsQ1Threshold.Get(),
+  });
+  AccountPreviewData high_primary_data = CreatePreviewData({
+      .passwords = switches::kPasswordsMedianThreshold.Get(),
+      .bookmarks = switches::kBookmarksQ1Threshold.Get(),
+  });
+  AccountPreviewData primary_with_devices = CreatePreviewData({}, devices);
+  AccountPreviewData low_secondary_data = CreatePreviewData(
+      {
+          .passwords = switches::kPasswordsQ1Threshold.Get(),
+      },
+      devices);
+  AccountPreviewData high_secondary_data = CreatePreviewData(
+      {
+          .passwords = switches::kPasswordsQ3Threshold.Get(),
+      },
+      devices);
+
+  AccountPreviewHeuristicContext low_primary{
+      .gaia_id = GaiaId("primary"),
+      .preview_data = &low_primary_data,
+      .is_primary = true,
+  };
+  AccountPreviewHeuristicContext high_primary{
+      .gaia_id = GaiaId("primary"),
+      .preview_data = &high_primary_data,
+      .is_primary = true,
+  };
+  AccountPreviewHeuristicContext low_secondary{
+      .gaia_id = GaiaId("low_secondary"),
+      .preview_data = &low_secondary_data,
+  };
+  AccountPreviewHeuristicContext high_secondary{
+      .gaia_id = GaiaId("high_secondary"),
+      .preview_data = &high_secondary_data,
+  };
+
+  // Preconditions: requires a primary account and at least two accounts.
+  EXPECT_EQ(ComputeBestCrossDeviceAccount({}), std::nullopt);
+  EXPECT_EQ(ComputeBestCrossDeviceAccount({low_primary}), std::nullopt);
+  EXPECT_EQ(ComputeBestCrossDeviceAccount({low_secondary, high_secondary}),
+            std::nullopt);
+
+  // Primary score >= 6 and secondary below margin still return the best
+  // cross-device regular secondary.
+  EXPECT_EQ(ComputeBestCrossDeviceAccount({high_primary, low_secondary}),
+            GaiaId("low_secondary"));
+  EXPECT_EQ(ComputeBestCrossDeviceAccount({low_primary, low_secondary}),
+            GaiaId("low_secondary"));
+
+  // Non-regular primary is allowed iff primary has preview data and no other
+  // devices.
+  {
+    AccountPreviewHeuristicContext managed_primary{
+        .gaia_id = GaiaId("primary"),
+        .preview_data = &low_primary_data,
+        .is_primary = true,
+        .is_managed = true,
+    };
+    EXPECT_EQ(ComputeBestCrossDeviceAccount(
+                  {managed_primary, low_secondary, high_secondary}),
+              GaiaId("high_secondary"));
+
+    managed_primary.preview_data = nullptr;
+    EXPECT_EQ(ComputeBestCrossDeviceAccount({managed_primary, high_secondary}),
+              std::nullopt);
+
+    managed_primary.preview_data = &primary_with_devices;
+    EXPECT_EQ(ComputeBestCrossDeviceAccount({managed_primary, high_secondary}),
+              std::nullopt);
+  }
+
+  // Non-regular secondaries and secondaries without other devices are ignored.
+  {
+    AccountPreviewHeuristicContext managed_secondary = high_secondary;
+    managed_secondary.is_managed = true;
+    AccountPreviewData high_data_no_devices = CreatePreviewData({
+        .passwords = switches::kPasswordsQ3Threshold.Get(),
+    });
+    AccountPreviewHeuristicContext secondary_no_devices{
+        .gaia_id = GaiaId("secondary_no_devices"),
+        .preview_data = &high_data_no_devices,
+    };
+    EXPECT_EQ(ComputeBestCrossDeviceAccount(
+                  {high_primary, managed_secondary, secondary_no_devices}),
+              std::nullopt);
+    EXPECT_EQ(
+        ComputeBestCrossDeviceAccount({high_primary, managed_secondary,
+                                       secondary_no_devices, low_secondary}),
+        GaiaId("low_secondary"));
+  }
+
+  // Winning secondary signed in on another profile is disqualified without
+  // falling back to a lower-scoring secondary.
+  {
+    AccountPreviewHeuristicContext other_profile_secondary = high_secondary;
+    other_profile_secondary.is_signed_in_on_other_profile = true;
+    EXPECT_EQ(ComputeBestCrossDeviceAccount(
+                  {high_primary, other_profile_secondary, low_secondary}),
+              std::nullopt);
+  }
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 #if DCHECK_IS_ON()
 // Verifies that `AccountPreviewHeuristicContext` stores `email` when
 // `DCHECK_IS_ON()` is enabled.

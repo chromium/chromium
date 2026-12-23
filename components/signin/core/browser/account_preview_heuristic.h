@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "components/signin/core/browser/account_preview_data.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/sync/base/data_type.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -229,6 +230,26 @@ struct AccountSwitchingSelectionResult {
 //     `kWouldNotShowSecondarySignedInOnOtherProfile`.
 AccountSwitchingSelectionResult ComputeAccountSwitchingSelection(
     base::span<const AccountPreviewHeuristicContext> accounts);
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Computes the GaiaId of the best cross-device secondary account for switching
+// analysis. Uses the same selection rules as
+// `ComputeAccountSwitchingSelection()` except that non-regular primary status
+// is allowed and the primary account's sync data score is not compared (neither
+// the primary score upper limit nor secondary score margin thresholds apply, so
+// a cross-device secondary is still returned even when the primary has a higher
+// sync data score):
+// 1. A primary account must exist (`accounts[0].is_primary`) with at least 2
+//    accounts in `accounts`.
+// 2. Primary must have preview data and must not be signed in to another
+//    device.
+// 3. Selects the highest-scoring regular secondary account with preview data
+//    that is signed in to another device (ties broken by order in `accounts`).
+// 4. Returns `std::nullopt` if the winning secondary is already signed in on
+//    another profile.
+std::optional<GaiaId> ComputeBestCrossDeviceAccount(
+    base::span<const AccountPreviewHeuristicContext> accounts);
+#endif
 
 }  // namespace signin
 

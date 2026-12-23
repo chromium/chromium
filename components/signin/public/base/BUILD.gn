@@ -281,8 +281,9 @@ component("signin_switches") {
     "signin_switches.h",
   ]
 
+  public_deps = [ ":signin_buildflags" ]
+
   deps = [
-    ":signin_buildflags",
     "//base",
     "//components/prefs",
     "//extensions/buildflags",

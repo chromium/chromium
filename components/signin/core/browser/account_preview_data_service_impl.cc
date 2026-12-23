@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "base/containers/unique_ptr_adapters.h"
@@ -114,21 +115,6 @@ AccountPreviewMetricsRecorder::BlessedAccountStatus ComputeBlessedAccountStatus(
   return primary_gaia_id == preferred->gaia_id
              ? Status::kBlessedAccount
              : Status::kOtherAccountWithBlessedAvailable;
-}
-
-// Returns whether persisting the computed switching account preference to
-// profile prefs is enabled.
-bool IsSwitchingAccountStorageEnabled() {
-  if (base::FeatureList::IsEnabled(
-          switches::kEnableAccountPreviewSwitchingAccount)) {
-    return true;
-  }
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  return base::FeatureList::IsEnabled(
-      switches::kMeasureGoogleWebAccountAlignment);
-#else
-  return false;
-#endif
 }
 
 void RecordNonPeriodicFetchesUntilNextPeriodicRefresh(int count) {
@@ -301,6 +287,22 @@ struct AccountPreviewDataServiceImpl::PendingPreferenceRequest {
   base::OneShotTimer timeout_timer;
 };
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+struct AccountPreviewDataServiceImpl::PendingBestCrossDeviceAccountRequest {
+  explicit PendingBestCrossDeviceAccountRequest(
+      base::OnceCallback<void(std::optional<GaiaId>)> callback)
+      : callback(std::move(callback)) {}
+  PendingBestCrossDeviceAccountRequest(
+      const PendingBestCrossDeviceAccountRequest&) = delete;
+  PendingBestCrossDeviceAccountRequest& operator=(
+      const PendingBestCrossDeviceAccountRequest&) = delete;
+  ~PendingBestCrossDeviceAccountRequest() = default;
+
+  base::OnceCallback<void(std::optional<GaiaId>)> callback;
+  base::OneShotTimer timeout_timer;
+};
+#endif
+
 AccountPreviewDataServiceImpl::AccountPreviewDataServiceImpl(
     SigninClient* signin_client,
     IdentityManager* identity_manager,
@@ -389,8 +391,9 @@ void AccountPreviewDataServiceImpl::GetPreferredAccountForSwitchingWhenReady(
         FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
   };
 
-  if (!IsSwitchingAccountStorageEnabled() || !identity_manager_ ||
-      !IsSigninAllowed()) {
+  if (!base::FeatureList::IsEnabled(
+          switches::kEnableAccountPreviewSwitchingAccount) ||
+      !identity_manager_ || !IsSigninAllowed()) {
     post_result(std::nullopt);
     return;
   }
@@ -435,6 +438,66 @@ void AccountPreviewDataServiceImpl::ResolvePendingSwitchingAccountRequests(
         FROM_HERE, base::BindOnce(std::move(request->callback), preference));
   }
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+void AccountPreviewDataServiceImpl::GetBestCrossDeviceAccountWhenReady(
+    base::OnceCallback<void(std::optional<GaiaId>)> callback,
+    base::TimeDelta timeout) {
+  auto post_result = [&](std::optional<GaiaId> result) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
+  };
+
+  if (!base::FeatureList::IsEnabled(
+          switches::kMeasureGoogleWebAccountAlignment) ||
+      !identity_manager_ || !IsSigninAllowed()) {
+    post_result(std::nullopt);
+    return;
+  }
+
+  if (std::optional<GaiaId> result = ReadBestCrossDeviceAccountFromPrefs()) {
+    post_result(std::move(result));
+    return;
+  }
+
+  if (!IsBatchFetchInProgress() || !timeout.is_positive()) {
+    post_result(std::nullopt);
+    return;
+  }
+
+  auto request = std::make_unique<PendingBestCrossDeviceAccountRequest>(
+      std::move(callback));
+  request->timeout_timer.Start(
+      FROM_HERE, timeout,
+      base::BindOnce(&AccountPreviewDataServiceImpl::
+                         OnPendingBestCrossDeviceAccountRequestTimedOut,
+                     weak_ptr_factory_.GetWeakPtr(), request.get()));
+  pending_best_cross_device_account_requests_.push_back(std::move(request));
+}
+
+void AccountPreviewDataServiceImpl::
+    OnPendingBestCrossDeviceAccountRequestTimedOut(
+        PendingBestCrossDeviceAccountRequest* request) {
+  auto it = std::ranges::find_if(pending_best_cross_device_account_requests_,
+                                 base::MatchesUniquePtr(request));
+  CHECK(it != pending_best_cross_device_account_requests_.end());
+  auto pending_request = std::move(*it);
+  pending_best_cross_device_account_requests_.erase(it);
+  std::move(pending_request->callback).Run(std::nullopt);
+}
+
+void AccountPreviewDataServiceImpl::
+    ResolvePendingBestCrossDeviceAccountRequests(
+        std::optional<GaiaId> gaia_id) {
+  auto requests =
+      std::exchange(pending_best_cross_device_account_requests_, {});
+  for (auto& request : requests) {
+    request->timeout_timer.Stop();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(request->callback), gaia_id));
+  }
+}
+#endif
 
 void AccountPreviewDataServiceImpl::GetPreviewPreferenceForAccount(
     const GaiaId& gaia_id,
@@ -697,6 +760,9 @@ void AccountPreviewDataServiceImpl::OnPrimaryAccountChanged(
   }
 
   WriteSwitchingAccountToPrefs(/*preference=*/std::nullopt);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  WriteBestCrossDeviceAccountToPrefs(/*gaia_id=*/std::nullopt);
+#endif
 
   switch (event_type) {
     case PrimaryAccountChangeEvent::Type::kNone:
@@ -1170,9 +1236,18 @@ AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
     base::span<const AccountPreviewHeuristicContext> contexts) {
   AccountSwitchingSelectionResult result =
       ComputeAccountSwitchingSelection(contexts);
-  if (IsSwitchingAccountStorageEnabled()) {
+  if (base::FeatureList::IsEnabled(
+          switches::kEnableAccountPreviewSwitchingAccount)) {
     WriteSwitchingAccountToPrefs(result.preference);
   }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (base::FeatureList::IsEnabled(
+          switches::kMeasureGoogleWebAccountAlignment)) {
+    WriteBestCrossDeviceAccountToPrefs(ComputeBestCrossDeviceAccount(contexts));
+  } else {
+    WriteBestCrossDeviceAccountToPrefs(/*gaia_id=*/std::nullopt);
+  }
+#endif
   metrics_recorder_.RecordSwitchingHeuristicResult(result);
   return result;
 }
@@ -1259,6 +1334,10 @@ void AccountPreviewDataServiceImpl::OnAllAccountsFetchCanceled() {
 void AccountPreviewDataServiceImpl::FinalizeAllAccountsFetch(
     bool fetch_completed) {
   ResolvePendingSwitchingAccountRequests(GetPreferredAccountForSwitching());
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  ResolvePendingBestCrossDeviceAccountRequests(
+      ReadBestCrossDeviceAccountFromPrefs());
+#endif
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   if (!pending_preferred_account_requests_.empty()) {
@@ -1303,6 +1382,28 @@ void AccountPreviewDataServiceImpl::WriteSwitchingAccountToPrefs(
       *profile_prefs_, prefs::kAccountPreviewSwitchingPreference,
       std::move(preference));
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+std::optional<GaiaId>
+AccountPreviewDataServiceImpl::ReadBestCrossDeviceAccountFromPrefs() const {
+  const std::string& gaia_id =
+      profile_prefs_->GetString(prefs::kAccountPreviewBestCrossDeviceAccount);
+  if (gaia_id.empty()) {
+    return std::nullopt;
+  }
+  return GaiaId(gaia_id);
+}
+
+void AccountPreviewDataServiceImpl::WriteBestCrossDeviceAccountToPrefs(
+    std::optional<GaiaId> gaia_id) {
+  if (!gaia_id.has_value() || gaia_id->empty()) {
+    profile_prefs_->ClearPref(prefs::kAccountPreviewBestCrossDeviceAccount);
+    return;
+  }
+  profile_prefs_->SetString(prefs::kAccountPreviewBestCrossDeviceAccount,
+                            gaia_id->ToString());
+}
+#endif
 
 void AccountPreviewDataServiceImpl::ResetTimer() {
   profile_prefs_->SetTime(prefs::kAccountPreviewDataLastUpdatePref,
@@ -1440,6 +1541,19 @@ void AccountPreviewDataServiceImpl::ProcessAccountRemoval(
     should_recompute = true;
   }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  std::optional<GaiaId> best_cross_device_account =
+      ReadBestCrossDeviceAccountFromPrefs();
+  if (is_primary ||
+      (best_cross_device_account && *best_cross_device_account == gaia_id)) {
+    WriteBestCrossDeviceAccountToPrefs(/*gaia_id=*/std::nullopt);
+    if (base::FeatureList::IsEnabled(
+            switches::kMeasureGoogleWebAccountAlignment)) {
+      should_recompute = true;
+    }
+  }
+#endif
+
   if (should_recompute) {
     EnsureAllAccountsFetched(trigger_cause);
   }
@@ -1455,6 +1569,9 @@ void AccountPreviewDataServiceImpl::ClearMemoryData() {
   waiting_for_primary_account_token_ = false;
   deferred_fetch_on_loaded_tokens_callback_.Reset();
   ResolvePendingSwitchingAccountRequests(/*preference=*/std::nullopt);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  ResolvePendingBestCrossDeviceAccountRequests(/*gaia_id=*/std::nullopt);
+#endif
 #if BUILDFLAG(IS_ANDROID)
   deferred_external_app_account_update_callback_.Reset();
 #endif
@@ -1468,6 +1585,9 @@ void AccountPreviewDataServiceImpl::ClearStoredResults() {
   profile_prefs_->ClearPref(prefs::kAccountPreviewDataLastFetchAccounts);
   WritePreferredAccountToPrefs(/*preference=*/std::nullopt);
   WriteSwitchingAccountToPrefs(/*preference=*/std::nullopt);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  WriteBestCrossDeviceAccountToPrefs(/*gaia_id=*/std::nullopt);
+#endif
 }
 
 void AccountPreviewDataServiceImpl::ClearAllDataAndResults() {

@@ -14,6 +14,7 @@
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/timer/timer.h"
+#include "components/signin/public/base/signin_buildflags.h"
 
 namespace signin {
 
@@ -31,6 +32,22 @@ struct TestAccountPreviewDataService::PendingSwitchingAccountRequest {
   base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback;
   base::OneShotTimer timeout_timer;
 };
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+struct TestAccountPreviewDataService::PendingBestCrossDeviceAccountRequest {
+  explicit PendingBestCrossDeviceAccountRequest(
+      base::OnceCallback<void(std::optional<GaiaId>)> callback)
+      : callback(std::move(callback)) {}
+  PendingBestCrossDeviceAccountRequest(
+      const PendingBestCrossDeviceAccountRequest&) = delete;
+  PendingBestCrossDeviceAccountRequest& operator=(
+      const PendingBestCrossDeviceAccountRequest&) = delete;
+  ~PendingBestCrossDeviceAccountRequest() = default;
+
+  base::OnceCallback<void(std::optional<GaiaId>)> callback;
+  base::OneShotTimer timeout_timer;
+};
+#endif
 
 TestAccountPreviewDataService::TestAccountPreviewDataService() = default;
 
@@ -70,6 +87,33 @@ void TestAccountPreviewDataService::GetPreferredAccountForSwitchingWhenReady(
                      base::Unretained(this), request.get()));
   pending_switching_account_requests_.push_back(std::move(request));
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+void TestAccountPreviewDataService::GetBestCrossDeviceAccountWhenReady(
+    base::OnceCallback<void(std::optional<GaiaId>)> callback,
+    base::TimeDelta timeout) {
+  last_best_cross_device_account_request_timeout_ = timeout;
+  if (!defer_best_cross_device_account_requests_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback), best_cross_device_account_));
+    return;
+  }
+  if (!timeout.is_positive()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
+    return;
+  }
+  auto request = std::make_unique<PendingBestCrossDeviceAccountRequest>(
+      std::move(callback));
+  request->timeout_timer.Start(
+      FROM_HERE, timeout,
+      base::BindOnce(&TestAccountPreviewDataService::
+                         OnPendingBestCrossDeviceAccountRequestTimedOut,
+                     base::Unretained(this), request.get()));
+  pending_best_cross_device_account_requests_.push_back(std::move(request));
+}
+#endif
 
 void TestAccountPreviewDataService::GetPreviewPreferenceForAccount(
     const GaiaId& gaia_id,
@@ -177,6 +221,38 @@ void TestAccountPreviewDataService::OnPendingSwitchingAccountRequestTimedOut(
   pending_switching_account_requests_.erase(it);
   std::move(pending_request->callback).Run(std::nullopt);
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+void TestAccountPreviewDataService::RunPendingBestCrossDeviceAccountRequests(
+    std::optional<GaiaId> gaia_id) {
+  best_cross_device_account_ = std::move(gaia_id);
+  const std::optional<GaiaId> result = best_cross_device_account_;
+  auto requests =
+      std::exchange(pending_best_cross_device_account_requests_, {});
+  for (auto& request : requests) {
+    request->timeout_timer.Stop();
+  }
+  for (auto& request : requests) {
+    std::move(request->callback).Run(result);
+  }
+}
+
+bool TestAccountPreviewDataService::HasPendingBestCrossDeviceAccountRequests()
+    const {
+  return !pending_best_cross_device_account_requests_.empty();
+}
+
+void TestAccountPreviewDataService::
+    OnPendingBestCrossDeviceAccountRequestTimedOut(
+        PendingBestCrossDeviceAccountRequest* request) {
+  auto it = std::ranges::find_if(pending_best_cross_device_account_requests_,
+                                 base::MatchesUniquePtr(request));
+  CHECK(it != pending_best_cross_device_account_requests_.end());
+  auto pending_request = std::move(*it);
+  pending_best_cross_device_account_requests_.erase(it);
+  std::move(pending_request->callback).Run(std::nullopt);
+}
+#endif
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 void TestAccountPreviewDataService::RunPendingPreferredAccountRequests(

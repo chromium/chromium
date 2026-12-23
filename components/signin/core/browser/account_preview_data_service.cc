@@ -4,7 +4,10 @@
 
 #include "components/signin/core/browser/account_preview_data_service.h"
 
+#include <string>
+
 #include "components/prefs/pref_registry_simple.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_pref_names.h"
 
 namespace signin {
@@ -26,8 +29,15 @@ void AccountPreviewDataService::RegisterProfilePrefs(
   registry->RegisterListPref(prefs::kAccountPreviewDataLastFetchAccounts);
   registry->RegisterTimePref(prefs::kAccountPreviewDataLastUpdatePref,
                              base::Time());
+  // Privacy review for storing `AccountPreviewPreference` / `GaiaId` in profile
+  // prefs: crbug.com/519171084, crbug.com/597528599 (cleared on sign-out,
+  // account removal, and periodic refresh).
   registry->RegisterDictionaryPref(prefs::kAccountPreviewPreference);
   registry->RegisterDictionaryPref(prefs::kAccountPreviewSwitchingPreference);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  registry->RegisterStringPref(prefs::kAccountPreviewBestCrossDeviceAccount,
+                               std::string());
+#endif
   registry->RegisterIntegerPref(prefs::kAccountPreviewNonPeriodicFetchCountPref,
                                 0);
   registry->RegisterTimePref(prefs::kAccountPreviewDataLast429TimePref,

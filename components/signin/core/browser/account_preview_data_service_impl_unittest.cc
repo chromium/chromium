@@ -1339,9 +1339,6 @@ TEST_F(AccountPreviewDataServiceTest,
           switches::kEnableAccountPreviewPreferredAccountFRE,
 #endif
           switches::kEnableAccountPreviewSwitchingAccount,
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-          switches::kMeasureGoogleWebAccountAlignment,
-#endif
       });
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -2252,12 +2249,7 @@ TEST_F(AccountPreviewDataServiceTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       /*enabled_features=*/{},
-      /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-                             ,
-                             switches::kMeasureGoogleWebAccountAlignment
-#endif
-      });
+      /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount});
 
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5500,14 +5492,8 @@ TEST_F(AccountPreviewDataServiceTest,
   // Feature disabled resolves asynchronously with nullopt even while fetching.
   {
     base::test::ScopedFeatureList disabled_feature;
-    disabled_feature.InitWithFeatures(
-        /*enabled_features=*/{},
-        /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-                               ,
-                               switches::kMeasureGoogleWebAccountAlignment
-#endif
-        });
+    disabled_feature.InitAndDisableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
     base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
     service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
                                                        base::Seconds(5));
@@ -5529,45 +5515,275 @@ TEST_F(AccountPreviewDataServiceTest,
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 TEST_F(AccountPreviewDataServiceTest,
-       GetPreferredAccountForSwitchingWhenReadyEnabledByAlignmentFlag) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{switches::kMeasureGoogleWebAccountAlignment},
-      /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount});
-
+       SwitchingAndBestCrossDeviceFlagsAreIndependent) {
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
+  const DevicePreview other_device{
+      .cache_guid = "other_device",
+      .last_updated = base::Time::Now(),
+      .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+      .form_factor =
+          sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE};
+
+  // Alignment flag only: enables best cross-device account, not strict
+  // switching.
+  AccountInfo primary;
+  AccountInfo secondary;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{switches::kMeasureGoogleWebAccountAlignment},
+        /*disabled_features=*/{
+            switches::kEnableAccountPreviewSwitchingAccount});
+
+    network_delay_helper_->SetNetworkCallsDelayed(true);
+    primary = MakeRegularPrimaryAccountAvailable("primary@gmail.com",
+                                                 ConsentLevel::kSignin);
+    secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+    MaybeSetCookieAccounts({primary, secondary});
+
+    base::test::TestFuture<std::optional<AccountPreviewPreference>>
+        strict_future;
+    base::test::TestFuture<std::optional<GaiaId>> cross_device_future;
+    service_->GetPreferredAccountForSwitchingWhenReady(
+        strict_future.GetCallback(), base::Seconds(10));
+    service_->GetBestCrossDeviceAccountWhenReady(
+        cross_device_future.GetCallback(), base::Seconds(10));
+    EXPECT_FALSE(strict_future.IsReady());
+    EXPECT_EQ(strict_future.Take(), std::nullopt);
+    EXPECT_FALSE(cross_device_future.IsReady());
+
+    network_delay_helper_->SetNetworkCallsDelayed(false);
+    SimulateSuccessfulFetch(&test_url_loader_factory_);
+    SimulateSuccessfulFetch(&test_url_loader_factory_, {.password_count = 50},
+                            {other_device});
+
+    ASSERT_TRUE(cross_device_future.Wait());
+    EXPECT_EQ(cross_device_future.Take(), secondary.GetGaiaId());
+    EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+    EXPECT_TRUE(
+        prefs_.GetDict(prefs::kAccountPreviewSwitchingPreference).empty());
+    EXPECT_EQ(prefs_.GetString(prefs::kAccountPreviewBestCrossDeviceAccount),
+              secondary.GetGaiaId().ToString());
+  }
+
+  // Clear stored prefs and cached data before testing the reverse flag state.
+  prefs_.SetBoolean(prefs::kSigninAllowed, false);
+  prefs_.SetBoolean(prefs::kSigninAllowed, true);
+
+  // Strict switching flag only: enables strict switching, not best cross-device
+  // account.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount},
+        /*disabled_features=*/{switches::kMeasureGoogleWebAccountAlignment});
+
+    network_delay_helper_->SetNetworkCallsDelayed(true);
+    AccountInfo third = MakeRegularAccountAvailable("third@gmail.com");
+    MaybeSetCookieAccounts({primary, secondary, third});
+
+    base::test::TestFuture<std::optional<AccountPreviewPreference>>
+        strict_future;
+    base::test::TestFuture<std::optional<GaiaId>> cross_device_future;
+    service_->GetPreferredAccountForSwitchingWhenReady(
+        strict_future.GetCallback(), base::Seconds(10));
+    service_->GetBestCrossDeviceAccountWhenReady(
+        cross_device_future.GetCallback(), base::Seconds(10));
+    EXPECT_FALSE(cross_device_future.IsReady());
+    EXPECT_EQ(cross_device_future.Take(), std::nullopt);
+    EXPECT_FALSE(strict_future.IsReady());
+
+    network_delay_helper_->SetNetworkCallsDelayed(false);
+    SimulateSuccessfulFetch(&test_url_loader_factory_);
+    SimulateSuccessfulFetch(&test_url_loader_factory_, {.password_count = 50},
+                            {other_device});
+    SimulateSuccessfulFetch(&test_url_loader_factory_);
+
+    ASSERT_TRUE(strict_future.Wait());
+    EXPECT_THAT(strict_future.Take(), testing::Optional(testing::Field(
+                                          &AccountPreviewPreference::gaia_id,
+                                          secondary.GetGaiaId())));
+    EXPECT_TRUE(
+        prefs_.GetString(prefs::kAccountPreviewBestCrossDeviceAccount).empty());
+  }
+}
+
+TEST_F(AccountPreviewDataServiceTest,
+       GetBestCrossDeviceAccountWhenReadyPersistedSeparatelyFromStrict) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      switches::kMeasureGoogleWebAccountAlignment);
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  auto get_best_cross_device = [&]() {
+    base::test::TestFuture<std::optional<GaiaId>> future;
+    service_->GetBestCrossDeviceAccountWhenReady(future.GetCallback(),
+                                                 base::Seconds(5));
+    return future.Take();
+  };
+
+  AccountInfo secondary;
+  {
+    network_delay_helper_->SetNetworkCallsDelayed(true);
+    AccountInfo primary = MakeRegularPrimaryAccountAvailable(
+        "primary@gmail.com", ConsentLevel::kSignin);
+    secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+    MaybeSetCookieAccounts({primary, secondary});
+
+    // Non-positive timeout resolves asynchronously with nullopt while in
+    // flight.
+    base::test::TestFuture<std::optional<GaiaId>> zero_future;
+    service_->GetBestCrossDeviceAccountWhenReady(zero_future.GetCallback(),
+                                                 base::TimeDelta());
+    EXPECT_FALSE(zero_future.IsReady());
+    EXPECT_EQ(zero_future.Take(), std::nullopt);
+
+    // Queue a short-timeout waiter alongside strict and long cross-device
+    // waiters so we verify timeout handling and divergent resolution.
+    base::test::TestFuture<std::optional<GaiaId>> short_future;
+    base::test::TestFuture<std::optional<AccountPreviewPreference>>
+        strict_future;
+    base::test::TestFuture<std::optional<GaiaId>> cross_device_future;
+    service_->GetBestCrossDeviceAccountWhenReady(short_future.GetCallback(),
+                                                 base::Seconds(2));
+    service_->GetPreferredAccountForSwitchingWhenReady(
+        strict_future.GetCallback(), base::Seconds(10));
+    service_->GetBestCrossDeviceAccountWhenReady(
+        cross_device_future.GetCallback(), base::Seconds(10));
+    EXPECT_FALSE(short_future.IsReady());
+    EXPECT_FALSE(strict_future.IsReady());
+    EXPECT_FALSE(cross_device_future.IsReady());
+
+    task_environment_.FastForwardBy(base::Seconds(2));
+    EXPECT_TRUE(short_future.IsReady());
+    EXPECT_EQ(short_future.Take(), std::nullopt);
+    EXPECT_FALSE(strict_future.IsReady());
+    EXPECT_FALSE(cross_device_future.IsReady());
+
+    // Primary score >= 6 (passwords >= median, bookmarks >= Q1) disqualifies
+    // strict switching, while secondary has another Chrome device.
+    network_delay_helper_->SetNetworkCallsDelayed(false);
+    SimulateSuccessfulFetch(
+        &test_url_loader_factory_,
+        {.bookmark_count =
+             static_cast<int>(switches::kBookmarksQ1Threshold.Get()),
+         .password_count =
+             static_cast<int>(switches::kPasswordsMedianThreshold.Get())});
+    SimulateSuccessfulFetch(
+        &test_url_loader_factory_, {.password_count = 1},
+        {DevicePreview{
+            .cache_guid = "other_device",
+            .last_updated = base::Time::Now(),
+            .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+            .form_factor =
+                sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+
+    ASSERT_TRUE(strict_future.Wait());
+    ASSERT_TRUE(cross_device_future.Wait());
+    EXPECT_EQ(strict_future.Take(), std::nullopt);
+    EXPECT_EQ(cross_device_future.Take(), secondary.GetGaiaId());
+  }
+
+  EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+  EXPECT_EQ(get_best_cross_device(), secondary.GetGaiaId());
+
+  // Persists across restart without re-fetching, while strict pref stays empty.
+  RecreateService();
+  EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+  EXPECT_EQ(get_best_cross_device(), secondary.GetGaiaId());
+
+  // Removing an unrelated account matching a stale strict switching pref does
+  // not clear a distinct best cross-device account.
+  prefs_.SetTime(prefs::kAccountPreviewDataLast429TimePref, base::Time::Now());
+  AccountInfo stale_strict = MakeRegularAccountAvailable("stale@gmail.com");
+  base::DictValue stale_strict_dict;
+  stale_strict_dict.Set("gaia_id", stale_strict.GetGaiaId().ToString());
+  prefs_.SetDict(prefs::kAccountPreviewSwitchingPreference,
+                 std::move(stale_strict_dict));
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      stale_strict.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+  EXPECT_EQ(get_best_cross_device(), secondary.GetGaiaId());
+
+  // Clearing the primary account while rate-limited (no tokens removed and
+  // recompute canceled) clears the stored cross-device account immediately.
+  identity_test_env_.identity_manager()
+      ->GetPrimaryAccountMutator()
+      ->RemovePrimaryAccountButKeepTokens(
+          signin_metrics::ProfileSignout::kTest);
+  EXPECT_EQ(get_best_cross_device(), std::nullopt);
+
+  // Disallowing sign-in cancels pending best cross-device requests.
+  prefs_.ClearPref(prefs::kAccountPreviewDataLast429TimePref);
   network_delay_helper_->SetNetworkCallsDelayed(true);
-  AccountInfo primary = MakeRegularPrimaryAccountAvailable(
-      "primary@gmail.com", ConsentLevel::kSignin);
-  AccountInfo secondary = MakeRegularAccountAvailable("secondary@gmail.com");
-  identity_test_env_.SetCookieAccounts(
-      {{std::string(primary.GetEmail()), primary.GetGaiaId()},
-       {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+  MakeRegularAccountAvailable("another@gmail.com");
+  base::test::TestFuture<std::optional<GaiaId>> canceled_future;
+  service_->GetBestCrossDeviceAccountWhenReady(canceled_future.GetCallback(),
+                                               base::Seconds(5));
+  EXPECT_FALSE(canceled_future.IsReady());
+  prefs_.SetBoolean(prefs::kSigninAllowed, false);
+  EXPECT_FALSE(canceled_future.IsReady());
+  EXPECT_EQ(canceled_future.Take(), std::nullopt);
+}
 
-  base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
-  service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
-                                                     base::Seconds(10));
-  EXPECT_FALSE(future.IsReady());
+TEST_F(AccountPreviewDataServiceTest,
+       GetBestCrossDeviceAccountRecomputedAndClearedOnAccountRemoved) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      switches::kMeasureGoogleWebAccountAlignment);
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
-  network_delay_helper_->SetNetworkCallsDelayed(false);
-  SimulateSuccessfulFetch(&test_url_loader_factory_);
-  SimulateSuccessfulFetch(
-      &test_url_loader_factory_, {.password_count = 50},
-      {DevicePreview{
-          .cache_guid = "other_device",
-          .last_updated = base::Time::Now(),
-          .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
-          .form_factor =
-              sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+  auto get_best_cross_device = [&]() {
+    base::test::TestFuture<std::optional<GaiaId>> future;
+    service_->GetBestCrossDeviceAccountWhenReady(future.GetCallback(),
+                                                 base::Seconds(5));
+    return future.Take();
+  };
 
-  ASSERT_TRUE(future.Wait());
-  EXPECT_THAT(future.Take(),
-              testing::Optional(testing::Field(
-                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
-  EXPECT_THAT(service_->GetPreferredAccountForSwitching(),
-              testing::Optional(testing::Field(
-                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+  AccountInfo best_secondary;
+  AccountInfo fallback_secondary;
+  {
+    AllDataAvailableWaiter waiter(service_.get());
+    AccountInfo primary = MakeRegularPrimaryAccountAvailable(
+        "primary@gmail.com", ConsentLevel::kSignin);
+    best_secondary = MakeRegularAccountAvailable("best@gmail.com");
+    fallback_secondary = MakeRegularAccountAvailable("fallback@gmail.com");
+    MaybeSetCookieAccounts({primary, best_secondary, fallback_secondary});
+    const DevicePreview other_device{
+        .cache_guid = "other_device",
+        .last_updated = base::Time::Now(),
+        .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+        .form_factor =
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE};
+    SimulateSuccessfulFetch(
+        &test_url_loader_factory_,
+        {.bookmark_count =
+             static_cast<int>(switches::kBookmarksQ1Threshold.Get()),
+         .password_count =
+             static_cast<int>(switches::kPasswordsMedianThreshold.Get())});
+    SimulateSuccessfulFetch(&test_url_loader_factory_, {.password_count = 50},
+                            {other_device});
+    SimulateSuccessfulFetch(&test_url_loader_factory_, {.password_count = 1},
+                            {other_device});
+    waiter.Wait();
+  }
+
+  EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+  EXPECT_EQ(get_best_cross_device(), best_secondary.GetGaiaId());
+
+  // Removing the stored cross-device account recomputes from remaining caches.
+  identity_test_env_.RemoveRefreshTokenForAccount(
+      best_secondary.GetAccountId());
+  EXPECT_EQ(get_best_cross_device(), fallback_secondary.GetGaiaId());
+
+  // Removing the remaining cross-device account clears the stored pref.
+  identity_test_env_.RemoveRefreshTokenForAccount(
+      fallback_secondary.GetAccountId());
+  EXPECT_EQ(get_best_cross_device(), std::nullopt);
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 

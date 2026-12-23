@@ -8,6 +8,7 @@
 #include "base/component_export.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "components/signin/public/base/signin_buildflags.h"
 
 namespace prefs {
 
@@ -21,6 +22,14 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewPreference[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewSwitchingPreference[];
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// String pref that contains the GaiaId of the best cross-device secondary
+// account selected by `ComputeBestCrossDeviceAccount()`. Stored separately from
+// `kAccountPreviewSwitchingPreference` so promo callers and rollbacks never
+// mistake relaxed candidates for promo-eligible switching candidates.
+inline constexpr char kAccountPreviewBestCrossDeviceAccount[] =
+    "signin.account_preview_best_cross_device_account";
+#endif
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewDataLastUpdatePref[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)

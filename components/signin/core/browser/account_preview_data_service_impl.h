@@ -22,6 +22,7 @@
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/account_preview_heuristic.h"
 #include "components/signin/core/browser/account_preview_metrics_recorder.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/wait_for_network_callback_helper.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -102,6 +103,11 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
           callback,
       base::TimeDelta timeout) override;
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  void GetBestCrossDeviceAccountWhenReady(
+      base::OnceCallback<void(std::optional<GaiaId>)> callback,
+      base::TimeDelta timeout) override;
+#endif
   void GetPreviewPreferenceForAccount(
       const GaiaId& gaia_id,
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
@@ -219,6 +225,11 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
   // Writing `std::nullopt` as `preference` clears the pref.
   void WriteSwitchingAccountToPrefs(
       std::optional<AccountPreviewPreference> preference);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  std::optional<GaiaId> ReadBestCrossDeviceAccountFromPrefs() const;
+  // Writing `std::nullopt` as `gaia_id` clears the pref.
+  void WriteBestCrossDeviceAccountToPrefs(std::optional<GaiaId> gaia_id);
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
   std::optional<GaiaId> ReadExternalAppAccountFromPrefs() const;
@@ -291,6 +302,20 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
   // account.
   std::vector<std::unique_ptr<PendingPreferenceRequest>>
       pending_switching_account_requests_;
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  struct PendingBestCrossDeviceAccountRequest;
+
+  void OnPendingBestCrossDeviceAccountRequestTimedOut(
+      PendingBestCrossDeviceAccountRequest* request);
+  void ResolvePendingBestCrossDeviceAccountRequests(
+      std::optional<GaiaId> gaia_id);
+  // Requests originating from `GetBestCrossDeviceAccountWhenReady()` that wait
+  // for an in-flight batch fetch to finish computing the best cross-device
+  // account.
+  std::vector<std::unique_ptr<PendingBestCrossDeviceAccountRequest>>
+      pending_best_cross_device_account_requests_;
+#endif
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   // Called when a preferred account request times out.
