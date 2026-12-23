@@ -23,7 +23,8 @@
 }
 
 /* Keeps the hover state color for entrypoint button when the menu is open. */
-#context.menu-open:not([apply-context-button-background])::part(entrypoint-button) {
+#context:is(.menu-open, [menu-open]):not(
+    [apply-context-button-background])::part(entrypoint-button) {
   background-color: var(
     --color-composebox-context-entrypoint-hover-background);
 }

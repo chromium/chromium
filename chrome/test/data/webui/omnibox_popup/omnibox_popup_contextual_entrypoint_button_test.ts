@@ -61,6 +61,23 @@ suite('OmniboxPopupContextualEntrypointButtonTest', () => {
     assertTrue(element.classList.contains('menu-open'));
   });
 
+  test('ForwardsMenuOpenToButtonForAriaExpanded', async () => {
+    const innerButton =
+        element.shadowRoot
+            .querySelector<HTMLElement&{menuOpen: boolean | null}>(
+                'cr-composebox-contextual-entrypoint-button');
+    assertTrue(!!innerButton);
+    assertFalse(!!innerButton.menuOpen);
+
+    element.showContextMenu();
+    await microtasksFinished();
+    assertEquals(true, innerButton.menuOpen);
+
+    callbackRouter.onContextMenuClosed();
+    await microtasksFinished();
+    assertEquals(false, innerButton.menuOpen);
+  });
+
   test('showContextMenuUsesAnchorPointWhenNoPointProvided', async () => {
     element.showContextMenu();
     assertEquals(1, handler.getCallCount('showContextMenu'));

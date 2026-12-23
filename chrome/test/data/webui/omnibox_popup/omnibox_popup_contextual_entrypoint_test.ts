@@ -6,12 +6,16 @@ import 'chrome://omnibox-popup.top-chrome/omnibox_popup.js';
 
 import type {OmniboxPopupContextualEntrypointElement, OmniboxPopupPageRemote} from 'chrome://omnibox-popup.top-chrome/omnibox_popup.js';
 import {omniboxPopupBrowserProxyFactory, OmniboxPopupPageHandlerRemote, SearchboxBrowserProxy} from 'chrome://omnibox-popup.top-chrome/omnibox_popup.js';
+import {TabSuggestionsState} from 'chrome://resources/cr_components/composebox/common.js';
+import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {InputType, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import {TabAttachmentSource} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import {InputType, ModelMode, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {$$, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {$$, eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createDefaultInputState, TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';
 
@@ -34,6 +38,8 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
       composeboxShowLensIcon: true,
       contextButtonHasBackground: false,
       contextButtonShapeIsOblong: false,
+      // Read when the element is created.
+      webuiContextMenuEnabled: false,
     });
 
     testProxy = new TestSearchboxBrowserProxy();
@@ -117,6 +123,16 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
     await testProxy.handler.whenCalled('getRecentTabs');
 
     assertEquals(1, testProxy.handler.getCallCount('getRecentTabs'));
+  });
+
+  test('UsesNativeMenuWhenFeatureDisabledEvenWithWebUIShadow', async () => {
+    element.webuiShadowEnabled = true;
+    await microtasksFinished();
+
+    assertTrue(
+        isVisible($$(element, 'omnibox-popup-contextual-entrypoint-button')));
+    assertFalse(
+        isVisible($$(element, 'cr-composebox-contextual-entrypoint-and-menu')));
   });
 
   test('CompactModeHidesEntrypointButton', async () => {
@@ -403,5 +419,398 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
     const lensIconButton = getLensIconButton(newElement);
     assertTrue(!!lensIconButton);
     assertEquals(undefined, lensIconButton.dataset['nativeId']);
+  });
+});
+
+// `kWebUIOmniboxPopupWebUIContextMenu`.
+suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
+  let element: OmniboxPopupContextualEntrypointElement;
+  let testProxy: TestSearchboxBrowserProxy;
+  let popupHandler: TestMock<OmniboxPopupPageHandlerRemote>&
+      OmniboxPopupPageHandlerRemote;
+  let popupCallbackRouter: OmniboxPopupPageRemote;
+
+  function getMenu(): ContextualEntrypointAndMenuElement {
+    const menu = $$<ContextualEntrypointAndMenuElement>(
+        element, 'cr-composebox-contextual-entrypoint-and-menu');
+    assertTrue(!!menu);
+    return menu;
+  }
+
+  setup(async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      omniboxAimPopupEnabled: true,
+      searchboxLayoutMode: 'TallBottomContext',
+      hideClassicContextButton: false,
+      composeboxShowContextMenuDescription: false,
+      composeboxShowCurrentTabChip: false,
+      composeboxShowChip: false,
+      composeboxShowLensIcon: false,
+      contextButtonHasBackground: false,
+      contextButtonShapeIsOblong: false,
+      webuiContextMenuEnabled: true,
+    });
+
+    testProxy = new TestSearchboxBrowserProxy();
+    SearchboxBrowserProxy.setInstance(testProxy);
+    testProxy.handler.setPromiseResolveFor<'getRecentTabs'>(
+        'getRecentTabs', {tabs: []});
+
+    popupHandler = TestMock.fromClass(OmniboxPopupPageHandlerRemote);
+    const {instance, remote} =
+        omniboxPopupBrowserProxyFactory.createForTest(popupHandler);
+    popupCallbackRouter = remote;
+    omniboxPopupBrowserProxyFactory.setInstance(instance);
+
+    element = document.createElement('omnibox-popup-contextual-entrypoint');
+    element.webuiShadowEnabled = true;
+    element.inputState = {
+      ...createDefaultInputState(),
+      allowedInputTypes:
+          [InputType.kBrowserTab, InputType.kLensImage, InputType.kLensFile],
+    };
+    document.body.appendChild(element);
+    testProxy.initVisibilityPrefs();
+    await microtasksFinished();
+  });
+
+  teardown(() => {
+    loadTimeData.overrideValues({webuiContextMenuEnabled: false});
+    // Restore the real `document.visibilityState`, which a test may override.
+    delete (document as {visibilityState?: string}).visibilityState;
+  });
+
+  async function openMenu(): Promise<ContextualEntrypointAndMenuElement> {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    const opened = eventToPromise('context-menu-opened', menu);
+    element.openContextMenu();
+    await opened;
+    return menu;
+  }
+
+  test('StaleTabSuggestionsResponseIsDropped', async () => {
+    let resolveFirst: (value: {tabs: TabInfo[]}) => void = () => {};
+    let resolveSecond: (value: {tabs: TabInfo[]}) => void = () => {};
+    const pending = [
+      new Promise<{tabs: TabInfo[]}>(resolve => resolveFirst = resolve),
+      new Promise<{tabs: TabInfo[]}>(resolve => resolveSecond = resolve),
+    ];
+    testProxy.handler.setResultMapperFor(
+        'getRecentTabs', () => pending.shift());
+    const menu = getMenu();
+    menu.dispatchEvent(new CustomEvent('request-tab-suggestions-load'));
+    menu.dispatchEvent(new CustomEvent('request-tab-suggestions-load'));
+
+    function tab(tabId: number): TabInfo {
+      return {
+        tabId,
+        title: `Tab ${tabId}`,
+        url: 'https://example.com',
+        showInCurrentTabChip: false,
+        showInPreviousTabChip: false,
+        lastActive: {internalValue: 0n},
+        isLoading: false,
+        recentTab: false,
+      };
+    }
+    resolveSecond({tabs: [tab(2)]});
+    await microtasksFinished();
+    resolveFirst({tabs: [tab(1)]});
+    await microtasksFinished();
+
+    assertEquals(1, menu.tabSuggestions.length);
+    assertEquals(2, menu.tabSuggestions[0]!.tabId);
+  });
+
+  test('HidingPageClosesMenuAndShrinksPopup', async () => {
+    const menu = await openMenu();
+    assertTrue(!!document.body.style.minHeight);
+
+    Object.defineProperty(
+        document, 'visibilityState', {value: 'hidden', configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    await microtasksFinished();
+
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('RemovingMenuShrinksPopup', async () => {
+    const menu = await openMenu();
+    assertTrue(!!document.body.style.minHeight);
+
+    // Disallowing all inputs removes the menu without it reporting that it
+    // closed.
+    element.inputState = {...createDefaultInputState(), allowedInputTypes: []};
+    await microtasksFinished();
+
+    assertFalse(menu.isConnected);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('ShowDropsInFlightTabSuggestions', async () => {
+    let resolveTabs: (value: {tabs: TabInfo[]}) => void = () => {};
+    testProxy.handler.setResultMapperFor(
+        'getRecentTabs',
+        () => new Promise<{tabs: TabInfo[]}>(resolve => resolveTabs = resolve));
+    const menu = getMenu();
+    menu.dispatchEvent(new CustomEvent('request-tab-suggestions-load'));
+    await microtasksFinished();
+
+    popupCallbackRouter.onShow();
+    await microtasksFinished();
+    resolveTabs({
+      tabs: [{
+        tabId: 7,
+        title: 'Tab',
+        url: 'https://example.com',
+        showInCurrentTabChip: false,
+        showInPreviousTabChip: false,
+        lastActive: {internalValue: 0n},
+        isLoading: false,
+        recentTab: true,
+      }],
+    });
+    await microtasksFinished();
+
+    assertEquals(TabSuggestionsState.NOT_STARTED, menu.tabSuggestionsState);
+    assertEquals(0, menu.tabSuggestions.length);
+  });
+
+  test('RemovingElementShrinksPopup', async () => {
+    await openMenu();
+    assertTrue(!!document.body.style.minHeight);
+
+    element.remove();
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('RendersMenuInsteadOfNativeMenuButton', () => {
+    assertTrue(isVisible(getMenu()));
+    assertFalse(
+        isVisible($$(element, 'omnibox-popup-contextual-entrypoint-button')));
+    assertEquals(getMenu(), element.getContextEntrypointElement());
+  });
+
+  test('UsesNativeMenuWithoutWebUIShadow', async () => {
+    element.webuiShadowEnabled = false;
+    await microtasksFinished();
+    assertFalse(
+        isVisible($$(element, 'cr-composebox-contextual-entrypoint-and-menu')));
+    assertTrue(
+        isVisible($$(element, 'omnibox-popup-contextual-entrypoint-button')));
+  });
+
+  test('MenuItemsRunBrowserActions', async () => {
+    const menu = getMenu();
+    menu.dispatchEvent(new CustomEvent('open-image-upload'));
+    menu.dispatchEvent(new CustomEvent('open-file-upload'));
+    menu.dispatchEvent(new CustomEvent('open-drive-upload'));
+    menu.dispatchEvent(new CustomEvent(
+        'tool-click', {detail: {toolMode: ToolMode.kDeepSearch}}));
+    menu.dispatchEvent(new CustomEvent(
+        'model-click', {detail: {model: ModelMode.kGeminiPro}}));
+    await microtasksFinished();
+
+    assertDeepEquals(
+        [
+          {inputType: InputType.kLensImage},
+          {inputType: InputType.kLensFile},
+          {inputType: InputType.kDrive},
+          {tool: ToolMode.kDeepSearch},
+          {model: ModelMode.kGeminiPro},
+        ],
+        popupHandler.getArgs('executeContextMenuAction'));
+  });
+
+  test('AddTabContextUsesContextMenuSource', async () => {
+    testProxy.handler.setPromiseResolveFor('addTabContext', 'token');
+    getMenu().dispatchEvent(new CustomEvent('add-tab-context', {
+      detail: {id: 7, title: 'Tab', url: {url: 'https://example.com'}},
+    }));
+    const [tabId, delayUpload, source] =
+        await testProxy.handler.whenCalled('addTabContext');
+    assertEquals(7, tabId);
+    assertFalse(delayUpload);
+    assertEquals(TabAttachmentSource.kContextMenu, source);
+  });
+
+  test('AddTabContextFailureIsCaught', async () => {
+    testProxy.handler.setPromiseRejectFor('addTabContext');
+    getMenu().dispatchEvent(new CustomEvent('add-tab-context', {
+      detail: {id: 7, title: 'Tab', url: {url: 'https://example.com'}},
+    }));
+    await testProxy.handler.whenCalled('addTabContext');
+    // An unhandled rejection would fail the test.
+    await microtasksFinished();
+  });
+
+  test('TabSuggestionsLoadIntoMenu', async () => {
+    testProxy.handler.setPromiseResolveFor<'getRecentTabs'>('getRecentTabs', {
+      tabs: [{
+        tabId: 7,
+        title: 'Tab',
+        url: 'https://example.com',
+        showInCurrentTabChip: false,
+        showInPreviousTabChip: false,
+        lastActive: {internalValue: 0n},
+        isLoading: false,
+        recentTab: true,
+      }],
+    });
+    const menu = getMenu();
+    menu.dispatchEvent(new CustomEvent('request-tab-suggestions-load'));
+    await testProxy.handler.whenCalled('getRecentTabs');
+    await microtasksFinished();
+
+    assertEquals(TabSuggestionsState.LOADED, menu.tabSuggestionsState);
+    assertEquals(1, menu.tabSuggestions.length);
+    assertEquals(7, menu.recentTabId);
+  });
+
+  test('TabSuggestionsLoadFailureStillLoads', async () => {
+    testProxy.handler.setPromiseRejectFor('getRecentTabs');
+    const menu = getMenu();
+    menu.dispatchEvent(new CustomEvent('request-tab-suggestions-load'));
+    await testProxy.handler.whenCalled('getRecentTabs');
+    await microtasksFinished();
+
+    assertEquals(TabSuggestionsState.LOADED, menu.tabSuggestionsState);
+    assertEquals(0, menu.tabSuggestions.length);
+  });
+
+  test('ShowResetsTabSuggestions', async () => {
+    testProxy.handler.setPromiseResolveFor<'getRecentTabs'>('getRecentTabs', {
+      tabs: [{
+        tabId: 7,
+        title: 'Tab',
+        url: 'https://example.com',
+        showInCurrentTabChip: false,
+        showInPreviousTabChip: false,
+        lastActive: {internalValue: 0n},
+        isLoading: false,
+        recentTab: true,
+      }],
+    });
+    const menu = getMenu();
+    menu.dispatchEvent(new CustomEvent('request-tab-suggestions-load'));
+    await microtasksFinished();
+    assertEquals(TabSuggestionsState.LOADED, menu.tabSuggestionsState);
+    assertEquals(1, menu.tabSuggestions.length);
+
+    popupCallbackRouter.onShow();
+    await microtasksFinished();
+    assertEquals(TabSuggestionsState.NOT_STARTED, menu.tabSuggestionsState);
+    // The menu doesn't show the previous show's tabs while it waits for new
+    // ones.
+    assertEquals(0, menu.tabSuggestions.length);
+    assertEquals(null, menu.recentTabId);
+  });
+
+  test('HidingPageCancelsPendingOpen', async () => {
+    let resolveTabs: (value: {tabs: TabInfo[]}) => void = () => {};
+    testProxy.handler.setResultMapperFor(
+        'getRecentTabs',
+        () => new Promise<{tabs: TabInfo[]}>(resolve => resolveTabs = resolve));
+    const menu = getMenu();
+    // The menu waits for tab suggestions before opening.
+    menu.menuOpenDelayMs = 100000;
+    let opened = false;
+    menu.addEventListener('context-menu-opened', () => opened = true);
+    element.openContextMenu();
+    await microtasksFinished();
+    assertFalse(opened);
+
+    Object.defineProperty(
+        document, 'visibilityState', {value: 'hidden', configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    resolveTabs({tabs: []});
+    await microtasksFinished();
+
+    assertFalse(opened);
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('EntrypointClickDoesNotReachNativeMenuHosts', () => {
+    let reached = false;
+    element.addEventListener(
+        'context-menu-entrypoint-click', () => reached = true);
+    getMenu().fire('context-menu-entrypoint-click');
+    assertFalse(reached);
+  });
+
+  test('OpenContextMenuOpensMenu', async () => {
+    const menu = await openMenu();
+    assertTrue(menu.$.menu.open);
+    assertEquals(0, popupHandler.getCallCount('showContextMenu'));
+    menu.closeMenu();
+  });
+
+  test('ClosingMenuShrinksPopup', async () => {
+    const menu = await openMenu();
+    assertTrue(!!document.body.style.minHeight);
+
+    const closed = eventToPromise('context-menu-closed', menu);
+    menu.closeMenu();
+    await closed;
+
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('HidingEntrypointShrinksPopup', async () => {
+    const menu = await openMenu();
+    assertTrue(!!document.body.style.minHeight);
+
+    // Closing the dropdown removes the entrypoint, and the menu with it,
+    // without the menu reporting that it closed.
+    element.dropdownIsVisible = false;
+    await microtasksFinished();
+
+    assertFalse(menu.isConnected);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('MenuOpenedWhileHiddenIsClosed', async () => {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    // The popup was hidden before the menu finished opening.
+    Object.defineProperty(
+        document, 'visibilityState', {value: 'hidden', configurable: true});
+    const closed = eventToPromise('context-menu-closed', menu);
+    element.openContextMenu();
+    await closed;
+
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('GetTabPreviewFetchesPreview', async () => {
+    testProxy.handler.setPromiseResolveFor(
+        'getTabPreview', {previewDataUrl: 'data:image/png;base64,AA=='});
+    const preview = new Promise<string>(resolve => {
+      getMenu().dispatchEvent(new CustomEvent('get-tab-preview', {
+        detail: {tabId: 7, onPreviewFetched: resolve},
+      }));
+    });
+    assertEquals(7, await testProxy.handler.whenCalled('getTabPreview'));
+    assertEquals('data:image/png;base64,AA==', await preview);
+  });
+
+  test('WaitForTabLoadReturnsFavicon', async () => {
+    testProxy.handler.setPromiseResolveFor(
+        'waitForTabFaviconLoad',
+        {faviconDataUrl: 'data:image/png;base64,AA=='});
+    const favicon = new Promise<string|undefined>(resolve => {
+      getMenu().dispatchEvent(new CustomEvent('wait-for-tab-load', {
+        detail: {tabId: 7, onTabLoaded: resolve},
+      }));
+    });
+    assertEquals(
+        7, await testProxy.handler.whenCalled('waitForTabFaviconLoad'));
+    assertEquals('data:image/png;base64,AA==', await favicon);
   });
 });
