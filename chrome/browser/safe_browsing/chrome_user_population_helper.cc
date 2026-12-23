@@ -7,7 +7,6 @@
 #include <stddef.h>
 
 #include <optional>
-#include <utility>
 
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
@@ -59,11 +58,11 @@ ChromeUserPopulation GetUserPopulationForProfile(Profile* profile) {
     num_loaded_profiles = profile_manager->GetLoadedProfiles().size();
   }
 
-  return GetUserPopulation(
-      profile->GetPrefs(), profile->IsOffTheRecord(), is_history_sync_active,
-      is_signed_in, is_under_advanced_protection,
-      g_browser_process->browser_policy_connector(), std::move(num_profiles),
-      std::move(num_loaded_profiles));
+  return GetUserPopulation(profile->GetPrefs(), profile->IsOffTheRecord(),
+                           is_history_sync_active, is_signed_in,
+                           is_under_advanced_protection,
+                           g_browser_process->browser_policy_connector(),
+                           num_profiles, num_loaded_profiles);
 }
 
 ChromeUserPopulation::PageLoadToken GetPageLoadTokenForURL(Profile* profile,
