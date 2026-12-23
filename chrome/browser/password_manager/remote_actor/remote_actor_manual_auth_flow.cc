@@ -37,7 +37,9 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
+#include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -306,9 +308,14 @@ void RemoteActorManualAuthFlow::OnNeverSavedChecked(
   const bool gpm_saving_enabled =
       !is_never_saved && GetReadySyncedPasswordStoreForProfile(
                              profile, request.gaia_id) == queried_store;
-  ShowDialog(web_contents, std::move(request),
-             gpm_saving_enabled ? std::optional<bool>(default_save_to_gpm)
-                                : std::nullopt);
+  std::optional<bool> initial_save_to_gpm;
+  if (gpm_saving_enabled) {
+    const bool pref_allows_default_on =
+        profile->GetPrefs()->GetInteger(
+            prefs::kRemoteActorManualAuthSaveToGpmDefault) > 0;
+    initial_save_to_gpm = default_save_to_gpm && pref_allows_default_on;
+  }
+  ShowDialog(web_contents, std::move(request), initial_save_to_gpm);
 }
 
 void RemoteActorManualAuthFlow::ShowDialog(

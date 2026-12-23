@@ -4,6 +4,7 @@
 
 #include "chrome/browser/password_manager/remote_actor/remote_actor_credential_sharing_impl.h"
 
+#include <array>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -3906,6 +3907,45 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       "PasswordManager.RemoteActorCredentialSaving.Result", 0);
 }
 
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_SaveDefaultPrefControlsInitialToggle) {
+  base::test::ScopedFeatureList enable_manual_auth(
+      features::kRemoteActorManualAuthentication);
+  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  const std::string gaia = account_info_.GetGaiaId().ToString();
+
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(
+                prefs::kRemoteActorManualAuthSaveToGpmDefault),
+            3);
+
+  struct Case {
+    int pref_value;
+    bool caller_default;
+    bool expected_toggle;
+  };
+  for (const Case& c : std::to_array<Case>({
+           {3, true, true},
+           {1, true, true},
+           {5, true, true},
+           {0, true, false},
+           {-1, true, false},
+           {3, false, false},
+       })) {
+    profile()->GetPrefs()->SetInteger(
+        prefs::kRemoteActorManualAuthSaveToGpmDefault, c.pref_value);
+    base::test::TestFuture<Result> result =
+        StartManualAuthAndWaitForDialog(remote, gaia, "prefdefault.example",
+                                        "task_pref_default", c.caller_default);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    EXPECT_EQ(last_manual_entry_dialog_controller_->default_save_to_gpm(),
+              c.expected_toggle);
+    last_manual_entry_dialog_controller_->Cancel();
+    EXPECT_EQ(result.Get(), Result::kCancelled);
+  }
+}
 }  // namespace
 
 }  // namespace password_manager
