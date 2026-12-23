@@ -10,6 +10,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/run_until.h"
@@ -108,8 +109,8 @@ class ContextualTranslateDelegateTest : public testing::Test {
 TEST_F(ContextualTranslateDelegateTest, SuccessfulTranslation) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.source_language = "en";
-  request.target_language = "es";
+  request.source_language = base::i18n::GetKnownLanguageTag("en");
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -168,7 +169,7 @@ TEST_F(ContextualTranslateDelegateTest, SuccessfulTranslation) {
 TEST_F(ContextualTranslateDelegateTest, EmptyResponse) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -190,7 +191,7 @@ TEST_F(ContextualTranslateDelegateTest, EmptyResponse) {
 TEST_F(ContextualTranslateDelegateTest, MalformedJson) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -212,7 +213,7 @@ TEST_F(ContextualTranslateDelegateTest, MalformedJson) {
 TEST_F(ContextualTranslateDelegateTest, UnexpectedJsonStructure) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -238,7 +239,7 @@ TEST_F(ContextualTranslateDelegateTest, UnexpectedJsonStructure) {
 TEST_F(ContextualTranslateDelegateTest, MissingTranslatedText) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -265,7 +266,7 @@ TEST_F(ContextualTranslateDelegateTest, MissingTranslatedText) {
 TEST_F(ContextualTranslateDelegateTest, NetworkError) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -288,7 +289,7 @@ TEST_F(ContextualTranslateDelegateTest, NetworkError) {
 TEST_F(ContextualTranslateDelegateTest, HttpError) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -310,7 +311,7 @@ TEST_F(ContextualTranslateDelegateTest, HttpError) {
 TEST_F(ContextualTranslateDelegateTest, JsonListResponse) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -335,7 +336,7 @@ TEST_F(ContextualTranslateDelegateTest, JsonListResponse) {
 TEST_F(ContextualTranslateDelegateTest, TranslationWrongType) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -363,7 +364,7 @@ TEST_F(ContextualTranslateDelegateTest, TranslationWrongType) {
 TEST_F(ContextualTranslateDelegateTest, SuccessNoSourceLanguage) {
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -395,7 +396,7 @@ TEST_F(ContextualTranslateDelegateTest, UrlTooLong) {
   // 10240 chars.
   std::u16string long_text(11000, 'a');
   request.selection_text = long_text;
-  request.target_language = "es";
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   base::test::TestFuture<PartialTranslateResponse> future;
   StartPartialTranslate(request, &future);
@@ -422,8 +423,8 @@ TEST_F(ContextualTranslateDelegateTest, RegionalEndpoints) {
 
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.source_language = "en";
-  request.target_language = "es";
+  request.source_language = base::i18n::GetKnownLanguageTag("en");
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
 
   // Test US region.
   prefs.SetInteger(translate::prefs::kTranslateDataRegionSetting, 1);
@@ -474,11 +475,11 @@ TEST_F(ContextualTranslateDelegateTest, RegionalEndpoints) {
 TEST_F(ContextualTranslateDelegateTest, DestroyedDuringCancellation) {
   PartialTranslateRequest request1;
   request1.selection_text = u"Hello 1";
-  request1.target_language = "es";
+  request1.target_language = base::i18n::GetKnownLanguageTag("es");
 
   PartialTranslateRequest request2;
   request2.selection_text = u"Hello 2";
-  request2.target_language = "fr";
+  request2.target_language = base::i18n::GetKnownLanguageTag("fr");
 
   bool callback1_ran = false;
 
@@ -514,8 +515,8 @@ TEST_F(ContextualTranslateDelegateTest, PayloadWithLangHint) {
 
   PartialTranslateRequest request;
   request.selection_text = u"Hello";
-  request.source_language = "en";
-  request.target_language = "es";
+  request.source_language = base::i18n::GetKnownLanguageTag("en");
+  request.target_language = base::i18n::GetKnownLanguageTag("es");
   request.apply_lang_hint = true;
 
   base::test::TestFuture<PartialTranslateResponse> future;

@@ -246,7 +246,8 @@ class PartialTranslateBubbleView : public LocationBarBubbleDelegateView,
 
   // Update the alignment of |partial_text_label_| to match the direction of
   // the locale being used.
-  void SetTextAlignmentForLocaleTextDirection(std::string locale);
+  void SetTextAlignmentForLocaleTextDirection(
+      const base::i18n::LanguageTag& locale);
 
   // Forces announcement of translation state and conditionally also accounces
   // the translated text.

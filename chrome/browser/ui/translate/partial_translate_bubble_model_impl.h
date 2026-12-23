@@ -65,8 +65,8 @@ class PartialTranslateBubbleModelImpl : public PartialTranslateBubbleModel {
   void UpdateSourceLanguageIndex(int index) override;
   int GetTargetLanguageIndex() const override;
   void UpdateTargetLanguageIndex(int index) override;
-  std::string GetSourceLanguageCode() const override;
-  std::string GetTargetLanguageCode() const override;
+  base::i18n::LanguageTag GetSourceLanguageTag() const override;
+  base::i18n::LanguageTag GetTargetLanguageTag() const override;
   void Translate(content::WebContents* web_contents) override;
   void TranslateFullPage(content::WebContents* web_contents) override;
   void SetSourceTextTruncated(bool is_truncated) override;

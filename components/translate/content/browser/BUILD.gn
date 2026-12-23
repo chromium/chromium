@@ -20,6 +20,7 @@ static_library("browser") {
 
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/touch_to_search/core/browser",
     "//components/translate/content/common",
     "//components/translate/core/browser",
@@ -70,6 +71,7 @@ source_set("unit_tests") {
   deps = [
     ":browser",
     "//base",
+    "//base/i18n:language_tag",
     "//components/language/core/browser",
     "//components/prefs",
     "//components/prefs:test_support",

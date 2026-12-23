@@ -4,7 +4,11 @@
 
 #include "components/translate/content/browser/contextual_translate_delegate.h"
 
+#include <optional>
+#include <string>
+
 #include "base/check.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/metrics/histogram_functions.h"
@@ -58,12 +62,12 @@ std::string ContextualTranslateDelegate::CreatePostData(
   queries.GetList().Append(base::UTF16ToUTF8(request.selection_text));
   query_set.GetList().Append(std::move(queries));
   if (request.source_language.has_value() &&
-      !request.source_language->empty() && !request.apply_lang_hint) {
-    query_set.GetList().Append(*request.source_language);
+      !request.source_language->IsUndefined() && !request.apply_lang_hint) {
+    query_set.GetList().Append(request.source_language->tag_string());
   } else {
     query_set.GetList().Append("auto");
   }
-  query_set.GetList().Append(request.target_language);
+  query_set.GetList().Append(request.target_language.tag_string());
   if (request.apply_lang_hint) {
     query_set.GetList().Append(
         translate::TranslateDownloadManager::GetInstance()
@@ -171,8 +175,8 @@ void ContextualTranslateDelegate::StartPartialTranslate(
 }
 
 void ContextualTranslateDelegate::OnUrlLoadComplete(
-    std::string target_language,
-    std::optional<std::string> source_language,
+    base::i18n::LanguageTag target_language,
+    std::optional<base::i18n::LanguageTag> source_language,
     std::optional<std::string> response_body) {
   int response_code = 0;
   if (url_loader_->ResponseInfo() && url_loader_->ResponseInfo()->headers) {
@@ -219,10 +223,10 @@ void ContextualTranslateDelegate::OnUrlLoadComplete(
   }
 
   if (response.source_language.empty() && source_language.has_value()) {
-    response.source_language = *source_language;
+    response.source_language = std::string(source_language->tag_string());
   }
 
-  response.target_language = target_language;
+  response.target_language = std::string(target_language.tag_string());
   if (pending_callback_) {
     std::move(pending_callback_).Run(response);
   }

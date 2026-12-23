@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/translate/partial_translate_bubble_view.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/ui/translate/partial_translate_bubble_model.h"
@@ -78,9 +79,13 @@ class FakePartialTranslateBubbleModel : public PartialTranslateBubbleModel {
 
   void UpdateTargetLanguageIndex(int index) override {}
 
-  std::string GetSourceLanguageCode() const override { return "en"; }
+  base::i18n::LanguageTag GetSourceLanguageTag() const override {
+    return base::i18n::GetKnownLanguageTag("en");
+  }
 
-  std::string GetTargetLanguageCode() const override { return "en"; }
+  base::i18n::LanguageTag GetTargetLanguageTag() const override {
+    return base::i18n::GetKnownLanguageTag("en");
+  }
 
   void Translate(content::WebContents* web_contents) override {
     translate_called_ = true;

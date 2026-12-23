@@ -185,8 +185,7 @@ bool TranslateBubbleModelImpl::IsPageTranslatedInCurrentLanguages() const {
   const translate::LanguageState* language_state =
       ui_delegate_->GetLanguageState();
   if (language_state) {
-    // TODO: Migrate IsPageTranslatedInCurrentLanguages() and
-    // PartialTranslateBubbleModel::GetSourceLanguageCode() to LanguageTag.
+    // TODO: Migrate IsPageTranslatedInCurrentLanguages() to LanguageTag.
     return ui_languages_manager_->GetSourceLanguageCode() ==
                language_state->source_language() &&
            ui_languages_manager_->GetTargetLanguageCode() ==

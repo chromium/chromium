@@ -7,12 +7,12 @@
 #include <string>
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/time/time.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/translate/partial_translate_bubble_model.h"
-#include "components/language_detection/core/constants.h"
 #include "components/translate/content/browser/partial_translate_manager.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/browser/translate_ui_languages_manager.h"
@@ -170,12 +170,14 @@ void PartialTranslateBubbleModelImpl::UpdateTargetLanguageIndex(int index) {
   ui_languages_manager_->UpdateTargetLanguageIndex(index + 1);
 }
 
-std::string PartialTranslateBubbleModelImpl::GetSourceLanguageCode() const {
-  return ui_languages_manager_->GetSourceLanguageCode();
+base::i18n::LanguageTag PartialTranslateBubbleModelImpl::GetSourceLanguageTag()
+    const {
+  return ui_languages_manager_->GetSourceLanguageTag();
 }
 
-std::string PartialTranslateBubbleModelImpl::GetTargetLanguageCode() const {
-  return ui_languages_manager_->GetTargetLanguageCode();
+base::i18n::LanguageTag PartialTranslateBubbleModelImpl::GetTargetLanguageTag()
+    const {
+  return ui_languages_manager_->GetTargetLanguageTag();
 }
 
 void PartialTranslateBubbleModelImpl::Translate(
@@ -191,15 +193,16 @@ void PartialTranslateBubbleModelImpl::Translate(
   }
 
   request.selection_encoding = web_contents->GetEncoding();
-  std::string source_language_code = GetSourceLanguageCode();
-  if (source_language_code != language_detection::kUnknownLanguageCode) {
-    // |source_language_code| will be kUnknownLanguageCode if it was initially
-    // returned by page language detection, or if the user explicitly selects
-    // "Detected Language" in the language list. In such cases,
-    // |request.source_language| is left as an "empty" value.
-    request.source_language = source_language_code;
+  base::i18n::LanguageTag source_language_tag = GetSourceLanguageTag();
+  if (!source_language_tag.IsUndefined()) {
+    // `source_language_tag` will be undefined if it was initially returned by
+    // page language detection, or if the user explicitly selects "Detected
+    // Language" in the language list. In such cases, `request.source_language`
+    // is left as `std::nullopt`.
+    request.source_language = source_language_tag;
   }
-  request.target_language = GetTargetLanguageCode();
+  base::i18n::LanguageTag target_language_tag = GetTargetLanguageTag();
+  request.target_language = target_language_tag;
 
   // If this is the initial Partial Translate request, then the source language
   // should be used as a hint for backend language detection.
@@ -213,7 +216,7 @@ void PartialTranslateBubbleModelImpl::Translate(
       ChromeTranslateClient::GetManagerFromWebContents(web_contents);
   translate_manager->translate_client()
       ->GetTranslatePrefs()
-      ->SetRecentTargetLanguage(GetTargetLanguageCode());
+      ->SetRecentTargetLanguage(std::string(target_language_tag.tag_string()));
 
   // Cancels any ongoing requests.
   partial_translate_manager_->StartPartialTranslate(
@@ -229,8 +232,9 @@ void PartialTranslateBubbleModelImpl::TranslateFullPage(
     content::WebContents* web_contents) {
   translate::TranslateManager* translate_manager =
       ChromeTranslateClient::GetManagerFromWebContents(web_contents);
-  translate_manager->ShowTranslateUI(/* source_code */ std::nullopt,
-                                     GetTargetLanguageCode(), true);
+  translate_manager->ShowTranslateUI(
+      /* source_code */ std::nullopt,
+      std::string(GetTargetLanguageTag().tag_string()), true);
 }
 
 void PartialTranslateBubbleModelImpl::SetSourceTextTruncated(
@@ -265,10 +269,12 @@ void PartialTranslateBubbleModelImpl::OnPartialTranslateResponse(
 
 void PartialTranslateBubbleModelImpl::
     RecordHistogramsOnPartialTranslateStart() {
-  base::UmaHistogramSparse(kTranslatePartialTranslationSourceLanguage,
-                           base::HashMetricName(GetSourceLanguageCode()));
-  base::UmaHistogramSparse(kTranslatePartialTranslationTargetLanguage,
-                           base::HashMetricName(GetTargetLanguageCode()));
+  base::UmaHistogramSparse(
+      kTranslatePartialTranslationSourceLanguage,
+      base::HashMetricName(GetSourceLanguageTag().tag_string()));
+  base::UmaHistogramSparse(
+      kTranslatePartialTranslationTargetLanguage,
+      base::HashMetricName(GetTargetLanguageTag().tag_string()));
 }
 
 void PartialTranslateBubbleModelImpl::

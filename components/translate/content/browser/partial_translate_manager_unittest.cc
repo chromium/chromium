@@ -5,6 +5,7 @@
 #include "components/translate/content/browser/partial_translate_manager.h"
 
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -71,8 +72,8 @@ TEST_F(PartialTranslateManagerTest, CreateContext) {
   PartialTranslateRequest request;
   request.selection_text = u"Selected text";
   request.selection_encoding = "UTF16";
-  request.source_language = "en-US";
-  request.target_language = "ja-JP";
+  request.source_language = base::i18n::GetKnownLanguageTag("en-US");
+  request.target_language = base::i18n::GetKnownLanguageTag("ja-JP");
   request.apply_lang_hint = true;
 
   manager_->StartPartialTranslate(nullptr, request, base::DoNothing());
@@ -90,8 +91,8 @@ TEST_F(PartialTranslateManagerTest, CreateResponse) {
   PartialTranslateRequest request;
   request.selection_text = u"Selected text";
   request.selection_encoding = "UTF16";
-  request.source_language = "en-US";
-  request.target_language = "ja-JP";
+  request.source_language = base::i18n::GetKnownLanguageTag("en-US");
+  request.target_language = base::i18n::GetKnownLanguageTag("ja-JP");
 
   PartialTranslateResponse response;
   PartialTranslateManager::PartialTranslateCallback callback = base::BindOnce(
@@ -175,8 +176,8 @@ TEST_F(PartialTranslateManagerTest, UseOnePlatformApi) {
   PartialTranslateRequest request;
   request.selection_text = u"Selected text";
   request.selection_encoding = "UTF16";
-  request.source_language = "en-US";
-  request.target_language = "ja-JP";
+  request.source_language = base::i18n::GetKnownLanguageTag("en-US");
+  request.target_language = base::i18n::GetKnownLanguageTag("ja-JP");
 
   PartialTranslateResponse response;
   PartialTranslateManager::PartialTranslateCallback callback = base::BindOnce(

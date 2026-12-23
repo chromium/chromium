@@ -83,9 +83,12 @@ std::unique_ptr<ContextualSearchContext> PartialTranslateManager::MakeContext(
 
   // The server won't translate text that's in one of the user's fluent
   // languages, so don't send fluent languages.
-  context->SetTranslationLanguages(request.source_language.value_or(""),
-                                   request.target_language,
-                                   /*fluent_languages=*/"");
+  context->SetTranslationLanguages(
+      request.source_language
+          ? std::string(request.source_language->tag_string())
+          : "",
+      std::string(request.target_language.tag_string()),
+      /*fluent_languages=*/"");
   context->SetApplyLangHint(request.apply_lang_hint);
 
   return context;

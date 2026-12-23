@@ -178,9 +178,13 @@ class FakePartialTranslateBubbleModel : public PartialTranslateBubbleModel {
 
   void UpdateTargetLanguageIndex(int index) override {}
 
-  std::string GetSourceLanguageCode() const override { return "en"; }
+  base::i18n::LanguageTag GetSourceLanguageTag() const override {
+    return base::i18n::GetKnownLanguageTag("en");
+  }
 
-  std::string GetTargetLanguageCode() const override { return "en"; }
+  base::i18n::LanguageTag GetTargetLanguageTag() const override {
+    return base::i18n::GetKnownLanguageTag("en");
+  }
 
   void Translate(content::WebContents* web_contents) override {}
 

@@ -12,6 +12,10 @@
 #include "components/translate/core/common/translate_errors.h"
 #include "content/public/browser/web_contents.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 // The model for the Partial Translate bubble UX. This manages the user's
 // manipulation of the bubble and offers the data to show on the bubble.
 class PartialTranslateBubbleModel : public TranslateLanguageListModel {
@@ -87,9 +91,9 @@ class PartialTranslateBubbleModel : public TranslateLanguageListModel {
   int GetTargetLanguageIndex() const override = 0;
   void UpdateTargetLanguageIndex(int index) override = 0;
 
-  // Returns the source and target language codes.
-  virtual std::string GetSourceLanguageCode() const = 0;
-  virtual std::string GetTargetLanguageCode() const = 0;
+  // Returns the source and target language tags.
+  virtual base::i18n::LanguageTag GetSourceLanguageTag() const = 0;
+  virtual base::i18n::LanguageTag GetTargetLanguageTag() const = 0;
 
   // Convenience methods for getting the source and target language names.
   std::u16string GetSourceLanguageName() const {

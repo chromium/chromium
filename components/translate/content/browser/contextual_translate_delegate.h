@@ -47,8 +47,8 @@ class ContextualTranslateDelegate {
  private:
   // Callback invoked when the network request to the Translate API completes.
   // It checks the response code and, on success, parses the JSON body.
-  void OnUrlLoadComplete(std::string target_language,
-                         std::optional<std::string> source_language,
+  void OnUrlLoadComplete(base::i18n::LanguageTag target_language,
+                         std::optional<base::i18n::LanguageTag> source_language,
                          std::optional<std::string> response_body);
 
   // Cancels any ongoing request and fires the callback with an error status.

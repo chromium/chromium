@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/string_compare.h"
 #include "base/memory/singleton.h"
@@ -560,7 +561,7 @@ std::unique_ptr<views::View> PartialTranslateBubbleView::CreateView() {
   partial_text_label->SetProperty(views::kMarginsKey,
                                   gfx::Insets::VH(vertical_spacing, 0));
   partial_text_label_ = view->AddChildView(std::move(partial_text_label));
-  SetTextAlignmentForLocaleTextDirection(model_->GetSourceLanguageCode());
+  SetTextAlignmentForLocaleTextDirection(model_->GetSourceLanguageTag());
 
   // Button to trigger full page translation.
   auto button_row = std::make_unique<views::BoxLayoutView>();
@@ -996,11 +997,11 @@ void PartialTranslateBubbleView::UpdateTextForViewState(
   if (view_state == PartialTranslateBubbleModel::VIEW_STATE_AFTER_TRANSLATE ||
       view_state == PartialTranslateBubbleModel::VIEW_STATE_TRANSLATING) {
     partial_text_label_->SetText(model_->GetTargetText());
-    SetTextAlignmentForLocaleTextDirection(model_->GetTargetLanguageCode());
+    SetTextAlignmentForLocaleTextDirection(model_->GetTargetLanguageTag());
   } else if (view_state ==
              PartialTranslateBubbleModel::VIEW_STATE_BEFORE_TRANSLATE) {
     partial_text_label_->SetText(model_->GetSourceText());
-    SetTextAlignmentForLocaleTextDirection(model_->GetSourceLanguageCode());
+    SetTextAlignmentForLocaleTextDirection(model_->GetSourceLanguageTag());
   }
 
   // Use the maximum set width for the bubble for the largest text volumes to
@@ -1132,9 +1133,9 @@ void PartialTranslateBubbleView::TranslateFullPage() {
 }
 
 void PartialTranslateBubbleView::SetTextAlignmentForLocaleTextDirection(
-    std::string locale) {
-  base::i18n::TextDirection direction =
-      base::i18n::GetTextDirectionForLocale(locale.c_str());
+    const base::i18n::LanguageTag& locale) {
+  base::i18n::TextDirection direction = base::i18n::GetTextDirectionForLocale(
+      std::string(locale.tag_string()).c_str());
   if (direction == base::i18n::TextDirection::LEFT_TO_RIGHT) {
     partial_text_label_->SetHorizontalAlignment(
         gfx::HorizontalAlignment::ALIGN_LEFT);

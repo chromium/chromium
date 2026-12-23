@@ -8,10 +8,12 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "components/touch_to_search/core/browser/contextual_search_context.h"
 #include "components/touch_to_search/core/browser/contextual_search_delegate.h"
@@ -36,10 +38,11 @@ struct PartialTranslateRequest {
 
   // The source language to translate from. If this isn't specified the server
   // will attempt to detect the selection language.
-  std::optional<std::string> source_language;
+  std::optional<base::i18n::LanguageTag> source_language;
 
   // The desired target language.
-  std::string target_language;
+  base::i18n::LanguageTag target_language =
+      base::i18n::GetKnownLanguageTag("und");
 
   // Whether or not |source_language| should be applied as a hint for backend
   // language detection. Otherwise, backend translation is forced using
