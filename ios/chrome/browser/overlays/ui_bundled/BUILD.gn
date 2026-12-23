@@ -132,6 +132,7 @@ source_set("unit_tests") {
 
   deps = [
     ":coordinators",
+    ":presentation_controller",
     ":ui",
     ":ui_bundled",
     ":util",

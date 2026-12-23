@@ -53,18 +53,24 @@ const CGFloat kMinimumSizeChange = 0.5;
   }
   CGRect bannerFrame = CGRectZero;
 
-  // Calculate the Banner container width.
-  CGFloat windowWidth = CGRectGetWidth(window.bounds);
-  CGFloat bannerWidth = std::min(kContainerMaxWidth,
-                                 windowWidth - 2 * kContainerHorizontalPadding);
+  // Fit and center the banner within the window width that the safe area
+  // leaves, so that it stays out of side areas the system reserves (e.g. the
+  // vertical bar column of a folded iPhone Duo, where the browser shows a
+  // sidebar).
+  UIEdgeInsets safeAreaInsets = window.safeAreaInsets;
+  CGFloat availableWidth = CGRectGetWidth(window.bounds) - safeAreaInsets.left -
+                           safeAreaInsets.right;
+  CGFloat bannerWidth = std::min(
+      kContainerMaxWidth, availableWidth - 2 * kContainerHorizontalPadding);
+  if (bannerWidth <= 0) {
+    return CGRectZero;
+  }
   bannerFrame.size.width = bannerWidth;
-
-  // Based on the container width, calculate the value in order to center the
-  // Banner in the X axis.
-  bannerFrame.origin.x = (windowWidth - CGRectGetWidth(bannerFrame)) / 2.0;
+  bannerFrame.origin.x = safeAreaInsets.left +
+                         (availableWidth - CGRectGetWidth(bannerFrame)) / 2.0;
   bannerFrame.origin.y = [self.bannerPositioner bannerYPosition];
 
-  // Calculate the Banner height needed to fit its content with frameWidth.
+  // Calculate the banner height needed to fit its content with frameWidth.
   UIView* bannerView = [self.bannerPositioner bannerView];
   [bannerView setNeedsLayout];
   [bannerView layoutIfNeeded];

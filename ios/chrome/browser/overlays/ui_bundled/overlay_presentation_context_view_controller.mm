@@ -12,12 +12,15 @@
 #import "ios/web/common/features.h"
 
 namespace {
-// Returns YES if `size1` and `size2` are less than 0.5 different in both width
-// and height.
-BOOL CGSizeAlmostEqualToSize(CGSize size1, CGSize size2) {
-  const CGFloat kMinimumSizeChange = 0.5;
-  return std::fabs(size1.height - size2.height) <= kMinimumSizeChange &&
-         std::fabs(size1.width - size2.width) <= kMinimumSizeChange;
+// Returns YES if `rect1` and `rect2` differ by at most 0.5 in origin and size.
+BOOL CGRectAlmostEqualToRect(CGRect rect1, CGRect rect2) {
+  const CGFloat kMinimumFrameChange = 0.5;
+  return std::fabs(rect1.origin.x - rect2.origin.x) <= kMinimumFrameChange &&
+         std::fabs(rect1.origin.y - rect2.origin.y) <= kMinimumFrameChange &&
+         std::fabs(rect1.size.width - rect2.size.width) <=
+             kMinimumFrameChange &&
+         std::fabs(rect1.size.height - rect2.size.height) <=
+             kMinimumFrameChange;
 }
 }  // namespace
 
@@ -50,15 +53,24 @@ BOOL CGSizeAlmostEqualToSize(CGSize size1, CGSize size2) {
 
 - (void)viewDidLayoutSubviews {
   UIView* view = self.view;
+  UIView* viewSuperview = view.superview;
   UIView* containerView = self.presentationController.containerView;
   UIView* newLayoutView = [self currentLayoutView];
   UIWindow* window = newLayoutView.window;
 
-  CGRect oldLayoutFrame = self.layoutView.frame;
   CGRect newLayoutFrame = [window convertRect:newLayoutView.bounds
                                      fromView:newLayoutView];
-  if (CGSizeAlmostEqualToSize(containerView.bounds.size, oldLayoutFrame.size) &&
-      CGSizeAlmostEqualToSize(newLayoutFrame.size, oldLayoutFrame.size)) {
+  CGRect newContainerFrame = CGRectZero;
+  CGRect currentViewTargetFrame = CGRectZero;
+  if (newLayoutView) {
+    newContainerFrame = [containerView.superview convertRect:newLayoutFrame
+                                                    fromView:window];
+    currentViewTargetFrame = [viewSuperview convertRect:newLayoutFrame
+                                               fromView:window];
+  }
+  if (self.layoutView == newLayoutView &&
+      CGRectAlmostEqualToRect(containerView.frame, newContainerFrame) &&
+      CGRectAlmostEqualToRect(view.frame, currentViewTargetFrame)) {
     return;
   }
 
@@ -72,11 +84,13 @@ BOOL CGSizeAlmostEqualToSize(CGSize size1, CGSize size2) {
   self.layoutView = newLayoutView;
 
   // Lay out the presentation context and its container view to match
-  // `layoutView`, if size has changed.
+  // `layoutView`, if its frame has changed.
   if (self.layoutView) {
-    containerView.frame = [containerView.superview convertRect:newLayoutFrame
-                                                      fromView:window];
-    view.frame = [view.superview convertRect:newLayoutFrame fromView:window];
+    containerView.frame = newContainerFrame;
+    // Re-convert against `viewSuperview` instead of reusing
+    // `currentViewTargetFrame`, because moving `containerView` shifts
+    // `viewSuperview`'s coordinate space.
+    view.frame = [viewSuperview convertRect:newLayoutFrame fromView:window];
   } else {
     containerView.frame = CGRectZero;
     view.frame = CGRectZero;

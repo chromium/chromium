@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/overlays/model/public/test_modality/test_presented_overlay_request_config.h"
 #import "ios/chrome/browser/overlays/model/public/test_modality/test_resizing_presented_overlay_request_config.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_impl.h"
+#import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_controller.h"
 #import "ios/chrome/browser/overlays/ui_bundled/test/fake_overlay_request_coordinator_delegate.h"
 #import "ios/chrome/browser/overlays/ui_bundled/test_modality/test_presented_overlay_coordinator.h"
 #import "ios/chrome/browser/overlays/ui_bundled/test_modality/test_resizing_presented_overlay_coordinator.h"
@@ -26,6 +27,48 @@ namespace {
 // The frame of resizable presened overlay UI.
 const CGRect kWindowFrame = {{100.0, 100.0}, {100.0, 100.0}};
 }  // namespace
+
+// Presentation controller that resizes its container to a mutable `windowFrame`
+// in window coordinates, mirroring InfobarBannerPresentationController.
+@interface ShiftableOverlayPresentationController
+    : OverlayPresentationController <UIViewControllerTransitioningDelegate>
+@property(nonatomic, assign) CGRect windowFrame;
+@end
+
+@implementation ShiftableOverlayPresentationController
+
+#pragma mark - OverlayPresentationController
+
+- (BOOL)resizesPresentationContainer {
+  return YES;
+}
+
+#pragma mark - UIPresentationController
+
+- (void)presentationTransitionWillBegin {
+  self.containerView.frame =
+      [self.containerView.superview convertRect:self.windowFrame fromView:nil];
+}
+
+- (void)containerViewWillLayoutSubviews {
+  self.containerView.frame =
+      [self.containerView.superview convertRect:self.windowFrame fromView:nil];
+  self.needsLayout = YES;
+  [super containerViewWillLayoutSubviews];
+}
+
+#pragma mark - UIViewControllerTransitioningDelegate
+
+- (UIPresentationController*)
+    presentationControllerForPresentedViewController:
+        (UIViewController*)presented
+                            presentingViewController:
+                                (UIViewController*)presenting
+                                sourceViewController:(UIViewController*)source {
+  return self;
+}
+
+@end
 
 // Test fixture for OverlayPresentationContextViewController.
 class OverlayPresentationContextViewControllerTest : public PlatformTest {
@@ -199,6 +242,63 @@ TEST_F(OverlayPresentationContextViewControllerTest, ResizingPresentedOverlay) {
   // upon it.
   EXPECT_TRUE(CGRectEqualToRect(container_view.frame, CGRectZero));
   EXPECT_TRUE(CGRectEqualToRect(view.frame, CGRectZero));
+}
+
+// Tests that `view_controller_`'s container updates its frame when a resizing
+// presented overlay shifts origin without changing size (e.g. a folded-Duo
+// 180-degree landscape flip moving the vertical bar column between sides).
+TEST_F(OverlayPresentationContextViewControllerTest,
+       ResizingPresentedOverlayOriginShiftUpdatesFrame) {
+  UIViewController* overlay_view_controller = [[UIViewController alloc] init];
+  ShiftableOverlayPresentationController* presentation_controller =
+      [[ShiftableOverlayPresentationController alloc]
+          initWithPresentedViewController:overlay_view_controller
+                 presentingViewController:view_controller_];
+  presentation_controller.windowFrame = kWindowFrame;
+  overlay_view_controller.modalPresentationStyle = UIModalPresentationCustom;
+  overlay_view_controller.transitioningDelegate = presentation_controller;
+
+  __block bool presentation_finished = NO;
+  [view_controller_ presentViewController:overlay_view_controller
+                                 animated:NO
+                               completion:^{
+                                 presentation_finished = YES;
+                               }];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+    return presentation_finished;
+  }));
+  [view_controller_.view setNeedsLayout];
+  [view_controller_.view layoutIfNeeded];
+
+  CGRect shifted_frame = CGRectOffset(kWindowFrame, 84.0, 0.0);
+  presentation_controller.windowFrame = shifted_frame;
+  [presentation_controller.containerView setNeedsLayout];
+  [presentation_controller.containerView layoutIfNeeded];
+  [view_controller_.view layoutIfNeeded];
+
+  UIView* container_view =
+      view_controller_.presentationController.containerView;
+  EXPECT_TRUE(CGRectEqualToRect(
+      [container_view convertRect:container_view.bounds toView:nil],
+      shifted_frame));
+  EXPECT_TRUE(CGRectEqualToRect(
+      [view_controller_.view convertRect:view_controller_.view.bounds
+                                  toView:nil],
+      shifted_frame));
+  EXPECT_TRUE(CGRectEqualToRect(
+      [presentation_controller.containerView
+          convertRect:presentation_controller.containerView.bounds
+               toView:nil],
+      shifted_frame));
+
+  __block bool dismissal_finished = NO;
+  [view_controller_ dismissViewControllerAnimated:NO
+                                       completion:^{
+                                         dismissal_finished = YES;
+                                       }];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^bool {
+    return dismissal_finished;
+  }));
 }
 
 // Tests that presenting a popover anchored to `view_controller_.view` while it
