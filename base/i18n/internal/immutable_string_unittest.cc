@@ -102,4 +102,60 @@ TEST(ImmutableStringTest, LargeStringAtCompileTimeCopy) {
   EXPECT_EQ(copy_str.AsString(), "123456789123456789123456789");
 }
 
+TEST(ImmutableStringTest, CopyOfLargeStringOwnsItsBuffer) {
+  std::string_view parts[] = {"a string that is too long ", "for the stack"};
+  const ImmutableString str(parts);
+  const ImmutableString copy(str);
+  EXPECT_EQ(copy.AsString(), "a string that is too long for the stack");
+  EXPECT_NE(copy.AsString().data(), str.AsString().data());
+}
+
+TEST(ImmutableStringTest, AssignBetweenStorageTypes) {
+  std::string_view large_parts[] = {"a string that is too long ",
+                                    "for the stack"};
+  const ImmutableString strings[] = {
+      ImmutableString({"small"}),
+      ImmutableString(large_parts),
+      ImmutableString(ImmutableString::ForceConstevalConstructor{},
+                      "a long compile-time string literal"),
+  };
+  for (const ImmutableString& from : strings) {
+    for (const ImmutableString& to : strings) {
+      ImmutableString copy_assigned = to;
+      copy_assigned = from;
+      EXPECT_EQ(copy_assigned.AsString(), from.AsString());
+
+      ImmutableString move_assigned = to;
+      ImmutableString moved = from;
+      move_assigned = std::move(moved);
+      EXPECT_EQ(move_assigned.AsString(), from.AsString());
+    }
+  }
+}
+
+TEST(ImmutableStringTest, SelfAssignment) {
+  std::string_view parts[] = {"a string that is too long ", "for the stack"};
+  ImmutableString str(parts);
+  ImmutableString& alias = str;
+  str = alias;
+  EXPECT_EQ(str.AsString(), "a string that is too long for the stack");
+  str = std::move(alias);
+  EXPECT_EQ(str.AsString(), "a string that is too long for the stack");
+}
+
+TEST(ImmutableStringTest, AssignBetweenStorageTypesAtCompileTime) {
+  static_assert([] {
+    ImmutableString str({"small"});
+    str = ImmutableString(ImmutableString::ForceConstevalConstructor{},
+                          "a long compile-time string literal");
+    if (str.AsString() != "a long compile-time string literal") {
+      return false;
+    }
+    ImmutableString copy(str);
+    str = ImmutableString({"small"});
+    return str.AsString() == "small" &&
+           copy.AsString() == "a long compile-time string literal";
+  }());
+}
+
 }  // namespace base::i18n_internal
