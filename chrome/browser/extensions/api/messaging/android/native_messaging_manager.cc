@@ -4,6 +4,8 @@
 
 #include "chrome/browser/extensions/api/messaging/android/native_messaging_manager.h"
 
+#include <jni.h>
+
 #include "base/android/jni_string.h"
 #include "chrome/browser/profiles/profile.h"
 #include "extensions/common/extension.h"
@@ -16,17 +18,16 @@
 namespace extensions {
 
 static jni_zero::JniUniquePtr<NativeMessagingManager>
-JNI_NativeMessagingManager_Initialize(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> j_object,
-                                      Profile* profile) {
-  return jni_zero::MakeUnique<NativeMessagingManager>(env, j_object, profile);
+JNI_NativeMessagingManager_Initialize(
+    jni_zero::JavaRef<JNativeMessagingManager> j_object,
+    Profile* profile) {
+  return jni_zero::MakeUnique<NativeMessagingManager>(j_object, profile);
 }
 
 NativeMessagingManager::NativeMessagingManager(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object,
+    jni_zero::JavaRef<JNativeMessagingManager> j_object,
     Profile* profile)
-    : java_peer_(env, j_object) {
+    : java_peer_(j_object) {
   extension_registry_observation_.Observe(ExtensionRegistry::Get(profile));
 }
 
@@ -37,8 +38,7 @@ void NativeMessagingManager::OnExtensionUnloaded(
     const Extension* extension,
     UnloadedExtensionReason reason) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NativeMessagingManager_onExtensionUnloaded(env, java_peer_,
-                                                  extension->id());
+  java_peer_->onExtensionUnloaded(env, extension->id());
 }
 
 void NativeMessagingManager::OnShutdown(ExtensionRegistry* registry) {

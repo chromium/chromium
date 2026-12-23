@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "chrome/browser/extensions/api/messaging/android/jni_headers/NativeMessageAndroidPort_shared_jni.h"
 #include "extensions/browser/api/messaging/message_port.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/messaging/message.h"
@@ -64,7 +65,7 @@ class NativeMessageAndroidPort : public MessagePort {
       const ExtensionId& extension_id,
       const SigningCertificates& android_certificates);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_peer_;
+  jni_zero::ScopedJavaGlobalRef<JNativeMessageAndroidPort> java_peer_;
 };
 
 }  // namespace extensions

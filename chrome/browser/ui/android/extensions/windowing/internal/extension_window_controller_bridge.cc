@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/android/extensions/windowing/internal/extension_window_controller_bridge.h"
 
-#include <jni.h>
-
 #include "base/check.h"
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/window_controller.h"
@@ -25,7 +23,6 @@ using jni_zero::AttachCurrentThread;
 // Implements Java |ExtensionWindowControllerBridgeImpl.Natives#create|
 static jni_zero::JniUniquePtr<ExtensionWindowControllerBridge>
 JNI_ExtensionWindowControllerBridgeImpl_Create(
-    JNIEnv* env,
     BrowserWindowInterface* browser_window) {
   return jni_zero::MakeUnique<ExtensionWindowControllerBridge>(browser_window);
 }
@@ -33,8 +30,7 @@ JNI_ExtensionWindowControllerBridgeImpl_Create(
 // Implements the Java |addWindowControllerListObserverForTesting()| method in
 // |ExtensionWindowControllerBridgeImpl.Natives|.
 static void
-JNI_ExtensionWindowControllerBridgeImpl_AddWindowControllerListObserverForTesting(  // IN-TEST
-    JNIEnv* env) {
+JNI_ExtensionWindowControllerBridgeImpl_AddWindowControllerListObserverForTesting() {  // IN-TEST
   WindowControllerList::GetInstance()->AddObserver(
       WindowControllerListObserverForTesting::GetInstance());
 }
@@ -42,8 +38,7 @@ JNI_ExtensionWindowControllerBridgeImpl_AddWindowControllerListObserverForTestin
 // Implements the Java |removeWindowControllerListObserverForTesting()| method
 // in |ExtensionWindowControllerBridgeImpl.Natives|.
 static void
-JNI_ExtensionWindowControllerBridgeImpl_RemoveWindowControllerListObserverForTesting(  // IN-TEST
-    JNIEnv* env) {
+JNI_ExtensionWindowControllerBridgeImpl_RemoveWindowControllerListObserverForTesting() {  // IN-TEST
   WindowControllerList::GetInstance()->RemoveObserver(
       WindowControllerListObserverForTesting::GetInstance());
 }
@@ -52,9 +47,10 @@ JNI_ExtensionWindowControllerBridgeImpl_RemoveWindowControllerListObserverForTes
 void ExtensionWindowControllerBridge::RecordExtensionInternalEventForTesting(
     extensions::WindowController* window_controller,
     ExtensionInternalWindowEventForTesting event) {
-  Java_ExtensionWindowControllerBridgeImpl_recordExtensionInternalEventForTesting(  // IN-TEST
-      AttachCurrentThread(), window_controller->GetWindowId(),
-      static_cast<int>(event));
+  ExtensionWindowControllerBridgeImplJni::
+      recordExtensionInternalEventForTesting(  // IN-TEST
+          AttachCurrentThread(), window_controller->GetWindowId(),
+          static_cast<int>(event));
 }
 
 ExtensionWindowControllerBridge::ExtensionWindowControllerBridge(
@@ -64,17 +60,15 @@ ExtensionWindowControllerBridge::ExtensionWindowControllerBridge(
 
 ExtensionWindowControllerBridge::~ExtensionWindowControllerBridge() = default;
 
-void ExtensionWindowControllerBridge::OnTaskBoundsChanged(JNIEnv* env) {
+void ExtensionWindowControllerBridge::OnTaskBoundsChanged() {
   extension_window_controller_.NotifyWindowBoundsChanged();
 }
 
-void ExtensionWindowControllerBridge::OnTaskFocusChanged(JNIEnv* env,
-                                                         bool has_focus) {
+void ExtensionWindowControllerBridge::OnTaskFocusChanged(bool has_focus) {
   extension_window_controller_.NotifyWindowFocusChanged(has_focus);
 }
 
-int ExtensionWindowControllerBridge::GetExtensionWindowIdForTesting(
-    JNIEnv* env) {
+int ExtensionWindowControllerBridge::GetExtensionWindowIdForTesting() {
   return extension_window_controller_.GetWindowId();
 }
 

@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_MESSAGING_ANDROID_NATIVE_MESSAGING_MANAGER_H_
 #define CHROME_BROWSER_EXTENSIONS_API_MESSAGING_ANDROID_NATIVE_MESSAGING_MANAGER_H_
 
-#include <jni.h>
-
 #include "base/scoped_observation.h"
+#include "chrome/browser/extensions/api/messaging/android/jni_headers/NativeMessagingManager_shared_jni.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/buildflags/buildflags.h"
@@ -30,8 +29,7 @@ enum class UnloadedExtensionReason;
 // Owned by NativeMessagingManager.java.
 class NativeMessagingManager : public ExtensionRegistryObserver {
  public:
-  NativeMessagingManager(JNIEnv* env,
-                         jni_zero::JavaRef<jobject> j_object,
+  NativeMessagingManager(jni_zero::JavaRef<JNativeMessagingManager> j_object,
                          Profile* profile);
   ~NativeMessagingManager() override;
 
@@ -45,7 +43,7 @@ class NativeMessagingManager : public ExtensionRegistryObserver {
   void OnShutdown(ExtensionRegistry* registry) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_peer_;
+  jni_zero::ScopedJavaGlobalRef<JNativeMessagingManager> java_peer_;
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       extension_registry_observation_{this};
 };

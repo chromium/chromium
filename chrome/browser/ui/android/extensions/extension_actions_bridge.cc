@@ -24,7 +24,7 @@ ExtensionActionsBridge::ExtensionActionsBridge(BrowserWindowInterface* browser)
 ExtensionActionsBridge::~ExtensionActionsBridge() = default;
 
 static jni_zero::JniUniquePtr<ExtensionActionsBridge>
-JNI_ExtensionActionsBridge_Init(JNIEnv* env, BrowserWindowInterface* browser) {
+JNI_ExtensionActionsBridge_Init(BrowserWindowInterface* browser) {
   return jni_zero::MakeUnique<ExtensionActionsBridge>(browser);
 }
 

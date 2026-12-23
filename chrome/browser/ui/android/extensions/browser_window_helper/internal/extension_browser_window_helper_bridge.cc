@@ -22,7 +22,7 @@ using jni_zero::ScopedJavaLocalRef;
 // Implements Java |ExtensionBrowserWindowHelperBridgeImpl.Natives#create|.
 static int64_t JNI_ExtensionBrowserWindowHelperBridgeImpl_Create(
     JNIEnv* env,
-    JavaRef<jobject> caller,
+    JavaRef<JExtensionBrowserWindowHelperBridgeImpl> caller,
     BrowserWindowInterface* browser_window) {
   return reinterpret_cast<intptr_t>(
       new ExtensionBrowserWindowHelperBridge(env, caller, browser_window));
@@ -30,7 +30,7 @@ static int64_t JNI_ExtensionBrowserWindowHelperBridgeImpl_Create(
 
 ExtensionBrowserWindowHelperBridge::ExtensionBrowserWindowHelperBridge(
     JNIEnv* env,
-    JavaRef<jobject> java_bridge,
+    JavaRef<JExtensionBrowserWindowHelperBridgeImpl> java_bridge,
     BrowserWindowInterface* browser_window)
     : java_bridge_(env, java_bridge),
       extension_browser_window_helper_(
@@ -39,15 +39,16 @@ ExtensionBrowserWindowHelperBridge::ExtensionBrowserWindowHelperBridge(
 
 ExtensionBrowserWindowHelperBridge::~ExtensionBrowserWindowHelperBridge() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_bridge = java_bridge_.get(env);
+  ScopedJavaLocalRef<JExtensionBrowserWindowHelperBridgeImpl> java_bridge =
+      java_bridge_.get(env);
   CHECK(java_bridge)
       << "Java ExtensionBrowserWindowHelperBridge is the sole owner of "
          "C++ ExtensionBrowserWindowHelperBridge, so the Java object "
          "shouldn't be destroyed before the C++ object";
-  Java_ExtensionBrowserWindowHelperBridgeImpl_clearNativePtr(env, java_bridge);
+  java_bridge->clearNativePtr(env);
 }
 
-void ExtensionBrowserWindowHelperBridge::Destroy(JNIEnv* env) {
+void ExtensionBrowserWindowHelperBridge::Destroy() {
   delete this;
 }
 

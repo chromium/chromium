@@ -5,6 +5,7 @@
 #include <string>
 
 #include "chrome/browser/ui/android/extensions/extensions_toolbar_android.h"
+#include "chrome/browser/ui/android/extensions/jni_headers/ExtensionsMenuBridge_shared_jni.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extensions_menu_handler.h"
 #include "chrome/browser/ui/extensions/extensions_menu_view_model.h"
@@ -23,38 +24,38 @@ class ExtensionsMenuDelegateAndroid : public ExtensionsMenuViewModel::Delegate,
                                       public ExtensionsMenuViewModel::Observer,
                                       public ExtensionsMenuHandler {
  public:
-  ExtensionsMenuDelegateAndroid(BrowserWindowInterface* browser,
-                                ExtensionsToolbarAndroid* toolbar_android,
-                                jni_zero::JavaRef<jobject> java_object);
+  ExtensionsMenuDelegateAndroid(
+      BrowserWindowInterface* browser,
+      ExtensionsToolbarAndroid* toolbar_android,
+      jni_zero::JavaRef<JExtensionsMenuBridge> java_object);
   ExtensionsMenuDelegateAndroid(const ExtensionsMenuDelegateAndroid&) = delete;
   const ExtensionsMenuDelegateAndroid& operator=(
       const ExtensionsMenuDelegateAndroid&) = delete;
   ~ExtensionsMenuDelegateAndroid() override;
 
   // JNI implementations:
-  void ExecuteAction(JNIEnv* env, const extensions::ExtensionId& extension_id);
-  jni_zero::ScopedJavaLocalRef<jobject> GetActionIcon(JNIEnv* env,
-                                                      int action_index);
-  jni_zero::ScopedJavaLocalRef<jobject> GetExtensionSitePermissionsState(
-      JNIEnv* env,
-      const std::string& extension_id);
-  jni_zero::ScopedJavaLocalRef<jobject> GetMenuEntry(JNIEnv* env,
-                                                     int action_index);
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetMenuEntries(
-      JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetSiteSettings(JNIEnv* env);
-  int GetOptionalSection(JNIEnv* env);
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetHostAccessRequests(
-      JNIEnv* env);
-  bool IsReady(JNIEnv* env);
-  void OnReloadPageButtonClicked(JNIEnv* env);
-  void OnSiteSettingsToggleChanged(JNIEnv* env, bool is_checked);
-  void OnExtensionToggleSelected(JNIEnv* env,
-                                 const std::string& extension_id,
+  void ExecuteAction(const extensions::ExtensionId& extension_id);
+  jni_zero::ScopedJavaLocalRef<JBitmap> GetActionIcon(int action_index);
+  jni_zero::ScopedJavaLocalRef<
+      JExtensionsMenuTypes_ExtensionSitePermissionsState>
+  GetExtensionSitePermissionsState(JNIEnv* env,
+                                   const std::string& extension_id);
+  jni_zero::ScopedJavaLocalRef<JExtensionsMenuTypes_MenuEntryState>
+  GetMenuEntry(JNIEnv* env, int action_index);
+  std::vector<jni_zero::ScopedJavaLocalRef<JExtensionsMenuTypes_MenuEntryState>>
+  GetMenuEntries(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JExtensionsMenuTypes_SiteSettingsState>
+  GetSiteSettings(JNIEnv* env);
+  int GetOptionalSection();
+  std::vector<
+      jni_zero::ScopedJavaLocalRef<JExtensionsMenuTypes_HostAccessRequest>>
+  GetHostAccessRequests(JNIEnv* env);
+  bool IsReady();
+  void OnSiteSettingsToggleChanged(bool is_checked);
+  void OnExtensionToggleSelected(const std::string& extension_id,
                                  const std::string& origin,
                                  bool is_on);
   void OnSiteAccessSelected(
-      JNIEnv* env,
       const std::string& extension_id,
       const std::string& origin,
       extensions::PermissionsManager::UserSiteAccess site_access);
@@ -123,7 +124,7 @@ class ExtensionsMenuDelegateAndroid : public ExtensionsMenuViewModel::Delegate,
                           ExtensionsMenuViewModel::Observer>
       menu_model_observation_{this};
 
-  const jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  const jni_zero::ScopedJavaGlobalRef<JExtensionsMenuBridge> java_object_;
 };
 
 }  // namespace extensions

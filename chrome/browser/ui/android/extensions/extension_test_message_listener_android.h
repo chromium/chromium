@@ -9,7 +9,6 @@
 #include <string>
 
 #include "extensions/test/extension_test_message_listener.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace extensions {
 
@@ -23,9 +22,9 @@ class ExtensionTestMessageListenerAndroid {
       const ExtensionTestMessageListenerAndroid&) = delete;
   ~ExtensionTestMessageListenerAndroid();
 
-  bool WasSatisfied(JNIEnv* env);
-  void Reply(JNIEnv* env, const std::string& message);
-  std::string GetMessage(JNIEnv* env);
+  bool WasSatisfied();
+  void Reply(const std::string& message);
+  std::string GetMessage();
 
  private:
   std::unique_ptr<ExtensionTestMessageListener> listener_;

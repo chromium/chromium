@@ -13,8 +13,9 @@ source_set("android") {
     "extensions_url_override_state_tracker.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     "//base",
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/profiles:profile",

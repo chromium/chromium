@@ -30,7 +30,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 constexpr gfx::Size kActionIconSize = gfx::Size(20, 20);
 
-ScopedJavaLocalRef<jobject> ConvertToJavaBitmap(
+ScopedJavaLocalRef<JBitmap> ConvertToJavaBitmap(
     const ui::ImageModel& image_model) {
   if (image_model.IsEmpty() || !image_model.IsImage()) {
     return nullptr;
@@ -56,11 +56,11 @@ ScopedJavaLocalRef<jobject> ConvertToJavaBitmap(
 }
 
 // Returns a Java ExtensionsMenuTypes.ControlState object.
-ScopedJavaLocalRef<jobject> CreateJavaControlState(
+ScopedJavaLocalRef<JExtensionsMenuTypes_ControlState> CreateJavaControlState(
     JNIEnv* env,
     const ExtensionsMenuViewModel::ControlState& state) {
   auto state_icon_bitmap = ConvertToJavaBitmap(state.icon);
-  return extensions::Java_ControlState_Constructor(
+  return ExtensionsMenuTypes_ControlStateJni::New(
       env, static_cast<int>(state.status), state.text, state.accessible_name,
       state.tooltip_text, state.is_on, state_icon_bitmap);
 }
@@ -74,7 +74,7 @@ using PermissionsManager = extensions::PermissionsManager;
 ExtensionsMenuDelegateAndroid::ExtensionsMenuDelegateAndroid(
     BrowserWindowInterface* browser,
     ExtensionsToolbarAndroid* toolbar_android,
-    jni_zero::JavaRef<jobject> java_object)
+    jni_zero::JavaRef<JExtensionsMenuBridge> java_object)
     : browser_(browser),
       toolbar_android_(toolbar_android),
       menu_model_(std::make_unique<ExtensionsMenuViewModel>(browser,
@@ -86,20 +86,18 @@ ExtensionsMenuDelegateAndroid::ExtensionsMenuDelegateAndroid(
 ExtensionsMenuDelegateAndroid::~ExtensionsMenuDelegateAndroid() = default;
 
 void ExtensionsMenuDelegateAndroid::ExecuteAction(
-    JNIEnv* env,
     const extensions::ExtensionId& extension_id) {
   menu_model_->ExecuteAction(extension_id);
 }
 
-ScopedJavaLocalRef<jobject> ExtensionsMenuDelegateAndroid::GetActionIcon(
-    JNIEnv* env,
+ScopedJavaLocalRef<JBitmap> ExtensionsMenuDelegateAndroid::GetActionIcon(
     int action_index) {
   ui::ImageModel icon_model =
       menu_model_->GetActionIcon(action_index, kActionIconSize);
   return ConvertToJavaBitmap(icon_model);
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JExtensionsMenuTypes_ExtensionSitePermissionsState>
 ExtensionsMenuDelegateAndroid::GetExtensionSitePermissionsState(
     JNIEnv* env,
     const std::string& extension_id) {
@@ -110,24 +108,23 @@ ExtensionsMenuDelegateAndroid::GetExtensionSitePermissionsState(
       menu_model_->GetExtensionSitePermissionsState(extension_id,
                                                     kActionIconSize);
 
-  ScopedJavaLocalRef<jobject> j_on_click_option =
+  ScopedJavaLocalRef<JExtensionsMenuTypes_ControlState> j_on_click_option =
       CreateJavaControlState(env, state.on_click_option);
-  ScopedJavaLocalRef<jobject> j_on_site_option =
+  ScopedJavaLocalRef<JExtensionsMenuTypes_ControlState> j_on_site_option =
       CreateJavaControlState(env, state.on_site_option);
-  ScopedJavaLocalRef<jobject> j_on_all_sites_option =
+  ScopedJavaLocalRef<JExtensionsMenuTypes_ControlState> j_on_all_sites_option =
       CreateJavaControlState(env, state.on_all_sites_option);
-  ScopedJavaLocalRef<jobject> j_show_requests_toggle =
+  ScopedJavaLocalRef<JExtensionsMenuTypes_ControlState> j_show_requests_toggle =
       CreateJavaControlState(env, state.show_requests_toggle);
 
-  return extensions::Java_ExtensionSitePermissionsState_Constructor(
+  return ExtensionsMenuTypes_ExtensionSitePermissionsStateJni::New(
       env, state.extension_name, ConvertToJavaBitmap(state.extension_icon),
       j_on_click_option, j_on_site_option, j_on_all_sites_option,
       j_show_requests_toggle, state.origin.Serialize());
 }
 
-ScopedJavaLocalRef<jobject> ExtensionsMenuDelegateAndroid::GetMenuEntry(
-    JNIEnv* env,
-    int action_index) {
+ScopedJavaLocalRef<JExtensionsMenuTypes_MenuEntryState>
+ExtensionsMenuDelegateAndroid::GetMenuEntry(JNIEnv* env, int action_index) {
   const auto& action_models = menu_model_->action_models();
   CHECK_GE(action_index, 0);
   CHECK_LT(static_cast<size_t>(action_index), action_models.size());
@@ -137,7 +134,7 @@ ScopedJavaLocalRef<jobject> ExtensionsMenuDelegateAndroid::GetMenuEntry(
   ExtensionsMenuViewModel::MenuEntryState state =
       menu_model_->GetMenuEntryState(id, kActionIconSize);
 
-  return Java_MenuEntryState_Constructor(
+  return ExtensionsMenuTypes_MenuEntryStateJni::New(
       env, id, CreateJavaControlState(env, state.action_button),
       CreateJavaControlState(env, state.context_menu_button),
       CreateJavaControlState(env, state.site_access_toggle),
@@ -145,19 +142,20 @@ ScopedJavaLocalRef<jobject> ExtensionsMenuDelegateAndroid::GetMenuEntry(
       state.is_enterprise, state.origin.Serialize());
 }
 
-int ExtensionsMenuDelegateAndroid::GetOptionalSection(JNIEnv* env) {
+int ExtensionsMenuDelegateAndroid::GetOptionalSection() {
   return static_cast<int>(menu_model_->GetOptionalSection());
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JExtensionsMenuTypes_HostAccessRequest>>
 ExtensionsMenuDelegateAndroid::GetHostAccessRequests(JNIEnv* env) {
-  std::vector<ScopedJavaLocalRef<jobject>> java_entries;
+  std::vector<ScopedJavaLocalRef<JExtensionsMenuTypes_HostAccessRequest>>
+      java_entries;
 
   const auto& requests = menu_model_->host_access_requests();
   for (const auto& extension_id : requests) {
     ExtensionsMenuViewModel::HostAccessRequest request =
         menu_model_->GetHostAccessRequest(extension_id, kActionIconSize);
-    java_entries.push_back(extensions::Java_HostAccessRequest_Constructor(
+    java_entries.push_back(ExtensionsMenuTypes_HostAccessRequestJni::New(
         env, request.extension_id, request.extension_name,
         ConvertToJavaBitmap(request.extension_icon)));
   }
@@ -165,9 +163,10 @@ ExtensionsMenuDelegateAndroid::GetHostAccessRequests(JNIEnv* env) {
   return java_entries;
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JExtensionsMenuTypes_MenuEntryState>>
 ExtensionsMenuDelegateAndroid::GetMenuEntries(JNIEnv* env) {
-  std::vector<ScopedJavaLocalRef<jobject>> java_entries;
+  std::vector<ScopedJavaLocalRef<JExtensionsMenuTypes_MenuEntryState>>
+      java_entries;
 
   for (size_t i = 0; i < menu_model_->action_models().size(); ++i) {
     java_entries.push_back(GetMenuEntry(env, i));
@@ -176,20 +175,20 @@ ExtensionsMenuDelegateAndroid::GetMenuEntries(JNIEnv* env) {
   return java_entries;
 }
 
-ScopedJavaLocalRef<jobject> ExtensionsMenuDelegateAndroid::GetSiteSettings(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JExtensionsMenuTypes_SiteSettingsState>
+ExtensionsMenuDelegateAndroid::GetSiteSettings(JNIEnv* env) {
   ExtensionsMenuViewModel::SiteSettingsState site_settings_state =
       menu_model_->GetSiteSettingsState();
 
-  ScopedJavaLocalRef<jobject> j_toggle_state =
+  ScopedJavaLocalRef<JExtensionsMenuTypes_ControlState> j_toggle_state =
       CreateJavaControlState(env, site_settings_state.toggle);
 
-  return extensions::Java_SiteSettingsState_Constructor(
+  return ExtensionsMenuTypes_SiteSettingsStateJni::New(
       env, site_settings_state.label, site_settings_state.has_tooltip,
       j_toggle_state);
 }
 
-bool ExtensionsMenuDelegateAndroid::IsReady(JNIEnv* env) {
+bool ExtensionsMenuDelegateAndroid::IsReady() {
   return menu_model_->is_populated();
 }
 
@@ -204,87 +203,83 @@ ExtensionsMenuDelegateAndroid::CreateActionViewModel(
 
 void ExtensionsMenuDelegateAndroid::OnPageNavigation() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onModelChanged(env, java_object_);
+  java_object_->onModelChanged(env);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionAdded(
     ExtensionActionViewModel* action_model,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onActionAdded(env, java_object_, index);
+  java_object_->onActionAdded(env, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionRemoved(
     const ToolbarActionsModel::ActionId& action_id,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onActionRemoved(env, java_object_, index);
+  java_object_->onActionRemoved(env, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionUpdated(
     const ToolbarActionsModel::ActionId& action_id,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onActionUpdated(env, java_object_, index);
+  java_object_->onActionUpdated(env, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionIconUpdated(
     const ToolbarActionsModel::ActionId& action_id,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onActionIconUpdated(env, java_object_, index);
+  java_object_->onActionIconUpdated(env, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionsInitialized() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onReady(env, java_object_);
+  java_object_->onReady(env);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestAdded(
     const extensions::ExtensionId& extension_id,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onHostAccessRequestAdded(env, java_object_,
-                                                     extension_id);
+  java_object_->onHostAccessRequestAdded(env, extension_id);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestUpdated(
     const extensions::ExtensionId& extension_id,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onHostAccessRequestUpdated(env, java_object_,
-                                                       extension_id);
+  java_object_->onHostAccessRequestUpdated(env, extension_id);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestsCleared() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onHostAccessRequestsCleared(env, java_object_);
+  java_object_->onHostAccessRequestsCleared(env);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestRemoved(
     const extensions::ExtensionId& extension_id,
     int index) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onHostAccessRequestRemoved(env, java_object_,
-                                                       extension_id);
+  java_object_->onHostAccessRequestRemoved(env, extension_id);
 }
 
 void ExtensionsMenuDelegateAndroid::OnShowHostAccessRequestsInToolbarChanged(
     const extensions::ExtensionId& extension_id,
     bool can_show_requests) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onShowHostAccessRequestsInToolbarChanged(
-      env, java_object_, extension_id);
+  java_object_->onShowHostAccessRequestsInToolbarChanged(env, extension_id);
 }
 
 void ExtensionsMenuDelegateAndroid::OnToolbarPinnedActionsChanged() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onPinnedActionsChanged(env, java_object_);
+  java_object_->onPinnedActionsChanged(env);
 }
 
 void ExtensionsMenuDelegateAndroid::OnUserPermissionsSettingsChanged() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionsMenuBridge_onModelChanged(env, java_object_);
+  java_object_->onModelChanged(env);
 }
 
 void ExtensionsMenuDelegateAndroid::CloseBubble() {
@@ -344,12 +339,7 @@ void ExtensionsMenuDelegateAndroid::OnReloadPageButtonClicked() {
   menu_model_->ReloadWebContents();
 }
 
-void ExtensionsMenuDelegateAndroid::OnReloadPageButtonClicked(JNIEnv* env) {
-  OnReloadPageButtonClicked();
-}
-
 void ExtensionsMenuDelegateAndroid::OnExtensionToggleSelected(
-    JNIEnv* env,
     const std::string& extension_id,
     const std::string& origin,
     bool is_on) {
@@ -358,7 +348,6 @@ void ExtensionsMenuDelegateAndroid::OnExtensionToggleSelected(
 }
 
 void ExtensionsMenuDelegateAndroid::OnSiteAccessSelected(
-    JNIEnv* env,
     const std::string& extension_id,
     const std::string& origin,
     extensions::PermissionsManager::UserSiteAccess site_access) {
@@ -378,16 +367,15 @@ void ExtensionsMenuDelegateAndroid::OpenSitePermissionsPage(
 }
 
 void ExtensionsMenuDelegateAndroid::OnSiteSettingsToggleChanged(
-    JNIEnv* env,
     bool is_checked) {
   OnSiteSettingsToggleButtonPressed(is_checked);
 }
 
 static jni_zero::JniUniquePtr<ExtensionsMenuDelegateAndroid>
-JNI_ExtensionsMenuBridge_Init(JNIEnv* env,
-                              jni_zero::JavaRef<jobject> java_object,
-                              BrowserWindowInterface* browser,
-                              ExtensionsToolbarAndroid* toolbar_android) {
+JNI_ExtensionsMenuBridge_Init(
+    jni_zero::JavaRef<JExtensionsMenuBridge> java_object,
+    BrowserWindowInterface* browser,
+    ExtensionsToolbarAndroid* toolbar_android) {
   return jni_zero::MakeUnique<ExtensionsMenuDelegateAndroid>(
       browser, toolbar_android, java_object);
 }

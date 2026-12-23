@@ -32,7 +32,7 @@ std::optional<base::FilePath> GetFileUnderDownloads(
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string uri =
-      Java_ExtensionUtilBridge_getFileUnderDownloads(env, file_name);
+      ExtensionUtilBridgeJni::getFileUnderDownloads(env, file_name);
   if (uri.empty()) {
     return std::nullopt;
   }
@@ -49,7 +49,7 @@ std::optional<std::vector<base::FilePath>> GetOrCreateEmptyFilesUnderDownloads(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> uris =
-      Java_ExtensionUtilBridge_getOrCreateEmptyFilesUnderDownloads(
+      ExtensionUtilBridgeJni::getOrCreateEmptyFilesUnderDownloads(
           env, content_uri->value(), dot_extensions);
   if (uris.empty()) {
     return std::nullopt;
@@ -65,9 +65,8 @@ std::optional<std::vector<base::FilePath>> GetOrCreateEmptyFilesUnderDownloads(
 }  // namespace extensions
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JBitmap>
 JNI_ExtensionUtilBridge_GetExtensionOmniboxIcon(
-    JNIEnv* env,
     Profile* profile,
     const std::string& extension_id) {
   CHECK(profile);

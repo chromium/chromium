@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_EXTENSIONS_EXTENSION_INSTALL_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_EXTENSIONS_EXTENSION_INSTALL_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/extensions/extension_install_prompt.h"
+#include "chrome/browser/ui/android/extensions/jni_headers/ExtensionInstallDialogBridge_shared_jni.h"
 
 namespace content {
 class WebContents;
@@ -51,7 +50,7 @@ class ExtensionInstallDialogViewAndroid {
   std::unique_ptr<InstallPromptData> prompt_;
   ExtensionInstallPrompt::DoneCallback done_callback_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JExtensionInstallDialogBridge> java_object_;
 };
 
 }  // namespace extensions

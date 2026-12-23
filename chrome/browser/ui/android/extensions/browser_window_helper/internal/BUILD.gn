@@ -22,8 +22,8 @@ source_set("internal") {
     "extension_browser_window_helper_bridge.cc",
     "extension_browser_window_helper_bridge.h",
   ]
+  public_deps = [ ":jni" ]
   deps = [
-    ":jni",
     "//base",
     "//chrome/browser/extensions",
     "//chrome/browser/ui/browser_window",

@@ -223,7 +223,7 @@ void CloseWindowAndWait(BrowserWindowInterface* window) {
   TabListInterface* tab_list = TabListInterface::From(window);
   ASSERT_TRUE(tab_list);
   TabModel* tab_model = static_cast<TabModel*>(tab_list);
-  int window_id = Java_TabWindowManagerNativeTestSupport_getWindowIdForModel(
+  int window_id = TabWindowManagerNativeTestSupportJni::getWindowIdForModel(
       env, tab_model->GetJavaObject());
   ASSERT_NE(window_id, -1);
 #endif
@@ -237,7 +237,7 @@ void CloseWindowAndWait(BrowserWindowInterface* window) {
   // On Android we have to wait for the headless TabModelSelector to be created.
   base::RunLoop run_loop;
   base::OnceClosure quit_closure = run_loop.QuitClosure();
-  Java_TabWindowManagerNativeTestSupport_waitForTabModelSelectorWithId(
+  TabWindowManagerNativeTestSupportJni::waitForTabModelSelectorWithId(
       env, window_id,
       base::android::ToJniCallback(env, std::move(quit_closure)));
   run_loop.Run();

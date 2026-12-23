@@ -933,7 +933,7 @@ IN_PROC_BROWSER_TEST_F(WebAuthFlowBrowserTest,
 IN_PROC_BROWSER_TEST_F(WebAuthFlowBrowserTest,
                        JavaStartActivityFails_ReportsCannotCreateWindow) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PopupCreatorImpl_setTryStartActivityResultForTesting(env, false);
+  PopupCreatorImplJni::setTryStartActivityResultForTesting(env, false);
 
   const GURL auth_url = embedded_test_server()->GetURL("/title1.html");
 

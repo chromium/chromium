@@ -28,22 +28,20 @@ ExtensionTestMessageListenerAndroid::ExtensionTestMessageListenerAndroid(
 ExtensionTestMessageListenerAndroid::~ExtensionTestMessageListenerAndroid() =
     default;
 
-bool ExtensionTestMessageListenerAndroid::WasSatisfied(JNIEnv* env) {
+bool ExtensionTestMessageListenerAndroid::WasSatisfied() {
   return listener_->was_satisfied();
 }
 
-void ExtensionTestMessageListenerAndroid::Reply(JNIEnv* env,
-                                                const std::string& message) {
+void ExtensionTestMessageListenerAndroid::Reply(const std::string& message) {
   listener_->Reply(message);
 }
 
-std::string ExtensionTestMessageListenerAndroid::GetMessage(JNIEnv* env) {
+std::string ExtensionTestMessageListenerAndroid::GetMessage() {
   return listener_->message();
 }
 
 jni_zero::JniUniquePtr<ExtensionTestMessageListenerAndroid>
-JNI_ExtensionTestMessageListener_Create(JNIEnv* env,
-                                        const std::string& expected_message,
+JNI_ExtensionTestMessageListener_Create(const std::string& expected_message,
                                         bool will_reply) {
   return jni_zero::MakeUnique<ExtensionTestMessageListenerAndroid>(
       expected_message, will_reply);

@@ -39,19 +39,19 @@ constexpr gfx::Size kMaxSize = {800, 600};
 }  // namespace
 
 // static
-ScopedJavaLocalRef<jobject> ExtensionActionPopupContents::Create(
-    std::unique_ptr<ExtensionViewHost> host,
-    bool inspect_with_devtools,
-    ShowPopupCallback callback) {
+ScopedJavaLocalRef<JExtensionActionPopupContents>
+ExtensionActionPopupContents::Create(std::unique_ptr<ExtensionViewHost> host,
+                                     bool inspect_with_devtools,
+                                     ShowPopupCallback callback) {
   WebContents* web_contents = host->host_contents();
   auto contents = jni_zero::MakeUnique<ExtensionActionPopupContents>(
       std::move(host), inspect_with_devtools, std::move(callback));
   // Borrowed: the Java constructor only stores the JniUniquePtr, so the object
   // outlives this function.
   ExtensionActionPopupContents* self = contents.get();
-  ScopedJavaLocalRef<jobject> java_object =
-      Java_ExtensionActionPopupContents_Constructor(
-          AttachCurrentThread(), std::move(contents), web_contents);
+  ScopedJavaLocalRef<JExtensionActionPopupContents> java_object =
+      ExtensionActionPopupContentsJni::New(AttachCurrentThread(),
+                                           std::move(contents), web_contents);
   self->java_object_.Reset(java_object);
   self->AttachToHost();
   return java_object;
@@ -109,8 +109,8 @@ void ExtensionActionPopupContents::RenderFrameHostChanged(
 void ExtensionActionPopupContents::ResizeDueToAutoResize(
     content::WebContents* web_contents,
     const gfx::Size& new_size) {
-  Java_ExtensionActionPopupContents_resizeDueToAutoResize(
-      AttachCurrentThread(), java_object_, new_size.width(), new_size.height());
+  java_object_->resizeDueToAutoResize(AttachCurrentThread(), new_size.width(),
+                                      new_size.height());
 }
 
 void ExtensionActionPopupContents::RenderFrameCreated(
@@ -129,8 +129,10 @@ bool ExtensionActionPopupContents::HandleKeyboardEvent(
   if (event.os_event.is_null()) {
     return false;
   }
-  return Java_ExtensionActionPopupContents_handleKeyboardEvent(
-      AttachCurrentThread(), java_object_, event.os_event);
+  // `gfx::NativeEvent` is an untyped `jobject` ref on Android; for a
+  // `NativeWebKeyboardEvent` it holds a `KeyEvent`.
+  return java_object_->handleKeyboardEvent(AttachCurrentThread(),
+                                           event.os_event.As<JKeyEvent>());
 }
 
 void ExtensionActionPopupContents::OnLoaded() {
@@ -142,8 +144,7 @@ void ExtensionActionPopupContents::OnLoaded() {
         host_->host_contents(), DevToolsToggleAction::ShowConsolePanel(),
         DevToolsOpenedByAction::kContextMenuInspect);
   }
-  Java_ExtensionActionPopupContents_onLoaded(AttachCurrentThread(),
-                                             java_object_);
+  java_object_->onLoaded(AttachCurrentThread());
 }
 
 void ExtensionActionPopupContents::LoadInitialPage() {
@@ -158,8 +159,7 @@ void ExtensionActionPopupContents::SetUpNewMainFrame(
 void ExtensionActionPopupContents::HandleCloseExtensionHost(
     ExtensionHost* host) {
   CHECK_EQ(host, host_.get(), base::NotFatalUntil::M162);
-  Java_ExtensionActionPopupContents_onClose(AttachCurrentThread(),
-                                            java_object_);
+  java_object_->onClose(AttachCurrentThread());
 }
 
 

@@ -16,7 +16,7 @@ namespace extensions {
 void ExtensionDeveloperPrivateBridge::ShowSiteSettings(
     const std::string& extension_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionDeveloperPrivateBridge_showSiteSettings(env, extension_id);
+  ExtensionDeveloperPrivateBridgeJni::showSiteSettings(env, extension_id);
 }
 
 }  // namespace extensions

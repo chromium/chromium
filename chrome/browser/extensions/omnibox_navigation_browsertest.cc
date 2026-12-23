@@ -34,8 +34,8 @@ void SendToOmniboxAndSubmit(BrowserWindowInterface* browser, const GURL& url) {
   TabListInterface* tab_list = TabListInterface::From(browser);
   CHECK(tab_list);
   TabModel* tab_model = static_cast<TabModel*>(tab_list);
-  chrome::android::Java_OmniboxTestUtils_loadUrlFromOmnibox(
-      env, tab_model->GetJavaObject(), url.spec());
+  OmniboxTestUtilsJni::loadUrlFromOmnibox(env, tab_model->GetJavaObject(),
+                                          url.spec());
 #else
   ui_test_utils::SendToOmniboxAndSubmit(browser, url.spec());
 #endif

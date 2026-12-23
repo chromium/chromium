@@ -94,11 +94,11 @@ void ExtensionInstallDialogViewAndroid::Show(
   // Java only destroys the object when the dialog is dismissed.
   ExtensionInstallDialogViewAndroid* self = dialog.get();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  self->java_object_.Reset(Java_ExtensionInstallDialogBridge_create(
+  self->java_object_.Reset(ExtensionInstallDialogBridgeJni::create(
       env, std::move(dialog), window_android));
 
   self->BuildPropertyModel();
-  Java_ExtensionInstallDialogBridge_showDialog(env, self->java_object_);
+  self->java_object_->showDialog(env);
 }
 
 ExtensionInstallDialogViewAndroid::ExtensionInstallDialogViewAndroid(
@@ -182,8 +182,8 @@ void ExtensionInstallDialogViewAndroid::BuildPropertyModel() {
         base::FeatureList::IsEnabled(
             extensions_features::kExtensionInstallSiteAccessOptions) &&
         prompt_->type() == InstallPromptData::INSTALL_PROMPT;
-    Java_ExtensionInstallDialogBridge_withPermissions(
-        env, java_object_, permissions_heading, permissions.permissions,
+    java_object_->withPermissions(
+        env, permissions_heading, permissions.permissions,
         permissions.visible_details, permissions.collapsed_details,
         permissions_show_details, permissions_hide_details, show_bullet_points);
   }
@@ -196,14 +196,13 @@ void ExtensionInstallDialogViewAndroid::BuildPropertyModel() {
     std::u16string justification_placeholder = l10n_util::GetStringUTF16(
         IDS_ENTERPRISE_EXTENSION_REQUEST_JUSTIFICATION_PLACEHOLDER);
 
-    Java_ExtensionInstallDialogBridge_withJustification(
-        env, java_object_, justification_heading, justification_placeholder);
+    java_object_->withJustification(env, justification_heading,
+                                    justification_placeholder);
   }
 
   if (has_site_access_options) {
-    Java_ExtensionInstallDialogBridge_withSiteAccessOptions(
-        env, java_object_, prompt_->GetPermissionsHeading(),
-        prompt_->GetSiteAccessHeader(),
+    java_object_->withSiteAccessOptions(
+        env, prompt_->GetPermissionsHeading(), prompt_->GetSiteAccessHeader(),
         prompt_->GetSiteAccessOnClickOptionText(),
         prompt_->GetSiteAccessOnClickOptionSubtext(),
         prompt_->GetSiteAccessAlwaysOptionText(),
@@ -227,13 +226,12 @@ void ExtensionInstallDialogViewAndroid::BuildPropertyModel() {
     std::string store_url = extension_urls::GetWebstoreItemDetailURLPrefix() +
                             prompt_->extension()->id();
 
-    Java_ExtensionInstallDialogBridge_withWebstoreData(
-        env, java_object_, store_link_text, rating_count_text, user_count_text,
-        average_rating, store_url);
+    java_object_->withWebstoreData(env, store_link_text, rating_count_text,
+                                   user_count_text, average_rating, store_url);
   }
 
-  Java_ExtensionInstallDialogBridge_buildDialog(
-      env, java_object_, prompt_->GetDialogTitle(), prompt_->icon().AsBitmap(),
+  java_object_->buildDialog(
+      env, prompt_->GetDialogTitle(), prompt_->icon().AsBitmap(),
       prompt_->GetAcceptButtonLabel(), prompt_->GetAbortButtonLabel());
 }
 

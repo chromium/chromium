@@ -53,14 +53,14 @@ ExtensionActionContextMenuBridge::ExtensionActionContextMenuBridge(
 
 ExtensionActionContextMenuBridge::~ExtensionActionContextMenuBridge() = default;
 
-ScopedJavaLocalRef<jobject>
-ExtensionActionContextMenuBridge::GetMenuModelBridge(JNIEnv* env) {
-  return menu_model_bridge_->GetJavaObject().AsLocalRef(env);
+ScopedJavaLocalRef<JMenuModelBridge>
+ExtensionActionContextMenuBridge::GetMenuModelBridge() {
+  return ScopedJavaLocalRef<JMenuModelBridge>(
+      menu_model_bridge_->GetJavaObject());
 }
 
 static jni_zero::JniUniquePtr<ExtensionActionContextMenuBridge>
 JNI_ExtensionActionContextMenuBridge_Init(
-    JNIEnv* env,
     BrowserWindowInterface* browser,
     const ToolbarActionsModel::ActionId& action_id,
     content::WebContents* web_contents,

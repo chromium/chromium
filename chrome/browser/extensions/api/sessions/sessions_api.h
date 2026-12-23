@@ -20,10 +20,6 @@
 #include "extensions/browser/extension_function.h"
 #include "extensions/buildflags/buildflags.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "third_party/jni_zero/jni_zero.h"
-#endif
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 class BrowserWindowInterface;
@@ -39,6 +35,9 @@ class SyncedSession;
 namespace extensions {
 
 class SessionId;
+#if BUILDFLAG(IS_ANDROID)
+struct RecentlyClosedWindowMetadata;
+#endif
 
 class SessionsGetRecentlyClosedFunction : public ExtensionFunction {
  public:
@@ -69,7 +68,7 @@ class SessionsGetRecentlyClosedFunction : public ExtensionFunction {
   api::sessions::Session CreateSessionModel(
       const sessions::tab_restore::Entry& entry);
 #if BUILDFLAG(IS_ANDROID)
-  void OnGetRecentlyClosedWindow(jni_zero::JavaRef<jobject> j_tab_model);
+  void OnGetRecentlyClosedWindow(const RecentlyClosedWindowMetadata& metadata);
 #endif  // BUILDFLAG(IS_ANDROID)
 
   size_t max_results_ = api::sessions::MAX_SESSION_RESULTS;
@@ -132,7 +131,7 @@ class SessionsRestoreFunction : public ExtensionFunction {
   ResponseAction QueryRecentlyClosedEntitiesManager(int instance_id);
 
   // Callback for `QueryRecentlyClosedEntitiesManager()`.
-  void OnGetRecentlyClosedWindow(jni_zero::JavaRef<jobject> j_tab_model);
+  void OnGetRecentlyClosedWindow(const RecentlyClosedWindowMetadata& metadata);
 
   // Callback for browser window creation.
   void OnBrowserWindowCreated(BrowserWindowInterface* browser,

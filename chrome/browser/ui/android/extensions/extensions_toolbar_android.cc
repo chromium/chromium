@@ -63,7 +63,7 @@ namespace extensions {
 
 ExtensionsToolbarAndroid::ExtensionsToolbarAndroid(
     BrowserWindowInterface* browser,
-    JavaRef<jobject> java_object)
+    JavaRef<JExtensionsToolbarBridge> java_object)
     : browser_(browser),
       toolbar_view_model_(std::make_unique<ExtensionsToolbarViewModel>(
           this,
@@ -88,8 +88,7 @@ ExtensionsToolbarAndroid::ExtensionsToolbarAndroid(
 ExtensionsToolbarAndroid::~ExtensionsToolbarAndroid() = default;
 
 bool ExtensionsToolbarAndroid::HasActivePopup() {
-  return Java_ExtensionsToolbarBridge_hasActivePopup(AttachCurrentThread(),
-                                                     java_object_);
+  return java_object_->hasActivePopup(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::TriggerPopup(
@@ -98,8 +97,8 @@ void ExtensionsToolbarAndroid::TriggerPopup(
     PopupShowAction show_action,
     ShowPopupCallback callback) {
   bool inspect_with_devtools = show_action == PopupShowAction::kShowAndInspect;
-  Java_ExtensionsToolbarBridge_triggerPopup(
-      AttachCurrentThread(), java_object_, action_id,
+  java_object_->triggerPopup(
+      AttachCurrentThread(), action_id,
       ExtensionActionPopupContents::Create(
           std::move(host), inspect_with_devtools, std::move(callback)),
       inspect_with_devtools);
@@ -107,8 +106,7 @@ void ExtensionsToolbarAndroid::TriggerPopup(
 
 void ExtensionsToolbarAndroid::ShowContextMenu(
     const ToolbarActionsModel::ActionId& action_id) {
-  Java_ExtensionsToolbarBridge_showContextMenu(AttachCurrentThread(),
-                                               java_object_, action_id);
+  java_object_->showContextMenu(AttachCurrentThread(), action_id);
 }
 
 std::unique_ptr<ExtensionActionViewModel>
@@ -121,7 +119,7 @@ ExtensionsToolbarAndroid::CreateActionViewModel(
                                                        action_id, this));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JRequestAccessButtonParams>
 ExtensionsToolbarAndroid::GetRequestAccessButtonParams(
     JNIEnv* env,
     content::WebContents* web_contents) {
@@ -132,7 +130,7 @@ ExtensionsToolbarAndroid::GetRequestAccessButtonParams(
     request_access_button_params_ =
         ExtensionsToolbarViewModel::RequestAccessButtonParams();
   }
-  return Java_RequestAccessButtonParams_Constructor(
+  return RequestAccessButtonParamsJni::New(
       env, request_access_button_params_.extension_ids,
       request_access_button_params_.tooltip_text);
 }
@@ -140,26 +138,21 @@ ExtensionsToolbarAndroid::GetRequestAccessButtonParams(
 void ExtensionsToolbarAndroid::OnRequestAccessButtonParamsChanged(
     content::WebContents* web_contents) {
   request_access_button_params_ = {};
-  Java_ExtensionsToolbarBridge_onRequestAccessButtonParamsChanged(
-      AttachCurrentThread(), java_object_);
+  java_object_->onRequestAccessButtonParamsChanged(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::HideActivePopup() {
-  return Java_ExtensionsToolbarBridge_hideActivePopup(AttachCurrentThread(),
-                                                      java_object_);
+  return java_object_->hideActivePopup(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::CloseExtensionsMenuIfOpen() {
-  Java_ExtensionsToolbarBridge_closeExtensionsMenuIfOpen(AttachCurrentThread(),
-                                                         java_object_);
+  java_object_->closeExtensionsMenuIfOpen(AttachCurrentThread());
 }
 
 bool ExtensionsToolbarAndroid::CanShowToolbarActionPopupForAPICall(
     const std::string& action_id) {
-  return !Java_ExtensionsToolbarBridge_hasPoppedOutAction(AttachCurrentThread(),
-                                                          java_object_) &&
-         !Java_ExtensionsToolbarBridge_hasActivePopup(AttachCurrentThread(),
-                                                      java_object_);
+  return !java_object_->hasPoppedOutAction(AttachCurrentThread()) &&
+         !java_object_->hasActivePopup(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::ToggleExtensionsMenu() {
@@ -169,30 +162,26 @@ void ExtensionsToolbarAndroid::ToggleExtensionsMenu() {
 }
 
 void ExtensionsToolbarAndroid::ShowManageExtensionsIPH() {
-  Java_ExtensionsToolbarBridge_showManageExtensionsIPH(AttachCurrentThread(),
-                                                       java_object_);
+  java_object_->showManageExtensionsIPH(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::ShowPinnedByDefaultIPH(
     const std::string& extension_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_ExtensionsToolbarBridge_showPinnedByDefaultIPH(env, java_object_,
-                                                      extension_id);
+  java_object_->showPinnedByDefaultIPH(env, extension_id);
 }
 
 void ExtensionsToolbarAndroid::OnActionsInitialized() {
   for (const auto& action_id : toolbar_view_model_->GetAllActionIds()) {
     RegisterIconObserverForAction(action_id);
   }
-  Java_ExtensionsToolbarBridge_onActionsInitialized(AttachCurrentThread(),
-                                                    java_object_);
+  java_object_->onActionsInitialized(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::OnActionAdded(
     const ToolbarActionsModel::ActionId& action_id) {
   RegisterIconObserverForAction(action_id);
-  Java_ExtensionsToolbarBridge_onActionAdded(AttachCurrentThread(),
-                                             java_object_, action_id);
+  java_object_->onActionAdded(AttachCurrentThread(), action_id);
 }
 
 void ExtensionsToolbarAndroid::OnActionRemoved(
@@ -208,8 +197,7 @@ void ExtensionsToolbarAndroid::OnActionRemoved(
 
 void ExtensionsToolbarAndroid::OnActionUpdated(
     const ToolbarActionsModel::ActionId& action_id) {
-  Java_ExtensionsToolbarBridge_onActionUpdated(AttachCurrentThread(),
-                                               java_object_, action_id);
+  java_object_->onActionUpdated(AttachCurrentThread(), action_id);
 }
 
 void ExtensionsToolbarAndroid::OnPinnedActionsChanged() {
@@ -227,8 +215,7 @@ void ExtensionsToolbarAndroid::OnActiveWebContentsChanged(
     content::WebContents* web_contents) {
   request_access_button_params_ =
       ExtensionsToolbarViewModel::RequestAccessButtonParams();
-  Java_ExtensionsToolbarBridge_onActiveWebContentsChanged(
-      AttachCurrentThread(), java_object_, web_contents);
+  java_object_->onActiveWebContentsChanged(AttachCurrentThread(), web_contents);
   if (web_contents) {
     extensions::MaybeShowExtensionControlledNewTabPage(browser_, web_contents);
     MaybeShowManageSiteAccessIPH(*web_contents);
@@ -256,8 +243,8 @@ void ExtensionsToolbarAndroid::MaybeShowManageSiteAccessIPH(
     return;
   }
 
-  Java_ExtensionsToolbarBridge_showManageSiteAccessIPH(
-      AttachCurrentThread(), java_object_, eligible_extension->id(),
+  java_object_->showManageSiteAccessIPH(
+      AttachCurrentThread(), eligible_extension->id(),
       ui_util::GetFixupExtensionNameForUIDisplay(eligible_extension->name()));
 }
 
@@ -314,11 +301,11 @@ bool ExtensionsToolbarAndroid::IsExtensionEligibleForManageSiteAccessIPH(
 }
 
 void ExtensionsToolbarAndroid::OnToolbarControlStateUpdated() {
-  Java_ExtensionsToolbarBridge_onToolbarControlStateUpdated(
-      AttachCurrentThread(), java_object_);
+  java_object_->onToolbarControlStateUpdated(AttachCurrentThread());
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> ExtensionsToolbarAndroid::GetAction(
+jni_zero::ScopedJavaLocalRef<JExtensionAction>
+ExtensionsToolbarAndroid::GetAction(
     JNIEnv* env,
     const ToolbarActionsModel::ActionId& action_id,
     content::WebContents* web_contents) {
@@ -332,16 +319,16 @@ jni_zero::ScopedJavaLocalRef<jobject> ExtensionsToolbarAndroid::GetAction(
   ExtensionActionViewModel::HoverCardUiState ui_state =
       action->GetHoverCardUiState(hover_card_state, web_contents);
 
-  ScopedJavaLocalRef<jobject> java_hover_card_state =
-      Java_HoverCardState_Constructor(
+  ScopedJavaLocalRef<JExtensionAction_HoverCardState> java_hover_card_state =
+      ExtensionAction_HoverCardStateJni::New(
           env, static_cast<int>(hover_card_state.site_access),
           ui_state.site_access_title, ui_state.site_access_description,
           static_cast<int>(hover_card_state.policy), ui_state.policy_text);
 
-  return Java_ExtensionAction_Constructor(
-      env, action_id, action->GetActionName(),
-      action->GetActionTitle(web_contents),
-      action->GetAccessibleName(web_contents), java_hover_card_state);
+  return ExtensionActionJni::New(env, action_id, action->GetActionName(),
+                                 action->GetActionTitle(web_contents),
+                                 action->GetAccessibleName(web_contents),
+                                 java_hover_card_state);
 }
 
 SkBitmap ExtensionsToolbarAndroid::GetIcon(
@@ -413,7 +400,7 @@ class MenuButtonIconSource : public gfx::CanvasImageSource {
 
 }  // namespace
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JExtensionsMenuButtonState>
 ExtensionsToolbarAndroid::GetMenuButtonState(JNIEnv* env,
                                              content::WebContents* web_contents,
                                              int canvas_width_dp,
@@ -437,8 +424,8 @@ ExtensionsToolbarAndroid::GetMenuButtonState(JNIEnv* env,
   const SkBitmap& bitmap =
       image_skia.GetRepresentation(scale_factor).GetBitmap();
 
-  return Java_ExtensionsMenuButtonState_Constructor(env, tooltip,
-                                                    accessible_text, bitmap);
+  return ExtensionsMenuButtonStateJni::New(env, tooltip, accessible_text,
+                                           bitmap);
 }
 
 bool ExtensionsToolbarAndroid::HandleKeyDownEvent(
@@ -500,19 +487,16 @@ void ExtensionsToolbarAndroid::RegisterIconObserverForAction(
 
 void ExtensionsToolbarAndroid::OnActionIconUpdated(
     const ToolbarActionsModel::ActionId& action_id) {
-  Java_ExtensionsToolbarBridge_onActionUpdated(AttachCurrentThread(),
-                                               java_object_, action_id);
+  java_object_->onActionUpdated(AttachCurrentThread(), action_id);
 }
 
 void ExtensionsToolbarAndroid::NotifyActionRemoved(
     const ToolbarActionsModel::ActionId& action_id) {
-  Java_ExtensionsToolbarBridge_onActionRemoved(AttachCurrentThread(),
-                                               java_object_, action_id);
+  java_object_->onActionRemoved(AttachCurrentThread(), action_id);
 }
 
 void ExtensionsToolbarAndroid::NotifyPinnedActionsChanged() {
-  Java_ExtensionsToolbarBridge_onPinnedActionsChanged(AttachCurrentThread(),
-                                                      java_object_);
+  java_object_->onPinnedActionsChanged(AttachCurrentThread());
 }
 
 void ExtensionsToolbarAndroid::MovePinnedAction(
@@ -532,7 +516,7 @@ void ExtensionsToolbarAndroid::MovePinnedActionBy(
 }
 
 static jni_zero::JniUniquePtr<ExtensionsToolbarAndroid>
-JNI_ExtensionsToolbarBridge_Init(JavaRef<jobject> java_object,
+JNI_ExtensionsToolbarBridge_Init(JavaRef<JExtensionsToolbarBridge> java_object,
                                  BrowserWindowInterface* browser) {
   return jni_zero::MakeUnique<ExtensionsToolbarAndroid>(browser, java_object);
 }

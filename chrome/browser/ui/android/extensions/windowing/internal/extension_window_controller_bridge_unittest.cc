@@ -3,8 +3,6 @@
 // found in the LICENSE file.
 #include "chrome/browser/ui/android/extensions/windowing/internal/extension_window_controller_bridge.h"
 
-#include <jni.h>
-
 #include "base/files/scoped_temp_dir.h"
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/mock_window_controller_list_observer.h"
@@ -39,13 +37,12 @@ class ExtensionWindowControllerBridgeUnitTest : public testing::Test {
     SetUpBrowserWindow();
     SetUpTabModel();
     java_test_support_.Reset(
-        Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_Constructor(
+        ExtensionWindowControllerBridgeNativeUnitTestSupportJni::New(
             AttachCurrentThread()));
   }
 
   void TearDown() override {
-    Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_tearDown(
-        AttachCurrentThread(), java_test_support_);
+    java_test_support_->tearDown(AttachCurrentThread());
     test_tab_model_.reset();
     mock_browser_.reset();
     TearDownProfile();
@@ -53,28 +50,26 @@ class ExtensionWindowControllerBridgeUnitTest : public testing::Test {
 
  protected:
   void InvokeJavaOnAddedToTask() const {
-    Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_invokeOnAddedToTask(
-        AttachCurrentThread(), java_test_support_, mock_browser_.get());
+    java_test_support_->invokeOnAddedToTask(AttachCurrentThread(),
+                                            mock_browser_.get());
   }
 
   void InvokeJavaOnFeatureRemoved() const {
-    Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_invokeOnFeatureRemoved(
-        AttachCurrentThread(), java_test_support_);
+    java_test_support_->invokeOnFeatureRemoved(AttachCurrentThread());
   }
 
   void InvokeJavaOnTaskBoundsChanged() const {
-    Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_invokeOnTaskBoundsChanged(
-        AttachCurrentThread(), java_test_support_);
+    java_test_support_->invokeOnTaskBoundsChanged(AttachCurrentThread());
   }
 
   void InvokeJavaOnTaskFocusChanged(bool has_focus) const {
-    Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_invokeOnTaskFocusChanged(
-        AttachCurrentThread(), java_test_support_, has_focus);
+    java_test_support_->invokeOnTaskFocusChanged(AttachCurrentThread(),
+                                                 has_focus);
   }
 
   ExtensionWindowControllerBridge* InvokeJavaGetNativePtrForTesting() const {
-    return Java_ExtensionWindowControllerBridgeNativeUnitTestSupport_invokeGetNativePtrForTesting(
-        AttachCurrentThread(), java_test_support_);
+    return java_test_support_->invokeGetNativePtrForTesting(
+        AttachCurrentThread());
   }
 
  private:
@@ -126,7 +121,8 @@ class ExtensionWindowControllerBridgeUnitTest : public testing::Test {
   std::unique_ptr<MockBrowserWindowInterface> mock_browser_;
   ui::UnownedUserDataHost unowned_user_data_host_;
   std::unique_ptr<TestTabModel> test_tab_model_;
-  ScopedJavaGlobalRef<jobject> java_test_support_;
+  ScopedJavaGlobalRef<JExtensionWindowControllerBridgeNativeUnitTestSupport>
+      java_test_support_;
 };
 
 TEST_F(ExtensionWindowControllerBridgeUnitTest,

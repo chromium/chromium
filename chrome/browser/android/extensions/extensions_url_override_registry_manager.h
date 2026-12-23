@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_ANDROID_EXTENSIONS_EXTENSIONS_URL_OVERRIDE_REGISTRY_MANAGER_H_
 #define CHROME_BROWSER_ANDROID_EXTENSIONS_EXTENSIONS_URL_OVERRIDE_REGISTRY_MANAGER_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "chrome/browser/android/extensions/extensions_url_override_state_tracker.h"
+#include "chrome/browser/android/extensions/jni_headers/ExtensionsUrlOverrideRegistryManager_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace extensions {
@@ -18,9 +17,8 @@ namespace extensions {
 class ExtensionsUrlOverrideRegistryManager
     : public ExtensionUrlOverrideStateTracker::StateListener {
  public:
-  explicit ExtensionsUrlOverrideRegistryManager(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_object,
+  ExtensionsUrlOverrideRegistryManager(
+      jni_zero::JavaRef<JExtensionsUrlOverrideRegistryManager> j_object,
       Profile* profile);
   virtual ~ExtensionsUrlOverrideRegistryManager();
 
@@ -30,13 +28,14 @@ class ExtensionsUrlOverrideRegistryManager
       const ExtensionsUrlOverrideRegistryManager& client) = delete;
 
   // Called by Java to destroy this object. Do not call directly in C++.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   void OnUrlOverrideEnabled(const std::string& chrome_url_path,
                             bool incognito_enabled) override;
   void OnUrlOverrideDisabled(const std::string& chrome_url_path) override;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<JExtensionsUrlOverrideRegistryManager>
+      j_object_;
   std::unique_ptr<ExtensionUrlOverrideStateTracker> state_tracker_;
 };
 }  // namespace extensions

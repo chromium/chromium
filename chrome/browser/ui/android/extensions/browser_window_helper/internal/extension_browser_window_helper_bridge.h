@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include "chrome/browser/extensions/extension_browser_window_helper.h"
+#include "chrome/browser/ui/android/extensions/browser_window_helper/internal/jni/ExtensionBrowserWindowHelperBridgeImpl_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
@@ -19,9 +20,10 @@ class BrowserWindowInterface;
 // window.
 class ExtensionBrowserWindowHelperBridge final {
  public:
-  ExtensionBrowserWindowHelperBridge(JNIEnv* env,
-                                     jni_zero::JavaRef<jobject> java_bridge,
-                                     BrowserWindowInterface* browser_window);
+  ExtensionBrowserWindowHelperBridge(
+      JNIEnv* env,
+      jni_zero::JavaRef<JExtensionBrowserWindowHelperBridgeImpl> java_bridge,
+      BrowserWindowInterface* browser_window);
   ExtensionBrowserWindowHelperBridge(
       const ExtensionBrowserWindowHelperBridge&) = delete;
   ExtensionBrowserWindowHelperBridge& operator=(
@@ -29,7 +31,7 @@ class ExtensionBrowserWindowHelperBridge final {
   ~ExtensionBrowserWindowHelperBridge();
 
   // Implements Java |ExtensionBrowserWindowHelperBridgeImpl.Natives#destroy|.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
  private:
   jni_zero::ScopedJavaGlobalWeakRef java_bridge_;

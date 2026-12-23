@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "chrome/browser/extensions/extension_view.h"
+#include "chrome/browser/ui/android/extensions/jni_headers/ExtensionActionPopupContents_shared_jni.h"
 #include "chrome/browser/ui/extensions/extension_popup_types.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -34,7 +35,7 @@ class ExtensionActionPopupContents : public content::WebContentsObserver,
                                      public ExtensionView {
  public:
   // Returns the Java peer, which owns the created native object.
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JExtensionActionPopupContents> Create(
       std::unique_ptr<ExtensionViewHost> popup_host,
       bool inspect_with_devtools,
       ShowPopupCallback callback = ShowPopupCallback());
@@ -73,7 +74,7 @@ class ExtensionActionPopupContents : public content::WebContentsObserver,
   std::unique_ptr<ExtensionViewHost> host_;
   const bool inspect_with_devtools_;
   ShowPopupCallback shown_callback_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JExtensionActionPopupContents> java_object_;
 };
 
 }  // namespace extensions

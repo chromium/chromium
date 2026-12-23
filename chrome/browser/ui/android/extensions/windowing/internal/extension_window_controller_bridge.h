@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_EXTENSIONS_WINDOWING_INTERNAL_EXTENSION_WINDOW_CONTROLLER_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_EXTENSIONS_WINDOWING_INTERNAL_EXTENSION_WINDOW_CONTROLLER_BRIDGE_H_
 
-#include <jni.h>
-
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/window_controller.h"
 
@@ -31,15 +29,15 @@ class ExtensionWindowControllerBridge final {
 
   // Implements Java
   // |ExtensionWindowControllerBridgeImpl.Natives#onTaskBoundsChanged|.
-  void OnTaskBoundsChanged(JNIEnv* env);
+  void OnTaskBoundsChanged();
 
   // Implements Java
   // |ExtensionWindowControllerBridgeImpl.Natives#onTaskFocusChanged|.
-  void OnTaskFocusChanged(JNIEnv* env, bool has_focus);
+  void OnTaskFocusChanged(bool has_focus);
 
   // Implements the Java |getExtensionWindowIdForTesting| method in
   // |ExtensionWindowControllerBridgeImpl.Natives|.
-  int GetExtensionWindowIdForTesting(JNIEnv* env);
+  int GetExtensionWindowIdForTesting();
 
   const extensions::BrowserExtensionWindowController&
   GetExtensionWindowControllerForTesting();
