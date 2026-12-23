@@ -150,8 +150,9 @@ BASE_FEATURE(kAgentsOriginGating, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables the <chrome-agent-permission> custom element for agent extensions.
 BASE_FEATURE(kAgentsPermissionElement, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Hosts docked agent panes that show an HTTPS page in a PrivilegedWebContents,
-// which isolates them from other extensions.
+// Hosts docked and hidden agent panes that show an HTTPS page (or HTTP on
+// localhost, for unpacked extensions) in a PrivilegedWebContents, which
+// isolates them from other extensions.
 BASE_FEATURE(kAgentsPwcPanes, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables the shared tabs indicator chip and bubble in agent side panel

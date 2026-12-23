@@ -17,6 +17,7 @@
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -56,7 +57,9 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -834,6 +837,11 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
 class AgentSidePanelCoordinatorPwcBrowserTest
     : public AgentSidePanelCoordinatorBrowserTest {
  protected:
+  AgentSidePanelCoordinatorPwcBrowserTest() {
+    pwc_feature_list_.InitWithFeatures(
+        {features::kAgentsPwcPanes, extensions_features::kApiAgent}, {});
+  }
+
   void SetUpOnMainThread() override {
     AgentSidePanelCoordinatorBrowserTest::SetUpOnMainThread();
     https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
@@ -855,24 +863,29 @@ class AgentSidePanelCoordinatorPwcBrowserTest
     agent.title = u"Agent A";
     agent.website_url = agent_url();
     agent_service()->SetAgentsForTesting({agent});
+    return DockPane(kAgentIdA, agent_url());
+  }
 
+  // Same as above, for an existing agent and `url`.
+  std::string DockPane(const extensions::ExtensionId& agent_id,
+                       const GURL& url) {
     CreatePaneOptions opts;
-    opts.url = agent_url();
+    opts.url = url;
     opts.mode = AgentPaneMode::kCobrowse;
     opts.target_tabs = {
         browser()->GetTabStripModel()->GetActiveTab()->GetHandle()};
-    auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+    auto pane = pane_manager()->CreatePane(agent_id, std::move(opts));
     CHECK(pane.has_value()) << pane.error();
     content::WebContents* web_contents =
         pane_manager()->GetWebContents(pane->pane_id);
     EXPECT_TRUE(content::WaitForLoadStop(web_contents));
-    EXPECT_EQ(agent_url(), web_contents->GetLastCommittedURL());
+    EXPECT_EQ(url, web_contents->GetLastCommittedURL());
     return pane->pane_id;
   }
 
  private:
   net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-  base::test::ScopedFeatureList pwc_feature_list_{features::kAgentsPwcPanes};
+  base::test::ScopedFeatureList pwc_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
@@ -1002,6 +1015,31 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
             content::EvalJs(pane_wc,
                             "navigator.mediaDevices.getDisplayMedia().then("
                             "    () => 'allowed', (e) => e.name)"));
+}
+
+// An unpacked extension can use an HTTP server on localhost as its website.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       UnpackedExtensionCanUseLocalhost) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL("localhost", "/title2.html");
+  extensions::TestExtensionDir extension_dir;
+  extension_dir.WriteManifest(base::StringPrintf(
+      R"({
+        "name": "Local agent",
+        "version": "1",
+        "manifest_version": 3,
+        "agent": {"homepage_url": "%s"}
+      })",
+      url.spec().c_str()));
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ChromeTestExtensionLoader(browser()->GetProfile())
+          .LoadExtension(extension_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  content::WebContents* pane_wc =
+      pane_manager()->GetWebContents(DockPane(extension->id(), url));
+  EXPECT_NE(nullptr, pwc::PrivilegedWebContents::FromWebContents(pane_wc));
+  EXPECT_EQ("Title Of Awesomeness", content::EvalJs(pane_wc, "document.title"));
 }
 
 // An extension that can inject into every page injects into an ordinary tab at

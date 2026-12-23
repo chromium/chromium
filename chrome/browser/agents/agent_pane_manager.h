@@ -49,9 +49,10 @@ enum class AgentPaneMode {
   // Docked in a window's side panel and bound to one or more target tabs.
   // The `WebContents` is owned by `AgentPaneManager`. With
   // `features::kAgentsPwcPanes`, panes that `CreatePane()` creates in this mode
-  // or in `kHidden` on an HTTPS URL are hosted in a
-  // `pwc::PrivilegedWebContents`, and can't move to `kTab` or `kPip`. Existing
-  // tabs that are docked keep their ordinary `WebContents`.
+  // or in `kHidden` on an HTTPS URL (or HTTP on localhost, for unpacked
+  // extensions) are hosted in a `pwc::PrivilegedWebContents`, and can't move to
+  // `kTab` or `kPip`. Existing tabs that are docked keep their ordinary
+  // `WebContents`.
   kCobrowse,
   // Promoted to a normal tab in a browser window's tab strip. The
   // `WebContents` is owned by that window's `TabStripModel`.

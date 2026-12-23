@@ -159,6 +159,7 @@ if (!is_android) {
       "//content/public/browser",
       "//extensions/browser",
       "//extensions/common:mojom",
+      "//net",
       "//ui/base",
       "//ui/display",
     ]

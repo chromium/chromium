@@ -82,16 +82,23 @@ class PwcPolicyDelegate {
 // tests and for components whose allowlists do not change at runtime.
 class FixedPwcPolicyDelegate : public PwcPolicyDelegate {
  public:
-  FixedPwcPolicyDelegate(std::vector<url::Origin> navigation_allowlist,
-                         std::vector<url::Origin> capability_allowlist);
+  // `insecure_localhost_allowlist` lists the HTTP origins in
+  // `navigation_allowlist` that may be used for local development (see
+  // AllowsInsecureDevOrigin()). Origins that are not on localhost are ignored.
+  FixedPwcPolicyDelegate(
+      std::vector<url::Origin> navigation_allowlist,
+      std::vector<url::Origin> capability_allowlist,
+      std::vector<url::Origin> insecure_localhost_allowlist = {});
   ~FixedPwcPolicyDelegate() override;
 
   bool IsNavigationAllowed(const url::Origin& origin) const override;
   bool IsCapabilityOrigin(const url::Origin& origin) const override;
+  bool AllowsInsecureDevOrigin(const url::Origin& origin) const override;
 
  private:
   const std::vector<url::Origin> navigation_allowlist_;
   const std::vector<url::Origin> capability_allowlist_;
+  const std::vector<url::Origin> insecure_localhost_allowlist_;
 };
 
 // The policy a PrivilegedWebContents enforces: the component identity and

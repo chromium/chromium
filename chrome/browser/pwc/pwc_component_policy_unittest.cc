@@ -224,6 +224,27 @@ TEST_F(PwcInsecureDevOriginTest, DelegateStillNarrows) {
   EXPECT_FALSE(policy.IsCapabilityOrigin(other));
 }
 
+// FixedPwcPolicyDelegate opts in only the localhost origins it is told to.
+TEST_F(PwcInsecureDevOriginTest, FixedDelegateOptsInListedLocalhostOrigins) {
+  const url::Origin localhost = Origin("http://localhost:8080");
+  const url::Origin loopback = Origin("http://127.0.0.1:8080");
+  const url::Origin unlisted = Origin("http://localhost:9090");
+  PwcComponentPolicy policy(
+      PrivilegedComponent::kTestComponent,
+      std::make_unique<FixedPwcPolicyDelegate>(
+          /*navigation_allowlist=*/
+          std::vector{localhost, loopback, unlisted, HttpOrigin()},
+          /*capability_allowlist=*/std::vector<url::Origin>(),
+          /*insecure_localhost_allowlist=*/
+          std::vector{localhost, loopback, HttpOrigin()}));
+  EXPECT_TRUE(policy.IsNavigationAllowed(localhost));
+  EXPECT_FALSE(policy.IsCapabilityOrigin(localhost));
+  EXPECT_TRUE(policy.IsNavigationAllowed(loopback));
+  EXPECT_FALSE(policy.IsNavigationAllowed(unlisted));
+  // Listed, but not on localhost.
+  EXPECT_FALSE(policy.IsNavigationAllowed(HttpOrigin()));
+}
+
 // The two-tier guardrail is structural: capability requires navigability, so
 // a delegate granting capability alone grants nothing.
 TEST(PwcComponentPolicyTest, CapabilityRequiresNavigation) {

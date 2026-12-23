@@ -39,4 +39,5 @@ then hosted in a `pwc::PrivilegedWebContents` (see `//chrome/browser/pwc`). For
 now, they can't move to a tab or floating window, navigate to another origin
 (for example, to sign in), or use permissions such as the microphone. Existing
 tabs, tab panes and floating panes aren't isolated, even if they are docked
-later.
+later. For local development, this also works with an `http://localhost` website
+if the extension is loaded unpacked.

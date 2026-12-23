@@ -40,6 +40,7 @@ source_set("pwc") {
   deps = [
     "//chrome/browser:bad_message",
     "//components/back_forward_cache",
+    "//net",
     "//ui/gfx/geometry",
   ]
 }

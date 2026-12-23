@@ -48,10 +48,14 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/common/manifest.h"
 #include "extensions/common/mojom/view_type.mojom.h"
+#include "net/base/url_util.h"
 #include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/display/display.h"
@@ -215,15 +219,36 @@ bool IsWebContentsUrlAllowedForAgent(const Agent& agent,
           AgentPaneManager::IsUrlAllowedForAgent(agent, visible_url));
 }
 
-// Returns true if a new pane showing `url` in `mode` should be hosted in a
-// `PrivilegedWebContents`, which isolates it from other extensions.
-bool ShouldHostInPwc(AgentPaneMode mode, const GURL& url) {
+// Returns true if `url` is an HTTP server on this machine and `agent_id` is an
+// unpacked extension. Loading the agent unpacked is the developer opt-in for
+// HTTP on localhost.
+bool IsLocalDevUrl(Profile* profile,
+                   const extensions::ExtensionId& agent_id,
+                   const GURL& url) {
+  if (!url.SchemeIs(url::kHttpScheme) || !net::IsLocalhost(url)) {
+    return false;
+  }
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(profile)->enabled_extensions().GetByID(
+          agent_id);
+  return extension &&
+         extensions::Manifest::IsUnpackedLocation(extension->location());
+}
+
+// Returns true if a new pane of `agent_id` showing `url` in `mode` should be
+// hosted in a `PrivilegedWebContents`, which isolates it from other extensions.
+bool ShouldHostInPwc(Profile* profile,
+                     const extensions::ExtensionId& agent_id,
+                     AgentPaneMode mode,
+                     const GURL& url) {
   // Extension pages don't need this, because other extensions already can't
   // script or observe them.
   // TODO(crbug.com/593046030): Also host panes created as a tab or floating
   // window.
   return base::FeatureList::IsEnabled(features::kAgentsPwcPanes) &&
-         !IsHostedTabMode(mode) && url.SchemeIs(url::kHttpsScheme);
+         !IsHostedTabMode(mode) &&
+         (url.SchemeIs(url::kHttpsScheme) ||
+          IsLocalDevUrl(profile, agent_id, url));
 }
 
 // Creates a hidden `PrivilegedWebContents` locked to the origin of `url`, which
@@ -237,11 +262,17 @@ std::unique_ptr<pwc::PrivilegedWebContents> CreatePwc(
     Profile* profile,
     const extensions::ExtensionId& agent_id,
     const GURL& url) {
+  const url::Origin origin = url::Origin::Create(url);
+  std::vector<url::Origin> insecure_localhost_allowlist;
+  if (IsLocalDevUrl(profile, agent_id, url)) {
+    insecure_localhost_allowlist.push_back(origin);
+  }
   return pwc::PrivilegedWebContents::Create(
       pwc::PrivilegedComponent::kAgent, profile,
       std::make_unique<pwc::FixedPwcPolicyDelegate>(
-          /*navigation_allowlist=*/std::vector{url::Origin::Create(url)},
-          /*capability_allowlist=*/std::vector<url::Origin>()),
+          /*navigation_allowlist=*/std::vector{origin},
+          /*capability_allowlist=*/std::vector<url::Origin>(),
+          std::move(insecure_localhost_allowlist)),
       {.initially_hidden = true, .isolation_key = agent_id});
 }
 
@@ -546,7 +577,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
   // Exactly one of `pwc` and `web_contents` is set.
   std::unique_ptr<pwc::PrivilegedWebContents> pwc;
   std::unique_ptr<content::WebContents> web_contents;
-  if (ShouldHostInPwc(options.mode, options.url)) {
+  if (ShouldHostInPwc(profile_, agent_id, options.mode, options.url)) {
     pwc = CreatePwc(profile_, agent_id, options.url);
   } else {
     content::WebContents::CreateParams create_params(profile_);

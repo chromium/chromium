@@ -15,6 +15,8 @@
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "content/public/browser/browser_thread.h"
+#include "net/base/url_util.h"
+#include "url/gurl.h"
 #include "url/url_constants.h"
 
 namespace pwc {
@@ -72,9 +74,11 @@ bool PwcPolicyDelegate::AllowsInsecureDevOrigin(
 
 FixedPwcPolicyDelegate::FixedPwcPolicyDelegate(
     std::vector<url::Origin> navigation_allowlist,
-    std::vector<url::Origin> capability_allowlist)
+    std::vector<url::Origin> capability_allowlist,
+    std::vector<url::Origin> insecure_localhost_allowlist)
     : navigation_allowlist_(std::move(navigation_allowlist)),
-      capability_allowlist_(std::move(capability_allowlist)) {}
+      capability_allowlist_(std::move(capability_allowlist)),
+      insecure_localhost_allowlist_(std::move(insecure_localhost_allowlist)) {}
 
 FixedPwcPolicyDelegate::~FixedPwcPolicyDelegate() = default;
 
@@ -86,6 +90,12 @@ bool FixedPwcPolicyDelegate::IsNavigationAllowed(
 bool FixedPwcPolicyDelegate::IsCapabilityOrigin(
     const url::Origin& origin) const {
   return std::ranges::contains(capability_allowlist_, origin);
+}
+
+bool FixedPwcPolicyDelegate::AllowsInsecureDevOrigin(
+    const url::Origin& origin) const {
+  return net::IsLocalhost(origin.GetURL()) &&
+         std::ranges::contains(insecure_localhost_allowlist_, origin);
 }
 
 PwcComponentPolicy::PwcComponentPolicy(

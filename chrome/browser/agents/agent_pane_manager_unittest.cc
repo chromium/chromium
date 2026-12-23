@@ -45,7 +45,10 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/view_type_utils.h"
+#include "extensions/common/extension_builder.h"
+#include "extensions/common/mojom/manifest.mojom.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -2520,7 +2523,8 @@ TEST_F(AgentPaneManagerTest, ActiveTaskProtectsPaneFromFreezingAndEviction) {
 }
 
 // Tests panes with `features::kAgentsPwcPanes`, which hosts docked and hidden
-// panes that show an HTTPS page in a `pwc::PrivilegedWebContents`.
+// panes that show an HTTPS page (or HTTP on localhost, for unpacked extensions)
+// in a `pwc::PrivilegedWebContents`.
 class AgentPaneManagerPwcTest : public AgentPaneManagerTest {
  protected:
   pwc::PrivilegedWebContents* GetPwc(const AgentPaneInfo& pane) {
@@ -2582,11 +2586,48 @@ TEST_F(AgentPaneManagerPwcTest, HostsOnlyOwnedHttpsPanes) {
                                             &window.browser)));
   EXPECT_EQ(nullptr, GetPwc(CreatePaneOrDie(AgentPaneMode::kPip, https_url)));
 
-  // So are HTTP pages, which a `PrivilegedWebContents` doesn't allow.
+  // So are HTTP pages that aren't on localhost.
   AddAgent(kAgentA, GURL("http://agent-a.example/home"));
   EXPECT_EQ(nullptr,
             GetPwc(CreatePaneOrDie(AgentPaneMode::kHidden,
                                    GURL("http://agent-a.example/chat"))));
+}
+
+// Unpacked extensions can use an HTTP server on localhost for development.
+TEST_F(AgentPaneManagerPwcTest, HostsLocalhostPanesOfUnpackedExtensions) {
+  using extensions::mojom::ManifestLocation;
+  static constexpr struct {
+    ManifestLocation location;
+    const char* url;
+    bool expect_pwc;
+  } kTestCases[] = {
+      {ManifestLocation::kUnpacked, "http://localhost:8080/chat", true},
+      {ManifestLocation::kUnpacked, "http://127.0.0.1:8080/chat", true},
+      {ManifestLocation::kCommandLine, "http://localhost:8080/chat", true},
+      {ManifestLocation::kUnpacked, "http://agent-a.example/chat", false},
+      {ManifestLocation::kInternal, "http://localhost:8080/chat", false},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << test_case.url << " " << test_case.location);
+    extensions::ExtensionRegistry::Get(profile())->AddEnabled(
+        extensions::ExtensionBuilder("Agent A")
+            .SetID(kAgentA)
+            .SetLocation(test_case.location)
+            .Build());
+    const GURL url(test_case.url);
+    AddAgent(kAgentA, url);
+
+    pwc::PrivilegedWebContents* pwc =
+        GetPwc(CreatePaneOrDie(AgentPaneMode::kHidden, url));
+    ASSERT_EQ(test_case.expect_pwc, pwc != nullptr);
+    if (pwc) {
+      EXPECT_TRUE(pwc->policy().IsNavigationAllowed(url::Origin::Create(url)));
+      EXPECT_FALSE(pwc->policy().IsCapabilityOrigin(url::Origin::Create(url)));
+      EXPECT_FALSE(pwc->policy().IsNavigationAllowed(
+          url::Origin::Create(GURL("http://localhost:9090"))));
+    }
+  }
 }
 
 // Panes of different agents are isolated from each other, even if both agents
