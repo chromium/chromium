@@ -2594,24 +2594,6 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
-<histogram name="Accessibility.PdfHeuristics.ImageTextBelowPercentage"
-    units="%" expires_after="2027-08-01">
-  <owner>kristislee@google.com</owner>
-  <owner>komo-eng@google.com</owner>
-  <owner>chrome-a11y-core@google.com</owner>
-  <summary>
-    Records the percentage of text runs, outside the top and bottom margins,
-    that are below an image on a PDF page that Chrome doesn't OCR. Images are
-    placed in the tree after all text on their page, so higher values mean the
-    image is read further from where it appears. Only vertical position is
-    compared, so on multi-column pages, text in a later column beside or above
-    the image isn't counted even though it's read before the image. Images
-    inside the top or bottom margin and images covering most of the page aren't
-    recorded. Recorded once per image on pages with text outside the margins
-    when the page's accessibility tree is built.
-  </summary>
-</histogram>
-
 <histogram name="Accessibility.PdfHeuristics.ListEndReason"
     enum="PdfAccessibilityListEndReason" expires_after="2027-08-01">
   <owner>kristislee@google.com</owner>
