@@ -17,6 +17,7 @@
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
+#include "chrome/browser/sessions/session_restore_observer.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -127,16 +128,15 @@ void ProfileDiffAfterRestartRecorder::ResetForTesting() {
 
 void ProfileDiffAfterRestartRecorder::OnProfileSessionRestored(
     Profile* profile,
-    int normal_windows,
-    int app_windows) {
+    const SessionRestoreStateCounts& counts) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!recording_) {
     return;
   }
-  if (normal_windows > 0) {
+  if (counts.normal_windows > 0) {
     restored_normal_profiles_.insert(profile->GetPath());
   }
-  if (app_windows > 0) {
+  if (counts.app_windows > 0) {
     restored_app_profiles_.insert(profile->GetPath());
   }
   MaybeRecordDiff();

@@ -93,9 +93,9 @@ class ProfileDiffAfterRestartRecorder : public SessionRestoreObserver {
   void ResetForTesting();
 
   // SessionRestoreObserver:
-  void OnProfileSessionRestored(Profile* profile,
-                                int normal_windows,
-                                int app_windows) override;
+  void OnProfileSessionRestored(
+      Profile* profile,
+      const SessionRestoreStateCounts& counts) override;
 
  private:
   friend class base::NoDestructor<ProfileDiffAfterRestartRecorder>;

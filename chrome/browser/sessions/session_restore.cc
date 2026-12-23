@@ -558,8 +558,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     }
 
     for (auto& observer : *SessionRestore::observers()) {
-      observer.OnProfileSessionRestored(profile_, counts_.normal_windows,
-                                        counts_.app_windows);
+      observer.OnProfileSessionRestored(profile_, counts_);
     }
   }
 
@@ -787,8 +786,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     // No remaining windows need the saved session data, even if the session
     // was empty and there was no browser to return.
     profile_->GetDefaultStoragePartition()->DeleteStaleSessionData();
-    counts_.normal_windows += counts.normal_windows;
-    counts_.app_windows += counts.app_windows;
+    counts_ = counts;
     if (log_event_) {
       LogSessionServiceRestoreEvent(profile_, window_count, tab_count,
                                     read_error_);
@@ -1624,9 +1622,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
   // SessionRestoreObservers.
   const bool is_foreign_session_restore_;
 
-  // Normal and app window counts restored for this profile, reported to
-  // SessionRestoreObservers when the restore finishes. Tab counts are not
-  // accumulated.
+  // Normal and app window and tab counts restored for this profile, reported to
+  // SessionRestoreObservers when the restore finishes.
   SessionRestore::StateCounts counts_;
 
   // App restores depend on web_app::WebAppProvider on_registry_ready(). This

@@ -12,6 +12,14 @@ namespace sessions {
 struct SessionWindow;
 }  // namespace sessions
 
+// Counts of normal and app windows and tabs restored (or open) for a profile.
+struct SessionRestoreStateCounts {
+  int normal_tabs = 0;
+  int normal_windows = 0;
+  int app_tabs = 0;
+  int app_windows = 0;
+};
+
 // Observer of events during session restore. This observer does not cover
 // SessionRestoreImpl::RestoreForeignTab() which restores a single foreign tab.
 class SessionRestoreObserver {
@@ -41,16 +49,23 @@ class SessionRestoreObserver {
 
   // OnProfileSessionRestored() is called when a session restore for `profile`
   // finishes (either after creating the restored windows and starting tab
-  // loading, or when cancelled), reporting how many normal and app windows were
-  // restored. Both counts are 0 if there was nothing to restore or if the
-  // restore was cancelled. At the point this is called, SessionRestore no
-  // longer reports `profile` as restoring, though concurrent restores of other
-  // profiles may still be in flight (see
-  // SessionRestore::IsAnySessionCurrentlyRestoring()). Restores of a session
-  // from another device do not call this.
-  virtual void OnProfileSessionRestored(Profile* profile,
-                                        int normal_windows,
-                                        int app_windows) {}
+  // loading, or when cancelled), reporting how many normal and app windows and
+  // tabs were restored. All counts are 0 if there was nothing to restore or if
+  // the restore was cancelled. Because this can fire more than once per
+  // profile with per-restore counts, callers that track totals across a
+  // startup should sum the reported counts. Tab counts exclude extra startup
+  // URLs (such as chrome://whats-new) opened after session restore, and
+  // `normal_tabs` is counted before tab group metadata restoration (which may
+  // delete restored tabs). When SessionRestore::CLOBBER_CURRENT_TAB replaces
+  // an existing active tab (such as a New Tab Page during crash restore),
+  // `normal_tabs` currently includes that replaced tab (overcounting by 1).
+  // At the point this is called, SessionRestore no longer reports `profile`
+  // as restoring, though concurrent restores of other profiles may still be
+  // in flight (see SessionRestore::IsAnySessionCurrentlyRestoring()).
+  // Restores of a session from another device do not call this.
+  virtual void OnProfileSessionRestored(
+      Profile* profile,
+      const SessionRestoreStateCounts& counts) {}
 };
 
 #endif  // CHROME_BROWSER_SESSIONS_SESSION_RESTORE_OBSERVER_H_

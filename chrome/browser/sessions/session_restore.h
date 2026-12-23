@@ -41,13 +41,10 @@ using StartupTabs = std::vector<StartupTab>;
 // to BrowserWindowInterface.
 class SessionRestore {
  public:
-  // Struct to hold the number of tabs and windows per profile.
-  struct StateCounts {
-    int normal_tabs = 0;
-    int normal_windows = 0;
-    int app_tabs = 0;
-    int app_windows = 0;
-  };
+  // Same type as SessionRestoreStateCounts, which is declared next to
+  // SessionRestoreObserver because the observer interface reports it. This
+  // alias lets existing callers keep using SessionRestore::StateCounts.
+  using StateCounts = SessionRestoreStateCounts;
 
   // Keys of the per-profile `kPreSmartRestartSessionState` dictionary pref,
   // which holds the tab and window counts saved before a restart. Profile

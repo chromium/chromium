@@ -12,6 +12,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
+#include "chrome/browser/sessions/session_restore_observer.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -143,8 +144,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, RecordsZeroDiffWhenNothingIsLost) {
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
   ASSERT_TRUE(recorder().is_recording_for_testing());
 
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/2,
-                                      /*app_windows=*/1);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 2, .app_windows = 1});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, 0, 1);
@@ -158,8 +159,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, RecordsLostProfiles) {
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
   // Only one of the profiles came back, and it restored no app windows.
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, 2, 1);
@@ -170,10 +171,10 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, RecordsGainedProfilesAsNegative) {
   SetPreRestartCounts(/*normal_profiles=*/1, /*app_profiles=*/std::nullopt);
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
-  recorder().OnProfileSessionRestored(second_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
+  recorder().OnProfileSessionRestored(second_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, -1, 1);
@@ -185,10 +186,10 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, RecordsWindowTypesIndependently) {
 
   // One profile came back with only normal windows, the other with only app
   // windows, so exactly one profile is missing for each window type.
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
-  recorder().OnProfileSessionRestored(second_profile_, /*normal_windows=*/0,
-                                      /*app_windows=*/3);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
+  recorder().OnProfileSessionRestored(second_profile_,
+                                      {.normal_windows = 0, .app_windows = 3});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, 1, 1);
@@ -200,8 +201,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, OnlyRecordsMetricsThatWereSaved) {
   SetPreRestartCounts(/*normal_profiles=*/std::nullopt, /*app_profiles=*/1);
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/1);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 1});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectTotalCount(kNormalHistogram, 0);
@@ -218,8 +219,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, IgnoresZeroSavedCounts) {
                          std::move(profile_dict));
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/1);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 1});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectTotalCount(kNormalHistogram, 0);
@@ -241,10 +242,10 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, CountsEachProfileOnce) {
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
   // A profile can restore browser and app windows in separate passes.
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/2,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 2, .app_windows = 0});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, 1, 1);
@@ -255,8 +256,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, IgnoresProfilesWithoutWindows) {
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
   // A restore that produced nothing does not count as a restored profile.
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/0,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 0, .app_windows = 0});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, 1, 1);
@@ -270,8 +271,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, DoesNotRecordBeforeLaunchesFinish) {
   EXPECT_FALSE(HasPreRestartCounts());
 
   // More profiles may still be launched, so a completed restore is not enough.
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
 
   histogram_tester_.ExpectTotalCount(kNormalHistogram, 0);
   EXPECT_TRUE(recorder().is_recording_for_testing());
@@ -287,8 +288,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest,
   // session restore from the initial restart is still in flight.
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/false);
 
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/1);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 1});
   recorder().OnStartupLaunchesFinished();
 
   histogram_tester_.ExpectUniqueSample(kNormalHistogram, 0, 1);
@@ -299,8 +300,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest, RecordsOnlyOnce) {
   SetPreRestartCounts(/*normal_profiles=*/1, /*app_profiles=*/std::nullopt);
   recorder().OnStartupLaunchesStarting(local_state(), /*was_restarted=*/true);
 
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
   recorder().OnStartupLaunchesFinished();
   // A second launch wave in the same process must not record again.
   recorder().OnStartupLaunchesFinished();
@@ -329,8 +330,8 @@ TEST_F(ProfileDiffAfterRestartRecorderTest,
 
   // A restore notification while not recording is ignored rather than
   // crashing session restore.
-  recorder().OnProfileSessionRestored(first_profile_, /*normal_windows=*/1,
-                                      /*app_windows=*/0);
+  recorder().OnProfileSessionRestored(first_profile_,
+                                      {.normal_windows = 1, .app_windows = 0});
 
   histogram_tester_.ExpectTotalCount(kNormalHistogram, 0);
   histogram_tester_.ExpectTotalCount(kAppHistogram, 0);

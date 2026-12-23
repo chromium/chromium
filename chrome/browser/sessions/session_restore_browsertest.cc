@@ -1327,8 +1327,7 @@ class SessionRestoreCompleteCounter : public SessionRestoreObserver {
 
   int count() const { return count_; }
   Profile* last_profile() const { return last_profile_; }
-  int last_normal_windows() const { return last_normal_windows_; }
-  int last_app_windows() const { return last_app_windows_; }
+  const SessionRestoreStateCounts& last_counts() const { return last_counts_; }
   bool was_restoring_in_started() const { return was_restoring_in_started_; }
   bool was_restoring_in_callback() const { return was_restoring_in_callback_; }
 
@@ -1338,13 +1337,12 @@ class SessionRestoreCompleteCounter : public SessionRestoreObserver {
         SessionRestore::IsAnySessionCurrentlyRestoring();
   }
 
-  void OnProfileSessionRestored(Profile* profile,
-                                int normal_windows,
-                                int app_windows) override {
+  void OnProfileSessionRestored(
+      Profile* profile,
+      const SessionRestoreStateCounts& counts) override {
     ++count_;
     last_profile_ = profile;
-    last_normal_windows_ = normal_windows;
-    last_app_windows_ = app_windows;
+    last_counts_ = counts;
     was_restoring_in_callback_ =
         SessionRestore::IsAnySessionCurrentlyRestoring();
   }
@@ -1352,8 +1350,7 @@ class SessionRestoreCompleteCounter : public SessionRestoreObserver {
  private:
   int count_ = 0;
   raw_ptr<Profile> last_profile_ = nullptr;
-  int last_normal_windows_ = 0;
-  int last_app_windows_ = 0;
+  SessionRestoreStateCounts last_counts_;
   bool was_restoring_in_started_ = false;
   bool was_restoring_in_callback_ = true;
 };
@@ -1489,8 +1486,10 @@ IN_PROC_BROWSER_TEST_P(SessionRestoreWindowCreationDisallowedTest,
             GetBrowserWindowCreationStatusForProfile(*profile));
   EXPECT_EQ(browser_count, GlobalBrowserCollection::GetInstance()->GetSize());
   EXPECT_EQ(counter.count(), 1);
-  EXPECT_EQ(counter.last_normal_windows(), 0);
-  EXPECT_EQ(counter.last_app_windows(), 0);
+  EXPECT_EQ(counter.last_counts().normal_tabs, 0);
+  EXPECT_EQ(counter.last_counts().normal_windows, 0);
+  EXPECT_EQ(counter.last_counts().app_tabs, 0);
+  EXPECT_EQ(counter.last_counts().app_windows, 0);
   EXPECT_FALSE(counter.was_restoring_in_callback());
   EXPECT_FALSE(KeepAliveRegistry::GetInstance()->IsOriginRegistered(
       KeepAliveOrigin::SESSION_RESTORE));
@@ -1507,11 +1506,10 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
                        StartupDoesNotRetryCanceledSessionRestore) {
   // Make a fallback window possible again just before startup regains control.
   class AllowWindowCreationOnCompletion : public SessionRestoreCompleteCounter {
-    void OnProfileSessionRestored(Profile* profile,
-                                  int normal_windows,
-                                  int app_windows) override {
-      SessionRestoreCompleteCounter::OnProfileSessionRestored(
-          profile, normal_windows, app_windows);
+    void OnProfileSessionRestored(
+        Profile* profile,
+        const SessionRestoreStateCounts& counts) override {
+      SessionRestoreCompleteCounter::OnProfileSessionRestored(profile, counts);
       profile->GetPrefs()->ClearPref(
           policy::policy_prefs::kIncognitoModeAvailability);
     }
@@ -1681,10 +1679,12 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
 }
 
 // Verifies that OnProfileSessionRestored() notifies observers when a normal
-// session restore completes, reporting accurate window counts, and that
+// session restore completes, reporting accurate tab and window counts, and that
 // IsAnySessionCurrentlyRestoring() is false inside the callback.
 IN_PROC_BROWSER_TEST_F(SessionRestoreTest, OnProfileSessionRestored) {
   Profile* profile = browser()->GetProfile();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetUrl1()));
+  ASSERT_TRUE(AddTabAtIndex(1, GetUrl2(), ui::PAGE_TRANSITION_TYPED));
 
   SessionRestoreCompleteCounter counter;
   EXPECT_FALSE(SessionRestore::IsAnySessionCurrentlyRestoring());
@@ -1695,19 +1695,24 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, OnProfileSessionRestored) {
 
   EXPECT_EQ(counter.count(), 1);
   EXPECT_EQ(counter.last_profile(), profile);
-  EXPECT_EQ(counter.last_normal_windows(), 1);
-  EXPECT_EQ(counter.last_app_windows(), 0);
+  EXPECT_EQ(counter.last_counts().normal_tabs, 2);
+  EXPECT_EQ(counter.last_counts().normal_windows, 1);
+  EXPECT_EQ(counter.last_counts().app_tabs, 0);
+  EXPECT_EQ(counter.last_counts().app_windows, 0);
   EXPECT_TRUE(counter.was_restoring_in_started());
   EXPECT_FALSE(counter.was_restoring_in_callback());
   EXPECT_FALSE(SessionRestore::IsAnySessionCurrentlyRestoring());
 }
 
-// Verifies that OnProfileSessionRestored() reports correct window counts when
-// restoring both normal and app windows, and that
-// IsAnySessionCurrentlyRestoring() returns false inside the observer callback.
+// Verifies that OnProfileSessionRestored() reports correct tab and window
+// counts when restoring both normal and app windows, excludes extra startup
+// URLs from restored tab counts, and that IsAnySessionCurrentlyRestoring()
+// returns false inside the observer callback.
 IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
                        OnProfileSessionRestoredWithNormalAndAppWindows) {
   Profile* profile = browser()->GetProfile();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetUrl1()));
+  ASSERT_TRUE(AddTabAtIndex(1, GetUrl2(), ui::PAGE_TRANSITION_TYPED));
 
   // Create two trusted app popup browsers of TYPE_APP so the app window count
   // is 2, distinct from the 1 normal browser window.
@@ -1756,20 +1761,26 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
   EXPECT_FALSE(SessionRestore::IsAnySessionCurrentlyRestoring());
   EXPECT_EQ(counter.count(), 0);
 
-  SessionRestore::RestoreSession(profile, nullptr,
-                                 SessionRestore::SYNCHRONOUS |
-                                     SessionRestore::RESTORE_APPS |
-                                     SessionRestore::RESTORE_BROWSER,
-                                 {});
+  // Include an extra startup URL (like chrome://whats-new) to verify it is
+  // opened in the restored window without inflating counts.normal_tabs.
+  BrowserWindowInterface* restored_browser = SessionRestore::RestoreSession(
+      profile, nullptr,
+      SessionRestore::SYNCHRONOUS | SessionRestore::RESTORE_APPS |
+          SessionRestore::RESTORE_BROWSER,
+      StartupTabs{StartupTab(GetUrl3())});
+  ASSERT_TRUE(restored_browser);
 
   EXPECT_EQ(counter.count(), 1);
   EXPECT_EQ(counter.last_profile(), profile);
-  EXPECT_EQ(counter.last_normal_windows(), 1);
-  EXPECT_EQ(counter.last_app_windows(), 2);
+  EXPECT_EQ(counter.last_counts().normal_tabs, 2);
+  EXPECT_EQ(counter.last_counts().normal_windows, 1);
+  EXPECT_EQ(counter.last_counts().app_tabs, 2);
+  EXPECT_EQ(counter.last_counts().app_windows, 2);
   EXPECT_TRUE(counter.was_restoring_in_started());
   EXPECT_FALSE(counter.was_restoring_in_callback());
   EXPECT_FALSE(SessionRestore::IsAnySessionCurrentlyRestoring());
   EXPECT_EQ(3u, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(restored_browser->GetTabStripModel()->count(), 3);
 
   keep_alive.reset();
   profile_keep_alive.reset();
