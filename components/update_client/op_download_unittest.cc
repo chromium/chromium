@@ -35,6 +35,7 @@
 #include "components/update_client/crx_downloader_factory.h"
 #include "components/update_client/persisted_data.h"
 #include "components/update_client/test_configurator.h"
+#include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/update_engine.h"
 #include "crypto/hash.h"
@@ -420,5 +421,89 @@ TEST_F(OpDownloadTest, ForwardsExpectedSize) {
       data.length(), base::HexEncode(crypto::hash::Sha256(data)));
   ASSERT_TRUE(outcome_.has_value());
   EXPECT_EQ(recorded_expected_size_, static_cast<int64_t>(data.length()));
+}
+
+TEST_F(OpDownloadTest, MeteredConnectionBlocksDisallowedDownload) {
+  base::HistogramTester histograms;
+  const std::string data = "data";
+  scoped_refptr<TestConfigurator> config = MakeConfigurator(
+      data,
+      {.url = GURL("http://test"),
+       .downloader = CrxDownloader::DownloadMetrics::Downloader::kUrlFetcher,
+       .error = 0,
+       .downloaded_bytes = 4,
+       .total_bytes = 4,
+       .download_time_ms = 10},
+      /*expected_allow_updates_on_metered_connection=*/false);
+  config->SetIsNetworkConnectionMetered(true);
+
+  bool saw_downloading = false;
+  DownloadOperation(config, "appid", /*is_foreground=*/false,
+                    /*allow_updates_on_metered_connection=*/false,
+                    {GURL("http://localhost:111")}, data.length(),
+                    base::HexEncode(crypto::hash::Sha256(data)),
+                    MakePingCallback(),
+                    base::BindLambdaForTesting([&](ComponentState state) {
+                      if (state == ComponentState::kDownloading) {
+                        saw_downloading = true;
+                      }
+                    }),
+                    MakeProgressCallback(), {}, MakeDoneCallback());
+  runloop_.Run();
+
+  EXPECT_FALSE(saw_downloading);
+  ASSERT_FALSE(outcome_.has_value());
+  EXPECT_EQ(outcome_.error().category, ErrorCategory::kService);
+  EXPECT_EQ(outcome_.error().code,
+            std::to_underlying(ServiceError::UPDATE_DISABLED));
+  EXPECT_FALSE(recorded_expected_size_.has_value());
+  EXPECT_TRUE(pings_.empty());
+  histograms.ExpectTotalCount("UpdateClient.CrxDownloader.FinalDownloader", 0);
+  histograms.ExpectTotalCount("UpdateClient.DownloadTime2", 0);
+}
+
+TEST_F(OpDownloadTest, MeteredConnectionAllowsPermittedDownload) {
+  const std::string data = "data";
+  scoped_refptr<TestConfigurator> config = MakeConfigurator(
+      data,
+      {.url = GURL("http://test"),
+       .downloader = CrxDownloader::DownloadMetrics::Downloader::kUrlFetcher,
+       .error = 0,
+       .downloaded_bytes = 4,
+       .total_bytes = 4,
+       .download_time_ms = 10},
+      /*expected_allow_updates_on_metered_connection=*/true);
+  config->SetIsNetworkConnectionMetered(true);
+
+  Download(config, data.length(), base::HexEncode(crypto::hash::Sha256(data)),
+           /*allow_updates_on_metered_connection=*/true);
+  EXPECT_TRUE(outcome_.has_value());
+}
+
+TEST_F(OpDownloadTest, MeteredConnectionCancelOverridesUpdateDisabled) {
+  const std::string data = "data";
+  scoped_refptr<TestConfigurator> config = MakeConfigurator(
+      data,
+      {.url = GURL("http://test"),
+       .downloader = CrxDownloader::DownloadMetrics::Downloader::kUrlFetcher,
+       .error = 0,
+       .downloaded_bytes = 4,
+       .total_bytes = 4,
+       .download_time_ms = 10},
+      /*expected_allow_updates_on_metered_connection=*/false);
+  config->SetIsNetworkConnectionMetered(true);
+
+  CancelCallback cancel = DownloadOperation(
+      config, "appid", /*is_foreground=*/false,
+      /*allow_updates_on_metered_connection=*/false,
+      {GURL("http://localhost:111")}, data.length(),
+      base::HexEncode(crypto::hash::Sha256(data)), MakePingCallback(),
+      base::DoNothing(), MakeProgressCallback(), {}, MakeDoneCallback());
+  std::move(cancel).Run(CancelMode::kDeletePartialDownload);
+  runloop_.Run();
+
+  ASSERT_FALSE(outcome_.has_value());
+  EXPECT_EQ(outcome_.error().category, ErrorCategory::kService);
+  EXPECT_EQ(outcome_.error().code, std::to_underlying(ServiceError::CANCELLED));
 }
 }  // namespace update_client

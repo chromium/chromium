@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -31,6 +32,7 @@
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/test_waitable_event.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/values.h"
@@ -1261,6 +1263,166 @@ TEST_F(PipelineTest, DownloaderInitiatedCancelSkipsFallback) {
   EXPECT_EQ(error.code, std::to_underlying(CrxDownloaderError::CANCELLED));
   EXPECT_EQ(error.extra, kCostBlockedError);
   EXPECT_EQ(downloaded_urls_, std::vector<GURL>{first_url});
+}
+
+// Verifies that switching to a metered connection while the space check runs
+// fails `DownloadOperation()` with `UPDATE_DISABLED` and skips fallback.
+TEST_F(PipelineTest,
+       MeteredTransitionDuringSpaceCheckBlocksDownloadWithoutFallback) {
+  const GURL delta_url("http://localhost/download/delta.crx");
+  const GURL full_url("http://localhost/download/full.crx");
+  config_->SetCrxDownloaderFactory(
+      base::MakeRefCounted<FileServingDownloaderFactory>(
+          temp_dir_.GetPath(),
+          base::flat_map<GURL, std::string>{
+              {delta_url, kIhfoV1CrxFileName},
+              {full_url, kIhfoV2CrxFileName},
+          },
+          base::BindLambdaForTesting(
+              [this](const GURL& url) { downloaded_urls_.push_back(url); })));
+
+  ProtocolParser::Pipeline delta_pipeline;
+  delta_pipeline.pipeline_id = "delta";
+  delta_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 10,
+       .urls = {delta_url}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+  };
+  ProtocolParser::Pipeline full_pipeline;
+  full_pipeline.pipeline_id = "full";
+  full_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 10,
+       .urls = {full_url}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+  };
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(delta_pipeline), std::move(full_pipeline)};
+
+  std::atomic<int> space_check_calls = 0;
+  base::RunLoop space_check_started_loop;
+  base::RepeatingClosure quit_space_check_loop =
+      space_check_started_loop.QuitClosure();
+  scoped_refptr<base::SequencedTaskRunner> main_task_runner =
+      base::SequencedTaskRunner::GetCurrentDefault();
+  base::TestWaitableEvent release_space_check;
+
+  base::test::TestFuture<
+      base::expected<PipelineStartCallback, CategorizedError>>
+      pipeline_future;
+  MakePipeline(
+      config_,
+      base::BindLambdaForTesting([&](const base::FilePath&) -> int64_t {
+        ++space_check_calls;
+        main_task_runner->PostTask(FROM_HERE, quit_space_check_loop);
+        release_space_check.Wait();
+        return 100'000;
+      }),
+      /*is_foreground=*/false, /*allow_updates_on_metered_connection=*/false,
+      "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+      crx_file::VerifierFormat::CRX3, kIhfoAppId, base::ToVector(ihfo_hash),
+      /*install_data_index=*/"",
+      base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
+      base::DoNothing(), base::DoNothing(), base::DoNothing(),
+      base::DoNothing(), base::DoNothing(), action_handler_, app,
+      pipeline_future.GetCallback());
+  auto start_callback = pipeline_future.Take();
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  CancelCallback cancel = std::move(*start_callback)
+                              .Run(done.GetCallback<const CategorizedError&>());
+  // Pause the ThreadPool space check so the connection can become metered
+  // before `DownloadOperation()` starts, then release it.
+  space_check_started_loop.Run();
+  config_->SetIsNetworkConnectionMetered(true);
+  release_space_check.Signal();
+
+  const CategorizedError error = done.Get();
+  EXPECT_EQ(error.category, ErrorCategory::kService);
+  EXPECT_EQ(error.code, std::to_underlying(ServiceError::UPDATE_DISABLED));
+  EXPECT_TRUE(downloaded_urls_.empty());
+  // Only the primary pipeline ran its space check; the fallback was skipped.
+  EXPECT_EQ(space_check_calls.load(), 1);
+}
+
+// Verifies that switching to a metered connection during delta patching blocks
+// the full-download fallback pipeline with `UPDATE_DISABLED`.
+TEST_F(PipelineTest,
+       MeteredTransitionDuringDeltaPatchFallbackBlocksFullDownload) {
+  const GURL delta_url("http://localhost/download/delta.crx");
+  const GURL full_url("http://localhost/download/full.crx");
+  config_->SetCrxDownloaderFactory(
+      base::MakeRefCounted<FileServingDownloaderFactory>(
+          temp_dir_.GetPath(),
+          base::flat_map<GURL, std::string>{
+              {delta_url, kIhfoV1CrxFileName},
+              {full_url, kIhfoV2CrxFileName},
+          },
+          base::BindLambdaForTesting(
+              [this](const GURL& url) { downloaded_urls_.push_back(url); })));
+
+  ProtocolParser::Pipeline delta_pipeline;
+  delta_pipeline.pipeline_id = "delta";
+  delta_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kIhfoV1CrxHash,
+       .size = kIhfoV1CrxSize,
+       .urls = {delta_url}},
+      {.type = "puff",
+       .sha256_out = kIhfoV2CrxHash,
+       .sha256_previous = kIhfoV1CrxHash},
+      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+  };
+  ProtocolParser::Pipeline full_pipeline;
+  full_pipeline.pipeline_id = "full";
+  full_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kIhfoV2CrxHash,
+       .size = kIhfoV2CrxSize,
+       .urls = {full_url}},
+      {.type = "crx3", .sha256_in = kIhfoV2CrxHash},
+  };
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(delta_pipeline), std::move(full_pipeline)};
+
+  base::test::TestFuture<
+      base::expected<PipelineStartCallback, CategorizedError>>
+      pipeline_future;
+  MakePipeline(
+      config_, base::BindRepeating([](const base::FilePath&) -> int64_t {
+        return 1 << 20;
+      }),
+      /*is_foreground=*/false, /*allow_updates_on_metered_connection=*/false,
+      "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+      crx_file::VerifierFormat::CRX3, kIhfoAppId, base::ToVector(ihfo_hash),
+      /*install_data_index=*/"",
+      base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
+      base::BindLambdaForTesting([this](ComponentState state) {
+        // Flip to metered when delta patching starts; `puff` then fails
+        // because `CrxCache` is unavailable and falls back to `full`.
+        if (state == ComponentState::kPatching) {
+          config_->SetIsNetworkConnectionMetered(true);
+        }
+      }),
+      base::DoNothing(), base::DoNothing(), base::DoNothing(),
+      base::DoNothing(), action_handler_, app, pipeline_future.GetCallback());
+  auto start_callback = pipeline_future.Take();
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  CancelCallback cancel = std::move(*start_callback)
+                              .Run(done.GetCallback<const CategorizedError&>());
+  const CategorizedError error = done.Get();
+  EXPECT_EQ(error.category, ErrorCategory::kService);
+  EXPECT_EQ(error.code, std::to_underlying(ServiceError::UPDATE_DISABLED));
+  // Only the delta payload was downloaded; the full fallback was blocked.
+  EXPECT_EQ(downloaded_urls_, std::vector<GURL>{delta_url});
 }
 
 }  // namespace update_client

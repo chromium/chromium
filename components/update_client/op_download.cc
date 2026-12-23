@@ -161,6 +161,25 @@ CancelCallback DownloadOperation(
     const base::FilePath& file,
     base::OnceCallback<void(base::expected<base::FilePath, CategorizedError>)>
         callback) {
+  if (!allow_updates_on_metered_connection && config->IsConnectionMetered()) {
+    auto cancellation = base::MakeRefCounted<Cancellation>();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](scoped_refptr<Cancellation> cancellation,
+               base::OnceCallback<void(
+                   base::expected<base::FilePath, CategorizedError>)>
+                   callback) {
+              std::move(callback).Run(base::unexpected<CategorizedError>(
+                  {.category = ErrorCategory::kService,
+                   .code = std::to_underlying(
+                       cancellation->IsCancelled()
+                           ? ServiceError::CANCELLED
+                           : ServiceError::UPDATE_DISABLED)}));
+            },
+            cancellation, std::move(callback)));
+    return base::BindOnce(&Cancellation::CancelWithMode, cancellation);
+  }
   state_tracker.Run(ComponentState::kDownloading);
   auto cancellation = base::MakeRefCounted<Cancellation>();
   progress_callback.Run(-1, -1);

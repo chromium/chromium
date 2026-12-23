@@ -35,6 +35,8 @@ class Configurator;
 // If unsuccessful or cancelled, `callback` will be invoked with an error. The
 // cancellation callback can only be invoked on the same sequence the operation
 // is started on.
+// Fails with `ServiceError::UPDATE_DISABLED` without downloading if
+// `!allow_updates_on_metered_connection && config->IsConnectionMetered()`.
 CancelCallback DownloadOperation(
     scoped_refptr<Configurator> config,
     const std::string& id,

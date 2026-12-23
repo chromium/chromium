@@ -146,12 +146,17 @@ void Pipeline::OpComplete(
         result.error().category == ErrorCategory::kDownload &&
         result.error().code ==
             std::to_underlying(CrxDownloaderError::CANCELLED);
-    if (fallback_ && !cancel_->IsCancelled() && !is_download_cancelled) {
+    const bool is_update_disabled =
+        result.error().category == ErrorCategory::kService &&
+        result.error().code ==
+            std::to_underlying(ServiceError::UPDATE_DISABLED);
+    if (fallback_ && !cancel_->IsCancelled() && !is_download_cancelled &&
+        !is_update_disabled) {
       // Pipeline failed, fall back to next pipeline.
       cancel_->OnCancel(fallback_->Start(std::move(callback_)));
       return;
     }
-    // Pipeline failed and fallbacks exhausted or cancelled.
+    // Pipeline failed and fallbacks were exhausted, cancelled, or disabled.
     std::move(callback_).Run(result.error());
     return;
   }
