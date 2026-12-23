@@ -42,7 +42,6 @@ crbug.com/708175 [ Linux ] external/wpt/IndexedDB/interleaved-cursors-large.any.
 
 # Times out on MSAN
 crbug.com/462190 [ Linux ] inspector-protocol/heap-profiler/heap-samples-in-snapshot.js [ Timeout ]
-crbug.com/40255790 [ Linux ] http/tests/inspector-protocol/network/navigate-iframe-out2in.js [ Pass Timeout ]
 
 # These tests are just a tad bit too slow on MSAN bots and time out. Setting
 # them as "Slow" doesn't seem to help the problem (see discussion on bug), so
@@ -57,9 +56,6 @@ crbug.com/856601 [ Linux ] fast/css/visited-link-hang.html [ Pass Timeout ]
 
 # Flaky-timeout on MSAN; incorrectly attributed to crbug.com/856601
 crbug.com/856601 [ Linux ] fast/js/toString-stack-overflow.html [ Pass Timeout ]
-
-# Failing on Linux MSAN
-crbug.com/379199004 [ Linux ] external/wpt/ai/translator/* [ Failure ]
 
 # Sheriff 2019-02-13
 crbug.com/931660 [ Linux ] fast/history/replacestate-nocrash.html [ Pass Timeout ]
@@ -89,10 +85,7 @@ crbug.com/1214884 [ Linux ] external/wpt/html/webappapis/scripting/events/event-
 crbug.com/1215390 [ Linux ] external/wpt/pointerevents/pointerevent_pointerId_scope.html [ Pass Failure Timeout ]
 
 # Flaking on Linux MSAN
-crbug.com/1126305 [ Linux ] external/wpt/speculation-rules/prerender/fetch-blob.html [ Skip ]
 crbug.com/1126305 [ Linux ] external/wpt/speculation-rules/prerender/cache-storage.https.html [ Skip ]
-crbug.com/1126305 [ Linux ] external/wpt/speculation-rules/prerender/indexeddb.html [ Skip ]
-crbug.com/1126305 [ Linux ] external/wpt/speculation-rules/prerender/restriction-focus.html [ Skip ]
 
 # Flakes due to internal timeout values
 crbug.com/1361922 [ Linux ] virtual/view-transition-wide-gamut/external/wpt/css/css-view-transitions/content-with-transform-old-image.html [ Skip ]
@@ -101,12 +94,6 @@ crbug.com/1361922 [ Linux ] virtual/view-transition-wide-gamut/external/wpt/css/
 crbug.com/1361922 [ Linux ] virtual/view-transition-wide-gamut/external/wpt/css/css-view-transitions/object-view-box-old-image.html [ Skip ]
 crbug.com/1361922 [ Linux ] virtual/view-transition-wide-gamut/external/wpt/css/css-view-transitions/old-content-captures-different-size.html [ Skip ]
 crbug.com/1361922 [ Linux ] virtual/view-transition-wide-gamut/external/wpt/css/css-view-transitions/old-content-captures-opacity.html [ Skip ]
-crbug.com/1361922 [ Linux ] virtual/threaded/external/wpt/css/css-view-transitions/content-with-transform-old-image.html [ Skip ]
-crbug.com/1361922 [ Linux ] virtual/threaded/external/wpt/css/css-view-transitions/new-content-captures-different-size.html [ Skip ]
-crbug.com/1361922 [ Linux ] virtual/threaded/external/wpt/css/css-view-transitions/new-content-container-writing-modes.html [ Skip ]
-crbug.com/1361922 [ Linux ] virtual/threaded/external/wpt/css/css-view-transitions/object-view-box-old-image.html [ Skip ]
-crbug.com/1361922 [ Linux ] virtual/threaded/external/wpt/css/css-view-transitions/old-content-captures-different-size.html [ Skip ]
-crbug.com/1361922 [ Linux ] virtual/threaded/external/wpt/css/css-view-transitions/old-content-captures-opacity.html [ Skip ]
 
 # use-of-uninitialized-value
 crbug.com/887140 [ Linux ] virtual/hdr/color-jpeg-with-color-profile.html [ Skip ]
@@ -123,19 +110,8 @@ crbug.com/386487960 external/wpt/dom/nodes/Element-classlist.html [ Pass Timeout
 
 crbug.com/1457275 [ Linux ] external/wpt/dom/ranges/Range-surroundContents.html [ Skip ]
 
-# Gardener 2024-04-04
-crbug.com/331926164 [ Linux ] http/tests/inspector-protocol/accessibility/accessibility-query-axtree.js [ Crash ]
-
-# Flaky on Linux MSAN
-crbug.com/375286840 external/wpt/css/css-transitions/retargetted-transition-with-box-sizing.html [ Failure Pass ]
-crbug.com/375377010 external/wpt/css/css-transitions/properties-value-inherit-002.html [ Failure Pass ]
-crbug.com/375587482 external/wpt/css/css-transitions/properties-value-001.html [ Failure Pass ]
-
 # Chrome crashes on start up
 crbug.com/359319433 external/wpt/secure-payment-confirmation/constructor-validate-payment-method-data.https.html [ Crash Skip ]
-
-# Fails on headless shell
-crbug.com/377507247 external/wpt/webidl/ecmascript-binding/window-named-properties-object.html [ Failure ]
 
 # Gardener 2024-11-12
 crbug.com/378566920 [ Linux ] external/wpt/speculation-rules/prefetch/no-vary-search/prefetch-single-with-hint.https.html* [ Failure Pass ]
@@ -169,9 +145,6 @@ crbug.com/441382126 [ Linux ] external/wpt/storage-access-api/requestStorageAcce
 
 # Gardener 2025-11-11
 crbug.com/459630422 [ Linux ] external/wpt/storage-access-api/requestStorageAccess-cross-origin-iframe-navigation.sub.https.window.html [ Pass Timeout ]
-
-# Gardener 2025-11-18.
-crbug.com/457967584 [ Linux ] external/wpt/css/css-anchor-position/anchored-transition-display-none-001.html [ Pass Timeout ]
 
 # Gardener 2026-02-24
 crbug.com/459235322 [ Linux ] webaudio/OfflineAudioContext/offlineaudiocontext-promise-basic.html [ Pass Timeout ]
