@@ -1,0 +1,15 @@
+Test that ping request response is recorded.
+URL: http://127.0.0.1:8000/inspector-protocol/network/resources/empty.html
+Type: Ping
+Finished: true
+Cached: false
+Method: POST
+POST data: foo
+Status: 200 OK
+Has extra info: true
+ExtraInfo status: 200
+Has raw request headers: true
+Has raw response headers: true
+Has response body: true
+Beacon sent: true
+
