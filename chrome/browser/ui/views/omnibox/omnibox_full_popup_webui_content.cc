@@ -108,10 +108,26 @@ void OmniboxFullPopupWebUIContent::OnClearCallback() {
 bool OmniboxFullPopupWebUIContent::CanReleaseContentsWrapper() {
   // A draft keeps the full popup open on blur, and belongs to this window.
   if (clear_in_flight_ || pending_context_menu_request_ ||
-      controller()->edit_model()->HasDraft()) {
+      controller()->edit_model()->HasDraft() ||
+      !OmniboxPopupWebUIContent::CanReleaseContentsWrapper()) {
     return false;
   }
-  return OmniboxPopupWebUIContent::CanReleaseContentsWrapper();
+  // Keep a full popup in this window while the omnibox is focused and
+  // `BindWindowSession()` is waiting for the renderer to report handler
+  // readiness, so another window's hide-trimming does not destroy it
+  // mid-handoff. Checking `popup_handler()` ensures this only pins an active
+  // `BindWindowSession()` round-trip (started by
+  // `OmniboxPopupWindowSession::CreateHandlersFor()`), not a page whose session
+  // never bound. The base check above guarantees `contents_wrapper()` and its
+  // WebUI controller are non-null.
+  if (controller()->edit_model()->has_focus()) {
+    OmniboxPopupUI* webui_controller = contents_wrapper()->GetWebUIController();
+    if (webui_controller->popup_handler() &&
+        !webui_controller->is_popup_handler_ready()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // TODO(b/504668887): If necessary, copy `OmniboxAimPopupWebUIContent::Clear()`

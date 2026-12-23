@@ -1582,3 +1582,50 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
   EXPECT_EQ(other_location_bar_view->GetFocusBehavior(),
             views::View::FocusBehavior::ALWAYS);
 }
+
+// A freshly adopted full popup stays pinned and survives a pool hide-trim
+// (`DropOtherIdleWebUIContents()`, standing in for a third window's hide) while
+// its omnibox is focused and `BindWindowSession()` has not yet reported the
+// popup handler ready.
+IN_PROC_BROWSER_TEST_P(
+    OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
+    AdoptedFullPopupNotDroppedByOtherWindowHideWhileBinding) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* contents = GetPopupContents(browser());
+  ASSERT_TRUE(contents);
+  ASSERT_TRUE(GetLocationBarView(browser())->IsFullWebUiOmniboxReady());
+  ASSERT_FALSE(GetPopupContents(other_browser));
+
+  // Drive `OnSetFocus()` and `OnOmniboxFocused()` directly so `other_browser`
+  // adopts `contents` synchronously while `BindWindowSession()` is in flight.
+  LocationBarView* other_location_bar = GetLocationBarView(other_browser);
+  GetLocationBar(other_browser)
+      ->GetOmniboxController()
+      ->edit_model()
+      ->OnSetFocus(/*control_down=*/false);
+  other_location_bar->OnOmniboxFocused();
+  ASSERT_EQ(GetPopupContents(other_browser), contents);
+  ASSERT_TRUE(GetLocationBar(other_browser)
+                  ->GetOmniboxController()
+                  ->edit_model()
+                  ->has_focus());
+  OmniboxPopupUI* popup_ui =
+      contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
+  ASSERT_TRUE(popup_ui);
+  ASSERT_TRUE(popup_ui->popup_handler());
+  ASSERT_FALSE(popup_ui->is_popup_handler_ready());
+  EXPECT_FALSE(GetPoolHost(other_browser)->CanReleaseWebUIContents());
+
+  // Call `DropOtherIdleWebUIContents()` directly on the pool (standing in for a
+  // third window hiding while still holding its own popup) while
+  // `BindWindowSession()` is still in flight, before the renderer IPC reply
+  // marks the handler ready.
+  OmniboxPopupWebUIPool* pool =
+      OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile());
+  EXPECT_EQ(pool->DropOtherIdleWebUIContents(*GetPoolHost(browser())), 0u);
+  EXPECT_EQ(GetPopupContents(other_browser), contents);
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return other_location_bar->IsFullWebUiOmniboxReady(); }));
+  EXPECT_EQ(GetPopupContents(other_browser), contents);
+}
