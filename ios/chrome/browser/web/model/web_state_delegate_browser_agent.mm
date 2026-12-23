@@ -63,6 +63,7 @@
 #import "ios/chrome/browser/web/model/web_state_container_view_provider.h"
 #import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/public/provider/chrome/browser/context_menu/context_menu_api.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/ui/context_menu_params.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
@@ -502,11 +503,18 @@ void WebStateDelegateBrowserAgent::RequestGeolocationPermission(
     return;
   }
 
-  if (status != kCLAuthorizationStatusDenied) {
+  if (status != kCLAuthorizationStatusDenied ||
+      !base::FeatureList::IsEnabled(
+          web::features::kNewGeolocationPermissionDelegate)) {
     if (ShouldSuppressDialogDuringActuation(
             source, ActorSuppressedDialogType::kPermissions)) {
-      RecordDialogSuppressedDuringActuation(
-          IOSDialogDuringActuation::kGeolocationPermission);
+      // Only count a dialog suppression when WebKit would actually show a
+      // prompt. Still deny when status is Denied and the infobar flag is off
+      // in case `GeolocationManager`'s cached status is stale.
+      if (status != kCLAuthorizationStatusDenied) {
+        RecordDialogSuppressedDuringActuation(
+            IOSDialogDuringActuation::kGeolocationPermission);
+      }
       handler(web::PermissionDecisionDeny);
       return;
     }
@@ -516,35 +524,34 @@ void WebStateDelegateBrowserAgent::RequestGeolocationPermission(
 
   // TODO(crbug.com/544803863): Clean up this bypass logic once the exact
   // frequency and conditions for prompting the user are finalized.
-  if (experimental_flags::ShouldBypassGeolocationPromptRestriction()) {
+  const bool bypass =
+      experimental_flags::ShouldBypassGeolocationPromptRestriction();
+  PrefService* local_state = nullptr;
+  if (bypass) {
     if (g_geolocation_system_prompt_shown_this_session) {
       handler(web::PermissionDecisionDeny);
       return;
     }
-    if (ShouldSuppressDialogDuringActuation(
-            source, ActorSuppressedDialogType::kPermissions)) {
-      RecordDialogSuppressedDuringActuation(
-          IOSDialogDuringActuation::kGeolocationPermission);
+  } else {
+    local_state = GetApplicationContext()->GetLocalState();
+    if (!local_state->GetTime(prefs::kIosGeolocationSystemPromptLastShownTime)
+             .is_null()) {
       handler(web::PermissionDecisionDeny);
       return;
     }
+  }
+
+  if (ShouldSuppressDialogDuringActuation(
+          source, ActorSuppressedDialogType::kPermissions)) {
+    RecordDialogSuppressedDuringActuation(
+        IOSDialogDuringActuation::kGeolocationPermission);
+    handler(web::PermissionDecisionDeny);
+    return;
+  }
+
+  if (bypass) {
     g_geolocation_system_prompt_shown_this_session = true;
   } else {
-    PrefService* local_state = GetApplicationContext()->GetLocalState();
-    const base::Time shown =
-        local_state->GetTime(prefs::kIosGeolocationSystemPromptLastShownTime);
-
-    if (!shown.is_null()) {
-      handler(web::PermissionDecisionDeny);
-      return;
-    }
-    if (ShouldSuppressDialogDuringActuation(
-            source, ActorSuppressedDialogType::kPermissions)) {
-      RecordDialogSuppressedDuringActuation(
-          IOSDialogDuringActuation::kGeolocationPermission);
-      handler(web::PermissionDecisionDeny);
-      return;
-    }
     local_state->SetTime(prefs::kIosGeolocationSystemPromptLastShownTime,
                          base::Time::Now());
   }

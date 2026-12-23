@@ -62,6 +62,7 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/testing/scoped_block_swizzler.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
@@ -1041,10 +1042,14 @@ TEST_F(WebStateDelegateBrowserAgentTest,
 }
 
 // Tests that RequestGeolocationPermission presents an infobar banner only once
-// when system location authorization is denied, and tapping Continue presents
+// when system location authorization is denied and
+// `kNewGeolocationPermissionDelegate` is enabled, and tapping Continue presents
 // the settings dialog.
 TEST_F(WebStateDelegateBrowserAgentTest,
        RequestGeolocationPermissionDeniedPresentsBannerOnce) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      web::features::kNewGeolocationPermissionDelegate);
   ScopedBlockSwizzler auth_status_swizzler(
       [GeolocationManager class], @selector(authorizationStatus), ^{
         return kCLAuthorizationStatusDenied;
@@ -1111,6 +1116,9 @@ TEST_F(WebStateDelegateBrowserAgentTest,
 // Tests that dismissing the geolocation prompt infobar denies permission.
 TEST_F(WebStateDelegateBrowserAgentTest,
        RequestGeolocationPermissionDismissBannerDeniesPermission) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      web::features::kNewGeolocationPermissionDelegate);
   ScopedBlockSwizzler auth_status_swizzler(
       [GeolocationManager class], @selector(authorizationStatus), ^{
         return kCLAuthorizationStatusDenied;
@@ -1156,6 +1164,42 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
       web_state.get(), OverlayModality::kWebContentArea);
   EXPECT_EQ(0U, queue->size());
+}
+
+// Tests that `RequestGeolocationPermission()` falls back to the default prompt
+// without presenting an infobar or recording the last-shown pref when
+// `kNewGeolocationPermissionDelegate` is disabled and system location is
+// denied.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       RequestGeolocationPermissionDeniedFlagDisabledShowsDefaultPrompt) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      web::features::kNewGeolocationPermissionDelegate);
+  ScopedBlockSwizzler auth_status_swizzler(
+      [GeolocationManager class], @selector(authorizationStatus), ^{
+        return kCLAuthorizationStatusDenied;
+      });
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  InfoBarManagerImpl::CreateForWebState(web_state.get());
+  OverlayRequestQueue::CreateForWebState(web_state.get());
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->RequestGeolocationPermission(
+      web_state.get(), GURL(kURL1),
+      base::CallbackToBlock(decision_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionShowDefaultPrompt, decision_future.Get());
+  EXPECT_TRUE(
+      InfoBarManagerImpl::FromWebState(web_state.get())->infobars().empty());
+  EXPECT_EQ(0U, OverlayRequestQueue::FromWebState(
+                    web_state.get(), OverlayModality::kWebContentArea)
+                    ->size());
+  EXPECT_TRUE(GetApplicationContext()
+                  ->GetLocalState()
+                  ->GetTime(prefs::kIosGeolocationSystemPromptLastShownTime)
+                  .is_null());
 }
 
 // Tests that `CreateNewWebState()` delegates new-tab requests to
@@ -1345,9 +1389,13 @@ TEST_F(WebStateDelegateBrowserAgentTest,
 
 // Tests that `RequestGeolocationPermission()` immediately denies permission
 // without presenting an infobar or queuing an overlay request when the tab is
-// currently being actuated by an actor task.
+// currently being actuated by an actor task and
+// `kNewGeolocationPermissionDelegate` is enabled.
 TEST_F(WebStateDelegateBrowserAgentTest,
        RequestGeolocationPermission_AutoRejectsWhileActuating) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      web::features::kNewGeolocationPermissionDelegate);
   ScopedBlockSwizzler swizzler([GeolocationManager class],
                                @selector(authorizationStatus), ^{
                                  return kCLAuthorizationStatusDenied;
@@ -1386,6 +1434,62 @@ TEST_F(WebStateDelegateBrowserAgentTest,
   histogram_tester.ExpectUniqueSample(
       kActorDialogSuppressedHistogram,
       IOSDialogDuringActuation::kGeolocationPermission, 1);
+}
+
+// Tests that `RequestGeolocationPermission()` still auto-rejects and records
+// dialog suppression during actuation when `kNewGeolocationPermissionDelegate`
+// is disabled and system location is authorized.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       RequestGeolocationPermission_AutoRejectsWhileActuatingWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      web::features::kNewGeolocationPermissionDelegate);
+  ScopedBlockSwizzler swizzler(
+      [GeolocationManager class], @selector(authorizationStatus), ^{
+        return kCLAuthorizationStatusAuthorizedWhenInUse;
+      });
+  base::HistogramTester histogram_tester;
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+  AttachActorTabHelper(web_state, actor::ActorControlState::kActorControlled);
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->RequestGeolocationPermission(
+      web_state, GURL(kURL1),
+      base::CallbackToBlock(decision_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  histogram_tester.ExpectUniqueSample(
+      kActorDialogSuppressedHistogram,
+      IOSDialogDuringActuation::kGeolocationPermission, 1);
+}
+
+// Tests that `RequestGeolocationPermission()` denies during actuation without
+// presenting an infobar or recording dialog suppression when
+// `kNewGeolocationPermissionDelegate` is disabled and system location is
+// denied.
+TEST_F(WebStateDelegateBrowserAgentTest,
+       RequestGeolocationPermission_DeniedFlagDisabledAutoRejectsNoMetrics) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      web::features::kNewGeolocationPermissionDelegate);
+  ScopedBlockSwizzler swizzler([GeolocationManager class],
+                               @selector(authorizationStatus), ^{
+                                 return kCLAuthorizationStatusDenied;
+                               });
+  base::HistogramTester histogram_tester;
+  web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
+  AttachActorTabHelper(web_state, actor::ActorControlState::kActorControlled);
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  delegate()->RequestGeolocationPermission(
+      web_state, GURL(kURL1),
+      base::CallbackToBlock(decision_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  EXPECT_TRUE(InfoBarManagerImpl::FromWebState(web_state)->infobars().empty());
+  EXPECT_TRUE(GetApplicationContext()
+                  ->GetLocalState()
+                  ->GetTime(prefs::kIosGeolocationSystemPromptLastShownTime)
+                  .is_null());
+  histogram_tester.ExpectTotalCount(kActorDialogSuppressedHistogram, 0);
 }
 
 // Tests that `RequestGeolocationPermission()` does not auto-reject when the

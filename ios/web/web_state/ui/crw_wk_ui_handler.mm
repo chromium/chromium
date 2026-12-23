@@ -9,7 +9,6 @@
 #import "base/sequence_checker.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
-#import "ios/web/common/features.h"
 #import "ios/web/navigation/wk_navigation_action_util.h"
 #import "ios/web/navigation/wk_navigation_util.h"
 #import "ios/web/public/permissions/permissions.h"
@@ -81,11 +80,10 @@ void RecordHistogramForPermissionRequestForWKMediaCaptureType(
 
 #pragma mark - NSObject
 
-// Overriden to return NO for
-// -webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:
-// -webView:requestGeolocationPermissionForOrigin:
-// initiatedByFrame:decisionHandler:
-// if there is no delegate or `delegate->CanRunOpenPanel()` returns false.
+// Overridden to return NO for
+// `-webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:`
+// when custom open panels are unsupported or `WebClient::CanRunOpenPanel()`
+// returns false.
 - (BOOL)respondsToSelector:(SEL)selector {
   SEL runOpenPanelWithParametersSelector = @selector
       (webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:);
@@ -97,21 +95,6 @@ void RecordHistogramForPermissionRequestForWKMediaCaptureType(
       NOTREACHED() << "@selector(-webView:runOpenPanelWithParameters:"
                       "initiatedByFrame:completionHandler:) only exists on "
                       "18.4+ so it should not be used in former versions.";
-    }
-  }
-
-  SEL requestGeolocationPermissionSelector =
-      @selector(webView:requestGeolocationPermissionForOrigin:initiatedByFrame:
-                decisionHandler:);
-  if (selector == requestGeolocationPermissionSelector) {
-    if (@available(iOS 27.0, *)) {
-      return base::FeatureList::IsEnabled(
-          web::features::kNewGeolocationPermissionDelegate);
-    } else {
-      NOTREACHED()
-          << "@selector(-webView:requestGeolocationPermissionForOrigin:"
-             "initiatedByFrame:decisionHandler:) only exists on "
-             "27.0+ so it should not be used in former versions.";
     }
   }
 
@@ -165,12 +148,6 @@ void RecordHistogramForPermissionRequestForWKMediaCaptureType(
                           decisionHandler:
                               (void (^)(WKPermissionDecision decision))
                                   decisionHandler API_AVAILABLE(ios(27.0)) {
-  if (!base::FeatureList::IsEnabled(
-          web::features::kNewGeolocationPermissionDelegate)) {
-    decisionHandler(WKPermissionDecisionPrompt);
-    return;
-  }
-
   CRWPermissionRequest* request =
       [[CRWPermissionRequest alloc] initWithPresenter:self
                                       decisionHandler:decisionHandler
