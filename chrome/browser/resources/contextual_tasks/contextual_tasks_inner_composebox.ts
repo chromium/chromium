@@ -301,6 +301,30 @@ export class
     super.onVoiceSearchButtonClick();
   }
 
+  override onVoiceSearchStarted() {
+    this.fire('composebox-voice-search-start');
+  }
+
+  override onVoiceSearchQuerySubmitted() {
+    this.fire('composebox-voice-search-transcription-success');
+  }
+
+  override onVoiceSearchCancel(e: CustomEvent<boolean>) {
+    if (e.detail) {
+      this.fire('composebox-voice-search-user-canceled');
+    }
+    super.onVoiceSearchCancel(e);
+  }
+
+  override onVoiceSearchError(e: CustomEvent<boolean>) {
+    super.onVoiceSearchError(e);
+    if (e.detail) {
+      this.fire('composebox-voice-search-error-and-canceled');
+    } else {
+      this.fire('composebox-voice-search-error');
+    }
+  }
+
   private setupResizeObservers_() {
     const composeboxResizeObserver = new ResizeObserver(debounceEnd(() => {
       this.fire('composebox-resize', {height: this.offsetHeight});

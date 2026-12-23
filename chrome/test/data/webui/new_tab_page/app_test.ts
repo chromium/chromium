@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {VoiceSearchAction} from 'chrome://new-tab-page/lazy_load.js';
 import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActionRequest, ComposeboxVoiceSearchElement, CustomizeButtonsElement, FocusModeToggleElement, Module, OnboardingBannerElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement, WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
@@ -1913,8 +1912,7 @@ suite('NewTabPageAppTest', () => {
       const composebox = $$(app, '#composebox');
       assertTrue(!!composebox);
       composebox.dispatchEvent(new CustomEvent(
-          'voice-search-action',
-          {detail: {value: VoiceSearchAction.ACTIVATE}}));
+          'voice-search-action', {detail: {value: VoiceAction.ACTIVATE}}));
       await microtasksFinished();
 
       // Assert.
@@ -6834,7 +6832,7 @@ suite('NewTabPageAppTest', () => {
           assertTrue(!!composebox);
           composebox.dispatchEvent(new CustomEvent(
               'voice-search-action',
-              {detail: {value: VoiceSearchAction.QUERY_SUBMITTED}}));
+              {detail: {value: VoiceAction.QUERY_SUBMITTED}}));
           await microtasksFinished();
 
           // Assert: Legacy classic histogram NewTabPage.VoiceActions does NOT
@@ -6869,7 +6867,7 @@ suite('NewTabPageAppTest', () => {
           assertTrue(!!composebox);
           composebox.dispatchEvent(new CustomEvent(
               'voice-search-action',
-              {detail: {value: VoiceSearchAction.QUERY_SUBMITTED}}));
+              {detail: {value: VoiceAction.QUERY_SUBMITTED}}));
           await microtasksFinished();
 
           // Assert: Legacy classic histogram NewTabPage.VoiceActions logs

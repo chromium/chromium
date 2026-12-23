@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {AimButtonMode, SubmitButtonIconType} from 'chrome://new-tab-page/lazy_load.js';
+import {VoiceAction} from 'chrome://new-tab-page/new_tab_page.js';
 import {SingleTabMenuItemAction, SingleTabType} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxAimButtonElement} from 'chrome://resources/cr_components/composebox/composebox_aim_button.js';
 import {ContextUploadStatus} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
@@ -341,18 +342,24 @@ suite('ComposeboxDelayedTabSubmitTest', () => {
 
   test('voice result is kept but not submitted while held', async () => {
     const token = await attachPendingDelayedTab();
+    const voiceActions: VoiceAction[] = [];
+    testProxy.element.addEventListener('voice-search-action', (e: Event) => {
+      voiceActions.push((e as CustomEvent<{value: VoiceAction}>).detail.value);
+    });
 
     testProxy.element.onVoiceSearchFinalResult(
         new CustomEvent('voice-search-final-result', {detail: 'hello'}));
     await microtasksFinished();
     assertEquals(0, testProxy.searchboxHandler.getCallCount('submitQuery'));
     assertEquals('hello', testProxy.element.input);
+    assertDeepEquals([], voiceActions);
 
     await markSnapshotReady(token);
     testProxy.element.onVoiceSearchFinalResult(
         new CustomEvent('voice-search-final-result', {detail: 'hello'}));
     await microtasksFinished();
     assertEquals(1, testProxy.searchboxHandler.getCallCount('submitQuery'));
+    assertDeepEquals([VoiceAction.QUERY_SUBMITTED], voiceActions);
   });
 
   test('programmatic submit is held before the next render', async () => {

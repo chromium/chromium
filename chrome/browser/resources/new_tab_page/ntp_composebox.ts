@@ -34,6 +34,7 @@ import {SearchboxTutorial} from 'chrome://resources/mojo/components/omnibox/brow
 import type {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {UnguessableToken} from 'chrome://resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 
+import {VoiceAction} from './metrics_utils.js';
 import {getCss} from './ntp_composebox.css.js';
 import {getHtml} from './ntp_composebox.html.js';
 
@@ -239,6 +240,14 @@ export class NtpComposeboxElement extends ComposeboxEmbedderMixin
 
   override shouldWaitForDelayedTabContext(): boolean {
     return true;
+  }
+
+  override onVoiceSearchStarted() {
+    this.fire('voice-search-action', {value: VoiceAction.ACTIVATE});
+  }
+
+  override onVoiceSearchQuerySubmitted() {
+    this.fire('voice-search-action', {value: VoiceAction.QUERY_SUBMITTED});
   }
 
   override deleteFile(uuidToDelete: UnguessableToken, fromUserAction?: boolean):

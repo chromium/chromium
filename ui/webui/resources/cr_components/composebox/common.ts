@@ -385,11 +385,6 @@ export enum GlifAnimationState {
   FINISHED = 'finished',
 }
 
-export enum VoiceSearchAction {
-  ACTIVATE = 0,
-  QUERY_SUBMITTED = 1,
-}
-
 export enum SubmitButtonIconType {
   FORWARD = 'forward',
   UPWARD = 'upward',
