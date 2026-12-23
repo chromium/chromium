@@ -1921,6 +1921,8 @@ TEST_F(PageContentProtoUtilTest, OmitsDefaultFieldValues) {
       blink::mojom::AIPageContentGeometry::New();
   default_text->content_attributes->geometry->outer_bounding_box =
       gfx::Rect(0, 0, 0, 0);
+  default_text->content_attributes->geometry->fragment_visible_bounding_boxes
+      .emplace_back(0, 0, 0, 0);
   default_text->content_attributes->geometry->css_position =
       blink::mojom::AIPageContentCssPosition::kStatic;
   root_content->root_node->children_nodes.emplace_back(std::move(default_text));
@@ -1965,14 +1967,13 @@ TEST_F(PageContentProtoUtilTest, OmitsDefaultFieldValues) {
   EXPECT_EQ(attrs0.text_data().text_style().text_size(),
             optimization_guide::proto::TEXT_SIZE_M_DEFAULT);
   EXPECT_FALSE(attrs0.text_data().text_style().has_has_emphasis());
+  ASSERT_TRUE(attrs0.has_geometry());
   EXPECT_FALSE(attrs0.geometry().has_css_position());
   EXPECT_EQ(attrs0.geometry().css_position(),
             optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT);
-  ASSERT_TRUE(attrs0.geometry().has_outer_bounding_box());
-  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_x());
-  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_y());
-  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_width());
-  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_height());
+  EXPECT_FALSE(attrs0.geometry().has_outer_bounding_box());
+  EXPECT_FALSE(attrs0.geometry().has_visible_bounding_box());
+  EXPECT_TRUE(attrs0.geometry().fragment_visible_bounding_boxes().empty());
 
   const auto& attrs1 =
       page_content.proto.root_node().children_nodes(1).content_attributes();
@@ -1985,7 +1986,10 @@ TEST_F(PageContentProtoUtilTest, OmitsDefaultFieldValues) {
   EXPECT_TRUE(attrs2.has_is_ad_related());
   EXPECT_TRUE(attrs2.text_data().text_style().has_text_size());
   EXPECT_TRUE(attrs2.text_data().text_style().has_has_emphasis());
+  EXPECT_TRUE(attrs2.has_geometry());
   EXPECT_TRUE(attrs2.geometry().has_css_position());
+  EXPECT_TRUE(attrs2.geometry().has_outer_bounding_box());
+  EXPECT_FALSE(attrs2.geometry().has_visible_bounding_box());
   EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_x());
   EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_y());
   EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_width());

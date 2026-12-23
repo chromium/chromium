@@ -174,13 +174,13 @@ std::optional<T> ReadJsNumber(const base::DictValue& dict,
   return ReadJsNumber<T>(*value);
 }
 
-// Returns true when all four coordinates are 0 (unlike `gfx::Rect::IsEmpty()`,
-// which ignores `x` and `y`).
-bool IsEmptyRect(int x, int y, int width, int height) {
-  return x == 0 && y == 0 && width == 0 && height == 0;
+// Returns true when all four coordinates are 0.
+bool IsZeroRect(const optimization_guide::proto::BoundingRect& rect) {
+  return rect.x() == 0 && rect.y() == 0 && rect.width() == 0 &&
+         rect.height() == 0;
 }
 
-bool IsEmptyRect(const gfx::Rect& rect) {
+bool IsZeroRect(const gfx::Rect& rect) {
   return rect == gfx::Rect();
 }
 
@@ -210,33 +210,29 @@ void PopulateTextData(
         ->set_text_content(*text_content);
   }
 
-  // Handle Emphasis and Text Size.
+  // Handle Emphasis, Text Size, and Color. Allocate `text_style` once to match
+  // desktop's `ConvertTextInfo` even when all fields are default or unparsed.
   if (const base::DictValue* text_style = text_data.FindDict(kTextStyleKey)) {
+    optimization_guide::proto::TextStyle* proto_text_style =
+        destination_node->mutable_content_attributes()
+            ->mutable_text_data()
+            ->mutable_text_style();
     std::optional<bool> has_emphasis = text_style->FindBool(kHasEmphasisKey);
     if (has_emphasis && *has_emphasis) {
-      destination_node->mutable_content_attributes()
-          ->mutable_text_data()
-          ->mutable_text_style()
-          ->set_has_emphasis(true);
+      proto_text_style->set_has_emphasis(true);
     }
     std::optional<int> text_size = ReadJsNumber(*text_style, kTextSizeKey);
     if (text_size && optimization_guide::proto::TextSize_IsValid(*text_size) &&
         *text_size !=
             optimization_guide::proto::TextSize::TEXT_SIZE_M_DEFAULT) {
-      destination_node->mutable_content_attributes()
-          ->mutable_text_data()
-          ->mutable_text_style()
-          ->set_text_size(
-              static_cast<optimization_guide::proto::TextSize>(*text_size));
+      proto_text_style->set_text_size(
+          static_cast<optimization_guide::proto::TextSize>(*text_size));
     }
 
     if (const std::string* color_str = text_style->FindString(kColorKey)) {
       uint32_t color_val = 0;
       if (base::StringToUint(*color_str, &color_val)) {
-        destination_node->mutable_content_attributes()
-            ->mutable_text_data()
-            ->mutable_text_style()
-            ->set_color(color_val);
+        proto_text_style->set_color(color_val);
       }
     }
 
@@ -856,12 +852,10 @@ std::optional<optimization_guide::proto::BoundingRect> ExtractBoundingRect(
   }
 
   optimization_guide::proto::BoundingRect proto;
-  if (!IsEmptyRect(*x, *y, *width, *height)) {
-    proto.set_x(*x);
-    proto.set_y(*y);
-    proto.set_width(*width);
-    proto.set_height(*height);
-  }
+  proto.set_x(*x);
+  proto.set_y(*y);
+  proto.set_width(*width);
+  proto.set_height(*height);
   return proto;
 }
 
@@ -874,11 +868,18 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
     return node->mutable_content_attributes()->mutable_geometry();
   };
 
+  bool has_valid_outer_box = false;
   if (const base::DictValue* outer_box =
           geometry_dict.FindDict(kOuterBoundingBoxKey)) {
     if (std::optional<optimization_guide::proto::BoundingRect> box =
             ExtractBoundingRect(*outer_box)) {
-      *mutable_geometry()->mutable_outer_bounding_box() = std::move(*box);
+      has_valid_outer_box = true;
+      // Allocate `geometry` even when all boxes are zero so `has_geometry()`
+      // stays true in actionable mode, matching desktop's `ConvertGeometry`.
+      optimization_guide::proto::Geometry* proto_geometry = mutable_geometry();
+      if (!IsZeroRect(*box)) {
+        *proto_geometry->mutable_outer_bounding_box() = std::move(*box);
+      }
     }
   }
 
@@ -886,7 +887,10 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
           geometry_dict.FindDict(kVisibleBoundingBoxKey)) {
     if (std::optional<optimization_guide::proto::BoundingRect> box =
             ExtractBoundingRect(*visible_box)) {
-      *mutable_geometry()->mutable_visible_bounding_box() = std::move(*box);
+      optimization_guide::proto::Geometry* proto_geometry = mutable_geometry();
+      if (!IsZeroRect(*box)) {
+        *proto_geometry->mutable_visible_bounding_box() = std::move(*box);
+      }
     }
   }
 
@@ -895,7 +899,7 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
   const optimization_guide::proto::Geometry& geometry =
       node->content_attributes().geometry();
   const bool should_fallback_to_visible =
-      !geometry.has_outer_bounding_box() && geometry.has_visible_bounding_box();
+      !has_valid_outer_box && geometry.has_visible_bounding_box();
   if (should_fallback_to_visible) {
     *mutable_geometry()->mutable_outer_bounding_box() =
         geometry.visible_bounding_box();
@@ -903,11 +907,13 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
 
   if (std::optional<int> css_position =
           ReadJsNumber(geometry_dict, kCssPositionKey)) {
-    if (optimization_guide::proto::CssPosition_IsValid(*css_position) &&
-        *css_position !=
-            optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT) {
-      mutable_geometry()->set_css_position(
-          static_cast<optimization_guide::proto::CssPosition>(*css_position));
+    if (optimization_guide::proto::CssPosition_IsValid(*css_position)) {
+      optimization_guide::proto::Geometry* proto_geometry = mutable_geometry();
+      if (*css_position !=
+          optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT) {
+        proto_geometry->set_css_position(
+            static_cast<optimization_guide::proto::CssPosition>(*css_position));
+      }
     }
   }
 
@@ -918,8 +924,12 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
         // Add the fragment to the list of fragments.
         if (std::optional<optimization_guide::proto::BoundingRect> box =
                 ExtractBoundingRect(*fragment_dict)) {
-          *mutable_geometry()->add_fragment_visible_bounding_boxes() =
-              std::move(*box);
+          optimization_guide::proto::Geometry* proto_geometry =
+              mutable_geometry();
+          if (!IsZeroRect(*box)) {
+            *proto_geometry->add_fragment_visible_bounding_boxes() =
+                std::move(*box);
+          }
         }
       }
     }
@@ -939,16 +949,10 @@ gfx::Rect ToGfxRect(const optimization_guide::proto::BoundingRect& rect) {
   return gfx::Rect(rect.x(), rect.y(), rect.width(), rect.height());
 }
 
-// Copies `source` into `destination`.
+// Copies non-zero `source` into `destination`.
 void SetBoundingRect(const gfx::Rect& source,
                      optimization_guide::proto::BoundingRect* destination) {
-  if (IsEmptyRect(source)) {
-    destination->clear_x();
-    destination->clear_y();
-    destination->clear_width();
-    destination->clear_height();
-    return;
-  }
+  DCHECK(!IsZeroRect(source));
   destination->set_x(source.x());
   destination->set_y(source.y());
   destination->set_width(source.width());
@@ -970,11 +974,13 @@ void TranslateGeometry(const FrameTransform& transform,
                        optimization_guide::proto::Geometry* geometry) {
   // The outer box is not clipped; it is the node's layout position.
   if (geometry->has_outer_bounding_box()) {
-    optimization_guide::proto::BoundingRect* outer =
-        geometry->mutable_outer_bounding_box();
-    gfx::Rect translated = ToGfxRect(*outer);
+    gfx::Rect translated = ToGfxRect(geometry->outer_bounding_box());
     translated.Offset(transform.offset);
-    SetBoundingRect(translated, outer);
+    if (IsZeroRect(translated)) {
+      geometry->clear_outer_bounding_box();
+    } else {
+      SetBoundingRect(translated, geometry->mutable_outer_bounding_box());
+    }
   }
 
   if (geometry->has_visible_bounding_box()) {
@@ -1038,10 +1044,11 @@ void TranslateSubtreeGeometries(optimization_guide::proto::ContentNode& node,
     // compose.
     const optimization_guide::proto::Geometry& geometry =
         node.content_attributes().geometry();
-    // Without an iframe outer box (either non-actionable mode or an offscreen
-    // iframe whose coordinates overflowed `int32`), descendants cannot be
-    // mapped to main frame coordinates, so strip any frame-local bounding
-    // boxes.
+    // Without an iframe outer box (non-actionable mode, an offscreen iframe
+    // whose coordinates overflowed `int32`, or a zero-size iframe at the origin
+    // whose all-zero outer box was omitted), descendants cannot be mapped to
+    // main frame coordinates or are clipped out anyway, so strip any
+    // frame-local bounding boxes.
     if (!geometry.has_outer_bounding_box()) {
       for (optimization_guide::proto::ContentNode& child :
            *node.mutable_children_nodes()) {

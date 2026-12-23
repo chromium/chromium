@@ -2582,8 +2582,8 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest,
   EXPECT_TRUE(true_attrs.interaction_info().is_disabled());
 }
 
-// Verifies default scalar values are omitted while preserving container
-// presence (`outer_bounding_box`).
+// Verifies default scalar values and all-zero bounding boxes are omitted while
+// non-default values, `text_style`, and `geometry` presence are preserved.
 TEST_F(AnnotatedPageContentExtractionUtilsTest, OmitsDefaultFieldValues) {
   const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
   base::Value root_json = base::test::ParseJson(R"(
@@ -2604,6 +2604,36 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest, OmitsDefaultFieldValues) {
               },
               "visibleBoundingBox": {
                 "x": 0, "y": 0, "width": 10, "height": 20
+              },
+              "fragmentVisibleBoundingBoxes": [
+                { "x": 0, "y": 0, "width": 0, "height": 0 }
+              ]
+            }
+          }
+        },
+        {
+          "contentAttributes": {
+            "label": "greeting",
+            "textInfo": {
+              "textContent": "yo",
+              "textStyle": {
+                "hasEmphasis": true,
+                "color": "4278255360"
+              }
+            },
+            "geometry": {
+              "outerBoundingBox": {
+                "x": 0, "y": 0, "width": 3, "height": 4
+              }
+            }
+          }
+        },
+        {
+          "contentAttributes": {
+            "geometry": {
+              "cssPosition": 0,
+              "outerBoundingBox": {
+                "x": 0, "y": 0, "width": 0, "height": 0
               }
             }
           }
@@ -2620,28 +2650,85 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest, OmitsDefaultFieldValues) {
   (*children)[0].GetDict().SetByDottedPath(
       "contentAttributes.attributeType",
       static_cast<int>(optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT));
+  (*children)[1].GetDict().SetByDottedPath(
+      "contentAttributes.attributeType",
+      static_cast<int>(optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT));
+  (*children)[1].GetDict().SetByDottedPath(
+      "contentAttributes.textInfo.textStyle.textSize",
+      static_cast<int>(optimization_guide::proto::TEXT_SIZE_L));
+  (*children)[1].GetDict().SetByDottedPath(
+      "contentAttributes.geometry.cssPosition",
+      static_cast<int>(optimization_guide::proto::CSS_POSITION_FIXED));
+  (*children)[2].GetDict().SetByDottedPath(
+      "contentAttributes.attributeType",
+      static_cast<int>(optimization_guide::proto::CONTENT_ATTRIBUTE_CONTAINER));
 
   optimization_guide::proto::ContentNode root;
   FrameGrafter grafter;
   PopulateAPCNodeFromContentTree(root_json.GetDict(), origin, grafter,
                                  /*context=*/nullptr, &root, base::DoNothing());
 
-  ASSERT_EQ(root.children_nodes_size(), 1);
+  ASSERT_EQ(root.children_nodes_size(), 3);
   const auto& text_attrs = root.children_nodes(0).content_attributes();
   EXPECT_FALSE(text_attrs.has_label());
   ASSERT_TRUE(text_attrs.has_text_data());
+  ASSERT_TRUE(text_attrs.text_data().has_text_style());
   EXPECT_FALSE(text_attrs.text_data().text_style().has_text_size());
   EXPECT_FALSE(text_attrs.text_data().text_style().has_has_emphasis());
   ASSERT_TRUE(text_attrs.has_geometry());
   EXPECT_FALSE(text_attrs.geometry().has_css_position());
-  ASSERT_TRUE(text_attrs.geometry().has_outer_bounding_box());
-  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_x());
-  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_y());
-  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_width());
-  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_height());
+  EXPECT_FALSE(text_attrs.geometry().has_outer_bounding_box());
   ASSERT_TRUE(text_attrs.geometry().has_visible_bounding_box());
   EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_x());
   EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_y());
   EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_width());
   EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_height());
+  EXPECT_TRUE(text_attrs.geometry().fragment_visible_bounding_boxes().empty());
+
+  const auto& non_default_attrs = root.children_nodes(1).content_attributes();
+  EXPECT_TRUE(non_default_attrs.has_label());
+  EXPECT_EQ(non_default_attrs.label(), "greeting");
+  ASSERT_TRUE(non_default_attrs.has_text_data());
+  ASSERT_TRUE(non_default_attrs.text_data().has_text_style());
+  EXPECT_TRUE(non_default_attrs.text_data().text_style().has_text_size());
+  EXPECT_TRUE(non_default_attrs.text_data().text_style().has_has_emphasis());
+  EXPECT_TRUE(non_default_attrs.text_data().text_style().has_color());
+  ASSERT_TRUE(non_default_attrs.has_geometry());
+  EXPECT_TRUE(non_default_attrs.geometry().has_css_position());
+  ASSERT_TRUE(non_default_attrs.geometry().has_outer_bounding_box());
+  EXPECT_TRUE(non_default_attrs.geometry().outer_bounding_box().has_x());
+  EXPECT_TRUE(non_default_attrs.geometry().outer_bounding_box().has_y());
+  EXPECT_TRUE(non_default_attrs.geometry().outer_bounding_box().has_width());
+  EXPECT_TRUE(non_default_attrs.geometry().outer_bounding_box().has_height());
+  EXPECT_FALSE(non_default_attrs.geometry().has_visible_bounding_box());
+
+  const auto& zero_geom_attrs = root.children_nodes(2).content_attributes();
+  ASSERT_TRUE(zero_geom_attrs.has_geometry());
+  EXPECT_FALSE(zero_geom_attrs.geometry().has_css_position());
+  EXPECT_FALSE(zero_geom_attrs.geometry().has_outer_bounding_box());
+  EXPECT_FALSE(zero_geom_attrs.geometry().has_visible_bounding_box());
+}
+
+// Verifies `TranslateIframeNodeGeometries` clears `outer_bounding_box` when
+// translation produces an all-zero rect while preserving `geometry`.
+TEST_F(AnnotatedPageContentExtractionUtilsTest,
+       TranslateIframeNodeGeometriesClearsZeroTranslatedOuterBox) {
+  optimization_guide::proto::AnnotatedPageContent apc;
+  optimization_guide::proto::ContentNode* iframe =
+      AddChildWithGeometry(apc.mutable_root_node(),
+                           optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME,
+                           /*outer=*/gfx::Rect(-10, -20, 300, 400),
+                           /*visible=*/gfx::Rect(0, 0, 290, 380));
+  optimization_guide::proto::ContentNode* child = AddChildWithGeometry(
+      iframe, optimization_guide::proto::CONTENT_ATTRIBUTE_PARAGRAPH,
+      /*outer=*/gfx::Rect(10, 20, 0, 0),
+      /*visible=*/gfx::Rect(10, 20, 0, 0));
+
+  TranslateIframeNodeGeometries(&apc);
+
+  ASSERT_TRUE(child->content_attributes().has_geometry());
+  const optimization_guide::proto::Geometry& child_geometry =
+      child->content_attributes().geometry();
+  EXPECT_FALSE(child_geometry.has_outer_bounding_box());
+  EXPECT_FALSE(child_geometry.has_visible_bounding_box());
 }

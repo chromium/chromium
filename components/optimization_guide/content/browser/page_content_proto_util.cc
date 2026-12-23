@@ -390,15 +390,14 @@ void ConvertSize(const gfx::Size& mojom_size,
   proto_size->set_height(mojom_size.height());
 }
 
-// Returns true when all four coordinates are 0 (unlike `gfx::Rect::IsEmpty()`,
-// which ignores `x` and `y`).
-bool IsEmptyRect(const gfx::Rect& rect) {
+// Returns true when all four coordinates are 0.
+bool IsZeroRect(const gfx::Rect& rect) {
   return rect == gfx::Rect();
 }
 
 void ConvertRect(const gfx::Rect& mojom_rect,
                  optimization_guide::proto::BoundingRect* proto_rect) {
-  if (!IsEmptyRect(mojom_rect)) {
+  if (!IsZeroRect(mojom_rect)) {
     proto_rect->set_x(mojom_rect.x());
     proto_rect->set_y(mojom_rect.y());
     proto_rect->set_width(mojom_rect.width());
@@ -425,12 +424,18 @@ optimization_guide::proto::CssPosition ConvertCssPosition(
 
 void ConvertGeometry(const blink::mojom::AIPageContentGeometry& mojom_geometry,
                      optimization_guide::proto::Geometry* proto_geometry) {
-  ConvertRect(mojom_geometry.outer_bounding_box,
-              proto_geometry->mutable_outer_bounding_box());
-  ConvertRect(mojom_geometry.visible_bounding_box,
-              proto_geometry->mutable_visible_bounding_box());
+  if (!IsZeroRect(mojom_geometry.outer_bounding_box)) {
+    ConvertRect(mojom_geometry.outer_bounding_box,
+                proto_geometry->mutable_outer_bounding_box());
+  }
+  if (!IsZeroRect(mojom_geometry.visible_bounding_box)) {
+    ConvertRect(mojom_geometry.visible_bounding_box,
+                proto_geometry->mutable_visible_bounding_box());
+  }
   for (const gfx::Rect& rect : mojom_geometry.fragment_visible_bounding_boxes) {
-    ConvertRect(rect, proto_geometry->add_fragment_visible_bounding_boxes());
+    if (!IsZeroRect(rect)) {
+      ConvertRect(rect, proto_geometry->add_fragment_visible_bounding_boxes());
+    }
   }
   if (const auto css_position = ConvertCssPosition(mojom_geometry.css_position);
       css_position != optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT) {

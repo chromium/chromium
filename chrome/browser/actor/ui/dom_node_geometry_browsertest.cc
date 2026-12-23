@@ -278,20 +278,22 @@ IN_PROC_BROWSER_TEST_P(ActorUiDomNodeGeometryBrowserTest,
   GetPageApc();
   auto* geom = tab_data_->GetLastObservedDomNodeGeometry();
 
+  // All-zero `visible_bounding_box`es are omitted from APC, so elements whose
+  // visible rect collapses to empty are reported as `kOffScreen`.
   auto node_both = GetDomNodeForAriaLabel("f_div");
   auto result_both = geom->GetDomNode(node_both);
   EXPECT_FALSE(result_both.has_value());
-  EXPECT_EQ(result_both.error(), GetDomNodeResult::kEmptyBoundingBox);
+  EXPECT_EQ(result_both.error(), GetDomNodeResult::kOffScreen);
 
   auto node_width = GetDomNodeForAriaLabel("g_div");
   auto result_width = geom->GetDomNode(node_width);
   EXPECT_FALSE(result_width.has_value());
-  EXPECT_EQ(result_width.error(), GetDomNodeResult::kEmptyBoundingBox);
+  EXPECT_EQ(result_width.error(), GetDomNodeResult::kOffScreen);
 
   auto node_height = GetDomNodeForAriaLabel("h_div");
   auto result_height = geom->GetDomNode(node_height);
   EXPECT_FALSE(result_height.has_value());
-  EXPECT_EQ(result_height.error(), GetDomNodeResult::kEmptyBoundingBox);
+  EXPECT_EQ(result_height.error(), GetDomNodeResult::kOffScreen);
 }
 
 // Run with 0.5 (Low DPI), 1.0 (Standard), and 1.5 (High DPI).
