@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/core/frame/navigator.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/modules/clipboard/clipboard_change_event.h"
+#include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
@@ -20,9 +21,9 @@ namespace blink {
 ClipboardChangeEventController::ClipboardChangeEventController(
     Navigator& navigator,
     EventTarget* event_target)
-    : Supplement<Navigator>(navigator),
-      PlatformEventController(*navigator.DomWindow()),
+    : PlatformEventController(*navigator.DomWindow()),
       FocusChangedObserver(navigator.DomWindow()->GetFrame()->GetPage()),
+      navigator_(&navigator),
       event_target_(event_target) {}
 
 void ClipboardChangeEventController::FocusedFrameChanged() {
@@ -38,7 +39,7 @@ void ClipboardChangeEventController::FocusedFrameChanged() {
 }
 
 ExecutionContext* ClipboardChangeEventController::GetExecutionContext() const {
-  return GetSupplementable()->DomWindow();
+  return navigator_->DomWindow();
 }
 
 void ClipboardChangeEventController::DidUpdateData() {
@@ -52,7 +53,7 @@ bool ClipboardChangeEventController::HasLastData() {
 void ClipboardChangeEventController::RegisterWithDispatcher() {
   SystemClipboard* clipboard = GetSystemClipboard();
   if (clipboard) {
-    clipboard->AddController(this, GetSupplementable()->DomWindow());
+    clipboard->AddController(this, navigator_->DomWindow());
   }
 }
 
@@ -76,9 +77,9 @@ SystemClipboard* ClipboardChangeEventController::GetSystemClipboard() const {
 }
 
 void ClipboardChangeEventController::Trace(Visitor* visitor) const {
-  Supplement<Navigator>::Trace(visitor);
   PlatformEventController::Trace(visitor);
   FocusChangedObserver::Trace(visitor);
+  visitor->Trace(navigator_);
   visitor->Trace(event_target_);
 }
 

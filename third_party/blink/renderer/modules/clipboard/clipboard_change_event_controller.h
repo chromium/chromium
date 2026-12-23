@@ -9,22 +9,22 @@
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink-forward.h"
 #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
 #include "third_party/blink/renderer/core/dom/events/event_target.h"
-#include "third_party/blink/renderer/core/frame/navigator.h"
 #include "third_party/blink/renderer/core/frame/platform_event_controller.h"
 #include "third_party/blink/renderer/core/page/focus_changed_observer.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
-#include "third_party/blink/renderer/platform/supplementable.h"
 
 namespace blink {
 
+class ExecutionContext;
+class Navigator;
+
 class MODULES_EXPORT ClipboardChangeEventController final
     : public GarbageCollected<ClipboardChangeEventController>,
-      public Supplement<Navigator>,
       public PlatformEventController,
       public FocusChangedObserver {
  public:
-  static const char kSupplementName[];
   explicit ClipboardChangeEventController(Navigator& navigator,
                                           EventTarget* eventTarget);
 
@@ -59,6 +59,7 @@ class MODULES_EXPORT ClipboardChangeEventController final
   SystemClipboard* GetSystemClipboard() const;
 
   bool fire_clipboardchange_on_focus_ = false;
+  Member<Navigator> navigator_;
   Member<EventTarget> event_target_;
 };
 
