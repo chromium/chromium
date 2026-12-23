@@ -470,10 +470,7 @@ source_set("data_sharing") {
     "migration/migratable_sync_service_coordinator_factory.h",
     "personal_collaboration_data/personal_collaboration_data_service_factory.h",
   ]
-  public_deps = [
-    "//chrome/browser/profiles:profile",
-    "//content/public/browser",
-  ]
+  public_deps = [ "//chrome/browser/profiles:profile" ]
 
   if (is_android) {
     sources += [
@@ -482,7 +479,10 @@ source_set("data_sharing") {
       "data_sharing_navigation_utils.h",
       "data_sharing_service_factory_bridge.h",
     ]
-    public_deps += [ "//components/collaboration/public" ]
+    public_deps += [
+      "//components/collaboration/public",
+      "//content/public/browser",
+    ]
   }
 }
 
