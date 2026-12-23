@@ -491,7 +491,7 @@ crbug.com/1361088 [ win amd-0x7340 angle-d3d9 passthrough ] conformance/textures
 crbug.com/41496016 [ win11 qualcomm-0x36334330 angle-d3d11 ] conformance/textures/misc/mipmap-fbo.html [ Failure ]
 
 ## Win11/GTX 1660 experimental failures when going to 610.74
-crbug.com/543976493 [ win11 nvidia-0x2184 nvidia_ge_32.0.16.1074 ] conformance/extensions/khr-parallel-shader-compile.html [ RetryOnFailure ]
+crbug.com/543976493 [ no-clang-coverage nvidia-0x2184 nvidia_ge_32.0.16.1074 target-cpu-64 win11 ] conformance/extensions/khr-parallel-shader-compile.html [ RetryOnFailure ]
 
 
 ####################
@@ -529,7 +529,7 @@ crbug.com/1021428 [ linux angle-vulkan passthrough intel ] WebglExtension_WEBGL_
 
 ## Linux / OpenGL / NVIDIA ##
 
-crbug.com/498282277 [ linux angle-opengl nvidia ] conformance/extensions/oes-texture-float-with-canvas.html [ RetryOnFailure ]
+crbug.com/498282277 [ angle-opengl linux nvidia release ] conformance/extensions/oes-texture-float-with-canvas.html [ RetryOnFailure ]
 
 ####################
 # Android failures #
