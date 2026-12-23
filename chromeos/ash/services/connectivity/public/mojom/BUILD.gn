@@ -9,6 +9,5 @@ assert(is_chromeos, "Non-ChromeOS builds cannot depend on //chromeos/ash")
 mojom("mojom") {
   sources = [ "passpoint.mojom" ]
   public_deps = [ "//mojo/public/mojom/base" ]
-  webui_module_path =
-      "chrome://resources/mojo/chromeos/ash/services/connectivity/public/mojom"
+  webui_module_path = "/"
 }
