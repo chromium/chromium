@@ -62,6 +62,7 @@ public let commonMojoObjectGroups: [ObjectGroup] = []
 public let commonMojoEnumerations: [ILType] = []
     + networkMojomEnumerations
     + skiaMojomEnumerations
+    + webnnMojomEnumerations
 
 public let commonMojoOptionsBags: [OptionsBag] = []
     + mojoCoreOptionsBags
