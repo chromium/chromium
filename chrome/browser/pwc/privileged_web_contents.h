@@ -74,11 +74,13 @@ struct PwcCreateOptions {
 // elevated browser capabilities.
 //
 // Structural properties (see the PWC design doc):
-// - A PrivilegedWebContents is not a tab and can never become one: it owns
-//   its WebContents exclusively and exposes no ownership-transfer API.
+// - A PrivilegedWebContents is not a tab: it owns its WebContents exclusively.
+//   The only exception is kAgent, which can move into a tab strip and back (see
+//   ReleaseToTab()).
 // - The WebContents lives in the profile's default StoragePartition, so the
 //   component shares the live cookie jar with ordinary browsing.
-// - PrivilegedWebContents is the WebContentsDelegate for its WebContents.
+// - PrivilegedWebContents is the WebContentsDelegate for its WebContents,
+//   except in a tab strip.
 //
 // This is the skeleton: enforcement (process isolation, service worker
 // controls, navigation policy, capability bridge) is added by later CLs.
@@ -95,10 +97,45 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
       std::unique_ptr<PwcPolicyDelegate> policy_delegate,
       const PwcCreateOptions& options = {});
 
-  // Returns the owning PrivilegedWebContents if `web_contents` is owned by
-  // one, otherwise nullptr.
+  // Returns the PrivilegedWebContents of `web_contents`, including while it is
+  // in a tab, or nullptr if it doesn't have one.
   static PrivilegedWebContents* FromWebContents(
       content::WebContents* web_contents);
+
+  // Gives up ownership of `pwc`'s WebContents, so that it can be inserted into
+  // a tab strip without reloading. Until TakeFromTab(), the WebContents owns
+  // `pwc` instead, which keeps enforcing its policy and is destroyed with the
+  // tab. `pwc` must be a kAgent and not have an embedder delegate. Requires
+  // features::kAgentsPwcPanes.
+  //
+  // The browser window becomes the WebContentsDelegate, so the overrides below
+  // don't apply in a tab. BrowserWebContentsDelegate blocks prerendering and
+  // media capture, and HandleWindowCreation() opens new windows as unrelated
+  // tabs.
+  //
+  // This is only meant for experimentation. Some code still treats these tabs
+  // as ordinary ones: for example, extensions can capture them, and duplicating
+  // one creates an ordinary tab.
+  // TODO(crbug.com/593046030): Replace this with isolated documents.
+  static std::unique_ptr<content::WebContents> ReleaseToTab(
+      std::unique_ptr<PrivilegedWebContents> pwc);
+
+  // Reverses ReleaseToTab(). `web_contents` must no longer be in a tab strip.
+  static std::unique_ptr<PrivilegedWebContents> TakeFromTab(
+      std::unique_ptr<content::WebContents> web_contents);
+
+  // Returns whether `web_contents` was returned by ReleaseToTab(), and not
+  // taken back since. No other privileged WebContents can be in a tab strip.
+  static bool IsReleasedToTab(content::WebContents* web_contents);
+
+  // Returns params that open `target_url` without a relationship to the
+  // PrivilegedWebContents. The arguments are those of HandleWindowCreation().
+  static content::OpenURLParams CreateUnrelatedWindowParams(
+      content::RenderFrameHost& opener,
+      const GURL& target_url,
+      ui::mojom::WindowOpenDisposition disposition,
+      bool user_gesture,
+      const url::Origin& initiator_origin);
 
   PrivilegedWebContents(const PrivilegedWebContents&) = delete;
   PrivilegedWebContents& operator=(const PrivilegedWebContents&) = delete;
@@ -182,9 +219,10 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
   EmbedderDelegate* embedder_delegate() const { return embedder_delegate_; }
 
   // Gives the embedder the opportunity to handle an off-PWC window creation
-  // request from CanCreateWindow before related window creation is denied.
+  // request from CanCreateWindow before related window creation is denied. In a
+  // tab, there is no embedder, so this opens an unrelated tab or window itself.
   // Verifies real transient user activation on `opener` and consumes it if the
-  // embedder handles the request. Returns true if handled.
+  // request is handled. Returns true if handled.
   bool HandleWindowCreation(content::RenderFrameHost* opener,
                             const GURL& target_url,
                             ui::mojom::WindowOpenDisposition disposition,
@@ -292,8 +330,17 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
   bool HasUnconsumedUserActivation(content::RenderFrameHost* rfh) const;
   void ConsumeUserActivation(content::RenderFrameHost* rfh);
 
+  // HandleWindowCreation() for a PrivilegedWebContents in a tab.
+  bool OpenUnrelatedWindowFromTab(content::RenderFrameHost& opener,
+                                  const GURL& target_url,
+                                  ui::mojom::WindowOpenDisposition disposition,
+                                  bool user_gesture,
+                                  const url::Origin& initiator_origin);
+
   const PwcComponentPolicy policy_;
-  std::unique_ptr<content::WebContents> web_contents_;
+  // Null while the WebContents is in a tab strip (see ReleaseToTab()).
+  std::unique_ptr<content::WebContents> owned_web_contents_;
+  raw_ptr<content::WebContents> web_contents_;
   std::unique_ptr<PwcApiBinder> bridge_;
   ui::UnownedUserDataHost unowned_user_data_host_;
   raw_ptr<EmbedderDelegate> embedder_delegate_ = nullptr;

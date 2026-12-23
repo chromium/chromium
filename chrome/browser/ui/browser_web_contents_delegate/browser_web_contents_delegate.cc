@@ -105,6 +105,7 @@
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/manifest/application_context.mojom.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/base_window.h"
@@ -585,6 +586,11 @@ content::PreloadingEligibility
 BrowserWebContentsDelegate::IsPrerender2Supported(
     content::WebContents& web_contents,
     content::PreloadingTriggerType trigger_type) {
+  // Privileged content never prerenders, including in a tab. See
+  // PrivilegedWebContents::IsPrerender2Supported().
+  if (web_contents.IsPrivileged()) {
+    return content::PreloadingEligibility::kPreloadingUnsupportedByWebContents;
+  }
   Profile* profile =
       Profile::FromBrowserContext(web_contents.GetBrowserContext());
   return prefetch::IsSomePreloadingEnabled(*profile->GetPrefs());
@@ -1527,6 +1533,14 @@ void BrowserWebContentsDelegate::RequestMediaAccessPermission(
     content::WebContents* web_contents,
     const content::MediaStreamRequest& request,
     content::MediaResponseCallback callback) {
+  // Privileged content can't capture media by default, including in a tab. See
+  // PrivilegedWebContents::RequestMediaAccessPermission().
+  if (web_contents->IsPrivileged()) {
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED, /*ui=*/nullptr);
+    return;
+  }
   const extensions::Extension* extension =
       GetExtensionForOrigin(browser_->GetProfile(), request.security_origin);
   MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(

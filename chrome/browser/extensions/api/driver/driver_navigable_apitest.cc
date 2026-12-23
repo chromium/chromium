@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -13,11 +15,17 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/driver/driver_api_test_base.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/pwc/privileged_web_contents.h"
+#include "chrome/browser/pwc/pwc_component_policy.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/common/chrome_features.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -27,6 +35,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace extensions {
 
@@ -158,9 +167,8 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, GetNavigableIdAndGetTabId) {
       base::StrCat({"error:No navigable with id: ", unknown_token, "."}));
 
   // The mapper's hidden WebContents is not hosted in a tab strip, so getTabId()
-  // does not expose it. (`TabStripModel` rejects privileged WebContents with a
-  // CHECK, so this covers the end-to-end invariant rather than the
-  // defense-in-depth `IsPrivileged()` guard in `driver_api.cc`.)
+  // does not expose it. (`DriverApiPwcTabTest` covers the `IsPrivileged()`
+  // guard in `driver_api.cc` for a privileged WebContents that is a tab.)
   const std::vector<content::WebContents*> mappers = GetPages(GURL(kMapperUrl));
   ASSERT_EQ(mappers.size(), 1u);
   const std::string mapper_token =
@@ -332,6 +340,65 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, GetTabIdIgnoresInnerWebContents) {
                base::StrCat({"getTabId(",
                              base::GetQuotedJSONString(sibling_token), ")"})),
       base::NumberToString(tab_id));
+}
+
+class DriverApiPwcTabTest : public DriverApiTest {
+ private:
+  base::test::ScopedFeatureList feature_list_{features::kAgentsPwcPanes};
+};
+
+// A tab that hosts an agent's PrivilegedWebContents is not exposed, even though
+// it has a tab ID.
+IN_PROC_BROWSER_TEST_F(DriverApiPwcTabTest,
+                       GetNavigableIdAndGetTabIdIgnorePrivilegedTab) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const Extension* extension = LoadTestExtension(kDriverManifest);
+  ASSERT_TRUE(extension);
+
+  content::WebContents* ordinary_tab = GetActiveWebContents();
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(NavigateToURL(ordinary_tab, url));
+
+  const std::vector<url::Origin> allowlist{url::Origin::Create(url)};
+  std::unique_ptr<pwc::PrivilegedWebContents> pwc =
+      pwc::PrivilegedWebContents::Create(
+          pwc::PrivilegedComponent::kAgent, profile(),
+          std::make_unique<pwc::FixedPwcPolicyDelegate>(
+              /*navigation_allowlist=*/allowlist,
+              /*capability_allowlist=*/std::vector<url::Origin>(),
+              /*insecure_localhost_allowlist=*/allowlist),
+          {.isolation_key = "agent"});
+  content::WebContents* privileged_tab = pwc->web_contents();
+  ASSERT_TRUE(NavigateToURL(privileged_tab, url));
+  browser()->GetTabStripModel()->AppendWebContents(
+      pwc::PrivilegedWebContents::ReleaseToTab(std::move(pwc)),
+      /*foreground=*/false);
+
+  const int privileged_tab_id = ExtensionTabUtil::GetTabId(privileged_tab);
+  ASSERT_GE(privileged_tab_id, 0);
+  EXPECT_EQ(Evaluate(*extension, base::StringPrintf("getNavigableId(%d)",
+                                                    privileged_tab_id)),
+            base::StringPrintf("error:No tab with id: %d.", privileged_tab_id));
+  const std::string privileged_id =
+      privileged_tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+  EXPECT_EQ(
+      Evaluate(*extension,
+               base::StrCat({"getTabId(",
+                             base::GetQuotedJSONString(privileged_id), ")"})),
+      base::StrCat({"error:No navigable with id: ", privileged_id, "."}));
+
+  // A BiDi session only sees the ordinary tab.
+  ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
+  ASSERT_TRUE(CreateSession(*extension, 0));
+  const base::DictValue tree =
+      SendCommand(*extension, 0, "browsingContext.getTree");
+  const base::ListValue* contexts =
+      tree.FindListByDottedPath("result.contexts");
+  ASSERT_TRUE(contexts && contexts->size() == 1u) << tree;
+  EXPECT_EQ(
+      (*contexts)[0].GetDict().FindStr("context"),
+      ordinary_tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString())
+      << tree;
 }
 
 class DriverApiPrerenderTest : public DriverApiTest {

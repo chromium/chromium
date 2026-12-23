@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/memory/ptr_util.h"
@@ -16,6 +17,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/pwc/pwc_api_binder.h"
 #include "chrome/browser/pwc/pwc_content_settings_policy.h"
+#include "chrome/common/chrome_features.h"
 #include "components/back_forward_cache/back_forward_cache_disable.h"
 #include "components/back_forward_cache/disabled_reason_id.h"
 #include "content/public/browser/back_forward_cache.h"
@@ -25,16 +27,19 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/common/referrer.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -93,26 +98,38 @@ class ScopedFileSelectListener : public content::FileSelectListener {
   scoped_refptr<content::FileSelectListener> listener_;
   bool called_ = false;
 };
-// Marks a WebContents as owned by a PrivilegedWebContents and links back to
-// its owner. Attached for the whole lifetime of the WebContents; the owner
-// strictly outlives the WebContents, so the back-pointer never dangles.
+// Marks a WebContents as belonging to a PrivilegedWebContents and links back to
+// it. Attached for the whole lifetime of the WebContents. The
+// PrivilegedWebContents either owns the WebContents or, in a tab strip, is
+// owned by this object, so the back-pointer never dangles.
 class PrivilegedWebContentsHolder
     : public content::WebContentsUserData<PrivilegedWebContentsHolder> {
  public:
   ~PrivilegedWebContentsHolder() override = default;
 
-  PrivilegedWebContents* privileged_web_contents() { return owner_; }
+  PrivilegedWebContents* privileged_web_contents() { return pwc_; }
+
+  void SetOwnedPwc(std::unique_ptr<PrivilegedWebContents> pwc) {
+    CHECK_EQ(pwc.get(), pwc_.get());
+    owned_pwc_ = std::move(pwc);
+  }
+  std::unique_ptr<PrivilegedWebContents> TakeOwnedPwc() {
+    return std::move(owned_pwc_);
+  }
 
  private:
   friend class content::WebContentsUserData<PrivilegedWebContentsHolder>;
 
   PrivilegedWebContentsHolder(content::WebContents* web_contents,
-                              PrivilegedWebContents* owner)
+                              PrivilegedWebContents* pwc)
       : content::WebContentsUserData<PrivilegedWebContentsHolder>(
             *web_contents),
-        owner_(owner) {}
+        pwc_(pwc) {}
 
-  const raw_ptr<PrivilegedWebContents> owner_;
+  // Set only while the WebContents is in a tab strip. Declared before `pwc_`,
+  // so that it is destroyed after it.
+  std::unique_ptr<PrivilegedWebContents> owned_pwc_;
+  const raw_ptr<PrivilegedWebContents> pwc_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
@@ -142,6 +159,75 @@ PrivilegedWebContents* PrivilegedWebContents::FromWebContents(
   }
   auto* holder = PrivilegedWebContentsHolder::FromWebContents(web_contents);
   return holder ? holder->privileged_web_contents() : nullptr;
+}
+
+// static
+std::unique_ptr<content::WebContents> PrivilegedWebContents::ReleaseToTab(
+    std::unique_ptr<PrivilegedWebContents> pwc) {
+  CHECK(base::FeatureList::IsEnabled(features::kAgentsPwcPanes));
+  CHECK(pwc);
+  CHECK(pwc->component() == PrivilegedComponent::kAgent);
+  CHECK(!pwc->embedder_delegate_);
+  std::unique_ptr<content::WebContents> web_contents =
+      std::move(pwc->owned_web_contents_);
+  CHECK(web_contents);
+  web_contents->SetDelegate(nullptr);
+  PrivilegedWebContentsHolder::FromWebContents(web_contents.get())
+      ->SetOwnedPwc(std::move(pwc));
+  return web_contents;
+}
+
+// static
+std::unique_ptr<PrivilegedWebContents> PrivilegedWebContents::TakeFromTab(
+    std::unique_ptr<content::WebContents> web_contents) {
+  auto* holder =
+      PrivilegedWebContentsHolder::FromWebContents(web_contents.get());
+  CHECK(holder);
+  std::unique_ptr<PrivilegedWebContents> pwc = holder->TakeOwnedPwc();
+  CHECK(pwc);
+  web_contents->SetDelegate(pwc.get());
+  pwc->owned_web_contents_ = std::move(web_contents);
+  return pwc;
+}
+
+// static
+bool PrivilegedWebContents::IsReleasedToTab(
+    content::WebContents* web_contents) {
+  PrivilegedWebContents* pwc = FromWebContents(web_contents);
+  return pwc && !pwc->owned_web_contents_;
+}
+
+// static
+content::OpenURLParams PrivilegedWebContents::CreateUnrelatedWindowParams(
+    content::RenderFrameHost& opener,
+    const GURL& target_url,
+    ui::mojom::WindowOpenDisposition disposition,
+    bool user_gesture,
+    const url::Origin& initiator_origin) {
+  switch (disposition) {
+    case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
+    case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
+    case ui::mojom::WindowOpenDisposition::kNewPopup:
+    case ui::mojom::WindowOpenDisposition::kNewWindow:
+      break;
+    default:
+      disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+      break;
+  }
+  content::OpenURLParams params(target_url, content::Referrer(), disposition,
+                                ui::PAGE_TRANSITION_LINK,
+                                /*is_renderer_initiated=*/true);
+  params.initiator_origin = initiator_origin;
+  // Some commands, such as opening selected text as a URL, use another origin
+  // because the page didn't choose the URL. Don't attribute those to it.
+  if (initiator_origin == opener.GetLastCommittedOrigin()) {
+    params.initiator_frame_token = opener.GetFrameToken();
+    params.initiator_process_id = opener.GetProcess()->GetDeprecatedID();
+    params.initiator_navigation_state =
+        opener.GetCurrentInitiatorNavigationState();
+  }
+  params.user_gesture = user_gesture;
+  return params;
 }
 
 // static
@@ -214,15 +300,22 @@ PrivilegedWebContents::PrivilegedWebContents(
   privileged_params.disallow_shared_workers = policy_.disallow_shared_workers();
   params.privileged_params = privileged_params;
 
-  web_contents_ = content::WebContents::Create(params);
+  owned_web_contents_ = content::WebContents::Create(params);
+  web_contents_ = owned_web_contents_.get();
   PrivilegedWebContentsHolder::CreateForWebContents(web_contents_.get(), this);
   web_contents_->SetDelegate(this);
   Observe(web_contents_.get());
 }
 
 PrivilegedWebContents::~PrivilegedWebContents() {
-  web_contents_->SetDelegate(nullptr);
-  web_contents_.reset();
+  if (!owned_web_contents_) {
+    // The WebContents was in a tab. It owns `this`, and is already mostly
+    // destroyed.
+    return;
+  }
+  owned_web_contents_->SetDelegate(nullptr);
+  web_contents_ = nullptr;
+  owned_web_contents_.reset();
 }
 
 content::KeyboardEventProcessingResult
@@ -532,7 +625,8 @@ bool PrivilegedWebContents::HandleWindowCreation(
     const blink::mojom::WindowFeatures& features,
     bool user_gesture,
     const url::Origin& initiator_origin) {
-  if (!embedder_delegate_ || !opener ||
+  const bool in_tab = !owned_web_contents_;
+  if ((!embedder_delegate_ && !in_tab) || !opener ||
       content::WebContents::FromRenderFrameHost(opener) !=
           web_contents_.get()) {
     return false;
@@ -548,9 +642,13 @@ bool PrivilegedWebContents::HandleWindowCreation(
   const content::GlobalRenderFrameHostId opener_id = opener->GetGlobalId();
   base::WeakPtr<PrivilegedWebContents> weak_this =
       weak_ptr_factory_.GetWeakPtr();
-  if (!embedder_delegate_->HandleWindowCreation(opener, target_url, disposition,
-                                                features, verified_user_gesture,
-                                                initiator_origin)) {
+  const bool handled = in_tab ? OpenUnrelatedWindowFromTab(
+                                    *opener, target_url, disposition,
+                                    verified_user_gesture, initiator_origin)
+                              : embedder_delegate_->HandleWindowCreation(
+                                    opener, target_url, disposition, features,
+                                    verified_user_gesture, initiator_origin);
+  if (!handled) {
     return false;
   }
   if (weak_this && verified_user_gesture) {
@@ -558,6 +656,26 @@ bool PrivilegedWebContents::HandleWindowCreation(
       ConsumeUserActivation(live_opener);
     }
   }
+  return true;
+}
+
+bool PrivilegedWebContents::OpenUnrelatedWindowFromTab(
+    content::RenderFrameHost& opener,
+    const GURL& target_url,
+    ui::mojom::WindowOpenDisposition disposition,
+    bool user_gesture,
+    const url::Origin& initiator_origin) {
+  if (policy_.new_window_policy() !=
+          PwcComponentPolicy::NewWindowPolicy::kOpenAsUnrelatedTab ||
+      !user_gesture || !target_url.is_valid() ||
+      !target_url.SchemeIsHTTPOrHTTPS() || !web_contents_->GetDelegate()) {
+    return false;
+  }
+  web_contents_->GetDelegate()->OpenURLFromTab(
+      web_contents_,
+      CreateUnrelatedWindowParams(opener, target_url, disposition, user_gesture,
+                                  initiator_origin),
+      /*navigation_handle_callback=*/{});
   return true;
 }
 

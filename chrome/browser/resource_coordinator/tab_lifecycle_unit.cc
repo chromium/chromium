@@ -467,6 +467,14 @@ bool TabLifecycleUnitSource::TabLifecycleUnit::Discard(
     return false;
   }
 
+  // Without `kWebContentsDiscard`, discarding replaces the WebContents with an
+  // ordinary one, so a privileged WebContents (see //chrome's
+  // PrivilegedWebContents) would silently lose its isolation.
+  if (web_contents()->IsPrivileged() &&
+      !base::FeatureList::IsEnabled(features::kWebContentsDiscard)) {
+    return false;
+  }
+
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
   // LINT.IfChange(DiscardTabOutcome)

@@ -411,6 +411,7 @@ if (!is_android) {
       "//chrome/browser/lifetime",
       "//chrome/browser/metrics/critical_user_journeys",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/pwc",
       "//chrome/browser/reading_list",
       "//chrome/browser/resource_coordinator",
       "//chrome/browser/search",

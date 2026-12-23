@@ -49,6 +49,7 @@
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/resource_coordinator/tab_helper.h"
 #include "chrome/browser/search/search.h"
@@ -4729,8 +4730,11 @@ int TabStripModel::InsertTabAtImpl(
 
   // A privileged WebContents (see //chrome's PrivilegedWebContents) is hosted
   // natively by its owning feature (e.g. in a side panel), never as a browser
-  // tab. Guard every tab insertion against one ending up in the tab strip.
-  CHECK(!tab->GetContents()->IsPrivileged());
+  // tab. Guard every tab insertion against one ending up in the tab strip. The
+  // only exception is agent panes, which must go through
+  // PrivilegedWebContents::ReleaseToTab().
+  CHECK(!tab->GetContents()->IsPrivileged() ||
+        pwc::PrivilegedWebContents::IsReleasedToTab(tab->GetContents()));
 
   delegate()->WillAddWebContents(tab->GetContents());
 

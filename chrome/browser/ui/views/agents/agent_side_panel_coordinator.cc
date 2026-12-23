@@ -52,11 +52,9 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/common/referrer.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
@@ -66,7 +64,6 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
-#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/text_constants.h"
@@ -369,20 +366,10 @@ class AgentPaneWebView : public views::WebView,
         web_contents()->GetVisibility() == content::Visibility::HIDDEN) {
       return false;
     }
-    content::OpenURLParams params(target_url, content::Referrer(), disposition,
-                                  ui::PAGE_TRANSITION_LINK,
-                                  /*is_renderer_initiated=*/true);
-    params.initiator_origin = initiator_origin;
-    // Some commands, such as opening selected text as a URL, use another origin
-    // because the page didn't choose the URL. Don't attribute those to it.
-    if (initiator_origin == opener->GetLastCommittedOrigin()) {
-      params.initiator_frame_token = opener->GetFrameToken();
-      params.initiator_process_id = opener->GetProcess()->GetDeprecatedID();
-      params.initiator_navigation_state =
-          opener->GetCurrentInitiatorNavigationState();
-    }
-    params.user_gesture = user_gesture;
-    OpenOutsidePane(params, /*navigation_handle_callback=*/{});
+    OpenOutsidePane(
+        pwc::PrivilegedWebContents::CreateUnrelatedWindowParams(
+            *opener, target_url, disposition, user_gesture, initiator_origin),
+        /*navigation_handle_callback=*/{});
     return true;
   }
 

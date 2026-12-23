@@ -9,12 +9,14 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/pwc/pwc_component_policy.h"
 #include "chrome/browser/pwc/pwc_content_settings_policy.h"
 #include "chrome/browser/pwc/pwc_permission_delegate.h"
 #include "chrome/browser/pwc/test_support/test_pwc_permission_delegate.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/input/native_web_keyboard_event.h"
@@ -131,6 +133,23 @@ TEST_F(PrivilegedWebContentsTest, DestructionIsClean) {
   pwc.reset();
   // No crash, and unrelated WebContents are unaffected.
   EXPECT_EQ(PrivilegedWebContents::FromWebContents(web_contents()), nullptr);
+}
+
+// Only agents can move into a tab.
+TEST_F(PrivilegedWebContentsTest, ReleaseToTabRequiresAgent) {
+  base::test::ScopedFeatureList feature_list(features::kAgentsPwcPanes);
+  EXPECT_CHECK_DEATH(
+      PrivilegedWebContents::ReleaseToTab(PrivilegedWebContents::Create(
+          PrivilegedComponent::kTestComponent, profile(), MakeTestDelegate())));
+}
+
+TEST_F(PrivilegedWebContentsTest, ReleaseToTabRequiresFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kAgentsPwcPanes);
+  EXPECT_CHECK_DEATH(
+      PrivilegedWebContents::ReleaseToTab(PrivilegedWebContents::Create(
+          PrivilegedComponent::kAgent, profile(), MakeTestDelegate(),
+          {.isolation_key = "agent"})));
 }
 
 class TestFileSelectListener : public content::FileSelectListener {
