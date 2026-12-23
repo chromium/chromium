@@ -1,0 +1,3 @@
+Tests that Network.responseReceived is emitted for downloads.
+Received response for http://127.0.0.1:8000/devtools/network/resources/resource.php?download=1 (status 200, type Document)
+
