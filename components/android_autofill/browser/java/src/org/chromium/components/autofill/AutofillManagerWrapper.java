@@ -81,6 +81,7 @@ public class AutofillManagerWrapper {
     private volatile boolean mDestroyed;
     private @Nullable ArrayList<WeakReference<InputUiObserver>> mInputUiObservers;
     private @Nullable Runnable mOnServiceInfoUpdated;
+    private boolean mHasServiceInfo;
     // Indicates if AwG is the current Android autofill service.
     private boolean mIsAwGCurrentAutofillService;
 
@@ -105,17 +106,41 @@ public class AutofillManagerWrapper {
         }
     }
 
+    private static final class ServiceInfoResult {
+        final boolean mSucceeded;
+        final @Nullable ComponentName mComponentName;
+
+        private ServiceInfoResult(boolean succeeded, @Nullable ComponentName componentName) {
+            mSucceeded = succeeded;
+            mComponentName = componentName;
+        }
+
+        static ServiceInfoResult failed() {
+            return new ServiceInfoResult(/* succeeded= */ false, /* componentName= */ null);
+        }
+
+        static ServiceInfoResult succeeded(@Nullable ComponentName componentName) {
+            return new ServiceInfoResult(/* succeeded= */ true, componentName);
+        }
+    }
+
     @RequiresApi(VERSION_CODES.P)
-    public static @Nullable ComponentName getAutofillServiceComponentName(
+    private static ServiceInfoResult fetchAutofillServiceComponentName(
             AutofillManager autofillManager) {
         try {
-            return autofillManager.getAutofillServiceComponentName();
+            return ServiceInfoResult.succeeded(autofillManager.getAutofillServiceComponentName());
         } catch (Exception e) {
             AutofillProviderUMA.recordException(
                     e,
                     AutofillProviderUMA.AutofillManagerMethod.GET_AUTOFILL_SERVICE_COMPONENT_NAME);
-            return null;
+            return ServiceInfoResult.failed();
         }
+    }
+
+    @RequiresApi(VERSION_CODES.P)
+    public static @Nullable ComponentName getAutofillServiceComponentName(
+            AutofillManager autofillManager) {
+        return fetchAutofillServiceComponentName(autofillManager).mComponentName;
     }
 
     public AutofillManagerWrapper(@Nullable Context context) {
@@ -155,10 +180,11 @@ public class AutofillManagerWrapper {
             return;
         }
         if (AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC.isEnabled()) {
+            mHasServiceInfo = false;
             updateAutofillServiceInfoAsync();
             return;
         }
-        applyAutofillServiceInfo(getAutofillServiceComponentName(mAutofillManager));
+        applyAutofillServiceInfo(fetchAutofillServiceComponentName(mAutofillManager));
     }
 
     @RequiresApi(VERSION_CODES.P)
@@ -171,27 +197,29 @@ public class AutofillManagerWrapper {
     private static void fetchAutofillServiceInfoInBackground(
             WeakReference<AutofillManagerWrapper> weakSelf) {
         if (isDestroyed(weakSelf)) return;
-        ComponentName componentName = getAutofillServiceComponentNameFromAppContext();
+        ServiceInfoResult result = fetchAutofillServiceComponentNameFromAppContext();
         PostTask.postTask(
-                TaskTraits.UI_DEFAULT, () -> onAutofillServiceInfoFetched(weakSelf, componentName));
+                TaskTraits.UI_DEFAULT, () -> onAutofillServiceInfoFetched(weakSelf, result));
     }
 
     @RequiresApi(VERSION_CODES.P)
-    private static @Nullable ComponentName getAutofillServiceComponentNameFromAppContext() {
+    private static ServiceInfoResult fetchAutofillServiceComponentNameFromAppContext() {
         // getAutofillServiceComponentName() returns the user's autofill service regardless of
         // which Context the AutofillManager came from. Query the application's AutofillManager,
         // so that this task doesn't keep an Activity's AutofillManager alive while it is queued or
         // blocked.
         AutofillManager autofillManager =
                 ContextUtils.getApplicationContext().getSystemService(AutofillManager.class);
-        return autofillManager != null ? getAutofillServiceComponentName(autofillManager) : null;
+        return autofillManager != null
+                ? fetchAutofillServiceComponentName(autofillManager)
+                : ServiceInfoResult.failed();
     }
 
     private static void onAutofillServiceInfoFetched(
-            WeakReference<AutofillManagerWrapper> weakSelf, @Nullable ComponentName componentName) {
+            WeakReference<AutofillManagerWrapper> weakSelf, ServiceInfoResult result) {
         AutofillManagerWrapper wrapper = weakSelf.get();
         if (wrapper == null || wrapper.mDestroyed) return;
-        wrapper.applyAutofillServiceInfo(componentName);
+        wrapper.applyAutofillServiceInfo(result);
     }
 
     private static boolean isDestroyed(WeakReference<AutofillManagerWrapper> wrapperRef) {
@@ -199,10 +227,10 @@ public class AutofillManagerWrapper {
         return wrapper == null || wrapper.mDestroyed;
     }
 
-    private void applyAutofillServiceInfo(@Nullable ComponentName componentName) {
+    private void applyAutofillServiceInfo(ServiceInfoResult result) {
         String previousPackageName = mPackageName;
-        if (componentName != null) {
-            mPackageName = componentName.getPackageName();
+        if (result.mComponentName != null) {
+            mPackageName = result.mComponentName.getPackageName();
             mIsAwGCurrentAutofillService = AWG_PACKAGE_NAME.equals(mPackageName);
             if (!mPackageName.equals(previousPackageName)) {
                 AutofillProviderUMA.logCurrentProvider(mPackageName);
@@ -211,10 +239,21 @@ public class AutofillManagerWrapper {
             mPackageName = "";
             mIsAwGCurrentAutofillService = false;
         }
+        if (!result.mSucceeded) return;
+        mHasServiceInfo = true;
+        notifyServiceInfoUpdated();
+    }
+
+    private void notifyServiceInfoUpdated() {
         Runnable callback = mOnServiceInfoUpdated;
         if (callback != null) {
             callback.run();
         }
+    }
+
+    /** Returns whether autofill service info has finished loading. */
+    boolean hasServiceInfo() {
+        return mHasServiceInfo;
     }
 
     /** Sets a callback invoked on the UI thread when autofill service info finishes loading. */
@@ -438,6 +477,7 @@ public class AutofillManagerWrapper {
 
     /**
      * Only work for Android P and beyond. Always return false for Android O.
+     *
      * @return if the Autofill with Google is the current autofill service.
      */
     public boolean isAwGCurrentAutofillService() {

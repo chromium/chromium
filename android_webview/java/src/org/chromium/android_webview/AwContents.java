@@ -78,6 +78,7 @@ import org.chromium.android_webview.common.SafeModeController;
 import org.chromium.android_webview.gfx.AwDrawFnImpl;
 import org.chromium.android_webview.gfx.AwPicture;
 import org.chromium.android_webview.http_headers.AwHeaderInterceptorStore;
+import org.chromium.android_webview.metrics.AwAutofillProviderSyntheticTrial;
 import org.chromium.android_webview.metrics.AwOriginVisitLogger;
 import org.chromium.android_webview.metrics.BackForwardCacheNotRestoredReason;
 import org.chromium.android_webview.permission.AwGeolocationCallback;
@@ -1374,6 +1375,8 @@ public class AwContents implements SmartClipProvider {
                             mContainerView,
                             mWebContents,
                             "Android WebView");
+            mAutofillProvider.setServicePackageNameCallback(
+                    AwAutofillProviderSyntheticTrial::registerForPackageName);
         } else {
             mAutofillProvider.setWebContents(mWebContents);
         }

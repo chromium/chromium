@@ -66,8 +66,10 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.display.DisplayAndroid;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 /** The unit tests for AutofillProvider. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -2152,6 +2154,154 @@ public class AutofillProviderTest {
         errorWatcher.assertExpected();
         assertEquals("", mAutofillProvider.getAutofillManagerWrapper().getPackageName());
         assertFalse(mAutofillProvider.getAutofillManagerWrapper().isAwGCurrentAutofillService());
+    }
+
+    @Test
+    public void testServicePackageNameCallback_notifiesImmediatelyWhenSync() {
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        assertEquals(List.of(""), received);
+
+        when(mAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
+        assertEquals(List.of("", "com.google.android.gms"), received);
+
+        List<String> lateCallbackReceived = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(lateCallbackReceived::add);
+        assertEquals(List.of("com.google.android.gms"), lateCallbackReceived);
+    }
+
+    @Test
+    @Features.EnableFeatures({
+        AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC_NAME
+    })
+    public void testServicePackageNameCallback_notifiesOnAsyncCompletionOnly() {
+        AutofillManager appAutofillManager = mockApplicationAutofillManager();
+        when(appAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        assertTrue(received.isEmpty());
+
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(List.of("com.google.android.gms"), received);
+    }
+
+    @Test
+    public void testServicePackageNameCallback_notifiesOnRefetchFromNullManager() {
+        when(mContext.getSystemService(AUTOFILL_SERVICE_NAME)).thenReturn(null);
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        assertTrue(received.isEmpty());
+
+        AutofillManager newAutofillManager =
+                moveToActivityWithAutofillManager(/* isEnabled= */ true);
+        when(newAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(
+                        new ComponentName(
+                                "com.samsung.android.samsungpassautofill", "AutofillService"));
+
+        startSessionOnSingleField();
+        assertEquals(List.of("com.samsung.android.samsungpassautofill"), received);
+    }
+
+    @Test
+    @Features.EnableFeatures({
+        AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC_NAME
+    })
+    public void testServicePackageNameCallback_notifiesOnRefetchFromNullManagerAsync() {
+        when(mContext.getSystemService(AUTOFILL_SERVICE_NAME)).thenReturn(null);
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        assertTrue(received.isEmpty());
+
+        AutofillManager appAutofillManager = mockApplicationAutofillManager();
+        when(appAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(
+                        new ComponentName(
+                                "com.samsung.android.samsungpassautofill", "AutofillService"));
+        moveToActivityWithAutofillManager(/* isEnabled= */ true);
+
+        startSessionOnSingleField();
+        assertTrue(received.isEmpty());
+
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertEquals(List.of("com.samsung.android.samsungpassautofill"), received);
+    }
+
+    @Test
+    public void testServicePackageNameCallback_notCalledWhenSyncLookupThrows() {
+        when(mAutofillManager.getAutofillServiceComponentName())
+                .thenThrow(new RuntimeException("timeout"));
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    @Features.EnableFeatures({
+        AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC_NAME
+    })
+    public void testServicePackageNameCallback_notCalledWhenAsyncLookupThrows() {
+        AutofillManager appAutofillManager = mockApplicationAutofillManager();
+        when(appAutofillManager.getAutofillServiceComponentName())
+                .thenThrow(new RuntimeException("timeout"));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    @Features.EnableFeatures({
+        AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC_NAME
+    })
+    public void testServicePackageNameCallback_ignoresInFlightAsyncResultAfterDestroy() {
+        AutofillManager appAutofillManager = mockApplicationAutofillManager();
+        when(appAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        RobolectricUtil.runOneBackgroundTask();
+
+        mAutofillProvider.destroy();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    @Features.EnableFeatures({
+        AndroidAutofillFeatures.ANDROID_AUTOFILL_FETCH_SERVICE_INFO_ASYNC_NAME
+    })
+    public void testServicePackageNameCallback_ignoresStaleWrapperResultAfterSwitchToContext() {
+        AutofillManager appAutofillManager = mockApplicationAutofillManager();
+        when(appAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(new ComponentName("com.google.android.gms", "AutofillService"));
+
+        List<String> received = new ArrayList<>();
+        mAutofillProvider.setServicePackageNameCallback(received::add);
+        RobolectricUtil.runOneBackgroundTask();
+
+        when(appAutofillManager.getAutofillServiceComponentName())
+                .thenReturn(
+                        new ComponentName(
+                                "com.samsung.android.samsungpassautofill", "AutofillService"));
+        mAutofillProvider.switchToContext(new WeakReference<>(mContextWrapper));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(List.of("com.samsung.android.samsungpassautofill"), received);
     }
 
     FormData setupPrefillRequest(int sessionId) {

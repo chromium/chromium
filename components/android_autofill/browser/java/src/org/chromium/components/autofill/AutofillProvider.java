@@ -28,6 +28,7 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.StrictModeContext;
@@ -86,6 +87,7 @@ public class AutofillProvider {
     private long mNativeAutofillProvider;
     private AutofillProviderUMA mAutofillUMA;
     private AutofillManagerWrapper.InputUiObserver mInputUiObserver;
+    private @Nullable Callback<String> mServicePackageNameCallback;
     private long mAutofillTriggeredTimeMillis;
     private WeakReference<Context> mContextRef; // Use `getContext()` to access the Context.
     private AutofillPopup mDatalistPopup;
@@ -152,11 +154,29 @@ public class AutofillProvider {
         maybeInitializeInputObserver();
         wrapper.setOnServiceInfoUpdated(
                 () -> {
-                    if (mAutofillManager == wrapper && mAutofillUMA != null) {
+                    if (mAutofillManager != wrapper) return;
+                    if (mAutofillUMA != null) {
                         mAutofillUMA.setCurrentProvider(
                                 wrapper.isAwGCurrentAutofillService(), wrapper.getPackageName());
                     }
+                    if (mServicePackageNameCallback != null) {
+                        mServicePackageNameCallback.onResult(wrapper.getPackageName());
+                    }
                 });
+        if (mServicePackageNameCallback != null && wrapper.hasServiceInfo()) {
+            mServicePackageNameCallback.onResult(wrapper.getPackageName());
+        }
+    }
+
+    /**
+     * Sets a callback invoked on the UI thread with the active autofill service package name (or
+     * empty string if none) once known and whenever it is refreshed.
+     */
+    public void setServicePackageNameCallback(@Nullable Callback<String> callback) {
+        mServicePackageNameCallback = callback;
+        if (callback != null && mAutofillManager != null && mAutofillManager.hasServiceInfo()) {
+            callback.onResult(mAutofillManager.getPackageName());
+        }
     }
 
     private void maybeInitializeUmaRecorder() {
@@ -190,6 +210,7 @@ public class AutofillProvider {
     }
 
     public void destroy() {
+        mServicePackageNameCallback = null;
         if (mAutofillUMA != null) mAutofillUMA.recordSession();
         detachFromJavaAutofillProvider();
         if (mAutofillManager != null) {
