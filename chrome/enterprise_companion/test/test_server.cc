@@ -136,6 +136,50 @@ Matcher CreateEventLogMatcher(
       test_server.event_logging_url(), std::move(expected_events));
 }
 
+Matcher CreateBrowserDmTokenRenewalEventLogMatcher(
+    const TestServer& test_server,
+    proto::BrowserDmTokenRenewalEvent::Outcome expected_outcome) {
+  return base::BindRepeating(
+      [](const GURL& url,
+         proto::BrowserDmTokenRenewalEvent::Outcome expected_outcome,
+         const net::test_server::HttpRequest& request) {
+        if (request.GetURL() != url ||
+            request.method != net::test_server::METHOD_POST ||
+            !request.has_content) {
+          return false;
+        }
+
+        telemetry_logger::proto::LogRequest log_request;
+        if (!log_request.ParseFromString(request.content)) {
+          ADD_FAILURE() << "Failed to parse LogRequest proto";
+          return false;
+        }
+
+        if (log_request.log_event().empty()) {
+          ADD_FAILURE() << "Empty LogEvent in LogRequest";
+          return false;
+        }
+
+        proto::ChromeEnterpriseCompanionAppExtension extension;
+        if (!extension.ParseFromString(
+                log_request.log_event().at(0).source_extension())) {
+          ADD_FAILURE() << "Malformed event log proto, cannot parse extension.";
+          return false;
+        }
+
+        for (const auto& event : extension.event()) {
+          if (event.event_case() == proto::EnterpriseCompanionEvent::
+                                        kBrowserDmTokenRenewalEvent &&
+              event.browser_dm_token_renewal_event().outcome() ==
+                  expected_outcome) {
+            return true;
+          }
+        }
+        return false;
+      },
+      test_server.event_logging_url(), expected_outcome);
+}
+
 Matcher CreatePacUrlMatcher(const TestServer& test_server) {
   return base::BindRepeating([](const net::test_server::HttpRequest& request) {
     return request.relative_url == "/proxy.pac";

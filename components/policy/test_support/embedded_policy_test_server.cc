@@ -41,6 +41,7 @@
 #include "components/policy/test_support/request_handler_for_register_cert_based.h"
 #include "components/policy/test_support/request_handler_for_register_device_and_user.h"
 #include "components/policy/test_support/request_handler_for_remote_commands.h"
+#include "components/policy/test_support/request_handler_for_renew_dm_token.h"
 #include "components/policy/test_support/request_handler_for_unregister.h"
 #include "components/policy/test_support/simple_request_handler.h"
 #include "components/policy/test_support/test_server_helpers.h"
@@ -97,9 +98,6 @@ std::unique_ptr<HttpResponse> LogStatusAndReturn(
 }
 
 }  // namespace
-
-const char kFakeDeviceToken[] = "fake_device_management_token";
-const char kInvalidEnrollmentToken[] = "invalid_enrollment_token";
 
 bool IsAdminPath(std::string_view path) {
   return path == "/admin" || path.starts_with("/admin/");
@@ -190,6 +188,7 @@ EmbeddedPolicyTestServer::EmbeddedPolicyTestServer()
   RegisterHandler(std::make_unique<SimpleRequestHandler>(
       this, dm_protocol::kValueRequestUploadStatus,
       std::move(upload_status_response)));
+  RegisterHandler(std::make_unique<RequestHandlerForRenewDmToken>(this));
   RegisterHandler(std::make_unique<RequestHandlerForUnregister>(this));
   em::DeviceManagementResponse upload_euicc_info_response;
   upload_euicc_info_response.mutable_device_status_report_response();

@@ -176,6 +176,7 @@ TEST_F(RequestHandlerForPolicyTest, HandleRequest_Success_NoSignedPolicies) {
   EXPECT_EQ(policy_data.device_id(), client_info.device_id);
   EXPECT_EQ(policy_data.username(), kUsername);
   EXPECT_EQ(policy_data.policy_invalidation_topic(), kPolicyInvalidationTopic);
+  EXPECT_FALSE(policy_data.has_client_action_required());
   EXPECT_FALSE(policy_data.has_public_key_version());
   EXPECT_TRUE(fetch_response.policy_data_signature().empty());
 }
@@ -583,6 +584,44 @@ TEST_F(RequestHandlerForPolicyTest, HandleRequest_Success_MobilePolicyTypes) {
       EXPECT_TRUE(policy_data.user_affiliation_ids().empty());
     }
   }
+}
+
+TEST_F(RequestHandlerForPolicyTest, HandleRequest_Success_ClientActionRequired) {
+  ClientStorage::ClientInfo client_info;
+  client_info.device_token = kDeviceToken;
+  client_info.device_id = kDeviceId;
+  client_info.machine_name = kMachineName;
+  client_info.username = kUsername;
+  client_info.allowed_policy_types.insert(
+      dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+  client_storage()->RegisterClient(client_info);
+
+  em::ClientActionRequired client_action;
+  client_action.set_renew_dm_token(true);
+  policy_storage()->set_client_action_required(client_action);
+
+  em::DeviceManagementRequest device_management_request;
+  em::PolicyFetchRequest* fetch_request =
+      device_management_request.mutable_policy_request()->add_requests();
+  fetch_request->set_policy_type(
+      dm_protocol::kChromeMachineLevelUserCloudPolicyType);
+
+  SetDeviceTokenHeader(kDeviceToken);
+  SetPayload(device_management_request);
+
+  StartRequestAndWait();
+
+  EXPECT_EQ(GetResponseCode(), net::HTTP_OK);
+  ASSERT_TRUE(HasResponseBody());
+  em::DeviceManagementResponse device_management_response =
+      GetDeviceManagementResponse();
+  ASSERT_EQ(device_management_response.policy_response().responses_size(), 1);
+
+  em::PolicyData policy_data;
+  ASSERT_TRUE(policy_data.ParseFromString(
+      device_management_response.policy_response().responses(0).policy_data()));
+  ASSERT_TRUE(policy_data.has_client_action_required());
+  EXPECT_TRUE(policy_data.client_action_required().renew_dm_token());
 }
 
 }  // namespace policy

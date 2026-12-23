@@ -89,6 +89,20 @@ bool ClientStorage::DeleteClient(const std::string& device_token) {
   return true;
 }
 
+bool ClientStorage::UpdateClientDeviceToken(
+    const std::string& device_id,
+    const std::string& new_device_token) {
+  auto it = clients_.find(device_id);
+  if (it == clients_.end()) {
+    return false;
+  }
+
+  registered_tokens_.erase(it->second.device_token);
+  it->second.device_token = new_device_token;
+  registered_tokens_[new_device_token] = device_id;
+  return true;
+}
+
 size_t ClientStorage::GetNumberOfRegisteredClients() const {
   return clients_.size();
 }

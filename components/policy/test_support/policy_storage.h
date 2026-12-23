@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -149,6 +150,25 @@ class PolicyStorage {
     k12_age_classification_metrics_log_segment_ = segment;
   }
 
+  const std::optional<enterprise_management::ClientActionRequired>&
+  client_action_required() const {
+    return client_action_required_;
+  }
+  void set_client_action_required(
+      enterprise_management::ClientActionRequired client_action_required) {
+    client_action_required_ = std::move(client_action_required);
+  }
+  void clear_client_action_required() {
+    client_action_required_.reset();
+  }
+
+  const std::optional<std::string>& renewed_dm_token() const {
+    return renewed_dm_token_;
+  }
+  void set_renewed_dm_token(const std::string& renewed_dm_token) {
+    renewed_dm_token_ = renewed_dm_token;
+  }
+
   base::Time timestamp() const { return timestamp_; }
   void set_timestamp(const base::Time& timestamp) { timestamp_ = timestamp; }
 
@@ -243,6 +263,9 @@ class PolicyStorage {
   std::optional<
       enterprise_management::PolicyData::K12AgeClassificationMetricsLogSegment>
       k12_age_classification_metrics_log_segment_;
+  std::optional<enterprise_management::ClientActionRequired>
+      client_action_required_;
+  std::optional<std::string> renewed_dm_token_;
 
   base::Time timestamp_;
 

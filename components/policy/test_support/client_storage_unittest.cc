@@ -20,6 +20,7 @@ constexpr const char kStateKey2[] = "ggg";
 constexpr const char kStateKey3[] = "fff";
 constexpr const char kStateKey4[] = "ccc";
 constexpr const char kDeviceToken[] = "device-token";
+constexpr const char kNewDeviceToken[] = "new-device-token";
 constexpr const char kNonExistingDeviceToken[] = "non-existing-device-token";
 constexpr const uint64_t kModulus = 3;
 constexpr const uint64_t kRemainder = 2;
@@ -60,6 +61,29 @@ TEST(ClientStorageTest, Unregister_NonExistingClient) {
 
   ASSERT_FALSE(client_storage.DeleteClient(kNonExistingDeviceToken));
   ASSERT_EQ(client_storage.GetNumberOfRegisteredClients(), 1u);
+  EXPECT_EQ(client_storage.GetClient(kDeviceId1).device_token, kDeviceToken);
+}
+
+TEST(ClientStorageTest, UpdateClientDeviceToken_Success) {
+  ClientStorage client_storage;
+  RegisterClient(kDeviceToken, &client_storage);
+
+  ASSERT_TRUE(
+      client_storage.UpdateClientDeviceToken(kDeviceId1, kNewDeviceToken));
+  EXPECT_EQ(client_storage.GetNumberOfRegisteredClients(), 1u);
+  EXPECT_EQ(client_storage.GetClient(kDeviceId1).device_token, kNewDeviceToken);
+  EXPECT_FALSE(client_storage.DeleteClient(kDeviceToken));
+  EXPECT_TRUE(client_storage.DeleteClient(kNewDeviceToken));
+  EXPECT_EQ(client_storage.GetNumberOfRegisteredClients(), 0u);
+}
+
+TEST(ClientStorageTest, UpdateClientDeviceToken_NonExistingClient) {
+  ClientStorage client_storage;
+  RegisterClient(kDeviceToken, &client_storage);
+
+  EXPECT_FALSE(
+      client_storage.UpdateClientDeviceToken(kDeviceId2, kNewDeviceToken));
+  EXPECT_EQ(client_storage.GetNumberOfRegisteredClients(), 1u);
   EXPECT_EQ(client_storage.GetClient(kDeviceId1).device_token, kDeviceToken);
 }
 

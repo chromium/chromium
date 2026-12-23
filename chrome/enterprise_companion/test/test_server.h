@@ -90,6 +90,12 @@ Matcher CreateEventLogMatcher(
     const std::vector<std::pair<proto::EnterpriseCompanionEvent::EventCase,
                                 EnterpriseCompanionStatus>>& expected_events);
 
+// Creates a matcher that expects a BrowserDmTokenRenewalEvent with the given
+// outcome.
+Matcher CreateBrowserDmTokenRenewalEventLogMatcher(
+    const TestServer& test_server,
+    proto::BrowserDmTokenRenewalEvent::Outcome expected_outcome);
+
 // Creates a matcher that expects a request for a pac script.
 Matcher CreatePacUrlMatcher(const TestServer& test_server);
 

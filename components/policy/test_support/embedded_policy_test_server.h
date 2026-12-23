@@ -29,8 +29,10 @@ class PolicyStorage;
 class RemoteCommandsState;
 class ReportStorage;
 
-extern const char kFakeDeviceToken[];
-extern const char kInvalidEnrollmentToken[];
+inline constexpr char kFakeDeviceToken[] = "fake_device_management_token";
+inline constexpr char kRenewedFakeDeviceToken[] =
+    "renewed_fake_device_management_token";
+inline constexpr char kInvalidEnrollmentToken[] = "invalid_enrollment_token";
 
 // Request type of the "/admin" and "/admin/..." paths.
 inline constexpr char kAdminRequestType[] = "admin";

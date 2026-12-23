@@ -237,6 +237,11 @@ bool RequestHandlerForPolicy::ProcessCloudPolicy(
   policy_data.set_policy_invalidation_topic(
       policy_storage()->policy_invalidation_topic());
 
+  if (policy_storage()->client_action_required().has_value()) {
+    *policy_data.mutable_client_action_required() =
+        *policy_storage()->client_action_required();
+  }
+
   if (policy_type == policy::dm_protocol::GetChromeUserPolicyType() ||
       policy_type == dm_protocol::kChromeUserPolicyIosType ||
       policy_type == dm_protocol::kChromeUserPolicyAndroidType ||

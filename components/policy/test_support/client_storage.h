@@ -62,6 +62,11 @@ class ClientStorage {
   // Returns true if deletion of client with token |device_token| succeeded.
   bool DeleteClient(const std::string& device_token);
 
+  // Changes the device token for the client with `device_id`. Returns false if
+  // no client exists with `device_id`.
+  bool UpdateClientDeviceToken(const std::string& device_id,
+                               const std::string& new_device_token);
+
   // Returns the number of clients registered.
   size_t GetNumberOfRegisteredClients() const;
 

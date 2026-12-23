@@ -44,6 +44,7 @@
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server.h"
 #include "components/policy/test_support/policy_storage.h"
+#include "net/http/http_status_code.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -481,6 +482,99 @@ TEST_F(IntegrationTests, FetchPoliciesAlreadyRegistered) {
   EXPECT_TRUE(CreateAppFetchPolicies()->Run().ok());
 
   ASSERT_NO_FATAL_FAILURE(ExpectDefaultPolicyValuesPersisted());
+}
+
+// The application should renew its DM token when the policy data returned
+// by DMServer indicates ClientActionRequired with renew_dm_token.
+TEST_F(IntegrationTests, TokenRenewalSuccess) {
+  SetDefaultPolicyFetchResponses();
+  ASSERT_NO_FATAL_FAILURE(StoreEnrollmentToken(kFakeEnrollmentToken));
+  ASSERT_NO_FATAL_FAILURE(StoreDMToken(policy::kFakeDeviceToken));
+  RegisterClientWithDMServer();
+
+  enterprise_management::ClientActionRequired client_action;
+  client_action.set_renew_dm_token(true);
+  dm_test_server_.policy_storage()->set_client_action_required(client_action);
+
+  ASSERT_NO_FATAL_FAILURE(GetTestMethods().Install());
+  ASSERT_NO_FATAL_FAILURE(LaunchApp());
+  ASSERT_NO_FATAL_FAILURE(WaitForServerStart());
+
+  test_server_.ExpectOnce(
+      {CreateEventLogMatcher(
+          test_server_, {{proto::EnterpriseCompanionEvent::kPolicyFetchEvent,
+                          EnterpriseCompanionStatus::Success()}})},
+      CreateLogResponse());
+
+  test_server_.ExpectOnce(
+      {CreateBrowserDmTokenRenewalEventLogMatcher(
+          test_server_, proto::BrowserDmTokenRenewalEvent::SUCCESS)},
+      CreateLogResponse());
+
+  EXPECT_TRUE(CreateAppFetchPolicies()->Run().ok());
+
+  WaitForTestServerExpectationsToBeMet();
+
+  scoped_refptr<device_management_storage::DMStorage> dm_storage =
+      device_management_storage::GetDefaultDMStorage();
+  ASSERT_TRUE(dm_storage);
+  EXPECT_EQ(dm_storage->GetDmToken(), policy::kRenewedFakeDeviceToken);
+
+  ASSERT_NO_FATAL_FAILURE(ExpectDefaultPolicyValuesPersisted());
+
+  // Subsequent policy fetches should succeed using the renewed DM token.
+  test_server_.ExpectOnce(
+      {CreateEventLogMatcher(
+          test_server_, {{proto::EnterpriseCompanionEvent::kPolicyFetchEvent,
+                          EnterpriseCompanionStatus::Success()}})},
+      CreateLogResponse());
+
+  // `dm_test_server_` replaced the client's registered token with
+  // `kRenewedFakeDeviceToken` during renewal, so a fetch using any other token
+  // would fail.
+  EXPECT_TRUE(CreateAppFetchPolicies()->Run().ok());
+  WaitForTestServerExpectationsToBeMet();
+}
+
+// The application should log a RENEW_DM_TOKEN_REQUEST_FAILED event if the
+// RenewDmToken request to DMServer fails.
+TEST_F(IntegrationTests, TokenRenewalRequestFailed) {
+  SetDefaultPolicyFetchResponses();
+  ASSERT_NO_FATAL_FAILURE(StoreEnrollmentToken(kFakeEnrollmentToken));
+  ASSERT_NO_FATAL_FAILURE(StoreDMToken(policy::kFakeDeviceToken));
+  RegisterClientWithDMServer();
+
+  enterprise_management::ClientActionRequired client_action;
+  client_action.set_renew_dm_token(true);
+  dm_test_server_.policy_storage()->set_client_action_required(client_action);
+  dm_test_server_.ConfigureRequestError(
+      policy::dm_protocol::kValueRequestRenewDmToken,
+      net::HTTP_INTERNAL_SERVER_ERROR);
+
+  ASSERT_NO_FATAL_FAILURE(GetTestMethods().Install());
+  ASSERT_NO_FATAL_FAILURE(LaunchApp());
+  ASSERT_NO_FATAL_FAILURE(WaitForServerStart());
+
+  test_server_.ExpectOnce(
+      {CreateEventLogMatcher(
+          test_server_, {{proto::EnterpriseCompanionEvent::kPolicyFetchEvent,
+                          EnterpriseCompanionStatus::Success()}})},
+      CreateLogResponse());
+
+  test_server_.ExpectOnce(
+      {CreateBrowserDmTokenRenewalEventLogMatcher(
+          test_server_,
+          proto::BrowserDmTokenRenewalEvent::RENEW_DM_TOKEN_REQUEST_FAILED)},
+      CreateLogResponse());
+
+  EXPECT_TRUE(CreateAppFetchPolicies()->Run().ok());
+
+  WaitForTestServerExpectationsToBeMet();
+
+  scoped_refptr<device_management_storage::DMStorage> dm_storage =
+      device_management_storage::GetDefaultDMStorage();
+  ASSERT_TRUE(dm_storage);
+  EXPECT_EQ(dm_storage->GetDmToken(), policy::kFakeDeviceToken);
 }
 
 // The application should invalidate the stored DM token if the server
