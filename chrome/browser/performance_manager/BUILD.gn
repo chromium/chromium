@@ -120,7 +120,12 @@ source_set("performance_manager") {
   }
 
   if (enable_extensions_core && !is_android) {
-    public += [ "priority/extension_service_worker_priority_voter.h" ]
+    public += [
+      "priority/extension_messaging_priority_voter.h",
+      "priority/extension_service_worker_priority_voter.h",
+      "public/extension_messaging_priority_policy.h",
+    ]
+    public_deps += [ "//extensions/common:extension_id" ]
   }
 }
 
@@ -278,7 +283,10 @@ source_set("impl") {
   }
 
   if (enable_extensions_core && !is_android) {
-    sources += [ "priority/extension_service_worker_priority_voter.cc" ]
+    sources += [
+      "priority/extension_messaging_priority_voter.cc",
+      "priority/extension_service_worker_priority_voter.cc",
+    ]
   }
 }
 
@@ -375,9 +383,12 @@ source_set("unit_tests") {
   }
 
   if (enable_extensions_core && !is_android) {
-    sources +=
-        [ "priority/extension_service_worker_priority_voter_unittest.cc" ]
+    sources += [
+      "priority/extension_messaging_priority_voter_unittest.cc",
+      "priority/extension_service_worker_priority_voter_unittest.cc",
+    ]
     deps += [
+      "//chrome/common:chrome_features",
       "//extensions:test_support",
       "//extensions/browser",
       "//extensions/common",
@@ -497,6 +508,27 @@ source_set("browser_tests") {
       "//chrome/test/base:chrome_test_path_utils",
       "//third_party/fuzztest",
     ]
+
+    if (enable_extensions_core) {
+      sources +=
+          [ "priority/extension_messaging_priority_voter_browsertest.cc" ]
+      deps += [
+        "//chrome/browser/extensions:test_support",
+        "//chrome/browser/profiles:profile",
+        "//chrome/browser/ui/tabs:tab_strip",
+        "//chrome/common:chrome_features",
+        "//chrome/test/base:ui_test_utils",
+        "//components/performance_manager",
+        "//extensions:test_support",
+        "//extensions/browser:test_support",
+        "//extensions/common",
+        "//extensions/common:common_constants",
+        "//extensions/common:extension_id",
+        "//net:test_support",
+        "//ui/base/mojom",
+        "//url",
+      ]
+    }
 
     if (is_win) {
       sources += [ "mechanisms/termination_target_setter_browsertest.cc" ]

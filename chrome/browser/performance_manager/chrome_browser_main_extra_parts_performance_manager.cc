@@ -81,6 +81,7 @@
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/performance_manager/priority/extension_messaging_priority_voter.h"
 #include "chrome/browser/performance_manager/priority/extension_service_worker_priority_voter.h"
 #endif
 
@@ -322,6 +323,13 @@ void ChromeBrowserMainExtraPartsPerformanceManager::CreatePoliciesAndDecorators(
             features::kExtensionServiceWorkerPriorityVoter)) {
       voting_system->AddPriorityVoter<
           performance_manager::priority::ExtensionServiceWorkerPriorityVoter>();
+    }
+    // Temporarily inherits priority from frames that message an extension
+    // service worker. See crbug.com/597521283.
+    if (base::FeatureList::IsEnabled(
+            features::kExtensionMessagingPriorityVoter)) {
+      voting_system->AddPriorityVoter<
+          performance_manager::priority::ExtensionMessagingPriorityVoter>();
     }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   }

@@ -21,6 +21,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
@@ -49,6 +50,7 @@
 #include "extensions/browser/process_map.h"
 #include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/browser/service_worker/service_worker_task_queue_factory.h"
+#include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/browser/test_extensions_browser_client.h"
 #include "extensions/common/api/messaging/message.h"
 #include "extensions/common/api/messaging/messaging_endpoint.h"
@@ -64,6 +66,7 @@
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "url/gurl.h"
 
 namespace extensions {
@@ -108,12 +111,24 @@ class MessagingTestExtensionsBrowserClient
 
 class TestMessagingDelegate : public MessagingDelegate {
  public:
+  struct Notification {
+    content::GlobalRenderFrameHostToken source_frame_token;
+    base::UnguessableToken target_browser_context_id;
+    ExtensionId target_extension_id;
+
+    friend bool operator==(const Notification&, const Notification&) = default;
+  };
+
   TestMessagingDelegate() = default;
   ~TestMessagingDelegate() override = default;
 
   void set_tab_info(std::optional<base::DictValue> tab_info) {
     tab_info_ = std::move(tab_info);
   }
+  const std::vector<Notification>& notifications() const {
+    return notifications_;
+  }
+  void clear_notifications() { notifications_.clear(); }
 
   std::optional<base::DictValue> MaybeGetTabInfo(
       content::WebContents* web_contents) override {
@@ -123,8 +138,17 @@ class TestMessagingDelegate : public MessagingDelegate {
     return tab_info_->Clone();
   }
 
+  void OnFrameMessagedExtensionServiceWorker(
+      const content::GlobalRenderFrameHostToken& source_frame_token,
+      const base::UnguessableToken& target_browser_context_id,
+      const ExtensionId& target_extension_id) override {
+    notifications_.push_back(
+        {source_frame_token, target_browser_context_id, target_extension_id});
+  }
+
  private:
   std::optional<base::DictValue> tab_info_;
+  std::vector<Notification> notifications_;
 };
 
 class TestExtensionsAPIClient : public ExtensionsAPIClient {
@@ -148,10 +172,16 @@ class ControllableServiceWorkerTaskQueue : public ServiceWorkerTaskQueue {
   ~ControllableServiceWorkerTaskQueue() override = default;
 
   void set_defer_tasks(bool defer_tasks) { defer_tasks_ = defer_tasks; }
+  void set_should_enqueue_override(std::optional<bool> value) {
+    should_enqueue_override_ = value;
+  }
   size_t queued_task_count() const { return queued_tasks_.size(); }
 
   bool ShouldEnqueueTask(content::BrowserContext* context,
                          const Extension* extension) const override {
+    if (should_enqueue_override_.has_value()) {
+      return *should_enqueue_override_;
+    }
     return defer_tasks_ ||
            ServiceWorkerTaskQueue::ShouldEnqueueTask(context, extension);
   }
@@ -173,8 +203,16 @@ class ControllableServiceWorkerTaskQueue : public ServiceWorkerTaskQueue {
     }
   }
 
+  void FlushWithContextInfo(const LazyContextTaskQueue::ContextInfo& info) {
+    for (auto& task : std::exchange(queued_tasks_, {})) {
+      std::move(task).Run(
+          std::make_unique<LazyContextTaskQueue::ContextInfo>(info));
+    }
+  }
+
  private:
   bool defer_tasks_ = false;
+  std::optional<bool> should_enqueue_override_;
   std::vector<PendingTask> queued_tasks_;
 };
 
@@ -404,6 +442,21 @@ class MessageServiceTest : public ExtensionsTest {
   RecordingOpenerPort::State* CreateOpenerState() {
     opener_states_.push_back(std::make_unique<RecordingOpenerPort::State>());
     return opener_states_.back().get();
+  }
+
+  PortId OpenChannel(const ChannelEndpoint& source,
+                     int port_num,
+                     const Extension* opener,
+                     const ExtensionId& target_id) {
+    const PortId port_id = MakeOpenerPortId(port_num);
+    message_service()->OpenChannelToExtension(
+        source, port_id, MessagingEndpoint::ForExtension(opener->id()),
+        std::make_unique<RecordingOpenerPort>(
+            message_service()->GetChannelDelegate(), port_id,
+            CreateOpenerState()),
+        target_id, opener->GetResourceURL("page.html"),
+        mojom::ChannelType::kConnect, "test");
+    return port_id;
   }
 
   TestMessagingDelegate& messaging_delegate() {
@@ -884,6 +937,142 @@ TEST_F(MessageServiceTest, PdfProcessRejectedForMessaging) {
   histogram_tester.ExpectBucketCount(
       "Stability.BadMessageTerminated.Extensions",
       bad_message::EMF_INVALID_CHANNEL_SOURCE_TYPE, 2);
+}
+
+// The delegate is notified when a frame opens a channel to a service worker
+// extension and on each opener message, but not for replies, non-frame openers
+// or other targets.
+TEST_F(MessageServiceTest, NotifiesDelegateForServiceWorkerMessaging) {
+  scoped_refptr<const Extension> opener = AddSimpleExtension(kOtherExtensionId);
+  scoped_refptr<const Extension> sw_target =
+      AddLazyServiceWorkerExtension(kTargetExtensionId);
+  lazy_queue()->set_should_enqueue_override(false);
+
+  FakeLocalFrame opener_frame;
+  auto opener_contents =
+      CreateRegisteredExtensionFrame(opener.get(), &opener_frame);
+  FakeLocalFrame target_frame;
+  auto target_contents =
+      CreateRegisteredExtensionFrame(sw_target.get(), &target_frame);
+  const ChannelEndpoint frame_source = MakeFrameEndpoint(opener_contents.get());
+
+  // Non-service-worker targets do not notify.
+  OpenChannel(frame_source, /*port_num=*/1, opener.get(), opener->id());
+  EXPECT_TRUE(messaging_delegate().notifications().empty());
+
+  // Non-frame (service worker) sources do not notify.
+  content::RenderProcessHost* opener_rph =
+      opener_contents->GetPrimaryMainFrame()->GetProcess();
+  const WorkerId worker_id(opener->id(), opener_rph->GetID(), /*version_id=*/1,
+                           /*thread_id=*/1, blink::ServiceWorkerToken());
+  process_manager()->StartTrackingServiceWorkerRunningInstance(worker_id);
+  OpenChannel(
+      ChannelEndpoint(browser_context(), opener_rph->GetID(),
+                      PortContext::ForWorker(
+                          worker_id.thread_id, worker_id.version_id,
+                          opener_rph->GetID().GetUnsafeValue(), opener->id())),
+      /*port_num=*/2, opener.get(), sw_target->id());
+  EXPECT_TRUE(messaging_delegate().notifications().empty());
+  process_manager()->StopTrackingServiceWorkerRunningInstance(worker_id);
+
+  // Frame -> warm SW notifies once on open, then only on opener messages.
+  const TestMessagingDelegate::Notification expected{
+      opener_contents->GetPrimaryMainFrame()->GetGlobalFrameToken(),
+      browser_context()->UniqueToken(), sw_target->id()};
+  const PortId port_id =
+      OpenChannel(frame_source, /*port_num=*/3, opener.get(), sw_target->id());
+  ASSERT_EQ(1u, messaging_delegate().notifications().size());
+  EXPECT_EQ(expected, messaging_delegate().notifications()[0]);
+
+  message_service()->PostMessage(port_id,
+                                 Message("\"ping\"", /*user_gesture=*/false));
+  ASSERT_EQ(2u, messaging_delegate().notifications().size());
+  EXPECT_EQ(expected, messaging_delegate().notifications()[1]);
+
+  message_service()->PostMessage(port_id.GetOppositePortId(),
+                                 Message("\"pong\"", /*user_gesture=*/false));
+  EXPECT_EQ(2u, messaging_delegate().notifications().size());
+}
+
+// On a cold start the delegate is notified before the wake-up is queued, and
+// again only if the worker starts.
+TEST_F(MessageServiceTest, NotifiesDelegateOnColdStart) {
+  scoped_refptr<const Extension> opener = AddSimpleExtension(kOtherExtensionId);
+  scoped_refptr<const Extension> sw_target =
+      AddLazyServiceWorkerExtension(kTargetExtensionId);
+  lazy_queue()->set_defer_tasks(true);
+
+  FakeLocalFrame opener_frame;
+  auto opener_contents =
+      CreateRegisteredExtensionFrame(opener.get(), &opener_frame);
+  FakeLocalFrame target_frame;
+  auto target_contents =
+      CreateRegisteredExtensionFrame(sw_target.get(), &target_frame);
+  const ChannelEndpoint frame_source = MakeFrameEndpoint(opener_contents.get());
+
+  // Successful wake notifies before queuing and refreshes after the worker
+  // starts.
+  OpenChannel(frame_source, /*port_num=*/1, opener.get(), sw_target->id());
+  EXPECT_EQ(1u, lazy_queue()->queued_task_count());
+  EXPECT_EQ(1u, messaging_delegate().notifications().size());
+
+  content::RenderProcessHost* target_rph =
+      target_contents->GetPrimaryMainFrame()->GetProcess();
+  const WorkerId worker_id(sw_target->id(), target_rph->GetID(),
+                           /*version_id=*/7, /*thread_id=*/2,
+                           blink::ServiceWorkerToken());
+  process_manager()->StartTrackingServiceWorkerRunningInstance(worker_id);
+  lazy_queue()->FlushWithContextInfo(LazyContextTaskQueue::ContextInfo(
+      sw_target->id(), target_rph, worker_id.version_id, worker_id.thread_id,
+      sw_target->url()));
+  EXPECT_EQ(2u, messaging_delegate().notifications().size());
+  process_manager()->StopTrackingServiceWorkerRunningInstance(worker_id);
+
+  // Failed wake falling back to a live frame does not refresh or notify on
+  // later messages.
+  messaging_delegate().clear_notifications();
+  const PortId fallback_port =
+      OpenChannel(frame_source, /*port_num=*/2, opener.get(), sw_target->id());
+  EXPECT_EQ(1u, messaging_delegate().notifications().size());
+  lazy_queue()->FlushWithNullContextInfo();
+  EXPECT_EQ(2u, message_service()->GetChannelCountForTest());
+  message_service()->PostMessage(fallback_port,
+                                 Message("\"ping\"", /*user_gesture=*/false));
+  EXPECT_EQ(1u, messaging_delegate().notifications().size());
+}
+
+// For an incognito opener, the delegate gets the context that hosts the worker:
+// the original one for spanning extensions, the incognito one for split ones.
+TEST_F(MessageServiceTest, NotifiesDelegateWithResolvedContextForIncognito) {
+  constexpr char kSplitExtensionId[] = "cccccccccccccccccccccccccccccccc";
+  scoped_refptr<const Extension> opener = AddSimpleExtension(kOtherExtensionId);
+  scoped_refptr<const Extension> spanning = AddLazyServiceWorkerExtension(
+      kTargetExtensionId, /*split_incognito=*/false);
+  scoped_refptr<const Extension> split = AddLazyServiceWorkerExtension(
+      kSplitExtensionId, /*split_incognito=*/true);
+  ExtensionPrefs* prefs = ExtensionPrefs::Get(browser_context());
+  prefs->SetIsIncognitoEnabled(opener->id(), true);
+
+  FakeLocalFrame opener_frame;
+  auto opener_contents = CreateRegisteredExtensionFrameInContext(
+      incognito_context(), opener.get(), &opener_frame);
+  const ChannelEndpoint source = MakeFrameEndpoint(opener_contents.get());
+
+  // Disabled in incognito: rejected before notifying.
+  OpenChannel(source, /*port_num=*/1, opener.get(), spanning->id());
+  EXPECT_TRUE(messaging_delegate().notifications().empty());
+
+  prefs->SetIsIncognitoEnabled(spanning->id(), true);
+  OpenChannel(source, /*port_num=*/2, opener.get(), spanning->id());
+  ASSERT_EQ(1u, messaging_delegate().notifications().size());
+  EXPECT_EQ(browser_context()->UniqueToken(),
+            messaging_delegate().notifications()[0].target_browser_context_id);
+
+  prefs->SetIsIncognitoEnabled(split->id(), true);
+  OpenChannel(source, /*port_num=*/3, opener.get(), split->id());
+  ASSERT_EQ(2u, messaging_delegate().notifications().size());
+  EXPECT_EQ(incognito_context()->UniqueToken(),
+            messaging_delegate().notifications()[1].target_browser_context_id);
 }
 
 }  // namespace extensions

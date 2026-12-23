@@ -1764,6 +1764,18 @@ BASE_FEATURE(kServiceWorkerForegroundOnExtensionStartup,
 BASE_FEATURE(kExtensionServiceWorkerPriorityVoter,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Lets an extension service worker temporarily inherit the priority of frames
+// that message it, avoiding stalls in background priority
+// (crbug.com/597521283).
+BASE_FEATURE(kExtensionMessagingPriorityVoter,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+// How long a worker inherits a messaging frame's priority after each message.
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kExtensionMessagingPriorityBoostDuration,
+                   &kExtensionMessagingPriorityVoter,
+                   base::Seconds(5));
+
 // Alternative to switches::kSitePerProcess, for turning on full site isolation.
 // Launch bug: https://crbug.com/810843.  This is a //chrome-layer feature to
 // avoid turning on site-per-process by default for *all* //content embedders

@@ -65,4 +65,9 @@ void MessagingDelegate::QueryIncognitoConnectability(
   std::move(callback).Run(false);
 }
 
+void MessagingDelegate::OnFrameMessagedExtensionServiceWorker(
+    const content::GlobalRenderFrameHostToken& source_frame_token,
+    const base::UnguessableToken& target_browser_context_id,
+    const ExtensionId& target_extension_id) {}
+
 }  // namespace extensions

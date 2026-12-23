@@ -33,6 +33,8 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/extensions/api/messaging/android/native_message_android_port.h"
+#else
+#include "chrome/browser/performance_manager/public/extension_messaging_priority_policy.h"
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -176,6 +178,16 @@ void ChromeMessagingDelegate::QueryIncognitoConnectability(
   CHECK(context->IsOffTheRecord(), base::NotFatalUntil::M161);
   IncognitoConnectability::Get(context)->Query(
       target_extension, source_contents, source_url, std::move(callback));
+}
+
+void ChromeMessagingDelegate::OnFrameMessagedExtensionServiceWorker(
+    const content::GlobalRenderFrameHostToken& source_frame_token,
+    const base::UnguessableToken& target_browser_context_id,
+    const ExtensionId& target_extension_id) {
+#if !BUILDFLAG(IS_ANDROID)
+  performance_manager::priority::OnFrameMessagedExtensionServiceWorker(
+      source_frame_token, target_browser_context_id, target_extension_id);
+#endif
 }
 
 }  // namespace extensions

@@ -58,6 +58,10 @@ class ChromeMessagingDelegate : public MessagingDelegate {
       content::WebContents* web_contents,
       const GURL& url,
       base::OnceCallback<void(bool)> callback) override;
+  void OnFrameMessagedExtensionServiceWorker(
+      const content::GlobalRenderFrameHostToken& source_frame_token,
+      const base::UnguessableToken& target_browser_context_id,
+      const ExtensionId& target_extension_id) override;
 };
 
 }  // namespace extensions

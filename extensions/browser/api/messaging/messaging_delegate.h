@@ -17,8 +17,13 @@
 
 class GURL;
 
+namespace base {
+class UnguessableToken;
+}  // namespace base
+
 namespace content {
 class BrowserContext;
+struct GlobalRenderFrameHostToken;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
@@ -88,6 +93,16 @@ class MessagingDelegate {
       content::WebContents* web_contents,
       const GURL& url,
       base::OnceCallback<void(bool)> callback);
+
+  // Called when a frame opens a channel to a service-worker-based extension, or
+  // posts a message on a channel it opened. Not called for replies from the
+  // worker, or for messages a frame posts on a channel the worker opened.
+  // `target_browser_context_id` is the `BrowserContext::UniqueToken()` of the
+  // context hosting the worker.
+  virtual void OnFrameMessagedExtensionServiceWorker(
+      const content::GlobalRenderFrameHostToken& source_frame_token,
+      const base::UnguessableToken& target_browser_context_id,
+      const ExtensionId& target_extension_id);
 };
 
 }  // namespace extensions

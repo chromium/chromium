@@ -104,7 +104,10 @@ source_set("messaging") {
     public_deps +=
         [ "//chrome/browser/extensions/api/messaging/android:jni_headers" ]
   } else {
-    deps += [ "//components/keep_alive_registry" ]
+    deps += [
+      "//chrome/browser/performance_manager",
+      "//components/keep_alive_registry",
+    ]
   }
 
   if (is_chromeos) {

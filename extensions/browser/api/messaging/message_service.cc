@@ -22,6 +22,7 @@
 #include "base/lazy_instance.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/back_forward_cache/back_forward_cache_disable.h"
@@ -29,6 +30,7 @@
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -302,11 +304,30 @@ void VerifyLazyContextActive(
   }
 }
 
+// Identifies the opener frame and target service-worker-based extension for a
+// channel opened via `OpenChannelToExtension()`.
+struct ServiceWorkerMessagingTarget {
+  content::GlobalRenderFrameHostToken opener_frame_token;
+  base::UnguessableToken target_browser_context_id;
+  ExtensionId target_extension_id;
+};
+
+void NotifyFrameMessagedExtensionServiceWorker(
+    MessagingDelegate* delegate,
+    const ServiceWorkerMessagingTarget& target) {
+  delegate->OnFrameMessagedExtensionServiceWorker(
+      target.opener_frame_token, target.target_browser_context_id,
+      target.target_extension_id);
+}
+
 }  // namespace
 
 struct MessageService::MessageChannel {
   std::unique_ptr<MessagePort> opener;
   std::unique_ptr<MessagePort> receiver;
+  // Populated only for frame-opened channels targeting a service-worker-based
+  // extension.
+  std::optional<ServiceWorkerMessagingTarget> service_worker_target;
 };
 
 struct MessageService::OpenChannelParams {
@@ -324,6 +345,7 @@ struct MessageService::OpenChannelParams {
   std::string channel_name;
   bool include_guest_process_info;
   std::set<base::UnguessableToken> open_channel_tracking_ids;
+  std::optional<ServiceWorkerMessagingTarget> service_worker_target;
 
   // Takes ownership of receiver.
   OpenChannelParams(const ChannelEndpoint& source,
@@ -1211,7 +1233,14 @@ void MessageService::OpenChannelImpl(BrowserContext* browser_context,
   MessageChannel* channel = channel_ptr.get();
   channel->opener = std::move(params->opener_port);
   channel->receiver = std::move(params->receiver);
+  channel->service_worker_target = std::move(params->service_worker_target);
   AddChannel(std::move(channel_ptr), params->receiver_port_id);
+
+  // Refresh after wake-up so cold-start latency does not use up the window.
+  if (did_enqueue && channel->service_worker_target) {
+    NotifyFrameMessagedExtensionServiceWorker(messaging_delegate_,
+                                              *channel->service_worker_target);
+  }
 
   content::ChildProcessId guest_process_id;
   int guest_render_frame_routing_id = IPC::mojom::kRoutingIdNone;
@@ -1437,6 +1466,11 @@ void MessageService::DispatchMessage(const PortId& source_port_id,
                                      Message message) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
+  if (source_port_id.is_opener && channel->service_worker_target) {
+    NotifyFrameMessagedExtensionServiceWorker(messaging_delegate_,
+                                              *channel->service_worker_target);
+  }
+
   // Figure out which port the ID corresponds to.
   MessagePort* dest_port = source_port_id.is_opener ? channel->receiver.get()
                                                     : channel->opener.get();
@@ -1595,6 +1629,21 @@ void MessageService::OnOpenChannelAllowed(
     return;
   }
 
+  // Notify before queuing a lazy wake-up so a cold-starting worker is covered
+  // as soon as it starts.
+  if (source.is_for_render_frame() &&
+      BackgroundInfo::IsServiceWorkerBased(target_extension)) {
+    if (content::RenderFrameHost* source_rfh = source.GetRenderFrameHost()) {
+      BrowserContext* target_context =
+          GetContextToUseForExtension(context, target_extension);
+      params->service_worker_target = {source_rfh->GetGlobalFrameToken(),
+                                       target_context->UniqueToken(),
+                                       target_extension->id()};
+      NotifyFrameMessagedExtensionServiceWorker(messaging_delegate_,
+                                                *params->service_worker_target);
+    }
+  }
+
   // The target might be a lazy background page or a Service Worker. In that
   // case, we have to check if it is loaded and ready, and if not, queue up the
   // task and load the page. Defer creating `params->receiver` until we know the
@@ -1623,6 +1672,8 @@ void MessageService::PendingLazyContextOpenChannel(
   auto* message_tracker = MessageTracker::Get(context_);
 
   if (context_info == nullptr) {
+    // Any fallback channel only connects to live extension frames.
+    params->service_worker_target.reset();
     // The lazy context failed to load (e.g. the worker failed to start).
     // Finish tracking the wake-up attempt with a failure.
     if (!open_channel_wakeup_context_tracking_id.is_empty()) {
