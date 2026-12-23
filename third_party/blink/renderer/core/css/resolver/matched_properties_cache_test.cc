@@ -97,7 +97,7 @@ class MatchedPropertiesCacheTestCache {
                              style_recalc_context, style_request);
     state.CreateNewClonedStyle(style);
     return cache_.Find(key.InnerKey(), {ElementType::kHTMLBodyElement},
-                       PseudoId::kPseudoIdNone, state);
+                       pseudo_id, state);
   }
 
  private:
@@ -766,7 +766,12 @@ TEST_F(MatchedPropertiesCacheTest, TextControlInnerEditorReusesCacheEntry) {
   // Pseudo-elements on a UA shadow element (both via StyleRequest::pseudo_id
   // and via a PseudoElement node) are not clamped by AdjustStyleForEditing()
   // and may reuse the cached entry.
-  EXPECT_TRUE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+  auto before_rw_builder = CreateStyleBuilder();
+  before_rw_builder.SetStyleType(kPseudoIdBefore);
+  before_rw_builder.SetUserModify(EUserModify::kReadWritePlaintextOnly);
+  const auto* before_rw_style = before_rw_builder.TakeStyle();
+  cache.Add(rw_key, *before_rw_style, parent);
+  EXPECT_TRUE(cache.Find(rw_key, *before_rw_style, parent, nullptr, nullptr,
                          kPseudoIdBefore, placeholder));
   auto* before_pseudo = PseudoElement::Create(placeholder, kPseudoIdBefore);
   ASSERT_TRUE(before_pseudo);
