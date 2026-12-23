@@ -14,6 +14,8 @@ source_set("agent") {
     "agent_api.h",
     "agent_notifications_api.cc",
     "agent_notifications_api.h",
+    "agent_panes_api.cc",
+    "agent_panes_api.h",
   ]
 
   public_deps = [

@@ -2826,4 +2826,44 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentNotificationsSubNamespaceAvailable) {
                               "['n1']"));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// Tests that `chrome.agent.panes` is exposed alongside legacy flat
+// `chrome.agent` methods and its stubs reject with "Not implemented.".
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentPanesSubNamespaceAvailable) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ(
+      true,
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          "chrome.test.sendScriptResult("
+          "typeof chrome.agent.createPane === 'function' && "
+          "typeof chrome.agent.panes === 'object' && "
+          "typeof chrome.agent.panes.onPanePresentationChanged?.addListener "
+          "=== 'function');"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.createPane",
+                              "{url: 'chat.html'}"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.createPaneFromTab",
+                              "1, {targetTabs: [2]}"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.bindToTabs", "'p1', []"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.showAsTab", "'p1'"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.showAsPip", "'p1'"));
+  EXPECT_EQ(
+      "Not implemented.",
+      CallAgentFunction(extension->id(), "panes.setPaneTask", "'p1', 't1'"));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.getPanes", ""));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.getCurrentPane", ""));
+  EXPECT_EQ("Not implemented.",
+            CallAgentFunction(extension->id(), "panes.closePane", "'p1'"));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 }  // namespace extensions
