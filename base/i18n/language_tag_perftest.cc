@@ -71,6 +71,14 @@ void DoNotOptimize(const T& val) {
   asm volatile("" : : "g"(&val) : "memory");
 }
 
+// The measurement helpers below are NOINLINE so that each benchmark loop is
+// compiled on its own, the same way for the LanguageTag and the string side of
+// every comparison. If they get inlined into the tests, the compiler can
+// specialize a loop for the test's constant input (e.g. turn the construction
+// of a known 5-char std::string into a few stores) and the `*_vs_string`
+// results end up depending on inlining heuristics, which change with toolchain
+// rolls and unrelated code changes.
+
 // Configures and returns a PerfResultReporter for a given test scenario
 // ("story_name").
 perf_test::PerfResultReporter SetUpReporter(std::string_view story_name) {
@@ -78,7 +86,7 @@ perf_test::PerfResultReporter SetUpReporter(std::string_view story_name) {
 }
 
 // Measures the time required to copy a LanguageTag object `iterations` times.
-base::TimeDelta CopyTime(const LanguageTag& tag, size_t iterations) {
+NOINLINE base::TimeDelta CopyTime(const LanguageTag& tag, size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     LanguageTag copy(tag);
@@ -90,7 +98,7 @@ base::TimeDelta CopyTime(const LanguageTag& tag, size_t iterations) {
 // Measures the creation/parsing time using a factory lambda `create_fn` over
 // `iterations`.
 template <typename F>
-base::TimeDelta CreateTime(F create_fn, size_t iterations) {
+NOINLINE base::TimeDelta CreateTime(F create_fn, size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     DoNotOptimize(create_fn());
@@ -100,7 +108,8 @@ base::TimeDelta CreateTime(F create_fn, size_t iterations) {
 
 // Measures the time required to copy a std::string baseline of identical
 // content.
-base::TimeDelta StringCopyTime(std::string_view str, size_t iterations) {
+NOINLINE base::TimeDelta StringCopyTime(std::string_view str,
+                                        size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     std::string copy(str);
@@ -111,8 +120,8 @@ base::TimeDelta StringCopyTime(std::string_view str, size_t iterations) {
 
 // Measures the speed of extracting the language subtag from a LanguageTag
 // object.
-base::TimeDelta GetLanguageSubtagTime(const LanguageTag& tag,
-                                      size_t iterations) {
+NOINLINE base::TimeDelta GetLanguageSubtagTime(const LanguageTag& tag,
+                                               size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     DoNotOptimize(tag.language_subtag());
@@ -121,8 +130,8 @@ base::TimeDelta GetLanguageSubtagTime(const LanguageTag& tag,
 }
 
 // Measures manual extraction of the language subtag from a raw string_view.
-base::TimeDelta GetLanguageSubtagFromStringTime(std::string_view tag,
-                                                size_t iterations) {
+NOINLINE base::TimeDelta GetLanguageSubtagFromStringTime(std::string_view tag,
+                                                         size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     std::string language_subtag = std::string(tag.substr(0, tag.find('-')));
@@ -135,8 +144,8 @@ base::TimeDelta GetLanguageSubtagFromStringTime(std::string_view tag,
 // This requires parsing the string sequentially, checking for the presence of
 // an optional 4-letter script subtag first, then validating whether the next
 // subtag qualifies as a 2-letter alpha or 3-digit numeric region code.
-base::TimeDelta GetRegionSubtagFromStringTime(std::string_view tag,
-                                              size_t iterations) {
+NOINLINE base::TimeDelta GetRegionSubtagFromStringTime(std::string_view tag,
+                                                       size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     std::string_view region;
@@ -169,7 +178,8 @@ base::TimeDelta GetRegionSubtagFromStringTime(std::string_view tag,
 }
 
 // Measures the speed of extracting the region subtag from a LanguageTag object.
-base::TimeDelta GetRegionSubtagTime(const LanguageTag& tag, size_t iterations) {
+NOINLINE base::TimeDelta GetRegionSubtagTime(const LanguageTag& tag,
+                                             size_t iterations) {
   base::ElapsedTimer timer;
   for (size_t i = 0; i < iterations; ++i) {
     DoNotOptimize(tag.region_subtag());
