@@ -39,9 +39,11 @@ class DirectReturnUnverifiedInterface_CallbackMethod_ResponseParam_Result;
 
 using DirectReturnUnverifiedInterface_CallbackMethod_ResponseParam_ResultPtr = mojo::InlinedStructPtr<DirectReturnUnverifiedInterface_CallbackMethod_ResponseParam_Result>;
 
+class UnverifiedInterfaceInterfaceBase;
 class UnverifiedInterface;
 class UnverifiedInterfaceProxy;
 
+class DirectReturnUnverifiedInterfaceInterfaceBase;
 class DirectReturnUnverifiedInterface;
 class DirectReturnUnverifiedInterfaceProxy;
 

@@ -27,6 +27,7 @@ class TypemappedDataView;
 class Typemapped;
 using TypemappedPtr = mojo::StructPtr<Typemapped>;
 
+class IFaceWithTypemapInterfaceBase;
 class IFaceWithTypemap;
 
 

@@ -21,10 +21,13 @@
 
 
 namespace golden {
+class PageInterfaceBase;
 class Page;
 
+class PageHandlerInterfaceBase;
 class PageHandler;
 
+class WebUiPageHandlerFactoryInterfaceBase;
 class WebUiPageHandlerFactory;
 
 

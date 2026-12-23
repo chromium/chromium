@@ -37,6 +37,7 @@ class ResultInterface_SyncMethod_ResponseParam_Result;
 
 using ResultInterface_SyncMethod_ResponseParam_ResultPtr = mojo::StructPtr<ResultInterface_SyncMethod_ResponseParam_Result>;
 
+class ResultInterfaceInterfaceBase;
 class ResultInterface;
 
 

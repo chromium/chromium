@@ -21,6 +21,7 @@
 
 
 namespace golden {
+class IFaceInterfaceBase;
 class IFace;
 
 

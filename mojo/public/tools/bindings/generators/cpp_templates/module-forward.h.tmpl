@@ -149,6 +149,9 @@ using {{union.name}}Ptr = mojo::StructPtr<{{union.name}}>;
 
 {#--- Interface Forward Declarations -#}
 {%  for interface in interfaces %}
+{%-   if not variant %}
+class {{interface.name}}InterfaceBase;
+{%-   endif %}
 class {{interface.name}};
 {%- if interface.has_unverified_parameters %}
 class {{interface.name}}Proxy;
