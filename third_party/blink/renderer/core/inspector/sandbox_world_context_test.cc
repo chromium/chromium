@@ -16,6 +16,11 @@
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/input_type_names.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -1306,4 +1311,148 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeFormAndElementState) {
             Run(context, "document.getElementById('base').href"));
 }
 
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeRedactsSensitiveFormControls) {
+  SetBodyInnerHTML(
+      "<input id='cc' type='text' value='attr-secret'>"
+      "<textarea id='note'></textarea>"
+      "<select id='exp'><option value='01'>01</option>"
+      "<option value='12'>12</option></select>"
+      "<input id='pw' type='password' value='hunter2'>"
+      "<input id='emptied-pw' type='password' value='attr-pw'>"
+      "<input id='cb' type='checkbox' checked>"
+      "<input id='plain' type='text' value='public'>"
+      "<div id='outer'>before"
+      "<span id='masked' style='-webkit-text-security: disc'>css-secret</span>"
+      "after</div>"
+      "<div id='clones'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* cc = To<HTMLInputElement>(GetElementById("cc"));
+  cc->SetAutofillValue("4111111111111111", WebAutofillState::kAutofilled,
+                       IsSensitiveAutofillValue(true));
+
+  auto* note = To<HTMLTextAreaElement>(GetElementById("note"));
+  note->SetAutofillValue("sensitive note", WebAutofillState::kAutofilled,
+                         IsSensitiveAutofillValue(true));
+
+  auto* exp = To<HTMLSelectElement>(GetElementById("exp"));
+  exp->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                        IsSensitiveAutofillValue(true));
+
+  // Flip a password input to type="text": it must stay redacted.
+  auto* pw = To<HTMLInputElement>(GetElementById("pw"));
+  pw->setType(input_type_names::kText);
+
+  // Emptying a password input must still redact its `value` attribute.
+  auto* emptied_pw = To<HTMLInputElement>(GetElementById("emptied-pw"));
+  emptied_pw->SetValue("");
+
+  // Marking a checkbox sensitive must redact checked().
+  auto* cb = To<HTMLInputElement>(GetElementById("cb"));
+  cb->SetSensitiveValueFilled(true);
+
+  // Cloned sensitive nodes must stay redacted.
+  Element* clones = GetElementById("clones");
+  auto* cc_clone = To<HTMLInputElement>(cc->cloneNode(/*deep=*/true));
+  cc_clone->setAttribute(html_names::kIdAttr, AtomicString("cc-clone"));
+  clones->AppendChild(cc_clone);
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    document.querySelector('#cc').__valAttr =
+        document.querySelector('#cc').getAttributeNode('value');
+    document.querySelector('#plain').__valAttr =
+        document.querySelector('#plain').getAttributeNode('value');
+    'setup';
+  )JS"));
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ(
+      "null:null:null:null:null:null:null:null:null:null:null:null:public:"
+      "null:null:null:beforeafter:null:null:public:public:null:null",
+      Run(context, R"JS(
+    [
+      String(document.querySelector('#cc').value),
+      String(document.querySelector('#cc').getAttribute('value')),
+      String(document.querySelector('#cc').getAttribute('VALUE')),
+      String(document.querySelector('#note').value),
+      String(document.querySelector('#exp').value),
+      String(document.querySelector('#pw').value),
+      String(document.querySelector('#pw').getAttribute('value')),
+      String(document.querySelector('#emptied-pw').value),
+      String(document.querySelector('#emptied-pw').getAttribute('value')),
+      String(document.querySelector('#cb').checked),
+      String(document.querySelector('#cc-clone').value),
+      String(document.querySelector('#cc-clone').getAttribute('value')),
+      document.querySelector('#plain').value,
+      String(document.querySelector('#masked').textContent),
+      String(document.querySelector('#masked').getChildNodes()[0].nodeValue),
+      String(document.querySelector('#masked').getChildNodes()[0].textContent),
+      document.querySelector('#outer').textContent,
+      String(document.querySelector('#cc').__valAttr.nodeValue),
+      String(document.querySelector('#cc').__valAttr.textContent),
+      document.querySelector('#plain').__valAttr.nodeValue,
+      document.querySelector('#plain').__valAttr.textContent,
+      String(document.querySelector('#exp').children[1].textContent),
+      String(document.querySelector('#exp').children[1].getAttribute('value')),
+    ].join(':');
+  )JS"));
+}
+
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeRedactsSensitiveCssMaskedDiv) {
+  SetBodyInnerHTML(
+      "<div id='wrap'>before"
+      "<div id='masked-div' style='-webkit-text-security: disc'>"
+      "lead<span>nested-secret</span>tail"
+      "</div>after</div>"
+      "<div id='shadow-host' style='-webkit-text-security: disc'></div>"
+      "<div id='shadow-host-el' style='-webkit-text-security: disc'></div>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    document.querySelector('#shadow-host')
+        .attachShadow({mode: 'open'}).textContent = 'shadow-secret';
+    document.querySelector('#shadow-host-el')
+        .attachShadow({mode: 'open'}).innerHTML =
+        '<span>nested-shadow-secret</span>';
+    'setup';
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("null:null:null:null:null:null:null:beforeafter:null:null::null",
+            Run(context, R"JS(
+    const maskedDiv = document.querySelector('#masked-div');
+    const shadowHost = document.querySelector('#shadow-host');
+    const shadowHostEl = document.querySelector('#shadow-host-el');
+    [
+      String(maskedDiv.textContent),
+      String(maskedDiv.firstChild.nodeValue),
+      String(maskedDiv.lastChild.nodeValue),
+      String(maskedDiv.children[0].textContent),
+      String(maskedDiv.children[0].firstChild.nodeValue),
+      String(maskedDiv.getChildNodes()[0].nodeValue),
+      String(maskedDiv.getChildNodes()[1].textContent),
+      document.querySelector('#wrap').textContent,
+      String(shadowHost.shadowRoot.textContent),
+      String(shadowHost.shadowRoot.firstChild.nodeValue),
+      shadowHostEl.shadowRoot.textContent,
+      String(shadowHostEl.shadowRoot.firstChild.textContent),
+    ].join(':');
+  )JS"));
+}
 }  // namespace blink

@@ -13,15 +13,18 @@
 #include "third_party/blink/public/common/metrics/document_update_reason.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_document_ready_state.h"
+#include "third_party/blink/renderer/core/dom/attr.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/space_split_string.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
+#include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
@@ -145,6 +148,24 @@ bool IsPasswordInput(const Element* element) {
                       mojom::blink::FormControlType::kInputPassword;
 }
 
+bool IsNodeOrAncestorSensitive(const Node& node) {
+  const Node* current = &node;
+  if (const auto* attr = DynamicTo<Attr>(current)) {
+    current = attr->ownerElement();
+  }
+  // Walk DOM / shadow-host ancestors rather than the flat tree to avoid
+  // forcing slot-assignment recalculation; a `-webkit-text-security` ancestor
+  // wrapping `<slot>` inside a shadow tree is therefore not visited for direct
+  // slotted light-DOM text nodes.
+  for (; current; current = current->ParentOrShadowHostNode()) {
+    if (const auto* element = DynamicTo<Element>(current);
+        element && element->ShouldRedactSensitiveContent()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 SandboxWorldNode::SandboxWorldNode(SandboxWorldContext* context, Node* node)
@@ -180,6 +201,9 @@ String SandboxWorldNode::nodeValue(ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
     return String();
   }
+  if (IsNodeOrAncestorSensitive(*node_)) {
+    return String();
+  }
   return node_->nodeValue();
 }
 
@@ -187,7 +211,26 @@ String SandboxWorldNode::textContent(ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
     return String();
   }
-  return node_->textContent();
+  if (IsNodeOrAncestorSensitive(*node_)) {
+    return String();
+  }
+  if (node_->IsDocumentNode() || !node_->IsContainerNode()) {
+    return node_->textContent();
+  }
+  StringBuilder content;
+  const Node* node = NodeTraversal::FirstChild(*node_);
+  while (node) {
+    if (const auto* element = DynamicTo<Element>(node);
+        element && element->ShouldRedactSensitiveContent()) {
+      node = NodeTraversal::NextSkippingChildren(*node, node_.Get());
+      continue;
+    }
+    if (const auto* text_node = DynamicTo<Text>(node)) {
+      content.Append(text_node->data());
+    }
+    node = NodeTraversal::Next(*node, node_.Get());
+  }
+  return content.ReleaseString();
 }
 
 String SandboxWorldNode::innerText(ExceptionState& exception_state) const {
@@ -677,11 +720,11 @@ String SandboxWorldNode::value(ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
     return String();
   }
+  if (auto* element = DynamicTo<Element>(node_.Get());
+      !element || IsNodeOrAncestorSensitive(*element)) {
+    return String();
+  }
   if (auto* input = DynamicTo<HTMLInputElement>(node_.Get())) {
-    if (input->FormControlType() ==
-        mojom::blink::FormControlType::kInputPassword) {
-      return String();
-    }
     return input->Value();
   }
   if (auto* textarea = DynamicTo<HTMLTextAreaElement>(node_.Get())) {
@@ -703,7 +746,7 @@ std::optional<bool> SandboxWorldNode::checked(
     return std::nullopt;
   }
   auto* input = DynamicTo<HTMLInputElement>(node_.Get());
-  if (!input) {
+  if (!input || IsNodeOrAncestorSensitive(*input)) {
     return std::nullopt;
   }
   mojom::blink::FormControlType type = input->FormControlType();
@@ -943,12 +986,9 @@ String SandboxWorldNode::getAttribute(const String& name,
   if (!element) {
     return String();
   }
-  if (auto* input = DynamicTo<HTMLInputElement>(element)) {
-    if (input->FormControlType() ==
-            mojom::blink::FormControlType::kInputPassword &&
-        EqualIgnoringAsciiCase(name, "value")) {
-      return String();
-    }
+  if (IsNodeOrAncestorSensitive(*element) &&
+      EqualIgnoringAsciiCase(name, "value")) {
+    return String();
   }
   return element->getAttribute(AtomicString(name));
 }

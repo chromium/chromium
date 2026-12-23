@@ -89,6 +89,10 @@ class CORE_EXPORT SandboxWorldNode final : public ScriptWrappable {
       const String& class_names,
       ExceptionState&);
 
+  // Form control values (`value()` / `checked()`), `value` attributes, and text
+  // under sensitive elements (`nodeValue()` / `textContent()`) are redacted
+  // when `Element::ShouldRedactSensitiveContent()` is true; see
+  // //docs/security/sensitive-field-values.md.
   String value(ExceptionState&) const;
   std::optional<bool> checked(ExceptionState&) const;
   std::optional<bool> disabled(ExceptionState&) const;
