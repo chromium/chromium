@@ -430,7 +430,7 @@ void NativeDesktopMediaList::Worker::Refresh(bool update_thumbnails) {
         std::min(kNativeDesktopMediaListMaxConcurrentStreams, sources.size());
     std::vector<ThumbnailCapturer::SourceId> source_ids;
     for (size_t i = 0; i < target_size; ++i) {
-      if (sources[i].id != excluded_window_id_) {
+      if (is_source_list_delegated_ || sources[i].id != excluded_window_id_) {
         source_ids.push_back(sources[i].id);
       }
     }
@@ -533,8 +533,11 @@ NativeDesktopMediaList::Worker::FormatSources(
         break;
 
       case DesktopMediaID::Type::TYPE_WINDOW:
-        // Skip the picker dialog window.
-        if (sources[i].id == excluded_window_id) {
+        // Skip the picker dialog window. Delegated source lists (e.g. PipeWire)
+        // use session-local monotonic IDs that do not correspond to native
+        // window handles and can collide with Ozone Wayland's AcceleratedWidget
+        // IDs (see GetUpdatedWindowId).
+        if (!is_source_list_delegated && sources[i].id == excluded_window_id) {
           continue;
         }
         title = base::UTF8ToUTF16(sources[i].title);

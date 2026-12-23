@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
@@ -68,7 +69,6 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
-#include "base/feature_list.h"
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/browser/desktop_capture_pip_utils.h"
 #include "media/capture/capture_switches.h"
@@ -81,6 +81,9 @@
 using ::blink::mojom::MediaStreamRequestResult;
 using ::content::DesktopMediaID;
 using RequestSource = ::DesktopMediaPicker::Params::RequestSource;
+
+BASE_FEATURE(kDesktopMediaPickerTopLevelWidget,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 const DesktopMediaSourceViewStyle& GetGenericScreenStyle() {
   static const DesktopMediaSourceViewStyle style(
@@ -99,6 +102,8 @@ const DesktopMediaSourceViewStyle& GetSingleScreenStyle() {
 }
 
 namespace {
+
+constexpr int kDialogViewWidth = 600;
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -379,6 +384,18 @@ std::u16string ComputeWindowTitle(
   return l10n_util::GetStringUTF16(title_id);
 }
 
+// Returns true if `picker_widget`, or the browser window hosting
+// `web_contents`, is the active window.
+bool IsPickerOrHostWindowActive(const views::Widget* picker_widget,
+                                content::WebContents* web_contents) {
+  if (picker_widget && picker_widget->IsActive()) {
+    return true;
+  }
+  const views::Widget* host_widget = views::Widget::GetWidgetForNativeWindow(
+      web_contents->GetTopLevelNativeWindow());
+  return host_widget && host_widget->IsActive();
+}
+
 }  // namespace
 
 bool DesktopMediaPickerDialogView::AudioSupported(
@@ -443,7 +460,8 @@ DesktopMediaPickerDialogView::DesktopMediaPickerDialogView(
     const DesktopMediaPicker::Params& params,
     DesktopMediaPickerImpl* parent,
     std::vector<std::unique_ptr<DesktopMediaList>> source_lists)
-    : web_contents_(params.web_contents),
+    : web_contents_(params.web_contents ? params.web_contents->GetWeakPtr()
+                                        : nullptr),
       request_source_(params.request_source),
       audio_selection_preferred_(params.audio_selection_preferred),
       audio_requested_(params.request_audio),
@@ -680,6 +698,19 @@ DesktopMediaPickerDialogView::DesktopMediaPickerDialogView(
   SetTitleView(CreateTitleOriginLabel(title));
 
   bool modal_dialog = MediaPickerCanShowAsWebModal(params.web_contents);
+  // Host the picker in its own top-level widget (DesktopNativeWidgetAura on
+  // Windows/Linux, sibling Ash window on ChromeOS) so it sits outside the
+  // browser window's Aura/layer tree and cannot be captured by an active window
+  // capture of the requesting browser window (crbug.com/587032957).
+  const bool force_top_level =
+      base::FeatureList::IsEnabled(kDesktopMediaPickerTopLevelWidget);
+  set_force_top_level_for_child_modal(force_top_level);
+  if (modal_dialog && force_top_level &&
+      !constrained_window::SupportsGlobalScreenCoordinates()) {
+    // On platforms without global screen coordinates (e.g. Wayland), a
+    // top-level picker cannot be positioned over the tab, so allow dragging.
+    set_draggable(true);
+  }
   // Pass `params.context` or fallback to `params.parent` (which Mac callers
   // often set instead of `context`) so that `CreateMediaPickerDialogWidget` can
   // identify the target display and parent window.
@@ -696,8 +727,11 @@ DesktopMediaPickerDialogView::DesktopMediaPickerDialogView(
 #if BUILDFLAG(IS_MAC)
   // On Mac, even modals are shown using separate native windows.
   bool is_separate_native_window = true;
+#elif BUILDFLAG(IS_CHROMEOS)
+  bool is_separate_native_window = !modal_dialog || widget->is_top_level();
 #else
-  bool is_separate_native_window = !modal_dialog;
+  bool is_separate_native_window =
+      !modal_dialog || widget->GetIsDesktopWidget();
 #endif
 
   // If the picker is a separate native window, it should not be shown in the
@@ -1210,10 +1244,19 @@ void DesktopMediaPickerDialogView::DetachParent() {
 
 gfx::Size DesktopMediaPickerDialogView::CalculatePreferredSize(
     const views::SizeBounds& /*available_size*/) const {
-  static constexpr size_t kDialogViewWidth = 600;
   return gfx::Size(
       kDialogViewWidth,
       GetLayoutManager()->GetPreferredHeightForWidth(this, kDialogViewWidth));
+}
+
+gfx::Size DesktopMediaPickerDialogView::GetMinimumSize() const {
+  // Keep the minimum width at kDialogViewWidth so BubbleFrameView measures
+  // its multiline title at the same width as CalculatePreferredSize()
+  // (avoiding narrow title wrapping that would make min_height > max_height
+  // on Wayland xdg_toplevel), while leaving height unclamped so
+  // UpdateWebContentsModalDialogPosition() can fit the dialog to smaller
+  // hosts and displays.
+  return gfx::Size(kDialogViewWidth, 0);
 }
 
 bool DesktopMediaPickerDialogView::IsDialogButtonEnabled(
@@ -1270,6 +1313,15 @@ bool DesktopMediaPickerDialogView::Accept() {
 #endif
 
   if (parent_) {
+    // Remember whether the user accepted while Chrome had activation, so that
+    // the conditional focus decision can still switch to the captured surface
+    // if the window manager hands activation back to the browser only after
+    // this top-level picker has closed.
+    if (web_contents_ &&
+        IsPickerOrHostWindowActive(GetWidget(), web_contents_.get())) {
+      DesktopMediaPickerManager::Get()->OnDialogAcceptedWhileActive(
+          web_contents_.get(), source);
+    }
     parent_->NotifyDialogResult(source);
   }
 

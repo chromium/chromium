@@ -27,7 +27,11 @@
 // (d) The user changes the activated window.
 class MediaStreamFocusDelegate : public TabStripModelObserver {
  public:
-  explicit MediaStreamFocusDelegate(content::WebContents* web_contents);
+  // `picker_accepted_while_active` is true if the user accepted the picker
+  // for this capture while the picker or the capturing browser window was
+  // active. See IsBrowserActive().
+  explicit MediaStreamFocusDelegate(content::WebContents* web_contents,
+                                    bool picker_accepted_while_active = false);
 
   ~MediaStreamFocusDelegate() override;
 
@@ -80,6 +84,7 @@ class MediaStreamFocusDelegate : public TabStripModelObserver {
   // want to avoid yanking the user's focus around.
   base::WeakPtr<content::WebContents> capturing_web_contents_ = nullptr;
   bool focus_window_of_opportunity_open_ = true;
+  const bool picker_accepted_while_active_;
 
   std::unique_ptr<webrtc::DesktopCapturer> window_capturer_for_testing_;
 };

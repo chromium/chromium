@@ -37,8 +37,14 @@
 #include "ui/views/window/dialog_delegate.h"
 
 #if defined(USE_AURA)
+#include "base/check_deref.h"
+#include "base/memory/raw_ref.h"
+#include "ui/aura/window.h"
+#include "ui/wm/core/transient_window_manager.h"
+#include "ui/wm/core/transient_window_observer.h"
 #include "ui/wm/core/window_animations.h"
 #include "ui/wm/core/window_properties.h"
+#include "ui/wm/core/window_util.h"
 #endif
 
 namespace constrained_window {
@@ -135,6 +141,39 @@ class CloseOnFocusView : public views::View {
 BEGIN_METADATA(CloseOnFocusView)
 END_METADATA
 
+#if defined(USE_AURA)
+class CloseWidgetOnTransientParentRemovedObserver final
+    : public wm::TransientWindowObserver {
+ public:
+  // `widget` must be non-null and outlive this observer.
+  CloseWidgetOnTransientParentRemovedObserver(
+      views::Widget* widget,
+      wm::TransientWindowManager* transient_window_manager)
+      : widget_(CHECK_DEREF(widget)) {
+    observation_.Observe(transient_window_manager);
+  }
+
+  void OnTransientParentChanged(aura::Window* new_parent) override {
+    if (new_parent) {
+      return;
+    }
+    observation_.Reset();
+    widget_->Close();
+  }
+
+  void OnTransientChildAdded(aura::Window* /*window*/,
+                             aura::Window* /*transient*/) override {}
+  void OnTransientChildRemoved(aura::Window* /*window*/,
+                               aura::Window* /*transient*/) override {}
+
+ private:
+  const raw_ref<views::Widget> widget_;
+  base::ScopedObservation<wm::TransientWindowManager,
+                          wm::TransientWindowObserver>
+      observation_{this};
+};
+#endif
+
 class DeletingDialogManagerDelegate
     : public web_modal::SingleWebContentsDialogManagerDelegate {
  public:
@@ -202,6 +241,7 @@ class NativeWebContentsModalDialogManagerViewsTest
 
  protected:
   content::WebContents* web_contents() { return web_contents_; }
+  views::Widget* host_widget() { return host_widget_.get(); }
   web_modal::TestWebContentsModalDialogHost* dialog_host() {
     return dialog_host_.get();
   }
@@ -431,7 +471,226 @@ TEST_F(NativeWebContentsModalDialogManagerViewsTest,
   EXPECT_TRUE(wm::HasWindowVisibilityAnimationTransition(
       widget->GetNativeWindow(), wm::ANIMATE_HIDE));
 }
-#endif
+
+// Sibling top-level Aura dialogs must re-show when their transient parent
+// restores while WebContents remained visible (e.g. during window capture),
+// and stay hidden if the tab was hidden while the host was hidden.
+TEST_F(NativeWebContentsModalDialogManagerViewsTest,
+       SiblingDialogReshowsWhenTransientParentRestores) {
+  auto delegate = std::make_unique<views::DialogDelegate>();
+  delegate->SetOwnershipOfNewWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+  delegate->set_force_top_level_for_child_modal(true);
+
+  std::unique_ptr<views::Widget> widget = ShowWebModalDialogViewsOwned(
+      delegate.get(), web_contents(),
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  ASSERT_TRUE(widget->is_top_level());
+  ASSERT_FALSE(widget->GetIsDesktopWidget());
+  EXPECT_TRUE(widget->IsVisible());
+
+  // Hiding the transient parent hides the sibling dialog even if WebContents
+  // visibility does not change; restoring the parent re-shows it.
+  host_widget()->Hide();
+  EXPECT_FALSE(widget->IsVisible());
+  host_widget()->Show();
+  EXPECT_TRUE(widget->IsVisible());
+
+  // Switching to another tab while the host is hidden must keep the dialog
+  // hidden when the host restores until the tab becomes visible again.
+  auto* manager =
+      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents());
+  ASSERT_TRUE(manager);
+  web_modal::WebContentsModalDialogManager::TestApi test_api(manager);
+
+  host_widget()->Hide();
+  EXPECT_FALSE(widget->IsVisible());
+  dialog_delegate()->set_web_contents_visible(false);
+  test_api.WebContentsVisibilityChanged(content::Visibility::HIDDEN);
+
+  host_widget()->Show();
+  EXPECT_FALSE(widget->IsVisible());
+
+  dialog_delegate()->set_web_contents_visible(true);
+  test_api.WebContentsVisibilityChanged(content::Visibility::VISIBLE);
+  EXPECT_TRUE(widget->IsVisible());
+}
+
+// Synchronously closing a sibling dialog when removing its old transient
+// parent during HostChanged must cleanly close it without use-after-free.
+TEST_F(NativeWebContentsModalDialogManagerViewsTest,
+       CloseSiblingDialogReentrantlyOnTransientParentRemoval) {
+  dialog_host()->set_max_dialog_size(gfx::Size(400, 400));
+
+  auto delegate = std::make_unique<views::DialogDelegate>();
+  delegate->SetOwnershipOfNewWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+  delegate->set_force_top_level_for_child_modal(true);
+
+  std::unique_ptr<views::Widget> widget = base::WrapUnique(
+      CreateWebModalDialogViews(delegate.get(), web_contents()));
+  ASSERT_TRUE(widget->is_top_level());
+  ASSERT_FALSE(widget->GetIsDesktopWidget());
+
+  DeletingDialogManagerDelegate deleting_delegate(web_contents());
+  deleting_delegate.manager =
+      std::make_unique<NativeWebContentsModalDialogManagerViews>(
+          widget->GetNativeWindow(), &deleting_delegate);
+  deleting_delegate.manager->HostChanged(dialog_host());
+  ASSERT_NE(deleting_delegate.manager, nullptr);
+  ASSERT_EQ(wm::GetTransientParent(widget->GetNativeWindow()),
+            host_widget()->GetNativeView());
+
+  std::unique_ptr<views::Widget> second_host_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  second_host_widget->SetBounds(gfx::Rect(0, 0, 800, 600));
+  second_host_widget->Show();
+  web_modal::TestWebContentsModalDialogHost second_host(
+      second_host_widget->GetNativeView());
+  second_host.set_max_dialog_size(gfx::Size(400, 400));
+
+  CloseWidgetOnTransientParentRemovedObserver close_observer(
+      widget.get(),
+      wm::TransientWindowManager::GetOrCreate(widget->GetNativeWindow()));
+  deleting_delegate.manager->HostChanged(&second_host);
+
+  EXPECT_EQ(deleting_delegate.manager, nullptr);
+  EXPECT_TRUE(widget->IsClosed());
+}
+
+// Sibling top-level Aura dialogs must reparent into a new host's container,
+// update their transient parent, and stay hidden while the host is hidden.
+TEST_F(NativeWebContentsModalDialogManagerViewsTest,
+       SiblingDialogReparentsAndSyncsVisibilityOnHostChanged) {
+  dialog_host()->set_max_dialog_size(gfx::Size(400, 400));
+
+  auto delegate = std::make_unique<views::DialogDelegate>();
+  delegate->SetOwnershipOfNewWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+  delegate->set_force_top_level_for_child_modal(true);
+
+  std::unique_ptr<views::Widget> widget = base::WrapUnique(
+      CreateWebModalDialogViews(delegate.get(), web_contents()));
+  ASSERT_TRUE(widget->is_top_level());
+  ASSERT_FALSE(widget->GetIsDesktopWidget());
+
+  DeletingDialogManagerDelegate deleting_delegate(web_contents());
+  deleting_delegate.manager =
+      std::make_unique<NativeWebContentsModalDialogManagerViews>(
+          widget->GetNativeWindow(), &deleting_delegate);
+
+  // Calling Show() while the transient parent is hidden must keep the sibling
+  // dialog hidden until the parent is shown.
+  host_widget()->Hide();
+  deleting_delegate.manager->HostChanged(dialog_host());
+  deleting_delegate.manager->Show();
+  EXPECT_FALSE(widget->IsVisible());
+
+  host_widget()->Show();
+  EXPECT_TRUE(widget->IsVisible());
+
+  // Visibility changes on unrelated child windows of the transient parent must
+  // be ignored by TransientParentVisibilityObserver.
+  views::Widget::InitParams child_params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_CONTROL);
+  child_params.child = true;
+  child_params.parent = host_widget()->GetNativeView();
+  auto child_widget = std::make_unique<views::Widget>();
+  child_widget->Init(std::move(child_params));
+  child_widget->Show();
+  child_widget->Hide();
+  EXPECT_TRUE(widget->IsVisible());
+  child_widget.reset();
+
+  // Create a second host inside a distinct container window and keep it hidden
+  // so HostChanged() reparents the sibling and syncs visibility.
+  std::unique_ptr<views::Widget> second_container_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  second_container_widget->SetBounds(gfx::Rect(0, 0, 800, 600));
+  second_container_widget->Show();
+
+  views::Widget::InitParams second_host_params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_CONTROL);
+  second_host_params.child = true;
+  second_host_params.parent = second_container_widget->GetNativeView();
+  second_host_params.bounds = gfx::Rect(0, 0, 800, 600);
+  auto second_host_widget = std::make_unique<views::Widget>();
+  second_host_widget->Init(std::move(second_host_params));
+  second_host_widget->Hide();
+  ASSERT_FALSE(second_host_widget->IsVisible());
+
+  web_modal::TestWebContentsModalDialogHost second_host(
+      second_host_widget->GetNativeView());
+  second_host.set_max_dialog_size(gfx::Size(400, 400));
+
+  deleting_delegate.manager->HostChanged(&second_host);
+  EXPECT_EQ(widget->GetNativeView()->parent(),
+            second_container_widget->GetNativeView());
+  EXPECT_EQ(wm::GetTransientParent(widget->GetNativeWindow()),
+            second_host_widget->GetNativeView());
+  EXPECT_FALSE(widget->IsVisible());
+
+  // Switching back to the visible original host reparents and re-shows the
+  // sibling dialog.
+  deleting_delegate.manager->HostChanged(dialog_host());
+  EXPECT_EQ(widget->GetNativeView()->parent(),
+            host_widget()->GetNativeView()->parent());
+  EXPECT_EQ(wm::GetTransientParent(widget->GetNativeWindow()),
+            host_widget()->GetNativeView());
+  EXPECT_TRUE(widget->IsVisible());
+
+  // Detaching and re-attaching the same host must resume observing its
+  // visibility changes.
+  deleting_delegate.manager->HostChanged(nullptr);
+  deleting_delegate.manager->HostChanged(dialog_host());
+  host_widget()->Hide();
+  EXPECT_FALSE(widget->IsVisible());
+  host_widget()->Show();
+  EXPECT_TRUE(widget->IsVisible());
+
+  widget.reset();
+  second_host_widget.reset();
+  second_container_widget.reset();
+}
+
+// Top-level Aura widgets that do not opt in via
+// `force_top_level_for_child_modal()` (e.g., Chrome popup browser windows on
+// ChromeOS) must not be treated as sibling dialogs or given transient parents.
+TEST_F(NativeWebContentsModalDialogManagerViewsTest,
+       TopLevelWidgetWithoutForceFlagNotTreatedAsSibling) {
+  auto delegate = std::make_unique<views::DialogDelegate>();
+  delegate->SetOwnershipOfNewWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  params.delegate = delegate.get();
+  params.context = GetContext();
+  params.bounds = gfx::Rect(0, 0, 300, 200);
+  auto widget = std::make_unique<views::Widget>();
+  widget->Init(std::move(params));
+  ASSERT_TRUE(widget->is_top_level());
+  ASSERT_FALSE(widget->GetIsDesktopWidget());
+
+  DeletingDialogManagerDelegate deleting_delegate(web_contents());
+  deleting_delegate.manager =
+      std::make_unique<NativeWebContentsModalDialogManagerViews>(
+          widget->GetNativeWindow(), &deleting_delegate);
+  deleting_delegate.manager->HostChanged(dialog_host());
+
+  EXPECT_EQ(wm::GetTransientParent(widget->GetNativeWindow()), nullptr);
+  EXPECT_EQ(widget->GetNativeView()->parent(), host_widget()->GetNativeView());
+
+  widget.reset();
+}
+#endif  // defined(USE_AURA)
 
 }  // namespace
 

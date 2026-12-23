@@ -385,6 +385,44 @@ TEST_F(ConstrainedWindowViewsTest, ClampDialogHostWindowToNearestDisplay) {
   }
 }
 
+// A top-level dialog whose minimum size is wider than its host (e.g. a narrow
+// Document Picture-in-Picture window docked at the right edge of the screen)
+// should be positioned at its minimum size and stay fully on the display.
+// Otherwise platforms that grow a window to its minimum size without moving
+// it (e.g. Windows) can push the dialog buttons off-screen.
+TEST_F(ConstrainedWindowViewsTest, TopLevelDialogFloorsToMinimumSize) {
+  if (!SupportsGlobalScreenCoordinates()) {
+    GTEST_SKIP() << "Dialog bounds are relative to the host on this platform.";
+  }
+  ASSERT_TRUE(dialog()->is_top_level());
+
+  constexpr gfx::Size kMinimumContentsSize(600, 200);
+  auto* static_contents = static_cast<views::StaticSizedView*>(contents());
+  static_contents->set_minimum_size(kMinimumContentsSize);
+  static_contents->SetPreferredSize(kMinimumContentsSize);
+  const gfx::Size minimum_size = dialog()->GetMinimumSize();
+  ASSERT_GE(minimum_size.width(), kMinimumContentsSize.width());
+
+  // Dock a host narrower than the dialog's minimum width at the right edge of
+  // the work area, and cap the dialog size to the host's width.
+  const gfx::Rect work_area = GetPrimaryDisplayWorkArea();
+  constexpr int kHostWidth = 300;
+  ASSERT_GT(work_area.width(), minimum_size.width());
+  dialog_host_widget()->SetBounds(gfx::Rect(work_area.right() - kHostWidth,
+                                            work_area.y() + 50, kHostWidth,
+                                            minimum_size.height() + 200));
+  dialog_host()->set_max_dialog_size(
+      gfx::Size(kHostWidth, minimum_size.height() + 200));
+
+  UpdateWebContentsModalDialogPosition(dialog(), dialog_host());
+
+  const gfx::Rect dialog_bounds = dialog()->GetWindowBoundsInScreen();
+  EXPECT_GE(dialog_bounds.width(), minimum_size.width());
+  EXPECT_GE(dialog_bounds.height(), minimum_size.height());
+  EXPECT_TRUE(work_area.Contains(dialog_bounds))
+      << dialog_bounds.ToString() << " not in " << work_area.ToString();
+}
+
 #if !BUILDFLAG(IS_APPLE)
 // Top-level embedded modal dialogs must include the host widget's screen origin
 // even when global screen coordinates are unavailable (e.g. Wayland), because

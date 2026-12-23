@@ -10,6 +10,7 @@
 
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
@@ -33,6 +34,8 @@ class MdTextButton;
 }  // namespace views
 
 class DesktopMediaPickerImpl;
+
+BASE_DECLARE_FEATURE(kDesktopMediaPickerTopLevelWidget);
 
 const DesktopMediaSourceViewStyle& GetGenericScreenStyle();
 const DesktopMediaSourceViewStyle& GetSingleScreenStyle();
@@ -72,6 +75,7 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   // views::DialogDelegateView:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& /*available_size*/) const override;
+  gfx::Size GetMinimumSize() const override;
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;
   views::View* GetInitiallyFocusedView() override;
   bool Accept() override;
@@ -203,8 +207,9 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
       std::optional<content::DesktopMediaID> source) const;
 #endif
 
-  const raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged>
-      web_contents_;
+  // The picker is a top-level window that can outlive the requesting
+  // WebContents until it closes, so hold it weakly.
+  const base::WeakPtr<content::WebContents> web_contents_;
   const DesktopMediaPicker::Params::RequestSource request_source_;
   // True if getDisplayMedia() was called with `audioSelection: "preferred"`.
   // If so, the system audio toggle defaults to on, and the picker recommends

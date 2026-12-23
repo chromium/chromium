@@ -35,7 +35,9 @@ constexpr bad_message::BadMessageReason
 }  // namespace
 
 MediaStreamFocusDelegate::MediaStreamFocusDelegate(
-    content::WebContents* web_contents) {
+    content::WebContents* web_contents,
+    bool picker_accepted_while_active)
+    : picker_accepted_while_active_(picker_accepted_while_active) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   if (!web_contents) {
     return;
@@ -119,7 +121,27 @@ bool MediaStreamFocusDelegate::IsBrowserActive() const {
   BrowserWindowInterface* const browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
           capturing_web_contents_.get());
-  return browser && browser->IsActive();
+  if (!browser) {
+    return false;
+  }
+  if (browser->IsActive()) {
+    return true;
+  }
+
+  // The picker is a separate top-level window on most platforms, and the
+  // window manager may give activation back to the browser some time after
+  // the picker closes (e.g. after a close animation). If the user accepted
+  // the picker while Chrome was active, keep treating the capturing browser
+  // as active as long as no browser window is active right now.
+  //
+  // This can't tell whether the user switched to a non-Chrome app between
+  // accepting the picker and SetFocus(). In that case focus still moves to
+  // the captured tab or window, and FocusWindow() can bring the captured
+  // window forward. The exposure is limited to the short conditional focus
+  // window (about one second), which matches the tradeoff already made for
+  // the asynchronous picker close on macOS.
+  return picker_accepted_while_active_ &&
+         !GlobalBrowserCollection::GetInstance()->GetActiveBrowser();
 }
 
 void MediaStreamFocusDelegate::FocusTab(

@@ -21,6 +21,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/chrome_content_settings_utils.h"
 #include "chrome/browser/media/webrtc/capture_policy_utils.h"
+#include "chrome/browser/media/webrtc/desktop_media_picker_manager.h"
 #include "chrome/browser/media/webrtc/same_origin_observer.h"
 #include "chrome/browser/status_icons/status_icon.h"
 #include "chrome/browser/status_icons/status_tray.h"
@@ -300,7 +301,12 @@ class MediaStreamCaptureIndicator::UIDelegate : public content::MediaStreamUI {
         devices_(devices),
         ui_(std::move(ui)),
 #if !BUILDFLAG(IS_ANDROID)
-        focus_delegate_(web_contents),
+        focus_delegate_(
+            web_contents,
+            media_id.has_value() &&
+                DesktopMediaPickerManager::Get()->TakeDialogAcceptedWhileActive(
+                    web_contents,
+                    *media_id)),
 #endif
         application_title_(std::move(application_title)),
         stop_callback_id_(MediaStreamCaptureIndicator::g_stop_callback_id_++) {

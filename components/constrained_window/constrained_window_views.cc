@@ -120,6 +120,15 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
   gfx::Rect dialog_bounds(position, size);
 
   if (widget->is_top_level()) {
+    // The host may cap `size` below the dialog's minimum size (e.g. a narrow
+    // Document Picture-in-Picture window). Some platforms grow a top-level
+    // window back to its minimum size without moving it, which can push it
+    // off the display, so position it using the size it will really have.
+    gfx::Size fitted_size = dialog_bounds.size();
+    fitted_size.SetToMax(widget->GetMinimumSize());
+    const bool grown_to_minimum_size = fitted_size != dialog_bounds.size();
+    dialog_bounds.set_size(fitted_size);
+
     // DesktopScreenPositionClient::SetBounds() subtracts the host root window
     // origin for top-level embedded widgets, and Wayland child surface
     // positioning translates bounds relative to the parent window origin.
@@ -152,8 +161,15 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
       // with the display, and the dialog cannot be shown in its entirety, this
       // is a recoverable state as users are still able to reposition the host
       // window back onto the display.
+      // Skip this if the dialog had to grow past the host's maximum dialog
+      // size, since snapping it to the host would move it back off the
+      // display without avoiding any clipping.
+      const bool fits_in_host =
+          host_screen_bounds.width() >= dialog_screen_bounds.width() &&
+          host_screen_bounds.height() >= dialog_screen_bounds.height();
       if (PlatformClipsChildrenToViewport() &&
-          !host_screen_bounds.Contains(dialog_screen_bounds)) {
+          !host_screen_bounds.Contains(dialog_screen_bounds) &&
+          (fits_in_host || !grown_to_minimum_size)) {
         dialog_screen_bounds.AdjustToFit(host_screen_bounds);
       }
     }
@@ -303,9 +319,10 @@ views::Widget* CreateWebModalDialogViews(views::WidgetDelegate* dialog,
   CHECK(dialog_host);
 
   // Use desktop widget so that it is not constrained by the boundary of the
-  // host window.
-  dialog->set_use_desktop_widget_override(
-      !dialog_host->ShouldConstrainDialogBoundsByHost());
+  // host window. Preserve an explicit override already set on `dialog`.
+  if (!dialog_host->ShouldConstrainDialogBoundsByHost()) {
+    dialog->set_use_desktop_widget_override(true);
+  }
 
   views::Widget* widget = views::DialogDelegate::CreateDialogWidget(
       dialog, gfx::NativeWindow(), dialog_host->GetHostView());
