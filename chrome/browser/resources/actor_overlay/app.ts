@@ -19,9 +19,9 @@ import {getHtml} from './app.html.js';
 // Matches the 3px #border-stroke inset (calc(100% - 6px) in app.css).
 const BORDER_STROKE_WIDTH_PX = 3;
 const CURSOR_CHIP_EDGE_MARGIN_PX = 6;
-// Matches the 240px #cursorChip max-width in app.css. The narrow-overlay
+// Matches the 200px #cursorChip max-width in app.css. The narrow-overlay
 // cap runs in JS (instead of CSS 100vw) so tests can mock window.innerWidth.
-const CURSOR_CHIP_MAX_WIDTH_PX = 240;
+const CURSOR_CHIP_MAX_WIDTH_PX = 200;
 
 export interface ActorOverlayAppElement {
   $: {magicCursor: HTMLDivElement, cursorImage: HTMLDivElement};
@@ -199,9 +199,6 @@ export class ActorOverlayAppElement extends CrLitElement {
   private updateChipMultiline_(chip: HTMLElement) {
     const chipText = chip.querySelector<HTMLElement>('.chip-text');
     assert(chipText);
-    // Clear .multiline before measuring. Otherwise borderline 1-line text stays
-    // wrapped after a 2-line label or widening a narrow overlay.
-    chip.classList.remove('multiline');
     const lineHeight = parseFloat(getComputedStyle(chipText).lineHeight);
     assert(lineHeight > 0);
     chip.classList.toggle(

@@ -109,9 +109,9 @@
 
 #cursorChip,
 #dockedChip {
-  /* A 1-line chip is 26px tall (13px radius). A 2-line chip uses .multiline
-   * (52px tall, 26px radius) for wider padding that clears the curved ends. */
-  --chip-max-width: 240px;
+  /* A 1-line chip is a full pill. A 2-line chip uses .multiline for 12px
+   * corners, so the curve stays clear of the wrapped text. */
+  --chip-max-width: 200px;
   background: var(--actor-chip-background-color, #0b57d0);
   border-radius: 999px;
   box-shadow:
@@ -123,13 +123,13 @@
   font-size: 12px;
   line-height: 18px;
   max-width: var(--chip-max-width);
-  padding: 4px 12px;
+  padding: 4px 10px;
   width: max-content;
 }
 
 #cursorChip.multiline,
 #dockedChip.multiline {
-  padding: 8px 20px;
+  border-radius: 12px;
 }
 
 .chip-text {

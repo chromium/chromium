@@ -208,11 +208,11 @@ function flushTasks(): Promise<void> {
   return new Promise(resolve => realSetTimeout(resolve, 0));
 }
 
-// Long enough to reach the 240px max width of #cursorChip and #dockedChip.
+// Long enough to reach the 200px max width of #cursorChip and #dockedChip.
 const LONG_CHIP_TEXT =
     'Scrolling down to view more product details on the page';
 
-// Long enough to wrap to more than 2 lines at the 240px max width.
+// Long enough to wrap to more than 2 lines at the 200px max width.
 const OVER_TWO_LINES_CHIP_TEXT =
     'Checking every seller for the best price on wireless noise cancelling ' +
     'headphones, then adding the cheapest one with free two day shipping to ' +
@@ -788,27 +788,27 @@ suite('MagicCursor', function() {
     const shortChip = page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!shortChip);
     const shortChipRect = shortChip.getBoundingClientRect();
-    assertTrue(shortChipRect.width < 240);
+    assertTrue(shortChipRect.width < 200);
 
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
     const longChip = page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!longChip);
     const longChipRect = longChip.getBoundingClientRect();
-    assertEquals(240, longChipRect.width);
+    assertEquals(200, longChipRect.width);
     assertTrue(longChipRect.height > shortChipRect.height);
   });
 
   test('LongCursorChipUrlWrapsAtMaxWidth', async function() {
     // The part of the URL after '?' has no line break point and is wider than
-    // the 240px chip, so the URL fits only if overflow-wrap on .chip-text
+    // the 200px chip, so the URL fits only if overflow-wrap on .chip-text
     // breaks it inside a word.
     testRemote.setCursorChip(
         'amazon.com/s?k=mens+waterproof+hiking+shoes&crid=2M3XYZABCDEF');
     await microtasksFinished();
     const chip = page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
     assertTrue(!!chip);
-    assertEquals(240, chip.getBoundingClientRect().width);
+    assertEquals(200, chip.getBoundingClientRect().width);
     const chipText = chip.querySelector<HTMLElement>('.chip-text');
     assertTrue(!!chipText);
     assertTrue(chipText.scrollWidth <= chipText.clientWidth);
@@ -822,8 +822,7 @@ suite('MagicCursor', function() {
     for (const selector of ['#cursorChip', '#dockedChip']) {
       const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
       assertTrue(!!chip, selector);
-      // 8px top padding, 2 lines of 18px, and 8px bottom padding.
-      assertEquals(52, chip.getBoundingClientRect().height, selector);
+      assertMultilineChipLayout(chip, selector);
       const chipText = chip.querySelector<HTMLElement>('.chip-text');
       assertTrue(!!chipText, selector);
       // Unpadded span clips at 2 lines (36px), keeping line 3 out of padding.
@@ -838,37 +837,42 @@ suite('MagicCursor', function() {
   });
 
   function assertChipLayout(
-      chip: HTMLElement, blockPx: number, inlinePx: number, heightPx: number,
-      label: string) {
+      chip: HTMLElement, radiusPx: number, heightPx: number, label: string) {
     const style = chip.computedStyleMap();
-    assertEquals(
-        blockPx, (style.get('padding-top') as CSSUnitValue).value, label);
-    assertEquals(
-        blockPx, (style.get('padding-bottom') as CSSUnitValue).value, label);
-    assertEquals(
-        inlinePx, (style.get('padding-left') as CSSUnitValue).value, label);
-    assertEquals(
-        inlinePx, (style.get('padding-right') as CSSUnitValue).value, label);
+    assertEquals(4, (style.get('padding-top') as CSSUnitValue).value, label);
+    assertEquals(4, (style.get('padding-bottom') as CSSUnitValue).value, label);
+    assertEquals(10, (style.get('padding-left') as CSSUnitValue).value, label);
+    assertEquals(10, (style.get('padding-right') as CSSUnitValue).value, label);
+    for (const corner
+             of ['border-top-left-radius',
+                 'border-top-right-radius',
+                 'border-bottom-right-radius',
+                 'border-bottom-left-radius',
+    ]) {
+      assertEquals(
+          radiusPx, (style.get(corner) as CSSUnitValue).value,
+          `${label} ${corner}`);
+    }
     assertEquals(heightPx, chip.getBoundingClientRect().height, label);
   }
 
   function assertSingleLineChipLayout(chip: HTMLElement, label: string) {
-    assertChipLayout(chip, 4, 12, 26, label);
+    assertChipLayout(chip, 999, 26, label);
   }
 
   function assertMultilineChipLayout(chip: HTMLElement, label: string) {
-    assertChipLayout(chip, 8, 20, 52, label);
+    assertChipLayout(chip, 12, 44, label);
   }
 
-  test('SingleLineAndMultilineChipPadding', async function() {
+  test('SingleLineAndMultilineChipLayout', async function() {
     // Before the first move, both #cursorChip and #dockedChip render the text.
-    testRemote.setCursorChip('Searching compatibility table');
+    testRemote.setCursorChip('Checking product details');
     await microtasksFinished();
     for (const selector of ['#cursorChip', '#dockedChip']) {
       const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
       assertTrue(!!chip, selector);
       assertSingleLineChipLayout(chip, `${selector} 1-line`);
-      assertTrue(chip.getBoundingClientRect().width < 240, selector);
+      assertTrue(chip.getBoundingClientRect().width < 200, selector);
     }
 
     testRemote.setCursorChip(LONG_CHIP_TEXT);
@@ -877,11 +881,11 @@ suite('MagicCursor', function() {
       const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
       assertTrue(!!chip, selector);
       assertMultilineChipLayout(chip, `${selector} 2-line`);
-      assertEquals(240, chip.getBoundingClientRect().width, selector);
+      assertEquals(200, chip.getBoundingClientRect().width, selector);
     }
 
-    // Switching back to 1-line text restores compact padding on both chips.
-    testRemote.setCursorChip('Searching compatibility table');
+    // Switching back to 1-line text restores the 999px radius on both chips.
+    testRemote.setCursorChip('Checking product details');
     await microtasksFinished();
     for (const selector of ['#cursorChip', '#dockedChip']) {
       const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
@@ -890,91 +894,46 @@ suite('MagicCursor', function() {
     }
   });
 
-  test('BorderlineSingleLineChipClearsMultilinePadding', async function() {
-    // Find a 1-line label that makes the chip over 224px wide (up to 240px).
-    // The label fits with 12px inline padding, but wraps with 20px padding.
-    let borderlineText = 'a'.repeat(24);
-    for (let i = 0; i < 30; i++) {
-      testRemote.setCursorChip(borderlineText);
-      await microtasksFinished();
-      const width = getCursorChip().getBoundingClientRect().width;
-      if (width > 224) {
-        break;
-      }
-      borderlineText += 'a';
-    }
-    const rect = getCursorChip().getBoundingClientRect();
-    assertTrue(rect.width > 224 && rect.width <= 240);
-    assertEquals(26, rect.height);
-
-    // Enter multiline padding first, then switch back to the borderline label.
-    testRemote.setCursorChip(LONG_CHIP_TEXT);
-    await microtasksFinished();
-    for (const selector of ['#cursorChip', '#dockedChip']) {
-      const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
-      assertTrue(!!chip, selector);
-      assertMultilineChipLayout(chip, `${selector} multiline`);
-    }
-
-    testRemote.setCursorChip(borderlineText);
-    await microtasksFinished();
-    for (const selector of ['#cursorChip', '#dockedChip']) {
-      const chip = page.shadowRoot.querySelector<HTMLElement>(selector);
-      assertTrue(!!chip, selector);
-      assertSingleLineChipLayout(chip, `${selector} borderline 1-line`);
-    }
-  });
-
-  test('DockedChipPaddingUpdatesOnNarrowOverlayResize', async function() {
+  test('DockedChipRadiusUpdatesOnNarrowOverlayResize', async function() {
     // Set layout containment on page so page.style.width sizes #dockedChip.
     page.style.contain = 'layout';
     page.style.width = '300px';
     setInnerWidth(300);
     setInnerHeight(600);
-    testRemote.setCursorChip('Searching compatibility table');
+    testRemote.setCursorChip('Checking product details');
     await microtasksFinished();
     const dockedChip =
         page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
     assertTrue(!!dockedChip);
     assertSingleLineChipLayout(dockedChip, 'docked wide');
-    const wideWidth = dockedChip.getBoundingClientRect().width;
-    assertTrue(wideWidth + 4 <= 240);
 
-    page.style.width = '150px';
-    setInnerWidth(150);
+    page.style.width = '120px';
+    setInnerWidth(120);
     window.dispatchEvent(new Event('resize'));
     assertMultilineChipLayout(dockedChip, 'docked narrow');
 
-    // Widen to 1-line width + 4px (plus 32px docked margins). The label fits
-    // with 12px inline padding, but still wraps under 20px multiline padding.
-    const borderlineWidth = Math.ceil(wideWidth) + 32 + 4;
-    page.style.width = `${borderlineWidth}px`;
-    setInnerWidth(borderlineWidth);
+    page.style.width = '300px';
+    setInnerWidth(300);
     window.dispatchEvent(new Event('resize'));
-    assertSingleLineChipLayout(dockedChip, 'docked borderline');
+    assertSingleLineChipLayout(dockedChip, 'docked restored wide');
   });
 
-  test('CursorChipPaddingUpdatesOnNarrowOverlayResize', async function() {
+  test('CursorChipRadiusUpdatesOnNarrowOverlayResize', async function() {
     setInnerWidth(1000);
     setInnerHeight(600);
-    testRemote.setCursorChip('Searching compatibility table');
+    testRemote.setCursorChip('Checking product details');
     await microtasksFinished();
     await moveCursorAndWait(10, 100);
     const cursorChip = getCursorChip();
     assertSingleLineChipLayout(cursorChip, 'cursor wide');
-    const wideWidth = cursorChip.getBoundingClientRect().width;
-    assertTrue(wideWidth + 4 <= 240);
 
-    setInnerWidth(150);
+    setInnerWidth(120);
     window.dispatchEvent(new Event('resize'));
     assertMultilineChipLayout(cursorChip, 'cursor narrow');
 
-    // Widen to 1-line width + 4px (plus 12px edge margins). The label fits
-    // with 12px inline padding, but still wraps under 20px multiline padding.
-    const borderlineWidth = Math.ceil(wideWidth) + 12 + 4;
-    setInnerWidth(borderlineWidth);
+    setInnerWidth(1000);
     window.dispatchEvent(new Event('resize'));
-    assertSingleLineChipLayout(cursorChip, 'cursor borderline');
+    assertSingleLineChipLayout(cursorChip, 'cursor restored wide');
   });
 
   test('CursorChipMovesBelowCursorNearRightEdge', async function() {
@@ -995,12 +954,12 @@ suite('MagicCursor', function() {
     // transitionend fires, because the chip moves below when the glide starts.
     const movePromise = testRemote.moveCursorTo({x: breakEvenX + 1, y: 100});
     await microtasksFinished();
-    assertCursorChipBelow(breakEvenX + 1, 754, 994);
+    assertCursorChipBelow(breakEvenX + 1, 794, 994);
     page.$.magicCursor.dispatchEvent(new Event('transitionend'));
     await movePromise;
 
     await moveCursorAndWait(950, 100);
-    assertCursorChipBelow(950, 754, 994);
+    assertCursorChipBelow(950, 794, 994);
 
     await moveCursorAndWait(100, 100);
     assertCursorChipSide('right');
@@ -1027,7 +986,7 @@ suite('MagicCursor', function() {
     assertCursorChipCentered();
 
     await moveCursorAndWait(3 * breakEvenX + 2, 300);
-    assertCursorChipBelow(breakEvenX + 1, 754, 994);
+    assertCursorChipBelow(breakEvenX + 1, 794, 994);
   });
 
   test('CursorChipMovesBelowCursorWhenLongerTextOverflows', async function() {
@@ -1041,7 +1000,7 @@ suite('MagicCursor', function() {
 
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
-    assertCursorChipBelow(800, 754, 994);
+    assertCursorChipBelow(800, 794, 994);
   });
 
   test('CursorChipMovesBelowAndClampsInNarrowOverlay', async function() {
@@ -1050,10 +1009,10 @@ suite('MagicCursor', function() {
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
     await moveCursorAndWait(100, 100);
-    assertCursorChipBelow(100, 54, 294);
+    assertCursorChipBelow(100, 94, 294);
     assertEquals('visible', getChipVisibility());
 
-    // When the overlay is narrower than 252px (240px chip + 12px horizontal
+    // When the overlay is narrower than 212px (200px chip + 12px horizontal
     // margins), cap the chip width so it fits inside the 6px margins.
     setInnerWidth(150);
     await moveCursorAndWait(100, 120);
@@ -1063,7 +1022,7 @@ suite('MagicCursor', function() {
     // Growing the overlay back clears the narrow max-width cap.
     setInnerWidth(300);
     window.dispatchEvent(new Event('resize'));
-    assertCursorChipBelow(100, 54, 294);
+    assertCursorChipBelow(100, 94, 294);
   });
 
   test('CursorChipMovesBelowCursorAfterResize', async function() {
@@ -1079,7 +1038,7 @@ suite('MagicCursor', function() {
     // clear of the border, so the chip repositions immediately on resize.
     setInnerWidth(800);
     window.dispatchEvent(new Event('resize'));
-    assertCursorChipBelow(700, 554, 794);
+    assertCursorChipBelow(700, 594, 794);
     assertEquals('visible', getChipVisibility());
   });
 
@@ -1091,7 +1050,7 @@ suite('MagicCursor', function() {
     const breakEvenY = 600 - 6 - 32 - getCursorChip().offsetHeight;
 
     await moveCursorAndWait(900, breakEvenY);
-    assertCursorChipBelow(900, 754, 994);
+    assertCursorChipBelow(900, 794, 994);
 
     // One pixel lower, below-cursor enters the 6px bottom margin while beside
     // the cursor still fits vertically, so the chip falls back to left of
@@ -1103,14 +1062,14 @@ suite('MagicCursor', function() {
 
   test('CursorChipMovesLeftOfCursorWhenLeftHasMoreRoom', async function() {
     // Near the bottom, the chip does not fit below the cursor. The cursor at
-    // 254px is left of the middle of the 510px overlay, but the chip right of
-    // the cursor would span 286-526px and enter the 6px right margin, while
-    // the chip left of the cursor spans 6-246px and fits.
-    setInnerWidth(510);
+    // 214px is left of the middle of the 430px overlay, but the chip right of
+    // the cursor would span 246-446px and enter the 6px right margin, while
+    // the chip left of the cursor spans 6-206px and fits.
+    setInnerWidth(430);
     setInnerHeight(600);
     testRemote.setCursorChip(LONG_CHIP_TEXT);
     await microtasksFinished();
-    await moveCursorAndWait(254, 580);
+    await moveCursorAndWait(214, 580);
     assertCursorChipSide('left');
     assertCursorChipBottom(580, 594);
   });
@@ -1123,11 +1082,11 @@ suite('MagicCursor', function() {
         testRemote.setCursorChip(LONG_CHIP_TEXT);
         await microtasksFinished();
 
-        // Near the bottom of a 300px overlay, right (132-372), below
-        // (612-664), and left (-148-92) all overflow the 6px margins, so the
+        // Near the bottom of a 300px overlay, right (132-332), below
+        // (612-656), and left (-108-92) all overflow the 6px margins, so the
         // chip moves 8px above the cursor and aligns inside the right margin.
         await moveCursorAndWait(100, 580);
-        assertCursorChipVertical('above', 100, 54, 294);
+        assertCursorChipVertical('above', 100, 94, 294);
         assertEquals('visible', getChipVisibility());
 
         // Widening and moving away from the bottom clears above-cursor.
@@ -1145,14 +1104,14 @@ suite('MagicCursor', function() {
         testRemote.setCursorChip(LONG_CHIP_TEXT);
         await microtasksFinished();
 
-        // In a 300x80 overlay, below (72-124) and above (-20-32) both overflow
+        // In a 300x80 overlay, below (72-116) and above (-12-32) both overflow
         // the 6px margin, so the chip chooses the horizontal side with less
         // overflow and stays visible if that side clears the 3px border.
-        await moveCursorAndWait(252, 40);
+        await moveCursorAndWait(212, 40);
         assertCursorChipSide('left');
         assertEquals('visible', getChipVisibility());
 
-        await moveCursorAndWait(25, 40);
+        await moveCursorAndWait(65, 40);
         assertCursorChipSide('right');
         assertEquals('visible', getChipVisibility());
       });
@@ -1266,8 +1225,8 @@ suite('MagicCursor', function() {
         testRemote.setCursorChip(LONG_CHIP_TEXT);
         await microtasksFinished();
 
-        // At 24px wide, the 40px-padded multiline chip crosses the 3px border,
-        // so the chip hides while the cursor stays visible after a move.
+        // At 24px wide, the 20px-padded chip crosses the 3px border, so the
+        // chip hides while the cursor stays visible after a move.
         await moveCursorAndWait(3, 100);
         assertEquals(1, getCursorImageOpacity());
         assertEquals('hidden', getChipVisibility());
@@ -1277,7 +1236,7 @@ suite('MagicCursor', function() {
         assertEquals('visible', getChipVisibility());
 
         // In a 300x80 overlay at (100, 40), all four placements miss the 6px
-        // margins. The right fallback (132-372) crosses the 3px border at 297,
+        // margins. The right fallback (132-332) crosses the 3px border at 297,
         // so the chip hides until height grows to 200.
         setInnerWidth(300);
         setInnerHeight(80);
@@ -1288,7 +1247,7 @@ suite('MagicCursor', function() {
         setInnerHeight(200);
         window.dispatchEvent(new Event('resize'));
         assertEquals('visible', getChipVisibility());
-        assertCursorChipBelow(100, 54, 294);
+        assertCursorChipBelow(100, 94, 294);
       });
 
   test(
@@ -1327,22 +1286,22 @@ suite('MagicCursor', function() {
 
         // Layout containment makes the host #dockedChip's containing block
         // (host width drives CSS layout; setInnerWidth() drives the border
-        // check). At 59px, the 40px multiline chip clears the 3px border in LTR
-        // (left=3) and RTL (right=56); at 58px it touches the border and hides.
+        // check). At 39px, the 20px-padded chip clears the 3px border in LTR
+        // (left=3) and RTL (right=36); at 38px it touches the border and hides.
         setInnerHeight(600);
         page.style.contain = 'layout';
-        page.style.width = '59px';
-        setInnerWidth(59);
+        page.style.width = '39px';
+        setInnerWidth(39);
         window.dispatchEvent(new Event('resize'));
         assertEquals('visible', getChipVisibility('#dockedChip'));
 
-        page.style.width = '58px';
-        setInnerWidth(58);
+        page.style.width = '38px';
+        setInnerWidth(38);
         window.dispatchEvent(new Event('resize'));
         assertEquals('hidden', getChipVisibility('#dockedChip'));
 
-        page.style.width = '59px';
-        setInnerWidth(59);
+        page.style.width = '39px';
+        setInnerWidth(39);
         window.dispatchEvent(new Event('resize'));
         assertEquals('visible', getChipVisibility('#dockedChip'));
 
@@ -1350,13 +1309,13 @@ suite('MagicCursor', function() {
         window.dispatchEvent(new Event('resize'));
         assertEquals('visible', getChipVisibility('#dockedChip'));
 
-        page.style.width = '58px';
-        setInnerWidth(58);
+        page.style.width = '38px';
+        setInnerWidth(38);
         window.dispatchEvent(new Event('resize'));
         assertEquals('hidden', getChipVisibility('#dockedChip'));
 
-        page.style.width = '59px';
-        setInnerWidth(59);
+        page.style.width = '39px';
+        setInnerWidth(39);
         window.dispatchEvent(new Event('resize'));
         assertEquals('visible', getChipVisibility('#dockedChip'));
       });
@@ -1406,7 +1365,7 @@ suite('MagicCursor', function() {
 
     // Leaving the corner clears left-of-cursor and vertical clamping.
     await moveCursorAndWait(900, 100);
-    assertCursorChipBelow(900, 754, 994);
+    assertCursorChipBelow(900, 794, 994);
 
     await moveCursorAndWait(100, 100);
     assertCursorChipSide('right');
@@ -1526,7 +1485,7 @@ suite('MagicCursor', function() {
     const dockedChip =
         page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
     assertTrue(!!dockedChip);
-    assertEquals(240, dockedChip.getBoundingClientRect().width);
+    assertEquals(200, dockedChip.getBoundingClientRect().width);
     const chipText = dockedChip.querySelector<HTMLElement>('.chip-text');
     assertTrue(!!chipText);
     assertTrue(chipText.scrollWidth <= chipText.clientWidth);
