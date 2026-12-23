@@ -28,19 +28,24 @@
 #include "chrome/test/base/chrome_render_view_test.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "content/public/renderer/render_frame.h"
+#include "content/public/test/frame_load_waiter.h"
+#include "gin/function_template.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
+#include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_script_source.h"
+#include "url/gurl.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-local-handle.h"
+#include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-persistent-handle.h"
 #include "v8/include/v8-primitive.h"
 #include "v8/include/v8-promise.h"
@@ -1861,5 +1866,341 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthTrialTest,
             "OK:SUCCESS:NONE");
   EXPECT_EQ(fake_service_.manual_auth_count(), 1);
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kSearchTrialName));
+}
+
+class RemoteActorCredentialSharingExtensionSearchIframeTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  RemoteActorCredentialSharingExtensionSearchIframeTest()
+      : RemoteActorCredentialSharingExtensionTest(
+            /*enable_already_consented=*/true,
+            /*require_user_activation=*/false,
+            /*enable_save_new_credential=*/true) {
+    search_iframe_features_.InitWithFeatures(
+        /*enabled_features=*/
+        {password_manager::features::kRemoteActorCredentialSharingSearch,
+         password_manager::features::kRemoteActorCredentialSharingSearchIframe,
+         password_manager::features::
+             kRemoteActorCredentialSharingOriginIsolation,
+         password_manager::features::kRemoteActorManualAuthenticationSearch},
+        /*disabled_features=*/
+        {password_manager::features::
+             kRemoteActorManualAuthenticationRequireUserActivation});
+  }
+
+  blink::WebLocalFrame* LoadChildFrame(blink::WebLocalFrame* parent,
+                                       std::string_view html,
+                                       std::string_view url) {
+    blink::WebFrame* child = parent->FirstChild();
+    if (!child || !child->IsWebLocalFrame()) {
+      return nullptr;
+    }
+    blink::WebLocalFrame* child_local = child->ToWebLocalFrame();
+    content::RenderFrame* child_render_frame =
+        content::RenderFrame::FromWebFrame(child_local);
+    if (!child_render_frame) {
+      return nullptr;
+    }
+    child_render_frame->GetRemoteAssociatedInterfaces()
+        ->OverrideBinderForTesting(
+            chrome::mojom::RemoteActorCredentialSharing::Name_,
+            base::BindRepeating(&FakeRemoteActorCredentialSharing::Bind,
+                                base::Unretained(&fake_service_)));
+    content::FrameLoadWaiter waiter(child_render_frame);
+    child_render_frame->LoadHTMLStringForTesting(
+        html, GURL(url), "UTF-8", GURL(),
+        /*replace_current_item=*/false);
+    waiter.Wait();
+    return child_local;
+  }
+
+  // Executes `script` in `frame` and runs the loop until `script` invokes
+  // `window.__testDone()`. Avoids `base::test::RunUntil()` advancing
+  // `RenderViewTest`'s `MOCK_TIME` past Blink's 5s transient user activation
+  // expiry before `OnNextIdleCallback` runs.
+  void RunScriptAndWaitForDone(blink::WebLocalFrame* frame,
+                               std::string_view script) {
+    base::RunLoop run_loop;
+    {
+      v8::Isolate* isolate = Isolate();
+      v8::HandleScope handle_scope(isolate);
+      v8::Local<v8::Context> context = frame->MainWorldScriptContext();
+      v8::Context::Scope context_scope(context);
+      v8::MicrotasksScope microtasks_scope(
+          context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+      CHECK(
+          context->Global()
+              ->Set(context,
+                    v8::String::NewFromUtf8Literal(isolate, "__testDone"),
+                    gin::CreateFunctionTemplate(isolate, run_loop.QuitClosure())
+                        ->GetFunction(context)
+                        .ToLocalChecked())
+              .FromMaybe(false));
+    }
+    frame->ExecuteScript(
+        blink::WebScriptSource(blink::WebString::FromUtf8(script)));
+    run_loop.Run();
+  }
+
+  std::optional<bool> EvalBoolInFrame(blink::WebLocalFrame* frame,
+                                      std::string_view script) {
+    v8::Isolate* isolate = Isolate();
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Value> val = frame->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource(blink::WebString::FromUtf8(script)));
+    if (val.IsEmpty() || !val->IsBoolean()) {
+      return std::nullopt;
+    }
+    return val->BooleanValue(isolate);
+  }
+
+ private:
+  base::test::ScopedFeatureList search_iframe_features_;
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionSearchIframeTest,
+       SearchIframeExposesAuthAndManualAuthConsumesActivation) {
+  LoadHTMLWithUrlOverride(
+      "<html><body><iframe id='child'></iframe></body></html>",
+      "https://www.google.com/search?q=test");
+  EXPECT_EQ(IsApiExposedInMainWorld(), false);
+
+  blink::WebLocalFrame* child =
+      LoadChildFrame(GetMainFrame(), "<html><body></body></html>",
+                     "https://search.google.com/button");
+  ASSERT_NE(child, nullptr);
+
+  // `chrome.requestAgentAuthentication` and
+  // `chrome.requestAgentManualAuthentication` are exposed in the subframe,
+  // while `chrome.saveAgentPassword` stays main-frame only.
+  EXPECT_EQ(EvalBoolInFrame(
+                child,
+                "typeof chrome !== 'undefined' && "
+                "typeof chrome.requestAgentAuthentication === 'function'"),
+            true);
+  EXPECT_EQ(
+      EvalBoolInFrame(
+          child,
+          "typeof chrome !== 'undefined' && "
+          "typeof chrome.requestAgentManualAuthentication === 'function'"),
+      true);
+  EXPECT_EQ(EvalBoolInFrame(child,
+                            "typeof chrome !== 'undefined' && "
+                            "typeof chrome.saveAgentPassword !== 'undefined'"),
+            false);
+
+  // Even though `kRemoteActorCredentialSharingRequireUserActivation` is
+  // disabled, subframe calls without activation fail without calling Mojo.
+  ASSERT_FALSE(child->HasTransientUserActivation());
+  EXPECT_EQ(EvalBoolInFrame(child,
+                            "(() => {"
+                            "  window.subRes = -1;"
+                            "  chrome.requestAgentAuthentication("
+                            "      'g1', 'example.com', 't1', (ok) => { "
+                            "window.subRes = ok ? 1 : 0; });"
+                            "  return window.subRes === 0;"
+                            "})()"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 0);
+
+  // `requestAgentManualAuthentication` also requires transient user activation
+  // in subframes even though
+  // `kRemoteActorManualAuthenticationRequireUserActivation` is disabled.
+  ASSERT_FALSE(child->HasTransientUserActivation());
+  RunScriptAndWaitForDone(
+      child,
+      "window.manualRes = '';"
+      "chrome.requestAgentManualAuthentication("
+      "    {gaiaId: 'g1', domain: 'example.com', taskId: 'm1',"
+      "     defaultSaveToGpm: true})"
+      "    .then((r) => { window.manualRes = r.status; window.__testDone(); "
+      "});");
+  EXPECT_EQ(EvalBoolInFrame(child, "window.manualRes === 'FAILED'"), true);
+  EXPECT_EQ(fake_service_.manual_auth_count(), 0);
+
+  // Invalid `userHasAlreadyConsented` type still throws TypeError without
+  // consuming transient user activation.
+  child->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  ASSERT_TRUE(child->HasTransientUserActivation());
+  EXPECT_EQ(EvalBoolInFrame(
+                child,
+                "(() => {"
+                "  try {"
+                "    chrome.requestAgentAuthentication("
+                "        'g1', 'example.com', 't1', {userHasAlreadyConsented: "
+                "'bad'},"
+                "        () => {});"
+                "    return false;"
+                "  } catch (e) {"
+                "    return e instanceof TypeError;"
+                "  }"
+                "})()"),
+            true);
+  EXPECT_TRUE(child->HasTransientUserActivation());
+  EXPECT_EQ(fake_service_.request_count(), 0);
+
+  // Valid `requestAgentAuthentication` call with `{userHasAlreadyConsented:
+  // true}` succeeds, checks transient activation without consuming it, and
+  // forwards `user_has_already_consented` as true.
+  fake_service_.set_next_result(true);
+  RunScriptAndWaitForDone(
+      child,
+      "window.subRes = -1;"
+      "chrome.requestAgentAuthentication("
+      "    'g1', 'example.com', 't1', {userHasAlreadyConsented: true},"
+      "    (ok) => { window.subRes = ok ? 1 : 0; window.__testDone(); });");
+  EXPECT_EQ(EvalBoolInFrame(child, "window.subRes === 1"), true);
+  EXPECT_TRUE(child->HasTransientUserActivation());
+  EXPECT_EQ(fake_service_.request_count(), 1);
+  EXPECT_TRUE(fake_service_.last_user_has_already_consented());
+
+  // Chaining `requestAgentManualAuthentication` on the same unconsumed click
+  // succeeds, consumes transient activation, and forwards `defaultSaveToGpm`.
+  fake_service_.set_next_manual_auth_result(
+      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+  RunScriptAndWaitForDone(
+      child,
+      "window.manualRes = '';"
+      "chrome.requestAgentManualAuthentication("
+      "    {gaiaId: 'g1', domain: 'example.com', taskId: 'm2',"
+      "     defaultSaveToGpm: true})"
+      "    .then((r) => { window.manualRes = r.status; window.__testDone(); "
+      "});");
+  EXPECT_EQ(EvalBoolInFrame(child, "window.manualRes === 'SUCCESS'"), true);
+  EXPECT_FALSE(child->HasTransientUserActivation());
+  EXPECT_EQ(fake_service_.manual_auth_count(), 1);
+  ASSERT_TRUE(fake_service_.last_manual_auth_options());
+  EXPECT_TRUE(fake_service_.last_manual_auth_options()->default_save_to_gpm);
+
+  // Once activation is consumed, subsequent calls to either API without a fresh
+  // click fail without reaching Mojo.
+  EXPECT_EQ(EvalBoolInFrame(child,
+                            "(() => {"
+                            "  window.subRes = -1;"
+                            "  chrome.requestAgentAuthentication("
+                            "      'g1', 'example.com', 't2', (ok) => { "
+                            "window.subRes = ok ? 1 : 0; });"
+                            "  return window.subRes === 0;"
+                            "})()"),
+            true);
+  EXPECT_EQ(fake_service_.request_count(), 1);
+
+  RunScriptAndWaitForDone(
+      child,
+      "window.manualRes = '';"
+      "chrome.requestAgentManualAuthentication("
+      "    {gaiaId: 'g1', domain: 'example.com', taskId: 'm3'})"
+      "    .then((r) => { window.manualRes = r.status; window.__testDone(); "
+      "});");
+  EXPECT_EQ(EvalBoolInFrame(child, "window.manualRes === 'FAILED'"), true);
+  EXPECT_EQ(fake_service_.manual_auth_count(), 1);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionSearchIframeTest,
+       SearchIframeNotExposedInDisallowedContexts) {
+  constexpr char kCheckExposed[] =
+      "typeof chrome !== 'undefined' && "
+      "typeof chrome.requestAgentAuthentication === 'function'";
+
+  // 1. Wrong embedder origin (`https://evil.example/`).
+  LoadHTMLWithUrlOverride(
+      "<html><body><iframe id='child'></iframe></body></html>",
+      "https://evil.example/");
+  blink::WebLocalFrame* child =
+      LoadChildFrame(GetMainFrame(), "<html><body></body></html>",
+                     "https://search.google.com/button");
+  ASSERT_NE(child, nullptr);
+  EXPECT_EQ(EvalBoolInFrame(child, kCheckExposed), false);
+
+  // 2. Nested grandchild iframe (`www.google.com -> www.google.com ->
+  //    search.google.com`).
+  LoadHTMLWithUrlOverride(
+      "<html><body><iframe id='middle'></iframe></body></html>",
+      "https://www.google.com/");
+  blink::WebLocalFrame* middle = LoadChildFrame(
+      GetMainFrame(),
+      "<html><body><iframe id='grandchild'></iframe></body></html>",
+      "https://www.google.com/inner");
+  ASSERT_NE(middle, nullptr);
+  blink::WebLocalFrame* grandchild = LoadChildFrame(
+      middle, "<html><body></body></html>", "https://search.google.com/button");
+  ASSERT_NE(grandchild, nullptr);
+  EXPECT_EQ(EvalBoolInFrame(grandchild, kCheckExposed), false);
+
+  // 3. Gemini iframe inside `www.google.com`.
+  LoadHTMLWithUrlOverride(
+      "<html><body><iframe id='child'></iframe></body></html>",
+      "https://www.google.com/");
+  blink::WebLocalFrame* gemini_child =
+      LoadChildFrame(GetMainFrame(), "<html><body></body></html>",
+                     "https://gemini.google.com/app");
+  ASSERT_NE(gemini_child, nullptr);
+  EXPECT_EQ(EvalBoolInFrame(gemini_child, kCheckExposed), false);
+
+  // 4. Renderer process not locked to site.
+  {
+    auto unlocked =
+        RemoteActorCredentialSharingExtension::SetIsLockedToSiteForTesting(
+            false);
+    LoadHTMLWithUrlOverride(
+        "<html><body><iframe id='child'></iframe></body></html>",
+        "https://www.google.com/");
+    blink::WebLocalFrame* unlocked_child =
+        LoadChildFrame(GetMainFrame(), "<html><body></body></html>",
+                       "https://search.google.com/button");
+    ASSERT_NE(unlocked_child, nullptr);
+    EXPECT_EQ(EvalBoolInFrame(unlocked_child, kCheckExposed), false);
+  }
+
+  // 5. Kill switches disabled (`SearchIframe`, `OriginIsolation`).
+  for (const base::Feature* disabled_feature : {
+           &password_manager::features::
+               kRemoteActorCredentialSharingSearchIframe,
+           &password_manager::features::
+               kRemoteActorCredentialSharingOriginIsolation,
+       }) {
+    SCOPED_TRACE(disabled_feature->name);
+    base::test::ScopedFeatureList disable_list;
+    disable_list.InitAndDisableFeature(*disabled_feature);
+    LoadHTMLWithUrlOverride(
+        "<html><body><iframe id='child'></iframe></body></html>",
+        "https://www.google.com/");
+    blink::WebLocalFrame* disabled_child =
+        LoadChildFrame(GetMainFrame(), "<html><body></body></html>",
+                       "https://search.google.com/button");
+    ASSERT_NE(disabled_child, nullptr);
+    EXPECT_EQ(EvalBoolInFrame(disabled_child, kCheckExposed), false);
+    EXPECT_EQ(
+        EvalBoolInFrame(
+            disabled_child,
+            "typeof chrome !== 'undefined' && "
+            "typeof chrome.requestAgentManualAuthentication !== 'undefined'"),
+        false);
+  }
+
+  // 6. Search manual-auth flag disabled (even when Gemini manual-auth flag is
+  //    enabled) hides `requestAgentManualAuthentication` while keeping
+  //    `requestAgentAuthentication` exposed.
+  {
+    base::test::ScopedFeatureList manual_flag_list;
+    manual_flag_list.InitWithFeatures(
+        {password_manager::features::kRemoteActorManualAuthentication},
+        {password_manager::features::kRemoteActorManualAuthenticationSearch});
+    LoadHTMLWithUrlOverride(
+        "<html><body><iframe id='child'></iframe></body></html>",
+        "https://www.google.com/");
+    blink::WebLocalFrame* no_manual_child =
+        LoadChildFrame(GetMainFrame(), "<html><body></body></html>",
+                       "https://search.google.com/button");
+    ASSERT_NE(no_manual_child, nullptr);
+    EXPECT_EQ(EvalBoolInFrame(no_manual_child, kCheckExposed), true);
+    EXPECT_EQ(
+        EvalBoolInFrame(
+            no_manual_child,
+            "typeof chrome !== 'undefined' && "
+            "typeof chrome.requestAgentManualAuthentication !== 'undefined'"),
+        false);
+  }
 }
 }  // namespace

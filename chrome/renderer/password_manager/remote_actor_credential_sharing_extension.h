@@ -30,11 +30,61 @@ class Arguments;
 
 // Exposes the `chrome.requestAgentAuthentication`, `chrome.saveAgentPassword`,
 // and `chrome.requestAgentManualAuthentication` JavaScript APIs to authorized
-// main frame origins.
+// main frame origins, and `chrome.requestAgentAuthentication` and
+// `chrome.requestAgentManualAuthentication` (when enabled for Search) to
+// isolated `https://search.google.com` direct child iframes embedded in
+// `https://www.google.com`.
+//
+// clang-format off
+// API                              | Actor  | Iframe* | User activation
+// ---------------------------------+--------+---------+----------------------
+// requestAgentAuthentication       | Gemini | No      | Flag-gated+, checked
+// requestAgentAuthentication       | Gemini | Yes     | Not supported
+// requestAgentAuthentication       | Search | No      | Flag-gated+, checked
+// requestAgentAuthentication       | Search | Yes     | Always, checked
+// requestAgentManualAuthentication | Gemini | No      | Flag-gated+, consumed
+// requestAgentManualAuthentication | Gemini | Yes     | Not supported
+// requestAgentManualAuthentication | Search | No      | Flag-gated+, consumed
+// requestAgentManualAuthentication | Search | Yes     | Always, consumed
+// saveAgentPassword                | Gemini | No      | Flag-gated+, consumed
+// saveAgentPassword                | Gemini | Yes     | Not supported
+// saveAgentPassword                | Search | No      | Not supported
+// saveAgentPassword                | Search | Yes     | Not supported
+// clang-format on
+//
+// * No = primary main frame; Yes = direct, isolated https://search.google.com
+//   child of https://www.google.com (Desktop kill switch).
+// + Controlled by the API's RequireUserActivation feature flag (see
+//   `remote_actor_features.cc` for defaults); accepts transient activation or
+//   the one-time same-site popup-opener fallback.
+//   "checked" = does not consume transient activation (the popup fallback is
+//   still consumed once). "consumed" = consumes transient activation when
+//   present. "Always" = strictly required (no popup fallback and no
+//   RequireUserActivation flag bypass). Each API also remains gated by its
+//   own per-actor feature flag.
+//
+// API availability flags (see `remote_actor_features.cc` for defaults):
+// - `requestAgentAuthentication` (Gemini): `kRemoteActorCredentialSharing`
+// - `requestAgentAuthentication` (Search):
+//   `kRemoteActorCredentialSharingSearch`
+// - Search iframe support: additionally requires both
+//   `kRemoteActorCredentialSharingOriginIsolation` and
+//   `kRemoteActorCredentialSharingSearchIframe`
+// - `requestAgentManualAuthentication`: additionally requires
+//   `kRemoteActorManualAuthentication` (Gemini) or
+//   `kRemoteActorManualAuthenticationSearch` (Search)
+// - `saveAgentPassword`: additionally requires
+//   `kRemoteActorCredentialSharingSaveNewCredential`
+//
+// User activation flags (+):
+// - `requestAgentAuthentication` and `saveAgentPassword`:
+//   `kRemoteActorCredentialSharingRequireUserActivation`
+// - `requestAgentManualAuthentication`:
+//   `kRemoteActorManualAuthenticationRequireUserActivation`
 class RemoteActorCredentialSharingExtension
     : public content::RenderFrameObserver {
  public:
-  static void Create(content::RenderFrame* render_frame);
+  static void MaybeCreate(content::RenderFrame* render_frame);
 
   // Overrides `blink::Platform::IsLockedToSite()` for renderer tests that run
   // without a full site-isolated browser process.
@@ -68,9 +118,10 @@ class RemoteActorCredentialSharingExtension
   // Handles the Javascript call to requestAgentManualAuthentication.
   void RequestAgentManualAuthentication(gin::Arguments* args);
 
-  // Consumes transient user activation in the renderer (or the one-time
-  // same-site opener popup fallback), falling back to querying
-  // `is_activation_required` only when no activation is present.
+  // Consumes transient user activation in the renderer: for subframes, fails
+  // closed if no transient activation is present; for main frames, falls back
+  // to the one-time same-site opener popup fallback and then to
+  // `!is_activation_required()`.
   bool ConsumeValidUserActivation(
       blink::WebLocalFrame* web_frame,
       base::FunctionRef<bool()> is_activation_required);

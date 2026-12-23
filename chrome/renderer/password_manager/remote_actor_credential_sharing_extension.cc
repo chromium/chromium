@@ -32,6 +32,7 @@
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/web/web_document_loader.h"
+#include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "url/origin.h"
 #include "v8/include/v8-context.h"
@@ -54,21 +55,39 @@ bool IsProcessLockedToSite() {
 
 bool ShouldExposeRemoteActorCredentialSharingJavascriptApi(
     content::RenderFrame* render_frame) {
-  if (!render_frame || !render_frame->IsMainFrame() ||
-      render_frame->IsInFencedFrameTree()) {
+  if (!render_frame || render_frame->IsInFencedFrameTree()) {
     return false;
   }
 
   blink::WebLocalFrame* web_frame = render_frame->GetWebFrame();
+  CHECK(web_frame);
+
   // Site isolation verification: Ensure the frame is locked to its site.
   if (!IsProcessLockedToSite()) {
     return false;
   }
 
   // Verify that the frame's security origin is allowed.
-  url::Origin origin = url::Origin(web_frame->GetSecurityOrigin());
-  return password_manager::IsRemoteActorCredentialSharingAllowedForOrigin(
-      origin);
+  const url::Origin origin = url::Origin(web_frame->GetSecurityOrigin());
+  if (render_frame->IsMainFrame()) {
+    return password_manager::IsRemoteActorCredentialSharingAllowedForOrigin(
+        origin);
+  }
+
+  if (!password_manager::features::
+          RemoteActorCredentialSharingSearchIframeEnabled()) {
+    return false;
+  }
+
+  // Only allow direct child iframes (never nested grandchildren) embedded in
+  // `https://www.google.com`. In an OOPIF, `Parent()` / `Top()` will be a
+  // `blink::WebRemoteFrame`, so never cast them to `WebLocalFrame`.
+  blink::WebFrame* parent = web_frame->Parent();
+  if (!parent || parent != web_frame->Top()) {
+    return false;
+  }
+  return password_manager::IsAllowedSearchSubframeOriginPair(
+      origin, url::Origin(parent->GetSecurityOrigin()));
 }
 
 bool IsSameSiteWithOpener(blink::WebLocalFrame* web_frame) {
@@ -254,9 +273,14 @@ ParseManualAuthenticationOptions(v8::Isolate* isolate,
 }  // namespace
 
 // static
-void RemoteActorCredentialSharingExtension::Create(
+void RemoteActorCredentialSharingExtension::MaybeCreate(
     content::RenderFrame* render_frame) {
-  new RemoteActorCredentialSharingExtension(render_frame);
+  if (password_manager::features::RemoteActorCredentialSharingEnabled() &&
+      (render_frame->IsMainFrame() ||
+       password_manager::features::
+           RemoteActorCredentialSharingSearchIframeEnabled())) {
+    new RemoteActorCredentialSharingExtension(render_frame);
+  }
 }
 
 // static
@@ -281,7 +305,8 @@ void RemoteActorCredentialSharingExtension::DidCreateNewDocument() {
   blink::WebDocumentLoader* document_loader =
       web_frame ? web_frame->GetDocumentLoader() : nullptr;
   has_unconsumed_popup_activation_ =
-      IsSameSiteWithOpener(web_frame) && document_loader &&
+      render_frame()->IsMainFrame() && IsSameSiteWithOpener(web_frame) &&
+      document_loader &&
       document_loader->LastNavigationHadTransientUserActivation();
 }
 
@@ -325,7 +350,9 @@ void RemoteActorCredentialSharingExtension::Install(
       password_manager::GetRemoteActorTypeForOrigin(
           url::Origin(render_frame()->GetWebFrame()->GetSecurityOrigin()));
 
-  if (actor_type == password_manager::RemoteActorType::kGemini &&
+  // Keep `saveAgentPassword` main-frame and Gemini-only.
+  if (render_frame()->IsMainFrame() &&
+      actor_type == password_manager::RemoteActorType::kGemini &&
       password_manager::features::
           RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
     std::ignore = chrome->Set(
@@ -442,17 +469,20 @@ void RemoteActorCredentialSharingExtension::RequestAgentAuthentication(
   auto global_callback =
       std::make_unique<v8::Global<v8::Function>>(isolate, callback_function);
 
-  // Require a transient user gesture, or a one-time fallback if this document
-  // was opened in a popup with a same-site opener via a user-activated
-  // navigation. Query `kRemoteActorCredentialSharingRequireUserActivation` only
-  // when neither activation is present so user-activated calls do not activate
-  // the field trial prematurely.
+  // Main frames require a transient user gesture, a one-time fallback for a
+  // same-site opener popup, or
+  // `kRemoteActorCredentialSharingRequireUserActivation` disabled. Subframes
+  // strictly require transient user activation (without consuming it, matching
+  // main-frame `requestAgentAuthentication()`, with no popup fallback and no
+  // feature-flag opt-out).
   const bool has_valid_user_activation =
-      web_frame->HasTransientUserActivation() ||
-      (std::exchange(has_unconsumed_popup_activation_, false) &&
-       IsSameSiteWithOpener(web_frame)) ||
-      !password_manager::features::
-          RemoteActorCredentialSharingRequireUserActivationEnabled();
+      render_frame()->IsMainFrame()
+          ? (web_frame->HasTransientUserActivation() ||
+             (std::exchange(has_unconsumed_popup_activation_, false) &&
+              IsSameSiteWithOpener(web_frame)) ||
+             !password_manager::features::
+                 RemoteActorCredentialSharingRequireUserActivationEnabled())
+          : web_frame->HasTransientUserActivation();
   if (!has_valid_user_activation) {
     base::BindOnce(
         &RemoteActorCredentialSharingExtension::RunCompletionCallback,
@@ -704,14 +734,22 @@ void RemoteActorCredentialSharingExtension::RequestAgentManualAuthentication(
 bool RemoteActorCredentialSharingExtension::ConsumeValidUserActivation(
     blink::WebLocalFrame* web_frame,
     base::FunctionRef<bool()> is_activation_required) {
-  // Require and consume a transient user gesture (scoped to this renderer so
-  // the browser-side `ConsumeTransientUserActivation()` does not race with
-  // Blink's IPC update), or a one-time fallback for a same-site opener popup.
-  // Query `is_activation_required` only when neither activation is present so
-  // user-activated calls do not activate the field trial prematurely.
-  return web_frame->ConsumeTransientUserActivation(
-             blink::UserActivationUpdateScope::kCurrentRenderer) ||
-         (std::exchange(has_unconsumed_popup_activation_, false) &&
+  // Consume a transient user gesture scoped to this renderer so the
+  // browser-side `ConsumeTransientUserActivation()` does not race with Blink's
+  // IPC update.
+  if (web_frame->ConsumeTransientUserActivation(
+          blink::UserActivationUpdateScope::kCurrentRenderer)) {
+    return true;
+  }
+  // Subframes strictly require transient user activation (no popup fallback and
+  // no `is_activation_required` bypass).
+  if (!render_frame()->IsMainFrame()) {
+    return false;
+  }
+  // For main frames, allow the one-time fallback for a same-site opener popup,
+  // and query `is_activation_required` only when neither activation is present
+  // so user-activated calls do not activate the field trial prematurely.
+  return (std::exchange(has_unconsumed_popup_activation_, false) &&
           IsSameSiteWithOpener(web_frame)) ||
          !is_activation_required();
 }
