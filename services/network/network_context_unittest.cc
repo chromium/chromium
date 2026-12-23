@@ -28,6 +28,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -158,6 +159,7 @@
 #include "net/http/http_auth_handler_factory.h"
 #include "net/http/http_cache.h"
 #include "net/http/http_cache_invalidation_pickle_traits.h"
+#include "net/http/http_network_layer.h"
 #include "net/http/http_network_session.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_server_properties.h"
@@ -4891,6 +4893,187 @@ TEST_F(NetworkContextTestWithMockTime, LogicalInvalidationStartupBatchSaves) {
   // Verify final list on disk matches.
   EXPECT_TRUE(LoadFiltersFromStore(network_context->logical_invalidation_store())
                   .empty());
+}
+
+namespace {
+
+// BackendFactory that defers backend delivery until the test invokes the
+// captured callback, allowing tests to interleave cache mutations while an
+// HttpCacheDataRemover is waiting for the backend.
+class DeferredBackendFactory : public net::HttpCache::BackendFactory {
+ public:
+  explicit DeferredBackendFactory(
+      base::OnceCallback<void(disk_cache::BackendResultCallback)>
+          on_create_backend)
+      : on_create_backend_(std::move(on_create_backend)) {}
+  ~DeferredBackendFactory() override = default;
+
+  disk_cache::BackendResult CreateBackend(
+      net::NetLog* net_log,
+      disk_cache::BackendResultCallback callback) override {
+    std::move(on_create_backend_).Run(std::move(callback));
+    return disk_cache::BackendResult::MakeError(net::ERR_IO_PENDING);
+  }
+
+ private:
+  base::OnceCallback<void(disk_cache::BackendResultCallback)>
+      on_create_backend_;
+};
+
+}  // namespace
+
+// Test fixture that configures a NetworkContext with an in-memory HTTP cache
+// backend whose delivery to HttpCache::GetBackend() is deferred until the test
+// calls DeliverPendingBackend().
+class DeferredBackendLogicalClearTest : public NetworkContextTestWithMockTime {
+ public:
+  DeferredBackendLogicalClearTest() {
+    feature_list_.InitAndEnableFeature(net::features::kLogicalClearHttpCache);
+  }
+
+ protected:
+  void SetUp() override {
+    NetworkContextTestWithMockTime::SetUp();
+
+    disk_cache::BackendResult init_result =
+        net::HttpCache::DefaultBackend::InMemory(0)->CreateBackend(
+            /*net_log=*/nullptr, base::DoNothing());
+    ASSERT_EQ(net::OK, init_result.net_error);
+    pending_backend_ = std::move(init_result.backend);
+    backend_ = pending_backend_.get();
+
+    mojom::NetworkContextParamsPtr context_params =
+        CreateNetworkContextParamsForTesting();
+    context_params->http_cache_enabled = false;
+    context_params->shared_dictionary_enabled = false;
+
+    network_context_ = CreateContextWithBuilderCallback(
+        std::move(context_params),
+        base::BindOnce(
+            [](base::OnceCallback<void(disk_cache::BackendResultCallback)>
+                   on_create_backend,
+               net::URLRequestContextBuilder* builder) {
+              builder->DisableHttpCache();
+              builder->SetWrapHttpNetworkLayerCallback(base::BindOnce(
+                  [](base::OnceCallback<void(disk_cache::BackendResultCallback)>
+                         callback,
+                     std::unique_ptr<net::HttpNetworkLayer> network_layer)
+                      -> std::unique_ptr<net::HttpTransactionFactory> {
+                    return std::make_unique<net::HttpCache>(
+                        std::move(network_layer),
+                        std::make_unique<DeferredBackendFactory>(
+                            std::move(callback)),
+                        /*file_operations=*/nullptr);
+                  },
+                  std::move(on_create_backend)));
+            },
+            pending_backend_callback_.GetCallback()));
+
+    ASSERT_TRUE(cache());
+  }
+
+  void TearDown() override {
+    backend_ = nullptr;
+    network_context_.reset();
+    pending_backend_.reset();
+    NetworkContextTestWithMockTime::TearDown();
+  }
+
+  // Returns the HttpCache owned by `network_context_`.
+  net::HttpCache* cache() {
+    return network_context_->url_request_context()
+        ->http_transaction_factory()
+        ->GetCache();
+  }
+
+  // Delivers the in-memory backend to the pending HttpCache::GetBackend() call.
+  void DeliverPendingBackend() {
+    ASSERT_TRUE(pending_backend_callback_.IsReady());
+    pending_backend_callback_.Take().Run(
+        disk_cache::BackendResult::Make(std::move(pending_backend_)));
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  base::test::TestFuture<disk_cache::BackendResultCallback>
+      pending_backend_callback_;
+  std::unique_ptr<disk_cache::Backend> pending_backend_;
+  std::unique_ptr<NetworkContext> network_context_;
+  raw_ptr<disk_cache::Backend> backend_ = nullptr;
+};
+
+TEST_F(DeferredBackendLogicalClearTest,
+       ClearHttpCacheLogicallyDoesNotDoomFutureEntries) {
+  const std::string url_before =
+      GetRequestCacheKey("https://example.com/before.html");
+  const std::string url_after =
+      GetRequestCacheKey("https://example.com/after.html");
+  CreateCacheEntry(backend_, url_before);
+
+  mojom::ClearDataFilterPtr filter = mojom::ClearDataFilter::New();
+  filter->type = mojom::ClearDataFilter_Type::DELETE_MATCHES;
+  filter->origins.push_back(url::Origin::Create(GURL("https://example.com")));
+
+  network_context_->ClearHttpCacheLogically(
+      base::Time(), base::Time::Max(), std::move(filter), base::DoNothing());
+  EXPECT_EQ(1u, cache()->GetInvalidationFilterCountForTesting());
+  ASSERT_TRUE(pending_backend_callback_.IsReady());
+
+  // Advance the clock and create a new entry after the logical clear
+  // timestamp, while the physical HttpCacheDataRemover is still waiting for
+  // the backend and has not yet scanned the cache.
+  task_environment_.AdvanceClock(base::Milliseconds(10));
+  CreateCacheEntry(backend_, url_after);
+
+  // Deliver the backend so HttpCacheDataRemover scans both entries.
+  DeliverPendingBackend();
+
+  // Let the background physical cache remover run to completion.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache()->GetInvalidationFilterCountForTesting() == 0u; }));
+
+  // The entry created before the clear must be purged, while the entry created
+  // afterwards must survive.
+  EXPECT_EQ(net::ERR_FAILED, OpenEntryError(backend_, url_before));
+  EXPECT_EQ(net::OK, OpenEntryError(backend_, url_after));
+}
+
+TEST_F(DeferredBackendLogicalClearTest,
+       ClearHttpCacheLogicallyNullEndTimeAndFutureStartTime) {
+  const std::string url_before =
+      GetRequestCacheKey("https://example.com/before-null-end.html");
+  const std::string url_after =
+      GetRequestCacheKey("https://example.com/after-null-end.html");
+  CreateCacheEntry(backend_, url_before);
+
+  // 1. Passing null `end_time` (base::Time()) means unbounded upper bound per
+  // the mojom contract; it should still be capped to Now() + 1us so pre-clear
+  // entries are purged while post-clear entries survive.
+  network_context_->ClearHttpCacheLogically(
+      base::Time(), base::Time(), /*filter=*/nullptr, base::DoNothing());
+  EXPECT_EQ(1u, cache()->GetInvalidationFilterCountForTesting());
+  ASSERT_TRUE(pending_backend_callback_.IsReady());
+
+  task_environment_.AdvanceClock(base::Milliseconds(10));
+  CreateCacheEntry(backend_, url_after);
+
+  DeliverPendingBackend();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache()->GetInvalidationFilterCountForTesting() == 0u; }));
+
+  EXPECT_EQ(net::ERR_FAILED, OpenEntryError(backend_, url_before));
+  EXPECT_EQ(net::OK, OpenEntryError(backend_, url_after));
+
+  // 2. Passing a future `start_time` clamps `effective_end_time` to
+  // `start_time` (an empty range) without crashing or dooming existing entries.
+  const base::Time future_start = base::Time::Now() + base::Seconds(10);
+  base::test::TestFuture<void> future_clear_done;
+  network_context_->ClearHttpCacheLogically(future_start, base::Time::Max(),
+                                            /*filter=*/nullptr,
+                                            future_clear_done.GetCallback());
+  EXPECT_TRUE(future_clear_done.Wait());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache()->GetInvalidationFilterCountForTesting() == 0u; }));
+  EXPECT_EQ(net::OK, OpenEntryError(backend_, url_after));
 }
 
 #if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)

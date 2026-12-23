@@ -1031,6 +1031,12 @@ NET_EXPORT extern const base::FeatureParam<bool>
     kLogicalClearHttpCacheUserVisiblePriority;
 NET_EXPORT BASE_DECLARE_FEATURE_PARAM(int, kLogicalClearHttpCacheMaxFilters);
 
+// If enabled, logical HTTP cache clearing dooms matching active entries in
+// HttpCache::AddInvalidationFilter() and caps end_time consistently for both
+// the in-memory filter and background physical deletion.
+NET_EXPORT BASE_DECLARE_FEATURE(
+    kLogicalClearHttpCacheDoomActiveEntriesAndCapEndTime);
+
 // If enabled, SPDY sessions will be synchronously drained when the underlying
 // transport socket is detected to be disconnected in GetRemoteEndpoint().
 NET_EXPORT BASE_DECLARE_FEATURE(

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/byte_size.h"
 #include "base/compiler_specific.h"
@@ -62,6 +63,7 @@
 #include "net/http/no_vary_search_cache_storage_file_operations.h"
 #include "net/log/net_log_with_source.h"
 #include "net/quic/quic_server_info.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_POSIX)
@@ -1957,7 +1959,35 @@ void HttpCache::AddInvalidationFilter(InvalidationFilter filter) {
   base::UmaHistogramBoolean(
       "Net.HttpCache.LogicalInvalidation.FilterCapEvicted", evicted);
 
-  invalidation_filters_.push_back(std::move(filter));
+  const InvalidationFilter& added_filter =
+      invalidation_filters_.emplace_back(std::move(filter));
+
+  if (!base::FeatureList::IsEnabled(
+          features::kLogicalClearHttpCacheDoomActiveEntriesAndCapEndTime)) {
+    return;
+  }
+
+  // Doom any currently active entries that match the filter. Otherwise an
+  // in-flight write (e.g. a response carrying both Clear-Site-Data: "cache"
+  // and Cache-Control: immutable) can finish writing its body after the
+  // filter's end_time, updating LastUsed past end_time and evading
+  // IsInvalidated() on subsequent lookups.
+  std::vector<std::string> keys_to_doom;
+  for (const auto& [key, entry_ref] : active_entries_) {
+    const disk_cache::Entry* disk_entry = entry_ref->GetEntry();
+    const base::Time last_used = disk_entry->GetLastUsed();
+    if (last_used < added_filter.begin_time ||
+        last_used >= added_filter.end_time) {
+      continue;
+    }
+    GURL url(GetResourceURLFromHttpCacheKey(key));
+    if (url.is_valid() && added_filter.Matches(url, disk_entry)) {
+      keys_to_doom.push_back(key);
+    }
+  }
+  for (const std::string& key : keys_to_doom) {
+    DoomActiveEntry(key);
+  }
 }
 
 void HttpCache::RemoveInvalidationFilter(const InvalidationFilter& filter) {

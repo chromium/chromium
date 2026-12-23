@@ -1695,14 +1695,36 @@ void NetworkContext::ClearHttpCacheInternal(base::Time start_time,
     net::HttpCache* cache =
         url_request_context_->http_transaction_factory()->GetCache();
     net::HttpCache::InvalidationFilter filter_for_callback;
+    const bool doom_active_and_cap_end_time = base::FeatureList::IsEnabled(
+        net::features::kLogicalClearHttpCacheDoomActiveEntriesAndCapEndTime);
+    // When enabled, normalize null `end_time` to Time::Max() (per mojom
+    // contract), then cap to Now() + 1us so we don't accidentally invalidate or
+    // physically doom future cache entries while still covering entries written
+    // at the exact current timestamp under half-open [begin_time, end_time)
+    // semantics used by InvalidationFilter, HttpCacheDataRemover, disk_cache
+    // backends, and NoVarySearchCache. Without per-entry sequence numbers,
+    // entries created after the clear within the same microsecond tick cannot
+    // be distinguished from entries created just before it. Clamp with
+    // std::max(start_time, ...) so a future `start_time` produces an empty
+    // [start_time, start_time) range instead of an inverted one.
+    const base::Time filter_end_time = [&]() {
+      if (!doom_active_and_cap_end_time) {
+        return std::min(end_time, base::Time::Now());
+      }
+      const base::Time normalized_end_time =
+          end_time.is_null() ? base::Time::Max() : end_time;
+      return std::max(start_time,
+                      std::min(normalized_end_time,
+                               base::Time::Now() + base::Microseconds(1)));
+    }();
+    const base::Time remover_end_time =
+        doom_active_and_cap_end_time ? filter_end_time : end_time;
     if (cache) {
       // Step 1: Add a logical filter to the HttpCache. This is near-instant
       // and ensures that subsequent requests won't see invalidated data.
       net::HttpCache::InvalidationFilter invalidation_filter;
       invalidation_filter.begin_time = start_time;
-      // Cap the end_time to Now() so we don't accidentally invalidate future
-      // cache entries if the caller passes Time::Max().
-      invalidation_filter.end_time = std::min(end_time, base::Time::Now());
+      invalidation_filter.end_time = filter_end_time;
       if (filter) {
         invalidation_filter.filter_type =
             ConvertClearDataFilterType(filter->type);
@@ -1741,7 +1763,7 @@ void NetworkContext::ClearHttpCacheInternal(base::Time start_time,
         &RemoveInvalidationFilterCallback, weak_factory_.GetWeakPtr(),
         std::move(filter_for_callback));
 
-    StartHttpCacheDataRemover(std::move(filter), start_time, end_time,
+    StartHttpCacheDataRemover(std::move(filter), start_time, remover_end_time,
                               std::move(logical_cleanup_done_callback));
 
     // Step 3: Responding to the caller immediately is omitted to wait for

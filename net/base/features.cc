@@ -1063,6 +1063,9 @@ BASE_FEATURE_PARAM(int,
                    &kLogicalClearHttpCache,
                    500);
 
+BASE_FEATURE(kLogicalClearHttpCacheDoomActiveEntriesAndCapEndTime,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kSQLitePersistentCookieStoreEarlyInit,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

@@ -102,6 +102,7 @@
 #include "net/websockets/websocket_handshake_stream_base.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if !defined(NET_DISABLE_ZSTD)
@@ -20255,6 +20256,152 @@ TEST_F(HttpCacheTestWithMockTime, InvalidationFilterTimeBoundaries) {
   // 5. Request Transaction 2 -> should be Cache MISS (within filter range).
   RunTransactionTest(cache.http_cache(), transaction2);
   EXPECT_GT(cache.network_layer()->transaction_count(), 2);
+}
+
+TEST_F(HttpCacheTestWithMockTime, InvalidationFilterDoomsActiveEntry) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      net::features::kLogicalClearHttpCache);
+
+  MockHttpCache cache;
+
+  MockTransaction transaction = kSimpleGET_Transaction;
+  transaction.url = "https://example.com/clear-and-cache.html";
+  transaction.response_headers = "Cache-Control: max-age=3600, immutable\n";
+  ScopedMockTransaction scoped_transaction(transaction);
+
+  MockTransaction other_origin_transaction = kSimpleGET_Transaction;
+  other_origin_transaction.url = "https://other.example/page.html";
+  other_origin_transaction.response_headers =
+      "Cache-Control: max-age=3600, immutable\n";
+  ScopedMockTransaction scoped_other_transaction(other_origin_transaction);
+
+  MockTransaction newer_transaction = kSimpleGET_Transaction;
+  newer_transaction.url = "https://example.com/newer.html";
+  newer_transaction.response_headers =
+      "Cache-Control: max-age=3600, immutable\n";
+  ScopedMockTransaction scoped_newer_transaction(newer_transaction);
+
+  // 1. Start the matching and different-origin requests and finish reading
+  // response headers, leaving their newly created cache entries active while
+  // their bodies have not yet been read.
+  MockHttpRequest request(transaction);
+  std::unique_ptr<HttpTransaction> trans = cache.CreateTransaction();
+  TestCompletionCallback start_callback;
+  ASSERT_THAT(start_callback.GetResult(trans->Start(
+                  &request, start_callback.callback(), NetLogWithSource())),
+              IsOk());
+
+  MockHttpRequest other_request(other_origin_transaction);
+  std::unique_ptr<HttpTransaction> other_trans = cache.CreateTransaction();
+  TestCompletionCallback other_start_callback;
+  ASSERT_THAT(
+      other_start_callback.GetResult(other_trans->Start(
+          &other_request, other_start_callback.callback(), NetLogWithSource())),
+      IsOk());
+
+  const base::Time filter_end_time = base::Time::Now() + base::Microseconds(1);
+
+  // Advance past `filter_end_time` and start a third active entry for the same
+  // origin (e.g. a current-session request running while a persisted
+  // crash-recovery filter is replayed via AddInvalidationFilter()).
+  FastForwardBy(base::Milliseconds(10));
+  MockHttpRequest newer_request(newer_transaction);
+  std::unique_ptr<HttpTransaction> newer_trans = cache.CreateTransaction();
+  TestCompletionCallback newer_start_callback;
+  ASSERT_THAT(
+      newer_start_callback.GetResult(newer_trans->Start(
+          &newer_request, newer_start_callback.callback(), NetLogWithSource())),
+      IsOk());
+  EXPECT_EQ(3, cache.network_layer()->transaction_count());
+
+  scoped_refptr<MockDiskEntry> disk_entry =
+      cache.disk_cache()->GetDiskEntryRef(request.CacheKey());
+  scoped_refptr<MockDiskEntry> other_disk_entry =
+      cache.disk_cache()->GetDiskEntryRef(other_request.CacheKey());
+  scoped_refptr<MockDiskEntry> newer_disk_entry =
+      cache.disk_cache()->GetDiskEntryRef(newer_request.CacheKey());
+  ASSERT_TRUE(disk_entry);
+  ASSERT_TRUE(other_disk_entry);
+  ASSERT_TRUE(newer_disk_entry);
+  EXPECT_FALSE(disk_entry->is_doomed());
+  EXPECT_FALSE(other_disk_entry->is_doomed());
+  EXPECT_FALSE(newer_disk_entry->is_doomed());
+
+  // 2. Register an invalidation filter covering up to `filter_end_time` for
+  // example.com. Only the active entry matching both origin and time range
+  // should be doomed.
+  HttpCache::InvalidationFilter filter;
+  filter.begin_time = base::Time();
+  filter.end_time = filter_end_time;
+  filter.filter_type = UrlFilterType::kTrueIfMatches;
+  filter.origins.insert(url::Origin::Create(GURL(transaction.url)));
+  cache.http_cache()->AddInvalidationFilter(std::move(filter));
+  EXPECT_TRUE(disk_entry->is_doomed());
+  EXPECT_FALSE(other_disk_entry->is_doomed());
+  EXPECT_FALSE(newer_disk_entry->is_doomed());
+
+  // 3. Advance time past filter.end_time before finishing body writes and
+  // closing the transactions. Simulate a real disk backend updating last_used
+  // past filter.end_time on body write (`MockDiskEntry` only sets
+  // `last_used_time_` in its constructor). Because AddInvalidationFilter()
+  // doomed the matching active entry, completing its write must not leave a
+  // usable entry behind.
+  FastForwardBy(base::Seconds(1));
+  std::string body;
+  ASSERT_THAT(ReadTransaction(trans.get(), &body), IsOk());
+  disk_entry->SetLastUsedTimeForTest(base::Time::Now());
+  trans.reset();
+
+  ASSERT_THAT(ReadTransaction(other_trans.get(), &body), IsOk());
+  other_trans.reset();
+
+  ASSERT_THAT(ReadTransaction(newer_trans.get(), &body), IsOk());
+  newer_trans.reset();
+
+  // 4. A subsequent request for the doomed entry must miss the cache and hit
+  // the network again, while both non-matching entries remain cache hits.
+  RunTransactionTest(cache.http_cache(), transaction);
+  EXPECT_EQ(4, cache.network_layer()->transaction_count());
+
+  RunTransactionTest(cache.http_cache(), other_origin_transaction);
+  EXPECT_EQ(4, cache.network_layer()->transaction_count());
+
+  RunTransactionTest(cache.http_cache(), newer_transaction);
+  EXPECT_EQ(4, cache.network_layer()->transaction_count());
+}
+
+TEST_F(HttpCacheTestWithMockTime,
+       InvalidationFilterDoesNotDoomActiveEntryWhenKillswitchDisabled) {
+  AddScopedFeatureList().InitWithFeatures(
+      {net::features::kLogicalClearHttpCache},
+      {net::features::kLogicalClearHttpCacheDoomActiveEntriesAndCapEndTime});
+
+  MockHttpCache cache;
+
+  MockTransaction transaction = kSimpleGET_Transaction;
+  transaction.url = "https://example.com/clear-and-cache.html";
+  transaction.response_headers = "Cache-Control: max-age=3600, immutable\n";
+  ScopedMockTransaction scoped_transaction(transaction);
+
+  MockHttpRequest request(transaction);
+  std::unique_ptr<HttpTransaction> trans = cache.CreateTransaction();
+  TestCompletionCallback start_callback;
+  ASSERT_THAT(start_callback.GetResult(trans->Start(
+                  &request, start_callback.callback(), NetLogWithSource())),
+              IsOk());
+
+  scoped_refptr<MockDiskEntry> disk_entry =
+      cache.disk_cache()->GetDiskEntryRef(request.CacheKey());
+  ASSERT_TRUE(disk_entry);
+  EXPECT_FALSE(disk_entry->is_doomed());
+
+  HttpCache::InvalidationFilter filter;
+  filter.begin_time = base::Time();
+  filter.end_time = base::Time::Now() + base::Microseconds(1);
+  filter.filter_type = UrlFilterType::kTrueIfMatches;
+  filter.origins.insert(url::Origin::Create(GURL(transaction.url)));
+  cache.http_cache()->AddInvalidationFilter(std::move(filter));
+  EXPECT_FALSE(disk_entry->is_doomed());
 }
 
 TEST_F(HttpCacheTest, InvalidationFilterRevocation) {
