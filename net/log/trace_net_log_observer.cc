@@ -7,7 +7,9 @@
 #include <stdio.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -15,7 +17,9 @@
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/trace_event.h"
+#include "base/tracing/protos/chrome_track_event.pbzero.h"
 #include "base/values.h"
+#include "net/base/net_errors.h"
 #include "net/log/net_log_entry.h"
 #include "net/log/net_log_event_type.h"
 #include "third_party/perfetto/include/perfetto/tracing/internal/track_event_interned_fields.h"
@@ -102,6 +106,50 @@ void SetEndEventName(perfetto::EventContext& event_context,
                                                  entry_type_string.value));
 }
 
+void WriteChromeNetLogEvent(perfetto::EventContext& event_context,
+                            const NetLogEntry& entry) {
+  if (entry.params.empty()) {
+    return;
+  }
+  using Event = perfetto::protos::pbzero::ChromeNetLogEvent;
+  Event* net_log_event = nullptr;
+  const auto set_if_present = [&](auto value, auto setter) {
+    if (!value.has_value()) {
+      return;
+    }
+    if (!net_log_event) {
+      net_log_event =
+          event_context.event<perfetto::protos::pbzero::ChromeTrackEvent>()
+              ->set_chrome_net_log_event();
+    }
+    (net_log_event->*setter)(*value);
+  };
+
+  const auto set_if_nonzero = [&](std::string_view key, auto setter) {
+    if (std::optional<int> value = entry.params.FindInt(key);
+        value && *value != 0) {
+      set_if_present(value, setter);
+    }
+  };
+
+  // Only integer-encoded error parameters are extracted; emitters that log
+  // stringified error codes are not parsed here.
+  static_assert(OK == 0);
+  set_if_nonzero("net_error", &Event::set_net_error);
+  set_if_present(entry.params.FindInt("quic_error"), &Event::set_quic_error);
+  set_if_present(entry.params.FindInt("quic_rst_stream_error"),
+                 &Event::set_quic_rst_stream_error);
+  set_if_present(entry.params.FindInt("os_error"), &Event::set_os_error);
+  set_if_nonzero("ssl_error", &Event::set_ssl_error);
+  set_if_nonzero("cert_status", &Event::set_cert_status);
+  set_if_nonzero("get_address_net_error", &Event::set_get_address_net_error);
+  set_if_nonzero("resolve_error", &Event::set_resolve_error);
+  if (entry.type == NetLogEventType::QUIC_SESSION_CLOSED) {
+    set_if_present(entry.params.FindBool("from_peer"),
+                   &Event::set_quic_close_from_peer);
+  }
+}
+
 }  // namespace
 
 TraceNetLogObserver::TraceNetLogObserver(Options options)
@@ -151,23 +199,27 @@ void TraceNetLogObserver::AddEntry(const NetLogEntry& entry,
                                    base::DictValue params) {
   const perfetto::Track track(track_id_base_ + entry.source.id,
                               MaybeSetUpAndGetRootTrack());
+  const auto set_event_fields = [&](perfetto::EventContext& event_context) {
+    if (entry.phase == NetLogEventPhase::END) {
+      SetEndEventName(event_context, entry_type_string);
+    }
+    WriteChromeNetLogEvent(event_context, entry);
+  };
   switch (entry.phase) {
     case NetLogEventPhase::BEGIN:
       TRACE_EVENT_BEGIN(kNetLogTracingCategory, entry_type_string, track,
-                        "source_type", source_type_string, "params",
+                        set_event_fields, "source_type", source_type_string,
+                        "params",
                         std::make_unique<TracedValue>(std::move(params)));
       break;
     case NetLogEventPhase::END:
-      TRACE_EVENT_END(
-          kNetLogTracingCategory, track,
-          [&](perfetto::EventContext& event_context) {
-            SetEndEventName(event_context, entry_type_string);
-          },
-          "params", std::make_unique<TracedValue>(std::move(params)));
+      TRACE_EVENT_END(kNetLogTracingCategory, track, set_event_fields, "params",
+                      std::make_unique<TracedValue>(std::move(params)));
       break;
     case NetLogEventPhase::NONE:
       TRACE_EVENT_INSTANT(kNetLogTracingCategory, entry_type_string, track,
-                          "source_type", source_type_string, "params",
+                          set_event_fields, "source_type", source_type_string,
+                          "params",
                           std::make_unique<TracedValue>(std::move(params)));
       break;
   }
@@ -289,6 +341,7 @@ void TraceNetLogObserver::AddEntryVerbose(
     if (entry.phase == NetLogEventPhase::END) {
       SetEndEventName(event_context, entry_type_string);
     }
+    WriteChromeNetLogEvent(event_context, entry);
   };
 
   switch (entry.phase) {

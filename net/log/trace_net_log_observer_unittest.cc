@@ -15,6 +15,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
@@ -27,6 +28,7 @@
 #include "base/trace_event/trace_event_impl.h"
 #include "base/trace_event/trace_log.h"
 #include "base/values.h"
+#include "net/base/net_errors.h"
 #include "net/log/net_log.h"
 #include "net/log/net_log_event_type.h"
 #include "net/log/net_log_source.h"
@@ -864,6 +866,196 @@ TEST_F(TraceNetLogObserverVerboseTest,
                   QueryRow{"CANCELLED", "CANCELLED", "1", "0"},
                   QueryRow{"REQUEST_ALIVE", "REQUEST_ALIVE", "1", "0"},
                   QueryRow{"REQUEST_ALIVE", "REQUEST_ALIVE", "0", "1"}));
+}
+
+TEST_P(TraceNetLogObserverModeTest, EmitsTypedChromeNetLogEventErrors) {
+  for (bool filter_annotations : {true, false}) {
+    TraceNetLogObserver::Options options = MakeOptions();
+    options.capture_mode = filter_annotations
+                               ? NetLogCaptureMode::kHeavilyRedacted
+                               : NetLogCaptureMode::kDefault;
+    ScopedTraceNetLogObserver observer(options);
+    base::test::TestTraceProcessor ttp;
+    StartTraceAndWait(
+        ttp, MakeNetLogTraceConfig(kNetLogTracingCategory, filter_annotations,
+                                   /*filter_dynamic_event_names=*/true));
+
+    auto req =
+        NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+    req.BeginEvent(NetLogEventType::REQUEST_ALIVE);
+    req.EndEventWithNetErrorCode(NetLogEventType::REQUEST_ALIVE,
+                                 ERR_NAME_NOT_RESOLVED);
+    req.BeginEvent(NetLogEventType::HTTP_STREAM_REQUEST);
+    req.EndEventWithNetErrorCode(NetLogEventType::HTTP_STREAM_REQUEST, OK);
+    req.AddEvent(NetLogEventType::TCP_CONNECT,
+                 [] { return base::DictValue().Set("net_error", OK); });
+    req.AddEventWithNetErrorCode(NetLogEventType::FAILED, ERR_TIMED_OUT);
+    req.AddEvent(NetLogEventType::CANCELLED,
+                 [] { return base::DictValue().Set("k", "v"); });
+
+    auto sock = NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::SOCKET);
+    sock.AddEvent(NetLogEventType::SOCKET_READ_ERROR, [] {
+      return base::DictValue()
+          .Set("net_error", ERR_CONNECTION_RESET)
+          .Set("os_error", -104);
+    });
+    sock.BeginEvent(NetLogEventType::SOCKET_WRITE_ERROR, [] {
+      return base::DictValue()
+          .Set("net_error", ERR_CONNECTION_ABORTED)
+          .Set("os_error", -32);
+    });
+    sock.EndEvent(NetLogEventType::SOCKET_WRITE_ERROR);
+
+    auto quic =
+        NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::QUIC_SESSION);
+    quic.AddEvent(NetLogEventType::QUIC_SESSION_CLOSED, [] {
+      return base::DictValue()
+          .Set("quic_error", 25)
+          .Set("details", "secret")
+          .Set("from_peer", true);
+    });
+    quic.AddEvent(NetLogEventType::QUIC_SESSION_CLOSED, [] {
+      return base::DictValue().Set("quic_error", 26).Set("from_peer", false);
+    });
+    quic.AddEvent(NetLogEventType::QUIC_SESSION_RST_STREAM_FRAME_SENT, [] {
+      return base::DictValue().Set("quic_rst_stream_error", 6);
+    });
+    quic.AddEvent(NetLogEventType::QUIC_SESSION_RST_STREAM_FRAME_RECEIVED, [] {
+      return base::DictValue().Set("quic_rst_stream_error", 0);
+    });
+    sock.AddEvent(NetLogEventType::SSL_HANDSHAKE_ERROR,
+                  [] { return base::DictValue().Set("ssl_error", 1); });
+    sock.AddEvent(NetLogEventType::CERT_VERIFIER_JOB, [] {
+      return base::DictValue().Set("cert_status", 0x10000002);
+    });
+    sock.AddEvent(NetLogEventType::CERT_VERIFIER_REQUEST, [] {
+      return base::DictValue()
+          .Set("ssl_error", 0)
+          .Set("cert_status", 0)
+          .Set("get_address_net_error", OK)
+          .Set("resolve_error", OK);
+    });
+    sock.AddEvent(NetLogEventType::TCP_CONNECT_ATTEMPT, [] {
+      return base::DictValue().Set("get_address_net_error", ERR_FAILED);
+    });
+    req.AddEvent(NetLogEventType::
+                     HTTP_STREAM_POOL_ATTEMPT_MANAGER_DNS_RESOLUTION_FINISHED,
+                 [] {
+                   return base::DictValue().Set("resolve_error",
+                                                ERR_DNS_TIMED_OUT);
+                 });
+
+    ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+    observer.Stop();
+
+    auto errors = ttp.RunQuery(R"(
+      SELECT name,
+             COALESCE(EXTRACT_ARG(arg_set_id, 'chrome_net_log_event.net_error'),
+                      0) AS net_error,
+             COALESCE(
+                 EXTRACT_ARG(arg_set_id, 'chrome_net_log_event.quic_error'), 0)
+               AS quic_error,
+             COALESCE(EXTRACT_ARG(arg_set_id, 'chrome_net_log_event.os_error'),
+                      0) AS os_error,
+             COALESCE(EXTRACT_ARG(arg_set_id,
+                                  'chrome_net_log_event.quic_close_from_peer'),
+                      -1) AS from_peer,
+             EXTRACT_ARG(arg_set_id, 'debug.params.details') IS NOT NULL
+               AS has_debug_details
+      FROM slice
+      WHERE category = 'netlog'
+        AND track_id NOT IN (SELECT id FROM thread_track)
+        AND name IN ('CANCELLED', 'FAILED', 'HTTP_STREAM_REQUEST',
+                     'QUIC_SESSION_CLOSED', 'REQUEST_ALIVE',
+                     'SOCKET_READ_ERROR', 'SOCKET_WRITE_ERROR', 'TCP_CONNECT')
+      ORDER BY name, quic_error
+    )");
+    ASSERT_TRUE(errors.has_value()) << errors.error();
+    const std::string expect_debug = filter_annotations ? "0" : "1";
+    EXPECT_THAT(
+        *errors,
+        testing::ElementsAre(
+            QueryRow{"name", "net_error", "quic_error", "os_error", "from_peer",
+                     "has_debug_details"},
+            QueryRow{"CANCELLED", "0", "0", "0", "-1", "0"},
+            QueryRow{"FAILED", base::NumberToString(ERR_TIMED_OUT), "0", "0",
+                     "-1", "0"},
+            QueryRow{"HTTP_STREAM_REQUEST", "0", "0", "0", "-1", "0"},
+            QueryRow{"QUIC_SESSION_CLOSED", "0", "25", "0", "1", expect_debug},
+            QueryRow{"QUIC_SESSION_CLOSED", "0", "26", "0", "0", "0"},
+            QueryRow{"REQUEST_ALIVE",
+                     base::NumberToString(ERR_NAME_NOT_RESOLVED), "0", "0",
+                     "-1", "0"},
+            QueryRow{"SOCKET_READ_ERROR",
+                     base::NumberToString(ERR_CONNECTION_RESET), "0", "-104",
+                     "-1", "0"},
+            QueryRow{"SOCKET_WRITE_ERROR",
+                     base::NumberToString(ERR_CONNECTION_ABORTED), "0", "-32",
+                     "-1", "0"},
+            QueryRow{"TCP_CONNECT", "0", "0", "0", "-1", "0"}));
+
+    auto extra_errors = ttp.RunQuery(R"(
+      SELECT name,
+             COALESCE(EXTRACT_ARG(arg_set_id,
+                                  'chrome_net_log_event.quic_rst_stream_error'),
+                      -1) AS quic_rst_stream_error,
+             COALESCE(
+                 EXTRACT_ARG(arg_set_id, 'chrome_net_log_event.ssl_error'), -1)
+               AS ssl_error,
+             COALESCE(
+                 EXTRACT_ARG(arg_set_id, 'chrome_net_log_event.cert_status'),
+                 -1) AS cert_status,
+             COALESCE(
+                 EXTRACT_ARG(arg_set_id,
+                             'chrome_net_log_event.get_address_net_error'),
+                 0) AS get_address_net_error,
+             COALESCE(
+                 EXTRACT_ARG(arg_set_id, 'chrome_net_log_event.resolve_error'),
+                 0) AS resolve_error
+      FROM slice
+      WHERE category = 'netlog'
+        AND track_id NOT IN (SELECT id FROM thread_track)
+        AND name IN ('CERT_VERIFIER_JOB', 'CERT_VERIFIER_REQUEST',
+                     'HTTP_STREAM_POOL_ATTEMPT_MANAGER_DNS_RESOLUTION_FINISHED',
+                     'QUIC_SESSION_RST_STREAM_FRAME_RECEIVED',
+                     'QUIC_SESSION_RST_STREAM_FRAME_SENT',
+                     'SSL_HANDSHAKE_ERROR', 'TCP_CONNECT_ATTEMPT')
+      ORDER BY name
+    )");
+    ASSERT_TRUE(extra_errors.has_value()) << extra_errors.error();
+    EXPECT_THAT(
+        *extra_errors,
+        testing::ElementsAre(
+            QueryRow{"name", "quic_rst_stream_error", "ssl_error",
+                     "cert_status", "get_address_net_error", "resolve_error"},
+            QueryRow{"CERT_VERIFIER_JOB", "-1", "-1", "268435458", "0", "0"},
+            QueryRow{"CERT_VERIFIER_REQUEST", "-1", "-1", "-1", "0", "0"},
+            QueryRow{"HTTP_STREAM_POOL_ATTEMPT_MANAGER_DNS_RESOLUTION_FINISHED",
+                     "-1", "-1", "-1", "0",
+                     base::NumberToString(ERR_DNS_TIMED_OUT)},
+            QueryRow{"QUIC_SESSION_RST_STREAM_FRAME_RECEIVED", "0", "-1", "-1",
+                     "0", "0"},
+            QueryRow{"QUIC_SESSION_RST_STREAM_FRAME_SENT", "6", "-1", "-1", "0",
+                     "0"},
+            QueryRow{"SSL_HANDSHAKE_ERROR", "-1", "1", "-1", "0", "0"},
+            QueryRow{"TCP_CONNECT_ATTEMPT", "-1", "-1", "-1",
+                     base::NumberToString(ERR_FAILED), "0"}));
+
+    auto arg_count = ttp.RunQuery(R"(
+      SELECT COUNT(*) AS count FROM args WHERE key LIKE 'chrome_net_log_event.%'
+    )");
+    ASSERT_TRUE(arg_count.has_value()) << arg_count.error();
+    EXPECT_THAT(*arg_count,
+                testing::ElementsAre(QueryRow{"count"}, QueryRow{"16"}));
+
+    auto parse_errors = ttp.RunQuery(R"(
+      SELECT COUNT(*) AS count FROM stats
+      WHERE severity = 'error' AND value > 0
+    )");
+    ASSERT_TRUE(parse_errors.has_value()) << parse_errors.error();
+    EXPECT_THAT(*parse_errors,
+                testing::ElementsAre(QueryRow{"count"}, QueryRow{"0"}));
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(,
