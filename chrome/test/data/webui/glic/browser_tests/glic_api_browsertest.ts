@@ -2617,6 +2617,27 @@ class ApiTests extends ApiTestFixtureBase {
         {withErrorMessage: 'getImageBytesFromTab failed: tab not found'});
   }
 
+  async testGetImageBytesFromTabIneligiblePage() {
+    await this.assertGetImageBytesFromTabNotEligible();
+  }
+
+  async testGetImageBytesFromTabIneligibleSubframe() {
+    await this.assertGetImageBytesFromTabNotEligible();
+  }
+
+  private async assertGetImageBytesFromTabNotEligible() {
+    assertDefined(this.host.getImageBytesFromTab);
+    const tabId = checkDefined(this.testParams.tabId);
+    const documentId = checkDefined(this.testParams.documentId);
+    const domNodeId = checkDefined(this.testParams.domNodeId);
+
+    await assertRejects(
+        this.host.getImageBytesFromTab(tabId, documentId, domNodeId), {
+          withErrorMessage:
+              'getImageBytesFromTab failed: page context not eligible',
+        });
+  }
+
   // Test getPinCandidates() in some different scenarios where there is a single
   // browser tab.
   async testGetPinCandidatesSingleTab() {

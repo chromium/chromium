@@ -75,6 +75,7 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/glic/test_support/initiator_capturing_navigation_observer.h"
+#include "chrome/browser/glic/test_support/scoped_page_context_eligibility.h"
 #include "chrome/browser/permissions/system/mock_platform_handle.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
@@ -92,6 +93,7 @@
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
@@ -107,6 +109,7 @@
 #include "components/metrics/metrics_service.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/content/browser/page_content_test_utils.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/optimization_guide/proto/hints.pb.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
@@ -151,6 +154,7 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/net_errors.h"
+#include "net/dns/mock_host_resolver.h"
 #include "pdf/buildflags.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -2668,35 +2672,46 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithBlankInstanceDelay,
   EXPECT_EQ(GetOnlyGlicInstance(), instance);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetImageBytesFromTab) {
-  // 1. Open glic.
-  ASSERT_OK(OpenGlicForActiveTab());
+class GlicApiImageBytesTest : public GlicApiTest {
+ public:
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("ineligible.test", "127.0.0.1");
+    GlicApiTest::SetUpOnMainThread();
+  }
 
-  content::WebContents* web_contents =
-      GetTabListInterface()->GetActiveTab()->GetContents();
-  ASSERT_TRUE(web_contents);
+ protected:
+  struct ExtractedTestImage {
+    std::string document_id;
+    int32_t dom_node_id = 0;
+  };
 
-  // 2. Inject image into the page and wait for load.
-  const std::string kImageBase64 =
-      "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-  ASSERT_TRUE(
-      content::EvalJs(web_contents, base::StringPrintf(R"js(
-    new Promise(resolve => {
-      const img = document.createElement('img');
-      img.src = 'data:image/gif;base64,%s';
-      img.alt = 'test_image_bytes';
-      img.onload = () => resolve(true);
-      document.body.appendChild(img);
-      if (img.complete) {
-        resolve(true);
-      }
-    });
-  )js",
-                                                       kImageBase64.c_str()))
-          .ExtractBool());
+  void WaitForPageContextEligibility(
+      tabs::TabInterface* tab,
+      optimization_guide::PageContextEligibilityStatus expected) {
+    auto* helper = tabs::PageContextEligibilityHelper::From(tab);
+    ASSERT_TRUE(helper);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return helper->IsPageContextEligible() == expected; }));
+  }
 
-  // Wait for rendering to sync.
-  {
+  void InjectTestImage(content::WebContents* web_contents) {
+    const std::string kImageBase64 =
+        "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    ASSERT_TRUE(
+        content::EvalJs(web_contents, base::StringPrintf(R"js(
+      new Promise(resolve => {
+        const img = document.createElement('img');
+        img.src = 'data:image/gif;base64,%s';
+        img.alt = 'test_image_bytes';
+        img.onload = () => resolve(true);
+        document.body.appendChild(img);
+        if (img.complete) {
+          resolve(true);
+        }
+      });
+    )js",
+                                                         kImageBase64.c_str()))
+            .ExtractBool());
     base::test::TestFuture<bool> future;
     web_contents->GetPrimaryMainFrame()
         ->GetRenderWidgetHost()
@@ -2704,42 +2719,77 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetImageBytesFromTab) {
     ASSERT_TRUE(future.Wait());
   }
 
-  // 3. Fetch AIPageContent to extract the DOM node ID of the image.
-  base::test::TestFuture<optimization_guide::AIPageContentResultOrError>
-      content_future;
-  optimization_guide::GetAIPageContent(
-      web_contents,
-      optimization_guide::ActionableAIPageContentOptions(
-          /*on_critical_path =*/true),
-      content_future.GetCallback());
+  void ExtractFirstTestImage(content::WebContents* web_contents,
+                             ExtractedTestImage& out) {
+    base::test::TestFuture<optimization_guide::AIPageContentResultOrError>
+        content_future;
+    optimization_guide::GetAIPageContent(
+        web_contents,
+        optimization_guide::ActionableAIPageContentOptions(
+            /*on_critical_path=*/true),
+        content_future.GetCallback());
+    auto result = content_future.Take();
+    ASSERT_TRUE(result.has_value());
 
-  auto result = content_future.Take();
-  ASSERT_TRUE(result.has_value());
+    const optimization_guide::proto::ContentNode* image_node =
+        optimization_guide::FindFirstNodeWithAttributeType(
+            result->proto.root_node(),
+            optimization_guide::proto::CONTENT_ATTRIBUTE_IMAGE);
+    ASSERT_TRUE(image_node);
+    out.dom_node_id =
+        image_node->content_attributes().common_ancestor_dom_node_id();
+    ASSERT_NE(out.dom_node_id, 0);
 
-  const optimization_guide::proto::ContentNode* image_node =
-      optimization_guide::FindFirstNodeWithAttributeType(
-          result->proto.root_node(),
-          optimization_guide::proto::CONTENT_ATTRIBUTE_IMAGE);
-  ASSERT_TRUE(image_node);
-  int32_t dom_node_id =
-      image_node->content_attributes().common_ancestor_dom_node_id();
-  ASSERT_NE(dom_node_id, 0);
+    std::optional<std::string> document_identifier =
+        optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
+            web_contents->GetPrimaryMainFrame()->GetGlobalFrameToken());
+    ASSERT_TRUE(document_identifier.has_value());
+    out.document_id = std::move(*document_identifier);
+  }
 
-  // 4. Get the document identifier.
-  std::optional<std::string> document_identifier =
-      optimization_guide::DocumentIdentifierUserData::GetDocumentIdentifier(
-          web_contents->GetPrimaryMainFrame()->GetGlobalFrameToken());
-  ASSERT_TRUE(document_identifier.has_value());
+  void ExpectIneligibleImageBytesRequest(content::WebContents* web_contents) {
+    ExtractedTestImage image;
+    ASSERT_NO_FATAL_FAILURE(ExtractFirstTestImage(web_contents, image));
 
-  const int tab_id = GetTabId(web_contents);
+    GlicHistogramTester histogram_tester;
+    ExecuteJsTest(
+        {.params = base::Value(
+             base::DictValue()
+                 .Set("tabId", base::NumberToString(GetTabId(web_contents)))
+                 .Set("documentId", image.document_id)
+                 .Set("domNodeId", image.dom_node_id))});
+
+    histogram_tester.ExpectUniqueSample(
+        "Glic.Api.GetImageBytesFromTab.Error",
+        GlicGetContextFromTabError::kPageContextNotEligible, 1);
+  }
+
+ private:
+  ScopedPageContextEligibilityForTesting scoped_eligibility_;
+};
+
+IN_PROC_BROWSER_TEST_P(GlicApiImageBytesTest, testGetImageBytesFromTab) {
+  ASSERT_OK(OpenGlicForActiveTab());
+
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(active_tab);
+  content::WebContents* web_contents = active_tab->GetContents();
+  ASSERT_TRUE(web_contents);
+
+  ASSERT_NO_FATAL_FAILURE(InjectTestImage(web_contents));
+  ASSERT_NO_FATAL_FAILURE(WaitForPageContextEligibility(
+      active_tab, optimization_guide::PageContextEligibilityStatus::kEligible));
+
+  ExtractedTestImage image;
+  ASSERT_NO_FATAL_FAILURE(ExtractFirstTestImage(web_contents, image));
 
   GlicHistogramTester histogram_tester;
-
   ExecuteJsTest(
-      {.params = base::Value(base::DictValue()
-                                 .Set("tabId", base::NumberToString(tab_id))
-                                 .Set("documentId", *document_identifier)
-                                 .Set("domNodeId", dom_node_id))});
+      {.params = base::Value(
+           base::DictValue()
+               .Set("tabId", base::NumberToString(GetTabId(web_contents)))
+               .Set("documentId", image.document_id)
+               .Set("domNodeId", image.dom_node_id))});
 
   histogram_tester.ExpectBucketCount("Glic.Api.GetImageBytesFromTab.Error",
                                      GlicGetContextFromTabError::kUnknown, 1);
@@ -2747,6 +2797,63 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetImageBytesFromTab) {
                                      GlicGetContextFromTabError::kTabNotFound,
                                      1);
   histogram_tester.ExpectTotalCount("Glic.Api.GetImageBytesFromTab.Error", 2);
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiImageBytesTest,
+                       testGetImageBytesFromTabIneligiblePage) {
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(active_tab);
+  content::WebContents* web_contents = active_tab->GetContents();
+  ASSERT_TRUE(web_contents);
+
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents, embedded_test_server()->GetURL("ineligible.test",
+                                                   "/test_data/page.html")));
+  ASSERT_OK(OpenGlicForActiveTab());
+  ASSERT_NO_FATAL_FAILURE(WaitForPageContextEligibility(
+      active_tab,
+      optimization_guide::PageContextEligibilityStatus::kNotEligible));
+
+  ASSERT_NO_FATAL_FAILURE(InjectTestImage(web_contents));
+  ASSERT_NO_FATAL_FAILURE(ExpectIneligibleImageBytesRequest(web_contents));
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiImageBytesTest,
+                       testGetImageBytesFromTabIneligibleSubframe) {
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(active_tab);
+  content::WebContents* web_contents = active_tab->GetContents();
+  ASSERT_TRUE(web_contents);
+
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents,
+      embedded_test_server()->GetURL("a.com", "/test_data/page.html")));
+  ASSERT_OK(OpenGlicForActiveTab());
+  ASSERT_NO_FATAL_FAILURE(WaitForPageContextEligibility(
+      active_tab, optimization_guide::PageContextEligibilityStatus::kEligible));
+
+  ASSERT_NO_FATAL_FAILURE(InjectTestImage(web_contents));
+
+  // Embed an ineligible subframe; the whole page becomes ineligible.
+  const GURL ineligible_subframe_url =
+      embedded_test_server()->GetURL("ineligible.test", "/test_data/page.html");
+  ASSERT_TRUE(content::EvalJs(
+                  web_contents,
+                  base::StringPrintf(R"js(
+      new Promise(resolve => {
+        const iframe = document.createElement('iframe');
+        iframe.src = '%s';
+        iframe.onload = () => resolve(true);
+        document.body.appendChild(iframe);
+      });
+    )js",
+                                     ineligible_subframe_url.spec().c_str()))
+                  .ExtractBool());
+  ASSERT_NO_FATAL_FAILURE(WaitForPageContextEligibility(
+      active_tab,
+      optimization_guide::PageContextEligibilityStatus::kNotEligible));
+
+  ASSERT_NO_FATAL_FAILURE(ExpectIneligibleImageBytesRequest(web_contents));
 }
 
 class GlicApiScrollToTest : public GlicApiTest {
@@ -6456,6 +6563,10 @@ INSTANTIATE_TEST_SUITE_P(,
                          &WithTestParams::PrintTestVariant);
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiScrollToTest,
+                         DefaultTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiImageBytesTest,
                          DefaultTestParamSet(),
                          &WithTestParams::PrintTestVariant);
 INSTANTIATE_TEST_SUITE_P(,

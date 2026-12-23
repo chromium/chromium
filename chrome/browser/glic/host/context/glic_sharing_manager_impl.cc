@@ -31,10 +31,13 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/page_content_annotations/multi_source_page_context_fetcher.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/actor/core/actor_features.h"
 #include "components/optimization_guide/content/browser/page_content_image_extractor.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "glic_pinned_tab_manager.h"
@@ -94,6 +97,52 @@ GlicGetImageBytesResult TransformImageBytesResult(
         GlicGetContextFromTabError::kUnknown, "failed to get image bytes"});
   }
   return result;
+}
+
+// Checks whether `tab_handle` is eligible for `GetImageBytes`.
+// `expected_primary_page` is `std::optional` so pre-flight calls can pass
+// `std::nullopt` to skip the primary-page check, while post-flight calls pass
+// an engaged `WeakPtr` that fails closed if the original page was destroyed.
+base::expected<content::WebContents*, GlicGetContextError>
+CheckImageBytesEligibility(const GlicSharingManagerImpl& sharing_manager,
+                           tabs::TabHandle tab_handle,
+                           std::optional<base::WeakPtr<content::Page>>
+                               expected_primary_page = std::nullopt) {
+  if (std::optional<GlicGetContextError> error =
+          sharing_manager.CheckPreliminaryContextSharingEligibility(
+              tab_handle)) {
+    return base::unexpected(std::move(*error));
+  }
+
+  // CheckPreliminaryContextSharingEligibility ensures that the tab exists.
+  tabs::TabInterface* tab = tab_handle.Get();
+  CHECK(tab);
+  content::WebContents* web_contents = tab->GetContents();
+  if (!web_contents || web_contents->IsBeingDestroyed() ||
+      web_contents->WasDiscarded()) {
+    return base::unexpected(
+        GlicGetContextError{GlicGetContextFromTabError::kTabNotFound,
+                            "tab web contents not found"});
+  }
+
+  if (expected_primary_page.has_value() &&
+      expected_primary_page->get() != &web_contents->GetPrimaryPage()) {
+    return base::unexpected(
+        GlicGetContextError{GlicGetContextFromTabError::kWebContentsChanged,
+                            "web contents changed"});
+  }
+
+  const auto* eligibility_helper =
+      tabs::PageContextEligibilityHelper::From(tab);
+  if (!eligibility_helper ||
+      eligibility_helper->IsPageContextEligible() !=
+          optimization_guide::PageContextEligibilityStatus::kEligible) {
+    return base::unexpected(
+        GlicGetContextError{GlicGetContextFromTabError::kPageContextNotEligible,
+                            "page context not eligible"});
+  }
+
+  return web_contents;
 }
 }  // namespace
 
@@ -396,27 +445,43 @@ void GlicSharingManagerImpl::GetImageBytes(
     const std::string& document_id,
     int32_t dom_node_id,
     base::OnceCallback<void(GlicGetImageBytesResult)> callback) {
-  if (std::optional<GlicGetContextError> error =
-          CheckPreliminaryContextSharingEligibility(tab_handle)) {
-    std::move(callback).Run(base::unexpected(std::move(*error)));
+  base::expected<content::WebContents*, GlicGetContextError> web_contents =
+      CheckImageBytesEligibility(*this, tab_handle);
+  if (!web_contents.has_value()) {
+    std::move(callback).Run(base::unexpected(std::move(web_contents.error())));
     return;
   }
 
-  // CheckPreliminaryContextSharingEligibility ensures that the tab exists.
-  tabs::TabInterface* tab = tab_handle.Get();
-  CHECK(tab);
-
-  content::WebContents* web_contents = tab->GetContents();
-  if (!web_contents) {
-    std::move(callback).Run(base::unexpected(
-        GlicGetContextError{GlicGetContextFromTabError::kTabNotFound,
-                            "tab web contents not found"}));
-    return;
-  }
+  base::WeakPtr<content::Page> primary_page =
+      (*web_contents)->GetPrimaryPage().GetWeakPtr();
 
   optimization_guide::GetImageBytes(
-      web_contents, document_id, dom_node_id,
-      base::BindOnce(&TransformImageBytesResult).Then(std::move(callback)));
+      *web_contents, document_id, dom_node_id,
+      base::BindOnce(
+          [](base::WeakPtr<GlicSharingManagerImpl> weak_self,
+             tabs::TabHandle tab_handle,
+             base::WeakPtr<content::Page> expected_primary_page,
+             base::OnceCallback<void(GlicGetImageBytesResult)> callback,
+             blink::mojom::AIPageContentImageBytesResultPtr result) {
+            if (!weak_self) {
+              std::move(callback).Run(base::unexpected(GlicGetContextError{
+                  GlicGetContextFromTabError::kPageContextNotEligible,
+                  "sharing manager destroyed"}));
+              return;
+            }
+            base::expected<content::WebContents*, GlicGetContextError>
+                eligible_contents = CheckImageBytesEligibility(
+                    *weak_self, tab_handle, expected_primary_page);
+            if (!eligible_contents.has_value()) {
+              std::move(callback).Run(
+                  base::unexpected(std::move(eligible_contents.error())));
+              return;
+            }
+            std::move(callback).Run(
+                TransformImageBytesResult(std::move(result)));
+          },
+          weak_ptr_factory_.GetWeakPtr(), tab_handle, std::move(primary_page),
+          std::move(callback)));
 }
 
 std::vector<raw_ptr<tabs::TabInterface>> GlicSharingManagerImpl::GetPinnedTabs()
