@@ -1380,9 +1380,10 @@ void ManagePasswordsUIController::AuthenticateUserWithMessage(
 }
 
 void ManagePasswordsUIController::MaybeShowCrossDevicePasswordPromo() {
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_contents());
   BrowserWindowInterface* browser =
-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-          web_contents());
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
   if (!browser) {
     return;
   }
@@ -1392,15 +1393,24 @@ void ManagePasswordsUIController::MaybeShowCrossDevicePasswordPromo() {
   if (std::exchange(last_saved_to_account_or_sync_, false)) {
     if (auto* promo_controller =
             CrossDeviceSigninQrPromoBubbleController::FromWebContents(
-                web_contents());
-        promo_controller &&
-        promo_controller->MaybeShow(
-            CrossDeviceSigninPromoEntryPoint::kPasswordSave,
-            base::BindOnce(&ManagePasswordsUIController::
-                               PrepareForCrossDeviceSigninQrPromo,
-                           weak_ptr_factory_.GetWeakPtr()),
-            /*replaced_bubble=*/this)) {
-      return;
+                web_contents())) {
+      auto weak_this = weak_ptr_factory_.GetWeakPtr();
+      if (promo_controller->MaybeShow(
+              CrossDeviceSigninPromoEntryPoint::kPasswordSave,
+              base::BindOnce(&ManagePasswordsUIController::
+                                 PrepareForCrossDeviceSigninQrPromo,
+                             weak_this),
+              /*replaced_bubble=*/this)) {
+        return;
+      }
+      if (!weak_this || !web_contents()) {
+        return;
+      }
+      tab = tabs::TabInterface::MaybeGetFromContents(web_contents());
+      browser = tab ? tab->GetBrowserWindowInterface() : nullptr;
+      if (!browser) {
+        return;
+      }
     }
   }
   if (IsCrossDeviceSigninPromoBubbleOpen(browser->GetProfile())) {

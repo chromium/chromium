@@ -101,7 +101,6 @@
 #include "chrome/browser/ui/autofill/payments/webauthn_dialog_controller_impl.h"
 #include "chrome/browser/ui/autofill/payments/webauthn_dialog_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck
-#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"  // nogncheck
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promos_utils.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "components/autofill/core/browser/ui/payments/omnibox_autofill_delegate.h"
@@ -110,6 +109,7 @@
 #include "components/tabs/public/tab_interface.h"  // nogncheck
 #include "components/webauthn/content/browser/internal_authenticator_impl.h"
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "chrome/browser/ui/signin/promos/cross_device_signin_qr_promo_bubble_controller.h"
 #endif
@@ -397,9 +397,10 @@ void ChromePaymentsAutofillClient::CreditCardUploadCompleted(
       base::OnceClosure promo_not_shown_callback =
           controller->GetShowConfirmationForCardSuccessfullySavedCallback();
 
+      tabs::TabInterface* tab =
+          tabs::TabInterface::MaybeGetFromContents(web_contents());
       BrowserWindowInterface* browser =
-          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-              web_contents());
+          tab ? tab->GetBrowserWindowInterface() : nullptr;
 
       if (!browser) {
         std::move(promo_not_shown_callback).Run();
@@ -417,13 +418,27 @@ void ChromePaymentsAutofillClient::CreditCardUploadCompleted(
       if (controller->IsWebContentsActive()) {
         if (auto* promo_controller =
                 CrossDeviceSigninQrPromoBubbleController::FromWebContents(
-                    web_contents());
-            promo_controller &&
-            promo_controller->MaybeShow(
-                CrossDeviceSigninPromoEntryPoint::kPaymentSave,
-                controller->GetHandOffToCrossDeviceSigninQrPromoCallback(),
-                /*replaced_bubble=*/controller)) {
-          return;
+                    web_contents())) {
+          base::WeakPtr<content::WebContents> weak_web_contents =
+              web_contents()->GetWeakPtr();
+          if (promo_controller->MaybeShow(
+                  CrossDeviceSigninPromoEntryPoint::kPaymentSave,
+                  controller->GetHandOffToCrossDeviceSigninQrPromoCallback(),
+                  /*replaced_bubble=*/controller)) {
+            return;
+          }
+          if (!weak_web_contents) {
+            return;
+          }
+          tab =
+              tabs::TabInterface::MaybeGetFromContents(weak_web_contents.get());
+          browser = tab ? tab->GetBrowserWindowInterface() : nullptr;
+          controller = SaveCardBubbleControllerImpl::FromWebContents(
+              weak_web_contents.get());
+          if (!browser || !controller) {
+            std::move(promo_not_shown_callback).Run();
+            return;
+          }
         }
       }
       // Suppress the legacy iOS QR promo when the unified replacement is
