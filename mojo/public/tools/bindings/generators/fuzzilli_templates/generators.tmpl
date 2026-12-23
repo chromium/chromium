@@ -1,7 +1,7 @@
 /// Names of the ObjectGroups whose `addListener` method registers a listener
 /// on a CallbackRouter.
 private let mojoCallbackReceiverGroups: Set<String> = [
-{%- for use in js_implemented_interfaces_uses %}
+{%- for use in interface_uses if use.js_implements %}
 {%- set receiver = use.interface %}
     {%- for method in receiver.methods %}
     ObjectGroup.{{(method|callback_receiver_name)|to_camel(True)}}.name,
@@ -101,7 +101,7 @@ private let MojoPropertyRetrievalGenerator = CodeGenerator(
     b.getProperty(propertyName, of: obj)
 }
 
-{%- for use in js_implemented_interfaces_uses %}
+{%- for use in interface_uses if use.js_implements %}
 {%- set receiver = use.interface %}
     {%- if receiver.methods %}
 
