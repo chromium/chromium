@@ -10,12 +10,14 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.hamcrest.Matchers;
 import org.junit.rules.TestRule;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
@@ -29,6 +31,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.content_public.browser.WebContents;
 
 /**
  * This test rule destroys BookmarkActivity opened with showBookmarkManager on phone. On tablet, the
@@ -75,17 +78,38 @@ public class BookmarkTestRule implements TestRule {
         // BookmarkActivity is only opened on phone, it is a native page on tablet.
         if (chromeActivity.isTablet()) {
             showBookmarkManagerInternal(chromeActivity);
-            // Poll until the bookmark page is loaded in the current tab.
+            // Poll until the bookmark page is loaded and its initial folder redirect has committed
+            // in the current tab, so a subsequent openFolder() cannot race with the async
+            // onStateChange() redirect from chrome-native://bookmarks/ to the default folder.
             CriteriaHelper.pollUiThread(
                     () -> {
                         Tab tab = mHostActivity.getActivityTabProvider().get();
-                        return tab != null
-                                && tab.getUrl() != null
-                                && UrlConstants.BOOKMARKS_HOST.equals(tab.getUrl().getHost());
-                    },
-                    "Bookmark page never loaded",
-                    CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL,
-                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+                        Criteria.checkThat("No active tab", tab, Matchers.notNullValue());
+                        Criteria.checkThat(
+                                "Tab URL is null", tab.getUrl(), Matchers.notNullValue());
+                        Criteria.checkThat(
+                                "Unexpected tab host",
+                                tab.getUrl().getHost(),
+                                Matchers.is(UrlConstants.BOOKMARKS_HOST));
+                        Criteria.checkThat(
+                                "Native page is not BookmarkPage",
+                                tab.getNativePage(),
+                                Matchers.instanceOf(BookmarkPage.class));
+                        Criteria.checkThat(
+                                "BookmarkPage URL not yet at a folder",
+                                tab.getNativePage().getUrl(),
+                                Matchers.startsWith(UrlConstants.BOOKMARKS_FOLDER_URL));
+                        WebContents webContents = tab.getWebContents();
+                        Criteria.checkThat("No WebContents", webContents, Matchers.notNullValue());
+                        Criteria.checkThat(
+                                "Initial folder redirect not yet committed",
+                                webContents.getLastCommittedUrl().getSpec(),
+                                Matchers.startsWith(UrlConstants.BOOKMARKS_FOLDER_URL));
+                        Criteria.checkThat(
+                                "Bookmark page still loading",
+                                webContents.isLoading(),
+                                Matchers.is(false));
+                    });
             Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> chromeActivity.getActivityTab());
             assert tab != null;
             mCoordinator = ((BookmarkPage) tab.getNativePage()).getManagerForTesting();

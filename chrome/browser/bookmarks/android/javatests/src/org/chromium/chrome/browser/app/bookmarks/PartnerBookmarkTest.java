@@ -124,21 +124,22 @@ public class PartnerBookmarkTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky - crbug.com/425906562")
     public void testMoveButtonsGoneForPartnerBookmarks() {
         // Open partner bookmarks folder.
         BookmarkId partnerFolder = runOnUiThreadBlocking(() -> mBookmarkModel.getPartnerFolderId());
         mBookmarkTestRule.openFolder(partnerFolder);
 
-        RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
         assertEquals(
                 "Wrong number of items in partner bookmark folder.",
                 2,
-                mBookmarkManagerTestingDelegate.getBookmarkCount());
+                (int)
+                        runOnUiThreadBlocking(
+                                () -> mBookmarkManagerTestingDelegate.getBookmarkCount()));
 
         // Verify that bookmark 1 is editable (so more button can be triggered) but not movable.
         BookmarkId partnerBookmarkId1 =
-                mBookmarkManagerTestingDelegate.getBookmarkIdByPositionForTesting(0);
+                runOnUiThreadBlocking(
+                        () -> mBookmarkManagerTestingDelegate.getBookmarkIdByPositionForTesting(0));
         runOnUiThreadBlocking(
                 () -> {
                     BookmarkItem partnerBookmarkItem1 =
@@ -155,14 +156,13 @@ public class PartnerBookmarkTest {
                             "Partner item 1 should be editable", partnerBookmarkItem1.isEditable());
                 });
 
-        // Verify that bookmark 1 is editable (so more button can be triggered) but not movable.
-        View partnerBookmarkView1 = mBookmarkManagerTestingDelegate.getBookmarkRowByPosition(0);
-        View more1 = partnerBookmarkView1.findViewById(R.id.more);
-        assertEquals(View.GONE, more1.getVisibility());
+        // Verify that bookmark 1 does not have move up/down items.
+        assertMoreButtonGone(0);
 
         // Verify that bookmark 2 is not movable.
         BookmarkId partnerBookmarkId2 =
-                mBookmarkManagerTestingDelegate.getBookmarkIdByPositionForTesting(1);
+                runOnUiThreadBlocking(
+                        () -> mBookmarkManagerTestingDelegate.getBookmarkIdByPositionForTesting(1));
         runOnUiThreadBlocking(
                 () -> {
                     BookmarkItem partnerBookmarkItem2 =
@@ -180,9 +180,7 @@ public class PartnerBookmarkTest {
                 });
 
         // Verify that bookmark 2 does not have move up/down items.
-        View partnerBookmarkView2 = mBookmarkManagerTestingDelegate.getBookmarkRowByPosition(1);
-        View more2 = partnerBookmarkView2.findViewById(R.id.more);
-        assertEquals(View.GONE, more2.getVisibility());
+        assertMoreButtonGone(1);
     }
 
     @Test
@@ -261,6 +259,18 @@ public class PartnerBookmarkTest {
         assertFalse(
                 "Partner bookmarks folder should not be actively draggable",
                 isViewHoldersActivelyDraggable(partner));
+    }
+
+    private void assertMoreButtonGone(int position) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    View row = mBookmarkManagerTestingDelegate.getBookmarkRowByPosition(position);
+                    Criteria.checkThat(row, Matchers.notNullValue());
+                    Criteria.checkThat(row.getParent(), Matchers.notNullValue());
+                    View more = row.findViewById(R.id.more);
+                    assertNotNull(more);
+                    assertEquals(View.GONE, more.getVisibility());
+                });
     }
 
     private boolean isViewHolderPassivelyDraggable(ViewHolder viewHolder) {
