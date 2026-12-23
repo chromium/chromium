@@ -5,12 +5,15 @@
 #include "chrome/browser/webauthn/device_authorization_client_desktop.h"
 
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
@@ -19,6 +22,12 @@
 #include "chrome/browser/webauthn/device_authorization_storage_desktop.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/common/encryptor.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/trusted_vault/trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/trusted_vault/trusted_vault_server_constants.h"
+#include "components/webauthn/core/browser/device_authorization/device_authorization_types.h"
 #include "components/webauthn/core/browser/device_authorization/proto/device_authorization_key.pb.h"
 #include "components/webauthn/core/browser/device_authorization/proto/device_authorization_local_storage.pb.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -27,7 +36,11 @@ namespace webauthn {
 
 DeviceAuthorizationClientDesktop::DeviceAuthorizationClientDesktop(
     const base::FilePath& profile_path,
-    os_crypt_async::OSCryptAsync* os_crypt_async) {
+    os_crypt_async::OSCryptAsync* os_crypt_async,
+    signin::IdentityManager* identity_manager,
+    trusted_vault::TrustedVaultClient* passkeys_trusted_vault_client)
+    : identity_manager_(CHECK_DEREF(identity_manager)),
+      passkeys_trusted_vault_client_(passkeys_trusted_vault_client) {
   CHECK(os_crypt_async);
   os_crypt_async->GetInstance(
       base::BindOnce(&DeviceAuthorizationClientDesktop::OnEncryptorReceived,
@@ -78,9 +91,27 @@ void DeviceAuthorizationClientDesktop::PopulatePlatformData(
     PopulatePlatformDataCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(callback);
-  // TODO(crbug.com/395031688): Populate TrustedVault key availability on
-  // desktop.
-  std::move(callback).Run(std::move(request));
+  if (!passkeys_trusted_vault_client_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::move(request)));
+    return;
+  }
+
+  const CoreAccountInfo account_info =
+      identity_manager_->FindExtendedAccountInfoByGaiaId(gaia_id)
+          .GetCoreAccountInfo();
+  if (account_info.IsEmpty()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::move(request)));
+    return;
+  }
+
+  passkeys_trusted_vault_client_->FetchKeys(
+      account_info,
+      base::BindOnce(
+          &DeviceAuthorizationClientDesktop::OnPasskeyTrustedVaultKeysFetched,
+          weak_ptr_factory_.GetWeakPtr(), std::move(request),
+          std::move(callback)));
 }
 
 void DeviceAuthorizationClientDesktop::RetainKeysForAccounts(
@@ -108,6 +139,18 @@ void DeviceAuthorizationClientDesktop::OnEncryptorReceived(
   for (base::OnceClosure& task : std::exchange(pending_tasks_, {})) {
     std::move(task).Run();
   }
+}
+
+void DeviceAuthorizationClientDesktop::OnPasskeyTrustedVaultKeysFetched(
+    sync_pb::GetDeviceAuthorizationKeyRequest request,
+    PopulatePlatformDataCallback callback,
+    const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  TrustedVaultKeyAvailability* availability =
+      request.add_trusted_vault_key_availability();
+  availability->set_security_domain(trusted_vault::kPasskeysSecurityDomainName);
+  availability->set_key_available(!keys.empty());
+  std::move(callback).Run(std::move(request));
 }
 
 }  // namespace webauthn

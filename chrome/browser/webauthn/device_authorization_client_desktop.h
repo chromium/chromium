@@ -10,6 +10,8 @@
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -24,9 +26,18 @@ class Encryptor;
 class OSCryptAsync;
 }  // namespace os_crypt_async
 
+namespace signin {
+class IdentityManager;
+}  // namespace signin
+
 namespace sync_pb {
 class GetDeviceAuthorizationKeyRequest;
 }  // namespace sync_pb
+
+namespace trusted_vault {
+class TrustedVaultClient;
+struct TrustedVaultKeyAndVersion;
+}  // namespace trusted_vault
 
 namespace webauthn {
 
@@ -41,10 +52,16 @@ class DeviceAuthorizationStorageDesktop;
 // `os_crypt_async::OSCryptAsync` provides an encryptor.
 class DeviceAuthorizationClientDesktop : public DeviceAuthorizationClient {
  public:
-  // `os_crypt_async` must be non-null and outlive this client.
+  // `os_crypt_async` and `identity_manager` must be non-null and outlive this
+  // client. `passkeys_trusted_vault_client` may be null and, when non-null,
+  // must outlive this client. When `passkeys_trusted_vault_client` is
+  // non-null, `PopulatePlatformData()` queries it to populate
+  // `trusted_vault_key_availability` for the passkeys security domain.
   DeviceAuthorizationClientDesktop(
       const base::FilePath& profile_path,
-      os_crypt_async::OSCryptAsync* os_crypt_async);
+      os_crypt_async::OSCryptAsync* os_crypt_async,
+      signin::IdentityManager* identity_manager,
+      trusted_vault::TrustedVaultClient* passkeys_trusted_vault_client);
   DeviceAuthorizationClientDesktop(const DeviceAuthorizationClientDesktop&) =
       delete;
   DeviceAuthorizationClientDesktop& operator=(
@@ -66,7 +83,14 @@ class DeviceAuthorizationClientDesktop : public DeviceAuthorizationClient {
  private:
   void OnEncryptorReceived(base::FilePath file_path,
                            scoped_refptr<os_crypt_async::Encryptor> encryptor);
+  void OnPasskeyTrustedVaultKeysFetched(
+      sync_pb::GetDeviceAuthorizationKeyRequest request,
+      PopulatePlatformDataCallback callback,
+      const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys);
 
+  const raw_ref<signin::IdentityManager> identity_manager_;
+  const raw_ptr<trusted_vault::TrustedVaultClient>
+      passkeys_trusted_vault_client_;
   base::SequenceBound<DeviceAuthorizationStorageDesktop> storage_;
   std::vector<base::OnceClosure> pending_tasks_;
 
