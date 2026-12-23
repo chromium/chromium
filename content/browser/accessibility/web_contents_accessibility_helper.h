@@ -2,37 +2,35 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_BASE_H_
-#define CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_BASE_H_
+#ifndef CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_HELPER_H_
+#define CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_HELPER_H_
 
 #include <stdint.h>
 
 #include <optional>
-#include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/sequence_checker.h"
 #include "base/strings/utf_string_conversions.h"
 #include "content/browser/accessibility/web_contents_accessibility.h"
 #include "content/common/content_export.h"
 #include "content/public/android/content_jni_headers/WebContentsAccessibilityImpl_shared_jni.h"
-#include "content/public/browser/scoped_accessibility_mode.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/node_hash_map.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/accessibility/ax_enums.mojom-forward.h"
+#include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
-#include "ui/accessibility/platform/ax_node_id_delegate.h"
 #include "ui/accessibility/platform/ax_style_data.h"
-#include "ui/accessibility/platform/ax_unique_id.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace ui {
 enum class AXOffscreenResult;
+class AXTreeManager;
 class MotionEventAndroid;
-struct AXTreeUpdate;
 }  // namespace ui
 
 namespace content {
@@ -53,44 +51,92 @@ constexpr gfx::Size kMaxImageSize = gfx::Size(2000, 2000);
 class BrowserAccessibilityAndroid;
 class BrowserAccessibilityManagerAndroid;
 class WebContents;
-class WebContentsImpl;
-class ScopedAccessibilityMode;
 
 // Bridges BrowserAccessibilityManagerAndroid and Java WebContentsAccessibility.
-// A RenderWidgetHostConnector runs behind to manage the connection. Referenced
-// by BrowserAccessibilityManagerAndroid for main frame only.
+// Referenced by BrowserAccessibilityManagerAndroid for main frame only.
 // The others for subframes should acquire this instance through the root
 // manager to access Java layer.
 //
-// Owned by |Connector|, and destroyed together when the associated web contents
-// is destroyed.
-class CONTENT_EXPORT WebContentsAccessibilityBase
-    : public WebContentsAccessibility,
-      public WebContentsObserver,
-      public ui::AXNodeIdDelegate {
+// Concrete helper owned by value by a `Delegate` (such as
+// `WebContentsAccessibilityAndroid` for a live UI-thread page or
+// `WebContentsAccessibilityStaticTree` for a static tree). Holds the logic
+// shared by every kind of tree, such as building nodes and searching the tree,
+// and receives the calls from Java.
+class CONTENT_EXPORT WebContentsAccessibilityHelper
+    : public WebContentsAccessibility {
  public:
-  explicit WebContentsAccessibilityBase(WebContents* web_contents);
-  explicit WebContentsAccessibilityBase(
-      const ui::AXTreeUpdate* ax_tree_snapshot);
+  // Implemented by the delegate that owns this helper and backs one kind of
+  // tree.
+  class Delegate {
+   public:
+    virtual ~Delegate() = default;
 
-  WebContentsAccessibilityBase(const WebContentsAccessibilityBase&) = delete;
-  WebContentsAccessibilityBase& operator=(const WebContentsAccessibilityBase&) =
+    // Returns the root manager of the tree, or null if not ready yet.
+    virtual BrowserAccessibilityManagerAndroid*
+    GetRootBrowserAccessibilityManager() const = 0;
+
+    // Returns the accessibility mode reported in UMA metrics.
+    virtual ui::AXMode GetAccessibilityModeForMetrics() const = 0;
+
+    // Returns whether browser AXMode changes are allowed. Defaults to
+    // `BrowserAccessibilityStateImpl::GetInstance()->IsAXModeChangeAllowed()`.
+    virtual bool IsAXModeChangeAllowed() const;
+
+    // Applies or clears the delegate's scoped `AXMode` for this page. Defaults
+    // to a no-op (for delegates with no live `WebContents`, such as static
+    // trees).
+    virtual void SetScopedAXMode(std::optional<ui::AXMode> mode);
+
+    // Re-attaches renderer accessibility on a live `WebContents`. Defaults to
+    // `NOTREACHED()`.
+    virtual void ReEnableRendererAccessibility(WebContents* web_contents);
+
+    // Dispatches Cut, Copy, Paste, or IME Enter (`ax::mojom::Action`) through
+    // `RenderAccessibility` on a live `WebContents`. Defaults to false (for
+    // delegates without a live `WebContents`, such as static trees).
+    virtual bool PerformEditAction(BrowserAccessibilityAndroid& node,
+                                   ax::mojom::Action action);
+
+    // Called when the Java object is going away. The delegate may delete
+    // itself, and therefore this helper, before returning.
+    virtual void OnJavaObjectDeleteEarly() = 0;
+
+    // Testing hooks used by Java test helpers. `HasScopedAXModeForTesting()`
+    // defaults to false; `IsLoadingForTesting()` defaults to true (so delegates
+    // without a `WebContents` report child trees as not loaded);
+    // `IsChildTreeLoadedForTesting()` defaults to checking
+    // `child_manager.GetTreeData().loaded`.
+    virtual bool HasScopedAXModeForTesting() const;
+    virtual bool IsLoadingForTesting() const;
+    virtual bool IsChildTreeLoadedForTesting(
+        const ui::AXTreeManager& child_manager) const;
+  };
+
+  explicit WebContentsAccessibilityHelper(Delegate& delegate);
+
+  WebContentsAccessibilityHelper(const WebContentsAccessibilityHelper&) =
       delete;
+  WebContentsAccessibilityHelper& operator=(
+      const WebContentsAccessibilityHelper&) = delete;
 
-  ~WebContentsAccessibilityBase() override;
+  ~WebContentsAccessibilityHelper() override;
 
-  // WebContentsObserver:
-  void InnerWebContentsAttached(WebContents* inner_web_contents,
-                                RenderFrameHost* render_frame_host) override;
-
-  // ui::AXNodeIdDelegate:
-  ui::AXPlatformNodeId GetOrCreateAXNodeUniqueId(
-      ui::AXNodeID ax_node_id) override;
-  void OnAXNodeDeleted(ui::AXNodeID ax_node_id) override;
+  // Returns the mode that the running accessibility services need, or
+  // `std::nullopt` if mode changes or activation from the platform are not
+  // allowed (in which case the caller drops any mode it set).
+  static std::optional<ui::AXMode> GetAXModeForServices(
+      bool is_known_screen_reader_enabled,
+      bool is_complex_accessibility_service_enabled,
+      bool is_form_controls_candidate,
+      bool is_on_screen_mode_candidate);
 
   // Notify the root BrowserAccessibilityManager that this is the
-  // `WebContentsAccessibilityBase` it should talk to.
+  // `WebContentsAccessibilityHelper` it should talk to.
   void UpdateBrowserAccessibilityManager();
+
+  // Clears what the page keeps only while accessibility is on: the Java
+  // string cache and the count of content-changed events.
+  void ClearCaches();
 
   void OnTooltipCleared();
 
@@ -374,6 +420,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   // Set a new max for TYPE_WINDOW_CONTENT_CHANGED events to fire.
   void SetMaxContentChangedEventsToFireForTesting(int32_t maxEvents) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     // Consider a new |maxEvents| value of -1 to mean to reset to the default.
     if (maxEvents == -1) {
       max_content_changed_events_to_fire_ = kMaxContentChangedEventsToFire;
@@ -384,11 +431,15 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   // Get the current max for TYPE_WINDOW_CONTENT_CHANGED events to fire.
   int32_t GetMaxContentChangedEventsToFireForTesting() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return max_content_changed_events_to_fire_;
   }
 
   // Reset count of content changed events fired this atomic update.
-  void ResetContentChangedEventsCounter() { content_changed_events_ = 0; }
+  void ResetContentChangedEventsCounter() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    content_changed_events_ = 0;
+  }
 
   // Call the BrowserAccessibilityManager to trigger an kEndOfTest event.
   void SignalEndOfTestForTesting();
@@ -407,12 +458,14 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   const jni_zero::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
       JNIEnv* env,
       std::string_view str) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return GetCanonicalJNIString(env, base::UTF8ToUTF16(str));
   }
 
   const jni_zero::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
       JNIEnv* env,
       std::u16string_view str) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     auto& slot = common_string_cache_[str];
     if (!slot) {
       // Otherwise, convert the string and add it to the cache, then return.
@@ -433,6 +486,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // from the BrowserAccessibilityManagerAndroid. The value of these depends on
   // user settings available in Java-side code, passed here through the JNI.
   bool should_allow_image_descriptions() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return allow_image_descriptions_;
   }
 
@@ -488,7 +542,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   virtual void HandleEndOfTestSignal();
   std::u16string GenerateAccessibilityNodeInfoString(int32_t unique_id);
 
-  base::WeakPtr<WebContentsAccessibilityBase> GetWeakPtr();
+  base::WeakPtr<WebContentsAccessibilityHelper> GetWeakPtr();
 
   jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetChildIdsForTesting(
       JNIEnv* env,
@@ -516,9 +570,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   GetSelectionAsTextOffsetsForNode(JNIEnv* env, int32_t unique_id);
 
  private:
-  friend class MockWebContentsAccessibilityBase;
-
-  WebContentsAccessibilityBase();
+  friend class MockWebContentsAccessibilityHelper;
 
   BrowserAccessibilityManagerAndroid* GetRootBrowserAccessibilityManager()
       const;
@@ -531,163 +583,162 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoBooleanAttributes(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoActionAttributes(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoBaseAttributes(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node,
-      int parent_id);
+      int parent_id) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoText(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoTextWithFormatting(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoTextWithoutFormatting(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoViewIdResourceName(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoCollectionInfo(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoCollectionItemInfo(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoRangeInfo(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoPaneTitle(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoSelection(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void PopulateAccessibilityNodeInfoMathAttributes(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void UpdateAccessibilityNodeInfoBoundsRect(
       JNIEnv* env,
       jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
       int32_t id,
-      BrowserAccessibilityAndroid* node);
+      BrowserAccessibilityAndroid* node)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   gfx::Rect GetAbsoluteBoundsForNode(
       BrowserAccessibilityAndroid* node,
-      ui::AXOffscreenResult* offscreen_result = nullptr);
+      ui::AXOffscreenResult* offscreen_result = nullptr)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   jni_zero::ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>>
   ToJavaCanonicalStringRangesMap(
       JNIEnv* env,
       const std::optional<
           absl::flat_hash_map<std::string, ui::AXStyleData::RangePairs>>& attrs,
-      int* ranges_count);
+      int* ranges_count) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
-  raw_ptr<WebContentsImpl> web_contents_;
+  SEQUENCE_CHECKER(sequence_checker_);
 
-  bool frame_info_initialized_;
+  const raw_ref<Delegate> delegate_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+  bool frame_info_initialized_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   // True if this instance should allow image descriptions, false if the
   // feature should be disabled (dependent on embedder behavior). Default false.
-  bool allow_image_descriptions_ = false;
+  bool allow_image_descriptions_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
-  float page_scale_ = 1.f;
+  float page_scale_ GUARDED_BY_CONTEXT(sequence_checker_) = 1.f;
 
   // Current max number of events to fire, mockable for unit tests
-  int max_content_changed_events_to_fire_ = kMaxContentChangedEventsToFire;
+  int max_content_changed_events_to_fire_
+      GUARDED_BY_CONTEXT(sequence_checker_) = kMaxContentChangedEventsToFire;
 
   // A count of the number of TYPE_WINDOW_CONTENT_CHANGED events we've
   // fired during a single atomic update.
-  int content_changed_events_ = 0;
+  int content_changed_events_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   // A map of |jstring| objects for classname, role, role description, invalid
   // error, and language strings that are a finite set of strings that need to
   // regularly be converted to Java strings and passed over the JNI.
   absl::node_hash_map<std::u16string, jni_zero::ScopedJavaGlobalRef<jstring>>
-      common_string_cache_;
-
-  // Manages the connection between web contents and the RenderFrameHost that
-  // receives accessibility events.
-  // Owns itself, and destroyed upon WebContentsObserver::WebContentsDestroyed.
-  class Connector;
-  raw_ptr<Connector> connector_ = nullptr;
-
-  // A mapping of each AXNodeID managed by `snapshot_root_manager_`, which is
-  // only unique within its renderer, to an AXUniqueId, which is unique within
-  // the scope of the web contents.
-  absl::flat_hash_map<ui::AXNodeID, ui::AXUniqueId> ax_unique_ids_;
-
-  // This isn't associated with a real WebContents and is only populated when
-  // this class is constructed with a ui::AXTreeUpdate.
-  std::unique_ptr<BrowserAccessibilityManagerAndroid> snapshot_root_manager_;
-
-  std::unique_ptr<ScopedAccessibilityMode> scoped_accessibility_mode_;
-
-  // ScopedAccessibilityMode instances for attached inner WebContents (e.g.
-  // GuestView / SlimWebViewGuest), which do not have their own Java
-  // WebContentsAccessibilityImpl and delegate to the outer instance.
-  std::vector<std::unique_ptr<ScopedAccessibilityMode>>
-      inner_scoped_accessibility_modes_;
+      common_string_cache_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Tracks the unique ID of the node currently showing a tooltip so the
   // tooltip can still be hidden if the node becomes ignored or deleted.
-  int32_t tooltip_showing_unique_id_ = ui::kAXAndroidInvalidViewId;
+  int32_t tooltip_showing_unique_id_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      ui::kAXAndroidInvalidViewId;
 
-  int32_t active_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
-  int32_t last_opened_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
+  int32_t active_dialog_unique_id_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      ui::kAXAndroidInvalidViewId;
+  int32_t last_opened_dialog_unique_id_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      ui::kAXAndroidInvalidViewId;
 
-  bool should_announce_full_text_ = false;
+  bool should_announce_full_text_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
-  base::WeakPtrFactory<WebContentsAccessibilityBase> weak_ptr_factory_{this};
+  base::WeakPtrFactory<WebContentsAccessibilityHelper> weak_ptr_factory_
+      GUARDED_BY_CONTEXT(sequence_checker_){this};
 };
 
 }  // namespace content
 
-#endif  // CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_BASE_H_
+#endif  // CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_HELPER_H_

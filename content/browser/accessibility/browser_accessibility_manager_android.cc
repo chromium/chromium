@@ -15,7 +15,7 @@
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "content/browser/accessibility/browser_accessibility_android.h"
-#include "content/browser/accessibility/web_contents_accessibility_base.h"
+#include "content/browser/accessibility/web_contents_accessibility_helper.h"
 #include "content/common/features.h"
 #include "content/public/common/content_features.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -165,9 +165,9 @@ ui::BrowserAccessibilityManager* BrowserAccessibilityManagerAndroid::Create(
                                                   node_id_delegate, nullptr);
   }
 
-  WebContentsAccessibilityBase* wcax = nullptr;
+  WebContentsAccessibilityHelper* wcax = nullptr;
   if (delegate->AccessibilityIsRootFrame()) {
-    wcax = static_cast<WebContentsAccessibilityBase*>(
+    wcax = static_cast<WebContentsAccessibilityHelper*>(
         delegate->AccessibilityGetWebContentsAccessibility());
   }
   return new BrowserAccessibilityManagerAndroid(
@@ -186,7 +186,7 @@ ui::BrowserAccessibilityManager* BrowserAccessibilityManagerAndroid::Create(
 
 BrowserAccessibilityManagerAndroid::BrowserAccessibilityManagerAndroid(
     const ui::AXTreeUpdate& initial_tree,
-    base::WeakPtr<WebContentsAccessibilityBase> web_contents_accessibility,
+    base::WeakPtr<WebContentsAccessibilityHelper> web_contents_accessibility,
     ui::AXNodeIdDelegate& node_id_delegate,
     ui::AXPlatformTreeManagerDelegate* delegate)
     : ui::BrowserAccessibilityManager(node_id_delegate, delegate),
@@ -229,7 +229,7 @@ void BrowserAccessibilityManagerAndroid::ResetWebContentsAccessibility() {
 }
 
 bool BrowserAccessibilityManagerAndroid::ShouldAllowImageDescriptions() {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   return (wcax && wcax->should_allow_image_descriptions()) ||
          allow_image_descriptions_for_testing_;
 }
@@ -325,7 +325,7 @@ ui::AXNode* BrowserAccessibilityManagerAndroid::RetargetForEvents(
 
 void BrowserAccessibilityManagerAndroid::FireFocusEvent(ui::AXNode* node) {
   ui::AXTreeManager::FireFocusEvent(node);
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }
@@ -374,7 +374,7 @@ void BrowserAccessibilityManagerAndroid::FireFocusEvent(ui::AXNode* node) {
 
 void BrowserAccessibilityManagerAndroid::FireLocationChanged(
     ui::BrowserAccessibility* node) {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }
@@ -392,7 +392,7 @@ void BrowserAccessibilityManagerAndroid::FireSourceEvent(
     int action_request_id) {
   ui::BrowserAccessibilityManager::FireSourceEvent(event_type, node,
                                                    action_request_id);
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }
@@ -425,7 +425,7 @@ void BrowserAccessibilityManagerAndroid::FireSourceEvent(
 }
 
 void BrowserAccessibilityManagerAndroid::FireSelectionChangedOnMainFrameRoot(
-    WebContentsAccessibilityBase* wcax) {
+    WebContentsAccessibilityHelper* wcax) {
   auto* target_manager = static_cast<BrowserAccessibilityManagerAndroid*>(
       GetManagerForRootFrame());
   if (!target_manager) {
@@ -442,7 +442,7 @@ void BrowserAccessibilityManagerAndroid::FireSelectionChangedOnMainFrameRoot(
 }
 
 void BrowserAccessibilityManagerAndroid::FireDocumentSelectionChangedEvent(
-    WebContentsAccessibilityBase* wcax) {
+    WebContentsAccessibilityHelper* wcax) {
   // The selection exposed to Android is strictly that of the focused frame, so
   // selection changes in unfocused frames are dropped.
   if (this != GetManagerForFocusedFrame()) {
@@ -499,7 +499,7 @@ void BrowserAccessibilityManagerAndroid::FireDocumentSelectionChangedEvent(
   }
 }
 
-bool isNodeLikelyKnownForExperiment(WebContentsAccessibilityBase* wcax,
+bool isNodeLikelyKnownForExperiment(WebContentsAccessibilityHelper* wcax,
                                     int32_t unique_id) {
   if (features::kPreventWindowContentChangesForNodesNotLikelyInAndroid.Get()) {
     return wcax->IsNodeLikelyKnownByAndroidFrameworkForExperiment(unique_id);
@@ -568,7 +568,7 @@ void BrowserAccessibilityManagerAndroid::FireGeneratedEvent(
     ui::AXEventGenerator::Event event_type,
     const ui::AXNode* node) {
   BrowserAccessibilityManager::FireGeneratedEvent(event_type, node);
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }
@@ -909,7 +909,7 @@ void BrowserAccessibilityManagerAndroid::FinalizeAccessibilityEvents() {
   base::WeakPtr<ui::AXPlatformTreeManager> weak_this = GetWeakPtr();
 
   if (std::exchange(pending_document_selection_changed_, false)) {
-    if (WebContentsAccessibilityBase* wcax =
+    if (WebContentsAccessibilityHelper* wcax =
             GetWebContentsAXFromRootManager()) {
       FireDocumentSelectionChangedEvent(wcax);
       if (!weak_this) {
@@ -921,7 +921,7 @@ void BrowserAccessibilityManagerAndroid::FinalizeAccessibilityEvents() {
   active_descendant_changed_node_ids_.clear();
 
   if (std::exchange(pending_end_of_test_, false)) {
-    if (WebContentsAccessibilityBase* wcax =
+    if (WebContentsAccessibilityHelper* wcax =
             GetWebContentsAXFromRootManager()) {
       wcax->HandleEndOfTestSignal();
     }
@@ -1050,7 +1050,7 @@ bool BrowserAccessibilityManagerAndroid::PreviousAtGranularity(
 
 void BrowserAccessibilityManagerAndroid::ClearNodeInfoCacheForGivenId(
     int32_t unique_id) {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }
@@ -1065,13 +1065,13 @@ void BrowserAccessibilityManagerAndroid::ClearNodeInfoCacheForGivenId(
 
 bool BrowserAccessibilityManagerAndroid::OnHoverEvent(
     const ui::MotionEventAndroid& event) {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   return wcax ? wcax->OnHoverEvent(event) : false;
 }
 
 void BrowserAccessibilityManagerAndroid::HandleHoverEvent(
     ui::BrowserAccessibility* node) {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }
@@ -1094,7 +1094,7 @@ void BrowserAccessibilityManagerAndroid::OnAtomicUpdateStarting(
     ui::AXTree* tree,
     const absl::flat_hash_set<ui::AXNodeID>& deleting_nodes,
     const absl::flat_hash_set<ui::AXNodeID>& reparenting_nodes) {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (wcax) {
     // This set needs to start fresh. This secondary cache is of requests to
     // java to clear that primary cache of Android objects. The idea being only
@@ -1140,7 +1140,7 @@ void BrowserAccessibilityManagerAndroid::OnAtomicUpdateFinished(
   BrowserAccessibilityManager::OnAtomicUpdateFinished(tree, root_changed,
                                                       changes);
 
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (wcax) {
     // Reset content changed events counter every time we finish an atomic
     // update.
@@ -1211,7 +1211,7 @@ void BrowserAccessibilityManagerAndroid::OnAtomicUpdateFinished(
   }
 }
 
-WebContentsAccessibilityBase*
+WebContentsAccessibilityHelper*
 BrowserAccessibilityManagerAndroid::GetWebContentsAXFromRootManager() const {
   ui::BrowserAccessibility* parent_node =
       GetParentNodeFromParentTreeAsBrowserAccessibility();
@@ -1227,7 +1227,7 @@ BrowserAccessibilityManagerAndroid::GetWebContentsAXFromRootManager() const {
 std::u16string
 BrowserAccessibilityManagerAndroid::GenerateAccessibilityNodeInfoString(
     int32_t unique_id) {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return {};
   }
@@ -1578,7 +1578,7 @@ BrowserAccessibilityManagerAndroid::ConvertAndroidSelectionPositionToChrome(
 // TODO(crbug.com/485227837): Remove experiment's methods
 void BrowserAccessibilityManagerAndroid::
     OnAccessibilityEventsProcessedForExperiment() {
-  WebContentsAccessibilityBase* wcax = GetWebContentsAXFromRootManager();
+  WebContentsAccessibilityHelper* wcax = GetWebContentsAXFromRootManager();
   if (!wcax) {
     return;
   }

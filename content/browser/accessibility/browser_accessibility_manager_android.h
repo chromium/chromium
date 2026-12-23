@@ -62,7 +62,7 @@ enum {
 };
 
 class BrowserAccessibilityAndroid;
-class WebContentsAccessibilityBase;
+class WebContentsAccessibilityHelper;
 
 class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
     : public ui::BrowserAccessibilityManager {
@@ -79,7 +79,7 @@ class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
 
   BrowserAccessibilityManagerAndroid(
       const ui::AXTreeUpdate& initial_tree,
-      base::WeakPtr<WebContentsAccessibilityBase> web_contents_accessibility,
+      base::WeakPtr<WebContentsAccessibilityHelper> web_contents_accessibility,
       ui::AXNodeIdDelegate& node_id_delegate,
       ui::AXPlatformTreeManagerDelegate* delegate);
 
@@ -101,7 +101,7 @@ class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
   }
 
   void set_web_contents_accessibility(
-      base::WeakPtr<WebContentsAccessibilityBase> wcax) {
+      base::WeakPtr<WebContentsAccessibilityHelper> wcax) {
     web_contents_accessibility_ = std::move(wcax);
   }
   void ResetWebContentsAccessibility();
@@ -213,7 +213,7 @@ class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
       bool root_changed,
       const std::vector<ui::AXTreeObserver::Change>& changes) override;
 
-  WebContentsAccessibilityBase* GetWebContentsAXFromRootManager() const;
+  WebContentsAccessibilityHelper* GetWebContentsAXFromRootManager() const;
 
   // This gives BrowserAccessibilityManager::Create access to the class
   // constructor.
@@ -229,11 +229,12 @@ class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
   bool IsComboBoxWithActiveDescendantChange(
       const BrowserAccessibilityAndroid* node) const;
 
-  void FireDocumentSelectionChangedEvent(WebContentsAccessibilityBase* wcax);
+  void FireDocumentSelectionChangedEvent(WebContentsAccessibilityHelper* wcax);
 
   // Fires a text selection changed event on the root of the main frame, which
   // is the node that exposes the selection of the page on Android.
-  void FireSelectionChangedOnMainFrameRoot(WebContentsAccessibilityBase* wcax);
+  void FireSelectionChangedOnMainFrameRoot(
+      WebContentsAccessibilityHelper* wcax);
 
   // Given `node_id`, `offset`, `affinity`, and `offset_type` which represent a
   // selection position in the Chrome accessibility tree, creates an appropriate
@@ -251,11 +252,11 @@ class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
   // A weak reference to WebContentsAccessibility for reaching Java layer.
   // Only the root manager has the reference. Should be accessed through
   // |GetWebContentsAXFromRootManager| rather than directly.
-  base::WeakPtr<WebContentsAccessibilityBase> web_contents_accessibility_;
+  base::WeakPtr<WebContentsAccessibilityHelper> web_contents_accessibility_;
 
   // True if this instance should force enable the image descriptions feature
   // for testing. This allows us to mock generated image descriptions and test
-  // tree dumps for nodes without creating `WebContentsAccessibilityBase`.
+  // tree dumps for nodes without creating `WebContentsAccessibilityHelper`.
   bool allow_image_descriptions_for_testing_ = false;
 
   // A set of |unique_id| values for nodes cleared from the cache

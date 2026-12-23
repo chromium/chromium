@@ -172,7 +172,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 ViewAndroidDelegate.ContainerViewObserver {
     private static final String TAG = "A11yImpl";
 
-    // Constant for paragraph predicate key from web_contents_accessibility_base.cc
+    // Constant for paragraph predicate key from web_contents_accessibility_helper.cc
     private static final String PARAGRAPH_ELEMENT_TYPE = "PARAGRAPH";
 
     // Constant for no granularity selected.
@@ -1243,7 +1243,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
             // The C++ and Java instances are not fully connected until the root manager has
             // been connected, which will happen asynchronously. Accessibility cannot be auto
             // disabled and re-enabled when there is no root manager. See note in
-            // {@link web_contents_accessibility_base.h}.
+            // {@link web_contents_accessibility_helper.h}.
             if (!isRootManagerConnected()) return;
 
             // If accessibility was auto-disabled, then we do not want to restart a new timer.
@@ -1502,7 +1502,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         }
 
         // We need to create an |AccessibilityNodeInfoCompat| object for this |virtualViewId|. If we
-        // have one in our cache, then communicate this so web_contents_accessibility_base.cc
+        // have one in our cache, then communicate this so web_contents_accessibility_helper.cc
         // will update a fraction of the object and for the rest leverage what is already there.
         if (mNodeInfoCache.get(virtualViewId) != null) {
             AccessibilityNodeInfoCompat cachedNode =
@@ -3065,12 +3065,12 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
         long initWithAXTree(JniPtr<NativeAXTreeUpdate> axTree);
 
-        void connectInstanceToRootManager(long nativeWebContentsAccessibilityBase);
+        void connectInstanceToRootManager(long nativeWebContentsAccessibilityHelper);
 
-        boolean isAXModeChangeAllowed(long nativeWebContentsAccessibilityBase);
+        boolean isAXModeChangeAllowed(long nativeWebContentsAccessibilityHelper);
 
         void setBrowserAXMode(
-                long nativeWebContentsAccessibilityBase,
+                long nativeWebContentsAccessibilityHelper,
                 boolean isKnownScreenReaderEnabled,
                 boolean isComplexAccessibilityServiceEnabled,
                 boolean isFormControlsCandidate,
@@ -3078,58 +3078,62 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 boolean isAnyAccessibilityServiceEnabled,
                 boolean isAutoDisableCandidate);
 
-        void disableRendererAccessibility(long nativeWebContentsAccessibilityBase);
+        void disableRendererAccessibility(long nativeWebContentsAccessibilityHelper);
 
         void reEnableRendererAccessibility(
-                long nativeWebContentsAccessibilityBase, @Nullable WebContents webContents);
+                long nativeWebContentsAccessibilityHelper, @Nullable WebContents webContents);
 
-        void deleteEarly(long nativeWebContentsAccessibilityBase);
+        void deleteEarly(long nativeWebContentsAccessibilityHelper);
 
-        void onAutofillPopupDisplayed(long nativeWebContentsAccessibilityBase);
+        void onAutofillPopupDisplayed(long nativeWebContentsAccessibilityHelper);
 
-        void onAutofillPopupDismissed(long nativeWebContentsAccessibilityBase);
+        void onAutofillPopupDismissed(long nativeWebContentsAccessibilityHelper);
 
         int getIdForElementAfterElementHostingAutofillPopup(
-                long nativeWebContentsAccessibilityBase);
+                long nativeWebContentsAccessibilityHelper);
 
-        int getRootId(long nativeWebContentsAccessibilityBase);
+        int getRootId(long nativeWebContentsAccessibilityHelper);
 
-        boolean isNodeValid(long nativeWebContentsAccessibilityBase, int id);
+        boolean isNodeValid(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean isAutofillPopupNode(long nativeWebContentsAccessibilityBase, int id);
+        boolean isAutofillPopupNode(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean isEditableText(long nativeWebContentsAccessibilityBase, int id);
+        boolean isEditableText(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean isFocused(long nativeWebContentsAccessibilityBase, int id);
+        boolean isFocused(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean isTextSelectable(long nativeWebContentsAccessibilityBase, int id);
+        boolean isTextSelectable(long nativeWebContentsAccessibilityHelper, int id);
 
-        int[] getAbsolutePositionForNode(long nativeWebContentsAccessibilityBase, int id);
+        int[] getAbsolutePositionForNode(long nativeWebContentsAccessibilityHelper, int id);
 
         boolean updateCachedAccessibilityNodeInfo(
-                long nativeWebContentsAccessibilityBase, AccessibilityNodeInfoCompat info, int id);
+                long nativeWebContentsAccessibilityHelper,
+                AccessibilityNodeInfoCompat info,
+                int id);
 
         boolean populateAccessibilityNodeInfo(
-                long nativeWebContentsAccessibilityBase, AccessibilityNodeInfoCompat info, int id);
+                long nativeWebContentsAccessibilityHelper,
+                AccessibilityNodeInfoCompat info,
+                int id);
 
         boolean populateAccessibilityEvent(
-                long nativeWebContentsAccessibilityBase,
+                long nativeWebContentsAccessibilityHelper,
                 AccessibilityEvent event,
                 int id,
                 int eventType);
 
-        boolean click(long nativeWebContentsAccessibilityBase, int id);
+        boolean click(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean focus(long nativeWebContentsAccessibilityBase, int id);
+        boolean focus(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean blur(long nativeWebContentsAccessibilityBase);
+        boolean blur(long nativeWebContentsAccessibilityHelper);
 
-        int getFocus(long nativeWebContentsAccessibilityBase);
+        int getFocus(long nativeWebContentsAccessibilityHelper);
 
-        boolean scrollToMakeNodeVisible(long nativeWebContentsAccessibilityBase, int id);
+        boolean scrollToMakeNodeVisible(long nativeWebContentsAccessibilityHelper, int id);
 
         int findElementType(
-                long nativeWebContentsAccessibilityBase,
+                long nativeWebContentsAccessibilityHelper,
                 int startId,
                 String elementType,
                 boolean forwards,
@@ -3138,12 +3142,13 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 boolean isTalkbackEnabled,
                 boolean isOnlyTalkbackEnabled);
 
-        boolean setTextFieldValue(long nativeWebContentsAccessibilityBase, int id, String newValue);
+        boolean setTextFieldValue(
+                long nativeWebContentsAccessibilityHelper, int id, String newValue);
 
-        boolean setSelection(long nativeWebContentsAccessibilityBase, int id, int start, int end);
+        boolean setSelection(long nativeWebContentsAccessibilityHelper, int id, int start, int end);
 
         boolean setExtendedSelection(
-                long nativeWebContentsAccessibilityBase,
+                long nativeWebContentsAccessibilityHelper,
                 int id,
                 int startNodeId,
                 int startNodeOffset,
@@ -3152,100 +3157,107 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 int endNodeOffset,
                 int endOffsetType);
 
-        boolean clearExtendedSelection(long nativeWebContentsAccessibilityBase, int id);
+        boolean clearExtendedSelection(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean performEditAction(long nativeWebContentsAccessibilityBase, int id, int action);
+        boolean performEditAction(long nativeWebContentsAccessibilityHelper, int id, int action);
 
         boolean moveAtGranularity(
-                long nativeWebContentsAccessibilityBase,
+                long nativeWebContentsAccessibilityHelper,
                 int selectionGranularity,
                 boolean extendSelection,
                 int id,
                 int cursorIndex,
                 boolean forwards);
 
-        boolean adjustSlider(long nativeWebContentsAccessibilityBase, int id, boolean increment);
+        boolean adjustSlider(long nativeWebContentsAccessibilityHelper, int id, boolean increment);
 
-        void moveAccessibilityFocus(long nativeWebContentsAccessibilityBase, int oldId, int newId);
+        void moveAccessibilityFocus(
+                long nativeWebContentsAccessibilityHelper, int oldId, int newId);
 
-        boolean setSequentialFocusStartingPoint(long nativeWebContentsAccessibilityBase, int id);
+        boolean setSequentialFocusStartingPoint(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean isSlider(long nativeWebContentsAccessibilityBase, int id);
+        boolean isSlider(long nativeWebContentsAccessibilityHelper, int id);
 
         boolean scroll(
-                long nativeWebContentsAccessibilityBase, int id, int direction, boolean pageScroll);
+                long nativeWebContentsAccessibilityHelper,
+                int id,
+                int direction,
+                boolean pageScroll);
 
-        boolean setRangeValue(long nativeWebContentsAccessibilityBase, int id, float value);
+        boolean setRangeValue(long nativeWebContentsAccessibilityHelper, int id, float value);
 
-        String getSupportedHtmlElementTypes(long nativeWebContentsAccessibilityBase);
+        String getSupportedHtmlElementTypes(long nativeWebContentsAccessibilityHelper);
 
-        boolean expand(long nativeWebContentsAccessibilityBase, int id);
+        boolean expand(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean collapse(long nativeWebContentsAccessibilityBase, int id);
+        boolean collapse(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean showContextMenu(long nativeWebContentsAccessibilityBase, int id);
+        boolean showContextMenu(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean showTooltip(long nativeWebContentsAccessibilityBase, int id);
+        boolean showTooltip(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean hideTooltip(long nativeWebContentsAccessibilityBase, int id);
+        boolean hideTooltip(long nativeWebContentsAccessibilityHelper, int id);
 
-        boolean isRootManagerConnected(long nativeWebContentsAccessibilityBase);
+        boolean isRootManagerConnected(long nativeWebContentsAccessibilityHelper);
 
-        boolean areInlineTextBoxesLoaded(long nativeWebContentsAccessibilityBase, int id);
+        boolean areInlineTextBoxesLoaded(long nativeWebContentsAccessibilityHelper, int id);
 
-        void loadInlineTextBoxes(long nativeWebContentsAccessibilityBase, int id);
+        void loadInlineTextBoxes(long nativeWebContentsAccessibilityHelper, int id);
 
         int[] getCharacterBoundingBoxes(
-                long nativeWebContentsAccessibilityBase, int id, int start, int len);
+                long nativeWebContentsAccessibilityHelper, int id, int start, int len);
 
-        int[] getChildIdsForTesting(long nativeWebContentsAccessibilityBase, int virtualViewId);
+        int[] getChildIdsForTesting(long nativeWebContentsAccessibilityHelper, int virtualViewId);
 
-        int[] getChildIdsForExperiment(long nativeWebContentsAccessibilityBase, int virtualViewId);
+        int[] getChildIdsForExperiment(
+                long nativeWebContentsAccessibilityHelper, int virtualViewId);
 
         int @Nullable [] getExtendedSelection(
-                long nativeWebContentsAccessibilityBase, int virtualViewId);
+                long nativeWebContentsAccessibilityHelper, int virtualViewId);
 
         int @Nullable [] getSelectionAsTextOffsetsForNode(
-                long nativeWebContentsAccessibilityBase, int id);
+                long nativeWebContentsAccessibilityHelper, int id);
 
         int[] getLabeledByNodeIdsForTesting( // IN-TEST
-                long nativeWebContentsAccessibilityBase, int virtualViewId);
+                long nativeWebContentsAccessibilityHelper, int virtualViewId);
 
         int getParentIdForTesting( // IN-TEST
-                long nativeWebContentsAccessibilityBase, int virtualViewId);
+                long nativeWebContentsAccessibilityHelper, int virtualViewId);
 
-        int getTextLength(long nativeWebContentsAccessibilityBase, int id);
+        int getTextLength(long nativeWebContentsAccessibilityHelper, int id);
 
         void addSpellingErrorForTesting(
-                long nativeWebContentsAccessibilityBase, int id, int startOffset, int endOffset);
+                long nativeWebContentsAccessibilityHelper, int id, int startOffset, int endOffset);
 
         void setMaxContentChangedEventsToFireForTesting(
-                long nativeWebContentsAccessibilityBase, int maxEvents);
+                long nativeWebContentsAccessibilityHelper, int maxEvents);
 
-        int getMaxContentChangedEventsToFireForTesting(long nativeWebContentsAccessibilityBase);
+        int getMaxContentChangedEventsToFireForTesting(long nativeWebContentsAccessibilityHelper);
 
-        void signalEndOfTestForTesting(long nativeWebContentsAccessibilityBase);
+        void signalEndOfTestForTesting(long nativeWebContentsAccessibilityHelper);
 
         boolean hasScopedAXModeForTesting( // IN-TEST
-                long nativeWebContentsAccessibilityBase);
+                long nativeWebContentsAccessibilityHelper);
 
         boolean areAllChildTreesLoadedForTesting( // IN-TEST
-                long nativeWebContentsAccessibilityBase);
+                long nativeWebContentsAccessibilityHelper);
 
         void setAllowImageDescriptions(
-                long nativeWebContentsAccessibilityBase, boolean allowImageDescriptions);
+                long nativeWebContentsAccessibilityHelper, boolean allowImageDescriptions);
 
-        boolean onHoverEventNoRenderer(long nativeWebContentsAccessibilityBase, float x, float y);
+        boolean onHoverEventNoRenderer(long nativeWebContentsAccessibilityHelper, float x, float y);
 
         boolean getImageData(
-                long nativeWebContentsAccessibilityBase,
+                long nativeWebContentsAccessibilityHelper,
                 AccessibilityNodeInfoCompat info,
                 int id,
                 boolean hasSentPreviousRequest);
 
-        int getPaintOrder(long nativeWebContentsAccessibilityBase, int id);
+        int getPaintOrder(long nativeWebContentsAccessibilityHelper, int id);
 
         void requestLayoutBasedActions(
-                long nativeWebContentsAccessibilityBase, int id, AccessibilityNodeInfoCompat info);
+                long nativeWebContentsAccessibilityHelper,
+                int id,
+                AccessibilityNodeInfoCompat info);
     }
 }

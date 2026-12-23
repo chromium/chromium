@@ -92,7 +92,7 @@ class SelectionPopupController;
 class SynchronousCompositorHost;
 class SynchronousCompositorClient;
 class TouchSelectionControllerClientManagerAndroid;
-class WebContentsAccessibilityBase;
+class WebContentsAccessibilityHelper;
 struct ContextMenuParams;
 
 BASE_FEATURE(kTooltips, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -453,7 +453,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   bool IsClosing() const { return in_shutdown_; }
 
   void SetWebContentsAccessibility(
-      WebContentsAccessibilityBase* web_contents_accessibility);
+      WebContentsAccessibilityHelper* web_contents_accessibility);
 
   jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl> GetJavaObject();
 
@@ -695,7 +695,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
                         float mousedown_x,
                         float mouse_down_y);
 
-  WebContentsAccessibilityBase* GetWebContentsAccessibilityBase() const;
+  WebContentsAccessibilityHelper* GetWebContentsAccessibilityHelper() const;
 
   void OnFocusInternal();
   void LostFocusInternal();
@@ -861,7 +861,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
 
   bool in_destroy_ = false;
 
-  raw_ptr<WebContentsAccessibilityBase> web_contents_accessibility_ = nullptr;
+  raw_ptr<WebContentsAccessibilityHelper> web_contents_accessibility_ = nullptr;
 
   // Represents a feature of the physical display whose offset and mask_length
   // are expressed in DIPs relative to the view. See display_feature.h for more

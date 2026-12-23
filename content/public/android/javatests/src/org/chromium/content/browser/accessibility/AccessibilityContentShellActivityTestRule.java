@@ -340,7 +340,8 @@ public class AccessibilityContentShellActivityTestRule extends ContentShellActiv
     public void tearDown() {
         // Always reset our max events for good measure.
         if (mWcax != null) {
-            mWcax.setMaxContentChangedEventsToFireForTesting(-1);
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> mWcax.setMaxContentChangedEventsToFireForTesting(-1));
             if (Mockito.mockingDetails(mWcax).isMock()) {
                 Mockito.reset(mWcax);
             }
@@ -358,7 +359,7 @@ public class AccessibilityContentShellActivityTestRule extends ContentShellActiv
     private AccessibilityNodeProviderCompat getAccessibilityNodeProvider() {
         CriteriaHelper.pollUiThread(
                 () -> mWcax.getAccessibilityNodeProviderCompat() != null, ANP_ERROR);
-        return mWcax.getAccessibilityNodeProviderCompat();
+        return ThreadUtils.runOnUiThreadBlocking(() -> mWcax.getAccessibilityNodeProviderCompat());
     }
 
     /**

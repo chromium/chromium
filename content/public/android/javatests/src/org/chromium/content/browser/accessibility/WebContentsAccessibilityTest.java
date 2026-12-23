@@ -1013,7 +1013,9 @@ public class WebContentsAccessibilityTest {
         setupTestFromFile("content/test/data/android/type_window_content_changed_events.html");
 
         // Determine the current max events to fire.
-        int maxEvents = mActivityTestRule.mWcax.getMaxContentChangedEventsToFireForTesting();
+        int maxEvents =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mActivityTestRule.mWcax.getMaxContentChangedEventsToFireForTesting());
 
         // Find the button node.
         int vvid = waitForNodeMatching(sClassNameMatcher, "android.widget.Button");
@@ -1050,7 +1052,10 @@ public class WebContentsAccessibilityTest {
         setupTestFromFile("content/test/data/android/type_window_content_changed_events.html");
 
         // "Disable" event suppression by setting an arbitrarily high max events value.
-        mActivityTestRule.mWcax.setMaxContentChangedEventsToFireForTesting(Integer.MAX_VALUE);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mActivityTestRule.mWcax.setMaxContentChangedEventsToFireForTesting(
+                                Integer.MAX_VALUE));
 
         // Find the button node.
         int vvid = waitForNodeMatching(sClassNameMatcher, "android.widget.Button");
@@ -1109,7 +1114,8 @@ public class WebContentsAccessibilityTest {
         setupTestWithHTML(html);
 
         // To avoid targeting root node
-        mActivityTestRule.mWcax.setMaxContentChangedEventsToFireForTesting(10);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mActivityTestRule.mWcax.setMaxContentChangedEventsToFireForTesting(10));
 
         int label1Vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "label1");
         int infoPanel1Vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "info_panel_1");
@@ -4113,7 +4119,9 @@ public class WebContentsAccessibilityTest {
         mTestData.setReceivedHoverEvent(false);
 
         // Hover another node to clear mLastHoverId
-        int rootId = mActivityTestRule.mWcax.getRootIdForTesting();
+        int rootId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mActivityTestRule.mWcax.getRootIdForTesting());
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mActivityTestRule.mWcax.handleHover(rootId);

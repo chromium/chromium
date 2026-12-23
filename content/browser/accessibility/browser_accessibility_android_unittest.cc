@@ -14,10 +14,12 @@
 
 #include "base/android/device_info.h"
 #include "base/feature_list.h"
+#include "base/no_destructor.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "content/browser/accessibility/browser_accessibility_manager_android.h"
-#include "content/browser/accessibility/web_contents_accessibility_base.h"
+#include "content/browser/accessibility/web_contents_accessibility_helper.h"
+#include "content/browser/accessibility/web_contents_accessibility_static_tree.h"
 #include "content/common/features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
@@ -219,21 +221,35 @@ class MockContentClient : public TestContentClient {
   }
 };
 
-class MockWebContentsAccessibilityBase : public WebContentsAccessibilityBase {
+class TestWebContentsAccessibilityDelegate
+    : public WebContentsAccessibilityHelper::Delegate {
  public:
-  MockWebContentsAccessibilityBase() {}
-  explicit MockWebContentsAccessibilityBase(
-      const ui::AXTreeUpdate* ax_tree_snapshot)
-      : WebContentsAccessibilityBase(ax_tree_snapshot) {}
-  MockWebContentsAccessibilityBase(
-      const ui::AXTreeUpdate& update,
-      ui::AXPlatformTreeManagerDelegate* delegate) {
-    snapshot_root_manager_ =
-        std::make_unique<BrowserAccessibilityManagerAndroid>(
-            update, GetWeakPtr(), *this, delegate);
-    snapshot_root_manager_->BuildAXTreeHitTestCache();
+  BrowserAccessibilityManagerAndroid* GetRootBrowserAccessibilityManager()
+      const override {
+    return nullptr;
+  }
+  ui::AXMode GetAccessibilityModeForMetrics() const override {
+    return ui::AXMode();
+  }
+  bool IsAXModeChangeAllowed() const override { return false; }
+  void OnJavaObjectDeleteEarly() override {}
+};
+
+class MockWebContentsAccessibilityHelper
+    : public WebContentsAccessibilityHelper {
+ public:
+  MockWebContentsAccessibilityHelper()
+      : WebContentsAccessibilityHelper(DefaultDelegate()) {}
+  explicit MockWebContentsAccessibilityHelper(Delegate& delegate)
+      : WebContentsAccessibilityHelper(delegate) {}
+
+ private:
+  static TestWebContentsAccessibilityDelegate& DefaultDelegate() {
+    static base::NoDestructor<TestWebContentsAccessibilityDelegate> instance;
+    return *instance;
   }
 
+ public:
   MOCK_METHOD(void,
               HandleWindowContentChange,
               (int32_t unique_id, int32_t subType),
@@ -260,8 +276,33 @@ class MockWebContentsAccessibilityBase : public WebContentsAccessibilityBase {
   }
 
   void CallBaseHandleNavigate(int32_t root_id) {
-    WebContentsAccessibilityBase::HandleNavigate(root_id);
+    WebContentsAccessibilityHelper::HandleNavigate(root_id);
   }
+};
+
+// Static-tree delegate owning a `MockWebContentsAccessibilityHelper` and a root
+// manager for unit tests that build a tree from a `ui::AXTreeUpdate`.
+class TestStaticTreeDelegate : public TestWebContentsAccessibilityDelegate {
+ public:
+  explicit TestStaticTreeDelegate(
+      const ui::AXTreeUpdate& ax_tree_snapshot,
+      ui::AXPlatformTreeManagerDelegate* delegate = nullptr) {
+    root_manager_ = std::make_unique<BrowserAccessibilityManagerAndroid>(
+        ax_tree_snapshot, wcax_.GetWeakPtr(), node_id_delegate_, delegate);
+    root_manager_->BuildAXTreeHitTestCache();
+  }
+
+  MockWebContentsAccessibilityHelper& wcax() { return wcax_; }
+
+  BrowserAccessibilityManagerAndroid* GetRootBrowserAccessibilityManager()
+      const override {
+    return root_manager_.get();
+  }
+
+ private:
+  UniqueAXNodeIdDelegate node_id_delegate_;
+  MockWebContentsAccessibilityHelper wcax_{*this};
+  std::unique_ptr<BrowserAccessibilityManagerAndroid> root_manager_;
 };
 
 class BrowserAccessibilityAndroidTest : public ::testing::Test {
@@ -475,7 +516,9 @@ class BrowserAccessibilityAndroidTest : public ::testing::Test {
   std::unique_ptr<ui::TestAXPlatformTreeManagerDelegate>
       test_browser_accessibility_delegate_;
   ui::TestAXNodeIdDelegate node_id_delegate_;
-  MockWebContentsAccessibilityBase mock_web_contents_accessibility_base_;
+  TestWebContentsAccessibilityDelegate mock_delegate_;
+  MockWebContentsAccessibilityHelper mock_web_contents_accessibility_helper_{
+      mock_delegate_};
 
  private:
   void SetUp() override;
@@ -495,7 +538,7 @@ void BrowserAccessibilityAndroidTest::SetUp() {
   test_browser_accessibility_delegate_ =
       std::make_unique<ui::TestAXPlatformTreeManagerDelegate>();
   test_browser_accessibility_delegate_->SetWebContentsAccessibility(
-      &mock_web_contents_accessibility_base_);
+      &mock_web_contents_accessibility_helper_);
   SetContentClient(&client_);
 }
 
@@ -2674,14 +2717,15 @@ TEST_F(BrowserAccessibilityAndroidTest, SnapshotIdsDoNotCollideWithLiveTree) {
           live_manager->GetBrowserAccessibilityRoot());
   int32_t live_unique_id = live_node->GetUniqueId();
 
-  // Now create snapshot tree using `MockWebContentsAccessibilityBase` as
+  // Now create snapshot tree using `MockWebContentsAccessibilityHelper` as
   // delegate.
   ui::AXNodeData snapshot_root;
   snapshot_root.id = 1;  // Same Blink ID
   snapshot_root.role = ax::mojom::Role::kRootWebArea;
 
   ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(snapshot_root);
-  MockWebContentsAccessibilityBase snapshot_wcax(&update);
+  TestStaticTreeDelegate static_delegate(update);
+  MockWebContentsAccessibilityHelper& snapshot_wcax = static_delegate.wcax();
 
   int32_t snapshot_unique_id = snapshot_wcax.GetRootId();
 
@@ -2708,7 +2752,8 @@ TEST_F(BrowserAccessibilityAndroidTest, TwoSnapshotsDoNotCollide) {
   root1.role = ax::mojom::Role::kRootWebArea;
 
   ui::AXTreeUpdate update1 = MakeAXTreeUpdateForTesting(root1);
-  MockWebContentsAccessibilityBase wcax1(&update1);
+  TestStaticTreeDelegate delegate1(update1);
+  MockWebContentsAccessibilityHelper& wcax1 = delegate1.wcax();
   int32_t unique_id1 = wcax1.GetRootId();
 
   ui::AXNodeData root2;
@@ -2716,7 +2761,8 @@ TEST_F(BrowserAccessibilityAndroidTest, TwoSnapshotsDoNotCollide) {
   root2.role = ax::mojom::Role::kRootWebArea;
 
   ui::AXTreeUpdate update2 = MakeAXTreeUpdateForTesting(root2);
-  MockWebContentsAccessibilityBase wcax2(&update2);
+  TestStaticTreeDelegate delegate2(update2);
+  MockWebContentsAccessibilityHelper& wcax2 = delegate2.wcax();
   int32_t unique_id2 = wcax2.GetRootId();
 
   // They should have different unique IDs.
@@ -2735,6 +2781,40 @@ TEST_F(BrowserAccessibilityAndroidTest, TwoSnapshotsDoNotCollide) {
 
   EXPECT_EQ(node2, wcax2.GetAXFromUniqueIDForTesting(unique_id2));
   EXPECT_EQ(nullptr, wcax2.GetAXFromUniqueIDForTesting(unique_id1));
+}
+
+TEST_F(BrowserAccessibilityAndroidTest, StaticTreeIdsDoNotCollideWithLiveTree) {
+  UniqueAXNodeIdDelegate live_node_id_delegate;
+  ui::AXNodeData live_root;
+  live_root.id = 1;
+  live_root.role = ax::mojom::Role::kRootWebArea;
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> live_manager(
+      BrowserAccessibilityManagerAndroid::Create(
+          MakeAXTreeUpdateForTesting(live_root), live_node_id_delegate,
+          test_browser_accessibility_delegate_.get()));
+
+  BrowserAccessibilityAndroid* live_node =
+      static_cast<BrowserAccessibilityAndroid*>(
+          live_manager->GetBrowserAccessibilityRoot());
+  int32_t live_unique_id = live_node->GetUniqueId();
+
+  ui::AXNodeData static_root;
+  static_root.id = 1;  // Same Blink ID as `live_root`.
+  static_root.role = ax::mojom::Role::kRootWebArea;
+
+  ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(static_root);
+  WebContentsAccessibilityStaticTree static_tree(&update);
+
+  int32_t static_unique_id = static_tree.helper().GetRootId();
+  EXPECT_NE(live_unique_id, static_unique_id);
+  EXPECT_EQ(live_node,
+            BrowserAccessibilityAndroid::GetFromUniqueId(live_unique_id));
+
+  BrowserAccessibilityAndroid* static_node =
+      BrowserAccessibilityAndroid::GetFromUniqueId(static_unique_id);
+  EXPECT_NE(nullptr, static_node);
+  EXPECT_NE(live_node, static_node);
 }
 
 // Test that BrowserAccessibilityAndroid::IsLeaf() returns true for a
@@ -2894,21 +2974,21 @@ TEST_F(BrowserAccessibilityAndroidTest, TestIsNodeLikelyKnownFilter) {
       static_cast<BrowserAccessibilityAndroid*>(b_unknown_node)->GetUniqueId();
 
   // Set up expectations for IsNodeLikelyKnownByAndroidFrameworkForExperiment.
-  EXPECT_CALL(mock_web_contents_accessibility_base_,
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
               IsNodeLikelyKnownByAndroidFrameworkForExperiment(known_unique_id))
       .WillRepeatedly(testing::Return(true));
   EXPECT_CALL(
-      mock_web_contents_accessibility_base_,
+      mock_web_contents_accessibility_helper_,
       IsNodeLikelyKnownByAndroidFrameworkForExperiment(unknown_unique_id))
       .WillRepeatedly(testing::Return(false));
 
   // The known node should trigger a single call to HandleWindowContentChange.
-  EXPECT_CALL(mock_web_contents_accessibility_base_,
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
               HandleWindowContentChange(known_unique_id, testing::_))
       .Times(1);
 
   // The unknown node should NOT trigger a call to HandleWindowContentChange.
-  EXPECT_CALL(mock_web_contents_accessibility_base_,
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
               HandleWindowContentChange(unknown_unique_id, testing::_))
       .Times(0);
 
@@ -3690,7 +3770,8 @@ TEST_F(BrowserAccessibilityAndroidTest,
 
   ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(
       root, button_outside, dialog_container, button_inside);
-  MockWebContentsAccessibilityBase wcax(&update);
+  TestStaticTreeDelegate delegate(update);
+  MockWebContentsAccessibilityHelper& wcax = delegate.wcax();
 
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId());
@@ -3751,7 +3832,8 @@ TEST_F(BrowserAccessibilityAndroidTest,
 
   ui::AXTreeUpdate update =
       MakeAXTreeUpdateForTesting(root, dialog_container, button_inside);
-  MockWebContentsAccessibilityBase wcax(&update);
+  TestStaticTreeDelegate delegate(update);
+  MockWebContentsAccessibilityHelper& wcax = delegate.wcax();
 
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId());
@@ -3810,7 +3892,8 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
   ui::AXTreeUpdate update =
       MakeAXTreeUpdateForTesting(root, button_outside_1, button_outside_2,
                                  dialog_container, button_inside);
-  MockWebContentsAccessibilityBase wcax(&update);
+  TestStaticTreeDelegate delegate(update);
+  MockWebContentsAccessibilityHelper& wcax = delegate.wcax();
 
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId());
@@ -3874,7 +3957,7 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
   // keeping the same unique ID, and then reopens with no focus move in
   // between. Each reopen must still fire `HandlePaneOpened()` once.
   {
-    testing::NiceMock<MockWebContentsAccessibilityBase> live_wcax;
+    testing::NiceMock<MockWebContentsAccessibilityHelper> live_wcax;
     test_browser_accessibility_delegate_->SetWebContentsAccessibility(
         &live_wcax);
 
@@ -4097,12 +4180,12 @@ TEST_F(BrowserAccessibilityAndroidTest, TestNavigateOnlySentForRootFrame) {
           test_browser_accessibility_delegate_.get()));
 
   // As in production, the child frame's delegate does not report being a root
-  // frame, so its manager reaches the `WebContentsAccessibilityBase` instance
+  // frame, so its manager reaches the `WebContentsAccessibilityHelper` instance
   // through the root frame's manager.
   ui::TestAXPlatformTreeManagerDelegate child_frame_delegate;
   child_frame_delegate.is_root_frame_ = false;
   child_frame_delegate.SetWebContentsAccessibility(
-      &mock_web_contents_accessibility_base_);
+      &mock_web_contents_accessibility_helper_);
 
   std::unique_ptr<ui::BrowserAccessibilityManager> child_manager(
       BrowserAccessibilityManagerAndroid::Create(
@@ -4114,7 +4197,7 @@ TEST_F(BrowserAccessibilityAndroidTest, TestNavigateOnlySentForRootFrame) {
 
   // Ignore the signals sent while the trees were being created.
   testing::Mock::VerifyAndClearExpectations(
-      &mock_web_contents_accessibility_base_);
+      &mock_web_contents_accessibility_helper_);
 
   auto* iframe_node = static_cast<BrowserAccessibilityAndroid*>(
       root_manager->GetFromID(iframe.id));
@@ -4123,13 +4206,14 @@ TEST_F(BrowserAccessibilityAndroidTest, TestNavigateOnlySentForRootFrame) {
   // A root change in the child frame's tree must not send a navigate signal,
   // since the root frame's root is unchanged. The node hosting the child frame
   // is invalidated instead, since it now has a different child.
-  EXPECT_CALL(mock_web_contents_accessibility_base_, HandleNavigate(testing::_))
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
+              HandleNavigate(testing::_))
       .Times(0);
-  EXPECT_CALL(mock_web_contents_accessibility_base_,
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
               HandleContentChanged(testing::_, testing::_))
       .Times(testing::AnyNumber());
   EXPECT_CALL(
-      mock_web_contents_accessibility_base_,
+      mock_web_contents_accessibility_helper_,
       HandleContentChanged(static_cast<int32_t>(iframe_node->GetUniqueId()),
                            /*set_subtree_changed=*/true))
       .Times(testing::AtLeast(1));
@@ -4145,15 +4229,16 @@ TEST_F(BrowserAccessibilityAndroidTest, TestNavigateOnlySentForRootFrame) {
       << child_manager->ax_tree()->error();
 
   testing::Mock::VerifyAndClearExpectations(
-      &mock_web_contents_accessibility_base_);
+      &mock_web_contents_accessibility_helper_);
 
   // A root change in the root frame's tree sends a navigate signal with the
   // unique id of the new root.
   int32_t navigate_root_id = ui::kInvalidAXNodeID;
-  EXPECT_CALL(mock_web_contents_accessibility_base_,
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
               HandleContentChanged(testing::_, testing::_))
       .Times(testing::AnyNumber());
-  EXPECT_CALL(mock_web_contents_accessibility_base_, HandleNavigate(testing::_))
+  EXPECT_CALL(mock_web_contents_accessibility_helper_,
+              HandleNavigate(testing::_))
       .WillOnce(testing::SaveArg<0>(&navigate_root_id));
 
   ui::AXNodeData new_root;
@@ -4211,7 +4296,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
   ui::TestAXPlatformTreeManagerDelegate child_frame_delegate;
   child_frame_delegate.is_root_frame_ = false;
   child_frame_delegate.SetWebContentsAccessibility(
-      &mock_web_contents_accessibility_base_);
+      &mock_web_contents_accessibility_helper_);
 
   std::unique_ptr<ui::BrowserAccessibilityManager> child_manager(
       BrowserAccessibilityManagerAndroid::Create(
@@ -4224,7 +4309,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
             child_manager->GetParentNodeFromParentTreeAsBrowserAccessibility());
 
   testing::Mock::VerifyAndClearExpectations(
-      &mock_web_contents_accessibility_base_);
+      &mock_web_contents_accessibility_helper_);
 
   // The content of the update does not matter, only that it arrives through
   // OnAccessibilityEvents. The update is only prepared here and sent further
@@ -4240,7 +4325,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
   // Java as a content changed call for that node, with the subtree flag set so
   // that its subtree is refetched and not just the node itself.
   EXPECT_CALL(
-      mock_web_contents_accessibility_base_,
+      mock_web_contents_accessibility_helper_,
       HandleContentChanged(static_cast<int32_t>(iframe_node->GetUniqueId()),
                            /*set_subtree_changed=*/true))
       .Times(testing::AtLeast(1));
@@ -4262,7 +4347,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
 TEST_F(BrowserAccessibilityAndroidTest,
        TestComboboxActiveDescendantSuppressesRedundantTextEvents) {
   class MockComboBoxWebContentsAccessibility
-      : public MockWebContentsAccessibilityBase {
+      : public MockWebContentsAccessibilityHelper {
    public:
     MOCK_METHOD(void,
                 HandleActiveDescendantChanged,
@@ -4422,7 +4507,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
 namespace {
 
 class MockEventOrderWebContentsAccessibility
-    : public MockWebContentsAccessibilityBase {
+    : public MockWebContentsAccessibilityHelper {
  public:
   MOCK_METHOD(void,
               HandleActiveDescendantChanged,
@@ -5185,8 +5270,9 @@ TEST_F(BrowserAccessibilityAndroidTest,
   root.child_ids = {button1.id, button2.id, button3.id};
 
   RecordingActionDelegate delegate;
-  MockWebContentsAccessibilityBase wcax(
+  TestStaticTreeDelegate static_delegate(
       MakeAXTreeUpdateForTesting(root, button1, button2, button3), &delegate);
+  MockWebContentsAccessibilityHelper& wcax = static_delegate.wcax();
 
   int32_t root_uid = wcax.GetRootId();
   BrowserAccessibilityAndroid* root_node =
@@ -5252,7 +5338,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
 
 TEST_F(BrowserAccessibilityAndroidTest,
        TestCanFireEventsReturnsFalseForIgnoredNodes) {
-  testing::NiceMock<MockWebContentsAccessibilityBase> wcax;
+  testing::NiceMock<MockWebContentsAccessibilityHelper> wcax;
   ui::TestAXPlatformTreeManagerDelegate delegate;
   delegate.SetWebContentsAccessibility(&wcax);
 
@@ -5417,7 +5503,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
 TEST_F(BrowserAccessibilityAndroidTest,
        TestSortChangedOnlyFiresForTableHeader) {
   class MockSortWebContentsAccessibility
-      : public MockWebContentsAccessibilityBase {
+      : public MockWebContentsAccessibilityHelper {
    public:
     MOCK_METHOD(void,
                 HandleSortDirectionChanged,
