@@ -116,6 +116,14 @@ export function getTaskSummary(task: Task): string {
   return task.phase?.trim() || task.outcomeCode?.trim() || '';
 }
 
+export function canOpenInTab(task: Task): boolean {
+  if (task.surfaceType === SurfaceType.kTab) {
+    return true;
+  }
+  return task.surfaceType === SurfaceType.kHeadless &&
+      LIFECYCLE_META[task.lifecycle].active;
+}
+
 export function formatSurfaceType(surfaceType: SurfaceType): string {
   switch (surfaceType) {
     case SurfaceType.kNone:

@@ -9,11 +9,10 @@ import './icons.html.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {SurfaceType} from './actor_task.mojom-webui.js';
 import type {Task} from './actor_task.mojom-webui.js';
 import {getCss} from './task_card.css.js';
 import {getHtml} from './task_card.html.js';
-import {formatSurfaceType, getTaskSummary, getTaskTitle, LIFECYCLE_META} from './task_utils.js';
+import {canOpenInTab, formatSurfaceType, getTaskSummary, getTaskTitle, LIFECYCLE_META} from './task_utils.js';
 import type {StatusTone} from './task_utils.js';
 
 interface TaskCardView {
@@ -80,7 +79,7 @@ export class ActorTaskCardElement extends CrLitElement {
     this.view_ = {
       callerId: this.task.callerId.trim(),
       lifecycleLabel: meta.label,
-      showOpenTab: this.task.surfaceType === SurfaceType.kTab,
+      showOpenTab: canOpenInTab(this.task),
       statusTone: meta.tone,
       summary: getTaskSummary(this.task),
       surfaceLabel: formatSurfaceType(this.task.surfaceType),

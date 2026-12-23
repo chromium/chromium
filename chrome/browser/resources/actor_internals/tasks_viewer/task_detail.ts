@@ -12,11 +12,10 @@ import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/c
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {SurfaceType} from './actor_task.mojom-webui.js';
 import type {Task} from './actor_task.mojom-webui.js';
 import {getCss} from './task_detail.css.js';
 import {getHtml} from './task_detail.html.js';
-import {formatEntryTime, formatIsoTime, formatStartTime, formatSurfaceType, formatUserRequestKind, getTaskTitle, LIFECYCLE_META} from './task_utils.js';
+import {canOpenInTab, formatEntryTime, formatIsoTime, formatStartTime, formatSurfaceType, formatUserRequestKind, getTaskTitle, LIFECYCLE_META} from './task_utils.js';
 import type {FormattedWorklogEntry, StatusTone} from './task_utils.js';
 
 interface TaskDetailView {
@@ -106,7 +105,7 @@ export class ActorTaskDetailElement extends CrLitElement {
       lifecycleLabel: meta.label,
       outcomeCode: this.task.outcomeCode?.trim() || '',
       phase: this.task.phase?.trim() || '',
-      showOpenTab: this.task.surfaceType === SurfaceType.kTab,
+      showOpenTab: canOpenInTab(this.task),
       startTimeIso: formatIsoTime(this.task.startTime),
       startTimeText: formatStartTime(this.task.startTime),
       statusTone: meta.tone,
