@@ -389,7 +389,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling catapult
   # and whatever else without interference from each other.
-  'catapult_revision': '356533b521bc20bd931af74c160a7346e10b86f8',
+  'catapult_revision': '261b955e8c8237c9b66d8d486f3b6227d6032992',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling CrossBench
   # and whatever else without interference from each other.
