@@ -1088,6 +1088,13 @@ bool ChromeAutofillClient::IsTabInActorMode() const {
   return actor_autofill_manager_ && actor_autofill_manager_->IsTabInActorMode();
 }
 
+bool ChromeAutofillClient::IsActorTaskActive() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto* actor_service = actor::ActorKeyedService::Get(GetProfile());
+  return actor_service &&
+         actor_service->GetActingActorTaskForWebContents(web_contents());
+}
+
 ActorAutofillManager* ChromeAutofillClient::GetActorAutofillManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!actor_autofill_manager_) {

@@ -229,6 +229,7 @@ class ChromeAutofillClient : public ContentAutofillClient {
   void TriggerOneTimePasswordDismissalPersonalizationAndTrustSurvey(
       const HatsSurveyStringData& product_specific_data) final;
   bool IsTabInActorMode() const final;
+  bool IsActorTaskActive() const final;
   ActorAutofillManager* GetActorAutofillManager() final;
   int64_t GetNavigationId() const final;
   bool IsAutofillEnabled() const final;

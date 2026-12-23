@@ -342,6 +342,10 @@ bool AutofillClient::IsTabInActorMode() const {
   return false;
 }
 
+bool AutofillClient::IsActorTaskActive() const {
+  return false;
+}
+
 ActorAutofillManager* AutofillClient::GetActorAutofillManager() {
   return nullptr;
 }

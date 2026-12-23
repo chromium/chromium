@@ -1090,6 +1090,52 @@ TEST_F(ChromeAutofillClientTestWithMockWindow,
             tab_task_id);
 }
 
+// Tests that `IsActorTaskActive()` is true only while an actor task controls
+// the tab, unlike `IsTabInActorMode()`, which stays true during user control.
+TEST_F(ChromeAutofillClientTestWithMockWindow,
+       IsActorTaskActive_TracksActorControl) {
+  auto* actor_service = static_cast<actor::ActorKeyedServiceFake*>(
+      actor::ActorKeyedService::Get(profile()));
+  ASSERT_TRUE(actor_service);
+  EXPECT_CALL(*(*driver_injector_)[web_contents()],
+              TriggerFormExtractionInAllFrames)
+      .Times(::testing::AnyNumber());
+
+  EXPECT_FALSE(client()->IsActorTaskActive());
+
+  actor::ActorTask* task =
+      actor_service->GetTask(actor_service->CreateTaskForTesting());
+  ASSERT_TRUE(task);
+  actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab_interface().GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
+  EXPECT_TRUE(client()->IsActorTaskActive());
+
+  // The actor keeps control while waiting on the user, e.g. for a side-panel
+  // confirmation.
+  task->Interrupt(/*retain_user_control=*/false);
+  EXPECT_TRUE(client()->IsActorTaskActive());
+  task->Uninterrupt(std::nullopt);
+
+  task->Interrupt(/*retain_user_control=*/true);
+  EXPECT_FALSE(client()->IsActorTaskActive());
+
+  task->Pause(/*from_actor=*/false);
+  EXPECT_FALSE(client()->IsActorTaskActive());
+  EXPECT_TRUE(client()->IsTabInActorMode());
+
+  task->Resume();
+  EXPECT_TRUE(client()->IsActorTaskActive());
+
+  task->Pause(/*from_actor=*/true);
+  EXPECT_FALSE(client()->IsActorTaskActive());
+
+  actor_service->StopTask(task->id(),
+                          actor::ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_FALSE(client()->IsActorTaskActive());
+}
+
 #endif  //  !BUILDFLAG(IS_ANDROID)
 
 // Tests that if there is no enablement service available to the profile, client

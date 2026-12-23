@@ -747,6 +747,11 @@ class AutofillClient {
   // one exists).
   virtual bool IsTabInActorMode() const;
 
+  // Returns true if an actor task is actively actuating on the tab. Unlike
+  // `IsTabInActorMode()`, returns false when the task is paused or under user
+  // control.
+  virtual bool IsActorTaskActive() const;
+
   // Returns the `ActorAutofillManager` for the current tab (if one exists).
   virtual ActorAutofillManager* GetActorAutofillManager();
 

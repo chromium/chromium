@@ -592,5 +592,25 @@ TEST_F(GmailOtpOptInCoordinatorTest,
   prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
 }
 
+TEST_F(GmailOtpOptInCoordinatorTest, SuppressesBubbleWhileActorTaskIsActive) {
+  SignIn();
+  client_.set_is_actor_task_active(true);
+  GmailOtpOptInCoordinator coordinator(client_, &gmail_otp_backend_,
+                                       session_user_data_);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble).Times(0);
+  SimulateOtpFieldDetected();
+  SimulateTickleReceived();
+  Mock::VerifyAndClearExpectations(&client_);
+  histogram_tester.ExpectTotalCount(kOptInStateHistogram, 0);
+
+  client_.set_is_actor_task_active(false);
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble);
+  SimulateTickleReceived();
+  histogram_tester.ExpectUniqueSample(kOptInStateHistogram,
+                                      GmailOtpOptInState::kNotDecided, 1);
+}
+
 }  // namespace
 }  // namespace autofill

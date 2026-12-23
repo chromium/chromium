@@ -90,6 +90,9 @@ void GmailOtpOptInCoordinator::OnOtpFieldsDetected() {
 }
 
 void GmailOtpOptInCoordinator::OnTickleReceived() {
+  if (client_->IsActorTaskActive()) {
+    return;
+  }
   const PrefService* prefs = client_->GetPrefs();
   CHECK(prefs);
   const std::optional<std::string> email =
