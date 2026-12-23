@@ -40,6 +40,9 @@ _findit_request_semaphore = threading.BoundedSemaphore(
 # old and new file, with ',count' left out when it's 1, e.g. '@@ -12,3 +14 @@'.
 HUNK_HEADER_RE = re.compile(rb'^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@', re.M)
 
+# Fuzz targets that depend on this launch a full browser in-process.
+IN_PROCESS_FUZZER_RUNNER = '//chrome/test/fuzzing:in_process_fuzzer_runner'
+
 
 class ChangedLines(NamedTuple):
   """The lines a CL changes in a file, by their line numbers before the CL."""
@@ -110,21 +113,49 @@ def run_gn_command(args: List[str]) -> List[str]:
     raise
 
 
-def find_all_fuzzer_targets(out_dir: str) -> List[str]:
-  """Finds all fuzz targets which are executable that depend on
-  :fuzzing_engine.
-  """
-  logging.info('Finding all fuzzer targets in %s...', out_dir)
+def _find_executable_reverse_deps(out_dir: str, target: str) -> List[str]:
+  """Finds executable targets in out_dir that depend on target."""
   args = [
     'refs',
     out_dir,
-    '//testing/libfuzzer:fuzzing_engine',
+    target,
     '--all',
     '--type=executable',
     '--as=label',
     '-q',
   ]
   return run_gn_command(args)
+
+
+def find_all_fuzzer_targets(out_dir: str) -> List[str]:
+  """Finds all fuzz targets which are executable that depend on
+  :fuzzing_engine.
+  """
+  logging.info('Finding all fuzzer targets in %s...', out_dir)
+  return _find_executable_reverse_deps(
+    out_dir, '//testing/libfuzzer:fuzzing_engine'
+  )
+
+
+def find_in_process_fuzzers(out_dir: str) -> Set[str]:
+  """Finds fuzz targets in out_dir that depend on IN_PROCESS_FUZZER_RUNNER."""
+  logging.info('Finding in-process fuzzers in %s...', out_dir)
+  # TODO(crbug.com/599857822): Also find BrowserFuzzTests such as
+  # SafeXmlParserFixture. They launch a full browser too, but don't depend on
+  # IN_PROCESS_FUZZER_RUNNER.
+  in_process_fuzzers = set(
+    _find_executable_reverse_deps(out_dir, IN_PROCESS_FUZZER_RUNNER)
+  )
+  if not in_process_fuzzers:
+    # The runner target only exists on non-Android builds whose fuzzing engine
+    # supports a custom main. On other builds, or if it's renamed, gn refs -q
+    # prints nothing and doesn't fail.
+    logging.warning(
+      'No in-process fuzzers found in %s. Is %s missing from that build?',
+      out_dir,
+      IN_PROCESS_FUZZER_RUNNER,
+    )
+  return in_process_fuzzers
 
 
 def find_reverse_deps(out_dir: str, gn_file_path: str) -> Set[str]:
@@ -327,20 +358,21 @@ def findit_fuzzer_name(fuzzer: Optional[str]) -> str:
 
 
 def find_affected_fuzzers_for_file(
-  file_path: str, out_dir: str, all_fuzzers: Set[str], revision: str
+  file_path: str, out_dir: str, eligible_fuzzers: Set[str], revision: str
 ) -> Tuple[str, Dict[str, Set[int]]]:
   """Finds fuzzers whose Findit coverage report covers at least one line
   changed by revision in file_path.
 
-  Starts from reverse-dep fuzzers of file_path. Drops all of them if Findit's
-  aggregated report has no data for the file (e.g. a new file) or shows no
-  changed line executed; otherwise keeps each fuzzer whose own report at the
-  same commit covers a changed line.
+  Starts from the fuzzers in eligible_fuzzers that depend on file_path. Drops
+  all of them if Findit's aggregated report has no data for the file (e.g. a
+  new file) or shows no changed line executed; otherwise keeps each fuzzer whose
+  own report at the same commit covers a changed line.
 
   Args:
     file_path: Repo-relative path of the modified source file.
     out_dir: Build directory to query GN reverse dependencies from.
-    all_fuzzers: GN labels of all fuzzer executables in out_dir.
+    eligible_fuzzers: GN labels of the fuzzer executables in out_dir that may
+      be picked.
     revision: The CL's commit.
 
   Returns:
@@ -369,7 +401,7 @@ def find_affected_fuzzers_for_file(
     )
     return gn_path, {}
 
-  candidate_fuzzers = reverse_deps & all_fuzzers
+  candidate_fuzzers = reverse_deps & eligible_fuzzers
   if not candidate_fuzzers:
     return gn_path, {}
 
@@ -442,19 +474,18 @@ def find_affected_fuzzers_for_file(
 def get_affected_fuzzers(
   modified_files: List[str],
   out_dir: str,
-  all_fuzzers: List[str],
+  eligible_fuzzers: Set[str],
   revision: str,
 ) -> Dict[str, Set[Tuple[str, int]]]:
   """Maps each fuzzer to the changed lines it covers, as (gn_path,
   report line) pairs.
   """
   affected_map: Dict[str, Set[Tuple[str, int]]] = {}
-  all_fuzzers_set = set(all_fuzzers)
 
   with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
     futures = [
       executor.submit(
-        find_affected_fuzzers_for_file, f, out_dir, all_fuzzers_set, revision
+        find_affected_fuzzers_for_file, f, out_dir, eligible_fuzzers, revision
       )
       for f in modified_files
     ]
@@ -785,7 +816,8 @@ def main():
     required=True,
     help='File to write the GN labels of at most --max-fuzzers '
     'fuzzers to, as {"fuzzers": [label, ...]}. Written whenever the script '
-    'exits 0, with {"fuzzers": []} if no fuzzers are found.',
+    'exits 0, with {"fuzzers": []} if no fuzzers are found. Always excludes '
+    'in-process fuzzers, even when no other fuzzer covers the change.',
   )
 
   args = parser.parse_args()
@@ -825,8 +857,16 @@ def main():
     )
     return 1
 
+  # Skip in-process fuzzers. Each one launches a full browser, is slow to
+  # compile, and needs about 4 GB of memory. Usually the only changed lines it
+  # hits run without fuzz input (at browser startup or in harness setup), so it
+  # rarely fuzzes the change.
+  in_process_fuzzers = find_in_process_fuzzers(args.out_dir)
+  logging.info('Skipping %d in-process fuzzers.', len(in_process_fuzzers))
+  eligible_fuzzers = set(all_fuzzers) - in_process_fuzzers
+
   affected_fuzzers_map = get_affected_fuzzers(
-    modified_files, args.out_dir, all_fuzzers, args.revision
+    modified_files, args.out_dir, eligible_fuzzers, args.revision
   )
 
   if len(affected_fuzzers_map) <= args.max_fuzzers:

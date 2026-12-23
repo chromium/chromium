@@ -259,14 +259,14 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
     )
 
     modified_files = ['file1.cc', 'file2.cc', 'file3.cc']
-    all_fuzzers = [
+    eligible_fuzzers = {
       '//fuzzer1:fuzzer1',
       '//fuzzer2:fuzzer2',
       '//fuzzer3:fuzzer3',
-    ]
+    }
 
     affected = find_affected_coverage_guided_fuzzers.get_affected_fuzzers(
-      modified_files, 'out/test', all_fuzzers, 'abc'
+      modified_files, 'out/test', eligible_fuzzers, 'abc'
     )
 
     # Each fuzzer maps to the (file, report_line) pairs it covers; '//file3.cc'
@@ -323,10 +323,10 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
     )
 
     modified_files = ['file1.cc', 'file2.cc']
-    all_fuzzers = ['//fuzzer1:fuzzer1']
+    eligible_fuzzers = {'//fuzzer1:fuzzer1'}
 
     affected = find_affected_coverage_guided_fuzzers.get_affected_fuzzers(
-      modified_files, 'out/test', all_fuzzers, 'abc'
+      modified_files, 'out/test', eligible_fuzzers, 'abc'
     )
 
     # The reverse deps of '//file2.cc' can't be computed, so no fuzzer is
@@ -562,7 +562,7 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
     self._mock_findit({'any': make_findit_response()})
     with self.assertRaises(subprocess.CalledProcessError):
       find_affected_coverage_guided_fuzzers.get_affected_fuzzers(
-        ['file1.cc'], 'out/test', ['//fuzzer1:fuzzer1'], 'abc'
+        ['file1.cc'], 'out/test', {'//fuzzer1:fuzzer1'}, 'abc'
       )
 
   def test_run_gn_command_success(self):
@@ -808,11 +808,76 @@ class FindAffectedCoverageGuidedFuzzersTest(unittest.TestCase):
         'git diff --name-only --diff-filter=d -z abc~ abc',
         f'gn refs {out_dir} //testing/libfuzzer:fuzzing_engine '
         '--all --type=executable --as=label -q',
+        f'gn refs {out_dir} //chrome/test/fuzzing:in_process_fuzzer_runner '
+        '--all --type=executable --as=label -q',
         f'gn refs {out_dir} --all --as=label -q //file1.cc',
         'git diff-tree -U0 --text abc~ abc -- file1.cc',
         f'git diff-tree -U0 --text abc~ {REPORT_REVISION} -- file1.cc',
       ],
     )
+
+  def test_main_skips_in_process_fuzzers(self):
+    in_process_fuzzer = '//chrome/test/fuzzing:html_in_process_fuzzer'
+    self._set_subprocess_run_side_effect(
+      git_diff_stdout='file1.cc\0',
+      gn_refs_mapping={
+        '//testing/libfuzzer:fuzzing_engine': (
+          f'//fuzzer:fuzzer\n{in_process_fuzzer}\n'
+        ),
+        '//chrome/test/fuzzing:in_process_fuzzer_runner': (
+          f'{in_process_fuzzer}\n'
+        ),
+        '//file1.cc': f'//fuzzer:fuzzer\n{in_process_fuzzer}\n',
+      },
+    )
+    out_dir = self.make_out_dir()
+    findit_queries = self._mock_findit(
+      {
+        'any': make_findit_response(),
+        'fuzzer': make_findit_response(),
+        'html_in_process_fuzzer': make_findit_response(),
+      }
+    )
+
+    with mock.patch('sys.argv', main_argv(out_dir)):
+      self.assertEqual(find_affected_coverage_guided_fuzzers.main(), 0)
+    # Both fuzzers cover the changed lines, but only the regular one is picked.
+    self.assertEqual(
+      read_output_json(out_dir), {'fuzzers': ['//fuzzer:fuzzer']}
+    )
+    # The in-process fuzzer's coverage isn't even fetched.
+    queried_fuzzer_names = {fuzzer_name for _, fuzzer_name, _ in findit_queries}
+    self.assertNotIn('html_in_process_fuzzer', queried_fuzzer_names)
+
+  def test_main_picks_no_fuzzers_if_only_in_process_fuzzers_cover_changes(
+    self,
+  ):
+    in_process_fuzzer = '//chrome/test/fuzzing:html_in_process_fuzzer'
+    self._set_subprocess_run_side_effect(
+      git_diff_stdout='file1.cc\0',
+      gn_refs_mapping={
+        '//testing/libfuzzer:fuzzing_engine': (
+          f'//fuzzer:fuzzer\n{in_process_fuzzer}\n'
+        ),
+        '//chrome/test/fuzzing:in_process_fuzzer_runner': (
+          f'{in_process_fuzzer}\n'
+        ),
+        '//file1.cc': f'//fuzzer:fuzzer\n{in_process_fuzzer}\n',
+      },
+    )
+    out_dir = self.make_out_dir()
+    self._mock_findit(
+      {
+        'any': make_findit_response(),
+        'fuzzer': make_findit_response(covered=False),
+        'html_in_process_fuzzer': make_findit_response(),
+      }
+    )
+
+    with mock.patch('sys.argv', main_argv(out_dir)):
+      self.assertEqual(find_affected_coverage_guided_fuzzers.main(), 0)
+    # Rather than fall back to the in-process fuzzer, pick nothing.
+    self.assertEqual(read_output_json(out_dir), {'fuzzers': []})
 
   def test_main_sorts_fuzzers_if_all_fit(self):
     self._set_subprocess_run_side_effect(
