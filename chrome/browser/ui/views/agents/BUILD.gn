@@ -74,6 +74,7 @@ source_set("agents") {
   sources = [
     "agent_button_base.cc",
     "agent_button_base.h",
+    "agent_buttons_container_interface.h",
     "agent_conversation_summary.cc",
     "agent_conversation_summary.h",
     "agent_flyout_bubble_controller.h",
@@ -355,6 +356,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/extensions:extension_popup",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/common:chrome_features",
     "//chrome/test/base:chrome_test_utils",

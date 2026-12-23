@@ -47,6 +47,7 @@
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -206,7 +207,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   if (auto* provider = ToolbarButtonProvider::From(browser());
       provider && provider->GetAgentToolbarButtonsContainer()) {
     EXPECT_EQ(kAgentIdA, provider->GetAgentToolbarButtonsContainer()
-                             ->active_side_panel_extension_id());
+                             ->GetActiveSidePanelExtensionId());
   }
 
   // Switching to unbound `tab2` hides the side panel without closing `pane_a`.
@@ -218,7 +219,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   if (auto* provider = ToolbarButtonProvider::From(browser());
       provider && provider->GetAgentToolbarButtonsContainer()) {
     EXPECT_EQ(std::nullopt, provider->GetAgentToolbarButtonsContainer()
-                                ->active_side_panel_extension_id());
+                                ->GetActiveSidePanelExtensionId());
   }
   ASSERT_TRUE(pane_manager()->GetPane(pane_a->pane_id).has_value());
   EXPECT_EQ(wc_a, pane_manager()->GetWebContents(pane_a->pane_id));
@@ -468,7 +469,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NE(nullptr, provider);
   auto* container = provider->GetAgentToolbarButtonsContainer();
   ASSERT_NE(nullptr, container);
-  EXPECT_EQ(kAgentIdA, container->active_side_panel_extension_id());
+  EXPECT_EQ(kAgentIdA, container->GetActiveSidePanelExtensionId());
 
   // Register a `kExtension` side panel entry for the same agent (along with
   // its required `BrowserActions` item) and switch to it. `OnEntryWillHide()`
@@ -495,7 +496,7 @@ IN_PROC_BROWSER_TEST_F(
   side_panel_ui->Show(ext_key);
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return side_panel_ui->IsSidePanelEntryShowing(ext_key); }));
-  EXPECT_EQ(kAgentIdA, container->active_side_panel_extension_id());
+  EXPECT_EQ(kAgentIdA, container->GetActiveSidePanelExtensionId());
 }
 
 class AgentSidePanelCoordinatorAnimatedBrowserTest
@@ -1071,10 +1072,10 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
 IN_PROC_BROWSER_TEST_F(
     AgentSidePanelCoordinatorBrowserTest,
     UnpinnedAgentPopsOutAndHighlightsOnShowThenHidesOnClose) {
-  auto* provider = ToolbarButtonProvider::From(browser());
-  ASSERT_NE(nullptr, provider);
   AgentToolbarButtonsContainer* container =
-      provider->GetAgentToolbarButtonsContainer();
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->toolbar()
+          ->agent_buttons_container_for_testing();
   ASSERT_NE(nullptr, container);
 
   auto find_button =
@@ -1116,7 +1117,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(pane_a.has_value()) << pane_a.error();
 
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
-  EXPECT_EQ(kAgentIdA, container->active_side_panel_extension_id());
+  EXPECT_EQ(kAgentIdA, container->GetActiveSidePanelExtensionId());
   EXPECT_TRUE(container->GetVisible());
   EXPECT_TRUE(button_a->GetVisible());
   EXPECT_TRUE(button_a->is_side_panel_active());
@@ -1145,7 +1146,7 @@ IN_PROC_BROWSER_TEST_F(
   tab_strip->ActivateTabAt(1);
   EXPECT_FALSE(container_became_hidden);
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
-  EXPECT_EQ(kAgentIdB, container->active_side_panel_extension_id());
+  EXPECT_EQ(kAgentIdB, container->GetActiveSidePanelExtensionId());
   EXPECT_TRUE(container->GetVisible());
   EXPECT_FALSE(button_a->GetVisible());
   EXPECT_FALSE(button_a->is_side_panel_active());
@@ -1154,7 +1155,7 @@ IN_PROC_BROWSER_TEST_F(
 
   coordinator()->TriggerCloseForTesting();
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
-  EXPECT_EQ(std::nullopt, container->active_side_panel_extension_id());
+  EXPECT_EQ(std::nullopt, container->GetActiveSidePanelExtensionId());
   EXPECT_FALSE(button_b->GetVisible());
   EXPECT_FALSE(button_b->is_side_panel_active());
   EXPECT_FALSE(container->GetVisible());

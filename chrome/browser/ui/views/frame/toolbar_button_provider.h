@@ -23,7 +23,7 @@ class ToolbarButton;
 class WebUIToolbarWebView;
 
 namespace agents {
-class AgentToolbarButtonsContainer;
+class AgentButtonsContainerInterface;
 }  // namespace agents
 
 namespace page_actions {
@@ -53,9 +53,9 @@ class ToolbarButtonProvider {
   // Gets the PinnedToolbarActions.
   virtual PinnedToolbarActions* GetPinnedToolbarActions() = 0;
 
-  // Returns the AgentToolbarButtonsContainer, or nullptr if the toolbar does
+  // Returns the active agent buttons container, or nullptr if the toolbar does
   // not host agent buttons.
-  virtual agents::AgentToolbarButtonsContainer*
+  virtual agents::AgentButtonsContainerInterface*
   GetAgentToolbarButtonsContainer() = 0;
 
   // Get the default size for toolbar buttons.

@@ -12,6 +12,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/ui/views/agents/agent_buttons_container_interface.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "extensions/common/extension_id.h"
@@ -39,7 +40,8 @@ class AgentNotificationCenterButtonBase;
 // most one flyout is open or loading at a time. Self-contained so that it can
 // be placed in either the toolbar or the horizontal tab strip.
 class AgentToolbarButtonsContainer : public views::View,
-                                     public AgentService::Observer {
+                                     public AgentService::Observer,
+                                     public AgentButtonsContainerInterface {
   METADATA_HEADER(AgentToolbarButtonsContainer, views::View)
 
  public:
@@ -108,23 +110,14 @@ class AgentToolbarButtonsContainer : public views::View,
   // flyout if it is showing.
   void CloseFlyout();
 
-  // Returns whether `extension_id` is an agent tracked by `AgentService`, even
-  // if its button is currently unpinned.
-  bool HandlesAgent(const extensions::ExtensionId& extension_id) const;
-
-  const std::optional<extensions::ExtensionId>& active_side_panel_extension_id()
-      const {
-    return active_side_panel_extension_id_;
-  }
-
-  // Marks `extension_id`'s button as having an active side panel, clearing any
-  // previously active button. Pass std::nullopt to clear all buttons.
+  // AgentButtonsContainerInterface:
+  bool HandlesAgent(const extensions::ExtensionId& extension_id) const override;
+  const std::optional<extensions::ExtensionId>& GetActiveSidePanelExtensionId()
+      const override;
   void SetActiveSidePanelExtensionId(
-      std::optional<extensions::ExtensionId> extension_id);
-
-  // Clears the active side panel state if it currently matches `extension_id`.
+      std::optional<extensions::ExtensionId> extension_id) override;
   void ClearActiveSidePanelExtensionId(
-      const extensions::ExtensionId& extension_id);
+      const extensions::ExtensionId& extension_id) override;
 
   AgentFlyoutBubbleController& flyout_for_testing() { return flyout_; }
 

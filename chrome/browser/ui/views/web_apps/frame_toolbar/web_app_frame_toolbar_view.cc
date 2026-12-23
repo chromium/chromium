@@ -275,7 +275,7 @@ PinnedToolbarActions* WebAppFrameToolbarView::GetPinnedToolbarActions() {
   return right_container_->pinned_toolbar_actions_container();
 }
 
-agents::AgentToolbarButtonsContainer*
+agents::AgentButtonsContainerInterface*
 WebAppFrameToolbarView::GetAgentToolbarButtonsContainer() {
   return nullptr;
 }

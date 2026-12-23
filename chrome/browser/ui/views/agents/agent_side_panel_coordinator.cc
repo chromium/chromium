@@ -38,9 +38,9 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/agents/agent_buttons_container_interface.h"
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_chip.h"
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_controller.h"
-#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
@@ -937,7 +937,7 @@ void AgentSidePanelCoordinator::UpdateToolbarActiveAgent(
     const extensions::ExtensionId& agent_id) {
   ToolbarButtonProvider* provider =
       ToolbarButtonProvider::From(&browser_.get());
-  AgentToolbarButtonsContainer* container =
+  AgentButtonsContainerInterface* container =
       provider ? provider->GetAgentToolbarButtonsContainer() : nullptr;
   if (!container) {
     return;
@@ -957,7 +957,7 @@ void AgentSidePanelCoordinator::ClearToolbarActiveAgent() {
   }
   ToolbarButtonProvider* provider =
       ToolbarButtonProvider::From(&browser_.get());
-  AgentToolbarButtonsContainer* container =
+  AgentButtonsContainerInterface* container =
       provider ? provider->GetAgentToolbarButtonsContainer() : nullptr;
   if (container) {
     container->ClearActiveSidePanelExtensionId(highlighted_toolbar_agent_id_);

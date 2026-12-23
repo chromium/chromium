@@ -1312,7 +1312,7 @@ void ToolbarView::UpdateAgentButtonsVisibility() {
     auto* to_container =
         show_in_tabstrip ? tabstrip_container : agent_buttons_container_.get();
     if (const auto& active_id =
-            from_container->active_side_panel_extension_id()) {
+            from_container->GetActiveSidePanelExtensionId()) {
       to_container->SetActiveSidePanelExtensionId(active_id);
       from_container->SetActiveSidePanelExtensionId(std::nullopt);
     }
@@ -2100,7 +2100,7 @@ PinnedToolbarActions* ToolbarView::GetPinnedToolbarActions() {
   return pinned_toolbar_actions_;
 }
 
-agents::AgentToolbarButtonsContainer*
+agents::AgentButtonsContainerInterface*
 ToolbarView::GetAgentToolbarButtonsContainer() {
   if (ShouldShowAgentsInTabStrip()) {
     return browser_view_->GetTabStripAgentToolbarButtonsContainer();

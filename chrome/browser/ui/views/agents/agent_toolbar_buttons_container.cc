@@ -210,6 +210,11 @@ bool AgentToolbarButtonsContainer::HandlesAgent(
   return agent_service_->GetAgent(extension_id) != nullptr;
 }
 
+const std::optional<extensions::ExtensionId>&
+AgentToolbarButtonsContainer::GetActiveSidePanelExtensionId() const {
+  return active_side_panel_extension_id_;
+}
+
 void AgentToolbarButtonsContainer::SetActiveSidePanelExtensionId(
     std::optional<extensions::ExtensionId> extension_id) {
   if (active_side_panel_extension_id_ == extension_id) {

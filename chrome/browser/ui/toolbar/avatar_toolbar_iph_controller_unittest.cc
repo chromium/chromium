@@ -45,7 +45,7 @@ class MockToolbarButtonProvider : public ToolbarButtonProvider {
               (),
               (override));
   MOCK_METHOD(PinnedToolbarActions*, GetPinnedToolbarActions, (), (override));
-  MOCK_METHOD(agents::AgentToolbarButtonsContainer*,
+  MOCK_METHOD(agents::AgentButtonsContainerInterface*,
               GetAgentToolbarButtonsContainer,
               (),
               (override));
