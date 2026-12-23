@@ -116,6 +116,7 @@
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/composebox_features.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/page_info/page_info.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -5216,6 +5217,8 @@ class ContextualTasksExtensionTabPickerInteractiveUiTest
     enabled.push_back({kEnableContextualTasksPinButtonInToolbar, {}});
     enabled.push_back({kContextualTasksForceEntryPointEligibility, {}});
     enabled.push_back({extensions_features::kApiContextualTasksPrivate, {}});
+    enabled.push_back({omnibox::kWebUIOmniboxAskGAboutThisPage,
+                       {{"Omnibox_AskGCoBrowse", "true"}}});
     std::vector<base::test::FeatureRef> disabled = GetDefaultDisabledFeatures();
     std::erase(disabled, kContextualTasksRearchitecture);
     std::erase(disabled, kContextualTasksSidePanelRearchitecture);
@@ -5539,6 +5542,180 @@ IN_PROC_BROWSER_TEST_P(
                                                   &clear_message));
         EXPECT_EQ(
             clear_message.on_suggest_inputs_changed().added_contexts_size(), 0);
+      }));
+}
+
+// This tests the following CUJ:
+//  (1) User navigates a browser tab to an eligible webpage.
+//  (2) User invokes the Omnibox "Ask Google about this page" entry point,
+//      opening the Contextual Tasks side panel in zero state.
+//  (3) The AI Mode page connects the extension search channel, completes the
+//      handshake, and sends an initial zero-state OnPageChanged(true) message.
+//  (4) Without opening or clicking the tab picker, the active tab context is
+//      immediately uploaded as an explicit attachment, survives OnPageChanged,
+//      and delivers an OnSuggestInputsChanged message with the uploaded tab's
+//      AddedContext to the AI Mode page.
+IN_PROC_BROWSER_TEST_P(
+    ContextualTasksExtensionTabPickerInteractiveUiTest,
+    OmniboxAskGoogleImmediatelyUploadsAndEmitsOnSuggestInputsChanged) {
+  SkipIfIncognito(
+      "Contextual Tasks component extension is not enabled in Incognito.");
+
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
+  const GURL article_url = embedded_test_server()->GetURL("/title1.html");
+
+  RunTestSequence(
+      // (1) Navigate the primary tab to an eligible webpage.
+      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
+      NavigateWebContents(kPrimaryTab, article_url),
+      WaitForWebContentsPainted(kPrimaryTab),
+      WaitForWebContentsReady(kPrimaryTab, article_url),
+
+      // (2) Invoke the Omnibox "Ask Google about this page" entry point to open
+      // the Contextual Tasks side panel in zero state.
+      Do([&]() {
+        content::WebContents* active_contents =
+            browser()->tab_strip_model()->GetActiveWebContents();
+        ASSERT_NE(active_contents, nullptr);
+        LensSearchController* lens_controller =
+            LensSearchController::FromTabWebContents(active_contents);
+        ASSERT_NE(lens_controller, nullptr);
+        lens_controller->StartZeroStateSessionInSidePanel(
+            omnibox::ChromeAimEntryPoint::
+                DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+            lens::LensOverlayInvocationSource::kOmniboxPageAction,
+            LensSearchController::ZeroStateSidePanelOptions{
+                .upload_active_tab_context_immediately = true,
+            });
+      }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      NameViewRelative(kContextualTasksSidePanelWebViewElementId,
+                       "AskGoogleSidePanelContentWebViewName",
+                       [](ContextualTasksWebView* web_view) -> views::View* {
+                         return web_view->content_web_view();
+                       }),
+      InstrumentNonTabWebView(kSidePanelWebContentsId,
+                              "AskGoogleSidePanelContentWebViewName"),
+      WaitForWebContentsReady(kSidePanelWebContentsId),
+
+      // (3)-(4) Connect the search channel, verify the active tab is
+      // immediately uploaded and emitted via OnSuggestInputsChanged without
+      // touching the tab picker, and verify AIM's initial OnPageChanged(true)
+      // preserves the pre-staged upload and re-emits context state.
+      Do([&]() {
+        content::WebContents* side_panel_contents =
+            ContextualTasksPanelController::From(browser())
+                ->GetActiveWebContents();
+        ASSERT_NE(side_panel_contents, nullptr);
+        content::RenderFrameHost* tab_picker_rfh =
+            MountAndWaitForTabPickerFrame(side_panel_contents);
+        ASSERT_NE(tab_picker_rfh, nullptr);
+
+        lens::ClientToSearchMessage add_message;
+        ASSERT_TRUE(WaitForOnSuggestInputsChanged(
+            side_panel_contents, /*expected_contexts_count=*/1, &add_message));
+        ASSERT_EQ(add_message.on_suggest_inputs_changed().added_contexts_size(),
+                  1);
+        const auto& added =
+            add_message.on_suggest_inputs_changed().added_contexts(0);
+        EXPECT_EQ(added.search_session_id(), "test_search_session_id");
+        EXPECT_GT(added.request_id().uuid(), 0u);
+        EXPECT_EQ(added.request_id().media_type(),
+                  lens::LensOverlayRequestId::MEDIA_TYPE_WEBPAGE_AND_IMAGE);
+        EXPECT_EQ(added.contextual_input_upload_type(),
+                  lens::LensOverlayContextualInputUploadType::
+                      CONTEXTUAL_INPUT_UPLOAD_TYPE_EXPLICIT);
+
+        // Send AIM's initial zero-state `OnPageChanged(true)` over the
+        // extension search channel and wait via JS (which pumps nested tasks)
+        // for the re-emitted context state messages.
+        EXPECT_TRUE(content::ExecJs(side_panel_contents,
+                                    "window.receivedSearchMessages = [];"));
+        lens::SearchToClientMessage page_changed_msg;
+        page_changed_msg.mutable_on_page_changed()->set_is_zero_state(true);
+        std::string serialized;
+        ASSERT_TRUE(page_changed_msg.SerializeToString(&serialized));
+        base::ListValue payload;
+        for (unsigned char byte : serialized) {
+          payload.Append(int{byte});
+        }
+        auto messages_after_page_change =
+            content::EvalJs(side_panel_contents, content::JsReplace(
+                                                     R"(
+              new Promise((resolve) => {
+                window.__aimSearchPort.postMessage(
+                    {type: 'chrome-search-channel', payload: $1});
+                const check = () => {
+                  if (window.receivedSearchMessages.length >= 3) {
+                    resolve(window.receivedSearchMessages.slice());
+                    return;
+                  }
+                  window.searchMessageWaiters.push(check);
+                };
+                check();
+              })
+            )",
+                                                     std::move(payload)));
+        ASSERT_TRUE(messages_after_page_change.is_ok());
+
+        bool saw_preserved_tab_count = false;
+        bool saw_preserved_explicit_context_state = false;
+        bool saw_preserved_suggest_inputs = false;
+        for (const auto& entry : messages_after_page_change.ExtractList()) {
+          std::string decoded;
+          ASSERT_TRUE(base::Base64Decode(entry.GetString(), &decoded));
+          lens::ClientToSearchMessage message;
+          ASSERT_TRUE(message.ParseFromString(decoded));
+          if (message.has_on_suggest_inputs_changed()) {
+            const auto& suggest_inputs = message.on_suggest_inputs_changed();
+            ASSERT_EQ(suggest_inputs.added_contexts_size(), 1);
+            const auto& reemitted = suggest_inputs.added_contexts(0);
+            EXPECT_EQ(reemitted.search_session_id(), added.search_session_id());
+            EXPECT_EQ(reemitted.request_id().uuid(), added.request_id().uuid());
+            EXPECT_EQ(reemitted.request_id().media_type(),
+                      added.request_id().media_type());
+            EXPECT_EQ(reemitted.contextual_input_upload_type(),
+                      added.contextual_input_upload_type());
+            saw_preserved_suggest_inputs = true;
+          }
+          if (message.has_on_context_library_state_changed() &&
+              message.on_context_library_state_changed().tab_count() == 1) {
+            saw_preserved_tab_count = true;
+          }
+          if (message.has_on_context_state_changed() &&
+              message.on_context_state_changed().context_state() ==
+                  lens::ClientToSearchMessage::OnContextStateChanged::
+                      CONTEXT_STATE_READY &&
+              message.on_context_state_changed().has_explicit_context()) {
+            saw_preserved_explicit_context_state = true;
+          }
+        }
+        EXPECT_TRUE(saw_preserved_tab_count);
+        EXPECT_TRUE(saw_preserved_explicit_context_state);
+        EXPECT_TRUE(saw_preserved_suggest_inputs);
+
+        auto* user_data = ContextualTasksWebContentsUserData::FromWebContents(
+            side_panel_contents);
+        ASSERT_NE(user_data, nullptr);
+        EXPECT_EQ(user_data->GetPageState(),
+                  ContextualTasksWebContentsUserData::PageState::kZeroState);
+
+        EXPECT_EQ(true, content::EvalJs(tab_picker_rfh, R"(
+          new Promise((resolve) => {
+            const check = () => {
+              const app = document.querySelector('tab-picker-app');
+              const item = app?.shadowRoot?.querySelector(
+                  'button.dropdown-item[data-index="0"]');
+              if (app?.selectedTabs.length === 1 &&
+                  item?.querySelector('.share-tabs-check')) {
+                resolve(true);
+                return;
+              }
+              setTimeout(check, 10);
+            };
+            check();
+          })
+        )"));
       }));
 }
 

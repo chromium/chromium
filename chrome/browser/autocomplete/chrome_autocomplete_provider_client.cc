@@ -888,10 +888,15 @@ void ChromeAutocompleteProviderClient::OpenCoBrowsePanel() {
                   ? tabs::TabInterface::MaybeGetFromContents(web_contents)
                   : nullptr;
   if (auto* lens_controller = LensSearchController::From(tab)) {
+    const bool open_lens_overlay =
+        omnibox::kAskGCoBrowseWithVisualSelection.Get();
     lens_controller->StartZeroStateSessionInSidePanel(
         omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
         lens::LensOverlayInvocationSource::kOmniboxPageAction,
-        /*open_lens_overlay=*/omnibox::kAskGCoBrowseWithVisualSelection.Get());
+        LensSearchController::ZeroStateSidePanelOptions{
+            .open_lens_overlay = open_lens_overlay,
+            .upload_active_tab_context_immediately = !open_lens_overlay,
+        });
 
     // Focus the side panel so that focus is not left on the omnibox.
     BrowserWindowInterface* bwi =
