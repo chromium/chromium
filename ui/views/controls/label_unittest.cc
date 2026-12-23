@@ -517,6 +517,40 @@ TEST_F(LabelTest, ElideBehaviorMinimumWidth) {
   EXPECT_EQ(text, label()->GetDisplayTextForTesting());
 }
 
+TEST_F(LabelTest, SetBorderUpdatesElidedDisplayText) {
+  label()->SetText(u"This is example text.");
+  label()->SetElideBehavior(gfx::ELIDE_TAIL);
+  label()->SizeToPreferredSize();
+
+  const std::u16string full_text(label()->GetDisplayTextForTesting());
+  ASSERT_EQ(label()->GetText(), full_text);
+  EXPECT_TRUE(label()->GetTooltipText().empty());
+
+  int truncation_callback_count = 0;
+  label()->AddDisplayTextTruncationCallback(
+      base::BindRepeating([](int* count, Label*) { ++*count; },
+                          base::Unretained(&truncation_callback_count)));
+
+  const int width = label()->width();
+  ASSERT_GT(width, 24);
+  label()->SetBorder(CreateEmptyBorder(gfx::Insets::TLBR(0, 0, 0, width - 24)));
+  ASSERT_EQ(24, label()->GetContentsBounds().width());
+  EXPECT_NE(full_text, label()->GetDisplayTextForTesting());
+  EXPECT_EQ(full_text, label()->GetTooltipText());
+  EXPECT_EQ(1, truncation_callback_count);
+
+  label()->SetBorder(CreateEmptyBorder(gfx::Insets::TLBR(0, width, 0, 0)));
+  ASSERT_EQ(0, label()->GetContentsBounds().width());
+  EXPECT_TRUE(label()->GetDisplayTextForTesting().empty());
+  EXPECT_EQ(full_text, label()->GetTooltipText());
+  EXPECT_EQ(2, truncation_callback_count);
+
+  label()->SetBorder(nullptr);
+  EXPECT_EQ(full_text, label()->GetDisplayTextForTesting());
+  EXPECT_TRUE(label()->GetTooltipText().empty());
+  EXPECT_EQ(3, truncation_callback_count);
+}
+
 TEST_F(LabelTest, MultiLineProperty) {
   EXPECT_FALSE(label()->GetMultiLine());
   label()->SetMultiLine(true);

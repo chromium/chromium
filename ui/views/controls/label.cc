@@ -40,6 +40,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/accessibility/views_utilities_aura.h"
 #include "ui/views/background.h"
+#include "ui/views/border.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/property_effects.h"
@@ -1207,6 +1208,31 @@ bool Label::CanHandleAccelerators() const {
   // related comment in BrowserView::CutCopyPaste.
   return HasFocus() && GetRenderTextForSelectionController() &&
          View::CanHandleAccelerators();
+}
+
+void Label::SetBorder(std::unique_ptr<Border> b) {
+  const gfx::Rect old_contents_bounds = GetContentsBounds();
+  View::SetBorder(std::move(b));
+  const gfx::Rect new_contents_bounds = GetContentsBounds();
+  if (new_contents_bounds == old_contents_bounds ||
+      (new_contents_bounds.IsEmpty() && old_contents_bounds.IsEmpty())) {
+    return;
+  }
+
+  if (display_text_) {
+    if (new_contents_bounds.IsEmpty()) {
+      ClearDisplayText();
+    } else {
+      gfx::Rect rect = new_contents_bounds;
+      // Match MaybeBuildDisplayText(), which reserves space for the label's
+      // configured text shadows before laying out the painted text.
+      rect.Inset(-gfx::ShadowValue::GetMargin(GetShadows()));
+      display_text_->SetDisplayRect(rect);
+    }
+  }
+
+  UpdateTooltipText();
+  OnDisplayTextTruncation();
 }
 
 #if BUILDFLAG(SUPPORTS_AX_TEXT_OFFSETS)

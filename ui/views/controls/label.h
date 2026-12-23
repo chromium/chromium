@@ -362,6 +362,7 @@ class VIEWS_EXPORT Label : public View,
   View* GetTooltipHandlerForPoint(const gfx::Point& point) override;
   bool GetCanProcessEventsWithinSubtree() const override;
   WordLookupClient* GetWordLookupClient() override;
+  void SetBorder(std::unique_ptr<Border> b) override;
 
 #if BUILDFLAG(SUPPORTS_AX_TEXT_OFFSETS)
   void OnAccessibilityInitializing(ui::AXNodeData* data) override;
