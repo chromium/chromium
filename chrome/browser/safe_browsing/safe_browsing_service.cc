@@ -29,7 +29,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "chrome/browser/safe_browsing/chrome_user_population_helper.h"
 #include "chrome/browser/safe_browsing/db/chrome_sb_protocol_config_provider.h"
 #include "chrome/browser/safe_browsing/interstitials/chrome_safe_browsing_blocking_page_factory.h"
 #include "chrome/browser/safe_browsing/interstitials/chrome_ui_manager_delegate.h"
@@ -509,28 +508,6 @@ void SafeBrowsingServiceImpl::OnProfileAdded(Profile* profile) {
   profile_state.prefs_registrar = std::move(registrar);
   RefreshState();
   UpdateMinAllowedTimeForReferrerChains(profile);
-
-  std::unique_ptr<PrefChangeRegistrar> user_population_registrar =
-      std::make_unique<PrefChangeRegistrar>();
-  user_population_registrar->Init(pref_service);
-  user_population_registrar->Add(
-      prefs::kSafeBrowsingEnabled,
-      base::BindRepeating(&ClearCachedUserPopulation, profile,
-                          NoCachedPopulationReason::kChangeSbPref));
-  user_population_registrar->Add(
-      prefs::kSafeBrowsingScoutReportingEnabled,
-      base::BindRepeating(&ClearCachedUserPopulation, profile,
-                          NoCachedPopulationReason::kChangeSbPref));
-  user_population_registrar->Add(
-      prefs::kSafeBrowsingEnhanced,
-      base::BindRepeating(&ClearCachedUserPopulation, profile,
-                          NoCachedPopulationReason::kChangeSbPref));
-  user_population_registrar->Add(
-      unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled,
-      base::BindRepeating(&ClearCachedUserPopulation, profile,
-                          NoCachedPopulationReason::kChangeMbbPref));
-  profile_state.user_population_prefs_registrar =
-      std::move(user_population_registrar);
 
   // Record the current pref state for standard protection.
   UMA_HISTOGRAM_BOOLEAN(kSafeBrowsingEnabledHistogramName,

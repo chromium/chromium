@@ -4,9 +4,11 @@
 
 #include "chrome/browser/safe_browsing/chrome_user_population_helper.h"
 
-#include "base/metrics/histogram_functions.h"
-#include "base/no_destructor.h"
-#include "build/chromeos_buildflags.h"
+#include <stddef.h>
+
+#include <optional>
+#include <utility>
+
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -22,43 +24,6 @@
 #include "components/sync/service/sync_service.h"
 
 namespace safe_browsing {
-
-namespace {
-
-std::optional<ChromeUserPopulation>& GetCachedUserPopulation(Profile* profile) {
-  static base::NoDestructor<
-      std::map<Profile*, std::optional<ChromeUserPopulation>>>
-      instance;
-  return (*instance)[profile];
-}
-
-NoCachedPopulationReason& GetNoCachedPopulationReason(Profile* profile) {
-  static base::NoDestructor<std::map<Profile*, NoCachedPopulationReason>>
-      instance;
-  auto it = instance->find(profile);
-  if (it == instance->end()) {
-    (*instance)[profile] = NoCachedPopulationReason::kStartup;
-  }
-
-  return (*instance)[profile];
-}
-
-void ComparePopulationWithCache(Profile* profile,
-                                const ChromeUserPopulation& population) {
-  const std::optional<ChromeUserPopulation>& cached_population =
-      GetCachedUserPopulation(profile);
-  if (!cached_population) {
-    return;
-  }
-}
-
-}  // namespace
-
-void ClearCachedUserPopulation(Profile* profile,
-                               NoCachedPopulationReason reason) {
-  GetCachedUserPopulation(profile) = std::nullopt;
-  GetNoCachedPopulationReason(profile) = reason;
-}
 
 ChromeUserPopulation GetUserPopulationForProfile(Profile* profile) {
   // |profile| may be null in tests.
@@ -94,16 +59,11 @@ ChromeUserPopulation GetUserPopulationForProfile(Profile* profile) {
     num_loaded_profiles = profile_manager->GetLoadedProfiles().size();
   }
 
-  ChromeUserPopulation population = GetUserPopulation(
+  return GetUserPopulation(
       profile->GetPrefs(), profile->IsOffTheRecord(), is_history_sync_active,
       is_signed_in, is_under_advanced_protection,
       g_browser_process->browser_policy_connector(), std::move(num_profiles),
       std::move(num_loaded_profiles));
-
-  ComparePopulationWithCache(profile, population);
-  GetCachedUserPopulation(profile) = population;
-
-  return population;
 }
 
 ChromeUserPopulation::PageLoadToken GetPageLoadTokenForURL(Profile* profile,

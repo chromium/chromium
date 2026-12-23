@@ -399,9 +399,6 @@ class SafeBrowsingServiceImpl : public SafeBrowsingServiceInterface,
     // Tracks the safe browsing preference on this profile's PrefService.
     std::unique_ptr<PrefChangeRegistrar> prefs_registrar;
 
-    // Tracks preferences that require clearing the cached user population.
-    std::unique_ptr<PrefChangeRegistrar> user_population_prefs_registrar;
-
     // The time that real-time URL lookups are enabled for this profile.
     std::optional<base::Time> min_allowed_time_for_referrer_chains;
 
