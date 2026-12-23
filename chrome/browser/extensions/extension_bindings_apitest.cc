@@ -4,6 +4,8 @@
 
 // Contains holistic tests of the bindings infrastructure
 
+#include <vector>
+
 #include "base/run_loop.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -12,6 +14,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -21,6 +24,7 @@
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/process_manager.h"
+#include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
@@ -171,6 +175,66 @@ IN_PROC_BROWSER_TEST_F(ExtensionBindingsApiTest, ApiEnums) {
 // getModuleSystem().
 IN_PROC_BROWSER_TEST_F(ExtensionBindingsApiTest, ModuleSystem) {
   ASSERT_TRUE(RunExtensionTest("bindings/module_system")) << message_;
+}
+
+// Ensures that `chrome.test.getModuleSystem()` works in an MV3 service worker
+// without accessing the main-thread `ScriptContextSet` (protected by `CHECK`s)
+// while an extension page is loaded in the same renderer process. Regression
+// test for crbug.com/587321936.
+IN_PROC_BROWSER_TEST_F(ExtensionBindingsApiTest, ModuleSystemInServiceWorker) {
+  static constexpr char kManifest[] =
+      R"({
+           "name": "MV3 ModuleSystem Service Worker",
+           "version": "0.1",
+           "manifest_version": 3,
+           "background": {"service_worker": "background.js"}
+         })";
+  static constexpr char kBackgroundJs[] =
+      R"(
+         chrome.test.sendMessage('ready', () => {
+           chrome.test.assertTrue(
+               chrome.test.getModuleSystem(self) instanceof Object);
+           // Objects created in `V8SchemaRegistry`'s internal context have no
+           // associated `ScriptContext`.
+           chrome.test.assertEq(
+               undefined,
+               chrome.test.getModuleSystem(chrome.test.getApiDefinitions()));
+           chrome.test.notifyPass();
+         });
+       )";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackgroundJs);
+  test_dir.WriteFile(
+      FILE_PATH_LITERAL("page.html"),
+      "<!doctype html><html><body><script src=\"page.js\"></script>"
+      "</body></html>");
+  test_dir.WriteFile(FILE_PATH_LITERAL("page.js"), "window.loaded = true;");
+
+  ExtensionTestMessageListener ready_listener("ready",
+                                              ReplyBehavior::kWillReply);
+  ResultCatcher catcher;
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(web_contents, extension->GetResourceURL("page.html")));
+  ASSERT_EQ(true, content::EvalJs(web_contents, "window.loaded"));
+
+  std::vector<WorkerId> service_workers =
+      ProcessManager::Get(profile())->GetServiceWorkersForExtension(
+          extension->id());
+  ASSERT_EQ(1u, service_workers.size());
+  ASSERT_EQ(
+      content::RenderProcessHost::FromID(service_workers[0].render_process_id),
+      web_contents->GetPrimaryMainFrame()->GetProcess());
+
+  ready_listener.Reply("go");
+  EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
 }
 
 IN_PROC_BROWSER_TEST_F(ExtensionBindingsApiTest, NoExportOverriding) {

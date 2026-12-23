@@ -15,10 +15,10 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/renderer/console.h"
+#include "extensions/renderer/get_script_context.h"
 #include "extensions/renderer/renderer_extension_registry.h"
 #include "extensions/renderer/safe_builtins.h"
 #include "extensions/renderer/script_context.h"
-#include "extensions/renderer/script_context_set.h"
 #include "extensions/renderer/source_map.h"
 #include "extensions/renderer/v8_helpers.h"
 #include "gin/converter.h"
@@ -89,7 +89,7 @@ void Fatal(ScriptContext* context, const std::string& message) {
 
 void Warn(v8::Isolate* isolate, const std::string& message) {
   ScriptContext* script_context =
-      ScriptContextSet::GetContextByV8Context(isolate->GetCurrentContext());
+      GetScriptContextFromV8Context(isolate->GetCurrentContext());
   console::AddMessage(script_context,
                       blink::mojom::ConsoleMessageLevel::kWarning, message);
 }

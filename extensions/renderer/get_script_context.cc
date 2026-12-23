@@ -13,10 +13,16 @@
 namespace extensions {
 
 ScriptContext* GetScriptContextFromV8Context(v8::Local<v8::Context> context) {
+  if (worker_thread_util::IsWorkerThread()) {
+    ScriptContext* script_context = WorkerThreadDispatcher::GetScriptContext();
+    if (!script_context || context.IsEmpty() ||
+        script_context->v8_context() != context) {
+      return nullptr;
+    }
+    return script_context;
+  }
   ScriptContext* script_context =
-      worker_thread_util::IsWorkerThread()
-          ? WorkerThreadDispatcher::GetScriptContext()
-          : ScriptContextSet::GetContextByV8Context(context);
+      ScriptContextSet::GetContextByV8Context(context);
   DCHECK(!script_context || script_context->v8_context() == context);
   return script_context;
 }

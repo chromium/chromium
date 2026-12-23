@@ -12,6 +12,7 @@
 #include "content/public/renderer/worker_thread.h"
 #include "extensions/common/extension_api.h"
 #include "extensions/renderer/console.h"
+#include "extensions/renderer/get_script_context.h"
 #include "extensions/renderer/module_system.h"
 #include "extensions/renderer/script_context.h"
 #include "extensions/renderer/script_context_set.h"
@@ -125,8 +126,7 @@ void ObjectBackedNativeHandler::Router(
       handler_function_value->IsUndefined() ||
       !GetPrivate(context, data, kFeatureName, &feature_name_value) ||
       !feature_name_value->IsString()) {
-    ScriptContext* script_context =
-        ScriptContextSet::GetContextByV8Context(context);
+    ScriptContext* script_context = GetScriptContextFromV8Context(context);
     console::AddMessage(script_context,
                         blink::mojom::ConsoleMessageLevel::kError,
                         "Extension view no longer exists");

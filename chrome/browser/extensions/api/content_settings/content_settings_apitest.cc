@@ -3,6 +3,9 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -10,6 +13,8 @@
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
+#include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -32,6 +37,11 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/permissions/permission_manager.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/console_message.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/service_worker_context.h"
+#include "content/public/browser/service_worker_context_observer.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/webplugininfo.h"
 #include "content/public/test/browser_test.h"
@@ -41,11 +51,16 @@
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/process_manager.h"
+#include "extensions/browser/service_worker/service_worker_test_utils.h"
+#include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/common/extension_features.h"
+#include "extensions/test/extension_test_message_listener.h"
+#include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/schemeful_site.h"
 #include "net/dns/mock_host_resolver.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "components/keep_alive_registry/keep_alive_types.h"
@@ -458,6 +473,122 @@ IN_PROC_BROWSER_TEST_F(ExtensionContentSettingsApiTest, ConsoleErrorTest) {
   EXPECT_EQ(1u, console_observer.messages().size());
 }
 #endif  // BUILDFLAG(ENABLE_PLUGINS)
+
+// Ensures that calling a deprecated content setting (`plugins`) from an MV3
+// service worker does not access the main-thread `ScriptContextSet` (protected
+// by `CHECK`s) while an extension page is loaded in the same renderer process.
+// The call returns the fixed `block` value that deprecated `plugins` settings
+// always report and logs the deprecation warning on the worker, which proves
+// the worker performed the lookup. Regression test for crbug.com/587321936.
+IN_PROC_BROWSER_TEST_F(ExtensionContentSettingsApiTest,
+                       DeprecatedSettingInServiceWorker) {
+  // TODO(crbug.com/595301857): Deduplicate with `ConsoleMessageObserver` in
+  // `chrome/browser/extensions/service_worker_apitest.cc` (e.g., move to
+  // `service_worker_test_utils`).
+  class ServiceWorkerConsoleObserver
+      : public content::ServiceWorkerContextObserver {
+   public:
+    ServiceWorkerConsoleObserver(content::BrowserContext* browser_context,
+                                 std::u16string expected_message)
+        : expected_message_(std::move(expected_message)) {
+      scoped_observation_.Observe(
+          service_worker_test_utils::GetServiceWorkerContext(browser_context));
+    }
+
+    ServiceWorkerConsoleObserver(const ServiceWorkerConsoleObserver&) = delete;
+    ServiceWorkerConsoleObserver& operator=(
+        const ServiceWorkerConsoleObserver&) = delete;
+    ~ServiceWorkerConsoleObserver() override = default;
+
+    void Wait() { run_loop_.Run(); }
+
+    blink::mojom::ConsoleMessageLevel message_level() const {
+      return message_level_;
+    }
+
+   private:
+    void OnReportConsoleMessage(
+        int64_t version_id,
+        const GURL& scope,
+        const content::ConsoleMessage& message) override {
+      if (message.message != expected_message_) {
+        return;
+      }
+      message_level_ = message.message_level;
+      scoped_observation_.Reset();
+      run_loop_.Quit();
+    }
+
+    std::u16string expected_message_;
+    blink::mojom::ConsoleMessageLevel message_level_ =
+        blink::mojom::ConsoleMessageLevel::kInfo;
+    base::RunLoop run_loop_;
+    base::ScopedObservation<content::ServiceWorkerContext,
+                            content::ServiceWorkerContextObserver>
+        scoped_observation_{this};
+  };
+
+  static constexpr char kManifest[] =
+      R"({
+           "name": "MV3 Deprecated ContentSetting",
+           "version": "0.1",
+           "manifest_version": 3,
+           "permissions": ["contentSettings"],
+           "background": {"service_worker": "background.js"}
+         })";
+  static constexpr char kBackgroundJs[] =
+      R"(
+         chrome.test.sendMessage('ready', () => {
+           chrome.contentSettings.plugins.get(
+               {primaryUrl: 'https://example.com/'},
+               (details) => {
+                 chrome.test.assertNoLastError();
+                 chrome.test.assertEq({setting: 'block'}, details);
+                 chrome.test.notifyPass();
+               });
+         });
+       )";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackgroundJs);
+  test_dir.WriteFile(
+      FILE_PATH_LITERAL("page.html"),
+      "<!doctype html><html><body><script src=\"page.js\"></script>"
+      "</body></html>");
+  test_dir.WriteFile(FILE_PATH_LITERAL("page.js"), "window.loaded = true;");
+
+  ServiceWorkerConsoleObserver console_observer(
+      profile(), u"contentSettings.plugins is deprecated.");
+  ExtensionTestMessageListener ready_listener("ready",
+                                              ReplyBehavior::kWillReply);
+  ResultCatcher catcher;
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  // Load an extension page with script so the main thread's `ScriptContextSet`
+  // is populated in the same renderer process as the active service worker.
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(
+      NavigateToURL(web_contents, extension->GetResourceURL("page.html")));
+  ASSERT_EQ(true, content::EvalJs(web_contents, "window.loaded"));
+
+  std::vector<WorkerId> service_workers =
+      ProcessManager::Get(profile())->GetServiceWorkersForExtension(
+          extension->id());
+  ASSERT_EQ(1u, service_workers.size());
+  ASSERT_EQ(
+      content::RenderProcessHost::FromID(service_workers[0].render_process_id),
+      web_contents->GetPrimaryMainFrame()->GetProcess());
+
+  ready_listener.Reply("go");
+  EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
+  console_observer.Wait();
+  EXPECT_EQ(blink::mojom::ConsoleMessageLevel::kWarning,
+            console_observer.message_level());
+}
 
 class ImageContentSettingApiTest : public ExtensionApiTest {
  public:

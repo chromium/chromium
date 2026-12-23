@@ -6,9 +6,11 @@
 
 #include "base/functional/bind.h"
 #include "extensions/common/features/feature.h"
+#include "extensions/renderer/get_script_context.h"
 #include "extensions/renderer/script_context.h"
-#include "extensions/renderer/script_context_set.h"
+#include "extensions/renderer/worker_thread_util.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "v8/include/v8-context.h"
 #include "v8/include/v8-function-callback.h"
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
@@ -67,10 +69,19 @@ void V8ContextNativeHandler::GetModuleSystem(
     const v8::FunctionCallbackInfo<v8::Value>& args) {
   CHECK_EQ(args.Length(), 1);
   CHECK(args[0]->IsObject());
-  ScriptContext* context = ScriptContextSet::GetContextByObject(
-      v8::Local<v8::Object>::Cast(args[0]));
-  if (context && blink::WebFrame::ScriptCanAccess(args.GetIsolate(),
-                                                  context->web_frame())) {
+  v8::Isolate* isolate = args.GetIsolate();
+  v8::Local<v8::Context> v8_context;
+  if (!args[0].As<v8::Object>()->GetCreationContext(isolate).ToLocal(
+          &v8_context)) {
+    return;
+  }
+  ScriptContext* context = GetScriptContextFromV8Context(v8_context);
+  if (!context || !context->is_valid() || !context->module_system()) {
+    return;
+  }
+  if (worker_thread_util::IsWorkerThread() ||
+      (context->web_frame() &&
+       blink::WebFrame::ScriptCanAccess(isolate, context->web_frame()))) {
     args.GetReturnValue().Set(context->module_system()->NewInstance());
   }
 }

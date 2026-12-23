@@ -18,7 +18,7 @@
 #include "extensions/renderer/bindings/binding_access_checker.h"
 #include "extensions/renderer/bindings/js_runner.h"
 #include "extensions/renderer/console.h"
-#include "extensions/renderer/script_context_set.h"
+#include "extensions/renderer/get_script_context.h"
 #include "gin/arguments.h"
 #include "gin/object_template_builder.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
@@ -172,7 +172,7 @@ void ContentSetting::HandleFunction(const std::string& method_name,
   }
 
   if (IsDeprecated(pref_name_)) {
-    console::AddMessage(ScriptContextSet::GetContextByV8Context(context),
+    console::AddMessage(GetScriptContextFromV8Context(context),
                         blink::mojom::ConsoleMessageLevel::kWarning,
                         base::StringPrintf("contentSettings.%s is deprecated.",
                                            pref_name_.c_str()));

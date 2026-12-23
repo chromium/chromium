@@ -92,6 +92,7 @@ class ScriptContext {
   bool is_valid() const { return is_valid_; }
 
   v8::Local<v8::Context> v8_context() const {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
     return v8::Local<v8::Context>::New(isolate_, v8_context_);
   }
 
@@ -339,6 +340,10 @@ class ScriptContext {
   // during initialization (via `ScriptContext::isolate()`).
   raw_ptr<v8::Isolate> isolate_;
 
+  // Must be declared before `safe_builtins_` because `safe_builtins_` calls
+  // `ScriptContext::v8_context()` during initialization.
+  THREAD_CHECKER(thread_checker_);
+
   // Contains safe copies of builtin objects like Function.prototype.
   SafeBuiltins safe_builtins_;
 
@@ -357,8 +362,6 @@ class ScriptContext {
 
   // A counter to generate unique IDs. IDs must start at 1.
   int32_t id_counter = 1;
-
-  base::ThreadChecker thread_checker_;
 };
 
 }  // namespace extensions
