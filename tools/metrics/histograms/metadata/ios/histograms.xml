@@ -4481,7 +4481,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="IOS.HomeCustomization.Background.Gallery.SelectedCollectionIndex"
-    units="index" expires_after="2027-01-19">
+    units="index" expires_after="2027-12-22">
   <owner>cheickcisse@google.com</owner>
   <owner>bling-team@google.com</owner>
   <summary>
