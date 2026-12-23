@@ -428,7 +428,7 @@ void AutofillBottomSheetTabHelper::OnSuggestionsRetrievedForPaymentsBottomSheet(
       trigger_walltime);
 
   if (is_scan_card_flow) {
-    ShowScanCardSaveAndFillBottomSheet(params);
+    ShowScanCardSaveAndFillBottomSheet(params, suggestions[0]);
   } else if (has_cc_suggestions) {
     ShowPaymentsBottomSheet(params);
   } else {
@@ -447,11 +447,13 @@ void AutofillBottomSheetTabHelper::ShowPaymentsBottomSheet(
 }
 
 void AutofillBottomSheetTabHelper::ShowScanCardSaveAndFillBottomSheet(
-    const autofill::FormActivityParams& params) {
+    const autofill::FormActivityParams& params,
+    FormSuggestion* suggestion) {
   for (auto& observer : observers_) {
     observer.WillShowPaymentsBottomSheet(params);
   }
-  [commands_handler_ showScanCardSaveAndFillBottomSheet:params];
+  [commands_handler_ showScanCardSaveAndFillBottomSheet:params
+                                             suggestion:suggestion];
 }
 
 void AutofillBottomSheetTabHelper::ShowProactivePasswordGenerationBottomSheet(
@@ -753,6 +755,10 @@ void AutofillBottomSheetTabHelper::CancelPendingSuggestionRequests() {
 
 void AutofillBottomSheetTabHelper::WasShown(web::WebState* web_state) {
   pending_prompt_manager_->WasShown(web_state);
+}
+
+void AutofillBottomSheetTabHelper::WasHidden(web::WebState* web_state) {
+  CancelPendingSuggestionRequests();
 }
 
 void AutofillBottomSheetTabHelper::DidStartNavigation(

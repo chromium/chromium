@@ -10,6 +10,7 @@
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
 
+@class FormSuggestion;
 @protocol PaymentsScanSaveAndFillOfferBottomSheetConsumer;
 @class PaymentsScanSaveAndFillOfferBottomSheetMediator;
 
@@ -59,6 +60,7 @@ class WebState;
 // Designated initializer.
 - (instancetype)initWithParams:(autofill::FormActivityParams)params
                       webState:(web::WebState*)webState
+                    suggestion:(FormSuggestion*)suggestion
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

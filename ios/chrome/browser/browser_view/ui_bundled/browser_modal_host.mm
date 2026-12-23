@@ -1014,7 +1014,8 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)showScanCardSaveAndFillBottomSheet:
-    (const autofill::FormActivityParams&)params {
+            (const autofill::FormActivityParams&)params
+                                suggestion:(FormSuggestion*)suggestion {
   if (_paymentsScanCoordinator) {
     return;
   }
@@ -1022,7 +1023,8 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
       [[PaymentsScanSaveAndFillOfferBottomSheetCoordinator alloc]
           initWithBaseViewController:_baseViewController
                              browser:_browser
-                              params:params];
+                              params:params
+                          suggestion:suggestion];
   [_paymentsScanCoordinator start];
 }
 

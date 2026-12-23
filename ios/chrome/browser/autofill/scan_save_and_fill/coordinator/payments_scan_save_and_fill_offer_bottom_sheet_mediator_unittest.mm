@@ -60,6 +60,17 @@ class PaymentsScanSaveAndFillOfferBottomSheetMediatorTest
     [mediator_ disconnect];
   }
 
+  // Returns a bound `kSaveAndFillCreditCardEntry` suggestion for testing.
+  FormSuggestion* MakeSaveAndFillSuggestion() {
+    return [FormSuggestion suggestionWithValue:@"Scan card"
+                            displayDescription:nil
+                                          icon:nil
+                                          type:autofill::SuggestionType::
+                                                   kSaveAndFillCreditCardEntry
+                                       payload:autofill::Suggestion::Payload()
+                                requiresReauth:NO];
+  }
+
   // Returns `FormActivityParams` targeting the default live main frame.
   autofill::FormActivityParams DefaultParams() {
     autofill::FormActivityParams params;
@@ -67,17 +78,21 @@ class PaymentsScanSaveAndFillOfferBottomSheetMediatorTest
     return params;
   }
 
-  // Creates a mediator with optional `params`.
+  // Creates a mediator with optional `params` and `suggestion`.
   void CreateMediator(
-      std::optional<autofill::FormActivityParams> params = std::nullopt) {
+      std::optional<autofill::FormActivityParams> params = std::nullopt,
+      std::optional<FormSuggestion*> suggestion = std::nullopt) {
     web::WebState* web_state = test_web_state_.get();
     web_state_list_->InsertWebState(
         std::move(test_web_state_),
         WebStateList::InsertionParams::Automatic().Activate());
 
+    default_suggestion_ =
+        suggestion.has_value() ? *suggestion : MakeSaveAndFillSuggestion();
     mediator_ = [[PaymentsScanSaveAndFillOfferBottomSheetMediator alloc]
         initWithParams:params ? std::move(*params) : DefaultParams()
-              webState:web_state];
+              webState:web_state
+            suggestion:default_suggestion_];
     mediator_.consumer = consumer_;
   }
 
@@ -123,15 +138,17 @@ class PaymentsScanSaveAndFillOfferBottomSheetMediatorTest
   }
 
   // Sets an expectation on `provider_mock` that `didSelectSuggestion:` is
-  // called with a `kSaveAndFillCreditCardEntry` suggestion.
+  // called with the exact bound `default_suggestion_`.
   void ExpectSaveAndFillSuggestionSelection(id provider_mock) {
+    FormSuggestion* expected_suggestion = default_suggestion_;
     // Use `ignoringNonObjectArgs` to safely mock over the C++ struct `params`.
     autofill::FormActivityParams dummy_params;
     [[[provider_mock expect] ignoringNonObjectArgs]
         didSelectSuggestion:[OCMArg checkWithBlock:^BOOL(
                                         FormSuggestion* suggestion) {
-          return suggestion.type ==
-                 autofill::SuggestionType::kSaveAndFillCreditCardEntry;
+          return suggestion == expected_suggestion &&
+                 suggestion.type ==
+                     autofill::SuggestionType::kSaveAndFillCreditCardEntry;
         }]
                     atIndex:0
                      params:dummy_params
@@ -144,6 +161,7 @@ class PaymentsScanSaveAndFillOfferBottomSheetMediatorTest
   FakeWebStateListDelegate web_state_list_delegate_;
   std::unique_ptr<WebStateList> web_state_list_;
   id consumer_;
+  FormSuggestion* default_suggestion_;
   PaymentsScanSaveAndFillOfferBottomSheetMediator* mediator_;
   std::unique_ptr<autofill::TestAutofillClientIOS> autofill_client_;
 };
@@ -472,7 +490,8 @@ TEST_F(PaymentsScanSaveAndFillOfferBottomSheetMediatorTest,
        InvalidatesAtInitWhenWebStateNull) {
   mediator_ = [[PaymentsScanSaveAndFillOfferBottomSheetMediator alloc]
       initWithParams:DefaultParams()
-            webState:nullptr];
+            webState:nullptr
+          suggestion:MakeSaveAndFillSuggestion()];
   mediator_.consumer = consumer_;
 
   InstallProviderMock();
@@ -491,8 +510,20 @@ TEST_F(PaymentsScanSaveAndFillOfferBottomSheetMediatorTest,
       WebStateList::InsertionParams::Automatic().Activate());
   mediator_ = [[PaymentsScanSaveAndFillOfferBottomSheetMediator alloc]
       initWithParams:DefaultParams()
-            webState:web_state];
+            webState:web_state
+          suggestion:MakeSaveAndFillSuggestion()];
   mediator_.consumer = consumer_;
+
+  InstallProviderMock();
+
+  EXPECT_EQ(nil, [mediator_ postDismissBlock]);
+}
+
+// Tests that initializing the mediator with a nil `suggestion` fails closed.
+TEST_F(PaymentsScanSaveAndFillOfferBottomSheetMediatorTest,
+       InvalidatesAtInitWhenSuggestionNil) {
+  CreateMediator(/*params=*/std::nullopt,
+                 /*suggestion=*/std::make_optional<FormSuggestion*>(nil));
 
   InstallProviderMock();
 

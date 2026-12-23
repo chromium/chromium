@@ -196,6 +196,7 @@ class AutofillBottomSheetTabHelper
 
   // WebStateObserver:
   void WasShown(web::WebState* web_state) override;
+  void WasHidden(web::WebState* web_state) override;
   void DidStartNavigation(web::WebState* web_state,
                           web::NavigationContext* navigation_context) override;
   void DidFinishNavigation(web::WebState* web_state,
@@ -336,9 +337,11 @@ class AutofillBottomSheetTabHelper
   // Send command to show the Payments Bottom Sheet.
   void ShowPaymentsBottomSheet(const autofill::FormActivityParams& params);
 
-  // Send command to show the scan save and fill Bottom Sheet.
+  // Sends command to show the scan save and fill Bottom Sheet for the bound
+  // `suggestion`.
   void ShowScanCardSaveAndFillBottomSheet(
-      const autofill::FormActivityParams& params);
+      const autofill::FormActivityParams& params,
+      FormSuggestion* suggestion);
 
   // Called when the suggestions are retrieved for the payments bottom sheet.
   void OnSuggestionsRetrievedForPaymentsBottomSheet(

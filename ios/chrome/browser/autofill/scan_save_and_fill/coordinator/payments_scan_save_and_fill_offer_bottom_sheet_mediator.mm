@@ -53,11 +53,12 @@ void SetCardSubmittedThroughScanSaveAndFill(web::WebState* web_state) {
       .card_submitted_through_save_and_fill = true;
 }
 
-// Dispatches the Scan/Save/Fill suggestion to `provider` if the originating
-// `WebState` and frame are still valid.
+// Dispatches the bound Scan/Save/Fill `suggestion` to `provider` if the
+// originating `WebState` and frame are still valid.
 void DispatchScanCardSuggestion(id<FormInputSuggestionsProvider> provider,
                                 web::WebState* web_state,
-                                const autofill::FormActivityParams& params) {
+                                const autofill::FormActivityParams& params,
+                                FormSuggestion* suggestion) {
   if (!provider) {
     return;
   }
@@ -72,21 +73,6 @@ void DispatchScanCardSuggestion(id<FormInputSuggestionsProvider> provider,
   // offer due to slow sync. Set this only once acceptance actually dispatches
   // so an aborted mid-dismissal accept does not poison subsequent forms.
   SetCardSubmittedThroughScanSaveAndFill(web_state);
-
-  // Create a form suggestion and set the suggestion type to
-  // `kSaveAndFillCreditCardEntry` so that the provider can identify it.
-  FormSuggestion* suggestion = [FormSuggestion
-              suggestionWithValue:nil
-                       minorValue:nil
-               displayDescription:nil
-                             icon:nil
-                             type:autofill::SuggestionType::
-                                      kSaveAndFillCreditCardEntry
-                          payload:autofill::Suggestion::AutofillProfilePayload(
-                                      autofill::Suggestion::Guid(""))
-      fieldByFieldFillingTypeUsed:autofill::EMPTY_TYPE
-                   requiresReauth:NO
-       acceptanceA11yAnnouncement:nil];
 
   [provider didSelectSuggestion:suggestion
                         atIndex:0
@@ -126,20 +112,26 @@ void DispatchScanCardSuggestion(id<FormInputSuggestionsProvider> provider,
                                           web::WebFramesManager::Observer>>
       _webFramesManagerObservation;
 
+  // The bound save-and-fill suggestion retrieved for `_params`.
+  FormSuggestion* _suggestion;
+
   // One-way latch set once the originating document, frame, or `WebState` has
   // changed, preventing subsequent fill or refocus actions.
   BOOL _contextInvalidated;
 }
 
 - (instancetype)initWithParams:(autofill::FormActivityParams)params
-                      webState:(web::WebState*)webState {
+                      webState:(web::WebState*)webState
+                    suggestion:(FormSuggestion*)suggestion {
   self = [super init];
   if (self) {
     _params = std::move(params);
     if (web::WebFramesManager* framesManager =
-            autofill::GetWebFramesManagerForAutofillFrame(webState,
-                                                          _params.frame_id)) {
+            suggestion ? autofill::GetWebFramesManagerForAutofillFrame(
+                             webState, _params.frame_id)
+                       : nullptr) {
       _webState = webState;
+      _suggestion = suggestion;
       _webStateObserver = std::make_unique<web::WebStateObserverBridge>(self);
       _webStateObservation = std::make_unique<
           base::ScopedObservation<web::WebState, web::WebStateObserver>>(
@@ -186,8 +178,10 @@ void DispatchScanCardSuggestion(id<FormInputSuggestionsProvider> provider,
   base::WeakPtr<web::WebState> weakWebState =
       _webState ? _webState->GetWeakPtr() : nullptr;
   autofill::FormActivityParams params = _params;
+  FormSuggestion* suggestion = _suggestion;
   return ^{
-    DispatchScanCardSuggestion(weakProvider, weakWebState.get(), params);
+    DispatchScanCardSuggestion(weakProvider, weakWebState.get(), params,
+                               suggestion);
   };
 }
 
@@ -218,6 +212,7 @@ void DispatchScanCardSuggestion(id<FormInputSuggestionsProvider> provider,
   self.consumer = nil;
   self.delegate = nil;
   _provider = nil;
+  _suggestion = nil;
   [self resetObservations];
 }
 
@@ -294,15 +289,16 @@ void DispatchScanCardSuggestion(id<FormInputSuggestionsProvider> provider,
   _webState = nullptr;
 }
 
-// Marks `_contextInvalidated`, clears `_provider`, detaches observations, and
-// notifies `self.delegate` to dismiss the bottom sheet. No-op if already
-// invalidated.
+// Marks `_contextInvalidated`, clears `_provider` and `_suggestion`, detaches
+// observations, and notifies `self.delegate` to dismiss the bottom sheet.
+// No-op if already invalidated.
 - (void)invalidateContextAndRequestDismissal {
   if (_contextInvalidated) {
     return;
   }
   _contextInvalidated = YES;
   _provider = nil;
+  _suggestion = nil;
   [self resetObservations];
   [self.delegate
       paymentsScanSaveAndFillOfferBottomSheetMediatorDidRequestDismissal:self];

@@ -117,6 +117,8 @@ class TestChromeAutofillClientIOS : public autofill::ChromeAutofillClientIOS {
 @property(nonatomic, assign) BOOL showAmbientAutofillNoticeCalled;
 @property(nonatomic, assign) int dismissEditAddressBottomSheetCallCount;
 @property(nonatomic, assign) BOOL showPaymentsBottomSheetCalled;
+@property(nonatomic, assign) BOOL showScanCardSaveAndFillBottomSheetCalled;
+@property(nonatomic, strong) FormSuggestion* lastScanCardSuggestion;
 @property(nonatomic, assign) BOOL showCredentialBottomSheetCalled;
 @property(nonatomic, assign) BOOL showSaveEntityDialogCalled;
 @property(nonatomic, assign) BOOL dismissSaveEntityDialogCalled;
@@ -151,6 +153,13 @@ class TestChromeAutofillClientIOS : public autofill::ChromeAutofillClientIOS {
 
 - (void)showPaymentsBottomSheet:(const autofill::FormActivityParams&)params {
   _showPaymentsBottomSheetCalled = YES;
+}
+
+- (void)showScanCardSaveAndFillBottomSheet:
+            (const autofill::FormActivityParams&)params
+                                suggestion:(FormSuggestion*)suggestion {
+  self.showScanCardSaveAndFillBottomSheetCalled = YES;
+  self.lastScanCardSuggestion = suggestion;
 }
 
 - (void)showCredentialBottomSheet:(const autofill::FormActivityParams&)params {
@@ -1170,6 +1179,110 @@ TEST_F(AutofillBottomSheetTabHelperTest,
   histogram_tester.ExpectUniqueSample(
       kPaymentsBottomSheetUserGestureStatusHistogram,
       PaymentsBottomSheetUserGestureStatus::kValidGesture, 1);
+}
+
+// Tests that receiving a valid payments trigger whose retrieved suggestion is a
+// Scan/Save/Fill entry forwards that exact bound `FormSuggestion` to the
+// commands handler.
+TEST_F(AutofillBottomSheetTabHelperTest,
+       ScanCardSaveAndFillBottomSheet_ForwardsBoundSuggestion) {
+  FormSuggestionTabHelper::CreateForWebState(web_state_.get(), @[]);
+
+  __block FormSuggestionsReadyCompletion captured_completion = nil;
+  id swizzle_block =
+      ^(id self, const autofill::FormActivityParams& params,
+        web::WebState* webState, FormSuggestionsReadyCompletion completion) {
+        captured_completion = [completion copy];
+      };
+  ScopedBlockSwizzler swizzler(
+      [FormSuggestionController class],
+      @selector(retrieveSuggestionsForForm:webState:accessoryViewUpdateBlock:),
+      swizzle_block);
+
+  web::WebFrame* frame = nullptr;
+  autofill::AutofillManager* manager = nullptr;
+  autofill::FormGlobalId form_id;
+  const autofill::FieldRendererId cc_renderer_id(1);
+  const autofill::FieldRendererId exp_renderer_id(2);
+  SetupPaymentsForm(cc_renderer_id, exp_renderer_id, frame, manager, form_id);
+  helper_->UpdateListenersForPaymentsForm(*manager, form_id,
+                                          /*only_new=*/false);
+
+  FakeAutofillCommandsForBottomSheet* commands_handler =
+      [[FakeAutofillCommandsForBottomSheet alloc] init];
+  helper_->SetAutofillBottomSheetHandler(
+      (id<AutofillCommands>)commands_handler);
+
+  web::ScriptMessage form_message = ScriptMessageForForm(
+      ValidPaymentsFormMessageBody(frame->GetFrameId(), cc_renderer_id,
+                                   /*has_user_gesture=*/true),
+      /*is_user_interacting=*/true);
+  helper_->OnFormMessageReceived(form_message);
+  ASSERT_TRUE(captured_completion != nil);
+
+  FormSuggestion* scan_suggestion = [FormSuggestion
+      suggestionWithValue:@"Scan card"
+       displayDescription:nil
+                     icon:nil
+                     type:autofill::SuggestionType::kSaveAndFillCreditCardEntry
+                  payload:autofill::Suggestion::Payload()
+           requiresReauth:NO];
+  captured_completion(@[ scan_suggestion ], nil);
+
+  EXPECT_TRUE(commands_handler.showScanCardSaveAndFillBottomSheetCalled);
+  EXPECT_EQ(commands_handler.lastScanCardSuggestion, scan_suggestion);
+}
+
+// Tests that `WasHidden()` cancels pending suggestion retrieval callbacks so
+// switching tabs before suggestions arrive does not show the bottom sheet.
+TEST_F(AutofillBottomSheetTabHelperTest,
+       WasHiddenCancelsPendingScanCardCallbacks) {
+  FormSuggestionTabHelper::CreateForWebState(web_state_.get(), @[]);
+
+  __block FormSuggestionsReadyCompletion captured_completion = nil;
+  id swizzle_block =
+      ^(id self, const autofill::FormActivityParams& params,
+        web::WebState* webState, FormSuggestionsReadyCompletion completion) {
+        captured_completion = [completion copy];
+      };
+  ScopedBlockSwizzler swizzler(
+      [FormSuggestionController class],
+      @selector(retrieveSuggestionsForForm:webState:accessoryViewUpdateBlock:),
+      swizzle_block);
+
+  web::WebFrame* frame = nullptr;
+  autofill::AutofillManager* manager = nullptr;
+  autofill::FormGlobalId form_id;
+  const autofill::FieldRendererId cc_renderer_id(1);
+  const autofill::FieldRendererId exp_renderer_id(2);
+  SetupPaymentsForm(cc_renderer_id, exp_renderer_id, frame, manager, form_id);
+  helper_->UpdateListenersForPaymentsForm(*manager, form_id,
+                                          /*only_new=*/false);
+
+  FakeAutofillCommandsForBottomSheet* commands_handler =
+      [[FakeAutofillCommandsForBottomSheet alloc] init];
+  helper_->SetAutofillBottomSheetHandler(
+      (id<AutofillCommands>)commands_handler);
+
+  web::ScriptMessage form_message = ScriptMessageForForm(
+      ValidPaymentsFormMessageBody(frame->GetFrameId(), cc_renderer_id,
+                                   /*has_user_gesture=*/true),
+      /*is_user_interacting=*/true);
+  helper_->OnFormMessageReceived(form_message);
+  ASSERT_TRUE(captured_completion != nil);
+
+  helper_->WasHidden(web_state_.get());
+
+  FormSuggestion* scan_suggestion = [FormSuggestion
+      suggestionWithValue:@"Scan card"
+       displayDescription:nil
+                     icon:nil
+                     type:autofill::SuggestionType::kSaveAndFillCreditCardEntry
+                  payload:autofill::Suggestion::Payload()
+           requiresReauth:NO];
+  captured_completion(@[ scan_suggestion ], nil);
+  EXPECT_FALSE(commands_handler.showScanCardSaveAndFillBottomSheetCalled);
+  EXPECT_FALSE(commands_handler.showPaymentsBottomSheetCalled);
 }
 
 // Tests that `AutofillBottomSheetJavaScriptFeature::DetachListeners` skips

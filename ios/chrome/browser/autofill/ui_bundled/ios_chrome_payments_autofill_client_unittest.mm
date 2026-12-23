@@ -121,7 +121,8 @@
 - (void)dismissPaymentsBottomSheet {
 }
 - (void)showScanCardSaveAndFillBottomSheet:
-    (const autofill::FormActivityParams&)params {
+            (const autofill::FormActivityParams&)params
+                                suggestion:(FormSuggestion*)suggestion {
 }
 - (void)dismissScanCardSaveAndFillBottomSheet {
 }

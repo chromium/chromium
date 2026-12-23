@@ -7,6 +7,8 @@
 
 #include "components/autofill/core/browser/payments/legal_message_line.h"
 
+@class FormSuggestion;
+
 namespace autofill {
 struct AutofillAiErrorDialogContext;
 struct AutofillErrorDialogContext;
@@ -42,9 +44,11 @@ class WebState;
 // Dismisses the payments suggestion bottom sheet.
 - (void)dismissPaymentsBottomSheet;
 
-// Shows the scan card save and fill suggestion bottom sheet view controller.
+// Shows the scan card save and fill suggestion bottom sheet view controller
+// for the bound `suggestion` retrieved for `params`.
 - (void)showScanCardSaveAndFillBottomSheet:
-    (const autofill::FormActivityParams&)params;
+            (const autofill::FormActivityParams&)params
+                                suggestion:(FormSuggestion*)suggestion;
 
 // Dismisses the scan card save and fill suggestion bottom sheet.
 - (void)dismissScanCardSaveAndFillBottomSheet;
