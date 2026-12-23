@@ -115,7 +115,7 @@ protocol::Response LegacyDOMSnapshotAgent::GetSnapshot(
         layout_tree_nodes,
     std::unique_ptr<protocol::Array<protocol::DOMSnapshot::ComputedStyle>>*
         computed_styles) {
-  document->View()->UpdateLifecycleToCompositingInputsClean(
+  document->View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kInspector);
   // Setup snapshot.
   dom_nodes_ =

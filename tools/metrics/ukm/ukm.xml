@@ -5324,12 +5324,6 @@ be describing additional metrics about the same event.
       navigation and First Contentful Paint, in microseconds.
     </summary>
   </metric>
-  <metric name="CompositingInputs">
-    <summary>
-      The time spent in main thread compositing inputs, between navigation and
-      First Contentful Paint, in microseconds.
-    </summary>
-  </metric>
   <metric name="ContentDocumentUpdate">
     <summary>
       The time spent doing forced document updates due to update sub-document
@@ -5605,18 +5599,6 @@ be describing additional metrics about the same event.
   <metric name="CompositingCommitBeginMainFrame">
     <summary>
       The total main frame time used by the compositing commit, in microseconds.
-    </summary>
-  </metric>
-  <metric name="CompositingInputs">
-    <summary>
-      The time taken by the compositing inputs phase in microseconds during the
-      sampled frame.
-    </summary>
-  </metric>
-  <metric name="CompositingInputsBeginMainFrame">
-    <summary>
-      The total main frame time used by the compositing inputs phase, in
-      microseconds.
     </summary>
   </metric>
   <metric name="ContentDocumentUpdate">

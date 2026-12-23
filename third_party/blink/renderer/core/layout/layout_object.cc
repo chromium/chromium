@@ -5556,13 +5556,16 @@ void LayoutObject::SetShouldCheckForPaintInvalidation() {
   should_check_for_paint_invalidation_ = true;
   should_check_layout_for_paint_invalidation_ = true;
 
-  // This is not a good place to be during pre-paint. Marking the the ancestry
-  // for paint invalidation checking during pre-paint is bad, since we may
-  // already be done with those objects, and never get to visit them again in
-  // the pre-paint phase. LayoutObject ancestors as they may be, the structure
-  // of the physical fragment tree could be different.
-  DCHECK(GetDocument().Lifecycle().GetState() !=
-         DocumentLifecycle::kInPrePaint);
+  // This is not a good place to be during pre-paint tree walk. Marking the
+  // ancestry for paint invalidation checking during pre-paint tree walk is bad,
+  // since we may already be done with those objects, and never get to visit
+  // them again in the pre-paint phase. LayoutObject ancestors as they may be,
+  // the structure of the physical fragment tree could be different. Marking
+  // ancestors is still allowed during the initial bottom-up pass of kInPrePaint
+  // before PrePaintTreeWalk begins.
+  CHECK(GetDocument().Lifecycle().GetState() !=
+            DocumentLifecycle::kInPrePaint ||
+        GetFrameView()->IsUpdatingDescendantDependentFlags());
 
   for (LayoutObject* ancestor = Parent();
        ancestor && !ancestor->DescendantShouldCheckLayoutForPaintInvalidation();

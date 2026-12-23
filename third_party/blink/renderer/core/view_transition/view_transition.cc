@@ -582,7 +582,7 @@ void ViewTransition::ProcessCurrentState() {
       case State::kCaptureTagDiscovery:
         DCHECK(in_main_lifecycle_update_);
         DCHECK_GE(document_->Lifecycle().GetState(),
-                  DocumentLifecycle::kCompositingInputsClean);
+                  DocumentLifecycle::kPrePaintClean);
 
         if (creation_type_ == CreationType::kScript) {
           capture_tag_discovery_start_time_ = base::TimeTicks::Now();

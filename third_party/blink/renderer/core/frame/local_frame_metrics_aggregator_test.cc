@@ -715,8 +715,6 @@ TEST_F(LocalFrameMetricsAggregatorTest, LatencyDataIsPopulated) {
   EXPECT_EQ(metrics_data->style_update.InMillisecondsF(), millisecond_for_step);
   EXPECT_EQ(metrics_data->layout_update.InMillisecondsF(),
             millisecond_for_step);
-  EXPECT_EQ(metrics_data->compositing_inputs.InMillisecondsF(),
-            millisecond_for_step);
   EXPECT_EQ(metrics_data->prepaint.InMillisecondsF(), millisecond_for_step);
   EXPECT_EQ(metrics_data->paint.InMillisecondsF(), millisecond_for_step);
   EXPECT_EQ(metrics_data->composite_commit.InMillisecondsF(),

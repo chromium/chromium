@@ -391,7 +391,6 @@ LocalFrameView::LocalFrameView(LocalFrame& frame, gfx::Rect frame_rect)
       tap_friendliness_checker_(TapFriendlinessChecker::CreateIfMobile(*this))
 #if DCHECK_IS_ON()
       ,
-      is_updating_descendant_dependent_flags_(false),
       is_updating_layout_(false)
 #endif
 {
@@ -2532,12 +2531,6 @@ bool LocalFrameView::UpdateAllLifecyclePhasesForTest() {
   return result;
 }
 
-bool LocalFrameView::UpdateLifecycleToCompositingInputsClean(
-    DocumentUpdateReason reason) {
-  return GetFrame().LocalFrameRoot().View()->UpdateLifecyclePhases(
-      DocumentLifecycle::kCompositingInputsClean, reason);
-}
-
 bool LocalFrameView::UpdateAllLifecyclePhasesExceptPaint(
     DocumentUpdateReason reason) {
   return GetFrame().LocalFrameRoot().View()->UpdateLifecyclePhases(
@@ -2609,17 +2602,17 @@ LocalFrameView::InvalidationDisallowedScope::~InvalidationDisallowedScope() =
 void LocalFrameView::ScheduleVisualUpdateForVisualOverflowIfNeeded() {
   LocalFrame& local_frame_root = GetFrame().LocalFrameRoot();
   // We need a full lifecycle update to recompute visual overflow if we are
-  // not already targeting kPaintClean or we have already passed
-  // CompositingInputs in the current frame.
+  // not already targeting kPaintClean or we have already entered PrePaint
+  // (where visual overflow is recalculated at the start of kInPrePaint).
   if (local_frame_root.View()->target_state_ < DocumentLifecycle::kPaintClean ||
-      Lifecycle().GetState() >= DocumentLifecycle::kCompositingInputsClean) {
+      Lifecycle().GetState() >= DocumentLifecycle::kInPrePaint) {
     // Schedule visual update to process the paint invalidation in the next
     // cycle.
     local_frame_root.ScheduleVisualUpdateUnlessThrottled(
         cc::BeginMainFrameReason::kPaintInvalidation);
   }
-  // Otherwise the visual overflow will be updated in the compositing inputs
-  // phase of this lifecycle.
+  // Otherwise the visual overflow will be updated at the start of the
+  // pre-paint phase of this lifecycle.
 }
 
 void LocalFrameView::ScheduleVisualUpdateForPaintInvalidationIfNeeded() {
@@ -2762,7 +2755,6 @@ bool LocalFrameView::UpdateLifecyclePhases(
 
   // Only the following target states are supported.
   DCHECK(target_state == DocumentLifecycle::kLayoutClean ||
-         target_state == DocumentLifecycle::kCompositingInputsClean ||
          target_state == DocumentLifecycle::kPrePaintClean ||
          target_state == DocumentLifecycle::kPaintClean);
 
@@ -2955,9 +2947,9 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
     return result;
   };
 
-  // Run style, layout, compositing, and prepaint lifecycle phases, followed by
-  // post-layout steps (such as post-layout intersection observations, resize
-  // observations, container query list notifications, and view transitions).
+  // Run style, layout, and prepaint lifecycle phases, followed by post-layout
+  // steps (such as post-layout intersection observations, resize observations,
+  // container query list notifications, and view transitions).
   // Any of these steps can dirty style or layout and require repeating the
   // lifecycle phases.
   while (true) {
@@ -3000,17 +2992,8 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
       DEVTOOLS_TIMELINE_TRACE_EVENT_INSTANT_WITH_CATEGORIES(
           TRACE_DISABLED_BY_DEFAULT("devtools.timeline"), "SetLayerTreeId",
           inspector_set_layer_tree_id::Data, frame_.Get());
-      // The Compositing Inputs lifecycle phase should be integrated into the
-      // PrePaint lifecycle phase in the future. The difference between these
-      // two stages is not relevant to web developers, so include them both
-      // under PrePaint.
       DEVTOOLS_TIMELINE_TRACE_EVENT("PrePaint", inspector_pre_paint_event::Data,
                                     frame_.Get());
-      run_more_lifecycle_phases =
-          RunCompositingInputsLifecyclePhase(target_state);
-      if (!run_more_lifecycle_phases)
-        return;
-
       run_more_lifecycle_phases = RunPrePaintLifecyclePhase(target_state);
     }
 
@@ -3373,93 +3356,66 @@ bool LocalFrameView::RunStyleAndLayoutLifecyclePhases(
   return Lifecycle().GetState() >= DocumentLifecycle::kLayoutClean;
 }
 
-bool LocalFrameView::RunCompositingInputsLifecyclePhase(
-    DocumentLifecycle::LifecycleState target_state) {
-  TRACE_EVENT0("blink,benchmark",
-               "LocalFrameView::RunCompositingInputsLifecyclePhase");
-  auto* layout_view = GetLayoutView();
-  DCHECK(layout_view);
-
-  SCOPED_UMA_AND_UKM_TIMER(GetMetricsAggregator(),
-                           LocalFrameMetricsAggregator::kCompositingInputs);
-  // TODO(pdr): This descendant dependent treewalk should be integrated into
-  // the prepaint tree walk.
-  {
-    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
-#if DCHECK_IS_ON()
-    SetIsUpdatingDescendantDependentFlags(true);
-#endif
-    ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
-      frame_view.Lifecycle().AdvanceTo(
-          DocumentLifecycle::kInCompositingInputsUpdate);
-
-      // Validate all HighlightMarkers of all non-throttled LocalFrameViews
-      // before compositing inputs phase so the nodes affected by markers
-      // removed/added are invalidated (for both visual overflow and repaint)
-      // and then painted during this lifecycle.
-      if (LocalDOMWindow* window = frame_view.GetFrame().DomWindow()) {
-        if (HighlightRegistry* highlight_registry =
-                window->Supplementable<LocalDOMWindow>::RequireSupplement<
-                    HighlightRegistry>()) {
-          highlight_registry->ValidateHighlightMarkers();
-        }
-      }
-
-      frame_view.GetLayoutView()->CommitPendingSelection();
-      frame_view.GetLayoutView()->Layer()->UpdateDescendantDependentFlags();
-    });
-#if DCHECK_IS_ON()
-    SetIsUpdatingDescendantDependentFlags(false);
-#endif
-  }
-
-  ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
-    frame_view.Lifecycle().AdvanceTo(
-        DocumentLifecycle::kCompositingInputsClean);
-  });
-
-  return target_state > DocumentLifecycle::kCompositingInputsClean;
-}
-
 bool LocalFrameView::RunPrePaintLifecyclePhase(
     DocumentLifecycle::LifecycleState target_state) {
   TRACE_EVENT0("blink,benchmark", "LocalFrameView::RunPrePaintLifecyclePhase");
+  SCOPED_UMA_AND_UKM_TIMER(GetMetricsAggregator(),
+                           LocalFrameMetricsAggregator::kPrePaint);
 
   if (!throttle_child_frames_) {
     SetWasThrottledDuringLastLifecycleRecursive(true);
   }
 
-  ForAllNonThrottledLocalFrameViews(
-      [](LocalFrameView& frame_view) {
-        frame_view.Lifecycle().AdvanceTo(DocumentLifecycle::kInPrePaint);
-
-        // Propagate dirty bits in the frame into the parent frame so that
-        // pre-paint reaches into this frame.
-        if (LayoutView* layout_view = frame_view.GetLayoutView()) {
-          if (auto* owner = frame_view.GetFrame().OwnerLayoutObject()) {
-            if (layout_view->NeedsPaintPropertyUpdate() ||
-                layout_view->DescendantNeedsPaintPropertyUpdate()) {
-              owner->SetDescendantNeedsPaintPropertyUpdate();
-            }
-            if (layout_view->ShouldCheckForPaintInvalidation()) {
-              owner->SetShouldCheckForPaintInvalidation();
-            }
-            PrePaintSubtreeWalkReasons reasons = base::Union(
-                layout_view->GetPrePaintSubtreeWalkReasons(),
-                layout_view->GetDescendantPrePaintSubtreeWalkReasons());
-            if (!reasons.empty()) {
-              owner->SetDescendantNeedsPrePaintSubtreeWalk(reasons);
-            }
-          }
-        }
-      },
-      // Use post-order to ensure correct flag propagation for nested frames.
-      kPostOrder);
-
   {
     SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
-    SCOPED_UMA_AND_UKM_TIMER(GetMetricsAggregator(),
-                             LocalFrameMetricsAggregator::kPrePaint);
+    ForAllNonThrottledLocalFrameViews([](LocalFrameView& frame_view) {
+      frame_view.Lifecycle().AdvanceTo(DocumentLifecycle::kInPrePaint);
+      frame_view.is_updating_descendant_dependent_flags_ = true;
+    });
+
+    ForAllNonThrottledLocalFrameViews(
+        [](LocalFrameView& frame_view) {
+          // Validate highlight markers, commit pending selection, and run the
+          // bottom-up PaintLayer walk before propagating dirty bits to the
+          // parent frame and running the top-down PrePaintTreeWalk. These steps
+          // may mark ancestors for paint invalidation / paint property updates
+          // and produce bottom-up flags, z-order lists, and visual overflow
+          // that PrePaintTreeWalk reads.
+          if (LocalDOMWindow* window = frame_view.GetFrame().DomWindow()) {
+            if (HighlightRegistry* highlight_registry =
+                    window->Supplementable<LocalDOMWindow>::RequireSupplement<
+                        HighlightRegistry>()) {
+              highlight_registry->ValidateHighlightMarkers();
+            }
+          }
+
+          if (LayoutView* layout_view = frame_view.GetLayoutView()) {
+            layout_view->CommitPendingSelection();
+            layout_view->Layer()->UpdateDescendantDependentFlags();
+
+            // Propagate dirty bits in the frame into the parent frame so that
+            // pre-paint reaches into this frame.
+            if (auto* owner = frame_view.GetFrame().OwnerLayoutObject()) {
+              if (layout_view->NeedsPaintPropertyUpdate() ||
+                  layout_view->DescendantNeedsPaintPropertyUpdate()) {
+                owner->SetDescendantNeedsPaintPropertyUpdate();
+              }
+              if (layout_view->ShouldCheckForPaintInvalidation()) {
+                owner->SetShouldCheckForPaintInvalidation();
+              }
+              PrePaintSubtreeWalkReasons reasons = base::Union(
+                  layout_view->GetPrePaintSubtreeWalkReasons(),
+                  layout_view->GetDescendantPrePaintSubtreeWalkReasons());
+              if (!reasons.empty()) {
+                owner->SetDescendantNeedsPrePaintSubtreeWalk(reasons);
+              }
+            }
+          }
+
+          frame_view.is_updating_descendant_dependent_flags_ = false;
+        },
+        // Use post-order to ensure correct flag propagation for nested frames.
+        kPostOrder);
 
     GetPage()->GetLinkHighlight().UpdateBeforePrePaint();
     PrePaintTreeWalk().WalkTree(*this);

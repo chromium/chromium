@@ -395,8 +395,8 @@ class CORE_EXPORT LocalFrameView final
   // RunPostLifecycleSteps(), which is what a full BeginMainFrame() would do.
   bool UpdateAllLifecyclePhasesForTest();
 
-  // Computes the style, layout, compositing and pre-paint lifecycle stages
-  // if needed. Frame throttling is not enabled by default.
+  // Computes the style, layout, and pre-paint lifecycle stages if needed. Frame
+  // throttling is not enabled by default.
   // After calling this method, all frames will be in a lifecycle
   // state >= PrePaintClean, unless the frame was throttled (if frame
   // throttling, which is not allowed by default, is allowed by the caller) or
@@ -416,15 +416,6 @@ class CORE_EXPORT LocalFrameView final
   // throttle frames for printing.
   // Returns whether the lifecycle was successfully updated to pre-paint clean.
   bool UpdateLifecyclePhasesForPrinting();
-
-  // Computes the style, layout, and compositing inputs lifecycle stages if
-  // needed. After calling this method, all frames will be in a lifecycle state
-  // >= CompositingInputsClean, unless the frame was throttled (if frame
-  // throttling, which is not allowed by default, is allowed by the caller) or
-  // inactive.
-  // Returns whether the lifecycle was successfully updated to the
-  // desired state.
-  bool UpdateLifecycleToCompositingInputsClean(DocumentUpdateReason reason);
 
   // Computes only the style and layout lifecycle stages.
   // After calling this method, all frames will be in a lifecycle
@@ -835,14 +826,11 @@ class CORE_EXPORT LocalFrameView final
   // aggregator that FCP has been reached.
   void OnFirstContentfulPaint();
 
-#if DCHECK_IS_ON()
-  void SetIsUpdatingDescendantDependentFlags(bool val) {
-    is_updating_descendant_dependent_flags_ = val;
-  }
+  // True during the initial setup pass in RunPrePaintLifecyclePhase before
+  // PrePaintTreeWalk begins.
   bool IsUpdatingDescendantDependentFlags() const {
     return is_updating_descendant_dependent_flags_;
   }
-#endif
 
   bool LifecycleUpdatePending() const;
   // This option affects only DidFinishPostLifecycleSteps(). Throttled frames
@@ -1090,13 +1078,11 @@ class CORE_EXPORT LocalFrameView final
   void UpdateLifecyclePhasesInternal(
       DocumentLifecycle::LifecycleState target_state,
       DocumentUpdateReason reason);
-  // Four lifecycle phases helper functions corresponding to StyleAndLayout,
-  // Compositing, PrePaint, and Paint phases. If the return value is true, it
-  // means further lifecycle phases need to be run. This is used to abort
-  // earlier if we don't need to run future lifecycle phases.
+  // Three lifecycle phases helper functions corresponding to StyleAndLayout,
+  // PrePaint, and Paint phases. If the return value is true, it means further
+  // lifecycle phases need to be run. This is used to abort earlier if we don't
+  // need to run future lifecycle phases.
   bool RunStyleAndLayoutLifecyclePhases(
-      DocumentLifecycle::LifecycleState target_state);
-  bool RunCompositingInputsLifecyclePhase(
       DocumentLifecycle::LifecycleState target_state);
   bool RunPrePaintLifecyclePhase(
       DocumentLifecycle::LifecycleState target_state);
@@ -1506,8 +1492,8 @@ class CORE_EXPORT LocalFrameView final
   base::OnceCallback<void(const viz::FrameTimingDetails&)>
       same_document_presentation_time_callback_;
 
+  bool is_updating_descendant_dependent_flags_ = false;
 #if DCHECK_IS_ON()
-  bool is_updating_descendant_dependent_flags_;
   bool is_updating_layout_;
 #endif
 

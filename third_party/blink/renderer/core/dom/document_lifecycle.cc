@@ -74,8 +74,9 @@ bool DocumentLifecycle::CanAdvanceTo(LifecycleState next_state) const {
         return true;
       if (next_state == kInPerformLayout)
         return true;
-      if (next_state == kInCompositingInputsUpdate)
+      if (next_state == kInPrePaint) {
         return true;
+      }
       break;
     case kInStyleRecalc:
       return next_state == kStyleClean;
@@ -90,8 +91,9 @@ bool DocumentLifecycle::CanAdvanceTo(LifecycleState next_state) const {
         return true;
       if (next_state == kLayoutClean)
         return true;
-      if (next_state == kInCompositingInputsUpdate)
+      if (next_state == kInPrePaint) {
         return true;
+      }
       break;
     case kInPerformLayout:
       return next_state == kAfterPerformLayout;
@@ -113,19 +115,6 @@ bool DocumentLifecycle::CanAdvanceTo(LifecycleState next_state) const {
         return true;
       if (next_state == kStyleClean)
         return true;
-      if (next_state == kInCompositingInputsUpdate)
-        return true;
-      if (next_state == kInPrePaint)
-        return true;
-      break;
-    case kInCompositingInputsUpdate:
-      return next_state == kCompositingInputsClean;
-    case kCompositingInputsClean:
-      // We can return to style re-calc, layout, or the start of compositing.
-      if (next_state == kInStyleRecalc)
-        return true;
-      if (next_state == kInCompositingInputsUpdate)
-        return true;
       if (next_state == kInPrePaint)
         return true;
       break;
@@ -138,8 +127,6 @@ bool DocumentLifecycle::CanAdvanceTo(LifecycleState next_state) const {
         return true;
       if (next_state == kInStyleRecalc)
         return true;
-      if (next_state == kInCompositingInputsUpdate)
-        return true;
       if (next_state == kInPrePaint)
         return true;
       break;
@@ -149,8 +136,6 @@ bool DocumentLifecycle::CanAdvanceTo(LifecycleState next_state) const {
       break;
     case kPaintClean:
       if (next_state == kInStyleRecalc)
-        return true;
-      if (next_state == kCompositingInputsClean)
         return true;
       if (next_state == kInPrePaint)
         return true;
@@ -170,8 +155,8 @@ bool DocumentLifecycle::CanRewindTo(LifecycleState next_state) const {
     return false;
 
   return state_ == kStyleClean || state_ == kAfterPerformLayout ||
-         state_ == kLayoutClean || state_ == kCompositingInputsClean ||
-         state_ == kPrePaintClean || state_ == kPaintClean;
+         state_ == kLayoutClean || state_ == kPrePaintClean ||
+         state_ == kPaintClean;
 }
 
 #define DEBUG_STRING_CASE(StateName) \
@@ -189,8 +174,6 @@ static String StateAsDebugString(
     DEBUG_STRING_CASE(kInPerformLayout);
     DEBUG_STRING_CASE(kAfterPerformLayout);
     DEBUG_STRING_CASE(kLayoutClean);
-    DEBUG_STRING_CASE(kInCompositingInputsUpdate);
-    DEBUG_STRING_CASE(kCompositingInputsClean);
     DEBUG_STRING_CASE(kInPrePaint);
     DEBUG_STRING_CASE(kPrePaintClean);
     DEBUG_STRING_CASE(kInPaint);

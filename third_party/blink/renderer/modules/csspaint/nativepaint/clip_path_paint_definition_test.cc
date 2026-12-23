@@ -162,7 +162,7 @@ class ClipPathPaintDefinitionTest : public PageTestBase {
       CompositedPaintStatus status,
       Element* element,
       UpdatesNeededForNextFrame updates) {
-    GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+    GetDocument().View()->UpdateLifecycleToLayoutClean(
         DocumentUpdateReason::kTest);
 
     LayoutObject* lo = element->GetLayoutObject();
@@ -208,7 +208,7 @@ class ClipPathPaintDefinitionTest : public PageTestBase {
       UpdatesNeededForNextFrame updates) {
     LayoutObject* lo = element->GetLayoutObject();
     EXPECT_EQ(GetDocument().Lifecycle().GetState(),
-              DocumentLifecycle::kCompositingInputsClean);
+              DocumentLifecycle::kLayoutClean);
 
     GetDocument().View()->UpdateAllLifecyclePhasesExceptPaint(
         DocumentUpdateReason::kTest);
@@ -1757,7 +1757,7 @@ TEST_F(ClipPathPaintDefinitionTest, FallbackOnNonCompositableSecondAnimation) {
 
   element->setAttribute(html_names::kClassAttr, AtomicString("animation2"));
 
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
 
   EnsureCCClipPathInvariantsHoldThroughoutPainting(
@@ -2089,7 +2089,7 @@ TEST_F(ClipPathPaintDefinitionTest, BoundingRectCorrectForSimpleKeyframeUnion) {
 
   // Init
   UpdateAndAdvanceTimeTo(0);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kTest);
 
   const LayoutObject* layout_object = element->GetLayoutObject();
@@ -2157,7 +2157,7 @@ TEST_F(ClipPathPaintDefinitionTest, BoundingRectCorrectForExtrapolation) {
 
   // Init
   UpdateAndAdvanceTimeTo(0);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kTest);
 
   const LayoutObject* layout_object = element->GetLayoutObject();
@@ -2409,7 +2409,7 @@ TEST_F(ClipPathPaintDefinitionTest,
   InitPaintArtifactCompositor();
   element->setAttribute(html_names::kClassAttr, AtomicString("animation"));
   UpdateAndAdvanceTimeTo(0);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
 
   ElementAnimations* element_animations = element->GetElementAnimations();

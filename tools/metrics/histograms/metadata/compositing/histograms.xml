@@ -784,7 +784,6 @@ chromium-metrics-reviews@google.com.
     <variant name="SendBeginMainFrameToCommit.Animate"/>
     <variant name="SendBeginMainFrameToCommit.BeginMainSentToStarted"/>
     <variant name="SendBeginMainFrameToCommit.CompositeCommit"/>
-    <variant name="SendBeginMainFrameToCommit.CompositingInputs"/>
     <variant name="SendBeginMainFrameToCommit.HandleInputEvents"/>
     <variant name="SendBeginMainFrameToCommit.LayoutUpdate"/>
     <variant name="SendBeginMainFrameToCommit.Paint"/>

@@ -678,7 +678,7 @@ TEST_F(BackgroundColorPaintDefinitionTest,
 
   ASSERT_TRUE(element->GetElementAnimations());
   EXPECT_EQ(element->GetElementAnimations()->Animations().size(), 2u);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -725,7 +725,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, TriggerRepaintChangedKeyframe) {
   animation->play();
   ASSERT_TRUE(element->GetElementAnimations());
   EXPECT_EQ(element->GetElementAnimations()->Animations().size(), 1u);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -742,7 +742,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, TriggerRepaintChangedKeyframe) {
 
   ASSERT_TRUE(element->GetElementAnimations());
   EXPECT_EQ(element->GetElementAnimations()->Animations().size(), 1u);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -810,7 +810,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, NotStuckOnKNotComposited) {
   // (as paint has not yet run). The owning element should have been marked
   // as needing paint invalidation
 
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -861,7 +861,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, NotStuckOnKNotComposited) {
   EXPECT_EQ(element->GetElementAnimations()->CompositedBackgroundColorStatus(),
             ElementAnimations::CompositedPaintStatus::kNeedsRepaint);
 
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
 
@@ -930,7 +930,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, Rep) {
   // (as paint has not yet run). The owning element should have been marked
   // as needing paint invalidation
 
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -974,7 +974,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, Rep) {
   EXPECT_EQ(element->GetElementAnimations()->CompositedBackgroundColorStatus(),
             ElementAnimations::CompositedPaintStatus::kNoAnimation);
 
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(
       element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -1018,7 +1018,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, TriggerRepaintNewStartTime) {
 
   animation->play();
 
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -1028,7 +1028,7 @@ TEST_F(BackgroundColorPaintDefinitionTest, TriggerRepaintNewStartTime) {
   animation->setStartTime(MakeGarbageCollected<V8CSSNumberish>(0.5),
                           ASSERT_NO_EXCEPTION);
   EXPECT_TRUE(animation->CompositorPending());
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(element->GetLayoutObject()->ShouldDoFullPaintInvalidation());
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
@@ -1513,7 +1513,7 @@ TEST_F(BackgroundColorPaintDefinitionTest,
   // Start the animation and advance through style/layout only so the animation
   // is in kNeedsRepaint prior to [Pre]Paint.
   target->setAttribute(html_names::kClassAttr, AtomicString("animate"));
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
 
   ElementAnimations* element_animations = target->GetElementAnimations();

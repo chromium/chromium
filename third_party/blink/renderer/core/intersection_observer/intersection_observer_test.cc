@@ -1189,7 +1189,7 @@ TEST_F(IntersectionObserverTest, CachedRectsWithScrollers) {
   // Changing layout between root and target should invalidate.
   target1->parentElement()->SetInlineStyleProperty(CSSPropertyID::kMarginLeft,
                                                    "10px");
-  // Invalidation happens during compositing inputs update, so force it here.
+  // Invalidation happens during pre-paint, so force it here.
   GetDocument().View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(CanUseCachedRects(*observation1));
@@ -1310,7 +1310,7 @@ TEST_F(IntersectionObserverTest, CachedRectsWithOverflowHidden) {
   // Changing layout between root and target should invalidate.
   target1->parentElement()->SetInlineStyleProperty(CSSPropertyID::kMarginLeft,
                                                    "10px");
-  // Invalidation happens during compositing inputs update, so force it here.
+  // Invalidation happens during pre-paint, so force it here.
   GetDocument().View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(CanUseCachedRects(*observation3));

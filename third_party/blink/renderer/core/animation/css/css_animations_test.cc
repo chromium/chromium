@@ -985,14 +985,14 @@ TEST_P(CSSAnimationsTest, CompositedAnimationUpdateCausesPaintInvalidation) {
 
   // Newly created CSS animation:
   element->classList().Add(AtomicString("animate"));
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(lo->ShouldDoFullPaintInvalidation());
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(element->ComputedStyleRef().HasCurrentBackgroundColorAnimation());
   // Do an unrelated change to clear the flag.
   element->classList().toggle(AtomicString("unrelated"), ASSERT_NO_EXCEPTION);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(lo->ShouldDoFullPaintInvalidation());
   UpdateAllLifecyclePhasesForTest();
@@ -1000,7 +1000,7 @@ TEST_P(CSSAnimationsTest, CompositedAnimationUpdateCausesPaintInvalidation) {
 
   // Updated CSS animation:
   element->classList().Add(AtomicString("newtiming"));
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(lo->ShouldDoFullPaintInvalidation());
   UpdateAllLifecyclePhasesForTest();
@@ -1008,7 +1008,7 @@ TEST_P(CSSAnimationsTest, CompositedAnimationUpdateCausesPaintInvalidation) {
 
   // Do an unrelated change to clear the flag.
   element->classList().toggle(AtomicString("unrelated"), ASSERT_NO_EXCEPTION);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(lo->ShouldDoFullPaintInvalidation());
   UpdateAllLifecyclePhasesForTest();
@@ -1021,7 +1021,7 @@ TEST_P(CSSAnimationsTest, CompositedAnimationUpdateCausesPaintInvalidation) {
   animation->setStartTime(MakeGarbageCollected<V8CSSNumberish>(0.5),
                           ASSERT_NO_EXCEPTION);
   EXPECT_TRUE(animation->CompositorPending());
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_TRUE(lo->ShouldDoFullPaintInvalidation());
   UpdateAllLifecyclePhasesForTest();
@@ -1030,7 +1030,7 @@ TEST_P(CSSAnimationsTest, CompositedAnimationUpdateCausesPaintInvalidation) {
 
   // Do an unrelated change to clear the flag.
   element->classList().toggle(AtomicString("unrelated"), ASSERT_NO_EXCEPTION);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(lo->ShouldDoFullPaintInvalidation());
   UpdateAllLifecyclePhasesForTest();

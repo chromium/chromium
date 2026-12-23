@@ -270,14 +270,13 @@ class CompositorFrameReportingControllerTest : public testing::Test {
     breakdown->animate = base::Microseconds(9);
     breakdown->style_update = base::Microseconds(8);
     breakdown->layout_update = base::Microseconds(7);
-    breakdown->compositing_inputs = base::Microseconds(6);
     breakdown->prepaint = base::Microseconds(5);
     breakdown->paint = base::Microseconds(3);
     breakdown->composite_commit = base::Microseconds(2);
     breakdown->update_layers = base::Microseconds(1);
 
     // Advance now by the sum of the breakdowns.
-    AdvanceNowByMs(10 + 9 + 8 + 7 + 6 + 5 + 3 + 2 + 1);
+    AdvanceNowByMs(10 + 9 + 8 + 7 + 5 + 3 + 2 + 1);
 
     return breakdown;
   }
@@ -1469,9 +1468,6 @@ TEST_F(CompositorFrameReportingControllerTest, BlinkBreakdown) {
   histogram_tester.ExpectUniqueSample(
       "CompositorLatency2.SendBeginMainFrameToCommit.LayoutUpdate",
       base::Microseconds(7).InMilliseconds(), 1);
-  histogram_tester.ExpectUniqueSample(
-      "CompositorLatency2.SendBeginMainFrameToCommit.CompositingInputs",
-      base::Microseconds(6).InMilliseconds(), 1);
   histogram_tester.ExpectUniqueSample(
       "CompositorLatency2.SendBeginMainFrameToCommit.Prepaint",
       base::Microseconds(5).InMilliseconds(), 1);

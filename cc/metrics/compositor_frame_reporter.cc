@@ -294,8 +294,6 @@ CompositorFrameReporter::ProcessedBlinkBreakdown::ProcessedBlinkBreakdown(
   list_[static_cast<int>(BlinkBreakdown::kAccessibility)] =
       blink_breakdown.accessibility;
   list_[static_cast<int>(BlinkBreakdown::kPrepaint)] = blink_breakdown.prepaint;
-  list_[static_cast<int>(BlinkBreakdown::kCompositingInputs)] =
-      blink_breakdown.compositing_inputs;
   list_[static_cast<int>(BlinkBreakdown::kPaint)] = blink_breakdown.paint;
   list_[static_cast<int>(BlinkBreakdown::kCompositeCommit)] =
       blink_breakdown.composite_commit;
@@ -566,8 +564,6 @@ const char* CompositorFrameReporter::GetStageName(
           return "SendBeginMainFrameToCommit.AccessibiltyUpdate";
         case BlinkBreakdown::kPrepaint:
           return "SendBeginMainFrameToCommit.Prepaint";
-        case BlinkBreakdown::kCompositingInputs:
-          return "SendBeginMainFrameToCommit.CompositingInputs";
         case BlinkBreakdown::kPaint:
           return "SendBeginMainFrameToCommit.Paint";
         case BlinkBreakdown::kCompositeCommit:
@@ -1630,9 +1626,6 @@ void CompositorFrameReporter::ReportCompositorLatencyTraceEvents(
                       break;
                     case static_cast<int>(BlinkBreakdown::kPrepaint):
                       reporter->set_prepaint_us(latency);
-                      break;
-                    case static_cast<int>(BlinkBreakdown::kCompositingInputs):
-                      reporter->set_compositing_inputs_us(latency);
                       break;
                     case static_cast<int>(BlinkBreakdown::kPaint):
                       reporter->set_paint_us(latency);

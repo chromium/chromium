@@ -1234,11 +1234,14 @@ Element* PaintLayerScrollableArea::GetElementForScrollStart() const {
 
 void PaintLayerScrollableArea::SetShouldCheckForPaintInvalidation() {
   LayoutBox& box = *GetLayoutBox();
-  // This function may be called during pre-paint, and in such cases we cannot
-  // mark the ancestry for paint invalidation checking, since we may already be
-  // done with those objects, and never get to visit them again.
-  if (GetLayoutBox()->GetDocument().Lifecycle().GetState() ==
-      DocumentLifecycle::DocumentLifecycle::kInPrePaint) {
+  // This function may be called during pre-paint tree walk, and in such cases
+  // we cannot mark the ancestry for paint invalidation checking, since we may
+  // already be done with those objects, and never get to visit them again.
+  // Marking ancestors is still allowed during the initial bottom-up pass of
+  // kInPrePaint before PrePaintTreeWalk begins.
+  if (box.GetDocument().Lifecycle().GetState() ==
+          DocumentLifecycle::kInPrePaint &&
+      !box.GetFrameView()->IsUpdatingDescendantDependentFlags()) {
     box.GetMutableForPainting().SetShouldCheckForPaintInvalidation();
   } else {
     box.SetShouldCheckForPaintInvalidation();

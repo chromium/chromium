@@ -328,10 +328,6 @@ LocalFrameMetricsAggregator::GetBeginMainFrameMetrics() {
   metrics_data->prepaint = base::Microseconds(
       absolute_metric_records_[static_cast<unsigned>(MetricId::kPrePaint)]
           .main_frame_count);
-  metrics_data->compositing_inputs = base::Microseconds(
-      absolute_metric_records_[static_cast<unsigned>(
-                                   MetricId::kCompositingInputs)]
-          .main_frame_count);
   metrics_data->paint = base::Microseconds(
       absolute_metric_records_[static_cast<unsigned>(MetricId::kPaint)]
           .main_frame_count);
@@ -520,7 +516,6 @@ void LocalFrameMetricsAggregator::ReportPreFCPEvent(int64_t source_id,
       ApplyBucket(absolute_metric_records_[k##name].pre_fcp_aggregate)));
 
   RECORD_METRIC(CompositingCommit);
-  RECORD_METRIC(CompositingInputs);
   RECORD_METRIC(ImplCompositorCommit);
   RECORD_METRIC(IntersectionObservation);
   RECORD_BUCKETED_METRIC(IntersectionObservationInternalCount);
@@ -579,7 +574,6 @@ void LocalFrameMetricsAggregator::ReportUpdateTimeEvent(
   builder.SetMainFrameIsBeforeFCP(fcp_state_ != kHavePassedFCP);
   builder.SetMainFrameReasons(current_sample_.trackers);
   RECORD_METRIC(CompositingCommit);
-  RECORD_METRIC(CompositingInputs);
   RECORD_METRIC(ImplCompositorCommit);
   RECORD_METRIC(IntersectionObservation);
   RECORD_BUCKETED_METRIC(IntersectionObservationInternalCount);

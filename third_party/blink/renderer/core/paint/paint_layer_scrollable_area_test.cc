@@ -2534,7 +2534,7 @@ TEST_P(PaintLayerScrollableAreaTest,
 
   // Update lifecycle up until the pre-paint before the scrollbars paint is
   // invalidated.
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
 
   // Root scrollbars should be set for invalidation after the color scheme
@@ -2582,7 +2582,7 @@ TEST_P(PaintLayerScrollableAreaTest,
 
   // Update lifecycle up until the pre-paint before the scrollbars paint is
   // invalidated.
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
 
   // Root scrollbars should be set for invalidation after the color scheme

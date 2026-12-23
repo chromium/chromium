@@ -134,6 +134,8 @@ layout (the `LayoutObject` tree) to the inputs of the compositor
 This process is done in the following document lifecycle phases:
 
 *   [PrePaint](#PrePaint) (`kInPrePaint`)
+    *    Updates `PaintLayer` descendant-dependent flags, highlight markers,
+         and pending selection.
     *    [Paint invalidation](#Paint-invalidation) which invalidates display
          items which need to be painted.
     *    [Builds paint property trees](#Building-paint-property-trees).
@@ -212,10 +214,13 @@ debugging.
 ## PrePaint
 [`PrePaintTreeWalk`](pre_paint_tree_walk.h)
 
-During the `InPrePaint` document lifecycle state, this class is called to walk
-the whole layout tree, beginning from the root FrameView, and across frame
-boundaries. This is an in-order tree traversal which is important for
-efficiently computing DOM-order hierarchy such as the parent containing block.
+During the `kInPrePaint` document lifecycle state,
+`LocalFrameView::RunPrePaintLifecyclePhase` first runs a post-order pass over
+frames to validate highlight markers, commit pending selection, and update
+`PaintLayer` descendant-dependent flags. Then `PrePaintTreeWalk` walks the whole
+layout tree, beginning from the root FrameView, and across frame boundaries.
+This is an in-order tree traversal which is important for efficiently computing
+DOM-order hierarchy such as the parent containing block.
 
 The PrePaint walk has two primary goals:
 [paint invalidation](#Paint-invalidation) and

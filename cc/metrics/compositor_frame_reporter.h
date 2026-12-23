@@ -148,11 +148,10 @@ class CC_EXPORT CompositorFrameReporter {
     kLayoutUpdate = 3,
     kAccessibility = 4,
     kPrepaint = 5,
-    kCompositingInputs = 6,
-    kPaint = 7,
-    kCompositeCommit = 8,
-    kUpdateLayers = 9,
-    kBeginMainSentToStarted = 10,
+    kPaint = 6,
+    kCompositeCommit = 7,
+    kUpdateLayers = 8,
+    kBeginMainSentToStarted = 9,
     kBreakdownCount
   };
 

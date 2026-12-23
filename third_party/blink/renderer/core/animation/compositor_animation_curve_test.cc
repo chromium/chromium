@@ -423,7 +423,7 @@ TEST_F(CompositorAnimationCurveTest,
   EXPECT_TRUE(sibling->GetLayoutObject()->ShouldDoFullPaintInvalidation());
 
   wrapper->classList().add({"updated"}, ASSERT_NO_EXCEPTION);
-  GetDocument().View()->UpdateLifecycleToCompositingInputsClean(
+  GetDocument().View()->UpdateLifecycleToLayoutClean(
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
   EXPECT_FALSE(target->GetComputedStyle());

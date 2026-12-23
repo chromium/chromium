@@ -88,7 +88,6 @@ struct CC_EXPORT BeginMainFrameMetrics {
   base::TimeDelta layout_update;
   base::TimeDelta accessibility;
   base::TimeDelta prepaint;
-  base::TimeDelta compositing_inputs;
   base::TimeDelta paint;
   base::TimeDelta composite_commit;
   base::TimeDelta update_layers;

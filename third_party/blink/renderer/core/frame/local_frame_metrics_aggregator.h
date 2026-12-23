@@ -130,7 +130,6 @@ class CORE_EXPORT LocalFrameMetricsAggregator
   // metrics_data() below.
   enum MetricId {
     kCompositingCommit,
-    kCompositingInputs,
     kImplCompositorCommit,
     kIntersectionObservation,
     kIntersectionObservationInternalCount,
@@ -186,7 +185,6 @@ class CORE_EXPORT LocalFrameMetricsAggregator
   static base::span<const MetricInitializationData> metrics_data() {
     static const MetricInitializationData data[] = {
         {"Blink.CompositingCommit.UpdateTime", true, true},
-        {"Blink.CompositingInputs.UpdateTime", true, true},
         {"Blink.ImplCompositorCommit.UpdateTime", true, true},
         {"Blink.IntersectionObservation.UpdateTime", true, true},
         {"Blink.IntersectionObservationInternalCount.UpdateTime", true, true},

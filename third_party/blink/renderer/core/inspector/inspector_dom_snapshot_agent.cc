@@ -295,9 +295,9 @@ protocol::Response InspectorDOMSnapshotAgent::captureSnapshot(
   if (!main_window)
     return protocol::Response::ServerError("Document is not available");
 
-  // Update layout before traversal of document so that we inspect a
-  // current and consistent state of all trees.
-  inspected_frames_->Root()->View()->UpdateLifecycleToCompositingInputsClean(
+  // Update layout and pre-paint before traversal of document so that we inspect
+  // a current and consistent state of all trees.
+  inspected_frames_->Root()->View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kInspector);
 
   strings_ = std::make_unique<protocol::Array<String>>();

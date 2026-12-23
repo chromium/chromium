@@ -76,9 +76,6 @@ class CORE_EXPORT DocumentLifecycle {
     kAfterPerformLayout,
     kLayoutClean,
 
-    kInCompositingInputsUpdate,
-    kCompositingInputsClean,
-
     // In InPrePaint step, any data needed by painting are prepared.
     // Paint property trees are built and paint invalidations are issued.
     kInPrePaint,
@@ -91,7 +88,7 @@ class CORE_EXPORT DocumentLifecycle {
     kPaintClean,
 
     // Once the document starts shutting down, we cannot return
-    // to the style/layout/compositing states.
+    // to the style/layout/pre-paint/paint states.
     kStopping,
     kStopped,
   };
@@ -242,8 +239,7 @@ inline bool DocumentLifecycle::StateAllowsTreeMutations() const {
   // TODO: We should not allow mutations in AfterPerformLayout
   // either, but we need to fix MediaList listeners and plugins first.
   return state_ != kInStyleRecalc && state_ != kInPerformLayout &&
-         state_ != kInCompositingInputsUpdate && state_ != kInPrePaint &&
-         state_ != kInPaint;
+         state_ != kInPrePaint && state_ != kInPaint;
 }
 
 inline bool DocumentLifecycle::StateAllowsLayoutTreeMutations() const {
@@ -253,8 +249,8 @@ inline bool DocumentLifecycle::StateAllowsLayoutTreeMutations() const {
 inline bool DocumentLifecycle::StateAllowsDetach() const {
   return state_ == kVisualUpdatePending || state_ == kInStyleRecalc ||
          state_ == kStyleClean || state_ == kLayoutClean ||
-         state_ == kCompositingInputsClean || state_ == kPrePaintClean ||
-         state_ == kPaintClean || state_ == kStopping || state_ == kInactive;
+         state_ == kPrePaintClean || state_ == kPaintClean ||
+         state_ == kStopping || state_ == kInactive;
 }
 
 }  // namespace blink

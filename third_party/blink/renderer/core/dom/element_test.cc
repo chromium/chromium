@@ -327,8 +327,8 @@ TEST_F(ElementTest,
   EXPECT_EQ(DocumentLifecycle::kVisualUpdatePending,
             document.Lifecycle().GetState());
 
-  // Requesting the bounding client rect should cause both layout and
-  // compositing inputs clean to be run, and the sticky result shouldn't change.
+  // Requesting the bounding client rect should cause layout to be run, and the
+  // sticky result shouldn't change.
   bounding_client_rect = sticky->GetBoundingClientRect();
   EXPECT_EQ(DocumentLifecycle::kLayoutClean, document.Lifecycle().GetState());
   EXPECT_EQ(0, bounding_client_rect->top());
@@ -368,8 +368,8 @@ TEST_F(ElementTest, OffsetTopAndLeftCorrectForStickyElementsAfterInsertion) {
   EXPECT_EQ(DocumentLifecycle::kVisualUpdatePending,
             document.Lifecycle().GetState());
 
-  // Requesting either offset should cause both layout and compositing inputs
-  // clean to be run, and the sticky result shouldn't change.
+  // Requesting either offset should cause layout to be run, and the sticky
+  // result shouldn't change.
   EXPECT_EQ(scroller->scrollTop(), sticky->OffsetTop());
   EXPECT_EQ(DocumentLifecycle::kLayoutClean, document.Lifecycle().GetState());
 
@@ -379,7 +379,7 @@ TEST_F(ElementTest, OffsetTopAndLeftCorrectForStickyElementsAfterInsertion) {
   EXPECT_EQ(DocumentLifecycle::kVisualUpdatePending,
             document.Lifecycle().GetState());
 
-  // Again requesting an offset should cause layout and compositing to be clean.
+  // Again requesting an offset should cause layout to be clean.
   EXPECT_EQ(scroller->scrollLeft() + 25, sticky->OffsetLeft());
   EXPECT_EQ(DocumentLifecycle::kLayoutClean, document.Lifecycle().GetState());
 }
@@ -418,8 +418,8 @@ TEST_F(ElementTest, BoundsInWidgetCorrectForStickyElementsAfterInsertion) {
   EXPECT_EQ(DocumentLifecycle::kVisualUpdatePending,
             document.Lifecycle().GetState());
 
-  // Requesting the bounds in viewport should cause both layout and compositing
-  // inputs clean to be run, and the sticky result shouldn't change.
+  // Requesting the bounds in viewport should cause layout to be run, and the
+  // sticky result shouldn't change.
   bounds_in_viewport = sticky->BoundsInWidget();
   EXPECT_EQ(DocumentLifecycle::kLayoutClean, document.Lifecycle().GetState());
   EXPECT_EQ(0, bounds_in_viewport.y());

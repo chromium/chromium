@@ -18,12 +18,12 @@ class Document;
 class SVGImage;
 
 // Marks a region where the tree is unstable (in the middle of a DOM mutation,
-// during layout-tree detach, or during style, layout, compositing inputs,
-// pre-paint, paint, or post-layout/post-lifecycle observation walks), so slot
-// assignment recalc must not run in any document (rule R5 in
-// slot_assignment.h). The counter is global rather than per-document so that
-// cross-document traversals cannot bypass the guard. This is enforced in
-// release builds by SlotAssignment::RecalcShadowRoots().
+// during layout-tree detach, or during style, layout, pre-paint, paint, or
+// post-layout/post-lifecycle observation walks), so slot assignment recalc must
+// not run in any document (rule R5 in slot_assignment.h). The counter is global
+// rather than per-document so that cross-document traversals cannot bypass the
+// guard. This is enforced in release builds by
+// SlotAssignment::RecalcShadowRoots().
 class CORE_EXPORT [[nodiscard]] SlotAssignmentRecalcForbiddenScope {
   STACK_ALLOCATED();
 

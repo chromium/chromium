@@ -4953,8 +4953,8 @@ TEST_F(DisplayLockContextTest,
   EXPECT_TRUE(SubtreeHasTopLayerElement(lock->GetDisplayLockContext()));
   EXPECT_FALSE(pop->GetLayoutObject());
 
-  // Running full lifecycle updates (including pre-paint / compositing inputs)
-  // must not hit any DCHECKs or leave #pop attached.
+  // Running full lifecycle updates (including pre-paint) must not hit any
+  // DCHECKs or leave #pop attached.
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(pop->GetLayoutObject());
 

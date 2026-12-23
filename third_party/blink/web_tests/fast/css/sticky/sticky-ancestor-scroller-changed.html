@@ -44,8 +44,8 @@ test(() => {
   var innerScroller = document.querySelector('.innerScroller');
   var sticky = document.querySelector('.sticky');
 
-  // Querying the offsetTop will force compositing inputs update, setting the
-  // outer scroller as the ancestor scroller of the sticky element.
+  // Querying the offsetTop will force layout, setting the outer scroller as the
+  // ancestor scroller of the sticky element.
   var offsetTop = sticky.offsetTop;
 
   // Make the outer scroller non-scrollable (i.e. overflow: visible), and the
@@ -53,9 +53,9 @@ test(() => {
   outerScroller.style.overflow = 'visible';
   innerScroller.style.overflow = 'scroll';
 
-  // Querying the offsetTop will force compositing inputs update. This update will
-  // change the ancestor scroller from the (now non-scrollable) outer scroller
-  // to the inner one, and should not crash.
+  // Querying the offsetTop will force layout. This update will change the
+  // ancestor scroller from the (now non-scrollable) outer scroller to the inner
+  // one, and should not crash.
   offsetTop = sticky.offsetTop;
 }, 'Transitioning a sticky away from an ancestor overflow layer that does not have a scrollable area should not crash');
 </script>

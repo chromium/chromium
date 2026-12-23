@@ -675,10 +675,10 @@ bool ViewTransitionStyleTracker::MatchForOnlyChild(
 void ViewTransitionStyleTracker::AddTransitionElementsFromCSS() {
   DCHECK(document_ && document_->View());
 
-  // We need our paint layers, and z-order lists which is done during
-  // compositing inputs update.
+  // We need our paint layers and z-order lists, which are updated during
+  // pre-paint.
   DCHECK_GE(document_->Lifecycle().GetState(),
-            DocumentLifecycle::kCompositingInputsClean);
+            DocumentLifecycle::kPrePaintClean);
 
   Vector<AtomicString> containing_group_stack;
 
