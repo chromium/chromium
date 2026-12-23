@@ -8299,7 +8299,8 @@ chromium-metrics-reviews@google.com.
   <owner>media-dev-uma@chromium.org</owner>
   <summary>
     Records mid-stream packet read outcomes for {Container} in SymphoniaDemuxer.
-    Recorded on terminal playback outcomes (clean EOS, or clean stop after
+    Recorded on terminal playback outcomes (clean EOS, the stream ending early
+    because queued packets reached the demuxer memory limit, or clean stop after
     reading packets) and whenever a mid-stream parse error, read error, or
     in-flight read abort occurs.
   </summary>

@@ -24,6 +24,7 @@
 #include "media/base/container_names.h"
 #include "media/base/data_source.h"
 #include "media/base/decoder_buffer.h"
+#include "media/base/demuxer_memory_limit.h"
 #include "media/base/media_log.h"
 #include "media/base/media_tracks.h"
 #include "media/base/timestamp_constants.h"
@@ -1019,11 +1020,20 @@ void SymphoniaDemuxer::ReadFrameIfNeeded() {
 }
 
 bool SymphoniaDemuxer::StreamsHaveAvailableCapacity() const {
-  // TODO(crbug.com/584369243): Also stop reading once `GetMemoryUsage()` goes
-  // over `GetDemuxerMemoryLimit()`, like `FFmpegDemuxer`.
   return std::ranges::any_of(streams_, [](const auto& stream) {
     return stream->is_enabled() && stream->HasAvailableCapacity();
   });
+}
+
+bool SymphoniaDemuxer::IsMaxMemoryUsageReached() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const base::ByteSize limit = memory_limit_for_testing_.value_or(
+      GetDemuxerMemoryLimit(DemuxerType::kSymphoniaDemuxer));
+  return base::checked_cast<uint64_t>(GetMemoryUsage()) > limit.InBytes();
+}
+
+void SymphoniaDemuxer::SetMemoryLimitForTesting(base::ByteSize limit) {
+  memory_limit_for_testing_ = limit;
 }
 
 void SymphoniaDemuxer::OnReadPacketDone(
@@ -1042,7 +1052,7 @@ void SymphoniaDemuxer::OnReadPacketDone(
       RecordReadOutcome(ReadOutcome::kEos);
       has_recorded_terminal_read_outcome_ = true;
     }
-    OnEndOfStream();
+    OnEndOfStream(/*extend_buffered_ranges=*/true);
     return;
   }
 
@@ -1069,7 +1079,22 @@ void SymphoniaDemuxer::OnReadPacketDone(
       RecordReadOutcome(ReadOutcome::kTruncatedParseError);
       has_recorded_terminal_read_outcome_ = true;
     }
-    OnEndOfStream();
+    OnEndOfStream(/*extend_buffered_ranges=*/false);
+    return;
+  }
+
+  // Like `FFmpegDemuxer`, end the stream once queued packets use too much
+  // memory. Streams only cap how many packets they queue, so very large
+  // packets, or one stream filling while the player waits on another, could
+  // otherwise grow the renderer's memory without bound.
+  if (IsMaxMemoryUsageReached()) {
+    MEDIA_LOG(DEBUG, media_log_)
+        << GetDisplayName() << ": memory limit exceeded";
+    if (!has_recorded_terminal_read_outcome_) {
+      RecordReadOutcome(ReadOutcome::kMemoryLimitExceeded);
+      has_recorded_terminal_read_outcome_ = true;
+    }
+    OnEndOfStream(/*extend_buffered_ranges=*/false);
     return;
   }
 
@@ -1175,7 +1200,7 @@ void SymphoniaDemuxer::OnReadPacketDone(
   ReadFrameIfNeeded();
 }
 
-void SymphoniaDemuxer::OnEndOfStream() {
+void SymphoniaDemuxer::OnEndOfStream(bool extend_buffered_ranges) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   is_eos_ = true;
   // If the container did not report a duration, or a chained stream ran past
@@ -1189,8 +1214,9 @@ void SymphoniaDemuxer::OnEndOfStream() {
     host_->SetDuration(duration_);
   }
   // Close any sub-packet rounding gap between the last demuxed packet and
-  // `duration_`, without marking ranges skipped by a seek as buffered.
-  if (last_buffered_timestamp_ != kNoTimestamp &&
+  // `duration_`, without marking ranges skipped by a seek (or an unread tail
+  // after stopping early) as buffered.
+  if (extend_buffered_ranges && last_buffered_timestamp_ != kNoTimestamp &&
       duration_ != kInfiniteDuration && duration_ > last_buffered_timestamp_) {
     buffered_ranges_.Add(last_buffered_timestamp_, duration_);
     last_buffered_timestamp_ = duration_;

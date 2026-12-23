@@ -2908,6 +2908,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="FatalParseError"/>
   <int value="4" label="ReadError"/>
   <int value="5" label="Aborted"/>
+  <int value="6" label="MemoryLimitExceeded"/>
 </enum>
 
 <!-- LINT.ThenChange(//media/filters/symphonia_demuxer.h:SymphoniaDemuxerReadStatus) -->

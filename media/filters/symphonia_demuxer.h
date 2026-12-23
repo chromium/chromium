@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/byte_size.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -130,7 +131,8 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
     kFatalParseError = 3,
     kReadError = 4,
     kAborted = 5,
-    kMaxValue = kAborted,
+    kMemoryLimitExceeded = 6,
+    kMaxValue = kMemoryLimitExceeded,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:SymphoniaDemuxerReadStatus)
 
@@ -174,6 +176,9 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
                        TrackChangeCB change_completed_cb) override;
   void SetPlaybackRate(double rate) override;
   std::vector<raw_ptr<DemuxerStream>> GetAllStreams() override;
+
+  // Replaces `GetDemuxerMemoryLimit()` so tests can reach the limit.
+  void SetMemoryLimitForTesting(base::ByteSize limit);
 
  private:
   // Output of probing the container on the blocking task runner.
@@ -226,6 +231,10 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
   // Returns true if any enabled stream wants more data.
   bool StreamsHaveAvailableCapacity() const;
 
+  // Returns true once queued packets use more memory than the demuxer memory
+  // limit allows.
+  bool IsMaxMemoryUsageReached() const;
+
   // Replies from the blocking task runner, run on the media sequence.
   void OnInitializeDone(InitResultOrError result);
   void OnReadPacketDone(SymphoniaReadPacketResult packet_result);
@@ -236,8 +245,10 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
   void RecordSeekMetrics(const SymphoniaTimedSeekResult& seek_result);
 
   // Ends every stream, and sets the duration from the packets read so far if
-  // the container did not report one.
-  void OnEndOfStream();
+  // the container did not report one. When `extend_buffered_ranges` is true
+  // (normal end of stream), closes any gap between the last packet and
+  // `duration_` in `buffered_ranges_`.
+  void OnEndOfStream(bool extend_buffered_ranges);
 
   // Handles a new stream starting mid-playback (e.g. chained Ogg) with the
   // container's new `tracks`.
@@ -306,6 +317,7 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
   bool has_read_packet_ = false;
   bool has_recorded_terminal_read_outcome_ = false;
   bool has_recorded_read_error_ = false;
+  std::optional<base::ByteSize> memory_limit_for_testing_;
 
   // Detached in the constructor so that it binds to the media sequence on the
   // first call there.
