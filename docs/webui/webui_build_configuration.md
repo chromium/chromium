@@ -843,6 +843,35 @@ generate_import_map("generate_import_map") {
 }
 ```
 
+### **check_unit_tests**
+
+This rule (defined in `//chrome/test/data/webui/check_unit_tests.gni` and
+normally invoked via `build_webui_tests()`) enforces at build time that every
+WebUI custom element (files calling `customElements.define()`) and mixin
+(`*_mixin.ts` / `*_mixin_lit.ts`) in the specified production `:build_ts`
+targets has a corresponding `<name>_test.ts` and/or `<name>_focus_test.ts`
+file in `test_files`.
+
+When multiple production files share a basename (e.g. `a/foo.ts` and
+`b/foo.ts`), disambiguated test paths are required: either mirroring the
+relative directory structure (`a/foo_test.ts`, `b/foo_test.ts`) or flattened
+with underscores (`a_foo_test.ts`, `b_foo_test.ts`). The check fails on
+duplicate manifests, colliding relative paths across manifests, or
+duplicate/obsolete/stale entries in `excluded_files`.
+
+#### **Arguments**
+```
+prod_ts_deps: Required non-empty list of build_webui() `:build_ts` targets
+              whose compiled `build_ts_manifest.json` files will be inspected
+              for custom elements and mixins.
+test_files: Optional list of test file paths (relative to the test target dir)
+            checked against the required production elements and mixins.
+excluded_files: Optional list of production `.ts` file paths (relative to the
+                production target dir) temporarily exempted from requiring a
+                matching unit test. Fails if an entry is duplicated, does not
+                match a required element/mixin, or already has a matching test.
+```
+
 ### **build_webui**
 
 <!-- TODO(crbug.com/40230335): Elevate build_webui() to the top of this document
@@ -1158,6 +1187,7 @@ Under the cover, build_webui_tests() defines the following targets
 * preprocess_if_expr("preprocess")
 * webui_ts_library("build_ts")
 * check_tests_referenced("check_tests_referenced")
+* check_unit_tests("check_unit_tests") (only if `check_unit_tests_deps` is set)
 * generate_grd("build_grdp")
 
 The parameters passed to build_webui_tests() are forwarded as needed to
@@ -1211,6 +1241,16 @@ Other params
 enable_type_aware_eslint_checks: Defaults to "true". Turns on additional
                                  type-aware ESLint checks. See
                                  eslint_ts() for more details.
+check_unit_tests_deps: Optional list of build_webui() `:build_ts` targets whose
+                       custom elements (files calling `customElements.define()`)
+                       and mixins (`*_mixin.ts` / `*_mixin_lit.ts`) must each
+                       have a corresponding `<name>_test.ts` and/or
+                       `<name>_focus_test.ts` file in `files`. Every listed
+                       target must also be depended on via `ts_deps` or
+                       `webui_deps`. See `check_unit_tests()` for more details.
+check_unit_tests_excluded_files: See `excluded_files` in `check_unit_tests()`.
+                                 Optional parameter; only valid when
+                                 `check_unit_tests_deps` is set.
 ```
 
 #### **Example**

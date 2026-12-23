@@ -1,0 +1,62 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+template("check_unit_tests") {
+  action(target_name) {
+    script = "//chrome/test/data/webui/check_unit_tests.py"
+
+    forward_variables_from(invoker,
+                           [
+                             "excluded_files",
+                             "prod_ts_deps",
+                             "test_files",
+                             "testonly",
+                             "visibility",
+                           ])
+
+    assert(defined(prod_ts_deps) && prod_ts_deps != [],
+           "prod_ts_deps must be a non-empty list of ':build_ts' targets.")
+
+    deps = []
+    inputs = []
+    manifest_paths = []
+    foreach(dep, prod_ts_deps) {
+      assert(
+          get_label_info(dep, "name") == "build_ts",
+          "prod_ts_deps entries must reference a build_webui() ':build_ts' target, got '${dep}'.")
+      deps += [ dep ]
+      manifest_file =
+          get_label_info(dep, "target_gen_dir") + "/build_ts_manifest.json"
+      inputs += [ manifest_file ]
+      manifest_paths += [ rebase_path(manifest_file, root_build_dir) ]
+    }
+
+    # Dummy file holding an 'OK' string if the target succeeds. This is
+    # necessary because GN requires all targets to have at least one output.
+    out_file = "${target_gen_dir}/${target_name}_result.txt"
+    outputs = [ out_file ]
+
+    args = [
+             "--out_file",
+             rebase_path(out_file, root_build_dir),
+             "--prod_manifests",
+           ] + manifest_paths
+
+    # Pass test_files via a response file so large test directories stay under
+    # Windows command-line length limits and all platforms share one code path.
+    # Guard on non-empty test_files because GN treats an empty
+    # response_file_contents list as having no response file defined.
+    if (defined(test_files) && test_files != []) {
+      response_file_contents = test_files
+      args += [
+        "--test_files_file",
+        "{{response_file_name}}",
+      ]
+    }
+
+    if (defined(excluded_files) && excluded_files != []) {
+      args += [ "--excluded_files" ] + excluded_files
+    }
+  }
+}

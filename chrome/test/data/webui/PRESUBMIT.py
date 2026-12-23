@@ -75,3 +75,15 @@ def CheckPreferDisablingTestCasesOverSuites(input_api, output_api):
         )
 
   return results
+
+
+def CheckUnitTestsScript(input_api, output_api):
+  if not input_api.HasAffectedFiles(
+    path=['check_unit_tests.py', 'check_unit_tests_test.py']
+  ):
+    return []
+  presubmit_path = input_api.PresubmitLocalPath()
+  test_path = input_api.os_path.join(presubmit_path, 'check_unit_tests_test.py')
+  return input_api.canned_checks.RunUnitTests(
+    input_api, output_api, [test_path]
+  )

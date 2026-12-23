@@ -4,6 +4,7 @@
 
 import("//chrome/common/features.gni")
 import("//chrome/test/data/webui/check_tests_referenced.gni")
+import("//chrome/test/data/webui/check_unit_tests.gni")
 import("//tools/grit/preprocess_if_expr.gni")
 import("//tools/typescript/webui_ts_library.gni")
 import("//ui/webui/resources/tools/eslint_ts.gni")
@@ -264,6 +265,44 @@ template("build_webui_tests") {
                               ])
   }
 
+  has_unit_tests_check = defined(invoker.check_unit_tests_deps)
+  if (defined(invoker.check_unit_tests_excluded_files)) {
+    assert(has_unit_tests_check,
+           "check_unit_tests_excluded_files requires check_unit_tests_deps.")
+  }
+
+  if (has_unit_tests_check) {
+    assert(invoker.check_unit_tests_deps != [],
+           "check_unit_tests_deps cannot be empty.")
+    _allowed_unit_test_deps = []
+    if (defined(invoker.ts_deps)) {
+      foreach(_dep, invoker.ts_deps) {
+        _allowed_unit_test_deps +=
+            [ get_label_info(_dep, "label_no_toolchain") ]
+      }
+    }
+    if (defined(invoker.webui_deps)) {
+      foreach(_dep, invoker.webui_deps) {
+        _allowed_unit_test_deps += [ get_label_info(_dep, "dir") + ":build_ts" ]
+      }
+    }
+    foreach(_dep, invoker.check_unit_tests_deps) {
+      _dep_label = get_label_info(_dep, "label_no_toolchain")
+      assert(
+          filter_include([ _dep_label ], _allowed_unit_test_deps) != [],
+          "check_unit_tests_deps entry '${_dep}' must also be depended on via ts_deps or webui_deps.")
+    }
+
+    check_unit_tests("check_unit_tests") {
+      visibility = [ ":build_grdp" ]
+      prod_ts_deps = invoker.check_unit_tests_deps
+      test_files = filter_include(files, [ "*_test.ts" ])
+      if (defined(invoker.check_unit_tests_excluded_files)) {
+        excluded_files = invoker.check_unit_tests_excluded_files
+      }
+    }
+  }
+
   # This target is public so that it can be depended on by
   # chrome/test/data/webui:build_grd which will place this grdp file into a grd
   # file.
@@ -292,5 +331,9 @@ template("build_webui_tests") {
     }
 
     deps += [ ":check_tests_referenced" ]
+
+    if (has_unit_tests_check) {
+      deps += [ ":check_unit_tests" ]
+    }
   }
 }
