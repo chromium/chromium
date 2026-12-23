@@ -251,6 +251,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, WidgetDragController) {
           "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, WidgetOverflowHelper) {
+  RunTest("new_tab_page/modules/widget_platform/widget_overflow_helper_test.js",
+          "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, WidgetPlatformProxy) {
   RunTest("new_tab_page/modules/widget_platform/widget_platform_proxy_test.js",
           "mocha.run()");

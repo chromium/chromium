@@ -15,6 +15,7 @@ import type {CalendarEvent} from '../../calendar_data.mojom-webui.js';
 import {I18nMixinLit, loadTimeData} from '../../i18n_setup.js';
 import {recordSmallCount} from '../../metrics_utils.js';
 import {WindowProxy} from '../../window_proxy.js';
+import {hideOverflowingRows, WidgetOverflowObserver} from '../widget_platform/widget_overflow_helper.js';
 
 import {getCss} from './calendar.css.js';
 import {getHtml} from './calendar.html.js';
@@ -81,8 +82,8 @@ export class CalendarElement extends CalendarElementBase {
   protected accessor doubleBookedIndices_: number[] = [];
   protected accessor expandedEventIndex_: number = -1;
   private lastUpdatedMs_: number = 0;
-  private observedEventsList_: HTMLElement|null = null;
-  private resizeObserver_: ResizeObserver|null = null;
+  private readonly overflowObserver_: WidgetOverflowObserver =
+      new WidgetOverflowObserver(() => this.updateVisibleRows_());
   protected accessor zeroState_: ZeroStateContent|null = null;
 
   override connectedCallback() {
@@ -95,9 +96,7 @@ export class CalendarElement extends CalendarElementBase {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.resizeObserver_?.disconnect();
-    this.resizeObserver_ = null;
-    this.observedEventsList_ = null;
+    this.overflowObserver_.disconnect();
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -148,19 +147,8 @@ export class CalendarElement extends CalendarElementBase {
     if (!this.isConnected || !this.widgetPlatformEnabled_) {
       return;
     }
-    const list = this.shadowRoot.querySelector<HTMLElement>('#eventsList');
-    if (list === this.observedEventsList_) {
-      return;
-    }
-    this.resizeObserver_?.disconnect();
-    this.resizeObserver_ = null;
-    this.observedEventsList_ = list;
-    if (list) {
-      this.resizeObserver_ = new ResizeObserver(() => {
-        this.updateVisibleRows_();
-      });
-      this.resizeObserver_.observe(list);
-    }
+    this.overflowObserver_.observe(
+        this.shadowRoot.querySelector<HTMLElement>('#eventsList'));
   }
 
   private async updateVisibleRowsAfterRender_() {
@@ -186,33 +174,9 @@ export class CalendarElement extends CalendarElementBase {
     }
     const rows =
         Array.from(list.querySelectorAll<HTMLElement>(':scope > .row'));
-    if (rows.length === 0) {
-      return;
-    }
-
-    // Unhide all candidate rows before measuring so growing the widget reveals
-    // previously hidden events.
-    for (const row of rows) {
-      row.hidden = false;
-    }
-
-    const listRect = list.getBoundingClientRect();
-    if (listRect.height <= 0) {
-      return;
-    }
-
     // Hide any row extending past the list bottom so events are never clipped
     // mid-row, while always keeping the first row visible.
-    const maxBottom = listRect.bottom + 0.5;
-    let overflowed = false;
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]!;
-      if (i > 0 &&
-          (overflowed || row.getBoundingClientRect().bottom > maxBottom)) {
-        row.hidden = true;
-        overflowed = true;
-      }
-    }
+    hideOverflowingRows(list, rows, {keepFirst: true});
   }
 
   private computeDoubleBookedIndices_(): number[] {

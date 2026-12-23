@@ -8,6 +8,7 @@ widget_platform_ts_files = [
   "modules/widget_platform/onboarding_banner.html.ts",
   "modules/widget_platform/onboarding_banner.ts",
   "modules/widget_platform/widget_drag_controller.ts",
+  "modules/widget_platform/widget_overflow_helper.ts",
   "modules/widget_platform/widget_platform_proxy.ts",
   "modules/widget_platform/widget_sign_in_prompt.html.ts",
   "modules/widget_platform/widget_sign_in_prompt.ts",

@@ -395,6 +395,14 @@ suite('FileSuggestion', () => {
           assertFalse(!!link.querySelector('#hoverContainer'));
         });
 
+    // ResizeObserver callbacks run after a frame's rAF callbacks and the
+    // element coalesces them into the next frame, so wait for two frames.
+    async function waitForResize() {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await microtasksFinished();
+    }
+
     test(
         'limits visible files to what fits at smaller heights without ' +
             'orphaned section headers',
@@ -440,8 +448,7 @@ suite('FileSuggestion', () => {
           ];
           container.appendChild(fileSuggestion);
           await microtasksFinished();
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          await microtasksFinished();
+          await waitForResize();
 
           const oneRowFiles = fileSuggestion.shadowRoot
                                   .querySelectorAll('.file-row:not([hidden])')
@@ -456,8 +463,7 @@ suite('FileSuggestion', () => {
 
           // Grow to 3-row height where all 20 files + both headers fit.
           container.style.height = '1040px';
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          await microtasksFinished();
+          await waitForResize();
 
           assertEquals(
               20,
@@ -478,8 +484,7 @@ suite('FileSuggestion', () => {
           await microtasksFinished();
 
           container.style.height = '264px';
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          await microtasksFinished();
+          await waitForResize();
 
           const shrunkFiles = fileSuggestion.shadowRoot
                                   .querySelectorAll('.file-row:not([hidden])')

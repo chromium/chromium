@@ -6,6 +6,7 @@ widget_platform_test_files = [
   "modules/widget_platform/browse_widgets_test.ts",
   "modules/widget_platform/onboarding_banner_test.ts",
   "modules/widget_platform/widget_drag_controller_test.ts",
+  "modules/widget_platform/widget_overflow_helper_test.ts",
   "modules/widget_platform/widget_platform_proxy_test.ts",
   "modules/widget_platform/widget_platform_test.ts",
   "modules/widget_platform/widget_sign_in_prompt_test.ts",

@@ -110,6 +110,7 @@ export {BrowseWidgetsElement} from './modules/widget_platform/browse_widgets.js'
 export {OnboardingBannerElement} from './modules/widget_platform/onboarding_banner.js';
 export {computePackWaste, findBestOrder, isSameOrder, pickOptimalColumns, placeGridItems, reconcileOrder, simulateSlotDistance, WidgetDragController} from './modules/widget_platform/widget_drag_controller.js';
 export type {DragPhase, DragState, GridPlacement, WidgetDragHost} from './modules/widget_platform/widget_drag_controller.js';
+export {hideOverflowingRows, WidgetOverflowObserver} from './modules/widget_platform/widget_overflow_helper.js';
 export {GRID_GAP_WIDTH, GRID_NARROW_COLUMN_WIDTH, GRID_ROW_HEIGHT, WidgetPlatformElement} from './modules/widget_platform/widget_platform.js';
 export type {WidgetOrderChangedEvent} from './modules/widget_platform/widget_platform.js';
 export {WidgetPlatformProxy} from './modules/widget_platform/widget_platform_proxy.js';

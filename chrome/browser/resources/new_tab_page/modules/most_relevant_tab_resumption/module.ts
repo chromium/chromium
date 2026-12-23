@@ -22,6 +22,7 @@ import type {URLVisit} from '../../url_visit_types.mojom-webui.js';
 import {VisitSource} from '../../url_visit_types.mojom-webui.js';
 import {ModuleDescriptor} from '../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../module_header.js';
+import {hideOverflowingRows, WidgetOverflowObserver} from '../widget_platform/widget_overflow_helper.js';
 
 import {getCss} from './module.css.js';
 import {getHtml} from './module.html.js';
@@ -94,8 +95,8 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
   private readonly isSignedIn_: boolean = loadTimeData.getBoolean('isSignedIn');
-  private resizeObserver_: ResizeObserver|null = null;
-  private measureRafId_: number|null = null;
+  private readonly overflowObserver_: WidgetOverflowObserver =
+      new WidgetOverflowObserver(() => this.updateVisibleItems_());
 
   override connectedCallback() {
     super.connectedCallback();
@@ -108,14 +109,7 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    if (this.measureRafId_ !== null) {
-      cancelAnimationFrame(this.measureRafId_);
-      this.measureRafId_ = null;
-    }
-    if (this.resizeObserver_) {
-      this.resizeObserver_.disconnect();
-      this.resizeObserver_ = null;
-    }
+    this.overflowObserver_.disconnect();
   }
 
   override firstUpdated(changedProperties: PropertyValues<this>) {
@@ -133,28 +127,11 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
 
   private observeContainer_() {
     if (!this.isConnected || !this.widgetPlatformEnabled_ ||
-        this.shouldShowSignInPrompt_() || this.resizeObserver_) {
+        this.shouldShowSignInPrompt_()) {
       return;
     }
-    const container =
-        this.shadowRoot.querySelector<HTMLElement>('#urlVisitsList');
-    if (!container) {
-      return;
-    }
-    this.resizeObserver_ = new ResizeObserver(() => {
-      this.scheduleUpdateVisibleItems_();
-    });
-    this.resizeObserver_.observe(container);
-  }
-
-  private scheduleUpdateVisibleItems_() {
-    if (this.measureRafId_ !== null) {
-      return;
-    }
-    this.measureRafId_ = requestAnimationFrame(() => {
-      this.measureRafId_ = null;
-      this.updateVisibleItems_();
-    });
+    this.overflowObserver_.observe(
+        this.shadowRoot.querySelector<HTMLElement>('#urlVisitsList'));
   }
 
   /**
@@ -202,38 +179,18 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
     if (section && bandLabel && rows.length > 0) {
       if (containerRect.height >= BAND_LABEL_MIN_LIST_HEIGHT) {
         bandLabel.hidden = false;
-        hiddenRows = this.hideOverflowingRows_(container, rows);
+        hiddenRows = hideOverflowingRows(container, rows);
         // Never orphan the band label: drop it if no secondary row fits.
         if (hiddenRows === rows.length) {
           bandLabel.hidden = true;
         }
       }
       if (bandLabel.hidden) {
-        hiddenRows = this.hideOverflowingRows_(container, rows);
+        hiddenRows = hideOverflowingRows(container, rows);
       }
       section.hidden = hiddenRows === rows.length;
     }
     this.setHiddenRowCount_(hiddenRows);
-  }
-
-  /**
-   * Hides every secondary row extending past the bottom of `container` and
-   * returns the number of hidden rows.
-   */
-  private hideOverflowingRows_(
-      container: HTMLElement, rows: HTMLElement[]): number {
-    for (const row of rows) {
-      row.hidden = false;
-    }
-    const maxBottom = container.getBoundingClientRect().bottom + 0.5;
-    let hiddenRows = 0;
-    for (const row of rows) {
-      if (hiddenRows > 0 || row.getBoundingClientRect().bottom > maxBottom) {
-        row.hidden = true;
-        hiddenRows++;
-      }
-    }
-    return hiddenRows;
   }
 
   private setHiddenRowCount_(count: number) {
