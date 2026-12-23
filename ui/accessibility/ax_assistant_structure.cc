@@ -492,6 +492,10 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXContentInfoClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kEmphasis:
+      return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
+                 ? kAXEmphasisClassname
+                 : kAXViewClassname;
     // <header> scoped to <body> maps to the same className as role="banner".
     case ax::mojom::Role::kHeader:
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
@@ -530,6 +534,10 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::
                      IsAccessibilityMapToNewDocumentStructureClassNamesEnabled()
                  ? kAXNoteClassname
+                 : kAXViewClassname;
+    case ax::mojom::Role::kStrong:
+      return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
+                 ? kAXStrongClassname
                  : kAXViewClassname;
     case ax::mojom::Role::kSuggestion:
       return features::

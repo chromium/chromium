@@ -1,0 +1,5 @@
+android.webkit.WebView focusable focused
+++android.view.View
+++++android.widget.TextView interesting name='One word is '
+++++android.accessibility.role.Emphasis interesting name='emphasized'
+++++android.widget.TextView interesting name='.'

@@ -22,6 +22,7 @@ const char kAXContentInfoClassname[] = "android.accessibility.role.ContentInfo";
 const char kAXDatePickerClassname[] = "android.widget.DatePicker";
 const char kAXDeletionClassname[] = "android.accessibility.role.Deletion";
 const char kAXEditTextClassname[] = "android.widget.EditText";
+const char kAXEmphasisClassname[] = "android.accessibility.role.Emphasis";
 const char kAXFormClassname[] = "android.accessibility.role.Form";
 const char kAXGridViewClassname[] = "android.widget.GridView";
 const char kAXHorizontalScrollViewClassname[] =
@@ -52,6 +53,7 @@ const char kAXSectionHeaderClassname[] =
     "android.accessibility.role.SectionHeader";
 const char kAXSeekBarClassname[] = "android.widget.SeekBar";
 const char kAXSpinnerClassname[] = "android.widget.Spinner";
+const char kAXStrongClassname[] = "android.accessibility.role.Strong";
 const char kAXSuggestionClassname[] = "android.accessibility.role.Suggestion";
 const char kAXSwitchClassname[] = "android.widget.Switch";
 const char kAXTabWidgetClassname[] = "android.widget.TabWidget";

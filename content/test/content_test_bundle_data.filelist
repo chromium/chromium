@@ -5025,6 +5025,8 @@ data/accessibility/html/em-expected-fuchsia.txt
 data/accessibility/html/em-expected-mac.txt
 data/accessibility/html/em-expected-uia-win.txt
 data/accessibility/html/em-expected-win.txt
+data/accessibility/html/em-new-class-feature-expected-android-external.txt
+data/accessibility/html/em-new-class-feature-expected-android.txt
 data/accessibility/html/em.html
 data/accessibility/html/embed-expected-android-assist-data.txt
 data/accessibility/html/embed-expected-android-external.txt
@@ -6753,6 +6755,8 @@ data/accessibility/html/strong-expected-fuchsia.txt
 data/accessibility/html/strong-expected-mac.txt
 data/accessibility/html/strong-expected-uia-win.txt
 data/accessibility/html/strong-expected-win.txt
+data/accessibility/html/strong-new-class-feature-expected-android-external.txt
+data/accessibility/html/strong-new-class-feature-expected-android.txt
 data/accessibility/html/strong.html
 data/accessibility/html/style-expected-android.txt
 data/accessibility/html/style-expected-auralinux.txt

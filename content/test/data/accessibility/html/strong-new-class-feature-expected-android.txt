@@ -1,0 +1,3 @@
+android.webkit.WebView focusable focused
+++android.view.View
+++++android.accessibility.role.Strong interesting name='Strong text'

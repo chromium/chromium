@@ -26,6 +26,7 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXContentInfoClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXDatePickerClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXDeletionClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXEditTextClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXEmphasisClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXFormClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXGridViewClassname[];
 COMPONENT_EXPORT(AX_PLATFORM)
@@ -55,6 +56,7 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSeekBarClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSuggestionClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSwitchClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSpinnerClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXStrongClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXTabWidgetClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXTermClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXTextViewClassname[];
