@@ -1082,6 +1082,7 @@ void CaptureModeSession::SetPreSelectedWindow(
 
 void CaptureModeSession::OnCaptureSourceChanged(CaptureModeSource new_source) {
   capture_source_changed_ = true;
+  RestoreMouseWarpStatusIfNeeded();
 
   if (new_source == CaptureModeSource::kWindow) {
     capture_window_observer_ = std::make_unique<CaptureWindowObserver>(this);
@@ -1143,6 +1144,7 @@ void CaptureModeSession::OnWaitingForDlpConfirmationStarted() {
   // capture mode UIs and stop the consumption of input events, so users can
   // interact with the dialog.
   is_waiting_for_dlp_confirmation_ = true;
+  RestoreMouseWarpStatusIfNeeded();
 
   HideAllUis();
 }
@@ -2638,6 +2640,9 @@ void CaptureModeSession::OnLocatedEvent(ui::LocatedEvent* event,
   const bool is_release_event =
       event->type() == ui::EventType::kMouseReleased ||
       event->type() == ui::EventType::kTouchReleased;
+  if (is_release_event || event->type() == ui::EventType::kTouchCancelled) {
+    RestoreMouseWarpStatusIfNeeded();
+  }
   if (is_release_event && is_capture_region &&
       current_root_ !=
           capture_mode_bar_widget_->GetNativeWindow()->GetRootWindow()) {
@@ -2794,7 +2799,9 @@ void CaptureModeSession::OnLocatedEvent(ui::LocatedEvent* event,
   switch (event->type()) {
     case ui::EventType::kMousePressed:
     case ui::EventType::kTouchPressed:
-      old_mouse_warp_status_ = SetMouseWarpEnabled(false);
+      if (!old_mouse_warp_status_) {
+        old_mouse_warp_status_ = SetMouseWarpEnabled(false);
+      }
       OnLocatedEventPressed(location_in_root, is_touch);
       break;
     case ui::EventType::kMouseDragged:
@@ -2803,10 +2810,6 @@ void CaptureModeSession::OnLocatedEvent(ui::LocatedEvent* event,
       break;
     case ui::EventType::kMouseReleased:
     case ui::EventType::kTouchReleased:
-      // Reenable mouse warping.
-      if (old_mouse_warp_status_)
-        SetMouseWarpEnabled(*old_mouse_warp_status_);
-      old_mouse_warp_status_.reset();
       OnLocatedEventReleased(location_in_root);
       break;
     default:
@@ -3829,6 +3832,13 @@ void CaptureModeSession::InvalidateImageSearch() {
   }
 }
 
+void CaptureModeSession::RestoreMouseWarpStatusIfNeeded() {
+  if (old_mouse_warp_status_) {
+    SetMouseWarpEnabled(*old_mouse_warp_status_);
+    old_mouse_warp_status_.reset();
+  }
+}
+
 void CaptureModeSession::InitInternal() {
   layer()->set_delegate(this);
   auto* parent = GetParentContainer(current_root_);
@@ -3957,9 +3967,7 @@ void CaptureModeSession::ShutdownInternal() {
   }
 
   // This may happen if we hit esc while dragging.
-  if (old_mouse_warp_status_) {
-    SetMouseWarpEnabled(*old_mouse_warp_status_);
-  }
+  RestoreMouseWarpStatusIfNeeded();
 
   // Clear all the contents view of all the widgets to avoid UAF.
   capture_mode_bar_view_ = nullptr;
