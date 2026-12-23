@@ -17,10 +17,10 @@
 
 namespace autofill {
 
-jni_zero::ScopedJavaLocalRef<jobject> EntityTypeAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JEntityType> EntityTypeAndroid::Create(
     JNIEnv* env,
     const EntityTypeAndroid& entity_type) {
-  return Java_EntityType_Constructor(
+  return EntityTypeJni::New(
       env, std::to_underlying(entity_type.type_name), entity_type.is_read_only,
       entity_type.is_enabled, entity_type.is_eligible_for_wallet_storage,
       entity_type.is_masked_storage_supported, entity_type.type_name_as_string,
@@ -33,13 +33,12 @@ jni_zero::ScopedJavaLocalRef<jobject> EntityTypeAndroid::Create(
 
 EntityTypeAndroid EntityTypeAndroid::FromJavaEntityType(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_entity_type) {
+    jni_zero::JavaRef<JEntityType> j_entity_type) {
   return EntityTypeAndroid(
-      EntityType(static_cast<EntityTypeName>(
-          Java_EntityType_getTypeName(env, j_entity_type))),
-      Java_EntityType_isEnabled(env, j_entity_type),
-      Java_EntityType_isEligibleForWalletStorage(env, j_entity_type),
-      Java_EntityType_isMaskedStorageSupported(env, j_entity_type));
+      EntityType(static_cast<EntityTypeName>(j_entity_type->getTypeName(env))),
+      j_entity_type->isEnabled(env),
+      j_entity_type->isEligibleForWalletStorage(env),
+      j_entity_type->isMaskedStorageSupported(env));
 }
 
 EntityTypeAndroid::EntityTypeAndroid(const EntityType& entity_type,

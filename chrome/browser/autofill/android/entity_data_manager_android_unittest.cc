@@ -364,8 +364,7 @@ TEST_F(EntityDataManagerAndroidTest, LogEntityDeletedFromSettings) {
   webdata_helper_.WaitUntilIdle();
 
   // Now delete it.
-  entity_data_manager_android_->RemoveEntityInstance(env(),
-                                                     entity.guid().value());
+  entity_data_manager_android_->RemoveEntityInstance(entity.guid().value());
   webdata_helper_.WaitUntilIdle();
 
   histogram_tester.ExpectUniqueSample(
@@ -383,23 +382,22 @@ TEST_F(EntityDataManagerAndroidTest, LogEntityDeletedFromSettings) {
 
 TEST_F(EntityDataManagerAndroidTest, PersonalContextEnabled_GetAndSet) {
   // The default value registered in personal_context::prefs is true.
-  EXPECT_TRUE(entity_data_manager_android_->IsPersonalContextEnabled(env()));
+  EXPECT_TRUE(entity_data_manager_android_->IsPersonalContextEnabled());
 
   // Set to false and verify it changed.
-  entity_data_manager_android_->SetPersonalContextEnabled(env(), false);
-  EXPECT_FALSE(entity_data_manager_android_->IsPersonalContextEnabled(env()));
+  entity_data_manager_android_->SetPersonalContextEnabled(false);
+  EXPECT_FALSE(entity_data_manager_android_->IsPersonalContextEnabled());
 
   // Set back to true and verify it changed.
-  entity_data_manager_android_->SetPersonalContextEnabled(env(), true);
-  EXPECT_TRUE(entity_data_manager_android_->IsPersonalContextEnabled(env()));
+  entity_data_manager_android_->SetPersonalContextEnabled(true);
+  EXPECT_TRUE(entity_data_manager_android_->IsPersonalContextEnabled());
 }
 
 TEST_F(EntityDataManagerAndroidTest,
        PersonalContext_ManagedByEnterprisePolicy) {
   // Initially not managed by policy.
-  EXPECT_FALSE(
-      entity_data_manager_android_->IsPersonalContextDisabledByEnterprisePolicy(
-          env()));
+  EXPECT_FALSE(entity_data_manager_android_
+                   ->IsPersonalContextDisabledByEnterprisePolicy());
 
   // Set policy to kDisable (2).
   prefs_.SetInteger(
@@ -408,21 +406,20 @@ TEST_F(EntityDataManagerAndroidTest,
 
   // Verify that setting is reported as disabled by policy and
   // `IsPersonalContextEnabled` returns false.
-  EXPECT_TRUE(
-      entity_data_manager_android_->IsPersonalContextDisabledByEnterprisePolicy(
-          env()));
-  EXPECT_FALSE(entity_data_manager_android_->IsPersonalContextEnabled(env()));
+  EXPECT_TRUE(entity_data_manager_android_
+                  ->IsPersonalContextDisabledByEnterprisePolicy());
+  EXPECT_FALSE(entity_data_manager_android_->IsPersonalContextEnabled());
 
   // Attempting to set enabled status should be ignored when managed by policy.
-  entity_data_manager_android_->SetPersonalContextEnabled(env(), true);
-  EXPECT_FALSE(entity_data_manager_android_->IsPersonalContextEnabled(env()));
+  entity_data_manager_android_->SetPersonalContextEnabled(true);
+  EXPECT_FALSE(entity_data_manager_android_->IsPersonalContextEnabled());
 }
 
 TEST_F(EntityDataManagerAndroidTest,
        GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy) {
   EXPECT_FALSE(entity_data_manager_android_
                    ->GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy(
-                       env(), static_cast<int>(EntityTypeName::kPassport)));
+                       static_cast<int>(EntityTypeName::kPassport)));
 
   base::ListValue blocked_list;
   base::DictValue entry;
@@ -435,36 +432,36 @@ TEST_F(EntityDataManagerAndroidTest,
 
   EXPECT_TRUE(entity_data_manager_android_
                   ->GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy(
-                      env(), static_cast<int>(EntityTypeName::kPassport)));
+                      static_cast<int>(EntityTypeName::kPassport)));
   EXPECT_FALSE(entity_data_manager_android_
                    ->GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy(
-                       env(), static_cast<int>(EntityTypeName::kVehicle)));
+                       static_cast<int>(EntityTypeName::kVehicle)));
 }
 
 TEST_F(EntityDataManagerAndroidTest, IsEligibleForWalletNotice) {
   // Vehicle + ServerWallet -> true (public pass, not read-only).
   EXPECT_TRUE(entity_data_manager_android_->IsEligibleForWalletNotice(
-      env(), static_cast<int>(EntityTypeName::kVehicle),
+      static_cast<int>(EntityTypeName::kVehicle),
       static_cast<int>(EntityInstance::RecordType::kServerWallet)));
 
   // Passport + ServerWallet -> false (private pass).
   EXPECT_FALSE(entity_data_manager_android_->IsEligibleForWalletNotice(
-      env(), static_cast<int>(EntityTypeName::kPassport),
+      static_cast<int>(EntityTypeName::kPassport),
       static_cast<int>(EntityInstance::RecordType::kServerWallet)));
 
   // Vehicle + Local -> false (not server wallet).
   EXPECT_FALSE(entity_data_manager_android_->IsEligibleForWalletNotice(
-      env(), static_cast<int>(EntityTypeName::kVehicle),
+      static_cast<int>(EntityTypeName::kVehicle),
       static_cast<int>(EntityInstance::RecordType::kLocal)));
 
   // FlightReservation + ServerWallet -> false (read-only).
   EXPECT_FALSE(entity_data_manager_android_->IsEligibleForWalletNotice(
-      env(), static_cast<int>(EntityTypeName::kFlightReservation),
+      static_cast<int>(EntityTypeName::kFlightReservation),
       static_cast<int>(EntityInstance::RecordType::kServerWallet)));
 
   // Invalid entity type -> false.
   EXPECT_FALSE(entity_data_manager_android_->IsEligibleForWalletNotice(
-      env(), -1, static_cast<int>(EntityInstance::RecordType::kServerWallet)));
+      -1, static_cast<int>(EntityInstance::RecordType::kServerWallet)));
 }
 
 TEST_F(EntityDataManagerAndroidTest, PreloadDetailsForUpsertPass) {
@@ -474,12 +471,12 @@ TEST_F(EntityDataManagerAndroidTest, PreloadDetailsForUpsertPass) {
               PreloadDetailsForUpsertPass(EntityType(EntityTypeName::kVehicle)))
       .Times(1);
   entity_data_manager_android_->PreloadDetailsForUpsertPass(
-      env(), static_cast<int>(EntityTypeName::kVehicle));
+      static_cast<int>(EntityTypeName::kVehicle));
 
   // Invalid entity type is a no-op.
   EXPECT_CALL(mock_wallet_pass_access_manager(), PreloadDetailsForUpsertPass)
       .Times(0);
-  entity_data_manager_android_->PreloadDetailsForUpsertPass(env(), -1);
+  entity_data_manager_android_->PreloadDetailsForUpsertPass(-1);
 }
 
 TEST_F(EntityDataManagerAndroidTest,
@@ -489,7 +486,7 @@ TEST_F(EntityDataManagerAndroidTest,
 
   // Signed-out user is ineligible.
   entity_data_manager_android_->PreloadDetailsForUpsertPass(
-      env(), std::to_underlying(EntityTypeName::kVehicle));
+      std::to_underlying(EntityTypeName::kVehicle));
 
   // Signed-in user with `kWalletPrivacyContextualSurfacing` disabled is
   // ineligible.
@@ -499,7 +496,7 @@ TEST_F(EntityDataManagerAndroidTest,
           GetBoolean(Ref(account_settings::kWalletPrivacyContextualSurfacing)))
       .WillByDefault(Return(false));
   entity_data_manager_android_->PreloadDetailsForUpsertPass(
-      env(), std::to_underlying(EntityTypeName::kVehicle));
+      std::to_underlying(EntityTypeName::kVehicle));
 
   // User with `kWalletPrivacyContextualSurfacing` enabled but
   // `kAutofillAiTravelEntitiesEnabled` disabled is ineligible.
@@ -508,7 +505,7 @@ TEST_F(EntityDataManagerAndroidTest,
       .WillByDefault(Return(true));
   prefs_.SetBoolean(prefs::kAutofillAiTravelEntitiesEnabled, false);
   entity_data_manager_android_->PreloadDetailsForUpsertPass(
-      env(), std::to_underlying(EntityTypeName::kVehicle));
+      std::to_underlying(EntityTypeName::kVehicle));
 }
 
 TEST_F(EntityDataManagerAndroidTest,
@@ -528,7 +525,7 @@ TEST_F(EntityDataManagerAndroidTest,
   std::optional<WalletPassAccessManager::GetDetailsForUpsertPassResponse>
       response =
           entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-              env(), static_cast<int>(EntityTypeName::kVehicle));
+              static_cast<int>(EntityTypeName::kVehicle));
   ASSERT_EQ(response, expected_response);
   // Verify that `ToJniType` converts raw binary bytes to a Java byte array.
   EXPECT_TRUE(jni_zero::ToJniType<JDetailsForUpsertPass>(*response));
@@ -537,9 +534,9 @@ TEST_F(EntityDataManagerAndroidTest,
   EXPECT_CALL(mock_wallet_pass_access_manager(),
               ExtractPreloadedDetailsForUpsertPass)
       .Times(0);
-  EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), -1),
-            std::nullopt);
+  EXPECT_EQ(
+      entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(-1),
+      std::nullopt);
 }
 
 TEST_F(EntityDataManagerAndroidTest,
@@ -550,7 +547,7 @@ TEST_F(EntityDataManagerAndroidTest,
 
   // Signed-out user returns `std::nullopt`.
   EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), std::to_underlying(EntityTypeName::kVehicle)),
+                std::to_underlying(EntityTypeName::kVehicle)),
             std::nullopt);
 
   // Signed-in user with `kWalletPrivacyContextualSurfacing` disabled returns
@@ -561,7 +558,7 @@ TEST_F(EntityDataManagerAndroidTest,
           GetBoolean(Ref(account_settings::kWalletPrivacyContextualSurfacing)))
       .WillByDefault(Return(false));
   EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), std::to_underlying(EntityTypeName::kVehicle)),
+                std::to_underlying(EntityTypeName::kVehicle)),
             std::nullopt);
 
   // User with `kWalletPrivacyContextualSurfacing` enabled but
@@ -571,7 +568,7 @@ TEST_F(EntityDataManagerAndroidTest,
       .WillByDefault(Return(true));
   prefs_.SetBoolean(prefs::kAutofillAiTravelEntitiesEnabled, false);
   EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), std::to_underlying(EntityTypeName::kVehicle)),
+                std::to_underlying(EntityTypeName::kVehicle)),
             std::nullopt);
 }
 
@@ -588,7 +585,7 @@ TEST_F(EntityDataManagerAndroidTest,
       .WillOnce(Return(response));
 
   EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), static_cast<int>(EntityTypeName::kVehicle)),
+                static_cast<int>(EntityTypeName::kVehicle)),
             response);
 }
 
@@ -615,10 +612,10 @@ TEST_F(
       .WillOnce(Return(missing_token));
 
   EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), static_cast<int>(EntityTypeName::kVehicle)),
+                static_cast<int>(EntityTypeName::kVehicle)),
             std::nullopt);
   EXPECT_EQ(entity_data_manager_android_->ExtractPreloadedDetailsForUpsertPass(
-                env(), static_cast<int>(EntityTypeName::kVehicle)),
+                static_cast<int>(EntityTypeName::kVehicle)),
             std::nullopt);
 }
 
@@ -639,21 +636,21 @@ TEST_F(EntityDataManagerAndroidTest, MustShowEquallyWeightedButtons) {
 
   // Private pass with unknown (unset) capability.
   EXPECT_TRUE(entity_data_manager_android_->MustShowEquallyWeightedButtons(
-      env(), static_cast<int>(EntityTypeName::kPassport)));
+      static_cast<int>(EntityTypeName::kPassport)));
 
   // Public pass with any capability value.
   EXPECT_FALSE(entity_data_manager_android_->MustShowEquallyWeightedButtons(
-      env(), static_cast<int>(EntityTypeName::kVehicle)));
+      static_cast<int>(EntityTypeName::kVehicle)));
 
   set_account_capability(true);
   // Private pass with the capability set to true.
   EXPECT_TRUE(entity_data_manager_android_->MustShowEquallyWeightedButtons(
-      env(), static_cast<int>(EntityTypeName::kPassport)));
+      static_cast<int>(EntityTypeName::kPassport)));
 
   // Private pass with the capability set to false.
   set_account_capability(false);
   EXPECT_FALSE(entity_data_manager_android_->MustShowEquallyWeightedButtons(
-      env(), static_cast<int>(EntityTypeName::kPassport)));
+      static_cast<int>(EntityTypeName::kPassport)));
 }
 
 }  // namespace

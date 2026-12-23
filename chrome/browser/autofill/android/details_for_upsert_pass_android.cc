@@ -18,7 +18,7 @@ ToJniTrait<JDetailsForUpsertPass,
     Convert(JNIEnv* env,
             const autofill::WalletPassAccessManager::
                 GetDetailsForUpsertPassResponse& response) {
-  return autofill::Java_DetailsForUpsertPass_Constructor(
+  return DetailsForUpsertPassJni::New(
       env, response.legal_message_lines,
       base::android::ToJavaByteArray(env, response.legal_message_token));
 }

@@ -17,13 +17,13 @@ namespace autofill {
 // This class is the C++ version of the Java class AttributeType.
 struct AttributeTypeAndroid {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JAttributeType> Create(
       JNIEnv* env,
       const AttributeTypeAndroid& attribute_type);
 
   static AttributeTypeAndroid FromJavaAttributeType(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_attribute_type);
+      jni_zero::JavaRef<JAttributeType> j_attribute_type);
 
   explicit AttributeTypeAndroid(const AttributeType& attribute_type);
   AttributeTypeAndroid(AttributeTypeName type_name,

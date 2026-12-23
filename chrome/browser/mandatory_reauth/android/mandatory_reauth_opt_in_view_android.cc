@@ -48,15 +48,16 @@ bool MandatoryReauthOptInViewAndroid::Show(
     return false;
   }
 
-  java_view_bridge_.Reset(Java_MandatoryReauthOptInBottomSheetViewBridge_create(
+  java_view_bridge_.Reset(MandatoryReauthOptInBottomSheetViewBridgeJni::create(
       env, window_android->GetJavaObject(),
-      controller->GetJavaControllerBridge()));
+      // ControllerBridge implements Component.Delegate; JNI mirrors are flat.
+      controller->GetJavaControllerBridge()
+          .As<JMandatoryReauthOptInBottomSheetComponent_Delegate>()));
   if (!java_view_bridge_) {
     return false;
   }
 
-  return Java_MandatoryReauthOptInBottomSheetViewBridge_show(env,
-                                                             java_view_bridge_);
+  return java_view_bridge_->show(env);
 }
 
 void MandatoryReauthOptInViewAndroid::Hide() {
@@ -64,10 +65,9 @@ void MandatoryReauthOptInViewAndroid::Hide() {
     // Move `java_view_bridge_` to a local variable before calling into Java
     // because `close()` synchronously invokes `OnBubbleClosed()`, which resets
     // `view_android_` and destroys `this`.
-    jni_zero::ScopedJavaGlobalRef<jobject> java_view_bridge =
-        std::move(java_view_bridge_);
-    Java_MandatoryReauthOptInBottomSheetViewBridge_close(
-        jni_zero::AttachCurrentThread(), java_view_bridge);
+    jni_zero::ScopedJavaGlobalRef<JMandatoryReauthOptInBottomSheetViewBridge>
+        java_view_bridge = std::move(java_view_bridge_);
+    java_view_bridge->close(jni_zero::AttachCurrentThread());
   }
 }
 

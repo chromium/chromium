@@ -16,6 +16,8 @@
 #include "chrome/browser/autofill/android/entity_instance_android.h"
 #include "chrome/browser/autofill/android/entity_instance_with_labels.h"
 #include "chrome/browser/autofill/android/entity_type_android.h"
+#include "chrome/browser/autofill/android/jni_headers/EntityDataManager_shared_jni.h"
+#include "components/autofill/android/main_autofill_jni_headers/EntityInstance_shared_jni.h"
 #include "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/network/autofill_ai/wallet_pass_access_manager.h"
@@ -58,7 +60,7 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
  public:
   EntityDataManagerAndroid(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JEntityDataManager> obj,
       const GoogleGroupsManager* google_groups_manager,
       PrefService* prefs,
       signin::IdentityManager* identity_manager,
@@ -75,26 +77,24 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
   EntityDataManagerAndroid& operator=(const EntityDataManagerAndroid&) = delete;
 
   // Trigger the destruction of the C++ object from Java.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // Returns whether the user is eligible for Autofill AI.
-  bool IsEligibleToAutofillAi(JNIEnv* env);
+  bool IsEligibleToAutofillAi();
 
   // Returns whether the user is eligible for Autofill AI for a given type.
-  bool IsEligibleToAutofillAiForType(JNIEnv* env, int entity_type);
+  bool IsEligibleToAutofillAiForType(int entity_type);
 
   // Returns the opt-in status for Autofill AI.
-  bool GetAutofillAiOptInStatus(JNIEnv* env);
+  bool GetAutofillAiOptInStatus();
 
   // Sets the opt-in status for Autofill AI.
-  bool SetAutofillAiOptInStatus(JNIEnv* env,
-                                AutofillAiOptInStatus opt_in_status);
+  bool SetAutofillAiOptInStatus(AutofillAiOptInStatus opt_in_status);
 
   // Removes the entity instance represented by `guid`.
-  void RemoveEntityInstance(JNIEnv* env, const std::string& guid);
+  void RemoveEntityInstance(const std::string& guid);
 
   std::optional<EntityInstanceAndroid> GetEntityInstance(
-      JNIEnv* env,
       const std::string& guid);
 
   // Add or replace an `EntityInstance` depending on whether it already exists
@@ -113,15 +113,15 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
   // Google Wallet.
   void AddOrUpdateEntityInstance(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jEntity,
+      jni_zero::JavaRef<JEntityInstance> jEntity,
       base::span<const int32_t> description_string_ids,
       int32_t accept_button_string_id,
-      jni_zero::JavaRef<jbyteArray> j_legal_message_token,
+      jni_zero::JavaRef<JArray<int8_t>> j_legal_message_token,
       base::OnceClosure on_local_save_fallback);
 
   // Pre-fetches the details (legal message and legal message token) required to
   // upsert a pass from Wallet servers and populates an internal cache.
-  void PreloadDetailsForUpsertPass(JNIEnv* env, int entity_type);
+  void PreloadDetailsForUpsertPass(int entity_type);
 
   // Synchronously extracts and removes the cached details for `entity_type`
   // from a previous `PreloadDetailsForUpsertPass` call. Returns an empty
@@ -130,75 +130,71 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
   // local storage (e.g. nothing is cached or required details for an eligible
   // user are missing).
   std::optional<WalletPassAccessManager::GetDetailsForUpsertPassResponse>
-  ExtractPreloadedDetailsForUpsertPass(JNIEnv* env, int entity_type);
+  ExtractPreloadedDetailsForUpsertPass(int entity_type);
 
   // Gets information about all entities to be displayed in the management
   // service.
-  std::vector<EntityInstanceWithLabels> GetEntitiesWithLabels(JNIEnv* env);
+  std::vector<EntityInstanceWithLabels> GetEntitiesWithLabels();
 
   // Returns all types of entities that Autofill AI supports.
-  std::vector<EntityTypeAndroid> GetWritableEntityTypes(JNIEnv* env);
+  std::vector<EntityTypeAndroid> GetWritableEntityTypes();
 
   // Returns all entity types that Autofill AI supports, sorted by
   // usefulness.
-  std::vector<EntityTypeAndroid> GetSortedEntityTypesForListDisplay(
-      JNIEnv* env) const;
+  std::vector<EntityTypeAndroid> GetSortedEntityTypesForListDisplay() const;
 
   // Checks whether Autofill AI is disabled by enterprise policy.
   // TODO(crbug.com/468236777): Return `EnterprisePolicyValue`
   // enum instead of having a specific method to check the policy pref state.
-  bool GetIsAutofillAiDisabledByEnterprisePolicy(JNIEnv* env);
+  bool GetIsAutofillAiDisabledByEnterprisePolicy();
 
   // Checks whether a specific Autofill AI entity type is disabled by enterprise
   // policy.
   bool GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy(
-      JNIEnv* env,
       int entity_type_name);
 
   // Checks whether Autofill AI is enabled by enterprise policy including
   // logging.
-  bool GetIsAutofillAiAllowedByEnterprisePolicy(JNIEnv* env);
+  bool GetIsAutofillAiAllowedByEnterprisePolicy();
 
   // See `AutofillAiAction::kEnableOrDisable` for details.
-  bool CanEnableOrDisableAutofillAi(JNIEnv* env);
+  bool CanEnableOrDisableAutofillAi();
 
   // See `AutofillAiAction::kEnableOrDisable` for details.
-  bool CanEnableOrDisableAutofillAiForType(JNIEnv* env, int entity_type);
+  bool CanEnableOrDisableAutofillAiForType(int entity_type);
 
   // Returns whether the user might perform
   // `AutofillAiAction::kListEntityInstancesInSettings`.
-  bool CanListEntityInstancesInSettings(JNIEnv* env);
+  bool CanListEntityInstancesInSettings();
 
   // Returns whether the user might perform
   // `AutofillAiAction::kWalletDataSharingPromotion`.
-  bool CanShowWalletDataSharingPromotion(JNIEnv* env);
+  bool CanShowWalletDataSharingPromotion();
 
   // Returns true if the user can store and read public passes on Google Wallet
   // servers. Used to display a notice in the management UI.
-  bool IsWalletPublicPassStorageEnabled(JNIEnv* env);
+  bool IsWalletPublicPassStorageEnabled() const;
 
   // Returns true if an entity with `entity_type` and `record_type` is eligible
   // for the Google Wallet public pass disclosure notice.
-  bool IsEligibleForWalletNotice(JNIEnv* env,
-                                 int entity_type,
-                                 int record_type) const;
+  bool IsEligibleForWalletNotice(int entity_type, int record_type) const;
 
   // Returns true if the editor for `entity_type` must show equally weighted
   // buttons.
-  bool MustShowEquallyWeightedButtons(JNIEnv* env, int entity_type) const;
+  bool MustShowEquallyWeightedButtons(int entity_type) const;
 
   // Returns whether the personal context preference is visible.
-  bool IsPersonalContextPreferenceVisible(JNIEnv* env);
+  bool IsPersonalContextPreferenceVisible();
 
   // Returns whether the personal context is enabled.
-  bool IsPersonalContextEnabled(JNIEnv* env);
+  bool IsPersonalContextEnabled();
 
   // Returns whether the personal context setting is disabled by enterprise
   // policy.
-  bool IsPersonalContextDisabledByEnterprisePolicy(JNIEnv* env) const;
+  bool IsPersonalContextDisabledByEnterprisePolicy() const;
 
   // Sets whether the personal context is enabled.
-  void SetPersonalContextEnabled(JNIEnv* env, bool enabled);
+  void SetPersonalContextEnabled(bool enabled);
 
  private:
   friend class EntityDataManagerAndroidTestApi;
@@ -219,10 +215,6 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
   EntityDataManager& entity_data_manager() const {
     return entity_data_manager_.get();
   }
-
-  // Same as `IsWalletPublicPassStorageEnabled` but without the `env` so
-  // it can be reused internally.
-  bool IsWalletPublicPassStorageEnabledHelper() const;
 
   // Runs permission checks on whether an entity of `entity_type` can be stored
   // on Google Wallet servers.

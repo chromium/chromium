@@ -26,13 +26,13 @@ struct AttributeInstanceAndroidDateType {
 // This class is the C++ version of the Java class AttributeInstance.
 struct AttributeInstanceAndroid {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JAttributeInstance> Create(
       JNIEnv* env,
       const AttributeInstanceAndroid& attribute_instance);
 
   static AttributeInstanceAndroid FromJavaAttributeInstance(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_attribute_instance);
+      jni_zero::JavaRef<JAttributeInstance> j_attribute_instance);
 
   explicit AttributeInstanceAndroid(
       const AttributeInstance& attribute_instance);

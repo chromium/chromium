@@ -4,10 +4,6 @@
 
 #include "chrome/browser/autofill/autofill_image_fetcher_factory.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include <jni.h>
-#endif
-
 #include "base/no_destructor.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -59,8 +55,8 @@ AutofillImageFetcherFactory::BuildServiceInstanceForBrowserContext(
 
 #if BUILDFLAG(IS_ANDROID)
 // Returns the AutofillImageFetcher Java object associated with `profile`.
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_AutofillImageFetcherFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JAutofillImageFetcher>
+JNI_AutofillImageFetcherFactory_GetForProfile(Profile* profile) {
   CHECK(profile);
   return static_cast<AutofillImageFetcherImpl*>(
              AutofillImageFetcherFactory::GetForProfile(profile))

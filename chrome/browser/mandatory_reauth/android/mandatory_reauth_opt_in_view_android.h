@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_MANDATORY_REAUTH_ANDROID_MANDATORY_REAUTH_OPT_IN_VIEW_ANDROID_H_
 #define CHROME_BROWSER_MANDATORY_REAUTH_ANDROID_MANDATORY_REAUTH_OPT_IN_VIEW_ANDROID_H_
 
+#include "chrome/browser/mandatory_reauth/android/internal/jni/MandatoryReauthOptInBottomSheetViewBridge_shared_jni.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_base.h"
 #include "chrome/browser/ui/autofill/payments/mandatory_reauth_bubble_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -37,7 +38,8 @@ class MandatoryReauthOptInViewAndroid final : public AutofillBubbleBase {
             MandatoryReauthBubbleController* controller);
 
   // This class's corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_view_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JMandatoryReauthOptInBottomSheetViewBridge>
+      java_view_bridge_;
 };
 
 }  // namespace autofill

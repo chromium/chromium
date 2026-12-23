@@ -17,7 +17,7 @@ namespace autofill {
 void ShowGoogleWalletPassesPage(content::WebContents& web_contents) {
   if (web_contents.GetNativeView() &&
       web_contents.GetNativeView()->GetWindowAndroid()) {
-    Java_AutofillFallbackSurfaceLauncher_openGoogleWalletPassesPage(
+    AutofillFallbackSurfaceLauncherJni::openGoogleWalletPassesPage(
         jni_zero::AttachCurrentThread(),
         web_contents.GetNativeView()->GetWindowAndroid()->GetJavaObject());
   }
@@ -27,16 +27,17 @@ void ShowGoogleWallePrivatePassesHelpCenterPageInCct(
     content::WebContents& web_contents) {
   if (web_contents.GetNativeView() &&
       web_contents.GetNativeView()->GetWindowAndroid()) {
-    Java_AutofillFallbackSurfaceLauncher_openGoogleWalletPrivatePassHelpCenterPageInCct(
-        jni_zero::AttachCurrentThread(),
-        web_contents.GetNativeView()->GetWindowAndroid()->GetJavaObject());
+    AutofillFallbackSurfaceLauncherJni::
+        openGoogleWalletPrivatePassHelpCenterPageInCct(
+            jni_zero::AttachCurrentThread(),
+            web_contents.GetNativeView()->GetWindowAndroid()->GetJavaObject());
   }
 }
 
 void ShowGooglePrivacyPolicyPageInCct(content::WebContents& web_contents) {
   if (web_contents.GetNativeView() &&
       web_contents.GetNativeView()->GetWindowAndroid()) {
-    Java_AutofillFallbackSurfaceLauncher_openGooglePrivacyPolicyPageInCct(
+    AutofillFallbackSurfaceLauncherJni::openGooglePrivacyPolicyPageInCct(
         jni_zero::AttachCurrentThread(),
         web_contents.GetNativeView()->GetWindowAndroid()->GetJavaObject());
   }

@@ -75,8 +75,7 @@ SaveUpdateAddressProfilePromptController::
 SaveUpdateAddressProfilePromptController::
     ~SaveUpdateAddressProfilePromptController() {
   if (java_object_) {
-    Java_SaveUpdateAddressProfilePromptController_onNativeDestroyed(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->onNativeDestroyed(jni_zero::AttachCurrentThread());
   }
   if (!had_user_interaction_) {
     RunSaveAddressProfileCallback(
@@ -277,22 +276,23 @@ SaveUpdateAddressProfilePromptController::GetDiffFromOldToNewProfile() const {
   return std::make_pair(std::move(old_diff), std::move(new_diff));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JSaveUpdateAddressProfilePromptController>
 SaveUpdateAddressProfilePromptController::GetJavaObject() {
   if (!java_object_) {
-    java_object_ = Java_SaveUpdateAddressProfilePromptController_create(
+    java_object_ = SaveUpdateAddressProfilePromptControllerJni::create(
         jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<
+      JSaveUpdateAddressProfilePromptController>(java_object_);
 }
 
-void SaveUpdateAddressProfilePromptController::OnUserAccepted(JNIEnv* env) {
+void SaveUpdateAddressProfilePromptController::OnUserAccepted() {
   had_user_interaction_ = true;
   RunSaveAddressProfileCallback(
       AutofillClient::AddressPromptUserDecision::kAccepted);
 }
 
-void SaveUpdateAddressProfilePromptController::OnUserDeclined(JNIEnv* env) {
+void SaveUpdateAddressProfilePromptController::OnUserDeclined() {
   had_user_interaction_ = true;
   RunSaveAddressProfileCallback(
       IsMigrationToAccount()
@@ -301,7 +301,6 @@ void SaveUpdateAddressProfilePromptController::OnUserDeclined(JNIEnv* env) {
 }
 
 void SaveUpdateAddressProfilePromptController::OnUserEdited(
-    JNIEnv* env,
     jni_zero::JavaRef<JAutofillProfile> jprofile) {
   had_user_interaction_ = true;
   AutofillProfile* existing_profile = nullptr;
@@ -319,7 +318,7 @@ void SaveUpdateAddressProfilePromptController::OnUserEdited(
       AutofillClient::AddressPromptUserDecision::kEditAccepted);
 }
 
-void SaveUpdateAddressProfilePromptController::OnPromptDismissed(JNIEnv* env) {
+void SaveUpdateAddressProfilePromptController::OnPromptDismissed() {
   std::move(dismissal_callback_).Run();
 }
 

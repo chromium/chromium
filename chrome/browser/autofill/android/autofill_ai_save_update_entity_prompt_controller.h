@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_AUTOFILL_ANDROID_AUTOFILL_AI_SAVE_UPDATE_ENTITY_PROMPT_CONTROLLER_H_
 #define CHROME_BROWSER_AUTOFILL_ANDROID_AUTOFILL_AI_SAVE_UPDATE_ENTITY_PROMPT_CONTROLLER_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +13,7 @@
 #include "base/compiler_specific.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
+#include "chrome/browser/autofill/android/jni_headers/AutofillAiSaveUpdateEntityPromptController_shared_jni.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
@@ -69,16 +68,17 @@ class AutofillAiSaveUpdateEntityPromptController {
   const LegalMessageLines& GetPublicPassesNotice() const;
   bool IsEligibleForWalletPassDisclosure() const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JAutofillAiSaveUpdateEntityPromptController>
+  GetJavaObject() const;
   // Called by AutofillAiSaveUpdateEntityPromptController.java
-  void OnWalletLinkClicked(JNIEnv* env);
-  void OnPrivacyPolicyLinkClicked(JNIEnv* env);
-  void OnUserAccepted(JNIEnv* env);
-  void OnUserDeclined(JNIEnv* env);
+  void OnWalletLinkClicked();
+  void OnPrivacyPolicyLinkClicked();
+  void OnUserAccepted();
+  void OnUserDeclined();
   // Called whenever the prompt is dismissed (e.g. because the user already
   // accepted/declined the entity (after OnUserAccepted/Declined is called) or
   // it was closed without interaction).
-  void OnPromptDismissed(JNIEnv* env);
+  void OnPromptDismissed();
 
  private:
   // Initializes `source_notice_` and `ui_context_` based on `entity_instance_`
@@ -100,7 +100,8 @@ class AutofillAiSaveUpdateEntityPromptController {
   AutofillClient::EntityImportPromptResultCallback prompt_result_callback_;
 
   // The corresponding Java SaveUpdateAddressProfilePromptController.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillAiSaveUpdateEntityPromptController>
+      java_object_;
 };
 
 }  // namespace autofill

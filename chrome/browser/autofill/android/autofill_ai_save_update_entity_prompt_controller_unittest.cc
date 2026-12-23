@@ -32,7 +32,6 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace autofill {
@@ -137,8 +136,6 @@ class AutofillAiSaveUpdateEntityPromptControllerTest
     return prompt_closed_callback_;
   }
 
-  JNIEnv* env() { return env_.get(); }
-
  private:
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
@@ -146,7 +143,6 @@ class AutofillAiSaveUpdateEntityPromptControllerTest
   std::unique_ptr<AutofillAiSaveUpdateEntityPromptController> controller_;
   base::MockCallback<AutofillClient::EntityImportPromptResultCallback>
       prompt_closed_callback_;
-  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
 };
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
@@ -160,8 +156,8 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
                   Eq(std::nullopt), _));
   // Both `OnUserAccepted` and `OnPromptDismissed` are called when the user
   // clicks the positive button.
-  prompt_controller().OnUserAccepted(env());
-  prompt_controller().OnPromptDismissed(env());
+  prompt_controller().OnUserAccepted();
+  prompt_controller().OnPromptDismissed();
 }
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
@@ -176,8 +172,8 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
           EqualsEntityImportUIContext(IsEmpty(), Eq(std::nullopt))));
   // Both `OnUserDeclined` and `OnPromptDismissed` are called when the user
   // clicks the negative button.
-  prompt_controller().OnUserDeclined(env());
-  prompt_controller().OnPromptDismissed(env());
+  prompt_controller().OnUserDeclined();
+  prompt_controller().OnPromptDismissed();
 }
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
@@ -190,7 +186,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
               Run(AutofillClient::AutofillAiBubbleResult::kNotInteracted,
                   Eq(std::nullopt),
                   EqualsEntityImportUIContext(IsEmpty(), Eq(std::nullopt))));
-  prompt_controller().OnPromptDismissed(env());
+  prompt_controller().OnPromptDismissed();
 }
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
@@ -203,7 +199,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
       prompt_closed_callback(),
       Run(AutofillClient::AutofillAiBubbleResult::kCancelled, Eq(std::nullopt),
           EqualsEntityImportUIContext(IsEmpty(), Eq(std::nullopt))));
-  prompt_controller().OnUserDeclined(env());
+  prompt_controller().OnUserDeclined();
 }
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
@@ -219,7 +215,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
               Optional(
                   IDS_AUTOFILL_PREDICTION_IMPROVEMENTS_SAVE_DIALOG_SAVE_BUTTON))));
 
-  prompt_controller().OnUserAccepted(env());
+  prompt_controller().OnUserAccepted();
 }
 
 // Tests that accepting a Wallet save prompt populates consent string IDs.
@@ -243,7 +239,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
               Optional(
                   IDS_AUTOFILL_PREDICTION_IMPROVEMENTS_SAVE_DIALOG_SAVE_BUTTON))));
 
-  prompt_controller().OnUserAccepted(env());
+  prompt_controller().OnUserAccepted();
 }
 
 // Tests that private pass Wallet saves populate private pass consent IDs.
@@ -267,7 +263,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
               Optional(
                   IDS_AUTOFILL_PREDICTION_IMPROVEMENTS_SAVE_DIALOG_SAVE_BUTTON))));
 
-  prompt_controller().OnUserAccepted(env());
+  prompt_controller().OnUserAccepted();
 }
 
 // Tests that public pass Wallet saves populate public pass consent IDs.
@@ -291,7 +287,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
               Optional(
                   IDS_AUTOFILL_PREDICTION_IMPROVEMENTS_SAVE_DIALOG_SAVE_BUTTON))));
 
-  prompt_controller().OnUserAccepted(env());
+  prompt_controller().OnUserAccepted();
 }
 
 // Tests that the UI context is populated with the update subtitle string IDs
@@ -313,7 +309,7 @@ TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
               Optional(
                   IDS_AUTOFILL_PREDICTION_IMPROVEMENTS_SAVE_DIALOG_SAVE_BUTTON))));
 
-  prompt_controller().OnUserAccepted(env());
+  prompt_controller().OnUserAccepted();
 }
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,

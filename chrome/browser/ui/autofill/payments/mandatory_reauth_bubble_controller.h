@@ -7,9 +7,15 @@
 
 #include <string>
 
+#include "build/build_config.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_controller_base.h"
 #include "chrome/browser/ui/autofill/payments/mandatory_reauth_ui.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/mandatory_reauth/android/internal/jni/MandatoryReauthOptInBottomSheetControllerBridge_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
+#endif
 
 namespace autofill {
 
@@ -44,7 +50,9 @@ class MandatoryReauthBubbleController {
   virtual MandatoryReauthBubbleType GetMandatoryReauthBubbleType() const = 0;
 
 #if BUILDFLAG(IS_ANDROID)
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaControllerBridge() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<
+      JMandatoryReauthOptInBottomSheetControllerBridge>
+  GetJavaControllerBridge() = 0;
 #endif
 };
 

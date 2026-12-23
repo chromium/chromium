@@ -13,6 +13,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/mandatory_reauth/android/internal/jni/MandatoryReauthOptInBottomSheetControllerBridge_shared_jni.h"
 #include "chrome/browser/mandatory_reauth/android/mandatory_reauth_opt_in_view_android.h"  // nogncheck
 #include "third_party/jni_zero/jni_zero.h"
 #endif
@@ -43,7 +44,7 @@ class MandatoryReauthBubbleControllerImpl
   std::u16string GetExplanationText() const override;
   void OnBubbleClosed(PaymentsUiClosedReason closed_reason) override;
 #if BUILDFLAG(IS_ANDROID)
-  void OnClosed(JNIEnv* env, int32_t closed_reason);
+  void OnClosed(int32_t closed_reason);
 #endif
   AutofillBubbleBase* GetBubbleView() override;
   bool IsIconVisible() override;
@@ -95,9 +96,12 @@ class MandatoryReauthBubbleControllerImpl
   std::unique_ptr<MandatoryReauthOptInViewAndroid> view_android_;
 
   // This class's corresponding Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_controller_bridge_;
+  jni_zero::ScopedJavaGlobalRef<
+      JMandatoryReauthOptInBottomSheetControllerBridge>
+      java_controller_bridge_;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaControllerBridge() override;
+  jni_zero::ScopedJavaLocalRef<JMandatoryReauthOptInBottomSheetControllerBridge>
+  GetJavaControllerBridge() override;
 #endif
 
   // Whether the bubble is shown after user interacted with omnibox icon.

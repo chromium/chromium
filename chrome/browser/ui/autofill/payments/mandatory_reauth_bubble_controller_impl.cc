@@ -41,8 +41,7 @@ MandatoryReauthBubbleControllerImpl::~MandatoryReauthBubbleControllerImpl() {
 #if BUILDFLAG(IS_ANDROID)
   // The view is closed by the AutofillBubbleControllerBase base class.
   if (java_controller_bridge_) {
-    Java_MandatoryReauthOptInBottomSheetControllerBridge_destroy(
-        jni_zero::AttachCurrentThread(), java_controller_bridge_);
+    java_controller_bridge_->destroy(jni_zero::AttachCurrentThread());
   }
 #endif
 }
@@ -251,8 +250,7 @@ void MandatoryReauthBubbleControllerImpl::OnBubbleClosed(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-void MandatoryReauthBubbleControllerImpl::OnClosed(JNIEnv* env,
-                                                   int32_t closed_reason) {
+void MandatoryReauthBubbleControllerImpl::OnClosed(int32_t closed_reason) {
   OnBubbleClosed(static_cast<PaymentsUiClosedReason>(closed_reason));
 }
 #endif
@@ -313,14 +311,16 @@ MandatoryReauthBubbleControllerImpl::GetBubbleControllerBaseWeakPtr() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JMandatoryReauthOptInBottomSheetControllerBridge>
 MandatoryReauthBubbleControllerImpl::GetJavaControllerBridge() {
   if (!java_controller_bridge_) {
     java_controller_bridge_ =
-        Java_MandatoryReauthOptInBottomSheetControllerBridge_create(
+        MandatoryReauthOptInBottomSheetControllerBridgeJni::create(
             jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_controller_bridge_);
+  return jni_zero::ScopedJavaLocalRef<
+      JMandatoryReauthOptInBottomSheetControllerBridge>(
+      java_controller_bridge_);
 }
 #endif
 

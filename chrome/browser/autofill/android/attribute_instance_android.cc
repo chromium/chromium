@@ -15,14 +15,15 @@
 
 namespace autofill {
 
-jni_zero::ScopedJavaLocalRef<jobject> AttributeInstanceAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JAttributeInstance>
+AttributeInstanceAndroid::Create(
     JNIEnv* env,
     const AttributeInstanceAndroid& attribute_instance) {
   if (std::holds_alternative<AttributeInstanceAndroidDateType>(
           attribute_instance.value)) {
     const AttributeInstanceAndroidDateType& date_value =
         std::get<AttributeInstanceAndroidDateType>(attribute_instance.value);
-    return Java_AttributeInstance_Constructor(
+    return AttributeInstanceJni::New(
         env,
         AttributeTypeAndroid::Create(env, attribute_instance.attribute_type),
         date_value.day, date_value.month, date_value.year,
@@ -30,7 +31,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AttributeInstanceAndroid::Create(
   } else {
     const std::u16string& string_value =
         std::get<std::u16string>(attribute_instance.value);
-    return Java_AttributeInstance_Constructor(
+    return AttributeInstanceJni::New(
         env,
         AttributeTypeAndroid::Create(env, attribute_instance.attribute_type),
         string_value, attribute_instance.verification_status);
@@ -39,24 +40,23 @@ jni_zero::ScopedJavaLocalRef<jobject> AttributeInstanceAndroid::Create(
 
 AttributeInstanceAndroid AttributeInstanceAndroid::FromJavaAttributeInstance(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_attribute_instance) {
+    jni_zero::JavaRef<JAttributeInstance> j_attribute_instance) {
   AttributeTypeAndroid type = AttributeTypeAndroid::FromJavaAttributeType(
-      env, Java_AttributeInstance_getAttributeType(env, j_attribute_instance));
+      env, j_attribute_instance->getAttributeType(env));
   VerificationStatus attribute_verification_status =
-      Java_AttributeInstance_getVerificationStatus(env, j_attribute_instance);
+      j_attribute_instance->getVerificationStatus(env);
 
-  if (Java_AttributeInstance_isDateType(env, j_attribute_instance)) {
+  if (j_attribute_instance->isDateType(env)) {
     return AttributeInstanceAndroid(
         std::move(type),
-        {.day = Java_AttributeInstance_getDay(env, j_attribute_instance),
-         .month = Java_AttributeInstance_getMonth(env, j_attribute_instance),
-         .year = Java_AttributeInstance_getYear(env, j_attribute_instance)},
+        {.day = j_attribute_instance->getDay(env),
+         .month = j_attribute_instance->getMonth(env),
+         .year = j_attribute_instance->getYear(env)},
         attribute_verification_status);
   } else {
-    return AttributeInstanceAndroid(
-        std::move(type),
-        Java_AttributeInstance_getStringValue(env, j_attribute_instance),
-        attribute_verification_status);
+    return AttributeInstanceAndroid(std::move(type),
+                                    j_attribute_instance->getStringValue(env),
+                                    attribute_verification_status);
   }
 }
 

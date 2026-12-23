@@ -17,13 +17,13 @@ namespace autofill {
 // This class is the C++ version of the Java class EntityType.
 struct EntityTypeAndroid {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JEntityType> Create(
       JNIEnv* env,
       const EntityTypeAndroid& entity_type);
 
   static EntityTypeAndroid FromJavaEntityType(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_entity_type);
+      jni_zero::JavaRef<JEntityType> j_entity_type);
 
   explicit EntityTypeAndroid(const EntityType& entity_type,
                              bool is_enabled,

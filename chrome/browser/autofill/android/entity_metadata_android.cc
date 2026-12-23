@@ -9,23 +9,23 @@
 
 namespace autofill {
 
-jni_zero::ScopedJavaLocalRef<jobject> EntityMetadataAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JEntityMetadata> EntityMetadataAndroid::Create(
     JNIEnv* env,
     const EntityMetadataAndroid& metadata) {
-  return Java_EntityMetadata_Constructor(
+  return EntityMetadataJni::New(
       env, metadata.guid, metadata.date_modified.InMillisecondsSinceUnixEpoch(),
       metadata.use_count, metadata.use_date.InMillisecondsSinceUnixEpoch());
 }
 
 EntityMetadataAndroid EntityMetadataAndroid::FromJavaEntityMetadata(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_metadata) {
-  std::string guid = Java_EntityMetadata_getGuid(env, j_metadata);
+    jni_zero::JavaRef<JEntityMetadata> j_metadata) {
+  std::string guid = j_metadata->getGuid(env);
   base::Time date_modified = base::Time::FromMillisecondsSinceUnixEpoch(
-      Java_EntityMetadata_getModifiedTimeMillis(env, j_metadata));
-  int64_t use_count = Java_EntityMetadata_getUseCount(env, j_metadata);
+      j_metadata->getModifiedTimeMillis(env));
+  int64_t use_count = j_metadata->getUseCount(env);
   base::Time use_date = base::Time::FromMillisecondsSinceUnixEpoch(
-      Java_EntityMetadata_getUseDateMillis(env, j_metadata));
+      j_metadata->getUseDateMillis(env));
 
   return EntityMetadataAndroid(std::move(guid), date_modified, use_count,
                                use_date);

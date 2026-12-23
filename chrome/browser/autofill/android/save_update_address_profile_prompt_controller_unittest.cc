@@ -4,8 +4,6 @@
 
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_controller.h"
 
-#include <jni.h>
-
 #include <memory>
 #include <string>
 
@@ -121,7 +119,6 @@ class SaveUpdateAddressProfilePromptControllerTest
       decision_callback_;
   base::MockCallback<base::OnceCallback<void()>> dismissal_callback_;
   std::unique_ptr<SaveUpdateAddressProfilePromptController> controller_;
-  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
 };
 
 void SaveUpdateAddressProfilePromptControllerTest::SigninUser() {
@@ -192,7 +189,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
   EXPECT_CALL(decision_callback_,
               Run(AutofillClient::AddressPromptUserDecision::kAccepted,
                   Property(&profile_ref::has_value, false)));
-  controller_->OnUserAccepted(env_);
+  controller_->OnUserAccepted();
 }
 
 TEST_F(SaveUpdateAddressProfilePromptControllerTest,
@@ -203,7 +200,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
   EXPECT_CALL(decision_callback_,
               Run(AutofillClient::AddressPromptUserDecision::kDeclined,
                   Property(&profile_ref::has_value, false)));
-  controller_->OnUserDeclined(env_);
+  controller_->OnUserDeclined();
 }
 
 TEST_F(SaveUpdateAddressProfilePromptControllerTest,
@@ -215,7 +212,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
   EXPECT_CALL(decision_callback_,
               Run(AutofillClient::AddressPromptUserDecision::kNever,
                   Property(&profile_ref::has_value, false)));
-  controller_->OnUserDeclined(env_);
+  controller_->OnUserDeclined();
 }
 
 TEST_F(SaveUpdateAddressProfilePromptControllerTest,
@@ -231,7 +228,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
   jni_zero::ScopedJavaLocalRef<JAutofillProfile> edited_profile_java =
       edited_profile.CreateJavaObject();
 
-  controller_->OnUserEdited(env_, edited_profile_java);
+  controller_->OnUserEdited(edited_profile_java);
 }
 
 TEST_F(SaveUpdateAddressProfilePromptControllerTest,
@@ -240,7 +237,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
   controller_->DisplayPrompt();
 
   EXPECT_CALL(dismissal_callback_, Run());
-  controller_->OnPromptDismissed(env_);
+  controller_->OnPromptDismissed();
 }
 
 TEST_F(SaveUpdateAddressProfilePromptControllerTest,

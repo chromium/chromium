@@ -41,7 +41,8 @@ class MandatoryReauthBubbleControllerImplAndroidTest
   }
 
   void InvokeJavaControllerBridgeOnClosed(
-      jni_zero::JavaRef<jobject> java_bridge,
+      jni_zero::JavaRef<JMandatoryReauthOptInBottomSheetControllerBridge>
+          java_bridge,
       PaymentsUiClosedReason reason) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     jni_zero::ScopedJavaLocalRef<jclass> bridge_class =
@@ -76,9 +77,10 @@ TEST_F(MandatoryReauthBubbleControllerImplAndroidTest,
   // (which passes `GetJavaControllerBridge()` to Java and returns null in unit
   // tests without a `BottomSheetController`) to simulate a queued Java
   // `MandatoryReauthOptInBottomSheetCoordinator` still holding the bridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge(
-      static_cast<MandatoryReauthBubbleController*>(controller())
-          ->GetJavaControllerBridge());
+  jni_zero::ScopedJavaGlobalRef<
+      JMandatoryReauthOptInBottomSheetControllerBridge>
+      java_bridge(static_cast<MandatoryReauthBubbleController*>(controller())
+                      ->GetJavaControllerBridge());
   ASSERT_TRUE(java_bridge);
 
   controller()->SetupAndShowBubble(base::DoNothing(), cancel_callback.Get(),
@@ -108,9 +110,10 @@ TEST_F(MandatoryReauthBubbleControllerImplAndroidTest,
   base::MockOnceClosure accept_callback;
   EXPECT_CALL(accept_callback, Run).Times(1);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge(
-      static_cast<MandatoryReauthBubbleController*>(controller())
-          ->GetJavaControllerBridge());
+  jni_zero::ScopedJavaGlobalRef<
+      JMandatoryReauthOptInBottomSheetControllerBridge>
+      java_bridge(static_cast<MandatoryReauthBubbleController*>(controller())
+                      ->GetJavaControllerBridge());
   ASSERT_TRUE(java_bridge);
 
   controller()->SetupAndShowBubble(accept_callback.Get(), base::DoNothing(),

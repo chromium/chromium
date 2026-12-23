@@ -72,7 +72,7 @@ namespace autofill {
 
 EntityDataManagerAndroid::EntityDataManagerAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JEntityDataManager> obj,
     const GoogleGroupsManager* google_groups_manager,
     PrefService* prefs,
     signin::IdentityManager* identity_manager,
@@ -101,24 +101,24 @@ EntityDataManagerAndroid::EntityDataManagerAndroid(
 
 EntityDataManagerAndroid::~EntityDataManagerAndroid() = default;
 
-bool EntityDataManagerAndroid::IsPersonalContextPreferenceVisible(JNIEnv* env) {
+bool EntityDataManagerAndroid::IsPersonalContextPreferenceVisible() {
   return autofill::ShouldShowPersonalContextAutofillSetting(
       google_groups_manager_, prefs_, &entity_data_manager(), identity_manager_,
-      sync_service_, IsWalletPublicPassStorageEnabledHelper(),
-      is_off_the_record_, entity_data_manager_->GetVariationCountryCode(),
+      sync_service_, IsWalletPublicPassStorageEnabled(), is_off_the_record_,
+      entity_data_manager_->GetVariationCountryCode(),
       personal_context_eligibility_service_);
 }
 
-bool EntityDataManagerAndroid::IsPersonalContextEnabled(JNIEnv* env) {
-  if (IsPersonalContextDisabledByEnterprisePolicy(env)) {
+bool EntityDataManagerAndroid::IsPersonalContextEnabled() {
+  if (IsPersonalContextDisabledByEnterprisePolicy()) {
     return false;
   }
   return prefs_->GetBoolean(
       personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus);
 }
 
-bool EntityDataManagerAndroid::IsPersonalContextDisabledByEnterprisePolicy(
-    JNIEnv* env) const {
+bool EntityDataManagerAndroid::IsPersonalContextDisabledByEnterprisePolicy()
+    const {
   const PrefService::Preference* policy_pref = prefs_->FindPreference(
       personal_context::prefs::kFindAndFillWithGeminiSettings);
   if (!policy_pref) {
@@ -129,9 +129,8 @@ bool EntityDataManagerAndroid::IsPersonalContextDisabledByEnterprisePolicy(
              optimization_guide::EnterprisePolicyValue::kDisable);
 }
 
-void EntityDataManagerAndroid::SetPersonalContextEnabled(JNIEnv* env,
-                                                         bool enabled) {
-  if (IsPersonalContextDisabledByEnterprisePolicy(env)) {
+void EntityDataManagerAndroid::SetPersonalContextEnabled(bool enabled) {
+  if (IsPersonalContextDisabledByEnterprisePolicy()) {
     return;
   }
   prefs_->SetBoolean(
@@ -140,11 +139,11 @@ void EntityDataManagerAndroid::SetPersonalContextEnabled(JNIEnv* env,
 }
 
 static std::string
-JNI_EntityDataManager_GetPersonalContextManageConnectedAppsUrl(JNIEnv* env) {
+JNI_EntityDataManager_GetPersonalContextManageConnectedAppsUrl() {
   return personal_context::kPersonalContextConnectedAppsURL;
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JEntityDataManager_WalletSourceNotice>
 JNI_EntityDataManager_GetWalletSaveEntityNotice(
     JNIEnv* env,
     int32_t entity_type,
@@ -153,13 +152,14 @@ JNI_EntityDataManager_GetWalletSaveEntityNotice(
   CHECK(type_name);
   AndroidWalletSourceNotice notice = GetAndroidWalletSourceNotice(
       EntityType(*type_name), /*is_save_prompt=*/true, account_email);
-  return Java_WalletSourceNotice_Constructor(env, notice.text,
-                                             notice.string_ids);
+  return EntityDataManager_WalletSourceNoticeJni::New(env, notice.text,
+                                                      notice.string_ids);
 }
 
-static int64_t JNI_EntityDataManager_Init(JNIEnv* env,
-                                          jni_zero::JavaRef<jobject> obj,
-                                          Profile* profile) {
+static int64_t JNI_EntityDataManager_Init(
+    JNIEnv* env,
+    jni_zero::JavaRef<JEntityDataManager> obj,
+    Profile* profile) {
   CHECK(profile);
   EntityDataManager* entity_data_manager =
       AutofillEntityDataManagerFactory::GetForProfile(profile);
@@ -181,27 +181,25 @@ static int64_t JNI_EntityDataManager_Init(JNIEnv* env,
   return reinterpret_cast<intptr_t>(entity_data_manager_android);
 }
 
-void EntityDataManagerAndroid::Destroy(JNIEnv* env) {
+void EntityDataManagerAndroid::Destroy() {
   delete this;
 }
 
-bool EntityDataManagerAndroid::IsEligibleToAutofillAi(JNIEnv* env) {
+bool EntityDataManagerAndroid::IsEligibleToAutofillAi() {
   return RunMayPerformAutofillAiAction(AutofillAiAction::kOptIn,
                                        /*entity_type=*/std::nullopt);
 }
 
-bool EntityDataManagerAndroid::IsEligibleToAutofillAiForType(JNIEnv* env,
-                                                             int entity_type) {
+bool EntityDataManagerAndroid::IsEligibleToAutofillAiForType(int entity_type) {
   EntityType type(static_cast<EntityTypeName>(entity_type));
   return RunMayPerformAutofillAiAction(AutofillAiAction::kOptIn, type);
 }
 
-bool EntityDataManagerAndroid::GetAutofillAiOptInStatus(JNIEnv* env) {
+bool EntityDataManagerAndroid::GetAutofillAiOptInStatus() {
   return autofill::GetAutofillAiOptInStatus(prefs_, identity_manager_);
 }
 
 bool EntityDataManagerAndroid::SetAutofillAiOptInStatus(
-    JNIEnv* env,
     AutofillAiOptInStatus opt_in_status) {
   const bool is_wallet_public_pass_storage_enabled =
       account_setting_service_ &&
@@ -224,8 +222,7 @@ bool EntityDataManagerAndroid::SetAutofillAiOptInStatus(
 }
 
 std::optional<EntityInstanceAndroid>
-EntityDataManagerAndroid::GetEntityInstance(JNIEnv* env,
-                                            const std::string& guid) {
+EntityDataManagerAndroid::GetEntityInstance(const std::string& guid) {
   base::optional_ref<const EntityInstance> entity =
       entity_data_manager_->GetEntityInstance(EntityInstance::EntityId(guid));
   if (!entity) {
@@ -247,8 +244,7 @@ EntityDataManagerAndroid::GetEntityInstance(JNIEnv* env,
       IsEligibleForWalletStorage(entity->type()), requires_reauth_to_see);
 }
 
-void EntityDataManagerAndroid::RemoveEntityInstance(JNIEnv* env,
-                                                    const std::string& guid) {
+void EntityDataManagerAndroid::RemoveEntityInstance(const std::string& guid) {
   const EntityInstance::EntityId entity_id(guid);
   if (base::optional_ref<const EntityInstance> entity =
           entity_data_manager().GetEntityInstance(entity_id)) {
@@ -259,10 +255,10 @@ void EntityDataManagerAndroid::RemoveEntityInstance(JNIEnv* env,
 
 void EntityDataManagerAndroid::AddOrUpdateEntityInstance(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jEntity,
+    jni_zero::JavaRef<JEntityInstance> jEntity,
     base::span<const int32_t> description_string_ids,
     int32_t accept_button_string_id,
-    jni_zero::JavaRef<jbyteArray> j_legal_message_token,
+    jni_zero::JavaRef<JArray<int8_t>> j_legal_message_token,
     base::OnceClosure on_local_save_fallback) {
   EntityInstanceAndroid entity_android =
       EntityInstanceAndroid::FromJavaEntityInstance(env, jEntity);
@@ -289,8 +285,7 @@ void EntityDataManagerAndroid::AddOrUpdateEntityInstance(
                             std::move(on_local_save_fallback));
 }
 
-void EntityDataManagerAndroid::PreloadDetailsForUpsertPass(JNIEnv* env,
-                                                           int entity_type) {
+void EntityDataManagerAndroid::PreloadDetailsForUpsertPass(int entity_type) {
   std::optional<EntityTypeName> type_name = ToSafeEntityTypeName(entity_type);
   if (!type_name || !wallet_pass_access_manager_ ||
       !IsEntityTypeEligibleForUpsertPass(EntityType(*type_name))) {
@@ -302,7 +297,6 @@ void EntityDataManagerAndroid::PreloadDetailsForUpsertPass(JNIEnv* env,
 
 std::optional<WalletPassAccessManager::GetDetailsForUpsertPassResponse>
 EntityDataManagerAndroid::ExtractPreloadedDetailsForUpsertPass(
-    JNIEnv* env,
     int entity_type) {
   std::optional<EntityTypeName> type_name = ToSafeEntityTypeName(entity_type);
   if (!type_name || !wallet_pass_access_manager_ ||
@@ -375,7 +369,7 @@ void EntityDataManagerAndroid::AddOrUpdateEntityInstance(
 }
 
 std::vector<EntityInstanceWithLabels>
-EntityDataManagerAndroid::GetEntitiesWithLabels(JNIEnv* env) {
+EntityDataManagerAndroid::GetEntitiesWithLabels() {
   // Entity labels should be generated based on other entities of the same
   // type. This is because the disambiguation values of attributes are only
   // relevant inside a specific entity type.
@@ -430,8 +424,8 @@ EntityDataManagerAndroid::GetEntitiesWithLabels(JNIEnv* env) {
   return entities_with_labels;
 }
 
-std::vector<EntityTypeAndroid> EntityDataManagerAndroid::GetWritableEntityTypes(
-    JNIEnv* env) {
+std::vector<EntityTypeAndroid>
+EntityDataManagerAndroid::GetWritableEntityTypes() {
   std::vector<EntityTypeAndroid> entity_types;
   for (EntityType entity_type : autofill::GetWritableEntityTypes(
            entity_data_manager_->GetVariationCountryCode())) {
@@ -447,8 +441,7 @@ std::vector<EntityTypeAndroid> EntityDataManagerAndroid::GetWritableEntityTypes(
 }
 
 std::vector<EntityTypeAndroid>
-EntityDataManagerAndroid::GetSortedEntityTypesForListDisplay(
-    JNIEnv* env) const {
+EntityDataManagerAndroid::GetSortedEntityTypesForListDisplay() const {
   std::vector<EntityType> all_types =
       base::ToVector(DenseSet<EntityType>::all());
   std::ranges::sort(all_types, EntityType::ListOrder);
@@ -463,21 +456,20 @@ EntityDataManagerAndroid::GetSortedEntityTypesForListDisplay(
 
 void EntityDataManagerAndroid::OnEntityInstancesChanged() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_obj = weak_java_obj_.get(env);
+  jni_zero::ScopedJavaLocalRef<JEntityDataManager> java_obj =
+      weak_java_obj_.get(env);
   if (java_obj.is_null()) {
     return;
   }
-  Java_EntityDataManager_onEntityInstancesChanged(env, java_obj);
+  java_obj->onEntityInstancesChanged(env);
 }
 
-bool EntityDataManagerAndroid::GetIsAutofillAiDisabledByEnterprisePolicy(
-    JNIEnv* env) {
+bool EntityDataManagerAndroid::GetIsAutofillAiDisabledByEnterprisePolicy() {
   return IsAutofillAiDisabledByEnterprisePolicy(prefs_);
 }
 
 bool EntityDataManagerAndroid::
-    GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy(JNIEnv* env,
-                                                        int entity_type_name) {
+    GetIsAutofillAiEntityTypeDisabledByEnterprisePolicy(int entity_type_name) {
   if (IsAutofillAiDisabledByEnterprisePolicy(prefs_)) {
     return true;
   }
@@ -508,49 +500,42 @@ bool EntityDataManagerAndroid::
   return false;
 }
 
-bool EntityDataManagerAndroid::GetIsAutofillAiAllowedByEnterprisePolicy(
-    JNIEnv* env) {
+bool EntityDataManagerAndroid::GetIsAutofillAiAllowedByEnterprisePolicy() {
   return IsAutofillAiAllowedByEnterprisePolicy(prefs_);
 }
 
-bool EntityDataManagerAndroid::CanEnableOrDisableAutofillAi(JNIEnv* env) {
+bool EntityDataManagerAndroid::CanEnableOrDisableAutofillAi() {
   return RunMayPerformAutofillAiAction(AutofillAiAction::kEnableOrDisable,
                                        /*entity_type=*/std::nullopt);
 }
 
 bool EntityDataManagerAndroid::CanEnableOrDisableAutofillAiForType(
-    JNIEnv* env,
     int entity_type) {
   EntityType type(static_cast<EntityTypeName>(entity_type));
   return RunMayPerformAutofillAiAction(AutofillAiAction::kEnableOrDisable,
                                        type);
 }
 
-bool EntityDataManagerAndroid::CanListEntityInstancesInSettings(JNIEnv* env) {
+bool EntityDataManagerAndroid::CanListEntityInstancesInSettings() {
   return RunMayPerformAutofillAiAction(
       AutofillAiAction::kListEntityInstancesInSettings,
       /*entity_type=*/std::nullopt);
 }
 
-bool EntityDataManagerAndroid::CanShowWalletDataSharingPromotion(JNIEnv* env) {
+bool EntityDataManagerAndroid::CanShowWalletDataSharingPromotion() {
   return RunMayPerformAutofillAiAction(
       AutofillAiAction::kWalletDataSharingPromotion,
       /*entity_type=*/std::nullopt);
 }
 
-bool EntityDataManagerAndroid::IsWalletPublicPassStorageEnabledHelper() const {
+bool EntityDataManagerAndroid::IsWalletPublicPassStorageEnabled() const {
   return account_setting_service_ &&
          account_setting_service_
              ->GetBoolean(account_settings::kWalletPrivacyContextualSurfacing)
              .value_or(false);
 }
 
-bool EntityDataManagerAndroid::IsWalletPublicPassStorageEnabled(JNIEnv* env) {
-  return IsWalletPublicPassStorageEnabledHelper();
-}
-
 bool EntityDataManagerAndroid::IsEligibleForWalletNotice(
-    JNIEnv* env,
     int entity_type,
     int record_type) const {
   std::optional<EntityTypeName> type_name = ToSafeEntityTypeName(entity_type);
@@ -563,7 +548,6 @@ bool EntityDataManagerAndroid::IsEligibleForWalletNotice(
 }
 
 bool EntityDataManagerAndroid::MustShowEquallyWeightedButtons(
-    JNIEnv* env,
     int entity_type) const {
   std::optional<EntityTypeName> type_name = ToSafeEntityTypeName(entity_type);
   CHECK(type_name);
@@ -583,8 +567,8 @@ bool EntityDataManagerAndroid::RunMayPerformAutofillAiAction(
 
   return MayPerformAutofillAiAction(
       google_groups_manager_, prefs_, &entity_data_manager(), identity_manager_,
-      sync_service_, IsWalletPublicPassStorageEnabledHelper(),
-      is_off_the_record_, entity_data_manager_->GetVariationCountryCode(),
+      sync_service_, IsWalletPublicPassStorageEnabled(), is_off_the_record_,
+      entity_data_manager_->GetVariationCountryCode(),
       personal_context_eligibility_state, action, entity_type);
 }
 

@@ -21,7 +21,7 @@ namespace autofill {
 // This class is the C++ version of the Java class EntityInstance.
 struct EntityInstanceAndroid {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JEntityInstance> Create(
       JNIEnv* env,
       const EntityInstanceAndroid& entity_instance,
       bool requires_reauth_to_see,
@@ -29,7 +29,7 @@ struct EntityInstanceAndroid {
 
   static EntityInstanceAndroid FromJavaEntityInstance(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_entity_instance);
+      jni_zero::JavaRef<JEntityInstance> j_entity_instance);
 
   EntityInstanceAndroid(const EntityInstance& entity_instance,
                         bool is_enabled,

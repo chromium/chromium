@@ -5,13 +5,12 @@
 #ifndef CHROME_BROWSER_AUTOFILL_ANDROID_SAVE_UPDATE_ADDRESS_PROFILE_PROMPT_CONTROLLER_H_
 #define CHROME_BROWSER_AUTOFILL_ANDROID_SAVE_UPDATE_ADDRESS_PROFILE_PROMPT_CONTROLLER_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <optional>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/autofill/android/jni_headers/SaveUpdateAddressProfilePromptController_shared_jni.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_mode.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_view.h"
 #include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
@@ -64,14 +63,15 @@ class SaveUpdateAddressProfilePromptController {
   std::u16string GetOldDiff() const;
   std::u16string GetNewDiff() const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
-  void OnUserAccepted(JNIEnv* env);
-  void OnUserDeclined(JNIEnv* env);
-  void OnUserEdited(JNIEnv* env, jni_zero::JavaRef<JAutofillProfile> jprofile);
+  jni_zero::ScopedJavaLocalRef<JSaveUpdateAddressProfilePromptController>
+  GetJavaObject();
+  void OnUserAccepted();
+  void OnUserDeclined();
+  void OnUserEdited(jni_zero::JavaRef<JAutofillProfile> jprofile);
   // Called whenever the prompt is dismissed (e.g. because the user already
   // accepted/declined/edited the profile (after OnUserAccepted/Declined/Edited
   // is called) or it was closed without interaction).
-  void OnPromptDismissed(JNIEnv* env);
+  void OnPromptDismissed();
 
  private:
   void RunSaveAddressProfileCallback(
@@ -105,7 +105,8 @@ class SaveUpdateAddressProfilePromptController {
   // The callback guaranteed to be run once the prompt is dismissed.
   base::OnceCallback<void()> dismissal_callback_;
   // The corresponding Java SaveUpdateAddressProfilePromptController.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JSaveUpdateAddressProfilePromptController>
+      java_object_;
   // This vector contains differences visible for the UI if the prompt is
   // triggered for an existing profile update.
   std::vector<ProfileValueDifference> differences_for_ui_;

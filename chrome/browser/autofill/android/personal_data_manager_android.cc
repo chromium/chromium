@@ -11,7 +11,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -108,7 +107,7 @@ void RecordAlternativeNameSeparatorUsage(
 
 PersonalDataManagerAndroid::PersonalDataManagerAndroid(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JPersonalDataManager> obj,
     PersonalDataManager* personal_data_manager,
     PrefService* prefs)
     : weak_java_obj_(env, obj), prefs_(prefs) {
@@ -133,7 +132,7 @@ PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(
 
   const data_util::PaymentRequestData& payment_request_data =
       data_util::GetPaymentRequestData(card.network());
-  return Java_CreditCard_create(
+  return PersonalDataManager_CreditCardJni::create(
       env, card.guid(), card.is_user_confirmed(),
       card.record_type() == CreditCard::RecordType::kLocalCard,
       card.record_type() == CreditCard::RecordType::kVirtualCard,
@@ -157,42 +156,40 @@ void PersonalDataManagerAndroid::PopulateNativeCreditCardFromJava(
     JavaRef<JPersonalDataManager_CreditCard> jcard,
     JNIEnv* env,
     CreditCard* card) {
-  card->set_is_user_confirmed(Java_CreditCard_getIsUserConfirmed(env, jcard));
-  card->SetRawInfo(CREDIT_CARD_NAME_FULL, Java_CreditCard_getName(env, jcard));
-  card->SetRawInfo(CREDIT_CARD_NUMBER, Java_CreditCard_getNumber(env, jcard));
-  card->SetRawInfo(CREDIT_CARD_EXP_MONTH, Java_CreditCard_getMonth(env, jcard));
-  card->SetRawInfo(CREDIT_CARD_EXP_4_DIGIT_YEAR,
-                   Java_CreditCard_getYear(env, jcard));
-  card->set_billing_address_id(Java_CreditCard_getBillingAddressId(env, jcard));
-  card->set_server_id(Java_CreditCard_getServerId(env, jcard));
-  card->set_instrument_id(Java_CreditCard_getInstrumentId(env, jcard));
-  card->SetNickname(Java_CreditCard_getNickname(env, jcard));
-  card->set_card_art_url(Java_CreditCard_getCardArtUrl(env, jcard));
+  card->set_is_user_confirmed(jcard->getIsUserConfirmed(env));
+  card->SetRawInfo(CREDIT_CARD_NAME_FULL, jcard->getName(env));
+  card->SetRawInfo(CREDIT_CARD_NUMBER, jcard->getNumber(env));
+  card->SetRawInfo(CREDIT_CARD_EXP_MONTH, jcard->getMonth(env));
+  card->SetRawInfo(CREDIT_CARD_EXP_4_DIGIT_YEAR, jcard->getYear(env));
+  card->set_billing_address_id(jcard->getBillingAddressId(env));
+  card->set_server_id(jcard->getServerId(env));
+  card->set_instrument_id(jcard->getInstrumentId(env));
+  card->SetNickname(jcard->getNickname(env));
+  card->set_card_art_url(jcard->getCardArtUrl(env));
   // Only set the guid if it is an existing card (java guid not empty).
   // Otherwise, keep the generated one.
-  std::string guid = Java_CreditCard_getGUID(env, jcard);
+  std::string guid = jcard->getGUID(env);
   if (!guid.empty()) {
     card->set_guid(guid);
   }
-  if (Java_CreditCard_getIsLocal(env, jcard)) {
+  if (jcard->getIsLocal(env)) {
     card->set_record_type(CreditCard::RecordType::kLocalCard);
   } else {
     // Native copies of virtual credit card objects should not be created.
-    CHECK(!Java_CreditCard_getIsVirtual(env, jcard), base::NotFatalUntil::M161);
+    CHECK(!jcard->getIsVirtual(env), base::NotFatalUntil::M161);
     card->set_record_type(CreditCard::RecordType::kMaskedServerCard);
     card->SetNetworkForMaskedCard(
         data_util::GetIssuerNetworkForBasicCardIssuerNetwork(
-            Java_CreditCard_getBasicCardIssuerNetwork(env, jcard)));
+            jcard->getBasicCardIssuerNetwork(env)));
   }
   card->set_virtual_card_enrollment_state(
       static_cast<CreditCard::VirtualCardEnrollmentState>(
-          Java_CreditCard_getVirtualCardEnrollmentState(env, jcard)));
-  card->set_product_description(
-      Java_CreditCard_getProductDescription(env, jcard));
-  card->set_cvc(Java_CreditCard_getCvc(env, jcard));
-  card->set_issuer_id(Java_CreditCard_getIssuerId(env, jcard));
-  card->set_benefit_source(Java_CreditCard_getBenefitSource(env, jcard));
-  card->set_product_terms_url(Java_CreditCard_getProductTermsUrl(env, jcard));
+          jcard->getVirtualCardEnrollmentState(env)));
+  card->set_product_description(jcard->getProductDescription(env));
+  card->set_cvc(jcard->getCvc(env));
+  card->set_issuer_id(jcard->getIssuerId(env));
+  card->set_benefit_source(jcard->getBenefitSource(env));
+  card->set_product_terms_url(jcard->getProductTermsUrl(env));
 }
 
 bool PersonalDataManagerAndroid::IsDataLoaded() const {
@@ -211,8 +208,8 @@ PersonalDataManagerAndroid::GetProfilesToSuggest(JNIEnv* env) {
                      address_data_manager().GetProfilesToSuggest());
 }
 
-ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetProfileByGUID(
-    const std::string& guid) {
+ScopedJavaLocalRef<JAutofillProfile>
+PersonalDataManagerAndroid::GetProfileByGUID(const std::string& guid) {
   const AutofillProfile* profile =
       address_data_manager().GetProfileByGUID(guid);
   if (!profile) {
@@ -320,9 +317,9 @@ PersonalDataManagerAndroid::GetCreditCardsToSuggest(JNIEnv* env) {
       env, autofill::GetCreditCardsToSuggest(payments_data_manager()));
 }
 
-ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetCreditCardByGUID(
-    JNIEnv* env,
-    const std::string& guid) {
+ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
+PersonalDataManagerAndroid::GetCreditCardByGUID(JNIEnv* env,
+                                                const std::string& guid) {
   const CreditCard* card = payments_data_manager().GetCreditCardByGUID(guid);
   if (!card) {
     return nullptr;
@@ -330,7 +327,8 @@ ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetCreditCardByGUID(
   return PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(env, *card);
 }
 
-ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetCreditCardForNumber(
+ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
+PersonalDataManagerAndroid::GetCreditCardForNumber(
     JNIEnv* env,
     const std::u16string& card_number) {
   // A local card with empty GUID.
@@ -342,7 +340,7 @@ ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetCreditCardForNumber(
 std::string PersonalDataManagerAndroid::SetCreditCard(
     JNIEnv* env,
     JavaRef<JPersonalDataManager_CreditCard> jcard) {
-  std::string guid = Java_CreditCard_getGUID(env, jcard);
+  std::string guid = jcard->getGUID(env);
 
   CreditCard card;
   PopulateNativeCreditCardFromJava(jcard, env, &card);
@@ -379,11 +377,11 @@ void PersonalDataManagerAndroid::DeleteAllLocalCreditCards() {
 
 void PersonalDataManagerAndroid::OnPersonalDataChanged() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_obj = weak_java_obj_.get(env);
+  ScopedJavaLocalRef<JPersonalDataManager> java_obj = weak_java_obj_.get(env);
   if (java_obj.is_null()) {
     return;
   }
-  Java_PersonalDataManager_personalDataChanged(env, java_obj);
+  java_obj->personalDataChanged(env);
 }
 
 void PersonalDataManagerAndroid::RecordAndLogProfileUse(
@@ -410,7 +408,7 @@ PersonalDataManagerAndroid::CreateJavaBankAccountFromNative(
     const BankAccount& bank_account) {
   std::vector<int32_t> supported_payment_rails_array =
       GetPaymentRailsFromPaymentInstrument(bank_account.payment_instrument());
-  return Java_BankAccount_create(
+  return BankAccountJni::create(
       env,
       static_cast<int64_t>(bank_account.payment_instrument().instrument_id()),
       bank_account.payment_instrument().nickname(),
@@ -425,18 +423,16 @@ PersonalDataManagerAndroid::CreateJavaBankAccountFromNative(
 BankAccount PersonalDataManagerAndroid::CreateNativeBankAccountFromJava(
     JNIEnv* env,
     JavaRef<JBankAccount> jbank_account) {
-  int64_t instrument_id =
-      Java_PaymentInstrument_getInstrumentId(env, jbank_account);
-  std::u16string nickname =
-      Java_PaymentInstrument_getNickname(env, jbank_account);
-  GURL display_icon_url =
-      Java_PaymentInstrument_getDisplayIconUrl(env, jbank_account);
-  // This is done to avoid unused function compile error.
-  (void)Java_PaymentInstrument_getIsFidoEnrolled;
-  std::u16string bank_name = Java_BankAccount_getBankName(env, jbank_account);
+  // BankAccount extends PaymentInstrument in Java, while JNI mirrors are flat.
+  JavaRef<JPaymentInstrument> jpayment_instrument =
+      jbank_account.As<JPaymentInstrument>();
+  int64_t instrument_id = jpayment_instrument->getInstrumentId(env);
+  std::u16string nickname = jpayment_instrument->getNickname(env);
+  GURL display_icon_url = jpayment_instrument->getDisplayIconUrl(env);
+  std::u16string bank_name = jbank_account->getBankName(env);
   std::u16string account_number_suffix =
-      Java_BankAccount_getAccountNumberSuffix(env, jbank_account);
-  int jaccount_type = Java_BankAccount_getAccountType(env, jbank_account);
+      jbank_account->getAccountNumberSuffix(env);
+  int jaccount_type = jbank_account->getAccountType(env);
   BankAccount::AccountType bank_account_type =
       BankAccount::AccountType::kUnknown;
   if (jaccount_type > std::to_underlying(BankAccount::AccountType::kUnknown) &&
@@ -465,7 +461,7 @@ PersonalDataManagerAndroid::GetProfiles(
   for (size_t i = 0; i < profiles.size(); ++i) {
     ScopedJavaLocalRef<JAutofillProfile> jprofile =
         profiles[i]->CreateJavaObject();
-    Java_AutofillProfile_setLabel(env, jprofile, labels[i]);
+    jprofile->setLabel(env, labels[i]);
     jprofiles.push_back(std::move(jprofile));
   }
   return jprofiles;
@@ -522,15 +518,15 @@ void PersonalDataManagerAndroid::PopulateNativeIbanFromJava(
     JavaRef<JIban> jiban,
     JNIEnv* env,
     Iban* iban) {
-  iban->set_nickname(Java_Iban_getNickname(env, jiban));
-  iban->set_value(Java_Iban_getValue(env, jiban));
+  iban->set_nickname(jiban->getNickname(env));
+  iban->set_value(jiban->getValue(env));
   // Only set the GUID if it is an existing local IBAN.
   Iban::RecordType record_type =
-      static_cast<Iban::RecordType>(Java_Iban_getRecordType(env, jiban));
+      static_cast<Iban::RecordType>(jiban->getRecordType(env));
   if (record_type == Iban::RecordType::kUnknown) {
     return;
   } else if (record_type == Iban::RecordType::kLocalIban) {
-    iban->set_identifier(Iban::Guid(Java_Iban_getGuid(env, jiban)));
+    iban->set_identifier(Iban::Guid(jiban->getGuid(env)));
     iban->set_record_type(Iban::RecordType::kLocalIban);
   } else {
     // Server IBANs shouldn't use PopulateNativeIbanFromJava().
@@ -540,11 +536,10 @@ void PersonalDataManagerAndroid::PopulateNativeIbanFromJava(
 
 // TODO(crbug.com/369626137): Move test functions to a new test helper file.
 void PersonalDataManagerAndroid::AddServerIbanForTest(JNIEnv* env,
-                                                      JavaRef<jobject> jiban) {
+                                                      JavaRef<JIban> jiban) {
   std::unique_ptr<Iban> iban = std::make_unique<Iban>();
-  iban->set_nickname(Java_Iban_getNickname(env, jiban));
-  iban->set_identifier(
-      Iban::InstrumentId(Java_Iban_getInstrumentId(env, jiban)));
+  iban->set_nickname(jiban->getNickname(env));
+  iban->set_identifier(Iban::InstrumentId(jiban->getInstrumentId(env)));
   iban->set_record_type(Iban::RecordType::kServerIban);
   payments_data_manager().AddServerIbanForTest(std::move(iban));  // IN-TEST
   pdm_observation_.GetSource()->NotifyPersonalDataObserver();
@@ -582,7 +577,7 @@ bool PersonalDataManagerAndroid::ShouldShowAddIbanButtonOnSettingsPage() {
       payments_data_manager().GetCountryCodeForExperimentGroup(), prefs_);
 }
 
-ScopedJavaLocalRef<jobjectArray>
+ScopedJavaLocalRef<JArray<JBankAccount>>
 PersonalDataManagerAndroid::GetMaskedBankAccounts(JNIEnv* env) {
   auto j_bank_accounts_list =
       base::ToVector(payments_data_manager().GetMaskedBankAccounts(),
@@ -645,7 +640,7 @@ static std::string JNI_PersonalDataManager_ToCountryCode(
 }
 
 static int64_t JNI_PersonalDataManager_Init(JNIEnv* env,
-                                            JavaRef<jobject> obj,
+                                            JavaRef<JPersonalDataManager> obj,
                                             Profile* profile) {
   CHECK(profile);
   PersonalDataManagerAndroid* personal_data_manager_android =
@@ -668,27 +663,27 @@ bool PersonalDataManagerAndroid::ShouldShowBnplSettings() {
   return payments_data_manager().ShouldShowBnplSettings();
 }
 
-ScopedJavaLocalRef<jobjectArray>
+ScopedJavaLocalRef<JArray<JBnplIssuerForSettings>>
 PersonalDataManagerAndroid::GetBnplIssuersForSettings(JNIEnv* env) {
-  std::vector<ScopedJavaLocalRef<jobject>> jbnpl_issuers_list =
+  std::vector<ScopedJavaLocalRef<JBnplIssuerForSettings>> jbnpl_issuers_list =
       base::ToVector(payments_data_manager().GetLinkedBnplIssuers(),
                      [env](const BnplIssuer& bnpl_issuer) {
                        return CreateBnplIssuerForSettingsFromNative(
                            env, bnpl_issuer);
                      });
-  return base::android::ToTypedJavaArrayOfObjects(
+  return jni_zero::NewArray(
       env, jbnpl_issuers_list,
       org_chromium_components_autofill_payments_BnplIssuerForSettings_clazz(
           env));
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JBnplIssuerForSettings>
 PersonalDataManagerAndroid::CreateBnplIssuerForSettingsFromNative(
     JNIEnv* env,
     const BnplIssuer& bnpl_issuer) {
   CHECK(bnpl_issuer.payment_instrument());
-  return Java_BnplIssuerForSettings_Constructor(
+  return BnplIssuerForSettingsJni::New(
       env, std::string(ConvertToBnplIssuerIdString(bnpl_issuer.issuer_id())),
       bnpl_issuer.payment_instrument()->instrument_id(),
       bnpl_issuer.GetDisplayName());

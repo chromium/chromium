@@ -45,7 +45,7 @@ ScopedJavaLocalRef<JEntityInstanceWithLabels>
 ToJniTrait<JEntityInstanceWithLabels, EntityInstanceWithLabels>::Convert(
     JNIEnv* env,
     const EntityInstanceWithLabels& native_instance) {
-  return autofill::Java_EntityInstanceWithLabels_Constructor(
+  return EntityInstanceWithLabelsJni::New(
       env, native_instance.guid, native_instance.entity_type,
       native_instance.entity_instance_label,
       native_instance.entity_instance_sublabel,

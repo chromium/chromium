@@ -55,14 +55,14 @@ void RecordWhetherAndroidPrefResets(PrefService& prefs,
 // Sets a shared pref that allows external apps to use a ContentResolver to
 // figure out whether Chrome is using platform autofill over the default.
 void SetSharedPrefForSettingsContentProvider(bool uses_platform_autofill) {
-  Java_AutofillClientProviderUtils_setThirdPartyModePref(
+  AutofillClientProviderUtilsJni::setThirdPartyModePref(
       jni_zero::AttachCurrentThread(), uses_platform_autofill);
 }
 
 AndroidAutofillAvailabilityStatus GetAndroidAutofillAvailabilityStatus(
     PrefService& prefs) {
   return static_cast<AndroidAutofillAvailabilityStatus>(
-      Java_AutofillClientProviderUtils_getAndroidAutofillFrameworkAvailability(
+      AutofillClientProviderUtilsJni::getAndroidAutofillFrameworkAvailability(
           jni_zero::AttachCurrentThread(), &prefs));
 }
 
@@ -93,9 +93,9 @@ bool UsesVirtualViewStructureForAutofill(PrefService& prefs,
         {base::TaskPriority::BEST_EFFORT, base::MayBlock(),
          base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
         base::BindOnce([]() {
-          RecordAvailabilityStatus(
-              Java_AutofillClientProviderUtils_getSystemAutofillAvailabilityForUma(
-                  jni_zero::AttachCurrentThread()));
+          RecordAvailabilityStatus(AutofillClientProviderUtilsJni::
+                                       getSystemAutofillAvailabilityForUma(
+                                           jni_zero::AttachCurrentThread()));
         }));
     return false;
   }
@@ -131,7 +131,7 @@ AutofillClientProvider::AutofillClientProvider(PrefService* prefs,
     // Update the package of the actively used Autofill Service while platform
     // autofill is used. This allows restoring platform autofill later if it's
     // temporarily unavailable. Calling this for AwG would reset the pref.
-    Java_AutofillClientProviderUtils_updatePackageUsedForAutofill(
+    AutofillClientProviderUtilsJni::updatePackageUsedForAutofill(
         jni_zero::AttachCurrentThread(), prefs, uses_platform_autofill_);
   }
   SetSharedPrefForSettingsContentProvider(uses_platform_autofill_);

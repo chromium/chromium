@@ -16,13 +16,13 @@ namespace autofill {
 // This class is the C++ version of the Java class EntityMetadata.
 struct EntityMetadataAndroid {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JEntityMetadata> Create(
       JNIEnv* env,
       const EntityMetadataAndroid& metadata);
 
   static EntityMetadataAndroid FromJavaEntityMetadata(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_metadata);
+      jni_zero::JavaRef<JEntityMetadata> j_metadata);
 
   EntityMetadataAndroid(std::string guid,
                         base::Time date_modified,

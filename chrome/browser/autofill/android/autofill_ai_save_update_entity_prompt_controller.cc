@@ -53,7 +53,7 @@ AutofillAiSaveUpdateEntityPromptController::
       public_passes_notice_(std::move(public_passes_notice)),
       app_locale_(app_locale),
       prompt_result_callback_(std::move(prompt_result_callback)),
-      java_object_(Java_AutofillAiSaveUpdateEntityPromptController_create(
+      java_object_(AutofillAiSaveUpdateEntityPromptControllerJni::create(
           jni_zero::AttachCurrentThread(),
           jni_zero::MakeRaw(this))) {
   CHECK(prompt_view_);
@@ -62,8 +62,7 @@ AutofillAiSaveUpdateEntityPromptController::
 
 AutofillAiSaveUpdateEntityPromptController::
     ~AutofillAiSaveUpdateEntityPromptController() {
-  Java_AutofillAiSaveUpdateEntityPromptController_onNativeDestroyed(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->onNativeDestroyed(jni_zero::AttachCurrentThread());
   java_object_.Reset();
 }
 
@@ -130,13 +129,13 @@ bool AutofillAiSaveUpdateEntityPromptController::
       /*is_save_prompt=*/!IsUpdatePrompt(), entity_instance_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAutofillAiSaveUpdateEntityPromptController>
 AutofillAiSaveUpdateEntityPromptController::GetJavaObject() const {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<
+      JAutofillAiSaveUpdateEntityPromptController>(java_object_);
 }
 
-void AutofillAiSaveUpdateEntityPromptController::OnWalletLinkClicked(
-    JNIEnv* env) {
+void AutofillAiSaveUpdateEntityPromptController::OnWalletLinkClicked() {
   switch (GetWalletPassType(entity_instance_.type(),
                             entity_instance_.record_type())) {
     case EntityInstance::WalletPassType::kUnsupported:
@@ -150,23 +149,21 @@ void AutofillAiSaveUpdateEntityPromptController::OnWalletLinkClicked(
   }
 }
 
-void AutofillAiSaveUpdateEntityPromptController::OnPrivacyPolicyLinkClicked(
-    JNIEnv* env) {
+void AutofillAiSaveUpdateEntityPromptController::OnPrivacyPolicyLinkClicked() {
   ShowGooglePrivacyPolicyPageInCct(*web_contents_);
 }
 
-void AutofillAiSaveUpdateEntityPromptController::OnUserAccepted(JNIEnv* env) {
+void AutofillAiSaveUpdateEntityPromptController::OnUserAccepted() {
   had_user_interaction_ = true;
   RunPromptClosedCallback(AutofillClient::AutofillAiBubbleResult::kAccepted);
 }
 
-void AutofillAiSaveUpdateEntityPromptController::OnUserDeclined(JNIEnv* env) {
+void AutofillAiSaveUpdateEntityPromptController::OnUserDeclined() {
   had_user_interaction_ = true;
   RunPromptClosedCallback(AutofillClient::AutofillAiBubbleResult::kCancelled);
 }
 
-void AutofillAiSaveUpdateEntityPromptController::OnPromptDismissed(
-    JNIEnv* env) {
+void AutofillAiSaveUpdateEntityPromptController::OnPromptDismissed() {
   RunPromptClosedCallback(
       AutofillClient::AutofillAiBubbleResult::kNotInteracted);
 }

@@ -49,8 +49,8 @@ AddressNormalizerFactory::AddressNormalizerFactory()
 AddressNormalizerFactory::~AddressNormalizerFactory() = default;
 
 #if BUILDFLAG(IS_ANDROID)
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_AddressNormalizerFactory_GetInstance(JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JAddressNormalizer>
+JNI_AddressNormalizerFactory_GetInstance() {
   return AddressNormalizerFactory::GetInstance()->GetJavaObject();
 }
 #endif  // BUILDFLAG(IS_ANDROID)

@@ -12,6 +12,7 @@
 #include "chrome/browser/autofill/android/jni_headers/PersonalDataManager_shared_jni.h"
 #include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
 #include "components/autofill/android/payments_jni_headers/BankAccount_shared_jni.h"
+#include "components/autofill/android/payments_jni_headers/BnplIssuerForSettings_shared_jni.h"
 #include "components/autofill/android/payments_jni_headers/Iban_shared_jni.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager_observer.h"
@@ -32,7 +33,7 @@ class PaymentInstrument;
 class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
  public:
   PersonalDataManagerAndroid(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> obj,
+                             jni_zero::JavaRef<JPersonalDataManager> obj,
                              PersonalDataManager* personal_data_manager,
                              PrefService* prefs);
 
@@ -72,7 +73,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Returns the profile with the specified `guid`, or NULL if there is no
   // profile with the specified `guid`. Both web and auxiliary profiles may
   // be returned.
-  jni_zero::ScopedJavaLocalRef<jobject> GetProfileByGUID(
+  jni_zero::ScopedJavaLocalRef<JAutofillProfile> GetProfileByGUID(
       const std::string& guid);
 
   // Determines whether the logged in user (if any) is eligible to store
@@ -121,17 +122,15 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns the credit card with the specified `guid`, or NULL if there is
   // no credit card with the specified `guid`.
-  jni_zero::ScopedJavaLocalRef<jobject> GetCreditCardByGUID(
-      JNIEnv* env,
-      const std::string& guid);
+  jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
+  GetCreditCardByGUID(JNIEnv* env, const std::string& guid);
 
   // Returns a credit card with the specified `jcard_number`. This is used for
   // determining the card's obfuscated number, issuer icon, and type in one go.
   // This function does not interact with the autofill table on disk, so can be
   // used for cards that are not saved.
-  jni_zero::ScopedJavaLocalRef<jobject> GetCreditCardForNumber(
-      JNIEnv* env,
-      const std::u16string& jcard_number);
+  jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
+  GetCreditCardForNumber(JNIEnv* env, const std::u16string& jcard_number);
 
   // Adds or modifies a local credit card.  If `guid` is an empty string, we
   // are creating a new card. Else we are updating an existing card. Always
@@ -175,7 +174,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
                                          Iban* iban);
 
   // Add a server IBAN. Used only in tests.
-  void AddServerIbanForTest(JNIEnv* env, jni_zero::JavaRef<jobject> jiban);
+  void AddServerIbanForTest(JNIEnv* env, jni_zero::JavaRef<JIban> jiban);
 
   // Return IBAN with the specified `guid`, or nullptr if there is no IBAN with
   // the specified `guid`.
@@ -208,7 +207,8 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns an array of BankAccount objects retrieved from the
   // PersonalDataManager.
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetMaskedBankAccounts(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JArray<JBankAccount>> GetMaskedBankAccounts(
+      JNIEnv* env);
 
   // Create an object of Java BankAccount from native BankAccount.
   static jni_zero::ScopedJavaLocalRef<JBankAccount>
@@ -231,8 +231,8 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns an array of BnplIssuerForSettings objects retrieved from the
   // PersonalDataManager to be shown on the settings page.
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetBnplIssuersForSettings(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JArray<JBnplIssuerForSettings>>
+  GetBnplIssuersForSettings(JNIEnv* env);
 
   // Returns whether the user has seen the Amount Extraction AI terms.
   bool IsAutofillAmountExtractionAiTermsSeenPrefEnabled();
@@ -276,7 +276,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
       const PaymentInstrument& payment_instrument);
 
   // Create an object of Java BnplIssuerForSettings from native BnplIssuer.
-  static jni_zero::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<JBnplIssuerForSettings>
   CreateBnplIssuerForSettingsFromNative(JNIEnv* env,
                                         const BnplIssuer& bnpl_issuer);
 

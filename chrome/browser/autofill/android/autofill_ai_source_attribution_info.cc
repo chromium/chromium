@@ -38,23 +38,21 @@ using autofill::AutofillAiSourceAttributionInfo;
 AutofillAiSourceAttributionInfo FromJniTrait<AutofillAiSourceAttributionInfo,
                                              JAutofillAiSourceAttributionInfo>::
     Convert(JNIEnv* env, JavaRef<JAutofillAiSourceAttributionInfo> jobj) {
-  int raw_source_type =
-      autofill::Java_AutofillAiSourceAttributionInfo_getSourceType(env, jobj);
+  int raw_source_type = jobj->getSourceType(env);
   CHECK_GE(raw_source_type, 0);
   CHECK_LE(raw_source_type,
            std::to_underlying(
                AutofillAiSourceAttributionInfo::SourceType::kMaxValue));
   return AutofillAiSourceAttributionInfo(
       static_cast<AutofillAiSourceAttributionInfo::SourceType>(raw_source_type),
-      autofill::Java_AutofillAiSourceAttributionInfo_getUrl(env, jobj),
-      autofill::Java_AutofillAiSourceAttributionInfo_getTitle(env, jobj));
+      jobj->getUrl(env), jobj->getTitle(env));
 }
 
 ScopedJavaLocalRef<JAutofillAiSourceAttributionInfo>
 ToJniTrait<JAutofillAiSourceAttributionInfo, AutofillAiSourceAttributionInfo>::
     Convert(JNIEnv* env,
             const AutofillAiSourceAttributionInfo& source_attribution_info) {
-  return autofill::Java_AutofillAiSourceAttributionInfo_Constructor(
+  return AutofillAiSourceAttributionInfoJni::New(
       env, std::to_underlying(source_attribution_info.source_type),
       source_attribution_info.url, source_attribution_info.title);
 }

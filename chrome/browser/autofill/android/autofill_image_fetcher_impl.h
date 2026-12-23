@@ -7,6 +7,7 @@
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/autofill/android/jni_headers/AutofillImageFetcher_shared_jni.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "components/autofill/core/browser/ui/autofill_image_fetcher_base.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -35,12 +36,13 @@ class AutofillImageFetcherImpl : public AutofillImageFetcherBase,
 
   // Returns the owned AutofillImageFetcher Java object, creating it if it
   // doesn't already exist.
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher();
+  jni_zero::ScopedJavaLocalRef<JAutofillImageFetcher>
+  GetOrCreateJavaImageFetcher();
 
  private:
   raw_ptr<ProfileKey> key_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_image_fetcher_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillImageFetcher> java_image_fetcher_;
 };
 
 }  // namespace autofill

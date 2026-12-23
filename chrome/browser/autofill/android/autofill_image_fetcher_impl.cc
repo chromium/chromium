@@ -39,9 +39,8 @@ void AutofillImageFetcherImpl::FetchCreditCardArtImagesForURLs(
   std::vector<int> image_sizes_vector = base::ToVector(
       image_sizes,
       [](auto image_size) { return std::to_underlying(image_size); });
-  Java_AutofillImageFetcher_prefetchCardArtImages(
-      env, GetOrCreateJavaImageFetcher(), image_urls,
-      base::android::ToJavaIntArray(env, image_sizes_vector));
+  GetOrCreateJavaImageFetcher()->prefetchCardArtImages(
+      env, image_urls, base::android::ToJavaIntArray(env, image_sizes_vector));
 }
 
 void AutofillImageFetcherImpl::FetchPixAccountImagesForURLs(
@@ -49,9 +48,8 @@ void AutofillImageFetcherImpl::FetchPixAccountImagesForURLs(
   if (image_urls.empty()) {
     return;
   }
-  Java_AutofillImageFetcher_prefetchPixAccountImages(
-      jni_zero::AttachCurrentThread(), GetOrCreateJavaImageFetcher(),
-      image_urls);
+  GetOrCreateJavaImageFetcher()->prefetchPixAccountImages(
+      jni_zero::AttachCurrentThread(), image_urls);
 }
 
 void AutofillImageFetcherImpl::FetchValuableImagesForURLs(
@@ -61,8 +59,7 @@ void AutofillImageFetcherImpl::FetchValuableImagesForURLs(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutofillImageFetcher_prefetchValuableImages(
-      env, GetOrCreateJavaImageFetcher(), image_urls);
+  GetOrCreateJavaImageFetcher()->prefetchValuableImages(env, image_urls);
 }
 
 const gfx::Image* AutofillImageFetcherImpl::GetCachedImageForUrl(
@@ -72,15 +69,20 @@ const gfx::Image* AutofillImageFetcherImpl::GetCachedImageForUrl(
   return nullptr;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAutofillImageFetcher>
 AutofillImageFetcherImpl::GetOrCreateJavaImageFetcher() {
   if (!java_image_fetcher_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_image_fetcher_ = Java_AutofillImageFetcher_create(
-        env, key_->GetProfileKeyAndroid()->GetJavaObject());
+    // ProfileKey implements SimpleFactoryKeyHandle, and JNI mirror types have
+    // a flat hierarchy.
+    java_image_fetcher_ = AutofillImageFetcherJni::create(
+        env, key_->GetProfileKeyAndroid()
+                 ->GetJavaObject()
+                 .As<JSimpleFactoryKeyHandle>());
   }
 
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_image_fetcher_);
+  return jni_zero::ScopedJavaLocalRef<JAutofillImageFetcher>(
+      java_image_fetcher_);
 }
 
 }  // namespace autofill

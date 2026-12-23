@@ -16,12 +16,12 @@
 
 namespace autofill {
 
-jni_zero::ScopedJavaLocalRef<jobject> EntityInstanceAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JEntityInstance> EntityInstanceAndroid::Create(
     JNIEnv* env,
     const EntityInstanceAndroid& entity_instance,
     bool requires_reauth_to_see,
     bool is_masked_server_entity) {
-  return Java_EntityInstance_Constructor(
+  return EntityInstanceJni::New(
       env, std::to_underlying(entity_instance.record_type),
       entity_instance.entity_type, entity_instance.attribute_instances,
       entity_instance.nickname, entity_instance.metadata,
@@ -30,28 +30,24 @@ jni_zero::ScopedJavaLocalRef<jobject> EntityInstanceAndroid::Create(
 
 EntityInstanceAndroid EntityInstanceAndroid::FromJavaEntityInstance(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_entity_instance) {
+    jni_zero::JavaRef<JEntityInstance> j_entity_instance) {
   EntityInstance::RecordType record_type =
       static_cast<EntityInstance::RecordType>(
-          Java_EntityInstance_getRecordType(env, j_entity_instance));
-  EntityTypeAndroid entity_type =
-      Java_EntityInstance_getEntityType(env, j_entity_instance);
+          j_entity_instance->getRecordType(env));
+  EntityTypeAndroid entity_type = j_entity_instance->getEntityType(env);
 
   std::vector<AttributeInstanceAndroid> attributes =
-      Java_EntityInstance_getAttributes(env, j_entity_instance);
+      j_entity_instance->getAttributes(env);
 
-  std::string nickname =
-      Java_EntityInstance_getNickname(env, j_entity_instance);
+  std::string nickname = j_entity_instance->getNickname(env);
 
   EntityMetadataAndroid metadata =
       EntityMetadataAndroid::FromJavaEntityMetadata(
-          env, Java_EntityInstance_getMetadata(env, j_entity_instance));
+          env, j_entity_instance->getMetadata(env));
 
-  bool requires_reauth_to_see =
-      Java_EntityInstance_requiresReauthToSee(env, j_entity_instance);
+  bool requires_reauth_to_see = j_entity_instance->requiresReauthToSee(env);
 
-  bool is_masked_server_entity =
-      Java_EntityInstance_isMaskedServerEntity(env, j_entity_instance);
+  bool is_masked_server_entity = j_entity_instance->isMaskedServerEntity(env);
 
   return EntityInstanceAndroid(std::move(entity_type), record_type,
                                std::move(attributes), std::move(nickname),
