@@ -40,6 +40,7 @@ END_METADATA
 namespace {
 
 std::unique_ptr<views::View> CreateActorTaskWebView(
+    base::RepeatingClosure close_cb,
     SidePanelEntryScope& scope) {
   auto contents_wrapper =
       std::make_unique<WebUIContentsWrapperT<ActorTaskSidePanelUI>>(
@@ -49,7 +50,7 @@ std::unique_ptr<views::View> CreateActorTaskWebView(
           /*esc_closes_ui=*/false,
           /*supports_draggable_regions=*/false);
   return std::make_unique<SidePanelWebUIViewT<ActorTaskSidePanelUI>>(
-      scope, base::RepeatingClosure(), base::RepeatingClosure(),
+      scope, base::RepeatingClosure(), std::move(close_cb),
       std::move(contents_wrapper));
 }
 
@@ -63,8 +64,12 @@ ActorTaskSidePanelCoordinator::ActorTaskSidePanelCoordinator(
       browser_(CHECK_DEREF(browser)) {
   auto entry = std::make_unique<SidePanelEntry>(
       SidePanelEntry::Key(SidePanelEntry::Id::kActorTask),
-      base::BindRepeating(&CreateActorTaskWebView),
+      base::BindRepeating(
+          &CreateActorTaskWebView,
+          base::BindRepeating(&ActorTaskSidePanelCoordinator::Close,
+                              weak_ptr_factory_.GetWeakPtr())),
       /*default_content_width_callback=*/base::NullCallback());
+  entry->set_should_show_header(false);
   entry->set_should_show_ephemerally_in_toolbar(false);
   SidePanelRegistry::From(browser)->Register(std::move(entry));
 }

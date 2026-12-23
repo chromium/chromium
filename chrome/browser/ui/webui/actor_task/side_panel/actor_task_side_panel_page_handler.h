@@ -28,6 +28,7 @@ class ActorTaskSidePanelPageHandler
 
   // actor_task_side_panel::mojom::PageHandler:
   void ShowUI() override;
+  void CloseUI() override;
 
  private:
   mojo::Receiver<actor_task_side_panel::mojom::PageHandler> receiver_;

@@ -17,6 +17,7 @@
 #include "chrome/grit/actor_task_side_panel_resources.h"
 #include "chrome/grit/actor_task_side_panel_resources_map.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -40,6 +41,7 @@ ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
       profile, chrome::kChromeUIActorTaskSidePanelHost);
 
   static constexpr webui::LocalizedString kStrings[] = {
+      {"close", IDS_CLOSE},
       {"title", IDS_SIDE_PANEL_ACTOR_TASK_TITLE},
   };
   source->AddLocalizedStrings(kStrings);

@@ -38,6 +38,7 @@ source_set("impl") {
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/browser/ui/webui/actor_task/shared",
     "//chrome/common",
+    "//components/strings:components_strings",
     "//ui/webui",
   ]
 }

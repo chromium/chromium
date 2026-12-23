@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_ACTOR_TASK_ACTOR_TASK_SIDE_PANEL_COORDINATOR_H_
 
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -47,6 +48,8 @@ class ActorTaskSidePanelCoordinator {
       scoped_unowned_user_data_;
 
   const raw_ref<BrowserWindowInterface> browser_;
+
+  base::WeakPtrFactory<ActorTaskSidePanelCoordinator> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_ACTOR_TASK_ACTOR_TASK_SIDE_PANEL_COORDINATOR_H_

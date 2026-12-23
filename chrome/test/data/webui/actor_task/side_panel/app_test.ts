@@ -165,6 +165,20 @@ suite('ActorTaskSidePanelAppTest', () => {
         assertEquals(defaultTitle, getTitle());
       });
 
+  test('clicking close button calls closeUI', async () => {
+    const closeButton =
+        app.shadowRoot.querySelector<HTMLElement>('#closeButton');
+    assertTrue(!!closeButton);
+    const ariaLabel = closeButton.getAttribute('aria-label') ?? '';
+    const title = closeButton.getAttribute('title') ?? '';
+    assertNotEquals('', ariaLabel);
+    assertFalse(ariaLabel.includes('$i18n'));
+    assertEquals(ariaLabel, title);
+    closeButton.click();
+    await sidePanelHandler.whenCalled('closeUI');
+    assertEquals(1, sidePanelHandler.getCallCount('closeUI'));
+  });
+
   test('unregisters task list listeners on disconnect', async () => {
     taskListRemote.onTasksSnapshot([
       createTask({id: 1, title: 'Book a flight', startTime: new Date(1000)}),

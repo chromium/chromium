@@ -7,13 +7,49 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  box-sizing: border-box;
   color: var(--color-sys-on-surface);
-  display: block;
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 8px 8px;
+}
+
+#header {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  min-height: 48px;
+  padding-block: 4px;
+  padding-inline: 8px 4px;
 }
 
 #title {
-  font-size: 16px;
+  flex: 1;
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
   margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#closeButton {
+  --cr-icon-button-size: 28px;
+  margin: 0;
+}
+
+#body {
+  background: var(--color-side-panel-content-background);
+  border-radius: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px;
 }

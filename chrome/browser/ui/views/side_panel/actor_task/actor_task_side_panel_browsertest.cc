@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_util.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
+#include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -223,6 +224,34 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, NotAvailableInPopup) {
       CreateBrowserForPopup(browser()->GetProfile());
 
   EXPECT_EQ(ActorTaskSidePanelCoordinator::From(popup_browser), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, CloseUIClosesPanel) {
+  SidePanelEntry* entry = SidePanelRegistry::From(browser())->GetEntryForKey(
+      SidePanelEntryKey(SidePanelEntryId::kActorTask));
+  ASSERT_TRUE(entry);
+  EXPECT_FALSE(entry->should_show_header());
+
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+
+  coordinator->Show();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
+
+  ActorTaskSidePanelUI* side_panel_ui = GetActorTaskSidePanelUI(browser());
+  ASSERT_TRUE(side_panel_ui);
+
+  auto factory =
+      BindWebUIInterface<actor_task_side_panel::mojom::PageHandlerFactory>(
+          *side_panel_ui);
+  mojo::Remote<actor_task_side_panel::mojom::PageHandler> handler;
+  factory->CreatePageHandler(handler.BindNewPipeAndPassReceiver());
+
+  handler->CloseUI();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !IsActorTaskSidePanelShowing(browser()); }));
 }
 
 class ActorTaskSidePanelTaskListBrowserTest : public InProcessBrowserTest {

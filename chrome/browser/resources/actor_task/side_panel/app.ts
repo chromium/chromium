@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import '//resources/cr_elements/icons.html.js';
+
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Task, TaskListClientCallbackRouter} from '/actor_task/shared/actor_task.mojom-webui.js';
 import {browserProxyFactory as taskListBrowserProxyFactory} from '/actor_task/shared/actor_task.mojom-webui.js';
@@ -67,6 +70,10 @@ export class ActorTaskAppElement extends CrLitElement {
       this.taskListRouter_ = null;
     }
     this.listenerIds_ = [];
+  }
+
+  protected onCloseClick_() {
+    sidePanelBrowserProxyFactory.getInstance().handler.closeUI();
   }
 }
 

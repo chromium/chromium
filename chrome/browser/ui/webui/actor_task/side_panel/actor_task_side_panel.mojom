@@ -17,4 +17,6 @@ interface PageHandlerFactory {
 interface PageHandler {
   // Notifies the embedder that the page is ready to be shown.
   ShowUI();
+  // Closes the side panel.
+  CloseUI();
 };

@@ -26,3 +26,11 @@ void ActorTaskSidePanelPageHandler::ShowUI() {
     embedder->ShowUI();
   }
 }
+
+void ActorTaskSidePanelPageHandler::CloseUI() {
+  base::WeakPtr<TopChromeWebUIController::Embedder> embedder =
+      actor_task_ui_->embedder();
+  if (embedder) {
+    embedder->CloseUI();
+  }
+}
