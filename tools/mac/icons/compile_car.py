@@ -24,6 +24,7 @@ import os
 import pathlib
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -71,8 +72,52 @@ class CompatibilityExpectations:
     ]
 
 
-def _verify_actool_version() -> CompatibilityExpectations:
+def _actool_command(xcode_path: typing.Optional[pathlib.Path]) -> list[str]:
+    """Determines the command prefix used to invoke `actool`.
+
+    Args:
+        xcode_path: Optional path to an Xcode `.app` bundle. If None, `xcrun`
+            is used to locate `actool` in the active system Xcode.
+
+    Returns:
+        A list of command arguments to invoke `actool`.
+
+    Raises:
+        ValueError: If `xcode_path` does not have an `.app` suffix.
+        AssetCatalogException: If `xcode_path` does not exist or does not
+            contain an executable `actool` binary.
+    """
+    if xcode_path is None:
+        return ['xcrun', 'actool']
+
+    xcode_path = xcode_path.expanduser().resolve()
+    if not xcode_path.is_dir():
+        raise AssetCatalogException(
+            f'Xcode path does not exist or is not a directory: {xcode_path}'
+        )
+    if xcode_path.suffix != '.app':
+        raise ValueError(f'Xcode path must have .app suffix: {xcode_path}')
+
+    actool_path = xcode_path.joinpath(
+        'Contents', 'Developer', 'usr', 'bin', 'actool'
+    )
+    if not (actool_path.is_file() and os.access(actool_path, os.X_OK)):
+        raise AssetCatalogException(
+            f'Could not find executable actool at {actool_path}'
+        )
+
+    return [str(actool_path)]
+
+
+def _verify_actool_version(
+    actool_command: list[str],
+    verbose: bool,
+) -> CompatibilityExpectations:
     """Verifies that the `actool` being used is suitably recent.
+
+    Args:
+        actool_command: The command prefix used to invoke `actool`.
+        verbose: Whether to enable verbose output.
 
     Returns:
         A CompatibilityExpectations object
@@ -80,7 +125,9 @@ def _verify_actool_version() -> CompatibilityExpectations:
     Raises:
         AssetCatalogException: If `actool` is too old
     """
-    command = ['xcrun', 'actool', '--output-format=xml1', '--version']
+    command = actool_command + ['--output-format=xml1', '--version']
+    if verbose:
+        print(f'Invoking: {shlex.join(command)}')
     process = subprocess.check_output(command)
     output_dict = plistlib.loads(process)
 
@@ -101,16 +148,15 @@ def _verify_actool_version() -> CompatibilityExpectations:
         compatibility_expectations.icns_expected = True
     elif version <= _ACTOOL_26_VERSION:
         print(
-            '⚠️  Compatibility warning: the active version of `actool` will '
-            'not emit an\n`.icns` file. If an `.icns` file is required, use '
-            'Xcode 26b4.',
+            '⚠️  Compatibility warning: this version of `actool` will not emit '
+            'an\n`.icns` file. If an `.icns` file is required, use Xcode 26b4.',
             file=sys.stderr,
         )
         compatibility_expectations.icns_expected = False
     else:
         print(
-            '⚠️  Compatibility warning: it is unknown if the active version '
-            'of `actool`\nwill emit an `.icns` file. If an `.icns` file is '
+            '⚠️  Compatibility warning: it is unknown if this version of '
+            '`actool`\nwill emit an `.icns` file. If an `.icns` file is '
             'required, use Xcode 26b4.',
             file=sys.stderr,
         )
@@ -141,6 +187,7 @@ def _min_deployment_target() -> str:
 
 def _process_path(
     path: pathlib.Path,
+    actool_command: list[str],
     min_deployment_target: str,
     compatibility_expectations: CompatibilityExpectations,
     verbose: bool,
@@ -155,8 +202,12 @@ def _process_path(
 
     Args:
         path: A pathlib.Path object to the .xcassets directory to process.
+        actool_command: The command prefix used to invoke `actool`.
         min_deployment_target: The minimum macOS deployment target string to
             pass to `actool`.
+        compatibility_expectations: Compatibility expectations for the `actool`
+            version being invoked.
+        verbose: Whether to enable verbose output.
 
     Raises:
         ValueError: If the asset catalog's path is incorrect in format.
@@ -188,8 +239,7 @@ def _process_path(
 
         command = [
             # The binary.
-            'xcrun',
-            'actool',
+            *actool_command,
             # Output and error handling.
             '--output-format=xml1',
             '--notices',
@@ -238,7 +288,7 @@ def _process_path(
             appicon_tmp_path,
         ]
         if verbose:
-            print(f'  Invoking: {" ".join((str(item) for item in command))}')
+            print(f'  Invoking: {shlex.join(str(item) for item in command)}')
 
         process = subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.PIPE
@@ -376,8 +426,6 @@ def _process_path(
 
 
 def main(args: list[str]):
-    compatibility_expectations = _verify_actool_version()
-
     parser = argparse.ArgumentParser()
     parser.add_argument(
         'paths',
@@ -392,7 +440,22 @@ def main(args: list[str]):
         action='store_true',
         help='enable verbose output',
     )
+    parser.add_argument(
+        '-x',
+        '--xcode-path',
+        dest='xcode_path',
+        type=pathlib.Path,
+        metavar='xcode.app',
+        help=(
+            'the path to the Xcode.app bundle to use (defaults to using xcrun)'
+        ),
+    )
     parsed = parser.parse_args(args)
+
+    actool_command = _actool_command(parsed.xcode_path)
+    compatibility_expectations = _verify_actool_version(
+        actool_command, parsed.verbose
+    )
 
     min_deployment_target = _min_deployment_target()
     if parsed.verbose:
@@ -406,6 +469,7 @@ def main(args: list[str]):
             print(f'Processing: {path}')
         _process_path(
             pathlib.Path(path),
+            actool_command,
             min_deployment_target,
             compatibility_expectations,
             parsed.verbose,

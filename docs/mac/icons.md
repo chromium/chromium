@@ -35,7 +35,8 @@ will likely be revisited.
 
 To compile the asset catalog, invoke `//tools/mac/icons/compile_car.py`:
 
-`python3 tools/mac/icons/compile_car.py chrome/app/theme/chromium/mac/Assets.xcassets`
+`python3 tools/mac/icons/compile_car.py
+chrome/app/theme/chromium/mac/Assets.xcassets`
 
 (or the path to whichever `.xcassets` file you want to compile)
 
@@ -43,6 +44,15 @@ There is no need to specify the corresponding `.icon` file; its name will be
 derived from the name of the `.xcassets` file specified. The script will compile
 the two source files, and will put the files resulting from the asset catalog
 compilation into the directory containing the source files that were processed.
+
+By default, `compile_car.py` invokes `actool` via `xcrun`, thereby using the
+active system Xcode. To use a specific Xcode installation instead (perhaps Xcode
+26.0b4, the last release that allowed custom bitmaps?) pass `--xcode-path` (or
+`-x`) with the path to its `.app` bundle:
+
+`python3 tools/mac/icons/compile_car.py --xcode-path
+/Applications/Xcode-beta_26.0b4_17A5285i.app
+chrome/app/theme/chromium/mac/Assets.xcassets`
 
 ## `.icns` files
 
