@@ -8,8 +8,6 @@ static_library("auth") {
   sources = [
     "chrome_login_performer.cc",
     "chrome_login_performer.h",
-    "chrome_safe_mode_delegate.cc",
-    "chrome_safe_mode_delegate.h",
   ]
 
   public_deps = [
@@ -25,18 +23,29 @@ static_library("auth") {
   deps = [
     "//ash/constants",
     "//chrome/browser/ash/login/session",
-    "//chrome/browser/ash/ownership",
     "//chrome/browser/ash/policy/core",
     "//chrome/browser/ash/policy/login",
     "//chrome/browser/ash/profiles",
     "//chromeos/ash/components/dbus/userdataauth",
-    "//chromeos/ash/components/login/login_state",
     "//chromeos/ash/components/osauth/impl",
     "//chromeos/ash/components/settings",
     "//components/account_id",
     "//components/signin/public/identity_manager",
     "//services/network/public/cpp",
   ]
+}
 
-  allow_circular_includes_from = [ "//chrome/browser/ash/login/session" ]
+source_set("chrome_safe_mode_delegate") {
+  sources = [
+    "chrome_safe_mode_delegate.cc",
+    "chrome_safe_mode_delegate.h",
+  ]
+
+  public_deps = [ "//chromeos/ash/components/login/auth" ]
+
+  deps = [
+    "//chrome/browser/ash/ownership",
+    "//chromeos/ash/components/login/login_state",
+    "//chromeos/ash/components/settings",
+  ]
 }
