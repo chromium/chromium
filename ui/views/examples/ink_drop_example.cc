@@ -10,8 +10,6 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
-#include "ui/base/metadata/metadata_header_macros.h"
-#include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/insets.h"
@@ -28,35 +26,6 @@
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
-
-namespace views::examples {
-
-class InkDropView : public View {
-  METADATA_HEADER(InkDropView, View)
-
- public:
-  InkDropView() = default;
-  InkDropView(const InkDropView&) = delete;
-  InkDropView& operator=(const InkDropView&) = delete;
-  ~InkDropView() override = default;
-
-  // View:
-  void OnThemeChanged() override {
-    View::OnThemeChanged();
-    InkDrop::Get(this)->SetBaseColor(GetColorProvider()->GetColor(
-        ExamplesColorIds::kColorInkDropExampleBase));
-  }
-};
-
-BEGIN_METADATA(InkDropView)
-END_METADATA
-
-BEGIN_VIEW_BUILDER(, InkDropView, View)
-END_VIEW_BUILDER
-
-}  // namespace views::examples
-
-DEFINE_VIEW_BUILDER(, views::examples::InkDropView)
 
 namespace views::examples {
 
@@ -78,7 +47,7 @@ void InkDropExample::CreateExampleView(View* container) {
               .SetOrientation(BoxLayout::Orientation::kVertical)
               .SetMainAxisAlignment(BoxLayout::MainAxisAlignment::kEnd)
               .AddChildren(
-                  Builder<InkDropView>()
+                  Builder<View>()
                       .CopyAddressTo(&ink_drop_view_)
                       .SetBorder(CreateRoundedRectBorder(
                           1, 4, ExamplesColorIds::kColorInkDropExampleBorder))
@@ -134,6 +103,8 @@ void InkDropExample::CreateExampleView(View* container) {
       .BuildChildren();
   box_layout_view->SetFlexForView(ink_drop_view_, 1);
   CreateInkDrop();
+  InkDrop::Get(ink_drop_view_)
+      ->SetBaseColor(ExamplesColorIds::kColorInkDropExampleBase);
 }
 
 void InkDropExample::CreateInkDrop() {
