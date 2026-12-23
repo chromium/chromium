@@ -200,7 +200,7 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
   [self.delegate didConfirmTaskCardForConversationID:metadata.conversationID
                                       sensitiveSites:metadata.sensitiveSites];
   ios::provider::UpdatePromptAction(
-      gemini::InputType::kSuggestedReply,
+      gemini::InputType::kActuationConfirmationCard,
       l10n_util::GetNSString(
           IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
       /*should_auto_submit=*/true);

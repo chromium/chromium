@@ -4695,9 +4695,6 @@ actor::HostSuffix MakeHostSuffix(std::string_view raw_host) {
 
 // Fixture verifying pre-approved sensitive sites piped from confirmation card
 // taps through `GeminiActuationHandler` to the created `ActorTask`.
-// TODO(crbug.com/587946751): Update tests below from legacy `kSuggestedReply`
-// to `kActuationConfirmationCard` once `GeminiConfirmationCardViewProvider`
-// migrates (before enabling `kActorSkipPreapprovedSensitiveSiteConfirmation`).
 class GeminiActuationHandlerSensitiveSitesTest
     : public GeminiActuationHandlerTest {
  protected:
@@ -4761,22 +4758,20 @@ class GeminiActuationHandlerSensitiveSitesTest
 };
 
 // Tests that confirming a Start Task card and sending its confirmation prompt
-// (`kSuggestedReply` or `kActuationConfirmationCard`) pipes non-empty
-// pre-approved sensitive sites onto the created `ActorTask` once, including
-// when replacing an active task for the same conversation.
-// TODO(crbug.com/587946751): Drop `kSuggestedReply` coverage once
-// `GeminiConfirmationCardViewProvider` migrates to
-// `kActuationConfirmationCard`.
+// (`kActuationConfirmationCard`) pipes non-empty pre-approved sensitive sites
+// onto the created `ActorTask` once, including when replacing an active task
+// for the same conversation.
 TEST_F(GeminiActuationHandlerSensitiveSitesTest,
        ConfirmCardPipesSensitiveSitesToCreatedTaskOnce) {
   ConfirmCard(@[ @"chase.com", @"", @"co.uk", @"myaccount.google.com" ]);
-  EXPECT_EQ((SiteList{MakeHostSuffix("chase.com"),
-                      MakeHostSuffix("myaccount.google.com")}),
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(
+      (SiteList{MakeHostSuffix("chase.com"),
+                MakeHostSuffix("myaccount.google.com")}),
+      CreateTaskAndGetSensitiveSites(
+          kTestConversationID, gemini::InputType::kActuationConfirmationCard));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   ConfirmCard(@[ @"bofa.com" ]);
   EXPECT_EQ(
@@ -4786,22 +4781,19 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
 }
 
 // Tests that pre-approved sensitive sites require an explicit card tap, a
-// single `kSuggestedReply` send, and a matching conversation ID.
-// TODO(crbug.com/587946751): Switch from `kSuggestedReply` to
-// `kActuationConfirmationCard` once `GeminiConfirmationCardViewProvider`
-// migrates (and assert `kSuggestedReply` is rejected).
+// single `kActuationConfirmationCard` send, and a matching conversation ID.
 TEST_F(GeminiActuationHandlerSensitiveSitesTest,
-       SensitiveSitesRequireSuggestedReplySendAndMatchingConversation) {
+       SensitiveSitesRequireConfirmationCardSendAndMatchingConversation) {
   // Sending without tapping a card fails closed.
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // Empty-only site arrays fail closed.
   ConfirmCard(@[ @"" ]);
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // Dropped auto-submit (no send notification after tap) fails closed.
   ConfirmCard(@[ @"chase.com" ]);
@@ -4814,25 +4806,33 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID, gemini::InputType::kText));
 
-  // A follow-up `kText` or `kSuggestedReply` send after an unconsumed
-  // confirmation clears pending sites.
+  // Non-confirmation `kSuggestedReply` send after a card tap fails closed.
   ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  EXPECT_EQ(SiteList{},
+            CreateTaskAndGetSensitiveSites(kTestConversationID,
+                                           gemini::InputType::kSuggestedReply));
+
+  // A follow-up `kText` or `kActuationConfirmationCard` send after an
+  // unconsumed confirmation clears pending sites.
+  ConfirmCard(@[ @"chase.com" ]);
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
   EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
                             kTestConversationID, gemini::InputType::kText));
 
   ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // Live voice prompt clears pending sites fail-closed.
   ConfirmCard(@[ @"chase.com" ]);
   [handler_ didSendChatMessageWithInputType:gemini::InputType::kLivePrompt];
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // Mismatched conversation ID on `CreateTask` fails closed and consumes.
   // Use a second tab for `kOtherConversationID` so `CreateTask` succeeds rather
@@ -4840,13 +4840,13 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
   // task.
   InsertOtherWebState(/*activate=*/true);
   ConfirmCard(@[ @"chase.com" ]);
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kOtherConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kOtherConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
   browser_->GetWebStateList()->ActivateWebStateAt(0);
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 }
 
 // Tests that confirming a card without sensitive sites, starting a new chat,
@@ -4856,40 +4856,43 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
        LifecycleInvalidationClearsPendingSensitiveSites) {
   ConfirmCard(@[ @"chase.com" ]);
   ConfirmCard(@[]);
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
   [handler_ didStartNewChat];
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // Turn invalidation before send clears pending sites.
   ConfirmCard(@[ @"chase.com" ]);
   [handler_ didInvalidatePendingTurn];
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // Turn invalidation after send (e.g. expired card conversational reply)
   // clears pending sites without stopping an active task.
   ASSERT_TRUE(actor_service_->GetActiveTaskState().has_value());
   ConfirmCard(@[ @"chase.com" ]);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
   [handler_ didInvalidatePendingTurn];
   EXPECT_TRUE(actor_service_->GetActiveTaskState().has_value());
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   // A failing `CreateTask` (invalid/empty conversation ID) consumes pending
   // sites so they cannot leak into a subsequent valid `CreateTask`.
   ConfirmCard(@[ @"chase.com" ]);
   SendChatMessage(handler_);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
   EXPECT_EQ(std::nullopt, DispatchCreateTaskAndGetSensitiveSites(@""));
   EXPECT_EQ(SiteList{},
             DispatchCreateTaskAndGetSensitiveSites(kTestConversationID));
@@ -4897,13 +4900,14 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
   // SDK errors before or after send clear pending sites fail-closed.
   ConfirmCard(@[ @"chase.com" ]);
   [handler_ didReceiveErrorForConversationID:kTestConversationID];
-  EXPECT_EQ(SiteList{},
-            CreateTaskAndGetSensitiveSites(kTestConversationID,
-                                           gemini::InputType::kSuggestedReply));
+  EXPECT_EQ(SiteList{}, CreateTaskAndGetSensitiveSites(
+                            kTestConversationID,
+                            gemini::InputType::kActuationConfirmationCard));
 
   ConfirmCard(@[ @"chase.com" ]);
   SendChatMessage(handler_);
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
   [handler_ didReceiveErrorForConversationID:nil];
   EXPECT_EQ(SiteList{},
             DispatchCreateTaskAndGetSensitiveSites(kTestConversationID));
@@ -4912,15 +4916,13 @@ TEST_F(GeminiActuationHandlerSensitiveSitesTest,
 // Tests that pending sensitive sites are preserved across an accepted Actor
 // FRE, cannot be stolen by a concurrent `CreateTask` while FRE is pending, and
 // are consumed fail-closed if the FRE is declined.
-// TODO(crbug.com/587946751): Switch `kSuggestedReply` to
-// `kActuationConfirmationCard` once `GeminiConfirmationCardViewProvider`
-// migrates.
 TEST_F(GeminiActuationHandlerActorFRETest,
        SensitiveSitesPreservedOnAcceptAndConsumedOnDeclineOrConcurrentRequest) {
   // Accept path + concurrent request cannot steal sites.
   [handler_ didConfirmTaskCardForConversationID:kTestConversationID
                                  sensitiveSites:@[ @"chase.com" ]];
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
 
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
@@ -4956,7 +4958,8 @@ TEST_F(GeminiActuationHandlerActorFRETest,
   // Declining FRE consumes pending sites so a subsequent task gets empty sites.
   [handler_ didConfirmTaskCardForConversationID:kTestConversationID
                                  sensitiveSites:@[ @"bofa.com" ]];
-  [handler_ didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply];
+  [handler_ didSendChatMessageWithInputType:gemini::InputType::
+                                                kActuationConfirmationCard];
   ExpectFREAndReply(/*accepted=*/false);
   EXPECT_FALSE(DispatchCreateTaskRequest(handler_, CreateDefaultTaskRequest()));
 

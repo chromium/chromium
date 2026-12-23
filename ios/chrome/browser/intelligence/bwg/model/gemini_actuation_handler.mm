@@ -122,13 +122,8 @@ struct PendingConfirmedSensitiveSites {
   // Parsed sensitive-site host suffixes explicitly approved on the card.
   std::vector<actor::HostSuffix> sensitive_sites;
   // Stays true until the card's unedited confirmation prompt
-  // (`kActuationConfirmationCard` or legacy `kSuggestedReply`) is sent,
-  // ensuring dropped auto-submits, typed messages, or edited prefills fail
-  // closed.
-  // TODO(crbug.com/587946751): Drop `kSuggestedReply` once
-  // `GeminiConfirmationCardViewProvider` migrates to
-  // `kActuationConfirmationCard` (before enabling
-  // `kActorSkipPreapprovedSensitiveSiteConfirmation`).
+  // ('kActuationConfirmationCard') is sent, ensuring dropped auto-submits,
+  // typed messages, or edited prefills fail closed.
   bool awaiting_send = true;
 };
 
@@ -664,11 +659,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // not treat this as general conversation state or reuse it for other flows:
   // it is populated only when the user taps a card that displayed the warning
   // (never on card render or typed confirmations), becomes active only when the
-  // card's confirmation send (`kActuationConfirmationCard` or legacy
-  // `kSuggestedReply`) fires, is consumed once on task creation, and is cleared
-  // fail-closed on any other send, new chat, disconnect, or creation failure.
-  // TODO(crbug.com/587946751): Drop `kSuggestedReply` before enabling
-  // `kActorSkipPreapprovedSensitiveSiteConfirmation`.
+  // card's confirmation send (`kActuationConfirmationCard`) fires, is consumed
+  // once on task creation, and is cleared fail-closed on any other send, new
+  // chat, disconnect, or creation failure.
   std::optional<PendingConfirmedSensitiveSites> _pendingSensitiveSites;
 
   // The `AuthenticationService` used to authenticate Origin Critic navigation
@@ -1006,15 +999,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  // TODO(crbug.com/587946751): Drop `kSuggestedReply` once
-  // `GeminiConfirmationCardViewProvider` migrates to
-  // `kActuationConfirmationCard` (before enabling
-  // `kActorSkipPreapprovedSensitiveSiteConfirmation`).
-  const bool isConfirmationInputType =
-      inputType == gemini::InputType::kActuationConfirmationCard ||
-      inputType == gemini::InputType::kSuggestedReply;
   const bool isConfirmationSend =
-      _pendingSensitiveSites->awaiting_send && isConfirmationInputType;
+      _pendingSensitiveSites->awaiting_send &&
+      inputType == gemini::InputType::kActuationConfirmationCard;
   if (isConfirmationSend) {
     _pendingSensitiveSites->awaiting_send = false;
     return;

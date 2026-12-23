@@ -265,7 +265,7 @@ TEST_F(GeminiConfirmationCardViewProviderTest, TapStartsTaskOnceWhenEnabled) {
   TapActionButton(card_view);
   EXPECT_FALSE(card_view.enabled);
   EXPECT_THAT(ios::provider::GetLastUpdatePromptActionInputType(),
-              testing::Optional(gemini::InputType::kSuggestedReply));
+              testing::Optional(gemini::InputType::kActuationConfirmationCard));
   EXPECT_NSEQ(l10n_util::GetNSString(
                   IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
               ios::provider::GetLastUpdatePromptActionPrompt());
