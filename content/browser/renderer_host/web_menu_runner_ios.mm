@@ -179,14 +179,23 @@
 // Worker function used during initialization.
 - (UIAction*)addItem:(const blink::mojom::MenuItemPtr&)item
            itemIndex:(size_t)index {
+  // An enabled optgroup can contain selectable options, but its label is
+  // never a choice.
+  const bool selectable =
+      item->enabled && item->type != blink::mojom::MenuItem::Type::kGroup;
   NSString* title = base::SysUTF8ToNSString(item->label.value_or(""));
   UIAction* itemAction =
       [UIAction actionWithTitle:title
                           image:nil
                      identifier:nil
                         handler:^(__kindof UIAction* action) {
-                          [self menuItemSelected:index];
+                          if (selectable) {
+                            [self menuItemSelected:index];
+                          }
                         }];
+  if (!selectable) {
+    itemAction.attributes |= UIMenuElementAttributesDisabled;
+  }
 
   return itemAction;
 }
