@@ -229,8 +229,11 @@ const bookmarks::BookmarkNode* GetMobileNodeWithType(
 + (NSError*)waitForBookmarkModelLoaded {
   bookmarks::BookmarkModel* bookmarkModel = GetBookmarkModel();
 
+  // Loading the model reads from disk on a background sequence, which can be
+  // slow right after a cold launch on a freshly cloned simulator. Use an action
+  // timeout rather than a UI element timeout.
   if (!base::test::ios::WaitUntilConditionOrTimeout(
-          base::test::ios::kWaitForUIElementTimeout, ^{
+          base::test::ios::kWaitForActionTimeout, ^{
             return bookmarkModel->loaded();
           })) {
     return testing::NSErrorWithLocalizedDescription(
