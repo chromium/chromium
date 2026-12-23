@@ -106,6 +106,41 @@ PA_COMPONENT_EXPORT(ALLOCATOR_SHIM) void UncheckedAlignedFree(void* ptr);
 
 #endif
 
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+// Returns the usable size (>= `size`) of the underlying allocation slot that
+// would satisfy a request of `size` bytes.
+//
+// *  Returns `size` unchanged for oversized requests, unless adding
+//    PartitionAlloc's internal extras would overflow `size_t`, in which case
+//    it crashes.
+// *  Only available when PartitionAlloc is acting as malloc, as other platform
+//    allocators either do not provide a good-size query or (on Apple without
+//    PA-E) require a non-null malloc zone context.
+//
+// Although `malloc_good_size()` is platform-specific, PartitionAlloc
+// embedders (e.g. V8) use this to implement regional equivalents of
+// `allocate_at_least()`. This function is exposed to support this use
+// case. See https://crbug.com/584912660.
+//
+// Callers use this function with the expectation of hitting
+// PartitionAlloc's "good size" function. The shim indirection has a
+// peculiar corner case where callers
+// 1. ask PartitionAlloc for a good size, but
+// 2. `malloc()` something that ends up intercepted by _a different
+//    allocator_ in the dispatch chain, for which the "PartitionAlloc
+//    good size" is not meaningful.
+//
+// ...but allocators in the dispatch chain are expected to understand
+// and accommodate this restriction. For example, GWP-ASan passes such
+// requests straight down-chain without imposing its own notional "good
+// size."
+//
+// The alternative is punching straight through the chain, summoning
+// the PA-E instance, and asking it for a good size. This tightly
+// couples PA-E implementation with any callers.
+PA_COMPONENT_EXPORT(ALLOCATOR_SHIM) size_t GoodSize(size_t size);
+#endif
+
 // Inserts |dispatch| in front of the allocator chain. This method is
 // thread-safe w.r.t concurrent invocations of InsertAllocatorDispatch().
 // The callers have responsibility for inserting a single dispatch no more

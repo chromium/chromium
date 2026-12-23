@@ -737,7 +737,6 @@ size_t PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   return size;
 }
 
-#if PA_BUILDFLAG(IS_APPLE)
 // static
 template <partition_alloc::AllocFlags base_alloc_flags,
           partition_alloc::FreeFlags base_free_flags>
@@ -749,6 +748,7 @@ PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::GoodSize(
       ->AllocationCapacityFromRequestedSize(size);
 }
 
+#if PA_BUILDFLAG(IS_APPLE)
 // static
 template <partition_alloc::AllocFlags base_alloc_flags,
           partition_alloc::FreeFlags base_free_flags>
@@ -1058,8 +1058,8 @@ void InstallCustomDispatch(AllocatorDispatch* dispatch) {
   PA_DCHECK(dispatch->realloc_unchecked_function != nullptr);
   PA_DCHECK(dispatch->free_function != nullptr);
   PA_DCHECK(dispatch->get_size_estimate_function != nullptr);
-#if PA_BUILDFLAG(IS_APPLE)
   PA_DCHECK(dispatch->good_size_function != nullptr);
+#if PA_BUILDFLAG(IS_APPLE)
   PA_DCHECK(dispatch->claimed_address_function != nullptr);
 #endif  // PA_BUILDFLAG(IS_APPLE)
   PA_DCHECK(dispatch->batch_malloc_function != nullptr);

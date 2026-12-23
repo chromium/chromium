@@ -11,9 +11,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <iomanip>
+#include <limits>
 #include <memory>
 #include <new>
 #include <sstream>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -25,6 +27,8 @@
 #include "partition_alloc/partition_alloc_base/bits.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/memory/page_size.h"
+#include "partition_alloc/partition_alloc_base/test/gtest_util.h"
+#include "partition_alloc/use_death_tests.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -1041,6 +1045,68 @@ TEST_F(AllocatorShimTest, MallocSizeOnFreedDirectMapDoesNotCrash) {
 }
 
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && PA_BUILDFLAG(IS_APPLE)
+
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+TEST_F(AllocatorShimTest, GoodSize) {
+  using partition_alloc::BucketIndexLookup;
+  using partition_alloc::internal::kSuperPageSize;
+  using partition_alloc::internal::SystemPageSize;
+  const auto test_sizes = std::to_array<size_t>({
+      1,
+      // Just past the smallest bucket (typically 16 B) to exercise rounding
+      // into the next small bucket.
+      BucketIndexLookup::kMinBucketSize + 1,
+      // Exercises multiple-(system-)page buckets.
+      SystemPageSize() + 1,
+      // Exercises the transition from bucketed to direct-mapped allocations.
+      BucketIndexLookup::kMaxBucketSize + 1,
+      // Definitely direct-mapped.
+      kSuperPageSize + 1,
+      // Oversized, but does not overflow adding extras; returned unchanged.
+      partition_alloc::MaxAllocationSize() + 1,
+      std::numeric_limits<size_t>::max() - GetMainPartitionRootExtrasSize(),
+  });
+  for (size_t size : test_sizes) {
+    SCOPED_TRACE(testing::Message() << "size=" << size);
+    const size_t good_size = allocator_shim::GoodSize(size);
+    EXPECT_GE(good_size, size);
+    EXPECT_EQ(allocator_shim::GoodSize(good_size), good_size);
+  }
+
+  // Verify GoodSize() routes through the dispatch chain.
+  AllocatorDispatch custom_dispatch{nullptr};
+  custom_dispatch.good_size_function = [](size_t size, void*) {
+    return size + 42;
+  };
+  InsertAllocatorDispatch(&custom_dispatch);
+  EXPECT_EQ(allocator_shim::GoodSize(100), 142u);
+  RemoveAllocatorDispatchForTesting(&custom_dispatch);
+}
+
+#if PA_USE_DEATH_TESTS()
+using AllocatorShimDeathTest = AllocatorShimTest;
+
+TEST_F(AllocatorShimDeathTest, GoodSizeOverflow) {
+  const uint32_t extras_size = GetMainPartitionRootExtrasSize();
+  if (extras_size == 0u) {
+    GTEST_SKIP() << "Adding zero extras cannot overflow.";
+  }
+
+  // Sizes that overflow `size_t` when adding PartitionAlloc's extras.
+  // `extras_size` depends on build configuration (e.g. cookies in debug
+  // builds vs. BRP metadata alone in release builds), so derive the lower
+  // boundary from the active root rather than hardcoding an offset.
+  const auto overflow_sizes = std::to_array<size_t>({
+      std::numeric_limits<size_t>::max() - extras_size + 1u,
+      std::numeric_limits<size_t>::max(),
+  });
+  for (size_t size : overflow_sizes) {
+    SCOPED_TRACE(testing::Message() << "size=" << size);
+    PA_EXPECT_CHECK_DEATH(std::ignore = allocator_shim::GoodSize(size));
+  }
+}
+#endif  // PA_USE_DEATH_TESTS()
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 TEST_F(AllocatorShimTest, OptimizeAllocatorDispatchTable) {
   const AllocatorDispatch* prev = GetAllocatorDispatchChainHeadForTesting();
