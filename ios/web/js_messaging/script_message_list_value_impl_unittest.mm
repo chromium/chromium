@@ -178,6 +178,49 @@ TEST_F(ScriptMessageListValueTest, ListValueSupportsMoveAssignment) {
   EXPECT_EQ(2u, moved_assigned.size());
 }
 
+// Tests that `Clone()` returns an empty list when invoked on an empty list.
+TEST_F(ScriptMessageListValueTest, CloneEmptyList) {
+  const ScriptMessageListValue empty_list(@[]);
+  const ScriptMessageListValue cloned_empty = empty_list.Clone();
+  EXPECT_TRUE(cloned_empty.empty());
+  EXPECT_EQ(0u, cloned_empty.size());
+}
+
+// Tests that `Clone()` copies list contents without consuming the original.
+TEST_F(ScriptMessageListValueTest, ClonePopulatedList) {
+  const ScriptMessageListValue list(@[ @"first", @"second" ]);
+  const ScriptMessageListValue cloned = list.Clone();
+
+  EXPECT_EQ(2u, list.size());
+  EXPECT_EQ(2u, cloned.size());
+  std::optional<ScriptMessageValue> front = cloned.front();
+  ASSERT_TRUE(front.has_value());
+  EXPECT_EQ("first", front->GetIfStr());
+  std::optional<ScriptMessageValue> back = cloned.back();
+  ASSERT_TRUE(back.has_value());
+  EXPECT_EQ("second", back->GetIfStr());
+}
+
+// Tests that `Clone()` isolates the copy from mutations to an underlying
+// mutable array.
+TEST_F(ScriptMessageListValueTest, CloneIsolatesFromMutableSource) {
+  NSMutableArray* mutable_array =
+      [NSMutableArray arrayWithArray:@[ @"first", @"second" ]];
+  const ScriptMessageListValue from_mutable(mutable_array);
+  const ScriptMessageListValue cloned = from_mutable.Clone();
+
+  mutable_array[0] = @"mutated";
+  [mutable_array addObject:@"third"];
+
+  EXPECT_EQ(2u, cloned.size());
+  std::optional<ScriptMessageValue> cloned_front = cloned.front();
+  ASSERT_TRUE(cloned_front.has_value());
+  EXPECT_EQ("first", cloned_front->GetIfStr());
+  std::optional<ScriptMessageValue> cloned_back = cloned.back();
+  ASSERT_TRUE(cloned_back.has_value());
+  EXPECT_EQ("second", cloned_back->GetIfStr());
+}
+
 // Tests forward iteration using loop by size.
 TEST_F(ScriptMessageListValueTest, ListValueSupportsForwardIterators) {
   NSArray* array_of_nums = @[ @0, @1, @2, @3, @4, @5, @6, @7, @8, @9 ];

@@ -54,6 +54,10 @@ ScriptMessageListValue::ScriptMessageListValue(NSArray* value) : data_(value) {}
 
 ScriptMessageListValue::~ScriptMessageListValue() = default;
 
+ScriptMessageListValue ScriptMessageListValue::Clone() const {
+  return ScriptMessageListValue([data_ copy]);
+}
+
 bool ScriptMessageListValue::empty() const {
   return [data_ count] == 0;
 }

@@ -61,6 +61,9 @@ class ScriptMessageListValue {
   explicit ScriptMessageListValue(NSArray* value);
   ~ScriptMessageListValue();
 
+  // Creates a copy of this list.
+  ScriptMessageListValue Clone() const;
+
   // Returns true if there are no elements in the list.
   bool empty() const;
 
