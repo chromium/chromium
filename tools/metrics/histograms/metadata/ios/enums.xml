@@ -1387,6 +1387,7 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Extensions"/>
   <int value="3" label="(Obsolete) Unknown"/>
   <int value="4" label="UsageLimits"/>
+  <int value="5" label="ManagePlan"/>
   <int value="50" label="Unknown"/>
 </enum>
 

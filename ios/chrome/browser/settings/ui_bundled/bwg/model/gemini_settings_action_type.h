@@ -16,6 +16,9 @@ typedef NS_ENUM(NSInteger, GeminiSettingsActionType) {
 
   // The settings action opens a URL.
   GeminiSettingsActionTypeURL = 2,
+
+  // The settings action invokes a handler block.
+  GeminiSettingsActionTypeHandler = 3,
 };
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_UI_BUNDLED_BWG_MODEL_GEMINI_SETTINGS_ACTION_TYPE_H_

@@ -5,10 +5,18 @@
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_view_controller.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mutator.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_dynamic_settings_item.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_action.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_action_type.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_constants.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_context.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/model/gemini_settings_metadata.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_multi_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller_test.h"
@@ -214,6 +222,60 @@ TEST_F(GeminiSettingsViewControllerTest,
       performPrimaryActionForRowAtIndexPath:auto_browse_index_path];
 
   EXPECT_OCMOCK_VERIFY(presentation_delegate);
+}
+
+// Tests that a Manage Plan dynamic item uses a disclosure indicator, invokes
+// its handler with the settings view controller when selected, and records
+// shown/used metrics.
+TEST_F(GeminiSettingsViewControllerTest,
+       ManagePlanDynamicItemInvokesHandlerAndRecordsMetrics) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  CreateController();
+  __block UIViewController* received_view_controller = nil;
+  GeminiSettingsMetadata* metadata = [[GeminiSettingsMetadata alloc]
+      initWithTitle:@"Manage your Google AI plan"
+           subtitle:@"Choose the right Google AI plan based on your Gemini "
+                    @"usage."
+            context:GeminiSettingsContextManagePlan];
+  GeminiSettingsAction* action = [[GeminiSettingsAction alloc]
+        initWithType:GeminiSettingsActionTypeHandler
+                 URL:nil
+      viewController:nil
+             handler:^(UIViewController* presentingViewController) {
+               received_view_controller = presentingViewController;
+             }];
+  ASSERT_TRUE(action);
+  GeminiDynamicSettingsItem* item =
+      [[GeminiDynamicSettingsItem alloc] initWithType:kItemTypeEnumZero + 100
+                                             metadata:metadata
+                                               action:action];
+
+  [GeminiController() updateDynamicSettingsItems:@[ item ]];
+  histogram_tester.ExpectUniqueSample(
+      "IOS.Gemini.DynamicSettings.ItemShown",
+      static_cast<int>(IOSGeminiSettingsItem::kManagePlan), 1);
+
+  NSIndexPath* index_path =
+      IndexPathForAccessibilityId(kGeminiSettingsManagePlanIdentifier);
+  ASSERT_TRUE(index_path);
+  GeminiDynamicSettingsItem* rendered_item =
+      base::apple::ObjCCast<GeminiDynamicSettingsItem>(
+          [controller().tableViewModel itemAtIndexPath:index_path]);
+  ASSERT_TRUE(rendered_item);
+  EXPECT_EQ(UITableViewCellAccessoryDisclosureIndicator,
+            rendered_item.accessoryType);
+
+  [GeminiController() tableView:controller().tableView
+      performPrimaryActionForRowAtIndexPath:index_path];
+
+  EXPECT_EQ(GeminiController(), received_view_controller);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.Gemini.DynamicSettings.ItemUsed",
+      static_cast<int>(IOSGeminiSettingsItem::kManagePlan), 1);
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Settings.GeminiSettings.GeminiManagePlan"));
 }
 
 }  // namespace

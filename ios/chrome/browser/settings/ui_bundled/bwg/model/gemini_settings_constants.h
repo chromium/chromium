@@ -17,6 +17,8 @@ extern NSString* const kGeminiSettingsPersonalizationIdentifier;
 extern NSString* const kGeminiSettingsExtensionsIdentifier;
 // The accessibility identifier for the Usage Limits item.
 extern NSString* const kGeminiSettingsUsageLimitsIdentifier;
+// The accessibility identifier for the Manage Plan item.
+extern NSString* const kGeminiSettingsManagePlanIdentifier;
 // The accessibility identifier for an unknown item.
 extern NSString* const kGeminiSettingsUnknownIdentifier;
 

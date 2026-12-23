@@ -45,6 +45,7 @@ const char kAutoBrowseSettingsSafelyLinkTapped[] =
 const char kAutoBrowseSettingsUnexpectedResultsLinkTapped[] =
     "MobileGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped";
 const char kUsageLimitsAction[] = "Settings.GeminiSettings.GeminiUsageLimits";
+const char kManagePlanAction[] = "Settings.GeminiSettings.GeminiManagePlan";
 const char kItemShownHistogram[] = "IOS.Gemini.DynamicSettings.ItemShown";
 const char kItemUsedHistogram[] = "IOS.Gemini.DynamicSettings.ItemUsed";
 }  // namespace
@@ -60,18 +61,35 @@ TEST_F(GeminiSettingsMetricsTest, RecordGeminiSettingsUsageLimits) {
   EXPECT_EQ(1, user_action_tester_.GetActionCount(kUsageLimitsAction));
 }
 
+TEST_F(GeminiSettingsMetricsTest, RecordGeminiSettingsManagePlan) {
+  RecordGeminiSettingsManagePlan();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(kManagePlanAction));
+}
+
 TEST_F(GeminiSettingsMetricsTest, RecordGeminiSettingsItemShown) {
   RecordGeminiSettingsItemShown(IOSGeminiSettingsItem::kUsageLimits);
-  histogram_tester_.ExpectUniqueSample(
+  histogram_tester_.ExpectBucketCount(
       kItemShownHistogram,
       static_cast<int>(IOSGeminiSettingsItem::kUsageLimits), 1);
+
+  RecordGeminiSettingsItemShown(IOSGeminiSettingsItem::kManagePlan);
+  histogram_tester_.ExpectBucketCount(
+      kItemShownHistogram, static_cast<int>(IOSGeminiSettingsItem::kManagePlan),
+      1);
+  histogram_tester_.ExpectTotalCount(kItemShownHistogram, 2);
 }
 
 TEST_F(GeminiSettingsMetricsTest, RecordGeminiSettingsItemUsed) {
   RecordGeminiSettingsItemUsed(IOSGeminiSettingsItem::kUsageLimits);
-  histogram_tester_.ExpectUniqueSample(
+  histogram_tester_.ExpectBucketCount(
       kItemUsedHistogram, static_cast<int>(IOSGeminiSettingsItem::kUsageLimits),
       1);
+
+  RecordGeminiSettingsItemUsed(IOSGeminiSettingsItem::kManagePlan);
+  histogram_tester_.ExpectBucketCount(
+      kItemUsedHistogram, static_cast<int>(IOSGeminiSettingsItem::kManagePlan),
+      1);
+  histogram_tester_.ExpectTotalCount(kItemUsedHistogram, 2);
 }
 
 TEST_F(GeminiSettingsMetricsTest, RecordGeminiCameraSettingsToggled) {

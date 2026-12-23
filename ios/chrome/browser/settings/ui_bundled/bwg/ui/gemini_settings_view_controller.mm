@@ -352,6 +352,9 @@ NSString* const kPageContentSharingAction = @"PageContentSharingAction";
     case GeminiSettingsContextUsageLimits:
       RecordGeminiSettingsItemShown(IOSGeminiSettingsItem::kUsageLimits);
       break;
+    case GeminiSettingsContextManagePlan:
+      RecordGeminiSettingsItemShown(IOSGeminiSettingsItem::kManagePlan);
+      break;
     default:
       RecordGeminiSettingsItemShown(IOSGeminiSettingsItem::kUnknown);
       break;
@@ -375,6 +378,10 @@ NSString* const kPageContentSharingAction = @"PageContentSharingAction";
     case GeminiSettingsContextUsageLimits:
       RecordGeminiSettingsItemUsed(IOSGeminiSettingsItem::kUsageLimits);
       RecordGeminiSettingsUsageLimits();
+      break;
+    case GeminiSettingsContextManagePlan:
+      RecordGeminiSettingsItemUsed(IOSGeminiSettingsItem::kManagePlan);
+      RecordGeminiSettingsManagePlan();
       break;
     default:
       RecordGeminiSettingsItemUsed(IOSGeminiSettingsItem::kUnknown);
@@ -557,6 +564,13 @@ NSString* const kPageContentSharingAction = @"PageContentSharingAction";
       case GeminiSettingsActionTypeURL: {
         GURL gURL = net::GURLWithNSURL(dynamicSettingsItem.action.URL);
         [self.mutator openNewTabWithURL:gURL];
+        break;
+      }
+
+      case GeminiSettingsActionTypeHandler: {
+        if (dynamicSettingsItem.action.handler) {
+          dynamicSettingsItem.action.handler(self);
+        }
         break;
       }
 

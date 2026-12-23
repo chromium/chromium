@@ -16,6 +16,8 @@ typedef NS_ENUM(NSInteger, GeminiSettingsContext) {
   GeminiSettingsContextExtensions,
   // Settings for managing usage limits.
   GeminiSettingsContextUsageLimits,
+  // Settings for managing the user's Google AI plan.
+  GeminiSettingsContextManagePlan,
   // Unknown settings context.
   GeminiSettingsContextUnknown,
 };

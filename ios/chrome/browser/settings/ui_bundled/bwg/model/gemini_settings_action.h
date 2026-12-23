@@ -9,6 +9,11 @@
 
 typedef NS_ENUM(NSInteger, GeminiSettingsActionType);
 
+// Handler invoked when the user taps a `GeminiSettingsActionTypeHandler` row,
+// receiving the view controller that should present any resulting UI.
+typedef void (^GeminiSettingsActionHandler)(
+    UIViewController* presentingViewController);
+
 // A settings action for Gemini, representing what should happen when the user
 // taps on a settings option in the settings page.
 @interface GeminiSettingsAction : NSObject
@@ -24,11 +29,24 @@ typedef NS_ENUM(NSInteger, GeminiSettingsActionType);
 // `GeminiSettingsActionTypeViewController`. Otherwise this is nil.
 @property(nonatomic, readonly) UIViewController* viewController;
 
+// The handler block to invoke when the settings action type is
+// `GeminiSettingsActionTypeHandler`. Otherwise this is nil.
+@property(nonatomic, readonly, copy) GeminiSettingsActionHandler handler;
+
 // Designated initializer.
 - (instancetype)initWithType:(GeminiSettingsActionType)type
                          URL:(NSURL*)URL
               viewController:(UIViewController*)viewController
+                     handler:(GeminiSettingsActionHandler)handler
     NS_DESIGNATED_INITIALIZER;
+
+// Convenience initializer for callers not yet migrated to the 4-argument
+// initializer (temporary cross-repo shim for `ios_internal`).
+// TODO(crbug.com/599749698): Remove once `ios_internal` migrates to the
+// 4-argument designated initializer.
+- (instancetype)initWithType:(GeminiSettingsActionType)type
+                         URL:(NSURL*)URL
+              viewController:(UIViewController*)viewController;
 
 - (instancetype)init NS_UNAVAILABLE;
 

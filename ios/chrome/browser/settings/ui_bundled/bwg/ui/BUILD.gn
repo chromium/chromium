@@ -59,6 +59,8 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/net/model:crurl",
     "//ios/chrome/browser/settings/ui_bundled/bwg/coordinator:protocols",
+    "//ios/chrome/browser/settings/ui_bundled/bwg/model",
+    "//ios/chrome/browser/settings/ui_bundled/bwg/utils",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/ui/table_view",
     "//ios/chrome/browser/shared/ui/table_view:test_support",

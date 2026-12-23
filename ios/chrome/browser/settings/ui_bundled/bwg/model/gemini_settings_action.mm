@@ -10,17 +10,23 @@
 
 - (instancetype)initWithType:(GeminiSettingsActionType)type
                          URL:(NSURL*)URL
-              viewController:(UIViewController*)viewController {
+              viewController:(UIViewController*)viewController
+                     handler:(GeminiSettingsActionHandler)handler {
   self = [super init];
   if (self) {
     switch (type) {
       case GeminiSettingsActionTypeViewController:
-        if (!viewController || URL) {
+        if (!viewController || URL || handler) {
           return nil;
         }
         break;
       case GeminiSettingsActionTypeURL:
-        if (!URL || viewController) {
+        if (!URL || viewController || handler) {
+          return nil;
+        }
+        break;
+      case GeminiSettingsActionTypeHandler:
+        if (!handler || URL || viewController) {
           return nil;
         }
         break;
@@ -31,8 +37,18 @@
     _type = type;
     _URL = URL;
     _viewController = viewController;
+    _handler = [handler copy];
   }
   return self;
+}
+
+- (instancetype)initWithType:(GeminiSettingsActionType)type
+                         URL:(NSURL*)URL
+              viewController:(UIViewController*)viewController {
+  return [self initWithType:type
+                        URL:URL
+             viewController:viewController
+                    handler:nil];
 }
 
 @end

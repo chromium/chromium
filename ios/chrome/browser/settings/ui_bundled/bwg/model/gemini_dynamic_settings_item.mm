@@ -29,7 +29,8 @@
         self.accessibilityTraits |= UIAccessibilityTraitLink;
         break;
       }
-      case GeminiSettingsActionTypeViewController: {
+      case GeminiSettingsActionTypeViewController:
+      case GeminiSettingsActionTypeHandler: {
         self.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         self.accessibilityTraits |= UIAccessibilityTraitButton;
         break;
@@ -56,6 +57,8 @@
       return kGeminiSettingsExtensionsIdentifier;
     case GeminiSettingsContextUsageLimits:
       return kGeminiSettingsUsageLimitsIdentifier;
+    case GeminiSettingsContextManagePlan:
+      return kGeminiSettingsManagePlanIdentifier;
     case GeminiSettingsContextUnknown:
       return kGeminiSettingsUnknownIdentifier;
   }

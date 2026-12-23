@@ -19,6 +19,7 @@ enum class IOSGeminiSettingsItem {
   kExtensions = 2,
   // kUnknown = 3, // deprecated, moved to 50
   kUsageLimits = 4,
+  kManagePlan = 5,
   kUnknown = 50,
   kMaxValue = kUnknown,
 };
@@ -44,6 +45,9 @@ void RecordGeminiSettingsPersonalization();
 
 // Records that the user tapped on the Gemini Usage Limits settings item.
 void RecordGeminiSettingsUsageLimits();
+
+// Records that the user tapped on the Manage your Google AI plan settings item.
+void RecordGeminiSettingsManagePlan();
 
 // Records that an item is shown in the Gemini settings page.
 void RecordGeminiSettingsItemShown(IOSGeminiSettingsItem item);

@@ -92,3 +92,93 @@ TEST_F(GeminiSettingsActionTest,
                                   viewController:view_controller];
   EXPECT_EQ(nil, action);
 }
+
+// Tests that `GeminiSettingsActionTypeHandler` is valid with only a handler.
+TEST_F(GeminiSettingsActionTest, CheckValidHandlerConfigurationIsValid) {
+  GeminiSettingsActionHandler handler =
+      ^(UIViewController* presentingViewController) {
+      };
+
+  GeminiSettingsAction* action =
+      [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeHandler
+                                             URL:nil
+                                  viewController:nil
+                                         handler:handler];
+  EXPECT_NE(nil, action);
+  EXPECT_NE(nil, action.handler);
+}
+
+// Tests that `GeminiSettingsActionTypeHandler` rejects a nil handler.
+TEST_F(GeminiSettingsActionTest,
+       CheckInvalidHandlerConfigurationMissingHandler) {
+  GeminiSettingsAction* action =
+      [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeHandler
+                                             URL:nil
+                                  viewController:nil
+                                         handler:nil];
+  EXPECT_EQ(nil, action);
+}
+
+// Tests that `GeminiSettingsActionTypeHandler` rejects a non-nil URL.
+TEST_F(GeminiSettingsActionTest, CheckInvalidHandlerConfigurationRedundantURL) {
+  NSURL* test_url = [NSURL URLWithString:@(kTestURL)];
+  GeminiSettingsActionHandler handler =
+      ^(UIViewController* presentingViewController) {
+      };
+
+  GeminiSettingsAction* action =
+      [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeHandler
+                                             URL:test_url
+                                  viewController:nil
+                                         handler:handler];
+  EXPECT_EQ(nil, action);
+}
+
+// Tests that `GeminiSettingsActionTypeHandler` rejects a non-nil view
+// controller.
+TEST_F(GeminiSettingsActionTest,
+       CheckInvalidHandlerConfigurationRedundantViewController) {
+  UIViewController* view_controller = [[UIViewController alloc] init];
+  GeminiSettingsActionHandler handler =
+      ^(UIViewController* presentingViewController) {
+      };
+
+  GeminiSettingsAction* action =
+      [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeHandler
+                                             URL:nil
+                                  viewController:view_controller
+                                         handler:handler];
+  EXPECT_EQ(nil, action);
+}
+
+// Tests that `GeminiSettingsActionTypeURL` rejects a non-nil handler.
+TEST_F(GeminiSettingsActionTest, CheckInvalidURLConfigurationRedundantHandler) {
+  NSURL* test_url = [NSURL URLWithString:@(kTestURL)];
+  GeminiSettingsActionHandler handler =
+      ^(UIViewController* presentingViewController) {
+      };
+
+  GeminiSettingsAction* action =
+      [[GeminiSettingsAction alloc] initWithType:GeminiSettingsActionTypeURL
+                                             URL:test_url
+                                  viewController:nil
+                                         handler:handler];
+  EXPECT_EQ(nil, action);
+}
+
+// Tests that `GeminiSettingsActionTypeViewController` rejects a non-nil
+// handler.
+TEST_F(GeminiSettingsActionTest,
+       CheckInvalidViewControllerConfigurationRedundantHandler) {
+  UIViewController* view_controller = [[UIViewController alloc] init];
+  GeminiSettingsActionHandler handler =
+      ^(UIViewController* presentingViewController) {
+      };
+
+  GeminiSettingsAction* action = [[GeminiSettingsAction alloc]
+        initWithType:GeminiSettingsActionTypeViewController
+                 URL:nil
+      viewController:view_controller
+             handler:handler];
+  EXPECT_EQ(nil, action);
+}

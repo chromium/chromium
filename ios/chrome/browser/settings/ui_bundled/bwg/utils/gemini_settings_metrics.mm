@@ -46,6 +46,11 @@ void RecordGeminiSettingsUsageLimits() {
       base::UserMetricsAction("Settings.GeminiSettings.GeminiUsageLimits"));
 }
 
+void RecordGeminiSettingsManagePlan() {
+  base::RecordAction(
+      base::UserMetricsAction("Settings.GeminiSettings.GeminiManagePlan"));
+}
+
 void RecordGeminiSettingsItemShown(IOSGeminiSettingsItem item) {
   base::UmaHistogramEnumeration("IOS.Gemini.DynamicSettings.ItemShown", item);
 }

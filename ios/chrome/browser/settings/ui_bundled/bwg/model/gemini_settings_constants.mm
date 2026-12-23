@@ -14,5 +14,7 @@ NSString* const kGeminiSettingsExtensionsIdentifier =
     @"GeminiSettingsExtensionsIdentifier";
 NSString* const kGeminiSettingsUsageLimitsIdentifier =
     @"GeminiSettingsUsageLimitsIdentifier";
+NSString* const kGeminiSettingsManagePlanIdentifier =
+    @"GeminiSettingsManagePlanIdentifier";
 NSString* const kGeminiSettingsUnknownIdentifier =
     @"GeminiSettingsUnknownIdentifier";
