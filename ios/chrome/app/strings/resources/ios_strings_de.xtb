@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Zeichne, markiere oder tippe auf dem Display auf etwas, nach dem du suchen möchtest</translation>
 <translation id="1678855624321223424">Diese Datei kann Informationen enthalten, die gemäß den Richtlinien deiner Organisation vertraulich sind</translation>
 <translation id="1689333818294560261">Alias</translation>
+<translation id="1689639016934054624">Zurückgeben</translation>
 <translation id="169048873465870056">Tab entfernen und Gruppe löschen?</translation>
 <translation id="1692115862433274081">Anderes Konto verwenden</translation>
 <translation id="1692775886887472370">Plan für automatisches Browsen überprüfen</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Diese Adresse wird von diesem Gerät gelöscht.}other{Diese Adressen werden von diesem Gerät gelöscht.}}</translation>
 <translation id="2297989278479054870">Nach der Abmeldung werden Lesezeichen, Passwörter und weitere Daten in deinem Google-Konto von diesem Gerät entfernt.</translation>
 <translation id="2299218006564889602">Deine Passwörter werden auf deinem Gerät verschlüsselt, bevor sie im Google Passwortmanager gespeichert werden.</translation>
+<translation id="2306203494839222173">Aufgabe zurückgeben</translation>
 <translation id="2306265833370324042">Details für <ph name="SEARCH_ENGINE_NAME" /> anzeigen</translation>
 <translation id="2309265394777270359">Tab schließen</translation>
 <translation id="2310789833878085574">Speichern und automatisch einfügen</translation>
@@ -1495,6 +1497,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="565364728543769472">Video aufnehmen</translation>
 <translation id="5656431592348714536">Verbesserter Kalender</translation>
 <translation id="5659593005791499971">E-Mail</translation>
+<translation id="5662313186118174711">Du übernimmst die Kontrolle</translation>
 <translation id="5666313630530585305">Melde dich auf einer Website an.</translation>
 <translation id="5669335982068190158">Du wurdest beim Zurücksetzen deines iPhones abgemeldet. Tippe unten auf „Weiter“, um dich anzumelden.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="6406506848690869874">Synchronisierung</translation>
 <translation id="6410390304316730527">Safe Browsing schützt dich gegen Angreifer, die dich dazu verleiten möchten, Risiken einzugehen, wie z. B. schädliche Software zu installieren oder personenbezogene Daten wie Passwörter, Telefonnummern oder Kreditkartendaten preiszugeben. Wenn du Safe Browsing deaktivierst, sei besonders vorsichtig, wenn du auf unbekannten oder zweifelhaften Websites surfst.</translation>
 <translation id="6410883413783534063">Über Tabs kannst du mehrere Seiten gleichzeitig besuchen</translation>
+<translation id="6411025555607159333">Aufgabe fortsetzen</translation>
 <translation id="6412195388778525440">Tab entfernen</translation>
 <translation id="6417468503703810114">Standardeinstellung</translation>
 <translation id="6418346271604475326">PDF wird vorbereitet</translation>
@@ -2517,6 +2521,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="8739546376441802490">Angepinnte Website ist bereits vorhanden</translation>
 <translation id="8741627442233023406">{count,plural, =1{Tab ansehen…}other{Alle Tabs ansehen…}}</translation>
 <translation id="8741995161408053644">Möglicherweise sind in deinem Google-Konto noch andere Formen des Browserverlaufs unter <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> vorhanden.</translation>
+<translation id="8745049112258139560">Antwort</translation>
 <translation id="8748678031495824833">KI-Tools auf der Seite öffnen</translation>
 <translation id="8750037785291841318">Hier werden deine Tabs angezeigt</translation>
 <translation id="8751126814549746156">Der Verlauf wird nach 18 Monaten automatisch gelöscht. Du kannst diesen Zeitraum in den Einstellungen ändern. Chats, die von Dienstleistern überprüft wurden, werden von deinem Konto getrennt und bis zu 3 Jahre lang aufbewahrt. Du kannst den Verlauf jederzeit <ph name="BEGIN_LINK" />deaktivieren<ph name="END_LINK" />.</translation>

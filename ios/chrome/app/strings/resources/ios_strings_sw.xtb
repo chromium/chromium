@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Chora, angazia au uguse chochote kwenye skrini yako ili utafute</translation>
 <translation id="1678855624321223424">Huenda faili hii ina taarifa nyeti kulingana na sera za shirika lako</translation>
 <translation id="1689333818294560261">Jina la kuwakilisha</translation>
+<translation id="1689639016934054624">Rejesha</translation>
 <translation id="169048873465870056">Ungependa kuondoa kichupo na ufute kikundi?</translation>
 <translation id="1692115862433274081">Tumia akaunti nyingine</translation>
 <translation id="1692775886887472370">Kagua mpango wa kuvinjari kiotomatiki</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Anwani hii itafutwa kwenye kifaa hiki.}other{Anwani hizi zitafutwa kwenye kifaa hiki.}}</translation>
 <translation id="2297989278479054870">Baada ya kuondoka kwenye akaunti, alamisho, manenosiri na zaidi kwenye Akaunti yako ya Google yataondolewa kwenye kifaa chako.</translation>
 <translation id="2299218006564889602">Manenosiri yako husimbwa kwa njia fiche kwenye kifaa chako kabla hayajahifadhiwa kwenye Kidhibiti cha Manenosiri cha Google.</translation>
+<translation id="2306203494839222173">Rejesha jukumu</translation>
 <translation id="2306265833370324042">Onyesha maelezo ya <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Funga Kichupo</translation>
 <translation id="2310789833878085574">Hifadhi na ujaze kiotomatiki</translation>
@@ -1495,6 +1497,7 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="565364728543769472">Rekodi Video</translation>
 <translation id="5656431592348714536">Kalenda Iliyoboreshwa</translation>
 <translation id="5659593005791499971">Barua pepe</translation>
+<translation id="5662313186118174711">Unachukua udhibiti</translation>
 <translation id="5666313630530585305">Ingia katika akaunti ya wavuti.</translation>
 <translation id="5669335982068190158">Uliondolewa kwenye akaunti ikiwa sehemu ya kuweka upya mipangilio ya iPhone yako. Gusa "endelea" hapo chini ili uingie katika akaunti.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="6406506848690869874">Sawazisha</translation>
 <translation id="6410390304316730527">Kipengele cha Kuvinjari Salama hukulinda dhidi ya washambulizi ambao wanaweza kukulaghai ufanye kitu hatari kama vile kusakinisha programu hasidi au kufichua taarifa binafsi kama vile manenosiri, namba za simu au kadi za mikopo. Ukikizima, kuwa makini unapovinjari tovuti zisizo za kawaida au zisizo na sifa nzuri.</translation>
 <translation id="6410883413783534063">Fungua vichupo ili utembelee kurasa mbalimbali kwa wakati mmoja</translation>
+<translation id="6411025555607159333">Endeleza jukumu</translation>
 <translation id="6412195388778525440">Ondoa kichupo</translation>
 <translation id="6417468503703810114">Kitendo chaguomsingi</translation>
 <translation id="6418346271604475326">Inaandaa PDF</translation>
@@ -2517,6 +2521,7 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="8739546376441802490">Tayari umepachika tovuti</translation>
 <translation id="8741627442233023406">{count,plural, =1{Kagua kichupo…}other{Kagua vichupo vyote…}}</translation>
 <translation id="8741995161408053644">Huenda Akaunti yako ya Google ina aina nyingine za historia ya kuvinjari kwenye <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Jibu</translation>
 <translation id="8748678031495824833">Fungua zana za akiliunde zilizo kwenye ukurasa</translation>
 <translation id="8750037785291841318">Utapata vichupo vyako hapa</translation>
 <translation id="8751126814549746156">Historia yako hufutwa kiotomatiki baada ya miezi 18. Unaweza kubadilisha kipindi hiki kwenye Mipangilio. Magumzo yanayohakikiwa na watoa huduma hutenganishwa na akaunti yako na kuhifadhiwa kwa hadi miaka 3. Unaweza <ph name="BEGIN_LINK" />kuzima<ph name="END_LINK" /> mipangilio yako ya Historia wakati wowote.</translation>

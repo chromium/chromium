@@ -107,6 +107,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1101267749138963680">Notiek drošības pārbaude…</translation>
 <translation id="1103523840287552314">Vienmēr tulkot <ph name="LANGUAGE" /> valodas saturu</translation>
 <translation id="1106270460549661906">Pārtraukt kopīgošanu ar Gemini</translation>
+<translation id="1108473767289845230">Mainiet izkārtojumu, izmantojot pirmsiestatījumus.</translation>
 <translation id="1108600514891325577">&amp;Apturēt</translation>
 <translation id="1108938384783527433">Vēstures sinhronizēšana</translation>
 <translation id="1109482864356262001">Funkcijas, kurām nepieciešama piekļuve kustību vai gaismas sensoriem, nedarbosies.</translation>
@@ -1023,6 +1024,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2120639962942052471">Bloķēta atļauja “<ph name="PERMISSION" />”</translation>
 <translation id="2121825465123208577">Mainīt lielumu</translation>
 <translation id="2122446694240899610">Jūsu prasmes tiek saglabātas jūsu Google kontā:</translation>
+<translation id="2122889057324699874">Pielāgot logrīkus</translation>
 <translation id="2123766928840368256">Izvēlēties citu failu</translation>
 <translation id="2124153808069020510">Lai dzēstu datus, aizveriet visus izolētos logus</translation>
 <translation id="2124930039827422115">{1,plural, =1{Vērtējums: <ph name="AVERAGE_RATING" /> (no viena lietotāja)}zero{Vērtējums: <ph name="AVERAGE_RATING" /> (no # lietotājiem)}one{Vērtējums: <ph name="AVERAGE_RATING" /> (no # lietotāja)}other{Vērtējums: <ph name="AVERAGE_RATING" /> (no # lietotājiem)}}</translation>
@@ -2811,6 +2813,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="4018953474106733212">Šo funkciju ieteicams ieslēgt tikai tīmekļa izstrādātājiem, un tā ir jāizmanto tikai ar uzticamām lietotnēm.</translation>
 <translation id="4019983356493507433">Rediģēt grāmatzīmju sarakstu</translation>
 <translation id="4021279097213088397">—</translation>
+<translation id="4021691507183559445">Pierakstieties, lai skatītu savus failus</translation>
 <translation id="4021941025609472374">Aizvērt cilnes pa kreisi</translation>
 <translation id="4022426551683927403">Pievienot vārdnīc&amp;ai</translation>
 <translation id="4024768890073681126">Pārlūku pārvalda jūsu vecāki</translation>
@@ -3099,6 +3102,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="4352913519324947509">Parole netika mainīta, taču, visticamāk, joprojām varat piekļūt vietnei ar pašreizējo paroli.</translation>
 <translation id="4354073718307267720">Vaicāt, ja vietne vēlas izveidot jūsu apkārtnes 3D karti vai izsekot kameras pozīciju</translation>
 <translation id="4354344420232759511">Šeit tiks rādītas jūsu apmeklētās vietnes.</translation>
+<translation id="4356575964410490946">Pierakstieties, lai skatītu savas sapulces</translation>
 <translation id="4357583358198801992">Rādīt ciļņu grupas</translation>
 <translation id="4358538810087588054">inkognito, anonīms, pagaidu, kopīgot, dators, draugs</translation>
 <translation id="4358995225307748864">Atlasiet lietotni, ko izmantot atvēršanai</translation>
@@ -3699,6 +3703,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="4992066212339426712">Ieslēgt skaņu</translation>
 <translation id="4994754230098574403">Notiek iestatīšana</translation>
 <translation id="4995676741161760215">Ieslēgts, paplašinājums iespējots</translation>
+<translation id="4995737673457583031">Atvērts: <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Jūsu tālrunī tiek izmantots cits konts, kurā ir saglabāts vairāk informācijas. Šo kontu varat izmantot arī šajā datorā. Jūsu pašreizējās cilnes paliks atvērtas.</translation>
 <translation id="4996607983523315798">Pārslēgties atpakaļ</translation>
 <translation id="4997086284911172121">Nav interneta savienojuma.</translation>
@@ -4440,6 +4445,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5865733239029070421">Automātiski sūtīt lietojuma statistiku un avāriju pārskatus Google serveriem</translation>
 <translation id="58659335642601499">Izvēlēties logu ar audio</translation>
 <translation id="5866363217037791319">Beigt uzdevumu</translation>
+<translation id="5868034673899417153">Šeit tiek rādīti faili, kurus atverat vai kuri ir kopīgoti ar jums.</translation>
 <translation id="5868479397518301468">Iestājās pierakstīšanās noildze</translation>
 <translation id="5868822853313956582">Izmantot ierīces krāsas</translation>
 <translation id="5869029295770560994">Labi, sapratu</translation>
@@ -4780,6 +4786,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="6242605626259978229">Jūsu pārlūks un profils tiek pārvaldīti</translation>
 <translation id="6243774244933267674">Serveris nav pieejams.</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Izolētais logs netiks atkārtoti atvērts.}zero{# izolētie logi netiks atkārtoti atvērti.}one{# izolētais logs netiks atkārtoti atvērts.}other{# izolētie logi netiks atkārtoti atvērti.}}</translation>
+<translation id="6244910240279763912">Jauni šīs lapas noformējuma varianti un kartītes atbilstoši jūsu izvēlētajam motīvam.</translation>
 <translation id="6247557882553405851">Google paroļu pārvaldnieks</translation>
 <translation id="6248988683584659830">Meklēt iestatījumus</translation>
 <translation id="6250186368828697007">Detalizēta informācija ir paslēpta uz ekrāna kopīgošanas laiku.</translation>
@@ -5202,6 +5209,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="6710394144992407503">Pārbaudīt pareizrakstību, kad tīmekļa lapās rakstāt tekstu</translation>
 <translation id="6711236403841768371">pirms <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Jūs jau esat saglabājis paroli šim lietotājvārdam vietnē <ph name="WEBSITE" />.</translation>
+<translation id="6713435847489206635">Šeit tiek rādītas cilnes no citām jūsu ierīcēm.</translation>
 <translation id="6713668088933662563">Nekad nepiedāvāt tulkot no šīm valodām</translation>
 <translation id="671868032356459320">Atjaunināšanas rīka tvērums: <ph name="OUTCOMES" /></translation>
 <translation id="6718728708077839052">Pārvaldīt galvenās lietotnes atļaujas</translation>
@@ -5347,6 +5355,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="68601584151169673">&amp;Saglabāt un kopīgot</translation>
 <translation id="6860427144121307915">Atvērt cilnē</translation>
 <translation id="6861179941841598556">Citas darbības ar šo profilu: <ph name="PROFILE_NAME" /></translation>
+<translation id="6861819234201957960">Pierakstieties, lai skatītu cilnes</translation>
 <translation id="6863496016067551393">Atļauts izmantot visus paplašinājumus</translation>
 <translation id="686366188661646310">Vai dzēst paroli?</translation>
 <translation id="6863925886424789941">Kolizejs</translation>
@@ -5377,6 +5386,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="6885771755599377173">Sistēmas informācijas priekšskatījums</translation>
 <translation id="6886871292305414135">Atvērt saiti jaunā cilnē</translation>
 <translation id="689007770043972343">Pamēģiniet uz grupu aizvilkt citas atvērtas cilnes</translation>
+<translation id="6891979073597283003">Šeit tiek rādītas šodienas sapulces un gaidāmie pasākumi.</translation>
 <translation id="6892812721183419409">Atvērt saiti ar lietotāja <ph name="USER" /> kontu</translation>
 <translation id="6896758677409633944">Kopēt</translation>
 <translation id="6897341342232909480">Pārvietoties pa kreisi</translation>
@@ -5408,6 +5418,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="6916676294509106572">Outlook kalendārs ir paslēpts.</translation>
 <translation id="6916818963747321523">Izvērst visu</translation>
 <translation id="6918598482167821721">Cilnes no citām ierīcēm</translation>
+<translation id="6919024778564101854">Rediģēts: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Mēģiniet pierakstīties vietnē. Pēc tam atkārtojiet lejupielādi.</translation>
 <translation id="6919461818524183254">Atlasiet īsinājumtaustiņu</translation>
 <translation id="6919952941889172531">Vai ieslēgt arī Drošu pārlūkošanu ar papildu aizsardzību šajā Chrome profilā?</translation>
@@ -5534,6 +5545,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7044207729381622209">Jūs tiksiet izrakstīts no šīm vietnēm, tostarp atvērtajās cilnēs</translation>
 <translation id="7044211973375150246">Lietotne ir iestatīta to pašu saišu atvēršanai, ko var atvērt, izmantojot lietotni <ph name="APP_NAME" />. Atbalstītās saites vairs nevarēs atvērt, izmantojot lietotni <ph name="APP_NAME_2" />.</translation>
 <translation id="7044606776288350625">Datu sinhronizēšana</translation>
+<translation id="7047373475067132803">Kredītkartes un debetkartes</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Parole ir saglabāta jūsu Google kontā (<ph name="USER_EMAIL" />).}zero{Paroles ir saglabātas jūsu Google kontā (<ph name="USER_EMAIL" />).}one{Paroles ir saglabātas jūsu Google kontā (<ph name="USER_EMAIL" />).}other{Paroles ir saglabātas jūsu Google kontā (<ph name="USER_EMAIL" />).}}</translation>
 <translation id="7051728324516005763">MI pārlūkā Chrome</translation>
 <translation id="7052762602787632571">&amp;Dzēst pārlūkošanas datus…</translation>
@@ -5584,6 +5596,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="710224247908684995">Paplašinājums izslēdza funkciju Droša pārlūkošana.</translation>
 <translation id="7102832101143475489">Iestājās pieprasījuma noildze.</translation>
 <translation id="7103944802169726298">Dators un apraides ierīce ir vienā Wi-Fi tīklā</translation>
+<translation id="7105161681701581385">Chrome rīki</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Google abonements</translation>
 <translation id="7108338896283013870">Slēpt</translation>
 <translation id="7108419148561505648">Pirms saglabāšanas aizpildiet vismaz vienu lauku</translation>
@@ -5696,6 +5709,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7223027547122518521">Atlasiet failu, ko šī vietne var lasīt</translation>
 <translation id="7225082563376899794">Aizpildot paroles, izmantot Windows Hello</translation>
 <translation id="7226163413959353072">MI asistents, kas sniedz galvenos secinājumus, skaidro jēdzienus, atrod atbildes un veic citas darbības.</translation>
+<translation id="7227391850294393931">Noņemt no lapas</translation>
 <translation id="7227458944009118910">Tālāk norādītās lietotnes var apstrādāt arī protokolu saites. Citas lietotnes lūgs atļauju.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{Viena grāmatzīme un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}zero{{BOOKMARK_COUNT} grāmatzīmes un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}one{{BOOKMARK_COUNT} grāmatzīme un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}other{{BOOKMARK_COUNT} grāmatzīmes un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}}</translation>
 <translation id="723343421145275488">Meklēt attēlus ar <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -5842,6 +5856,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7382085868019811559">Izmantojot funkciju Mantoto pārlūku atbalsts, varat atvērt noteiktiem URL rakstiem atbilstošas vietnes papildu pārlūkprogrammā, kurā tiek atbalstītas šo vietņu pareizai darbībai nepieciešamās mantotās funkcijas.</translation>
 <translation id="7382980704744807223">Aizdomīga</translation>
 <translation id="738322632977123193">Nevar augšupielādēt. Izmantojiet attēlu, kas ir vienā no šiem formātiem: .jpg, .gif, .png, .bmp, .tif vai .webp.</translation>
+<translation id="7384190315573607569">Mainiet izkārtojumu, izmantojot pirmsiestatījumus. Lai izvēlētos kādu pirmsiestatījumu, piemēram, “Produktivitāte” vai “Klasisks”, izmantojiet pogu “Pirmsiestatījumi” jaunas cilnes lapas augšdaļā.</translation>
 <translation id="7385713560829077068">Lai piekļūtu grāmatzīmēm un citiem datiem visās savās ierīcēs, pierakstieties ar kontu <ph name="EMAIL" />.</translation>
 <translation id="7385854874724088939">Mēģinot drukāt, radās kļūda. Lūdzu, pārbaudiet printeri un mēģiniet vēlreiz.</translation>
 <translation id="7385870590821097913">Izpildiet otrā ierīcē norādītās darbības</translation>
@@ -6871,6 +6886,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8512476990829870887">Pārtraukt procesu</translation>
 <translation id="851263357009351303">Vienmēr atļaut vietnei <ph name="HOST" /> rādīt attēlus</translation>
 <translation id="8513357934662532537">Lai importētu paroles pakalpojumā <ph name="BRAND" /> kontam <ph name="USER_EMAIL" />, atlasiet CSV failu.</translation>
+<translation id="8513941948899979440">Rediģēt rīkus</translation>
 <translation id="8514746246728959655">Pamēģiniet citu drošības atslēgu</translation>
 <translation id="8514828975162859845">Kūkas uz kociņa</translation>
 <translation id="8514955299594277296">Neatļaut vietnēm saglabāt datus jūsu ierīcē (nav ieteicams)</translation>
@@ -7117,6 +7133,7 @@ Glabājiet atslēgas failu drošā vietā. Tas būs vajadzīgs, lai izveidotu ja
 <translation id="8767731819450513349">Izslēgt skaņu labajā pusē esošajai vietnei</translation>
 <translation id="8768559850883798245">Ieslēgt ciļņu automātisku izvēršanu</translation>
 <translation id="8770406935328356739">Paplašinājuma saknes direktorijs</translation>
+<translation id="8770890272694950929">Kredītkartes, debetkartes un lojalitātes kartes</translation>
 <translation id="8772460977477465365">Nākamā versija: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Saite uz atzīmēto tekstu ir nokopēta.</translation>
 <translation id="8774934320277480003">Augšējā piemale</translation>

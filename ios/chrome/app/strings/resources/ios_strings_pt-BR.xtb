@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Desenhe, destaque ou toque na tela para pesquisar o que quiser</translation>
 <translation id="1678855624321223424">De acordo com as políticas da sua organização, este arquivo pode conter informações sensíveis</translation>
 <translation id="1689333818294560261">Apelido</translation>
+<translation id="1689639016934054624">Devolver</translation>
 <translation id="169048873465870056">Remover guia e excluir grupo?</translation>
 <translation id="1692115862433274081">Usar outra conta</translation>
 <translation id="1692775886887472370">Analise o plano de navegação automática</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{O endereço vai ser excluído deste dispositivo.}one{O endereço vai ser excluído deste dispositivo.}other{Os endereços vão ser excluídos deste dispositivo.}}</translation>
 <translation id="2297989278479054870">Depois que você sair, os favoritos, as senhas e outros itens da sua Conta do Google serão removidos deste dispositivo.</translation>
 <translation id="2299218006564889602">Suas senhas são criptografadas no dispositivo antes de serem salvas no Gerenciador de senhas do Google.</translation>
+<translation id="2306203494839222173">Devolver tarefa</translation>
 <translation id="2306265833370324042">Mostrar detalhes de <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Fechar guia</translation>
 <translation id="2310789833878085574">Salvar e preencher automaticamente</translation>
@@ -1495,6 +1497,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="565364728543769472">Gravar vídeo</translation>
 <translation id="5656431592348714536">Agenda aprimorada</translation>
 <translation id="5659593005791499971">E-mail</translation>
+<translation id="5662313186118174711">Você está assumindo o controle</translation>
 <translation id="5666313630530585305">Faça login em um site.</translation>
 <translation id="5669335982068190158">A conta foi desconectada como parte da redefinição do iPhone. Toque em "Continuar" abaixo para fazer login.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="6406506848690869874">Sincronização</translation>
 <translation id="6410390304316730527">O "Navegação segura" protege contra invasores que podem levar você a fazer algo perigoso, como instalar um software malicioso ou revelar informações pessoais como senhas, números de telefone ou cartões de crédito. Se desativá-lo, tenha cuidado ao navegar em sites desconhecidos ou com má reputação.</translation>
 <translation id="6410883413783534063">Abra guias para acessar mais páginas ao mesmo tempo</translation>
+<translation id="6411025555607159333">Continuar tarefa</translation>
 <translation id="6412195388778525440">Remover guia</translation>
 <translation id="6417468503703810114">Comportamento padrão</translation>
 <translation id="6418346271604475326">Preparando PDF</translation>
@@ -2517,6 +2521,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8739546376441802490">Este site já está fixado</translation>
 <translation id="8741627442233023406">{count,plural, =1{Conferir a guia…}one{Conferir a guia…}other{Conferir todas as guias…}}</translation>
 <translation id="8741995161408053644">Sua Conta do Google pode ter outras formas de histórico de navegação em <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Resposta</translation>
 <translation id="8748678031495824833">Abrir ferramentas de IA na página</translation>
 <translation id="8750037785291841318">Suas guias aparecem aqui</translation>
 <translation id="8751126814549746156">Seu histórico é excluído de forma automática depois de 18 meses. Você pode mudar esse período nas Configurações. As conversas revisadas por provedores de serviços são separadas da sua conta e mantidas por até 3 anos. Você pode <ph name="BEGIN_LINK" />desativar<ph name="END_LINK" /> a configuração do Histórico quando quiser.</translation>

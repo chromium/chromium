@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Zakreslením, zvýrazněním nebo klepnutím vyhledejte cokoli na obrazovce</translation>
 <translation id="1678855624321223424">Podle zásad vaší organizace může tento soubor obsahovat citlivé údaje</translation>
 <translation id="1689333818294560261">Přezdívka</translation>
+<translation id="1689639016934054624">Předat zpět</translation>
 <translation id="169048873465870056">Odstranit kartu a smazat skupinu?</translation>
 <translation id="1692115862433274081">Použít jiný účet</translation>
 <translation id="1692775886887472370">Zkontrolujte plán automatického procházení</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Tato adresa bude z tohoto zařízení smazána.}few{Tyto adresy budou z tohoto zařízení smazány.}many{Tyto adresy budou z tohoto zařízení smazány.}other{Tyto adresy budou z tohoto zařízení smazány.}}</translation>
 <translation id="2297989278479054870">Po odhlášení budou z tohoto zařízení odstraněny záložky, hesla a další položky ve vašem účtu Google.</translation>
 <translation id="2299218006564889602">Hesla jsou před uložením do Správce hesel Google v zařízení zašifrována.</translation>
+<translation id="2306203494839222173">Předat úkol zpět</translation>
 <translation id="2306265833370324042">Zobrazit podrobnosti vyhledávače <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Zavřít kartu</translation>
 <translation id="2310789833878085574">Uložit a automaticky vyplnit</translation>
@@ -1495,6 +1497,7 @@ Funkce Handoff musí být povolena také v Nastavení v sekci Obecné a zaříze
 <translation id="565364728543769472">Natočit video</translation>
 <translation id="5656431592348714536">Vylepšený kalendář</translation>
 <translation id="5659593005791499971">E-mail</translation>
+<translation id="5662313186118174711">Přebíráte kontrolu</translation>
 <translation id="5666313630530585305">Přihlaste se na web.</translation>
 <translation id="5669335982068190158">V rámci resetování iPhonu jste byli odhlášeni. Níže klepněte na Pokračovat a přihlaste se.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Funkce Handoff musí být povolena také v Nastavení v sekci Obecné a zaříze
 <translation id="6406506848690869874">Synchronizace</translation>
 <translation id="6410390304316730527">Bezpečné prohlížení vás chrání před útočníky, kteří se vás snaží přimět k nebezpečné akci, jako je instalace škodlivého softwaru nebo vyzrazení osobních údajů (například hesel, telefonních čísel nebo platebních karet). Pokud ji vypnete, budete si muset dávat pozor na neznámé a podezřelé weby.</translation>
 <translation id="6410883413783534063">Pomocí karet můžete mít otevřených několik různých stránek najednou</translation>
+<translation id="6411025555607159333">Pokračovat v úkolu</translation>
 <translation id="6412195388778525440">Odstranit kartu</translation>
 <translation id="6417468503703810114">Výchozí chování</translation>
 <translation id="6418346271604475326">Příprava souboru PDF</translation>
@@ -2517,6 +2521,7 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="8739546376441802490">Připnutý web už existuje</translation>
 <translation id="8741627442233023406">{count,plural, =1{Zkontrolovat kartu…}few{Zkontrolovat všechny karty…}many{Zkontrolovat všechny karty…}other{Zkontrolovat všechny karty…}}</translation>
 <translation id="8741995161408053644">Na stránce <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> mohou být k dispozici další formy historie prohlížení zaznamenané ve vašem účtu Google.</translation>
+<translation id="8745049112258139560">Odpověď</translation>
 <translation id="8748678031495824833">Otevřít AI nástroje na stránce</translation>
 <translation id="8750037785291841318">Zde najdete své karty</translation>
 <translation id="8751126814549746156">Vaše historie se po 18 měsících automaticky smaže. Toto časové období můžete změnit v Nastavení. Chaty kontrolované poskytovateli služeb jsou odděleny od vašeho účtu a uchovávány až po dobu 3 let. Nastavení Historie můžete kdykoli <ph name="BEGIN_LINK" />vypnout<ph name="END_LINK" />.</translation>

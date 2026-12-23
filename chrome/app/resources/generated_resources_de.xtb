@@ -107,6 +107,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1101267749138963680">Sicherheitscheck läuft…</translation>
 <translation id="1103523840287552314"><ph name="LANGUAGE" /> immer übersetzen</translation>
 <translation id="1106270460549661906">Teilen mit Gemini aufheben</translation>
+<translation id="1108473767289845230">Layout mit Voreinstellungen ändern</translation>
 <translation id="1108600514891325577">&amp;Anhalten</translation>
 <translation id="1108938384783527433">Verlauf synchronisieren</translation>
 <translation id="1109482864356262001">Funktionen, die Bewegungs- oder Lichtsensoren benötigen, funktionieren dann nicht</translation>
@@ -1023,6 +1024,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="2120639962942052471"><ph name="PERMISSION" /> blockiert</translation>
 <translation id="2121825465123208577">Größe anpassen</translation>
 <translation id="2122446694240899610">Deine Skills werden in deinem Google-Konto gespeichert:</translation>
+<translation id="2122889057324699874">Widgets anpassen</translation>
 <translation id="2123766928840368256">Andere Datei auswählen</translation>
 <translation id="2124153808069020510">Schließe alle isolierten Fenster, um die Daten zu löschen</translation>
 <translation id="2124930039827422115">{1,plural, =1{Von 1 Nutzer als <ph name="AVERAGE_RATING" /> bewertet.}other{Von # Nutzern als <ph name="AVERAGE_RATING" /> bewertet.}}</translation>
@@ -2811,6 +2813,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4018953474106733212">Diese Funktion sollte nur von Webentwicklern aktiviert und nur mit vertrauenswürdigen Apps verwendet werden.</translation>
 <translation id="4019983356493507433">Lesezeichenliste bearbeiten</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Anmelden, um deine Dateien zu sehen</translation>
 <translation id="4021941025609472374">Tabs links schließen</translation>
 <translation id="4022426551683927403">&amp;Zum Wörterbuch hinzufügen</translation>
 <translation id="4024768890073681126">Dein Browser wird von deinen Eltern verwaltet</translation>
@@ -3099,6 +3102,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4352913519324947509">Dein Passwort wurde nicht geändert. Du solltest aber weiterhin mit deinem aktuellen Passwort auf die Website zugreifen können.</translation>
 <translation id="4354073718307267720">Nachfragen, wenn eine Website eine 3D-Karte meiner Umgebung erstellen oder die Kameraposition verfolgen möchte</translation>
 <translation id="4354344420232759511">Hier findest du die von dir besuchten Websites</translation>
+<translation id="4356575964410490946">Anmelden, um deine Besprechungen zu sehen</translation>
 <translation id="4357583358198801992">Tabgruppen anzeigen</translation>
 <translation id="4358538810087588054">Inkognito, anonym, temporär, teilen, Computer, Freund</translation>
 <translation id="4358995225307748864">App zum Öffnen auswählen</translation>
@@ -3698,6 +3702,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4992066212339426712">Stummschaltung aufheben</translation>
 <translation id="4994754230098574403">Wird eingerichtet</translation>
 <translation id="4995676741161760215">An, Erweiterung aktiviert</translation>
+<translation id="4995737673457583031">Geöffnet: <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Auf deinem Smartphone wird ein anderes Konto mit mehr gespeicherten Informationen verwendet. Du kannst dieses Konto auch auf diesem Computer verwenden. Deine aktuellen Tabs bleiben geöffnet.</translation>
 <translation id="4996607983523315798">Zurückwechseln</translation>
 <translation id="4997086284911172121">Keine Internetverbindung.</translation>
@@ -4439,6 +4444,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5865733239029070421">Nutzungsstatistiken und Absturzberichte werden automatisch an Google gesendet</translation>
 <translation id="58659335642601499">Fenster mit Audio auswählen</translation>
 <translation id="5866363217037791319">Task beenden</translation>
+<translation id="5868034673899417153">Dateien, die du öffnest oder die für dich freigegeben wurden, werden hier angezeigt.</translation>
 <translation id="5868479397518301468">Zeitüberschreitung bei der Anmeldung</translation>
 <translation id="5868822853313956582">Gerätefarben übernehmen</translation>
 <translation id="5869029295770560994">Ok</translation>
@@ -4779,6 +4785,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="6242605626259978229">Dein Browser und Profil werden verwaltet</translation>
 <translation id="6243774244933267674">Server nicht verfügbar</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Dein isoliertes Fenster wird nicht wieder geöffnet.}other{# isolierte Fenster werden nicht wieder geöffnet.}}</translation>
+<translation id="6244910240279763912">Verleihe dieser Seite mit einem Design einen neuen Look und füge neue Karten hinzu.</translation>
 <translation id="6247557882553405851">Google Passwortmanager</translation>
 <translation id="6248988683584659830">In den Einstellungen suchen</translation>
 <translation id="6250186368828697007">Details sind während des Bildschirmteilens verborgen</translation>
@@ -5197,6 +5204,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="6710394144992407503">Bei der Eingabe von Text auf Webseiten nach Tippfehlern suchen</translation>
 <translation id="6711236403841768371">Vor dem <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Du hast bereits ein Passwort zu diesem Nutzernamen für <ph name="WEBSITE" /> gespeichert</translation>
+<translation id="6713435847489206635">Tabs auf deinen anderen Geräten werden hier angezeigt.</translation>
 <translation id="6713668088933662563">Für diese Sprachen nie eine Übersetzung anbieten</translation>
 <translation id="671868032356459320">Updater-Anwendungsbereich: <ph name="OUTCOMES" /></translation>
 <translation id="6718728708077839052">Berechtigungen für übergeordnete App verwalten</translation>
@@ -5342,6 +5350,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="68601584151169673">&amp;Speichern und teilen</translation>
 <translation id="6860427144121307915">In Tab öffnen</translation>
 <translation id="6861179941841598556">Weitere Aktionen für „<ph name="PROFILE_NAME" />“</translation>
+<translation id="6861819234201957960">Anmelden, um Tabs zu sehen</translation>
 <translation id="6863496016067551393">Alle Erweiterungen zulässig</translation>
 <translation id="686366188661646310">Passwort löschen?</translation>
 <translation id="6863925886424789941">Kolosseum</translation>
@@ -5372,6 +5381,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="6885771755599377173">Vorschau der Systeminformationen</translation>
 <translation id="6886871292305414135">Link in neuem &amp;Tab öffnen</translation>
 <translation id="689007770043972343">Versuche, andere geöffnete Tabs in die Gruppe zu ziehen</translation>
+<translation id="6891979073597283003">Hier werden die heutigen Besprechungen und die nächsten Termine angezeigt.</translation>
 <translation id="6892812721183419409">Link als <ph name="USER" /> öffnen</translation>
 <translation id="6896758677409633944">Kopieren</translation>
 <translation id="6897341342232909480">Nach links</translation>
@@ -5403,6 +5413,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="6916676294509106572">Outlook-Kalender ausgeblendet</translation>
 <translation id="6916818963747321523">Alle maximieren</translation>
 <translation id="6918598482167821721">Tabs auf anderen Geräten</translation>
+<translation id="6919024778564101854">Bearbeitet am <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Versuch, dich auf der Website anzumelden. Lade die Datei dann noch einmal herunter.</translation>
 <translation id="6919461818524183254">Tastenkombination auswählen</translation>
 <translation id="6919952941889172531">Erweitertes Safe Browsing für dieses Chrome-Profil aktivieren?</translation>
@@ -5529,6 +5540,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7044207729381622209">Du wirst von diesen Websites abgemeldet, auch in offenen Tabs</translation>
 <translation id="7044211973375150246">Für eine App ist festgelegt, dass bei ihr die gleichen Links wie bei <ph name="APP_NAME" /> geöffnet werden. Dadurch wird deaktiviert, dass bei <ph name="APP_NAME_2" /> unterstützte Links geöffnet werden.</translation>
 <translation id="7044606776288350625">Daten synchronisieren</translation>
+<translation id="7047373475067132803">Kredit- und Debitkarten</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Passwort in deinem Google-Konto (<ph name="USER_EMAIL" />) gespeichert}other{Passwörter in deinem Google-Konto (<ph name="USER_EMAIL" />) gespeichert}}</translation>
 <translation id="7051728324516005763">KI in Chrome</translation>
 <translation id="7052762602787632571">Browser&amp;daten löschen…</translation>
@@ -5579,6 +5591,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="710224247908684995">Safe Browsing wurde durch eine Erweiterung deaktiviert</translation>
 <translation id="7102832101143475489">Zeitüberschreitung bei der Anfrage</translation>
 <translation id="7103944802169726298">PC und Übertragungsgerät im selben WLAN</translation>
+<translation id="7105161681701581385">Chrome-Tools</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Google-Abo</translation>
 <translation id="7108338896283013870">Ausblenden</translation>
 <translation id="7108419148561505648">Du musst mindestens ein Feld ausfüllen, um eine Änderung speichern zu können</translation>
@@ -5691,6 +5704,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7223027547122518521">Datei auswählen, die von dieser Website gelesen werden kann</translation>
 <translation id="7225082563376899794">Windows Hello beim Ausfüllen von Passwörtern verwenden</translation>
 <translation id="7226163413959353072">Ein KI-Assistent, der wichtige Erkenntnisse zusammenfassen, Konzepte erklären, Antworten finden und noch vieles mehr für dich erledigen kann</translation>
+<translation id="7227391850294393931">Von Seite entfernen</translation>
 <translation id="7227458944009118910">Die unten aufgeführten Apps können auch Protokolllinks verarbeiten. Für andere Apps ist eine Berechtigung erforderlich.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 Lesezeichen und andere Elemente werden nur auf diesem Gerät gespeichert. Wenn du sie auf deinen anderen Geräten verwenden möchtest, speichere sie in deinem Google-Konto.}other{{BOOKMARK_COUNT} Lesezeichen und andere Elemente werden nur auf diesem Gerät gespeichert. Wenn du sie auf deinen anderen Geräten verwenden möchtest, speichere sie in deinem Google-Konto.}}</translation>
 <translation id="723343421145275488">Bilder an <ph name="VISUAL_SEARCH_PROVIDER" /> senden</translation>
@@ -5837,6 +5851,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7382085868019811559">Die Unterstützung älterer Browser ermöglicht, dass bestimmte URL-Muster in einem alternativen Browser geöffnet werden können, der alte, zum korrekten Ausführen dieser Website erforderliche Funktionen unterstützt.</translation>
 <translation id="7382980704744807223">Verdächtig</translation>
 <translation id="738322632977123193">Fehler beim Upload. Verwende ein Bild in einem der folgenden Formate: JPG, GIF, PNG, BMP, TIF oder WEBP.</translation>
+<translation id="7384190315573607569">Hier kannst du das Layout mit Voreinstellungen ändern. Wenn du eine Voreinstellung wie „Produktivität“ oder „Klassisch“ auswählen möchtest, verwende oben auf der Seite „Neuer Tab“ den Button „Voreinstellungen“.</translation>
 <translation id="7385713560829077068">Wenn du auf allen deinen Geräten auf deine Lesezeichen und andere Daten zugreifen möchtest, melde dich als <ph name="EMAIL" /> an</translation>
 <translation id="7385854874724088939">Beim Drucken ist ein Fehler aufgetreten. Bitte überprüfe deinen Drucker und versuche es noch einmal.</translation>
 <translation id="7385870590821097913">Folge der Anleitung auf deinem anderen Gerät</translation>
@@ -6866,6 +6881,7 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="8512476990829870887">Prozess beenden</translation>
 <translation id="851263357009351303">Anzeige von Bildern für <ph name="HOST" /> immer zulassen</translation>
 <translation id="8513357934662532537">Wähle eine CSV-Datei aus, um Passwörter für <ph name="USER_EMAIL" /> in <ph name="BRAND" /> zu importieren.</translation>
+<translation id="8513941948899979440">Tools bearbeiten</translation>
 <translation id="8514746246728959655">Versuche es mit einem anderen Sicherheitsschlüssel</translation>
 <translation id="8514828975162859845">Cake-Pops</translation>
 <translation id="8514955299594277296">Websites nicht erlauben, Daten auf deinem Gerät zu speichern (nicht empfohlen)</translation>
@@ -7112,6 +7128,7 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="8767731819450513349">Rechte Website stummschalten</translation>
 <translation id="8768559850883798245">Automatisches Maximieren von Tabs aktivieren</translation>
 <translation id="8770406935328356739">Stammverzeichnis der Erweiterung</translation>
+<translation id="8770890272694950929">Kredit-, Debit- und Kundenkarten</translation>
 <translation id="8772460977477465365">Nächste Version: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Link zum markierten Text kopiert</translation>
 <translation id="8774934320277480003">Oberer Rand</translation>

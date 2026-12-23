@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">在畫面上繪圖、標示或輕觸內容即可搜尋</translation>
 <translation id="1678855624321223424">根據貴機構的政策，這個檔案可能含有機密資訊</translation>
 <translation id="1689333818294560261">暱稱</translation>
+<translation id="1689639016934054624">交還</translation>
 <translation id="169048873465870056">要移除分頁並刪除群組嗎？</translation>
 <translation id="1692115862433274081">使用其他帳戶</translation>
 <translation id="1692775886887472370">審閱自動瀏覽方案</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{這個地址將從這部裝置中刪除。}other{這些地址將從這部裝置中刪除。}}</translation>
 <translation id="2297989278479054870">你登出後，系統會將 Google 帳戶中的書籤、密碼和其他資訊從這部裝置移除。</translation>
 <translation id="2299218006564889602">系統會先在裝置上將密碼加密，再儲存至 Google 密碼管理員。</translation>
+<translation id="2306203494839222173">交還任務</translation>
 <translation id="2306265833370324042">顯示 <ph name="SEARCH_ENGINE_NAME" /> 的詳細資料</translation>
 <translation id="2309265394777270359">關閉分頁</translation>
 <translation id="2310789833878085574">儲存並自動填入</translation>
@@ -1495,6 +1497,7 @@
 <translation id="565364728543769472">錄影</translation>
 <translation id="5656431592348714536">加強型日曆</translation>
 <translation id="5659593005791499971">電子郵件</translation>
+<translation id="5662313186118174711">接手處理</translation>
 <translation id="5666313630530585305">登入網站。</translation>
 <translation id="5669335982068190158">你已在重設 iPhone 時登出，輕觸下方的「繼續」即可登入。</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@
 <translation id="6406506848690869874">同步處理</translation>
 <translation id="6410390304316730527">安全瀏覽功能可保護你不受到攻擊，攻擊者可能會誘騙你從事一些危險行為，例如安裝惡意軟體或洩漏個人資訊 (例如密碼、電話號碼或信用卡資訊)。如果你停用這項功能，瀏覽不熟悉或風評不佳的網站時，請提高警覺。</translation>
 <translation id="6410883413783534063">開啟分頁即可同時造訪不同的網頁</translation>
+<translation id="6411025555607159333">繼續執行任務</translation>
 <translation id="6412195388778525440">移除分頁</translation>
 <translation id="6417468503703810114">預設設定</translation>
 <translation id="6418346271604475326">正在準備 PDF</translation>
@@ -2517,6 +2521,7 @@
 <translation id="8739546376441802490">已釘選這個網站</translation>
 <translation id="8741627442233023406">{count,plural, =1{查看分頁…}other{查看所有分頁…}}</translation>
 <translation id="8741995161408053644">您仍可前往 <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> 存取 Google 帳戶中保存的各種瀏覽記錄。</translation>
+<translation id="8745049112258139560">回答</translation>
 <translation id="8748678031495824833">開啟網頁內 AI 工具</translation>
 <translation id="8750037785291841318">這裡會顯示你的分頁</translation>
 <translation id="8751126814549746156">記錄會在 18 個月後自動刪除。你可以前往「設定」變更這個時間範圍。服務供應商審查過的對話會與帳戶解除連結，最多保留 3 年。你隨時可以<ph name="BEGIN_LINK" />關閉<ph name="END_LINK" />「記錄」設定。</translation>
