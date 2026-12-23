@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/password/password_sharing/family_picker_view_controller.h"
 
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+
 #import "base/apple/foundation_util.h"
 #import "base/strings/string_number_conversions.h"
 #import "components/password_manager/core/browser/sharing/recipients_fetcher.h"
@@ -260,4 +263,24 @@ TEST_F(FamilyPickerViewControllerTest,
                     animated:NO];
   CheckCellAccessoryViewImage(
       SymbolWithPointSize(SymbolCircle, kAccessorySymbolSize), 0, 0);
+}
+
+// Tests that multiple FamilyPickerViewController instances maintain independent
+// recipient lists.
+TEST_F(FamilyPickerViewControllerTest,
+       MultipleInstancesHaveIndependentRecipients) {
+  SetFamilyWithSize(2);
+  EXPECT_EQ(NumberOfItemsInSection(0), 2);
+
+  FamilyPickerViewController* other_controller =
+      [[FamilyPickerViewController alloc] initWithStyle:ChromeTableViewStyle()];
+  [other_controller loadViewIfNeeded];
+  [other_controller setRecipients:@[]];
+
+  EXPECT_EQ([controller() tableView:controller().tableView
+                numberOfRowsInSection:0],
+            2);
+  EXPECT_EQ([other_controller tableView:other_controller.tableView
+                  numberOfRowsInSection:0],
+            0);
 }

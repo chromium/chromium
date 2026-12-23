@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/password/password_sharing/family_picker_view_controller.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/check.h"
 #import "ios/chrome/browser/authentication/ui_bundled/authentication_constants.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/settings_image_detail_text_item.h"
@@ -39,10 +41,10 @@ const CGFloat kAccessorySymbolSize = 22;
 @interface FamilyPickerViewController () <PopoverLabelViewControllerDelegate>
 @end
 
-@implementation FamilyPickerViewController
-
-// Contains information about the potential recipients of the user.
-NSArray<RecipientInfoForIOSDisplay*>* _recipients;
+@implementation FamilyPickerViewController {
+  // Contains information about the potential recipients of the user.
+  NSArray<RecipientInfoForIOSDisplay*>* _recipients;
+}
 
 #pragma mark - UIViewController
 
