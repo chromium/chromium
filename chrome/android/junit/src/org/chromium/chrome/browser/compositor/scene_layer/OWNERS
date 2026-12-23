@@ -1,2 +1,2 @@
-per-file TabStripSceneLayerTest.java=nemco@google.com
-per-file TabStripSceneLayerTest.java=skavuluru@google.com
+per-file *TabStripSceneLayer*.java=nemco@google.com
+per-file *TabStripSceneLayer*.java=skavuluru@google.com

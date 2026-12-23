@@ -746,6 +746,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/compositor/overlays/strip/reorder/TabStripDragHandlerTest.java",
       "src/org/chromium/chrome/browser/compositor/overlays/strip/reorder/TabStripLinkDragDelegateTest.java",
       "src/org/chromium/chrome/browser/compositor/scene_layer/TabStripSceneLayerTest.java",
+      "src/org/chromium/chrome/browser/compositor/scene_layer/TestTabStripSceneLayerJni.java",
     ]
 
     deps = [
