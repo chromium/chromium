@@ -3432,7 +3432,8 @@ const CSSValue* StyleResolver::ComputeValue(
   // Doing style resolution on a dirty tree is dangerous.
   // Slot re-assignments may cause UAF.
   CHECK(!RuntimeEnabledFeatures::CSSComputeValueCHECKEnabled() ||
-        document.InStyleRecalc() || !document.NeedsLayoutTreeUpdate());
+        document.InStyleRecalc() || !document.NeedsLayoutTreeUpdate() ||
+        document.GetStyleEngine().AllowCollectRulesWithDirtyTree());
   StyleResolverState state(document, *element);
   state.EnsureParentStyle();
   STACK_UNINITIALIZED StyleCascade cascade(state);

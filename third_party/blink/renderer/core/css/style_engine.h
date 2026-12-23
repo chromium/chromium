@@ -256,6 +256,28 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
     base::AutoReset<bool> allow_skip_;
   };
 
+  // Temporary scope to allow collecting matching rules via
+  // StyleResolver::StyleRulesForElement() when the tree is dirty. This is a
+  // correctness issue for style() container queries. Do not introduce new uses
+  // of this class.
+  // TODO(crbug.com/599519661): Remove this scope once editing ensures the tree
+  // is style clean before invoking StyleRulesForElement().
+  class AllowCollectRulesWithDirtyTreeScope {
+    STACK_ALLOCATED();
+
+   public:
+    explicit AllowCollectRulesWithDirtyTreeScope(StyleEngine& engine)
+        : allow_dirty_tree_(&engine.allow_collect_rules_with_dirty_tree_,
+                            true) {}
+
+   private:
+    base::AutoReset<bool> allow_dirty_tree_;
+  };
+
+  bool AllowCollectRulesWithDirtyTree() const {
+    return allow_collect_rules_with_dirty_tree_;
+  }
+
   explicit StyleEngine(Document&);
   ~StyleEngine() override;
 
@@ -1223,6 +1245,10 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
   // Set to true if we are allowed to skip recalc for a size container subtree.
   bool allow_skip_style_recalc_{false};
+
+  // Set to true when allowing StyleResolver::StyleRulesForElement() to collect
+  // matching rules on a dirty tree.
+  bool allow_collect_rules_with_dirty_tree_{false};
 
   // See enum ViewportUnitFlag.
   unsigned viewport_unit_dirty_flags_{0};

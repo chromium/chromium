@@ -50,6 +50,7 @@
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/properties/shorthands.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css/style_rule.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -1583,9 +1584,17 @@ static MutableCSSPropertyValueSet* StyleFromMatchedRulesForElement(
     uint32_t rules_to_include) {
   auto* style =
       MakeGarbageCollected<MutableCSSPropertyValueSet>(kHTMLQuirksMode);
-  StyleRuleList* matched_rules =
-      element->GetDocument().GetStyleResolver().StyleRulesForElement(
-          element, rules_to_include);
+  StyleRuleList* matched_rules = nullptr;
+  {
+    // TODO(crbug.com/599519661): Make sure the tree is style clean before
+    // invoking StyleRulesForElement(), otherwise style() queries will not
+    // evaluate correctly.
+    StyleEngine::AllowCollectRulesWithDirtyTreeScope allow_dirty_tree(
+        element->GetDocument().GetStyleEngine());
+    matched_rules =
+        element->GetDocument().GetStyleResolver().StyleRulesForElement(
+            element, rules_to_include);
+  }
   if (matched_rules && !matched_rules->empty()) {
     // Initialize the style using the first matched_rule to reduce the number of
     // merges and the overall time consumption.
