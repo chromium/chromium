@@ -47,9 +47,9 @@ String CrossGap::ToString(bool verbose) const {
     }
 
     String segment_state_ranges_str;
-    if (gap_segment_state_ranges_.has_value()) {
+    if (HasGapSegmentStateRanges()) {
       segment_state_ranges_str = "[";
-      for (const auto& range : gap_segment_state_ranges_.value()) {
+      for (const auto& range : gap_segment_state_ranges_) {
         segment_state_ranges_str =
             Format("{}[{}, {}) {}, ", segment_state_ranges_str, range.start,
                    range.end, range.state.ToString());
@@ -78,10 +78,7 @@ String CrossGap::ToString(bool verbose) const {
 
 void CrossGap::AddGapSegmentStateRange(
     const GapSegmentStateRange& gap_segment_state_range) {
-  if (!HasGapSegmentStateRanges()) {
-    gap_segment_state_ranges_ = GapSegmentStateRanges();
-  }
-  gap_segment_state_ranges_->emplace_back(gap_segment_state_range);
+  gap_segment_state_ranges_.emplace_back(gap_segment_state_range);
 }
 
 void CrossGap::AdjustGapSegmentStateRangesForFragmentation(
@@ -91,7 +88,7 @@ void CrossGap::AdjustGapSegmentStateRangesForFragmentation(
   CHECK(HasGapSegmentStateRanges());
   GapSegmentStateRanges adjusted_ranges;
 
-  const auto& ranges = gap_segment_state_ranges_.value();
+  const auto& ranges = gap_segment_state_ranges_;
   for (; range_start_idx < ranges.size(); ++range_start_idx) {
     // If the start of the range is greater than the first unprocessed track, it
     // means all subsequent ranges will also be beyond the current fragment, so

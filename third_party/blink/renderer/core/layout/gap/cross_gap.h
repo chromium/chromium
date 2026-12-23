@@ -121,12 +121,12 @@ class CORE_EXPORT CrossGap {
   }
 
   bool HasGapSegmentStateRanges() const {
-    return gap_segment_state_ranges_.has_value();
+    return !gap_segment_state_ranges_.empty();
   }
 
   const GapSegmentStateRanges& GetGapSegmentStateRanges() const {
-    CHECK(gap_segment_state_ranges_.has_value());
-    return gap_segment_state_ranges_.value();
+    CHECK(HasGapSegmentStateRanges());
+    return gap_segment_state_ranges_;
   }
 
   void AddGapSegmentStateRange(
@@ -160,11 +160,11 @@ class CORE_EXPORT CrossGap {
 
   EdgeIntersectionState edge_state_ = EdgeIntersectionState::kNone;
 
-  // If present, holds slices of this cross gap, each with a `GapSegmentState`
+  // If non-empty, holds slices of this cross gap, each with a `GapSegmentState`
   // (Blocked / Empty). A cross gap usually spans range [1, N) in one piece, but
   // the presence of spanning items or empty cells can break it into multiple
   // state-specific sub‑ranges.
-  std::optional<GapSegmentStateRanges> gap_segment_state_ranges_;
+  GapSegmentStateRanges gap_segment_state_ranges_;
 };
 
 }  // namespace blink

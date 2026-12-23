@@ -19,13 +19,10 @@ String MainGap::ToString(bool verbose) const {
 
 void MainGap::AddGapSegmentStateRange(
     const GapSegmentStateRange& gap_segment_state_range) {
-  if (!HasGapSegmentStateRanges()) {
-    gap_segment_state_ranges_ = GapSegmentStateRanges();
-  }
   if (gap_segment_state_range.state.HasGapStatus(GapSegmentState::kBlocked)) {
     has_blocked_range_ = true;
   }
-  gap_segment_state_ranges_->emplace_back(gap_segment_state_range);
+  gap_segment_state_ranges_.emplace_back(gap_segment_state_range);
 }
 
 wtf_size_t MainGap::GetCrossGapBeforeStart() const {
@@ -63,8 +60,8 @@ wtf_size_t MainGap::GetCrossGapAfterCount() const {
 }
 
 const GapSegmentStateRanges& MainGap::GetGapSegmentStateRanges() const {
-  CHECK(gap_segment_state_ranges_.has_value());
-  return gap_segment_state_ranges_.value();
+  CHECK(HasGapSegmentStateRanges());
+  return gap_segment_state_ranges_;
 }
 
 }  // namespace blink
