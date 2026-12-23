@@ -283,10 +283,6 @@ crbug.com/1271092 paint/invalidation/scroll/fixed-img-src-change-after-scroll.ht
 crbug.com/624233 virtual/gpu-rasterization/images/color-profile-background-clip-text.html [ Failure Pass ]
 crbug.com/757605 virtual/gpu-rasterization/images/jpeg-yuv-progressive-image.html [ Failure Pass ]
 
-# This is a missing event and increasing the timeout or using run-after-layout-and-paint doesn't
-# seem to fix it.
-crbug.com/309675 compositing/gestures/gesture-tapHighlight-simple-longPress.html [ Failure ]
-
 crbug.com/845267 [ Mac ] http/tests/inspector-protocol/page/page-lifecycleEvents.js [ Failure Pass ]
 crbug.com/333842054 http/tests/inspector-protocol/page/page-events-associated-isolation.js [ Failure Pass ]
 # Opening a shared-memory mock camera can crash on macOS when the capture client requests a GpuMemoryBuffer.

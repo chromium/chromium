@@ -31,6 +31,7 @@
 #include "cc/layers/picture_layer.h"
 #include "cc/trees/layer_tree_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_coalesced_input_event.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_local_frame_client.h"
@@ -324,6 +325,49 @@ TEST_P(LinkHighlightImplTest, HighlightLayerEffectNode) {
   UpdateAllLifecyclePhases();
   // Removing the highlight layer should drop the cc layer count by one.
   EXPECT_EQ(layer_count_before_highlight, LayerCount());
+}
+
+// A long press should fade out the highlight created by the show press.
+TEST_P(LinkHighlightImplTest, LongPressFadesOutHighlight) {
+  // We need to test highlight animation which is disabled in web test mode.
+  ScopedWebTestMode web_test_mode(false);
+  WebViewImpl* web_view_impl = web_view_helper_.GetWebView();
+  size_t layer_count_before_highlight = LayerCount();
+  size_t animation_count_before_highlight = AnimationCount();
+
+  // Dispatch through the widget so the test covers the LongPress ->
+  // UpdateOpacityAndRequestAnimation() wiring in WebFrameWidgetImpl.
+  auto send_gesture = [web_view_impl](WebInputEvent::Type type) {
+    WebGestureEvent event(type, WebInputEvent::kNoModifiers,
+                          WebInputEvent::GetStaticTimeStampForTests(),
+                          WebGestureDevice::kTouchscreen);
+    event.SetPositionInWidget(gfx::PointF(20, 20));
+    web_view_impl->MainFrameWidget()->HandleInputEvent(
+        WebCoalescedInputEvent(event, ui::LatencyInfo()));
+  };
+
+  send_gesture(WebInputEvent::Type::kGestureShowPress);
+  auto* highlight = GetLinkHighlightImpl();
+  ASSERT_TRUE(highlight);
+  EXPECT_EQ(1.f, highlight->Effect().Opacity());
+
+  send_gesture(WebInputEvent::Type::kGestureLongPress);
+  ASSERT_EQ(highlight, GetLinkHighlightImpl());
+  // The effect node is set to the target opacity while the compositor
+  // animation fades the highlight out. See https://crbug.com/974160
+  EXPECT_EQ(0.f, highlight->Effect().Opacity());
+  EXPECT_TRUE(highlight->Effect().HasActiveOpacityAnimation());
+  // The animation is not created until the next lifecycle update.
+  EXPECT_EQ(animation_count_before_highlight, AnimationCount());
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(layer_count_before_highlight + 1, LayerCount());
+  EXPECT_EQ(animation_count_before_highlight + 1, AnimationCount());
+
+  // Once the fade-out finishes, the highlight layer and animation are removed.
+  highlight->NotifyAnimationFinished(base::TimeDelta(), 0);
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(layer_count_before_highlight, LayerCount());
+  EXPECT_EQ(animation_count_before_highlight, AnimationCount());
 }
 
 TEST_P(LinkHighlightImplTest, RemoveNodeDuringHighlightAnimation) {

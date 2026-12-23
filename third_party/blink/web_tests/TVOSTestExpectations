@@ -384,7 +384,6 @@ crbug.com/554992299 [ tvOS26-simulator ] accessibility/show-context-menu-shadowd
 crbug.com/554992299 [ tvOS26-simulator ] accessibility/slot-poison.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] accessibility/spelling-markers.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] compositing/composited-replaced-subpixel-location.html [ Failure ]
-crbug.com/554992299 [ tvOS26-simulator ] compositing/gestures/gesture-tapHighlight-simple-longPress.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] compositing/overflow/scaled-overflow.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] compositing/reflections/nested-reflection-mask-change.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] compositing/video/video-poster.html [ Failure ]
