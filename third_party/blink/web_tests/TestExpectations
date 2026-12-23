@@ -2269,6 +2269,7 @@ crbug.com/477638183 [ iOS26-simulator ] external/wpt/visual-viewport/resize-even
 [ Android ] external/wpt/visual-viewport/viewport-scrollbars-cause-resize.html [ Failure Pass ]
 [ Android ] external/wpt/visual-viewport/viewport-unscaled-size.html [ Failure Pass ]
 crbug.com/429202003 [ Android ] external/wpt/visual-viewport/viewport-unscaled-scale.html [ Failure Pass ]
+crbug.com/600131127 [ Android ] external/wpt/visual-viewport/viewport-no-resize-event-on-overflow-recalc.html [ Failure Pass ]
 [ Webview ] external/wpt/largest-contentful-paint/idlharness.html [ Pass Timeout ]
 [ Webview ] external/wpt/storage/idlharness.https.any.worker.html [ Failure Pass ]
 [ Webview ] external/wpt/streams/idlharness.any.worker.html [ Failure Pass Timeout ]
