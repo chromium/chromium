@@ -18,6 +18,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_scheme_classifier.h"
 #include "components/omnibox/browser/mock_autocomplete_provider_client.h"
@@ -509,4 +510,88 @@ TEST_F(KeywordProviderTest, HistoryStarterPackDisabledInOffTheRecord) {
               testing::ElementsAre(u"@bookmarks"));
   EXPECT_EQ(nullptr, kw_provider_->GetTemplateUrlForText(
                          u"@history", client_->GetTemplateURLService()));
+}
+
+TEST_F(KeywordProviderTest, OnlyMatchesWinningEngineOnConflict) {
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+
+  // Insert a user-edited custom NORMAL engine first, then a higher-priority
+  // OMNIBOX_API_EXTENSION sharing the same keyword. Both remain in
+  // `keyword_to_turl_`, and KeywordProvider::Start() must match the winning
+  // extension rather than returning early on the shadowed custom engine.
+  TemplateURLData custom_data;
+  custom_data.SetShortName(u"Custom");
+  custom_data.SetKeyword(u"@conflict");
+  custom_data.SetURL("https://custom.example.com/?q={searchTerms}");
+  custom_data.safe_for_autoreplace = false;
+  custom_data.is_active = TemplateURLData::ActiveStatus::kTrue;
+  turl_service->Add(std::make_unique<TemplateURL>(custom_data));
+
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_winner", "Winner Ext", "@conflict",
+      "chrome-extension://ext_winner/?q={searchTerms}",
+      base::Time::FromSecondsSinceUnixEpoch(100),
+      /*unscoped_mode_allowed=*/false);
+  ASSERT_EQ(
+      turl_service->GetTemplateURLForKeyword(u"@conflict")->GetExtensionId(),
+      "ext_winner");
+
+  {
+    AutocompleteInput input(u"@conflict hello",
+                            metrics::OmniboxEventProto::OTHER,
+                            TestingSchemeClassifier());
+    input.set_allow_exact_keyword_match(true);
+    kw_provider_->Start(input, false);
+    ASSERT_EQ(kw_provider_->matches().size(), 1u);
+    EXPECT_EQ(kw_provider_->matches()[0].destination_url,
+              GURL("chrome-extension://ext_winner/?q=hello"));
+  }
+
+  // Insert an older extension before a newer extension sharing "@ext".
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_old", "Old Ext", "@ext",
+      "chrome-extension://ext_old/?q={searchTerms}",
+      base::Time::FromSecondsSinceUnixEpoch(100),
+      /*unscoped_mode_allowed=*/false);
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_new", "New Ext", "@ext",
+      "chrome-extension://ext_new/?q={searchTerms}",
+      base::Time::FromSecondsSinceUnixEpoch(200),
+      /*unscoped_mode_allowed=*/false);
+  ASSERT_EQ(turl_service->GetTemplateURLForKeyword(u"@ext")->GetExtensionId(),
+            "ext_new");
+
+  {
+    AutocompleteInput input(u"@ext hello", metrics::OmniboxEventProto::OTHER,
+                            TestingSchemeClassifier());
+    input.set_allow_exact_keyword_match(true);
+    kw_provider_->Start(input, false);
+    ASSERT_EQ(kw_provider_->matches().size(), 1u);
+    EXPECT_EQ(kw_provider_->matches()[0].destination_url,
+              GURL("chrome-extension://ext_new/?q=hello"));
+  }
+
+  // A deactivated starter pack still outranks an extension on "@tabs", so
+  // neither should match.
+  TemplateURLData inactive_starter;
+  inactive_starter.SetShortName(u"Tabs");
+  inactive_starter.SetKeyword(u"@tabs");
+  inactive_starter.SetURL("chrome://tabs/?q={searchTerms}");
+  inactive_starter.starter_pack_id =
+      static_cast<int>(template_url_starter_pack_data::StarterPackId::kTabs);
+  inactive_starter.is_active = TemplateURLData::ActiveStatus::kFalse;
+  turl_service->Add(std::make_unique<TemplateURL>(inactive_starter));
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_tabs", "Tabs Ext", "@tabs",
+      "chrome-extension://ext_tabs/?q={searchTerms}",
+      base::Time::FromSecondsSinceUnixEpoch(300),
+      /*unscoped_mode_allowed=*/false);
+
+  {
+    AutocompleteInput input(u"@tabs hello", metrics::OmniboxEventProto::OTHER,
+                            TestingSchemeClassifier());
+    input.set_allow_exact_keyword_match(true);
+    kw_provider_->Start(input, false);
+    EXPECT_TRUE(kw_provider_->matches().empty());
+  }
 }

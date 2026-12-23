@@ -220,6 +220,15 @@ void KeywordProvider::Start(const AutocompleteInput& input,
       continue;
     }
 
+    // Only consider the winning engine for each keyword so shadowed entries
+    // retained in `keyword_to_turl_` cannot override higher-priority engines
+    // (e.g., extensions or policy engines) or diverge from
+    // `GetTemplateURLForKeyword()`.
+    if (template_url !=
+        model_->GetTemplateURLForKeyword(template_url->keyword())) {
+      i = turls.erase(i);
+      continue;
+    }
     ++i;
   }
   if (turls.empty()) {
