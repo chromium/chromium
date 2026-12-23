@@ -119,8 +119,6 @@ class ExternalBeginFrameSourceMacWrapper : public ExternalBeginFrameSourceMac {
 
   std::unique_ptr<DelayBasedTimeSource>& time_source() { return time_source_; }
 
-  int& vsync_subsampling_factor() { return vsync_subsampling_factor_; }
-
   void set_display_id(int64_t display_id) { display_id_ = display_id; }
 
   scoped_refptr<ui::DisplayLinkMac>& display_link_mac() {

@@ -523,8 +523,20 @@ void RootCompositorFrameSinkImpl::UpdateVSyncParameters() {
     if (vsync_listener_)
       vsync_listener_->OnVSyncParametersUpdated(timebase, interval);
   }
-  if (external_begin_frame_source_)
+  if (external_begin_frame_source_) {
     external_begin_frame_source_->SetPreferredInterval(interval);
+#if BUILDFLAG(IS_MAC)
+    if (is_external_begin_frame_source_mac_) {
+      // UpdateVSyncParameters() is only called when the preferred interval or
+      // display refresh rate changes, so `vsync_subsampling_factor` does not
+      // change frequently and does not need deduplication here.
+      display_->UpdateVSyncSubsamplingFactor(
+          static_cast<ExternalBeginFrameSourceMac*>(
+              external_begin_frame_source_.get())
+              ->vsync_subsampling_factor());
+    }
+#endif
+  }
 }
 
 void RootCompositorFrameSinkImpl::ForceImmediateDrawAndSwapIfPossible() {

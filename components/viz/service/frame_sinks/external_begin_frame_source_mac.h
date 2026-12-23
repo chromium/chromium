@@ -68,6 +68,8 @@ class VIZ_COMMON_EXPORT ExternalBeginFrameSourceMac
   void SetMultipleHWRefreshRatesCallback(
       MultipleHWRefreshRatesCallback callback);
 
+  int vsync_subsampling_factor() const { return vsync_subsampling_factor_; }
+
  private:
   friend class ExternalBeginFrameSourceMacWrapper;
 

@@ -243,6 +243,8 @@ class VIZ_SERVICE_EXPORT Display : public DisplaySchedulerClient,
   void SetVSyncDisplayID(int64_t display_id, bool force_update);
 #endif
 
+  void UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor);
+
  protected:
   friend class DisplayTest;
   // PresentationGroupTiming stores rendering pipeline stage timings associated

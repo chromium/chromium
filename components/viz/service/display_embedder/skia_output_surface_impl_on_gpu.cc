@@ -1883,6 +1883,15 @@ void SkiaOutputSurfaceImplOnGpu::SetVSyncDisplayID(int64_t display_id,
   output_device_->SetVSyncDisplayID(display_id, force_update);
 }
 
+void SkiaOutputSurfaceImplOnGpu::UpdateVSyncSubsamplingFactor(
+    int vsync_subsampling_factor) {
+#if BUILDFLAG(IS_MAC)
+  if (presenter_) {
+    presenter_->UpdateVSyncSubsamplingFactor(vsync_subsampling_factor);
+  }
+#endif
+}
+
 #if BUILDFLAG(IS_ANDROID)
 void SkiaOutputSurfaceImplOnGpu::SetFrameRate(
     gfx::SurfaceControlFrameRate frame_rate) {

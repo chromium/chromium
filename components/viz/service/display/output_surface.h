@@ -241,6 +241,7 @@ class VIZ_SERVICE_EXPORT OutputSurface {
       UpdateVSyncParametersCallback callback) = 0;
 
   virtual void SetVSyncDisplayID(int64_t display_id, bool force_update) {}
+  virtual void UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor);
 
   // When the device is rotated, the scene prepared by the UI is in the logical
   // screen space as seen by the user. However, attempting to scanout a buffer

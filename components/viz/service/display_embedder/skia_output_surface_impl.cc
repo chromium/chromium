@@ -482,6 +482,16 @@ void SkiaOutputSurfaceImpl::SetVSyncDisplayID(int64_t display_id,
   gpu_task_scheduler_->ScheduleOrRetainGpuTask(std::move(task), {});
 }
 
+void SkiaOutputSurfaceImpl::UpdateVSyncSubsamplingFactor(
+    int vsync_subsampling_factor) {
+#if BUILDFLAG(IS_MAC)
+  auto task = base::BindOnce(
+      &SkiaOutputSurfaceImplOnGpu::UpdateVSyncSubsamplingFactor,
+      base::Unretained(impl_on_gpu_.get()), vsync_subsampling_factor);
+  gpu_task_scheduler_->ScheduleOrRetainGpuTask(std::move(task), {});
+#endif
+}
+
 void SkiaOutputSurfaceImpl::SetDisplayTransformHint(
     gfx::OverlayTransform transform) {
   display_transform_ = transform;

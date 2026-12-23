@@ -42,6 +42,9 @@ gfx::Rect OutputSurface::GetCurrentFramebufferDamage() const {
   return gfx::Rect();
 }
 
+void OutputSurface::UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor) {
+}
+
 SkiaOutputSurface* OutputSurface::AsSkiaOutputSurface() {
   return nullptr;
 }

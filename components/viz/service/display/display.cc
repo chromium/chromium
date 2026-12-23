@@ -1503,6 +1503,10 @@ void Display::SetVSyncDisplayID(int64_t display_id, bool force_update) {
 }
 #endif
 
+void Display::UpdateVSyncSubsamplingFactor(int vsync_subsampling_factor) {
+  output_surface_->UpdateVSyncSubsamplingFactor(vsync_subsampling_factor);
+}
+
 void Display::DisableGPUAccessByDefault() {
   DCHECK(resource_provider_);
   resource_provider_->SetAllowAccessToGPUThread(false);
