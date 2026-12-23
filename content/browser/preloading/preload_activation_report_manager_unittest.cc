@@ -7,18 +7,22 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/cookie_access_details.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/content_client.h"
 #include "content/public/test/test_renderer_host.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_access_result.h"
 #include "net/cookies/cookie_options.h"
+#include "net/cookies/cookie_setting_override.h"
 #include "net/cookies/cookie_util.h"
 #include "net/http/http_request_headers.h"
 #include "net/url_request/redirect_info.h"
@@ -27,6 +31,9 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -203,6 +210,69 @@ TEST_F(PreloadActivationReportManagerTest,
   const network::ResourceRequest& request =
       test_url_loader_factory_.GetPendingRequest(0)->request;
   EXPECT_EQ(request.url, endpoint);
+  EXPECT_FALSE(request.headers.HasHeader(net::HttpRequestHeaders::kCookie));
+
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      endpoint.spec(), ""));
+  EXPECT_EQ(manager->GetLoaderCountForTesting(), 0u);
+}
+
+TEST_F(PreloadActivationReportManagerTest,
+       ReportActivationOmitsCookiesWhenCookieAccessDisallowed) {
+  class CookieBlockingContentBrowserClient : public ContentBrowserClient {
+   public:
+    bool IsFullCookieAccessAllowed(
+        BrowserContext* browser_context,
+        WebContents* web_contents,
+        const GURL& url,
+        const blink::StorageKey& storage_key,
+        net::CookieSettingOverrides overrides) override {
+      last_browser_context_ = browser_context;
+      last_web_contents_ = web_contents;
+      last_url_ = url;
+      last_storage_key_ = storage_key;
+      return false;
+    }
+
+    raw_ptr<BrowserContext> last_browser_context_ = nullptr;
+    raw_ptr<WebContents> last_web_contents_ = nullptr;
+    GURL last_url_;
+    blink::StorageKey last_storage_key_;
+  };
+
+  CookieBlockingContentBrowserClient test_client;
+  ContentBrowserClient* old_client = SetBrowserClientForTesting(&test_client);
+  absl::Cleanup restore_client = [old_client] {
+    SetBrowserClientForTesting(old_client);
+  };
+
+  auto* manager = PreloadActivationReportManager::GetOrCreateForBrowserContext(
+      web_contents()->GetBrowserContext());
+  ASSERT_TRUE(manager);
+
+  GURL cookie_url("https://example.com/prefetched");
+  GURL endpoint("https://example.com/beacon");
+  SetCookie(cookie_url, "c1=live; Path=/");
+  net::cookie_util::ParsedRequestCookies request_cookies = {{"c1", "v1"}};
+
+  manager->ReportActivation(endpoint, main_rfh(),
+                            PreloadActivationReportType::kPrefetch,
+                            request_cookies, cookie_url);
+
+  EXPECT_EQ(test_client.last_browser_context_,
+            web_contents()->GetBrowserContext());
+  EXPECT_EQ(test_client.last_web_contents_, web_contents());
+  EXPECT_EQ(test_client.last_url_, cookie_url);
+  EXPECT_EQ(
+      test_client.last_storage_key_,
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(cookie_url)));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  const network::ResourceRequest& request =
+      test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(request.url, endpoint);
+  EXPECT_EQ(request.credentials_mode, network::mojom::CredentialsMode::kOmit);
+  EXPECT_TRUE(request.skip_service_worker);
   EXPECT_FALSE(request.headers.HasHeader(net::HttpRequestHeaders::kCookie));
 
   EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(

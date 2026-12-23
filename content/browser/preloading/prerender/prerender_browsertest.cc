@@ -131,6 +131,7 @@
 #include "mojo/public/cpp/system/functions.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "net/base/url_util.h"
+#include "net/cookies/cookie_setting_override.h"
 #include "net/cookies/cookie_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_request_headers.h"
@@ -151,6 +152,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/loader_constants.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame_replication_state.mojom.h"
@@ -20310,6 +20312,49 @@ class PrerenderActivationBeaconBrowserTest
     EXPECT_EQ(GetBeaconRequestCookie(beacon_url), "t0_cookie=updated");
   }
 
+  void RunActivationBeaconOmitsCookiesWhenCookieAccessDisallowedTest() {
+    class CookieBlockingBrowserClient
+        : public ContentBrowserTestContentBrowserClient {
+     public:
+      bool IsFullCookieAccessAllowed(
+          BrowserContext* browser_context,
+          WebContents* web_contents,
+          const GURL& url,
+          const blink::StorageKey& storage_key,
+          net::CookieSettingOverrides overrides) override {
+        return allow_cookies_;
+      }
+      void set_allow_cookies(bool allow) { allow_cookies_ = allow; }
+
+     private:
+      bool allow_cookies_ = true;
+    };
+
+    CookieBlockingBrowserClient browser_client;
+    GURL referrer_url = GetUrl("/empty.html");
+    GURL prerender_url = GetUrl("/prerender?beacon=/beacon");
+    GURL beacon_url = GetUrl("/beacon");
+
+    ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), referrer_url,
+                          "t0_cookie=1"));
+    ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+    base::RunLoop beacon_run_loop;
+    SetBeaconCallback(beacon_url, beacon_run_loop.QuitClosure());
+
+    PrerenderHostId host_id = AddPrerender(prerender_url);
+    ASSERT_TRUE(host_id);
+
+    // Block cookie access after prerendering completes and before activation.
+    browser_client.set_allow_cookies(false);
+
+    NavigatePrimaryPage(prerender_url);
+    beacon_run_loop.Run();
+
+    EXPECT_TRUE(WasBeaconSeen(beacon_url));
+    EXPECT_EQ(GetBeaconRequestCookie(beacon_url), "");
+  }
+
  private:
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request) {
@@ -20864,6 +20909,12 @@ IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconBrowserTest,
   RunActivationBeaconSendsFilteredCookiesTest();
 }
 
+IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconBrowserTest,
+                       ActivationBeaconOmitsCookiesWhenCookieAccessDisallowed) {
+  ASSERT_TRUE(IsPrerender2FallbackPrefetchSpecRulesEnabled());
+  RunActivationBeaconOmitsCookiesWhenCookieAccessDisallowedTest();
+}
+
 class PrerenderActivationBeaconFallbackDisabledBrowserTest
     : public PrerenderActivationBeaconBrowserTest {
  public:
@@ -20880,6 +20931,13 @@ IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconFallbackDisabledBrowserTest,
                        DirectPrerenderActivationBeaconSendsFilteredCookies) {
   ASSERT_FALSE(IsPrerender2FallbackPrefetchSpecRulesEnabled());
   RunActivationBeaconSendsFilteredCookiesTest();
+}
+
+IN_PROC_BROWSER_TEST_P(
+    PrerenderActivationBeaconFallbackDisabledBrowserTest,
+    DirectPrerenderActivationBeaconOmitsCookiesWhenCookieAccessDisallowed) {
+  ASSERT_FALSE(IsPrerender2FallbackPrefetchSpecRulesEnabled());
+  RunActivationBeaconOmitsCookiesWhenCookieAccessDisallowedTest();
 }
 
 class PrefetchToPrerenderFallbackActivationBeaconBrowserTest

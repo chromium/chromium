@@ -17,10 +17,13 @@
 #include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/cookie_access_details.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_options.h"
@@ -88,6 +91,7 @@ void PreloadActivationReportManager::ReportActivation(
     const GURL& cookie_url) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   CHECK(rfh);
+  CHECK(rfh->IsInPrimaryMainFrame());
 
   base::UmaHistogramEnumeration("Preloading.ActivationBeacon.ReportPreloadType",
                                 report_type);
@@ -125,7 +129,19 @@ void PreloadActivationReportManager::ReportActivation(
   net::CookieSettingOverrides cookie_setting_overrides =
       rfh->GetCookieSettingOverrides();
 
-  if (request_cookies.empty()) {
+  const GURL& resolved_cookie_url =
+      cookie_url.is_empty() ? endpoint : cookie_url;
+
+  // Activation beacons are only sent for primary main-frame navigations, so
+  // evaluate first-party cookie settings for `resolved_cookie_url` even if
+  // `rfh` committed with an opaque sandboxed origin.
+  if (request_cookies.empty() ||
+      !GetContentClient()->browser()->IsFullCookieAccessAllowed(
+          rfh->GetBrowserContext(), WebContents::FromRenderFrameHost(rfh),
+          resolved_cookie_url,
+          blink::StorageKey::CreateFirstParty(
+              url::Origin::Create(resolved_cookie_url)),
+          cookie_setting_overrides)) {
     SendActivationRequest(std::move(request), frame_tree_node_id, rfh_id,
                           cookie_setting_overrides, std::move(shared_factory),
                           std::move(frame_factory), /*sent_cookies=*/{});
@@ -135,8 +151,6 @@ void PreloadActivationReportManager::ReportActivation(
   base::flat_set<std::string> allowed_cookie_names =
       base::MakeFlatSet<std::string>(
           request_cookies, {}, &net::cookie_util::ParsedRequestCookie::first);
-  const GURL& resolved_cookie_url =
-      cookie_url.is_empty() ? endpoint : cookie_url;
 
   // `MakeAllInclusive()` is safe because the returned cookies are filtered to
   // cookie names already sent on the initial prefetch or prerender request

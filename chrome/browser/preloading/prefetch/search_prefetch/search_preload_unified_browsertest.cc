@@ -22,6 +22,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/browser_features.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/cache_alias_search_prefetch_url_loader.h"
@@ -42,6 +43,9 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "chrome/test/base/search_test_utils.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/page_load_metrics/browser/navigation_handle_user_data.h"
@@ -2849,6 +2853,68 @@ IN_PROC_BROWSER_TEST_F(
   NavigateToPrerenderedResult(expected_prerender_url);
   prerender_observer.WaitForActivation();
 
+  WaitForActivationBeacon();
+  EXPECT_EQ(beacon_cookie_header(), "t0_cookie=updated");
+}
+
+IN_PROC_BROWSER_TEST_F(SearchPrefetchActivationBeaconBrowserTest,
+                       ActivationBeaconOmitsCookiesWhenCookiesBlocked) {
+  const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), kInitialUrl));
+  SetUpContext();
+
+  std::string search_query = "beacon_test";
+  std::string prerender_query = "beacon_test";
+  GURL expected_prefetch_url =
+      GetSearchUrl(prerender_query, UrlType::kPrefetch);
+
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=1"));
+
+  ChangeAutocompleteResult(search_query, prerender_query,
+                           PrerenderHint::kDisabled, PrefetchHint::kEnabled);
+  WaitUntilStatusChangesTo(GetCanonicalSearchURL(expected_prefetch_url),
+                           {SearchPrefetchStatus::kComplete});
+
+  // Block cookies for `expected_prefetch_url` after prefetch completes and
+  // before activation.
+  HostContentSettingsMapFactory::GetForProfile(GetProfile())
+      ->SetContentSettingDefaultScope(
+          expected_prefetch_url, expected_prefetch_url,
+          ContentSettingsType::COOKIES, CONTENT_SETTING_BLOCK);
+
+  NavigateToPrerenderedResult(expected_prefetch_url);
+  WaitForActivationBeacon();
+  EXPECT_EQ(beacon_cookie_header(), std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_F(SearchPrefetchActivationBeaconBrowserTest,
+                       ActivationBeaconRetainsCookiesWhenSessionOnly) {
+  const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), kInitialUrl));
+  SetUpContext();
+
+  std::string search_query = "beacon_test";
+  std::string prerender_query = "beacon_test";
+  GURL expected_prefetch_url =
+      GetSearchUrl(prerender_query, UrlType::kPrefetch);
+
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=1"));
+
+  ChangeAutocompleteResult(search_query, prerender_query,
+                           PrerenderHint::kDisabled, PrefetchHint::kEnabled);
+  WaitUntilStatusChangesTo(GetCanonicalSearchURL(expected_prefetch_url),
+                           {SearchPrefetchStatus::kComplete});
+
+  HostContentSettingsMapFactory::GetForProfile(GetProfile())
+      ->SetContentSettingDefaultScope(
+          expected_prefetch_url, expected_prefetch_url,
+          ContentSettingsType::COOKIES, CONTENT_SETTING_SESSION_ONLY);
+  ASSERT_TRUE(content::SetCookie(GetActiveWebContents()->GetBrowserContext(),
+                                 expected_prefetch_url, "t0_cookie=updated"));
+
+  NavigateToPrerenderedResult(expected_prefetch_url);
   WaitForActivationBeacon();
   EXPECT_EQ(beacon_cookie_header(), "t0_cookie=updated");
 }

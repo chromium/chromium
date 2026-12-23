@@ -83,6 +83,8 @@ source_set("platform_browser_tests") {
     "//chrome/browser/ui/omnibox:test_support",
     "//chrome/test/base:browser_test_waiters",
     "//chrome/test/base:chrome_test_utils",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
     "//components/omnibox/browser",
     "//components/omnibox/common",
     "//components/page_load_metrics/browser",

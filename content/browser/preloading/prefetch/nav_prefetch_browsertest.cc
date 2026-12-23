@@ -58,6 +58,7 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
 #include "net/cookies/canonical_cookie_test_helpers.h"
+#include "net/cookies/cookie_setting_override.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
@@ -67,6 +68,7 @@
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/ip_address_space_overrides_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom.h"
 #include "url/origin.h"
@@ -84,8 +86,26 @@ class MockContentBrowserClient : public ContentBrowserTestContentBrowserClient {
     return logged_features_;
   }
 
+  bool IsFullCookieAccessAllowed(
+      BrowserContext* browser_context,
+      WebContents* web_contents,
+      const GURL& url,
+      const blink::StorageKey& storage_key,
+      net::CookieSettingOverrides overrides) override {
+    if (is_full_cookie_access_allowed_.has_value()) {
+      return *is_full_cookie_access_allowed_;
+    }
+    return ContentBrowserTestContentBrowserClient::IsFullCookieAccessAllowed(
+        browser_context, web_contents, url, storage_key, overrides);
+  }
+
+  void set_is_full_cookie_access_allowed(bool allowed) {
+    is_full_cookie_access_allowed_ = allowed;
+  }
+
  private:
   std::vector<blink::mojom::WebFeature> logged_features_;
+  std::optional<bool> is_full_cookie_access_allowed_;
 };
 
 using net::test_server::ControllableHttpResponse;
@@ -1765,6 +1785,50 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_EQ(nav_observer.last_committed_url(), final_prefetch_url);
   EXPECT_TRUE(watcher.PrefetchUsedInLastNavigation());
   EXPECT_FALSE(ignored_redirect_beacon_response_->has_received_request());
+}
+
+IN_PROC_BROWSER_TEST_P(PrefetchActivationBeaconBrowserTest,
+                       ActivationBeaconOmitsCookiesWhenCookieAccessDisallowed) {
+  MockContentBrowserClient browser_client;
+  GURL referrer_url = GetUrl("a.test", "/empty.html");
+  GURL prefetch_url = GetUrl("a.test", "/prefetch_with_beacon");
+
+  ASSERT_TRUE(SetCookie(shell()->web_contents()->GetBrowserContext(),
+                        referrer_url, "t0_cookie=1"));
+  ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
+
+  StartPrefetch(prefetch_url);
+
+  prefetch_response_->WaitForRequest();
+  ASSERT_TRUE(prefetch_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  prefetch_response_->Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Type: text/html\r\n"
+      "on-prefetch-activation: /activation_beacon\r\n\r\n");
+  prefetch_response_->Send("content");
+  prefetch_response_->Done();
+
+  RenderFrameHostImpl& rfhi = render_frame_host_impl();
+  test::TestPrefetchWatcher watcher;
+  watcher.WaitUntilPrefetchResponseCompleted(rfhi.GetDocumentToken(),
+                                             prefetch_url);
+
+  // Disallow cookie access after prefetch completes and before activation.
+  browser_client.set_is_full_cookie_access_allowed(false);
+
+  TestFrameNavigationObserver nav_observer(&rfhi);
+  ASSERT_TRUE(BeginNavigateToURLFromRenderer(&rfhi, prefetch_url));
+
+  beacon_response_->WaitForRequest();
+  EXPECT_FALSE(beacon_response_->http_request()->headers.contains(
+      net::HttpRequestHeaders::kCookie));
+  beacon_response_->Send("HTTP/1.1 200 OK\r\n\r\n");
+  beacon_response_->Done();
+
+  nav_observer.Wait();
+  EXPECT_EQ(nav_observer.last_committed_url(), prefetch_url);
+  EXPECT_TRUE(watcher.PrefetchUsedInLastNavigation());
 }
 
 // `StartPrefetch()` triggers prefetch by calling
