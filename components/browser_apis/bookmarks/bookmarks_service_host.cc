@@ -64,10 +64,11 @@ void BookmarksServiceHost::InitializeService() {
     return;
   }
   CHECK(model_);
+  CHECK(model_->client());
   CHECK(prefs_);
   CHECK(view_factory_);
   bookmarks_service_ = std::make_unique<BookmarksServiceImpl>(
-      std::move(view_factory_).Run(), *prefs_);
+      std::move(view_factory_).Run(), *model_->client(), *prefs_);
   // Drain via a local to guard against re-entrancy.
   auto queued_receivers = std::exchange(queued_receivers_, {});
   for (auto& receiver : queued_receivers) {

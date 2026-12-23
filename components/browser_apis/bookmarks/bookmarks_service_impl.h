@@ -19,6 +19,7 @@
 class PrefService;
 
 namespace bookmarks {
+class BookmarkClient;
 class BookmarkNode;
 }  // namespace bookmarks
 
@@ -27,8 +28,11 @@ namespace bookmarks_api {
 class BookmarksServiceImpl : public BookmarksService,
                              public BookmarksViewObserver {
  public:
-  // `view` must be non-null; `prefs` must outlive this instance.
-  BookmarksServiceImpl(std::unique_ptr<BookmarksView> view, PrefService& prefs);
+  // `view` must be non-null; `bookmark_client` and `prefs` must outlive this
+  // instance.
+  BookmarksServiceImpl(std::unique_ptr<BookmarksView> view,
+                       bookmarks::BookmarkClient& bookmark_client,
+                       PrefService& prefs);
   BookmarksServiceImpl(const BookmarksServiceImpl&) = delete;
   BookmarksServiceImpl& operator=(const BookmarksServiceImpl&) = delete;
   ~BookmarksServiceImpl() override;
@@ -55,6 +59,7 @@ class BookmarksServiceImpl : public BookmarksService,
 
  private:
   bool CanEditBookmarks() const;
+  bool IsManagedNode(const bookmarks::BookmarkNode* node) const;
   bool IsRootNode(const bookmarks::BookmarkNode* node) const;
   mojom::BookmarkNodePtr ConvertNode(const bookmarks::BookmarkNode* node);
   mojom::RootNodePtr ConvertRootNode(const bookmarks::BookmarkNode* node);
@@ -70,6 +75,7 @@ class BookmarksServiceImpl : public BookmarksService,
   mojom::BookmarksServiceBridge bridge_{this};
 
   std::unique_ptr<BookmarksView> view_;
+  const raw_ref<bookmarks::BookmarkClient> bookmark_client_;
   const raw_ref<PrefService> prefs_;
   mojo::ReceiverSet<mojom::BookmarksService> receivers_;
   mojo::AssociatedRemoteSet<mojom::BookmarksObserver> observers_;

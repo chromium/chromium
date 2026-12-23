@@ -12,6 +12,7 @@
 #include "base/location.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected_macros.h"
+#include "components/bookmarks/browser/bookmark_client.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
@@ -33,9 +34,11 @@ mojo_base::mojom::ErrorPtr MakeError(mojo_base::mojom::Code code,
 
 }  // namespace
 
-BookmarksServiceImpl::BookmarksServiceImpl(std::unique_ptr<BookmarksView> view,
-                                           PrefService& prefs)
-    : view_(std::move(view)), prefs_(prefs) {
+BookmarksServiceImpl::BookmarksServiceImpl(
+    std::unique_ptr<BookmarksView> view,
+    bookmarks::BookmarkClient& bookmark_client,
+    PrefService& prefs)
+    : view_(std::move(view)), bookmark_client_(bookmark_client), prefs_(prefs) {
   CHECK(view_);
   view_->AddObserver(this);
 }
@@ -74,6 +77,13 @@ mojom::BookmarksService::GetBookmarkResult BookmarksServiceImpl::GetBookmark(
 
 bool BookmarksServiceImpl::CanEditBookmarks() const {
   return prefs_->GetBoolean(bookmarks::prefs::kEditBookmarksEnabled);
+}
+
+bool BookmarksServiceImpl::IsManagedNode(
+    const bookmarks::BookmarkNode* node) const {
+  // Skip `BookmarkClient::IsNodeManaged()` for root nodes (including a view's
+  // synthetic root).
+  return !IsRootNode(node) && bookmark_client_->IsNodeManaged(node);
 }
 
 bool BookmarksServiceImpl::IsRootNode(
@@ -121,6 +131,12 @@ BookmarksServiceImpl::CreateBookmarkNode(const base::Uuid& parent_id,
   if (!parent->is_folder()) {
     return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
                                       "Parent node is not a folder"));
+  }
+
+  if (IsManagedNode(parent)) {
+    return base::unexpected(
+        MakeError(mojo_base::mojom::Code::kPermissionDenied,
+                  "Cannot create bookmark in managed folder"));
   }
 
   size_t visual_index;
@@ -208,6 +224,11 @@ BookmarksServiceImpl::UpdateBookmarkNode(mojom::BookmarkNodePtr node) {
       const bookmarks::BookmarkNode* model_node, view_->FindNodeByUuid(id),
       &MakeError, mojo_base::mojom::Code::kNotFound, "Bookmark node not found");
 
+  if (IsManagedNode(model_node)) {
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kPermissionDenied,
+                                      "Cannot update managed node"));
+  }
+
   if (view_->IsPermanentNode(model_node)) {
     return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
                                       "Cannot update permanent node"));
@@ -267,6 +288,11 @@ BookmarksServiceImpl::MoveBookmarkNode(const base::Uuid& id,
       const bookmarks::BookmarkNode* node, view_->FindNodeByUuid(id),
       &MakeError, mojo_base::mojom::Code::kNotFound, "Bookmark node not found");
 
+  if (IsManagedNode(node)) {
+    return base::unexpected(MakeError(mojo_base::mojom::Code::kPermissionDenied,
+                                      "Cannot move managed node"));
+  }
+
   if (view_->IsPermanentNode(node)) {
     return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
                                       "Cannot move permanent node"));
@@ -287,6 +313,12 @@ BookmarksServiceImpl::MoveBookmarkNode(const base::Uuid& id,
   if (!new_parent->is_folder()) {
     return base::unexpected(MakeError(mojo_base::mojom::Code::kInvalidArgument,
                                       "New parent node is not a folder"));
+  }
+
+  if (IsManagedNode(new_parent)) {
+    return base::unexpected(
+        MakeError(mojo_base::mojom::Code::kPermissionDenied,
+                  "Cannot move bookmark into managed folder"));
   }
 
   if (new_parent->HasAncestor(node)) {
@@ -334,6 +366,12 @@ BookmarksServiceImpl::DeleteBookmarkNodes(const std::vector<base::Uuid>& ids) {
                        view_->FindNodeByUuid(id), &MakeError,
                        mojo_base::mojom::Code::kNotFound,
                        "Bookmark node not found");
+
+      if (IsManagedNode(node)) {
+        return base::unexpected(
+            MakeError(mojo_base::mojom::Code::kPermissionDenied,
+                      "Cannot delete managed node"));
+      }
 
       if (view_->IsPermanentNode(node)) {
         return base::unexpected(
