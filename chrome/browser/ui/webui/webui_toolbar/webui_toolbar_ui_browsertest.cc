@@ -31,6 +31,8 @@
 #include "components/browser_apis/browser_controls/browser_controls_api.mojom.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -599,6 +601,114 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest, CreateService_DelayedInit) {
   // This only checks that the connection remains connected. A more meaningful
   // test would ensure that the service actually responds to requests.
   EXPECT_TRUE(connection.is_connected());
+}
+
+struct BoundToolbarServices {
+  explicit BoundToolbarServices(WebUIToolbarUI* ui) {
+    ui->BindInterface(toolbar.BindNewPipeAndPassReceiver());
+    ui->BindInterface(controls.BindNewPipeAndPassReceiver());
+  }
+
+  void FlushForTesting() {
+    toolbar.FlushForTesting();
+    controls.FlushForTesting();
+  }
+
+  bool both_connected() const {
+    return toolbar.is_connected() && controls.is_connected();
+  }
+  bool any_connected() const {
+    return toolbar.is_connected() || controls.is_connected();
+  }
+
+  mojo::Remote<toolbar_ui_api::mojom::ToolbarUIService> toolbar;
+  mojo::Remote<browser_controls_api::mojom::BrowserControlsService> controls;
+};
+
+// Verifies that real renderer exit (`RenderProcessGone -> RenderFrameDeleted`)
+// detaches both Mojo services and later `BindInterface()` drops cleanly.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
+                       DetachesMojoServicesOnRenderFrameDeleted) {
+  content::RenderFrameHost* rfh =
+      web_ui()->GetWebContents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh);
+  web_ui()->set_render_frame_host(rfh);
+
+  BoundToolbarServices services(ui());
+  ASSERT_TRUE(services.both_connected());
+
+  content::RenderProcessHostWatcher crash_observer(
+      rfh->GetProcess(),
+      content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  rfh->GetProcess()->Shutdown(/*exit_code=*/1);
+  crash_observer.Wait();
+
+  services.FlushForTesting();
+  EXPECT_FALSE(services.any_connected());
+
+  mojo::Remote<toolbar_ui_api::mojom::ToolbarUIService> late_remote;
+  ui()->BindInterface(late_remote.BindNewPipeAndPassReceiver());
+  late_remote.FlushForTesting();
+  EXPECT_FALSE(late_remote.is_connected());
+  web_ui()->set_render_frame_host(nullptr);
+}
+
+// Verifies that `kPendingDeletion` drops queued IPCs from the outgoing document
+// and a real cross-RFH navigation disconnects both services.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
+                       DetachesMojoServicesOnRenderFrameHostStateChanged) {
+  content::WebContents* web_contents = web_ui()->GetWebContents();
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh);
+
+  content::TestWebUI local_web_ui;
+  local_web_ui.set_web_contents(web_contents);
+  local_web_ui.set_render_frame_host(rfh);
+  auto local_ui = std::make_unique<WebUIToolbarUI>(&local_web_ui);
+  local_ui->Init(this);
+  BoundToolbarServices local_services(local_ui.get());
+
+  EXPECT_CALL(toolbar_ui_delegate(), OnPageInitialized()).Times(0);
+  local_services.toolbar->OnPageInitialized();
+  local_ui->RenderFrameHostStateChanged(
+      rfh, content::RenderFrameHost::LifecycleState::kActive,
+      content::RenderFrameHost::LifecycleState::kPendingDeletion);
+  local_services.FlushForTesting();
+  EXPECT_FALSE(local_services.any_connected());
+  local_web_ui.set_render_frame_host(nullptr);
+
+  web_ui()->set_render_frame_host(rfh);
+  BoundToolbarServices services(ui());
+  ASSERT_TRUE(services.both_connected());
+  ASSERT_TRUE(content::NavigateToURL(web_contents, GURL("about:blank")));
+  services.FlushForTesting();
+  EXPECT_FALSE(services.any_connected());
+  web_ui()->set_render_frame_host(nullptr);
+}
+
+// Verifies that `RenderFrameDeleted` on an uninitialized `WebUIToolbarUI`
+// drops queued IPCs from unbound channels and ignores a later `Init()`.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
+                       DetachesUnboundChannelsBeforeInitOnRenderFrameDeleted) {
+  content::WebContents* web_contents = web_ui()->GetWebContents();
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh);
+
+  content::TestWebUI delayed_web_ui;
+  delayed_web_ui.set_web_contents(web_contents);
+  delayed_web_ui.set_render_frame_host(rfh);
+  auto delayed_ui = std::make_unique<WebUIToolbarUI>(&delayed_web_ui);
+  BoundToolbarServices services(delayed_ui.get());
+
+  EXPECT_CALL(toolbar_ui_delegate(), OnPageInitialized()).Times(0);
+  services.toolbar->OnPageInitialized();
+  delayed_ui->RenderFrameDeleted(rfh);
+  delayed_ui->Init(this);
+  EXPECT_FALSE(delayed_ui->is_initialized());
+
+  services.FlushForTesting();
+  EXPECT_FALSE(services.any_connected());
+  delayed_web_ui.set_render_frame_host(nullptr);
 }
 
 // Tests that PopulateLocalResourceLoaderConfig provides the theme source.

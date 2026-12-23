@@ -429,6 +429,9 @@ bool WebUIToolbarConfig::IsInitialWebUI() const {
 void WebUIToolbarUI::BindInterface(
     mojo::PendingReceiver<browser_controls_api::mojom::BrowserControlsService>
         receiver) {
+  if (services_detached_) {
+    return;
+  }
   CHECK(browser_controls_channel_client_end_.is_valid())
       << "browser client end already bound";
   CHECK(FusePipes(std::move(receiver),
@@ -437,6 +440,9 @@ void WebUIToolbarUI::BindInterface(
 
 void WebUIToolbarUI::BindInterface(
     mojo::PendingReceiver<toolbar_ui_api::mojom::ToolbarUIService> receiver) {
+  if (services_detached_) {
+    return;
+  }
   CHECK(toolbar_channel_client_end_.is_valid())
       << "toolbar client end already bound";
   CHECK(FusePipes(std::move(receiver), std::move(toolbar_channel_client_end_)));
@@ -478,6 +484,10 @@ void WebUIToolbarUI::FlushToolbarUIObserversForTesting() {
 void WebUIToolbarUI::Init(DependencyProvider* dependency_provider) {
   CHECK(dependency_provider);
 
+  if (services_detached_) {
+    return;
+  }
+
   if (!dependency_provider->GetCommandUpdater()) {
     // If the command updater is null, the browser is likely shutting down,
     // or tearing down this specific browser window.
@@ -507,8 +517,19 @@ void WebUIToolbarUI::Init(DependencyProvider* dependency_provider) {
   omnibox_controller_ = dependency_provider->GetOmniboxController();
 }
 
+void WebUIToolbarUI::DetachServices() {
+  services_detached_ = true;
+  toolbar_ui_service_.reset();
+  browser_controls_service_.reset();
+  toolbar_channel_client_end_.reset();
+  toolbar_channel_service_end_.reset();
+  browser_controls_channel_client_end_.reset();
+  browser_controls_channel_service_end_.reset();
+}
+
 void WebUIToolbarUI::DependenciesDestroying() {
   omnibox_controller_ = nullptr;
+  DetachServices();
 }
 
 void WebUIToolbarUI::InitBrowserControlsService(
@@ -739,6 +760,32 @@ void WebUIToolbarUI::WebUIRenderFrameCreated(content::RenderFrameHost* rfh) {
 content::WebUIController::DisplayDisposition
 WebUIToolbarUI::GetDisplayDisposition() const {
   return content::WebUIController::DisplayDisposition::kUIElement;
+}
+
+void WebUIToolbarUI::RenderFrameDeleted(
+    content::RenderFrameHost* render_frame_host) {
+  if (render_frame_host &&
+      render_frame_host == web_ui()->GetRenderFrameHost()) {
+    // `RenderFrameHostImpl::RenderProcessGone()` keeps `WebUI` alive until the
+    // next commit, so detach here to prevent queued IPCs (or a later `Init()`
+    // binding unbound channel ends) from firing after renderer exit; see
+    // crbug.com/599073043#comment5.
+    DetachServices();
+  }
+}
+
+void WebUIToolbarUI::RenderFrameHostStateChanged(
+    content::RenderFrameHost* render_frame_host,
+    content::RenderFrameHost::LifecycleState old_state,
+    content::RenderFrameHost::LifecycleState new_state) {
+  if (render_frame_host &&
+      render_frame_host == web_ui()->GetRenderFrameHost() &&
+      new_state == content::RenderFrameHost::LifecycleState::kPendingDeletion) {
+    // Drop `ToolbarUIService` and `BrowserControlsService` once the frame is
+    // superseded or unloading so buffered IPCs from the outgoing document
+    // cannot reach `WebUIToolbarWebView`.
+    DetachServices();
+  }
 }
 
 void WebUIToolbarUI::DidFinishNavigation(
