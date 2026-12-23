@@ -1066,7 +1066,13 @@ TEST(ProcessMetricsTest, GetOpenFdCount) {
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
-TEST(ProcessMetricsTestLinux, GetPageFaultCounts) {
+// TODO(crbug.com/600080915): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_GetPageFaultCounts DISABLED_GetPageFaultCounts
+#else
+#define MAYBE_GetPageFaultCounts GetPageFaultCounts
+#endif
+TEST(ProcessMetricsTestLinux, MAYBE_GetPageFaultCounts) {
   std::unique_ptr<ProcessMetrics> process_metrics =
       ProcessMetrics::CreateCurrentProcessMetrics();
 

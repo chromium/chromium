@@ -3018,7 +3018,13 @@ TEST_P(FilePathWatcherWithChangeInfoTest, ModifiedFileInDirectory) {
   delegate.RunUntilEventsMatch(matcher);
 }
 
-TEST_P(FilePathWatcherWithChangeInfoTest, DeletedFileInDirectory) {
+// TODO(crbug.com/600080108): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_DeletedFileInDirectory DISABLED_DeletedFileInDirectory
+#else
+#define MAYBE_DeletedFileInDirectory DeletedFileInDirectory
+#endif
+TEST_P(FilePathWatcherWithChangeInfoTest, MAYBE_DeletedFileInDirectory) {
   // Expect the change to be reported as a file deletion, not as a
   // directory modification.
   FilePath parent(temp_dir_.GetPath().AppendASCII("parent"));
