@@ -1,5 +1,6 @@
 ---
 name: trusted_vault/coalesce-storage-mutations
+description: "Coalesce storage mutations and skip disk writes when no state changed: only call WriteToDisk() when removals actually erased elements (e.g., google::protobuf::erase_if(...) > 0) or when a field's value actually changed, and batch multi-step updates in a single method using a should_write_data flag or a single Mutate* call rather than writing to disk inside a loop or on no-op updates."
 rubric: perf
 severity: should_fix
 ---

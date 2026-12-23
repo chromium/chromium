@@ -1,5 +1,6 @@
 ---
 name: trusted_vault/prefer-narrow-delegates-and-separate-impl-headers
+description: "Prefer composition with narrow delegate, factory, and role-specific storage interfaces (StorageFileAccess, Delegate, LocalRecoveryFactorsFactory, PhysicalDeviceStorage, RecoveryFactorRegistrationStorage, KeyStorage, ConnectionThrottlingStorage, DegradedRecoverabilityStorage) over implementation inheritance, expose test-only dependency injection via private constructors and CreateForTesting() factories, and keep concrete *Impl class declarations in separate *_impl.h headers rather than in pure interface headers (*_connection.h, *_fetcher.h)."
 rubric: design
 severity: should_fix
 ---

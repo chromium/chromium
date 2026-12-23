@@ -1,5 +1,6 @@
 ---
 name: trusted_vault/record-uma-histograms-once-per-operation
+description: "Record Trusted Vault UMA outcome and status histograms once per logical operation rather than inside candidate-key or member iteration loops."
 rubric: correctness
 severity: should_fix
 ---

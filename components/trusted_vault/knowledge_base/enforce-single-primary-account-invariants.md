@@ -1,5 +1,6 @@
 ---
 name: trusted_vault/enforce-single-primary-account-invariants
+description: "Bind primary-account-scoped collaborators (such as LocalRecoveryFactor implementations and DomainStateHandlerImpl) to a mandatory CoreAccountInfo at construction time and manage their in-flight requests via RAII."
 rubric: correctness
 severity: blocking
 ---
