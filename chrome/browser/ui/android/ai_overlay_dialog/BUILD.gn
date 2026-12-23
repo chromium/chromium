@@ -33,8 +33,8 @@ source_set("ai_overlay_dialog") {
     "ai_overlay_dialog_bridge.cc",
     "ai_overlay_dialog_bridge.h",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//build:android_buildflags",
     "//chrome/browser/ui/browser_window",

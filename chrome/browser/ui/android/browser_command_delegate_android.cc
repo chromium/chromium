@@ -12,20 +12,19 @@
 #include "chrome/android/chrome_jni_headers/BrowserCommandDelegate_jni.h"
 
 BrowserCommandDelegateAndroid::BrowserCommandDelegateAndroid(
-    jni_zero::JavaRef<jobject> java_delegate)
+    jni_zero::JavaRef<JBrowserCommandDelegate> java_delegate)
     : java_delegate_(java_delegate) {}
 
 BrowserCommandDelegateAndroid::~BrowserCommandDelegateAndroid() = default;
 
 bool BrowserCommandDelegateAndroid::IsTabbedBrowserCommandSupported() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserCommandDelegate_isTabbedBrowserCommandSupported(
-      env, java_delegate_);
+  return java_delegate_->isTabbedBrowserCommandSupported(env);
 }
 
 bool BrowserCommandDelegateAndroid::IsReservedCommand(int command_id) const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_BrowserCommandDelegate_isFullscreen(env, java_delegate_)) {
+  if (java_delegate_->isFullscreen(env)) {
     return command_id == IDC_EXIT || command_id == IDC_FULLSCREEN;
   }
   return ::IsReservedCommand(command_id);
@@ -33,8 +32,7 @@ bool BrowserCommandDelegateAndroid::IsReservedCommand(int command_id) const {
 
 bool BrowserCommandDelegateAndroid::ExecuteCommand(int command_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserCommandDelegate_executeCommand(env, java_delegate_,
-                                                    command_id);
+  return java_delegate_->executeCommand(env, command_id);
 }
 
 DEFINE_JNI(BrowserCommandDelegate)

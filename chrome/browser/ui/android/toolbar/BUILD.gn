@@ -678,6 +678,7 @@ source_set("toolbar") {
     "location_bar_model_android.cc",
     "location_bar_model_android.h",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
     "//base",
     "//chrome/browser/flags:flags_android",
@@ -685,7 +686,6 @@ source_set("toolbar") {
     "//chrome/browser/search",
     "//chrome/browser/segmentation_platform",
     "//chrome/browser/ui/android/toolbar:adaptive_jni_headers",
-    "//chrome/browser/ui/android/toolbar:jni_headers",
     "//chrome/browser/ui/toolbar",
     "//chrome/common",
     "//components/omnibox/browser",

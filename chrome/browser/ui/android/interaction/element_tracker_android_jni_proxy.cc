@@ -63,7 +63,7 @@ gfx::Rect ElementTrackerAndroidJniProxy::GetScreenBounds(
     ui::ElementIdentifier native_identifier,
     std::string_view secondary_identifier) const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ui::Java_ElementTrackerProxy_getElementBoundsInScreen(
+  return ElementTrackerProxyJni::getElementBoundsInScreen(
       env, native_identifier.GetName(), secondary_identifier);
 }
 
@@ -71,12 +71,12 @@ base::ScopedClosureRunner
 ElementTrackerAndroidJniProxy::ForceElementVisibilityForTesting(
     ui::ElementIdentifier id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ui::Java_ElementTrackerProxy_setForceElementVisibilityForTesting(  // IN-TEST
+  ElementTrackerProxyJni::setForceElementVisibilityForTesting(  // IN-TEST
       env, id.GetName(), true);
   return base::ScopedClosureRunner(base::BindOnce(
       [](ui::ElementIdentifier id) {
         JNIEnv* env = jni_zero::AttachCurrentThread();
-        ui::Java_ElementTrackerProxy_setForceElementVisibilityForTesting(  // IN-TEST
+        ElementTrackerProxyJni::setForceElementVisibilityForTesting(  // IN-TEST
             env, id.GetName(), false);
       },
       id));
@@ -86,7 +86,7 @@ bool ElementTrackerAndroidJniProxy::ClickElementForTesting(
     ui::ElementIdentifier native_identifier,
     std::string_view secondary_identifier) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ui::Java_ElementTrackerProxy_clickElementForTesting(  // IN-TEST
+  return ElementTrackerProxyJni::clickElementForTesting(  // IN-TEST
       env, native_identifier.GetName(), secondary_identifier);
 }
 

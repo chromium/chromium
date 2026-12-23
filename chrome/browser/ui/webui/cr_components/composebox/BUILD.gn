@@ -11,6 +11,7 @@ source_set("composebox") {
     "composebox_handler.cc",
     "composebox_handler.h",
   ]
+  public_deps = [ "//chrome/browser/ui/webui/cr_components/searchbox" ]
   deps = [
     "//base",
     "//chrome/browser/contextual_tasks",
@@ -18,7 +19,6 @@ source_set("composebox") {
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/omnibox",
     "//chrome/browser/ui/webui:webui_util",
-    "//chrome/browser/ui/webui/cr_components/searchbox",
     "//chrome/common:constants",
     "//components/contextual_search:public",
     "//components/contextual_tasks/public:feature_list",

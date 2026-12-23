@@ -43,8 +43,7 @@ ChromeHttpAuthHandler::~ChromeHttpAuthHandler() {
   }
   if (java_chrome_http_auth_handler_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_ChromeHttpAuthHandler_onNativeDestroyed(
-        env, java_chrome_http_auth_handler_);
+    java_chrome_http_auth_handler_->onNativeDestroyed(env);
   }
 }
 
@@ -54,20 +53,19 @@ void ChromeHttpAuthHandler::Init(LoginHandler* observer) {
   CHECK(java_chrome_http_auth_handler_.is_null(), base::NotFatalUntil::M162);
   JNIEnv* env = AttachCurrentThread();
   java_chrome_http_auth_handler_.Reset(
-      Java_ChromeHttpAuthHandler_create(env, jni_zero::MakeRaw(this)));
+      ChromeHttpAuthHandlerJni::create(env, jni_zero::MakeRaw(this)));
 }
 
-void ChromeHttpAuthHandler::ShowDialog(JavaRef<jobject> tab_android,
-                                       JavaRef<jobject> window_android) {
+void ChromeHttpAuthHandler::ShowDialog(JavaRef<JTab> tab_android,
+                                       JavaRef<JWindowAndroid> window_android) {
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeHttpAuthHandler_showDialog(env, java_chrome_http_auth_handler_,
-                                        tab_android, window_android,
-                                        challenger_url_);
+  java_chrome_http_auth_handler_->showDialog(env, tab_android, window_android,
+                                             challenger_url_);
 }
 
 void ChromeHttpAuthHandler::CloseDialog() {
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeHttpAuthHandler_closeDialog(env, java_chrome_http_auth_handler_);
+  java_chrome_http_auth_handler_->closeDialog(env);
 }
 
 void ChromeHttpAuthHandler::OnAutofillDataAvailable(
@@ -75,8 +73,8 @@ void ChromeHttpAuthHandler::OnAutofillDataAvailable(
     std::u16string_view password) {
   CHECK(java_chrome_http_auth_handler_.obj(), base::NotFatalUntil::M162);
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeHttpAuthHandler_onAutofillDataAvailable(
-      env, java_chrome_http_auth_handler_, username, password);
+  java_chrome_http_auth_handler_->onAutofillDataAvailable(env, username,
+                                                          password);
 }
 
 void ChromeHttpAuthHandler::OnLoginModelDestroying() {

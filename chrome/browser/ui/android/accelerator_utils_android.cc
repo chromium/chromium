@@ -45,12 +45,11 @@ bool IsChromeAccelerator(const ui::Accelerator& accelerator) {
   ui::PlatformEvent platform_event = ui::NativeEventFromEvent(key_event);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_KeyboardShortcuts_isChromeAccelerator(
+  return KeyboardShortcutsJni::isChromeAccelerator(
       env, platform_event.AsKeyboardEventAndroid()->GetJavaObject());
 }
 
 static std::u16string JNI_KeyboardShortcuts_GetShortcutTextForCommandId(
-    JNIEnv* env,
     int command_id) {
   // Text-editing shortcuts are handled by Blink / focused text views rather
   // than AcceleratorManager, so they are omitted from kAcceleratorMap. Unlike
@@ -73,7 +72,7 @@ static std::u16string JNI_KeyboardShortcuts_GetShortcutTextForCommandId(
 
 // Returns flattened [command_id, android_key_code, android_meta_state] triples
 // for the primary accelerator of each command in GetAcceleratorList().
-static std::vector<int32_t> JNI_KeyboardShortcuts_GetAccelerators(JNIEnv* env) {
+static std::vector<int32_t> JNI_KeyboardShortcuts_GetAccelerators() {
   std::vector<AcceleratorMapping> mappings = GetAcceleratorList();
   std::vector<int32_t> result;
   result.reserve(mappings.size() * 3);

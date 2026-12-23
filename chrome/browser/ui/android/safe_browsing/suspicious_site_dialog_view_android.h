@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_SAFE_BROWSING_SUSPICIOUS_SITE_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_SAFE_BROWSING_SUSPICIOUS_SITE_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/safe_browsing/android/suspicious_site_controller_android.h"
+#include "chrome/browser/ui/android/safe_browsing/jni_headers/SafeBrowsingSuspiciousSiteDialogBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
@@ -37,11 +36,10 @@ class SuspiciousSiteDialogViewAndroid {
   void Show(ui::WindowAndroid& window_android);
 
   // Called from Java to native.
-  void ContinueAnyway(JNIEnv* env);
-  void GoBack(JNIEnv* env);
-  void OnLearnMoreClicked(JNIEnv* env);
-  void Close(JNIEnv* env,
-             ui::ModalDialogWrapper::DismissalCause dismissalCause);
+  void ContinueAnyway();
+  void GoBack();
+  void OnLearnMoreClicked();
+  void Close(ui::ModalDialogWrapper::DismissalCause dismissalCause);
 
  private:
   // The controller which owns this dialog and handles the dialog events.
@@ -49,7 +47,8 @@ class SuspiciousSiteDialogViewAndroid {
   const raw_ref<SuspiciousSiteControllerAndroid> controller_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JSafeBrowsingSuspiciousSiteDialogBridge>
+      java_object_;
 };
 
 }  // namespace safe_browsing

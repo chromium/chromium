@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/hats/survey_ui_delegate_android.h"
 
+#include <jni.h>
+
 #include "base/logging.h"
 #include "components/messages/android/message_wrapper.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -18,38 +20,37 @@ namespace hats {
 
 SurveyUiDelegateAndroid::SurveyUiDelegateAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jobj_ = Java_SurveyUiDelegateBridge_create(env, jni_zero::MakeRaw(this));
+  jobj_ = SurveyUiDelegateBridgeJni::create(env, jni_zero::MakeRaw(this));
 }
 
 SurveyUiDelegateAndroid::SurveyUiDelegateAndroid(
     messages::MessageWrapper* messages,
     ui::WindowAndroid* window) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jobj_ = Java_SurveyUiDelegateBridge_createFromMessage(
+  jobj_ = SurveyUiDelegateBridgeJni::createFromMessage(
       env, messages->GetJavaMessageWrapper(), window->GetJavaObject());
 }
 
 SurveyUiDelegateAndroid::~SurveyUiDelegateAndroid() {
   if (jobj_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_SurveyUiDelegateBridge_clearNativePtr(env, jobj_);
+    jobj_->clearNativePtr(env);
   }
 }
 
 void SurveyUiDelegateAndroid::ShowSurveyInvitation(
-    JNIEnv* env,
-    JavaRef<jobject> on_accepted_callback,
-    JavaRef<jobject> on_declined_callback,
-    JavaRef<jobject> on_presentation_failed_callback) {
+    JavaRef<JRunnable> on_accepted_callback,
+    JavaRef<JRunnable> on_declined_callback,
+    JavaRef<JRunnable> on_presentation_failed_callback) {
   LOG(WARNING) << "Unimplemented SurveyUiDelegateAndroid::ShowSurveyInvitation";
 }
 
-void SurveyUiDelegateAndroid::Dismiss(JNIEnv* env) {
+void SurveyUiDelegateAndroid::Dismiss() {
   LOG(WARNING) << "Unimplemented SurveyUiDelegateAndroid::Dismiss";
 }
 
-const JavaRef<jobject>& SurveyUiDelegateAndroid::GetJavaObject(
-    JNIEnv* env) const {
+const JavaRef<JSurveyUiDelegateBridge>& SurveyUiDelegateAndroid::GetJavaObject()
+    const {
   return jobj_;
 }
 

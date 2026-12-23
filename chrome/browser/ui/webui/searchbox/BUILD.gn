@@ -18,6 +18,7 @@ source_set("searchbox") {
   ]
   public_deps = [
     "//base",
+    "//chrome/browser/ui/webui/cr_components/searchbox",
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
     "//components/contextual_search:prefs",
     "//components/lens/proto/server:proto",
@@ -51,7 +52,6 @@ source_set("searchbox") {
     "//chrome/browser/ui/omnibox",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/cr_components/composebox",
-    "//chrome/browser/ui/webui/cr_components/searchbox",
     "//chrome/browser/ui/webui/metrics_reporter",
     "//components/application_locale_storage",
     "//components/bookmarks/browser",

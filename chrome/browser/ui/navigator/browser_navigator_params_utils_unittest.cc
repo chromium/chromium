@@ -54,9 +54,11 @@ class BrowserNavigatorParamsUtilsTest : public ChromeRenderViewHostTestHarness {
 #if BUILDFLAG(IS_ANDROID)
     // On Android, initialize the Java and native Tab objects.
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_tab_ = Java_TabAndroidTestHelper_createAndInitializeTabImpl(
-        env, 1, profile()->GetJavaObject(),
-        static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK));
+    // `TabImpl` implements `Tab`; JNI mirror types have a flat hierarchy.
+    java_tab_ = TabAndroidTestHelperJni::createAndInitializeTabImpl(
+                    env, /*tabId=*/1, profile()->GetJavaObject(),
+                    static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK))
+                    .As<JTab>();
     EXPECT_FALSE(java_tab_.is_null()) << "Java tab creation failed.";
 
     tab_android_ = TabAndroid::GetNativeTab(env, java_tab_);

@@ -38,7 +38,7 @@ using jni_zero::ScopedJavaLocalRef;
 ContextMenuHelper::ContextMenuHelper(content::WebContents* web_contents)
     : content::WebContentsUserData<ContextMenuHelper>(*web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_peer_id_ = Java_ContextMenuHelper_createAndGetPeerId(
+  java_peer_id_ = ContextMenuHelperJni::createAndGetPeerId(
       env, web_contents->GetJavaWebContents());
   CHECK_NE(java_peer_id_, 0);
 }
@@ -48,7 +48,7 @@ ContextMenuHelper::~ContextMenuHelper() {
   extension_menu_model_.reset();
 #endif  // BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextMenuHelper_destroy(env, GetJavaObject(env));
+  GetJavaObject(env)->destroy(env);
 }
 
 void ContextMenuHelper::ShowContextMenu(
@@ -70,8 +70,8 @@ void ContextMenuHelper::ShowContextMenu(
   ui::MenuModel* model_ptr = nullptr;
 #endif  // BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
 
-  const bool accepted = Java_ContextMenuHelper_showContextMenu(
-      env, GetJavaObject(env),
+  const bool accepted = GetJavaObject(env)->showContextMenu(
+      env,
       context_menu::BuildJavaContextMenuParams(context_menu_params_, model_ptr,
                                                render_frame_host),
       render_frame_host.GetJavaRenderFrameHost(), view->GetContainerView(),
@@ -84,7 +84,7 @@ void ContextMenuHelper::ShowContextMenu(
 void ContextMenuHelper::DismissContextMenu() {
   SetShowingContextMenu(false);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextMenuHelper_dismissContextMenu(env, GetJavaObject(env));
+  GetJavaObject(env)->dismissContextMenu(env);
 }
 
 void ContextMenuHelper::OnContextMenuClosed() {
@@ -93,7 +93,6 @@ void ContextMenuHelper::OnContextMenuClosed() {
 }
 
 static void JNI_ContextMenuHelper_OnContextMenuClosed(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   if (!web_contents) {
     return;
@@ -104,11 +103,10 @@ static void JNI_ContextMenuHelper_OnContextMenuClosed(
 }
 
 void ContextMenuHelper::SetPopulatorFactory(
-    JavaRef<jobject> jpopulator_factory) {
+    JavaRef<JContextMenuPopulatorFactory> jpopulator_factory) {
   SetShowingContextMenu(false);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextMenuHelper_setPopulatorFactory(env, GetJavaObject(env),
-                                             jpopulator_factory);
+  GetJavaObject(env)->setPopulatorFactory(env, jpopulator_factory);
 }
 
 void ContextMenuHelper::SetShowingContextMenu(bool showing) {
@@ -119,9 +117,9 @@ void ContextMenuHelper::SetShowingContextMenu(bool showing) {
   GetWebContents().SetShowingContextMenu(showing);
 }
 
-ScopedJavaLocalRef<jobject> ContextMenuHelper::GetJavaObject(
+ScopedJavaLocalRef<JContextMenuHelper> ContextMenuHelper::GetJavaObject(
     JNIEnv* env) const {
-  auto java_obj = Java_ContextMenuHelper_getJavaObject(env, java_peer_id_);
+  auto java_obj = ContextMenuHelperJni::getJavaObject(env, java_peer_id_);
   CHECK(!java_obj.is_null());
   return java_obj;
 }

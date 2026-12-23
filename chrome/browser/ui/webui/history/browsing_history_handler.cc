@@ -707,7 +707,7 @@ void BrowsingHistoryHandler::OpenClearBrowsingDataDialog() {
   ui::WindowAndroid* window =
       web_contents_ ? web_contents_->GetTopLevelNativeWindow() : nullptr;
   if (window) {
-    Java_SettingsNavigationFactory_showClearBrowsingData(
+    SettingsNavigationFactoryJni::showClearBrowsingData(
         jni_zero::AttachCurrentThread(), window->GetJavaObject());
   } else {
     DLOG(WARNING)

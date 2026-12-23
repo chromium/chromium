@@ -16,10 +16,12 @@ source_set("safe_browsing") {
     "suspicious_site_dialog_view_android.cc",
     "suspicious_site_dialog_view_android.h",
   ]
-  deps = [
+  public_deps = [
     ":jni_headers",
-    "//base",
     "//chrome/android:chrome_jni_headers",
+  ]
+  deps = [
+    "//base",
     "//chrome/browser/safe_browsing/android",
     "//ui/android",
   ]

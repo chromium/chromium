@@ -10,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/android/lens/jni_headers/LensOverlayCoordinator_shared_jni.h"
 #include "components/lens/buildflags.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -33,8 +34,7 @@ namespace lens {
 // created via a factory to improve encapsulation.
 class LensOverlayControllerAndroid : public content::WebContentsObserver {
  public:
-  LensOverlayControllerAndroid(JNIEnv* env,
-                               jni_zero::JavaRef<jobject> obj,
+  LensOverlayControllerAndroid(jni_zero::JavaRef<JLensOverlayCoordinator> obj,
                                content::WebContents* web_contents);
   LensOverlayControllerAndroid(const LensOverlayControllerAndroid&) = delete;
   LensOverlayControllerAndroid& operator=(const LensOverlayControllerAndroid&) =
@@ -44,7 +44,7 @@ class LensOverlayControllerAndroid : public content::WebContentsObserver {
   // Captures a screenshot of the current renderer surface and initiates the
   // overlay UI. Returns true if the capture process was successfully started,
   // or false otherwise (e.g., if the renderer is unavailable).
-  bool ShowUI(JNIEnv* env, int32_t invocation_source, bool use_webui);
+  bool ShowUI(int32_t invocation_source, bool use_webui);
 
  private:
   void CaptureWindowSnapshot(bool use_webui);
@@ -62,7 +62,7 @@ class LensOverlayControllerAndroid : public content::WebContentsObserver {
                           const SkBitmap& bitmap);
 #endif
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JLensOverlayCoordinator> java_obj_;
 #if BUILDFLAG(ENABLE_LENS_OVERLAY_BACKEND)
   std::unique_ptr<lens::LensOverlayGen204Controller> gen204_controller_;
   std::unique_ptr<lens::LensOverlayQueryController> query_controller_;

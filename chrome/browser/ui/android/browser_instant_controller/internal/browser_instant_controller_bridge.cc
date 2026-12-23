@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/android/browser_instant_controller/internal/browser_instant_controller_bridge.h"
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/check_deref.h"
@@ -43,7 +41,6 @@ bool ShouldCreateBrowserInstantController(Profile* profile) {
 // Implements Java `BrowserInstantControllerBridgeImpl.Natives#create`.
 static jni_zero::JniUniquePtr<BrowserInstantControllerBridge>
 JNI_BrowserInstantControllerBridgeImpl_Create(
-    JNIEnv* env,
     BrowserWindowInterface* browser_window) {
   return jni_zero::MakeUnique<BrowserInstantControllerBridge>(browser_window);
 }

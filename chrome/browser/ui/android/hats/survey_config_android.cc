@@ -18,7 +18,8 @@ using jni_zero::JavaRef;
 namespace hats {
 
 // static
-static void JNI_SurveyConfig_InitHolder(JNIEnv* env, JavaRef<jobject> caller) {
+static void JNI_SurveyConfig_InitHolder(JNIEnv* env,
+                                        JavaRef<JSurveyConfig_Holder> caller) {
   SurveyConfigs survey_configs_by_triggers;
   GetActiveSurveyConfigs(survey_configs_by_triggers);
 
@@ -29,7 +30,7 @@ static void JNI_SurveyConfig_InitHolder(JNIEnv* env, JavaRef<jobject> caller) {
     int32_t profile_age_requirement =
         static_cast<int32_t>(survey_config.profile_age_requirement);
 
-    Java_SurveyConfig_addActiveSurveyConfigToHolder(
+    SurveyConfigJni::addActiveSurveyConfigToHolder(
         env, caller, survey_config.trigger, survey_config.trigger_id,
         probability, user_prompted,
         survey_config.product_specific_bits_data_fields,

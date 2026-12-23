@@ -10,11 +10,11 @@ source_set("logo") {
     "logo_bridge.cc",
     "logo_bridge.h",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
     "//base",
     "//chrome/browser/profiles",
     "//chrome/browser/search_provider_logos",
-    "//chrome/browser/ui/android/logo:jni_headers",
     "//components/search_provider_logos",
     "//content/public/browser",
     "//net",

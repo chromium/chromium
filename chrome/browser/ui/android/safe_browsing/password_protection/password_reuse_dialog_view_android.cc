@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/safe_browsing/password_protection/password_reuse_dialog_view_android.h"
 
+#include <jni.h>
+
 #include <string>
 
 #include "base/android/jni_array.h"
@@ -23,32 +25,30 @@ PasswordReuseDialogViewAndroid::PasswordReuseDialogViewAndroid(
     : controller_(controller) {}
 
 PasswordReuseDialogViewAndroid::~PasswordReuseDialogViewAndroid() {
-  Java_SafeBrowsingPasswordReuseDialogBridge_destroy(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void PasswordReuseDialogViewAndroid::Show(ui::WindowAndroid* window_android) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_SafeBrowsingPasswordReuseDialogBridge_create(
+  java_object_.Reset(SafeBrowsingPasswordReuseDialogBridgeJni::create(
       env, window_android->GetJavaObject(), jni_zero::MakeRaw(this)));
 
   std::u16string warning_detail_text = controller_->GetWarningDetailText();
 
-  Java_SafeBrowsingPasswordReuseDialogBridge_showDialog(
-      env, java_object_, controller_->GetTitle(), warning_detail_text,
-      controller_->GetPrimaryButtonText(),
-      controller_->GetSecondaryButtonText());
+  java_object_->showDialog(env, controller_->GetTitle(), warning_detail_text,
+                           controller_->GetPrimaryButtonText(),
+                           controller_->GetSecondaryButtonText());
 }
 
-void PasswordReuseDialogViewAndroid::CheckPasswords(JNIEnv* env) {
+void PasswordReuseDialogViewAndroid::CheckPasswords() {
   controller_->ShowCheckPasswords();
 }
 
-void PasswordReuseDialogViewAndroid::Ignore(JNIEnv* env) {
+void PasswordReuseDialogViewAndroid::Ignore() {
   controller_->IgnoreDialog();
 }
 
-void PasswordReuseDialogViewAndroid::Close(JNIEnv* env) {
+void PasswordReuseDialogViewAndroid::Close() {
   controller_->CloseDialog();
 }
 

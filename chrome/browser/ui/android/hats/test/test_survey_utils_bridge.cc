@@ -17,19 +17,19 @@ namespace hats {
 // static
 void TestSurveyUtilsBridge::SetUpJavaTestSurveyFactory() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TestSurveyUtilsBridge_setupTestSurveyFactory(env);
+  TestSurveyUtilsBridgeJni::setupTestSurveyFactory(env);
 }
 
 // static
 void TestSurveyUtilsBridge::ResetJavaTestSurveyFactory() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TestSurveyUtilsBridge_reset(env);
+  TestSurveyUtilsBridgeJni::reset(env);
 }
 
 // static
 std::string TestSurveyUtilsBridge::GetLastShownSurveyTriggerId() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TestSurveyUtilsBridge_getLastShownTriggerId(env);
+  return TestSurveyUtilsBridgeJni::getLastShownTriggerId(env);
 }
 
 }  // namespace hats

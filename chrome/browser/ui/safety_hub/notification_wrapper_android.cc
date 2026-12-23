@@ -18,7 +18,7 @@ void NotificationWrapperAndroid::DisplayNotification(
     bool any_suspicious_revocations,
     bool any_disruptive_revocations) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_UnsubscribedNotificationsNotificationManager_displayNotification(
+  UnsubscribedNotificationsNotificationManagerJni::displayNotification(
       env, num_revoked_permissions, first_affected_domain,
       any_suspicious_revocations, any_disruptive_revocations);
 }
@@ -29,7 +29,7 @@ void NotificationWrapperAndroid::UpdateNotification(
     bool any_suspicious_revocations,
     bool any_disruptive_revocations) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_UnsubscribedNotificationsNotificationManager_updateNotification(
+  UnsubscribedNotificationsNotificationManagerJni::updateNotification(
       env, num_revoked_permissions, first_affected_domain,
       any_suspicious_revocations, any_disruptive_revocations);
 }

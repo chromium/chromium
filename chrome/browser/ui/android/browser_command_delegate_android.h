@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_BROWSER_COMMAND_DELEGATE_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_BROWSER_COMMAND_DELEGATE_ANDROID_H_
 
+#include "chrome/android/chrome_jni_headers/BrowserCommandDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Native bridge to a Java BrowserCommandDelegate, used by
@@ -12,7 +13,7 @@
 class BrowserCommandDelegateAndroid {
  public:
   explicit BrowserCommandDelegateAndroid(
-      jni_zero::JavaRef<jobject> java_delegate);
+      jni_zero::JavaRef<JBrowserCommandDelegate> java_delegate);
   BrowserCommandDelegateAndroid(const BrowserCommandDelegateAndroid&) = delete;
   BrowserCommandDelegateAndroid& operator=(
       const BrowserCommandDelegateAndroid&) = delete;
@@ -26,7 +27,7 @@ class BrowserCommandDelegateAndroid {
   bool ExecuteCommand(int command_id);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_delegate_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserCommandDelegate> java_delegate_;
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_BROWSER_COMMAND_DELEGATE_ANDROID_H_

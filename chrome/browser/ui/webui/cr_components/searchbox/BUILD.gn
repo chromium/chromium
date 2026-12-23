@@ -47,7 +47,9 @@ source_set("searchbox") {
     "//ui/gfx",
     "//ui/webui/resources/cr_components/composebox:mojo_bindings",
   ]
-  if (!is_android) {
+  if (is_android) {
+    public_deps += [ "//chrome/browser/ui/android/omnibox:jni_headers" ]
+  } else {
     sources += [ "cached_screen_session_store.h" ]
     deps += [
       "//chrome/browser/ui/views/drive_picker_host:mojo_bindings",

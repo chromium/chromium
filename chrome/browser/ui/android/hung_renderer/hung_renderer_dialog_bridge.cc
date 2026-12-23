@@ -48,8 +48,8 @@ class HungRendererDialogBridgeAndroid : public HungRendererDialogBridge {
       return false;
     }
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> dialog =
-        Java_HungRendererDialogBridge_show(
+    jni_zero::ScopedJavaLocalRef<JHungRendererDialogBridge> dialog =
+        HungRendererDialogBridgeJni::show(
             env, window_android, jni_zero::MakeRaw(this), title, message,
             wait_button_text, exit_button_text, page_titles, page_favicons);
     if (dialog.is_null()) {
@@ -64,8 +64,9 @@ class HungRendererDialogBridgeAndroid : public HungRendererDialogBridge {
       return;
     }
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaGlobalRef<jobject> dialog = std::move(java_dialog_);
-    Java_HungRendererDialogBridge_dismiss(env, dialog);
+    jni_zero::ScopedJavaGlobalRef<JHungRendererDialogBridge> dialog =
+        std::move(java_dialog_);
+    dialog->dismiss(env);
   }
 
   // JNI callbacks from HungRendererDialogBridge.java:
@@ -81,7 +82,7 @@ class HungRendererDialogBridgeAndroid : public HungRendererDialogBridge {
   }
 
   const raw_ref<Delegate> delegate_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JHungRendererDialogBridge> java_dialog_;
 };
 
 // static

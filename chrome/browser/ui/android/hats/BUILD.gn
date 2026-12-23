@@ -107,6 +107,7 @@ source_set("hats") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/ui/android/hats/internal:jni_headers",
     "//chrome/browser/ui/hats",
     "//components/messages/android",
     "//components/messages/android:message_enums_java",

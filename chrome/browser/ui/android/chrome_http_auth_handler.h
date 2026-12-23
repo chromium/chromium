@@ -5,13 +5,12 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_CHROME_HTTP_AUTH_HANDLER_H_
 #define CHROME_BROWSER_UI_ANDROID_CHROME_HTTP_AUTH_HANDLER_H_
 
-#include <jni.h>
-
 #include <string>
 #include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/ChromeHttpAuthHandler_shared_jni.h"
 #include "chrome/browser/ui/login/login_handler.h"
 #include "components/password_manager/core/browser/http_auth_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -43,8 +42,8 @@ class ChromeHttpAuthHandler : public password_manager::HttpAuthObserver {
   void Init(LoginHandler* observer);
 
   // Show the dialog prompting for login credentials.
-  void ShowDialog(jni_zero::JavaRef<jobject> tab_android,
-                  jni_zero::JavaRef<jobject> window_android);
+  void ShowDialog(jni_zero::JavaRef<JTab> tab_android,
+                  jni_zero::JavaRef<JWindowAndroid> window_android);
 
   // Close the dialog if showing.
   void CloseDialog();
@@ -75,7 +74,8 @@ class ChromeHttpAuthHandler : public password_manager::HttpAuthObserver {
   // Owns this class and is guaranteed to outlive it.
   raw_ptr<LoginHandler> observer_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_chrome_http_auth_handler_;
+  jni_zero::ScopedJavaGlobalRef<JChromeHttpAuthHandler>
+      java_chrome_http_auth_handler_;
   std::u16string authority_;
   std::u16string explanation_;
   GURL challenger_url_;

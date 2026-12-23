@@ -55,6 +55,7 @@
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/android/omnibox/jni_headers/DrivePickerBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #else
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_result_handler.mojom.h"
@@ -646,7 +647,8 @@ class ContextualSearchboxHandler
 #if BUILDFLAG(IS_ANDROID)
   // Callback invoked when the user finishes picking files in the Android Drive
   // picker.
-  void OnDriveFilesPicked(jni_zero::JavaRef<jobject> j_files);
+  void OnDriveFilesPicked(
+      jni_zero::JavaRef<JList<JDriveAttachmentMetadata>> j_files);
   // Registers picked Drive files for upload and replies to the WebUI callback.
   void ProcessPickedDriveFiles(
       const std::vector<
@@ -671,7 +673,7 @@ class ContextualSearchboxHandler
 
 #if BUILDFLAG(IS_ANDROID)
   // The Java `DrivePickerBridge` while the Android Drive picker flow is open.
-  jni_zero::ScopedJavaGlobalRef<jobject> drive_picker_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JDrivePickerBridge> drive_picker_bridge_;
 #else
   mojo::Receiver<drive_picker_host::mojom::DrivePickerResultHandler>
       drive_picker_result_handler_receiver_{this};

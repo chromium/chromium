@@ -5,8 +5,7 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_HATS_SURVEY_UI_DELEGATE_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_HATS_SURVEY_UI_DELEGATE_ANDROID_H_
 
-#include <jni.h>
-
+#include "chrome/browser/ui/android/hats/internal/jni_headers/SurveyUiDelegateBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace messages {
@@ -49,19 +48,18 @@ class SurveyUiDelegateAndroid {
   // * Run |on_presentation_failed_callback| when survey invitation is failed to
   // present at all.
   virtual void ShowSurveyInvitation(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> on_accepted_callback,
-      jni_zero::JavaRef<jobject> on_declined_callback,
-      jni_zero::JavaRef<jobject> on_presentation_failed_callback);
+      jni_zero::JavaRef<JRunnable> on_accepted_callback,
+      jni_zero::JavaRef<JRunnable> on_declined_callback,
+      jni_zero::JavaRef<JRunnable> on_presentation_failed_callback);
 
   // Dismiss the survey invitation.
-  virtual void Dismiss(JNIEnv* env);
+  virtual void Dismiss();
 
  private:
   friend class SurveyClientAndroid;
-  const jni_zero::JavaRef<jobject>& GetJavaObject(JNIEnv* env) const;
+  const jni_zero::JavaRef<JSurveyUiDelegateBridge>& GetJavaObject() const;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<JSurveyUiDelegateBridge> jobj_;
 };
 
 }  // namespace hats

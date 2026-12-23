@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "chrome/android/chrome_jni_headers/ExtensionTabContextMenuBridge_shared_jni.h"
 #include "extensions/buildflags/buildflags.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -38,7 +39,8 @@ class ExtensionTabContextMenuBridge {
       const ExtensionTabContextMenuBridge&) = delete;
   ~ExtensionTabContextMenuBridge();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetMenuModelBridge(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JMenuModelBridge> GetMenuModelBridge(
+      JNIEnv* env);
 
   bool IsEmpty() const;
 

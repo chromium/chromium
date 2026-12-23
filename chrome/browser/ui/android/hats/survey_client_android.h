@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_HATS_SURVEY_CLIENT_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_HATS_SURVEY_CLIENT_ANDROID_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <string>
 
 #include "base/functional/callback_helpers.h"
+#include "chrome/browser/ui/android/hats/internal/jni_headers/SurveyClientBridge_shared_jni.h"
 #include "chrome/browser/ui/android/hats/survey_ui_delegate_android.h"
 #include "chrome/browser/ui/hats/survey_config.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -55,7 +54,7 @@ class SurveyClientAndroid {
 
  private:
   std::unique_ptr<SurveyUiDelegateAndroid> ui_delegate_;
-  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<JSurveyClientBridge> jobj_;
 };
 
 }  // namespace hats

@@ -68,12 +68,11 @@ std::unique_ptr<network::SimpleURLLoader> CreateDoodleLogLoader(
 }
 
 void InvokeJavaImpressionCallback(
-    jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
+    jni_zero::ScopedJavaGlobalRef<JLogoBridge_ImpressionCallback> j_callback,
     std::optional<std::string> target_url_params,
     std::optional<std::string> interaction_log_url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ImpressionCallback_onImpressionRecorded(
-      env, j_callback, target_url_params, interaction_log_url);
+  j_callback->onImpressionRecorded(env, target_url_params, interaction_log_url);
 }
 
 // Parses the /async/ddllog response and forwards results to `callback`. Skips
@@ -112,14 +111,14 @@ void OnImpressionLogComplete(
 }
 
 // Converts a C++ Logo to a Java Logo.
-ScopedJavaLocalRef<jobject> JNI_LogoBridge_ConvertLogoToJavaObject(
+ScopedJavaLocalRef<JLogoBridge_Logo> JNI_LogoBridge_ConvertLogoToJavaObject(
     JNIEnv* env,
     const search_provider_logos::Logo* logo) {
   if (!logo) {
     return nullptr;
   }
 
-  return Java_LogoBridge_createLogo(
+  return LogoBridgeJni::createLogo(
       env, logo->image, logo->dark_image,
       ValidUrlToOptionalSpec(logo->metadata.on_click_url),
       logo->metadata.alt_text.empty()
@@ -136,11 +135,8 @@ ScopedJavaLocalRef<jobject> JNI_LogoBridge_ConvertLogoToJavaObject(
 class LogoObserverAndroid : public search_provider_logos::LogoObserver {
  public:
   LogoObserverAndroid(base::WeakPtr<LogoBridge> logo_bridge,
-                      JNIEnv* env,
-                      JavaRef<jobject> j_logo_observer)
-      : logo_bridge_(logo_bridge) {
-    j_logo_observer_.Reset(env, j_logo_observer);
-  }
+                      JavaRef<JLogoBridge_LogoObserver> j_logo_observer)
+      : logo_bridge_(logo_bridge), j_logo_observer_(j_logo_observer) {}
 
   LogoObserverAndroid(const LogoObserverAndroid&) = delete;
   LogoObserverAndroid& operator=(const LogoObserverAndroid&) = delete;
@@ -155,10 +151,9 @@ class LogoObserverAndroid : public search_provider_logos::LogoObserver {
     }
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    ScopedJavaLocalRef<jobject> j_logo =
+    ScopedJavaLocalRef<JLogoBridge_Logo> j_logo =
         JNI_LogoBridge_ConvertLogoToJavaObject(env, logo);
-    Java_LogoObserver_onLogoAvailable(env, j_logo_observer_, j_logo,
-                                      from_cache);
+    j_logo_observer_->onLogoAvailable(env, j_logo, from_cache);
   }
 
   void OnObserverRemoved() override { delete this; }
@@ -168,7 +163,7 @@ class LogoObserverAndroid : public search_provider_logos::LogoObserver {
   // been destroyed.
   base::WeakPtr<LogoBridge> logo_bridge_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_logo_observer_;
+  jni_zero::ScopedJavaGlobalRef<JLogoBridge_LogoObserver> j_logo_observer_;
 };
 
 }  // namespace
@@ -188,21 +183,24 @@ LogoBridge::LogoBridge(Profile* profile)
 
 LogoBridge::~LogoBridge() = default;
 
-void LogoBridge::GetCurrentLogo(JNIEnv* env, JavaRef<jobject> j_logo_observer) {
+void LogoBridge::GetCurrentLogo(
+    JavaRef<JLogoBridge_LogoObserver> j_logo_observer) {
   // |observer| is deleted in LogoObserverAndroid::OnObserverRemoved().
-  LogoObserverAndroid* observer = new LogoObserverAndroid(
-      weak_ptr_factory_.GetWeakPtr(), env, j_logo_observer);
+  LogoObserverAndroid* observer =
+      new LogoObserverAndroid(weak_ptr_factory_.GetWeakPtr(), j_logo_observer);
   logo_service_->GetLogo(observer);
 }
 
-void LogoBridge::RecordImpression(JNIEnv* env,
-                                  std::string_view log_url,
-                                  JavaRef<jobject> j_callback) {
+void LogoBridge::RecordImpression(
+    std::string_view log_url,
+    JavaRef<JLogoBridge_ImpressionCallback> j_callback) {
   CHECK(j_callback);
   RecordImpressionInternal(
       log_url,
-      base::BindOnce(&InvokeJavaImpressionCallback,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback)));
+      base::BindOnce(
+          &InvokeJavaImpressionCallback,
+          jni_zero::ScopedJavaGlobalRef<JLogoBridge_ImpressionCallback>(
+              j_callback)));
 }
 
 void LogoBridge::RecordImpressionInternal(std::string_view log_url,

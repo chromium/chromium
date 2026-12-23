@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_LOGO_LOGO_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_LOGO_LOGO_BRIDGE_H_
 
-#include <jni.h>
-
 #include <optional>
 #include <string>
 #include <string_view>
@@ -15,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/android/logo/jni_headers/LogoBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
@@ -44,13 +43,14 @@ class LogoBridge {
   // a) A cached doodle is available.
   // b) A new doodle is available.
   // c) Not having a doodle was revalidated.
-  void GetCurrentLogo(JNIEnv* env, jni_zero::JavaRef<jobject> j_logo_observer);
+  void GetCurrentLogo(
+      jni_zero::JavaRef<JLogoBridge_LogoObserver> j_logo_observer);
 
   // Pings `log_url` to record a doodle impression. Passes returned
   // click-tracking parameters to `j_callback`.
-  void RecordImpression(JNIEnv* env,
-                        std::string_view log_url,
-                        jni_zero::JavaRef<jobject> j_callback);
+  void RecordImpression(
+      std::string_view log_url,
+      jni_zero::JavaRef<JLogoBridge_ImpressionCallback> j_callback);
 
  private:
   friend class LogoBridgeTest;

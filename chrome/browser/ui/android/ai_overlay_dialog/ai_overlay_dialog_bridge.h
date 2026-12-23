@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "build/android_buildflags.h"
+#include "chrome/browser/ui/android/ai_overlay_dialog/jni_headers/AiOverlayDialogBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
@@ -31,14 +32,14 @@ class AiOverlayDialogControllerAndroid;
 class AiOverlayDialogBridge final {
  public:
   AiOverlayDialogBridge(JNIEnv* env,
-                        jni_zero::JavaRef<jobject> java_bridge,
+                        jni_zero::JavaRef<JAiOverlayDialogBridge> java_bridge,
                         BrowserWindowInterface* browser);
   AiOverlayDialogBridge(const AiOverlayDialogBridge&) = delete;
   AiOverlayDialogBridge& operator=(const AiOverlayDialogBridge&) = delete;
   ~AiOverlayDialogBridge();
 
   // Implements Java |AiOverlayDialogBridge.Natives#destroy|.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
  private:
   jni_zero::ScopedJavaGlobalWeakRef java_bridge_;

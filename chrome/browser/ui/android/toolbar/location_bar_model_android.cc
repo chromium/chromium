@@ -37,7 +37,7 @@ bool IsShowDomainOnlyEnabled() {
 
 }  // namespace
 
-LocationBarModelAndroid::LocationBarModelAndroid(JavaRef<jobject> obj)
+LocationBarModelAndroid::LocationBarModelAndroid(JavaRef<JLocationBarModel> obj)
     : location_bar_model_(
           std::make_unique<LocationBarModelImpl>(this,
                                                  content::kMaxURLDisplayChars)),
@@ -63,7 +63,7 @@ int32_t LocationBarModelAndroid::GetPageClassification(bool is_prefetch) const {
 
 content::WebContents* LocationBarModelAndroid::GetActiveWebContents() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_LocationBarModel_getWebContents(env, java_object_);
+  return java_object_->getWebContents(env);
 }
 
 bool LocationBarModelAndroid::IsNewTabPage() const {
@@ -98,12 +98,12 @@ bool LocationBarModelAndroid::ShouldTrimDisplayUrlAfterHostName() const {
 
 bool LocationBarModelAndroid::IsToolbarUiRefactorEnabled() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_LocationBarModel_isToolbarUiRefactorEnabled(env, java_object_);
+  return java_object_->isToolbarUiRefactorEnabled(env);
 }
 
 // static
 static jni_zero::JniUniquePtr<LocationBarModelAndroid>
-JNI_LocationBarModel_Init(JavaRef<jobject> obj) {
+JNI_LocationBarModel_Init(JavaRef<JLocationBarModel> obj) {
   return jni_zero::MakeUnique<LocationBarModelAndroid>(obj);
 }
 

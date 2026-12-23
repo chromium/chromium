@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/hats/survey_client_android.h"
 
+#include <jni.h>
+
 #include <vector>
 
 #include "base/android/jni_string.h"
@@ -25,9 +27,11 @@ SurveyClientAndroid::SurveyClientAndroid(
     const std::optional<std::string>& supplied_trigger_id,
     ui::WindowAndroid* window) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jobj_ = Java_SurveyClientBridge_create(
-      env, trigger, ui_delegate->GetJavaObject(env), profile,
-      supplied_trigger_id.value_or(std::string()), window);
+  // `SurveyUiDelegateBridge` implements `SurveyUiDelegate`; JNI mirror types
+  // have a flat hierarchy.
+  jobj_ = SurveyClientBridgeJni::create(
+      env, trigger, ui_delegate->GetJavaObject().As<JSurveyUiDelegate>(),
+      profile, supplied_trigger_id.value_or(std::string()), window);
 }
 
 SurveyClientAndroid::~SurveyClientAndroid() = default;
@@ -62,8 +66,8 @@ void SurveyClientAndroid::LaunchSurvey(
     string_values.push_back(value);
   }
 
-  Java_SurveyClientBridge_showSurvey(env, jobj_, window, bits_fields,
-                                     bits_values, string_fields, string_values);
+  jobj_->showSurvey(env, window, bits_fields, bits_values, string_fields,
+                    string_values);
 }
 
 void SurveyClientAndroid::Destroy() {

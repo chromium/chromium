@@ -27,10 +27,12 @@ if (is_android) {
       "ssl_client_certificate_selector.cc",
       "status_tray_android.cc",
     ]
-    public_deps = [ "//ui/events:keyevent_jni_headers" ]
+    public_deps = [
+      "//chrome/android:chrome_jni_headers",
+      "//ui/events:keyevent_jni_headers",
+    ]
     deps = [
       "//base",
-      "//chrome/android:chrome_jni_headers",
       "//chrome/app:command_ids",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/flags:flags_android",
@@ -72,9 +74,9 @@ if (is_android) {
       "extension_tab_context_menu_bridge.cc",
       "extension_tab_context_menu_bridge.h",
     ]
+    public_deps = [ "//chrome/android:chrome_jni_headers" ]
     deps = [
       "//base",
-      "//chrome/android:chrome_jni_headers",
       "//chrome/common:mojo_bindings",
       "//components/embedder_support/android:context_menu",
       "//content/public/browser",

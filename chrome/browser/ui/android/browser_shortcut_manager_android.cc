@@ -64,7 +64,6 @@ bool BrowserShortcutManagerAndroid::CanHandleAccelerators() const {
 }
 
 int32_t BrowserShortcutManagerAndroid::PreHandleKeyEvent(
-    JNIEnv* env,
     jni_zero::JavaRef<JKeyEvent> j_key_event) {
   std::optional<ui::Accelerator> accelerator =
       ui::AcceleratorManagerAndroid::AcceleratorFromKeyEvent(j_key_event);
@@ -101,14 +100,13 @@ int32_t BrowserShortcutManagerAndroid::PreHandleKeyEvent(
       ui::KeyEventPreHandleResult::kNotHandledIsShortcut);
 }
 
-void BrowserShortcutManagerAndroid::Destroy(JNIEnv* env) {
+void BrowserShortcutManagerAndroid::Destroy() {
   delete this;
 }
 
 static int64_t JNI_BrowserShortcutManager_Init(
-    JNIEnv* env,
     ui::WindowAndroid* window_android,
-    jni_zero::JavaRef<jobject> jcommand_delegate) {
+    jni_zero::JavaRef<JBrowserCommandDelegate> jcommand_delegate) {
   CHECK(window_android);
 
   ui::AcceleratorManagerAndroid* accelerator_manager =

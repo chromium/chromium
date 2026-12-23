@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/toolbar/adaptive_toolbar_bridge.h"
 
+#include <stdint.h>
+
 #include <string_view>
 
 #include "base/android/callback_android.h"
@@ -98,7 +100,7 @@ void RunGetSelectedSegmentCallback(
   }
 
   jni_zero::ScopedJavaLocalRef<JPair<JBoolean, JInteger>> j_result =
-      Java_AdaptiveToolbarBridge_createResult(
+      AdaptiveToolbarBridgeJni::createResult(
           AttachCurrentThread(), result.is_ready,
           static_cast<int32_t>(button_variant));
   base::android::RunObjectCallbackAndroid(j_callback, j_result);
@@ -117,8 +119,8 @@ void RunGetClassificationSingleResultCallback(
       ActionLabelToAdaptiveToolbarButtonVariant(button_to_show));
 
   jni_zero::ScopedJavaLocalRef<JPair<JBoolean, JInteger>> j_result =
-      Java_AdaptiveToolbarBridge_createResult(AttachCurrentThread(), is_ready,
-                                              button_variant);
+      AdaptiveToolbarBridgeJni::createResult(AttachCurrentThread(), is_ready,
+                                             button_variant);
   base::android::RunObjectCallbackAndroid(j_callback, j_result);
 }
 
@@ -176,18 +178,17 @@ void RunJavaCallbackWithRankedButtons(
     JavaRef<JCallback<JPair<JBoolean, JList<JInteger>>>> j_callback,
     bool is_ready,
     std::vector<int> ranked_buttons) {
-  jni_zero::ScopedJavaLocalRef<jintArray> java_ranked_buttons =
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> java_ranked_buttons =
       base::android::ToJavaIntArray(AttachCurrentThread(), ranked_buttons);
   jni_zero::ScopedJavaLocalRef<JPair<JBoolean, JList<JInteger>>> j_result =
-      Java_AdaptiveToolbarBridge_createResultList(
-          AttachCurrentThread(), is_ready, java_ranked_buttons);
+      AdaptiveToolbarBridgeJni::createResultList(AttachCurrentThread(),
+                                                 is_ready, java_ranked_buttons);
   base::android::RunObjectCallbackAndroid(j_callback, j_result);
 }
 
 }  // namespace
 
 static void JNI_AdaptiveToolbarBridge_GetRankedSessionVariantButtons(
-    JNIEnv* env,
     Profile* profile,
     bool j_use_raw_results,
     JavaRef<JCallback<JPair<JBoolean, JList<JInteger>>>> j_callback) {
@@ -202,7 +203,6 @@ static void JNI_AdaptiveToolbarBridge_GetRankedSessionVariantButtons(
 }
 
 static void JNI_AdaptiveToolbarBridge_GetSessionVariantButton(
-    JNIEnv* env,
     Profile* profile,
     JavaRef<JCallback<JPair<JBoolean, JInteger>>> j_callback) {
   if (!profile) {

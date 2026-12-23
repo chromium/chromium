@@ -3037,7 +3037,7 @@ void ContextualSearchboxHandler::ShowDrivePicker(
 }
 
 void ContextualSearchboxHandler::OnDriveFilesPicked(
-    jni_zero::JavaRef<jobject> j_files) {
+    jni_zero::JavaRef<JList<JDriveAttachmentMetadata>> j_files) {
   drive_picker_bridge_.Reset();
   if (drive_upload_click_callback_.is_null()) {
     CleanupDrivePicker();
@@ -3046,7 +3046,7 @@ void ContextualSearchboxHandler::OnDriveFilesPicked(
   ProcessPickedDriveFiles(
       jni_zero::FromJniType<std::vector<
           contextual_search::ContextualSearchSessionHandle::DriveUploadParams>>(
-          j_files.As<JList<JDriveAttachmentMetadata>>()));
+          j_files));
 }
 
 void ContextualSearchboxHandler::ProcessPickedDriveFiles(
@@ -3119,7 +3119,7 @@ void ContextualSearchboxHandler::ProcessPickedDriveFiles(
 
 void ContextualSearchboxHandler::CancelAndroidDrivePicker() {
   if (auto bridge = std::move(drive_picker_bridge_)) {
-    Java_DrivePickerBridge_destroy(jni_zero::AttachCurrentThread(), bridge);
+    bridge->destroy(jni_zero::AttachCurrentThread());
   }
 }
 #endif  // BUILDFLAG(IS_ANDROID)

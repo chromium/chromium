@@ -38,8 +38,8 @@ ExtensionTabContextMenuBridge::ExtensionTabContextMenuBridge(
 
 ExtensionTabContextMenuBridge::~ExtensionTabContextMenuBridge() = default;
 
-ScopedJavaLocalRef<jobject> ExtensionTabContextMenuBridge::GetMenuModelBridge(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JMenuModelBridge>
+ExtensionTabContextMenuBridge::GetMenuModelBridge(JNIEnv* env) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   return menu_model_bridge_
              ? menu_model_bridge_->GetJavaObject().AsLocalRef(env)
@@ -58,8 +58,7 @@ bool ExtensionTabContextMenuBridge::IsEmpty() const {
 }
 
 static jni_zero::JniUniquePtr<ExtensionTabContextMenuBridge>
-JNI_ExtensionTabContextMenuBridge_Init(JNIEnv* env,
-                                       content::WebContents* web_contents) {
+JNI_ExtensionTabContextMenuBridge_Init(content::WebContents* web_contents) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (!web_contents) {
     return nullptr;

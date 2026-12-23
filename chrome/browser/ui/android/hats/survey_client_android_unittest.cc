@@ -53,23 +53,22 @@ class TestSurveyUiDelegate : public SurveyUiDelegateAndroid {
   }
 
   void ShowSurveyInvitation(
-      JNIEnv* env,
-      JavaRef<jobject> on_accepted_callback,
-      JavaRef<jobject> on_declined_callback,
-      JavaRef<jobject> on_presentation_failed_callback) override {
+      JavaRef<JRunnable> on_accepted_callback,
+      JavaRef<JRunnable> on_declined_callback,
+      JavaRef<JRunnable> on_presentation_failed_callback) override {
     on_accepted_callback_ = on_accepted_callback;
     on_declined_callback_ = on_declined_callback;
     on_presentation_failed_callback_ = on_presentation_failed_callback;
   }
 
   // Dismiss the survey invitation.
-  void Dismiss(JNIEnv* env) override {}
+  void Dismiss() override {}
 
  private:
   raw_ptr<JNIEnv> env_;
   ScopedJavaGlobalRef<JRunnable> on_accepted_callback_;
   ScopedJavaGlobalRef<JRunnable> on_declined_callback_;
-  ScopedJavaGlobalRef<jobject> on_presentation_failed_callback_;
+  ScopedJavaGlobalRef<JRunnable> on_presentation_failed_callback_;
 };
 
 class SurveyClientAndroidTest : public testing::Test {

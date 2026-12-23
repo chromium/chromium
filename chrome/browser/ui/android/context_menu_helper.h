@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "chrome/android/chrome_jni_headers/ContextMenuHelper_shared_jni.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_frame_host.h"
@@ -40,7 +41,8 @@ class ContextMenuHelper
 
   void OnContextMenuClosed();
 
-  void SetPopulatorFactory(jni_zero::JavaRef<jobject> jpopulator_factory);
+  void SetPopulatorFactory(
+      jni_zero::JavaRef<JContextMenuPopulatorFactory> jpopulator_factory);
 
  private:
   explicit ContextMenuHelper(content::WebContents* web_contents);
@@ -49,7 +51,8 @@ class ContextMenuHelper
   mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
   GetChromeRenderFrame() const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JContextMenuHelper> GetJavaObject(
+      JNIEnv* env) const;
 
   void SetShowingContextMenu(bool showing);
 

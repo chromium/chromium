@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/safe_browsing/suspicious_site_dialog_view_android.h"
 
+#include <jni.h>
+
 #include <string>
 
 #include "base/android/jni_array.h"
@@ -23,43 +25,40 @@ SuspiciousSiteDialogViewAndroid::SuspiciousSiteDialogViewAndroid(
     : controller_(controller) {}
 
 SuspiciousSiteDialogViewAndroid::~SuspiciousSiteDialogViewAndroid() {
-  Java_SafeBrowsingSuspiciousSiteDialogBridge_destroy(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void SuspiciousSiteDialogViewAndroid::Show(ui::WindowAndroid& window_android) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_SafeBrowsingSuspiciousSiteDialogBridge_create(
+  java_object_.Reset(SafeBrowsingSuspiciousSiteDialogBridgeJni::create(
       env, window_android.GetJavaObject(), jni_zero::MakeRaw(this)));
 
-  Java_SafeBrowsingSuspiciousSiteDialogBridge_showDialog(
-      env, java_object_, controller_->GetTitle(),
-      controller_->GetWarningDetailText(), controller_->GetPrimaryButtonText(),
-      controller_->GetSecondaryButtonText());
+  java_object_->showDialog(env, controller_->GetTitle(),
+                           controller_->GetWarningDetailText(),
+                           controller_->GetPrimaryButtonText(),
+                           controller_->GetSecondaryButtonText());
 }
 
-void SuspiciousSiteDialogViewAndroid::ContinueAnyway(JNIEnv* env) {
+void SuspiciousSiteDialogViewAndroid::ContinueAnyway() {
   controller_->OnContinueButtonClicked();
 }
 
-void SuspiciousSiteDialogViewAndroid::GoBack(JNIEnv* env) {
+void SuspiciousSiteDialogViewAndroid::GoBack() {
   controller_->HandleBackNavigation(
       safe_browsing::SuspiciousSiteWarningUserInteraction::kBackToSafetyButton);
 }
 
-void SuspiciousSiteDialogViewAndroid::OnLearnMoreClicked(JNIEnv* env) {
+void SuspiciousSiteDialogViewAndroid::OnLearnMoreClicked() {
   controller_->OnHelpCenterLinkClicked();
 }
 
 void SuspiciousSiteDialogViewAndroid::Close(
-    JNIEnv* env,
     ui::ModalDialogWrapper::DismissalCause dismissalCause) {
   controller_->CloseDialog(dismissalCause);
 }
 
 static void
 JNI_SafeBrowsingSuspiciousSiteDialogBridge_CreateControllerForTesting(  // IN-TEST
-    JNIEnv* env,
     content::WebContents* web_contents) {
   safe_browsing::SuspiciousSiteControllerAndroid::CreateForWebContents(
       web_contents);

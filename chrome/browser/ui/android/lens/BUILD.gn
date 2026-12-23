@@ -20,8 +20,8 @@ source_set("lens") {
     "lens_overlay_untrusted_ui_android.cc",
     "lens_overlay_untrusted_ui_android.h",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",

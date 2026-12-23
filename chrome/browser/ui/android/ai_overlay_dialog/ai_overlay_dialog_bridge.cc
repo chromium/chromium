@@ -25,7 +25,7 @@ namespace ttc {
 // Implements Java |AiOverlayDialogBridge.Natives#create|.
 static int64_t JNI_AiOverlayDialogBridge_Create(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> caller,
+    jni_zero::JavaRef<JAiOverlayDialogBridge> caller,
     BrowserWindowInterface* browser) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   // Mirrors the guards BrowserWindowFeatures uses on desktop.
@@ -42,7 +42,7 @@ static int64_t JNI_AiOverlayDialogBridge_Create(
 
 AiOverlayDialogBridge::AiOverlayDialogBridge(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_bridge,
+    jni_zero::JavaRef<JAiOverlayDialogBridge> java_bridge,
     BrowserWindowInterface* browser)
     : java_bridge_(env, java_bridge) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
@@ -52,13 +52,15 @@ AiOverlayDialogBridge::AiOverlayDialogBridge(
 
 AiOverlayDialogBridge::~AiOverlayDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_bridge = java_bridge_.get(env);
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  jni_zero::ScopedJavaLocalRef<JAiOverlayDialogBridge> java_bridge =
+      java_bridge_.get(env).As<JAiOverlayDialogBridge>();
   if (java_bridge) {
-    Java_AiOverlayDialogBridge_clearNativePtr(env, java_bridge);
+    java_bridge->clearNativePtr(env);
   }
 }
 
-void AiOverlayDialogBridge::Destroy(JNIEnv* env) {
+void AiOverlayDialogBridge::Destroy() {
   delete this;
 }
 
@@ -67,7 +69,6 @@ void AiOverlayDialogBridge::Destroy(JNIEnv* env) {
 // exists on Desktop Android, where AiOverlayDialogController is available; on
 // other Android builds the feature flag is off and this is a no-op.
 static void JNI_AiOverlayDialogBridge_ToggleOverlay(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> j_web_contents) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   content::WebContents* web_contents =
@@ -108,7 +109,7 @@ void UpdateAudioEnergyJni(BrowserWindowInterface* browser, float energy) {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AiOverlayDialogBridge_updateAudioEnergy(env, window, energy);
+  AiOverlayDialogBridgeJni::updateAudioEnergy(env, window, energy);
 }
 
 }  // namespace ttc
