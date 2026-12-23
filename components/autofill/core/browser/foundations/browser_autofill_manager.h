@@ -590,6 +590,11 @@ class BrowserAutofillManager : public AutofillManager {
       std::vector<Suggestion> autocomplete_suggestions,
       FieldType trigger_field_type);
 
+  // Extends `email_suggestions` with `loyalty_card_suggestions`.
+  static void MergeLoyaltyCardsAndAddressSuggestions(
+      std::vector<Suggestion>& email_suggestions,
+      std::vector<Suggestion> loyalty_card_suggestions);
+
   // Generates and prioritizes different kinds of suggestions and
   // suggestion surfaces accordingly (Autofill AI, SingleFieldFiller(s), address
   // and credit card popups, OTP suggestions).

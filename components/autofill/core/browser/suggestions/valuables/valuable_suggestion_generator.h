@@ -38,11 +38,11 @@ std::vector<Suggestion> GetSuggestionsForLoyaltyCards(
     const PasswordFormClassification& password_form_classification,
     AutofillClient& client);
 
-// Extends `email_suggestions` with loyalty cards suggestions.
-// TODO(crbug.com/409962888): Remove after new suggestion generation logic is
-// launched.
-void MergeLoyaltyCardsAndAddressSuggestions(
-    std::vector<Suggestion>& email_suggestions,
+// Transforms standalone LoyaltyCard suggestions into suggestions suitable for
+// merging with email suggestions. Note that `loyalty_card_suggestions` are the
+// suggestions returned by `LoyaltyCardSuggestionGeneration` during the
+// generation phase.
+std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
     std::vector<Suggestion> loyalty_card_suggestions);
 
 // Creates loyalty card suggestions specifically for the merge with the email
@@ -52,7 +52,7 @@ void MergeLoyaltyCardsAndAddressSuggestions(
 // `main_frame_origin` is opaque or differs from `trigger_field_origin`.
 // TODO(crbug.com/409962888): Remove after new suggestion generation logic is
 // launched.
-std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
+std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMergeDeprecated(
     const ValuablesDataManager& valuables_manager,
     const url::Origin& main_frame_origin,
     const url::Origin& trigger_field_origin);
@@ -63,6 +63,11 @@ class LoyaltyCardSuggestionGenerator : public SuggestionGenerator {
       const PasswordFormClassification& password_form_classification);
   ~LoyaltyCardSuggestionGenerator() override;
 
+  // Note: `CreateLoyaltyCardSuggestionsForMerge()` depends on the structure of
+  // the returned suggestions: only domain-affiliated, same-origin loyalty cards
+  // are emitted as top-level `kLoyaltyCardEntry` suggestions (while
+  // non-affiliated and cross-origin cards are only surfaced via
+  // `kAllLoyaltyCardsEntry`).
   void GenerateSuggestions(
       const FormData& form,
       const FormFieldData& trigger_field,

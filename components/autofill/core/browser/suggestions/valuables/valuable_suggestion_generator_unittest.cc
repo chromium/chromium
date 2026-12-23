@@ -292,7 +292,7 @@ TEST_F(ValuableSuggestionGeneratorTest, SuggestionsCustomIcon) {
 }
 
 TEST_F(ValuableSuggestionGeneratorTest,
-       ExtendEmailSuggestionsWithLoyaltyCardSuggestions_ExistingLoyaltyCards) {
+       CreateLoyaltyCardSuggestionsForMergeDeprecated_ExistingLoyaltyCards) {
   const std::vector<LoyaltyCard> loyalty_cards = {
       LoyaltyCard(
           /*loyalty_card_id=*/ValuableId("loyalty_card_id_1"),
@@ -320,54 +320,28 @@ TEST_F(ValuableSuggestionGeneratorTest,
                    GURL("https://common-domain.example")},
                   /*use_date=*/{}, /*use_count=*/0)};
   test_api(valuables_data_manager()).SetLoyaltyCards(loyalty_cards);
-  std::vector<Suggestion> email_suggestions = {
-      Suggestion(u"test-email1@domain1.example", SuggestionType::kAddressEntry),
-      Suggestion(u"test-email2@domain2.example", SuggestionType::kAddressEntry),
-      Suggestion(SuggestionType::kSeparator),
-      Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
-                 SuggestionType::kManageAddress)};
 
   const url::Origin main_frame_origin =
       MakeOrigin("https://common-matching-domain.example/test");
   std::vector<Suggestion> loyalty_card_suggestions =
-      CreateLoyaltyCardSuggestionsForMerge(
+      CreateLoyaltyCardSuggestionsForMergeDeprecated(
           valuables_data_manager(), main_frame_origin, main_frame_origin);
-  MergeLoyaltyCardsAndAddressSuggestions(email_suggestions,
-                                         std::move(loyalty_card_suggestions));
 
 #if BUILDFLAG(IS_ANDROID)
   EXPECT_THAT(
-      email_suggestions,
+      loyalty_card_suggestions,
       testing::ElementsAre(
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email1@domain1.example"),
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email2@domain2.example"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(
-              SuggestionType::kManageAddress,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES)),
           EqualsLoyaltyCardSuggestion(u"987654321987654321", u"CVS Pharmacy",
                                       "loyalty_card_id_1"),
           EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
                                       "loyalty_card_id_2")));
 #else
-  EXPECT_THAT(
-      email_suggestions,
-      testing::ElementsAre(
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email1@domain1.example"),
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email2@domain2.example"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(SuggestionType::kAllLoyaltyCardsEntry,
-                           l10n_util::GetStringUTF16(
-                               IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE)),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(
-              SuggestionType::kManageAddress,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES))));
-  const Suggestion& lc_submenu_suggestion = email_suggestions[3];
+  ASSERT_THAT(loyalty_card_suggestions,
+              testing::ElementsAre(EqualsSuggestion(
+                  SuggestionType::kAllLoyaltyCardsEntry,
+                  l10n_util::GetStringUTF16(
+                      IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE))));
+  const Suggestion& lc_submenu_suggestion = loyalty_card_suggestions[0];
   EXPECT_EQ(lc_submenu_suggestion.acceptability,
             Suggestion::Acceptability::kSelectableButUnacceptable);
   EXPECT_THAT(
@@ -389,139 +363,19 @@ TEST_F(ValuableSuggestionGeneratorTest,
 }
 
 TEST_F(ValuableSuggestionGeneratorTest,
-       ExtendEmailSuggestionsWithLoyaltyCardSuggestions_NoLoyaltyCards) {
+       CreateLoyaltyCardSuggestionsForMergeDeprecated_NoLoyaltyCards) {
   test_api(valuables_data_manager()).SetLoyaltyCards({});
-  std::vector<Suggestion> email_suggestions = {
-      Suggestion(u"test-email1@domain1.example", SuggestionType::kAddressEntry),
-      Suggestion(u"test-email2@domain2.example", SuggestionType::kAddressEntry),
-      Suggestion(SuggestionType::kSeparator),
-      Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
-                 SuggestionType::kManageAddress)};
 
   const url::Origin main_frame_origin =
       MakeOrigin("https://common-domain.example/test");
-  std::vector<Suggestion> loyalty_card_suggestions =
-      CreateLoyaltyCardSuggestionsForMerge(
-          valuables_data_manager(), main_frame_origin, main_frame_origin);
-  MergeLoyaltyCardsAndAddressSuggestions(email_suggestions,
-                                         std::move(loyalty_card_suggestions));
-
-  EXPECT_THAT(email_suggestions,
-              testing::ElementsAre(
-                  EqualsSuggestion(SuggestionType::kAddressEntry,
-                                   u"test-email1@domain1.example"),
-                  EqualsSuggestion(SuggestionType::kAddressEntry,
-                                   u"test-email2@domain2.example"),
-                  EqualsSuggestion(SuggestionType::kSeparator),
-                  EqualsSuggestion(SuggestionType::kManageAddress,
-                                   l10n_util::GetStringUTF16(
-                                       IDS_AUTOFILL_MANAGE_ADDRESSES))));
+  EXPECT_THAT(
+      CreateLoyaltyCardSuggestionsForMergeDeprecated(
+          valuables_data_manager(), main_frame_origin, main_frame_origin),
+      testing::IsEmpty());
 }
 
 TEST_F(ValuableSuggestionGeneratorTest,
-       ExtendEmailSuggestionsWithLoyaltyCardSuggestions_Autofilled) {
-  const std::vector<LoyaltyCard> loyalty_cards = {
-      LoyaltyCard(
-          /*loyalty_card_id=*/ValuableId("loyalty_card_id_1"),
-          /*merchant_name=*/"CVS Pharmacy",
-          /*program_name=*/"CVS Extra",
-          /*program_logo=*/GURL("https://empty.url.com"),
-          /*loyalty_card_number=*/"987654321987654321",
-          {GURL("https://domain1.example"),
-           GURL("https://common-matching-domain.example")},
-          /*use_date=*/{}, /*use_count=*/0),
-      LoyaltyCard(/*loyalty_card_id=*/ValuableId("loyalty_card_id_2"),
-                  /*merchant_name=*/"Ticket Maester",
-                  /*program_name=*/"TourLoyal",
-                  /*program_logo=*/GURL("https://empty.url.com"),
-                  /*loyalty_card_number=*/"37262999281",
-                  {GURL("https://domain2.example"),
-                   GURL("https://common-matching-domain.example")},
-                  /*use_date=*/{}, /*use_count=*/0),
-      LoyaltyCard(/*loyalty_card_id=*/ValuableId("loyalty_card_id_3"),
-                  /*merchant_name=*/"Walgreens",
-                  /*program_name=*/"CustomerCard",
-                  /*program_logo=*/GURL("https://empty.url.com"),
-                  /*loyalty_card_number=*/"998766823",
-                  {GURL("https://domain2.example"),
-                   GURL("https://common-domain.example")},
-                  /*use_date=*/{}, /*use_count=*/0)};
-  test_api(valuables_data_manager()).SetLoyaltyCards(loyalty_cards);
-
-  std::vector<Suggestion> email_suggestions = {
-      Suggestion(u"test-email1@domain1.example", SuggestionType::kAddressEntry),
-      Suggestion(u"test-email2@domain2.example", SuggestionType::kAddressEntry),
-      Suggestion(SuggestionType::kSeparator),
-      Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_UNDO_MENU_ITEM),
-                 SuggestionType::kUndo),
-      Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
-                 SuggestionType::kManageAddress)};
-
-  const url::Origin main_frame_origin =
-      MakeOrigin("https://common-matching-domain.example/test");
-  std::vector<Suggestion> loyalty_card_suggestions =
-      CreateLoyaltyCardSuggestionsForMerge(
-          valuables_data_manager(), main_frame_origin, main_frame_origin);
-  MergeLoyaltyCardsAndAddressSuggestions(email_suggestions,
-                                         std::move(loyalty_card_suggestions));
-
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(
-      email_suggestions,
-      testing::ElementsAre(
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email1@domain1.example"),
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email2@domain2.example"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(
-              SuggestionType::kUndo,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_UNDO_MENU_ITEM)),
-          EqualsSuggestion(
-              SuggestionType::kManageAddress,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES)),
-          EqualsLoyaltyCardSuggestion(u"987654321987654321", u"CVS Pharmacy",
-                                      "loyalty_card_id_1"),
-          EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
-                                      "loyalty_card_id_2")));
-#else
-  EXPECT_THAT(
-      email_suggestions,
-      testing::ElementsAre(
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email1@domain1.example"),
-          EqualsSuggestion(SuggestionType::kAddressEntry,
-                           u"test-email2@domain2.example"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(SuggestionType::kAllLoyaltyCardsEntry,
-                           l10n_util::GetStringUTF16(
-                               IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE)),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(
-              SuggestionType::kUndo,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_UNDO_MENU_ITEM)),
-          EqualsSuggestion(
-              SuggestionType::kManageAddress,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES))));
-  const Suggestion& lc_submenu_suggestion = email_suggestions[3];
-  EXPECT_EQ(lc_submenu_suggestion.acceptability,
-            Suggestion::Acceptability::kSelectableButUnacceptable);
-  EXPECT_THAT(
-      lc_submenu_suggestion.children,
-      testing::ElementsAre(
-          EqualsLoyaltyCardSuggestion(u"987654321987654321", u"CVS Pharmacy",
-                                      "loyalty_card_id_1",
-                                      Suggestion::LetterMonochromeIcon(u"C")),
-          EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
-                                      "loyalty_card_id_2",
-                                      Suggestion::LetterMonochromeIcon(u"T")),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsManageLoyaltyCardsSuggestion()));
-#endif  // BUILDFLAG(IS_ANDROID)
-}
-
-TEST_F(ValuableSuggestionGeneratorTest,
-       ExtendEmailSuggestionsWithLoyaltyCardSuggestions_OriginMismatch) {
+       CreateLoyaltyCardSuggestionsForMergeDeprecated_OriginMismatch) {
   const std::vector<LoyaltyCard> loyalty_cards = {LoyaltyCard(
       /*loyalty_card_id=*/ValuableId("loyalty_card_id_1"),
       /*merchant_name=*/"CVS Pharmacy",
@@ -534,7 +388,7 @@ TEST_F(ValuableSuggestionGeneratorTest,
   test_api(valuables_data_manager()).SetLoyaltyCards(loyalty_cards);
 
   std::vector<Suggestion> loyalty_card_suggestions =
-      CreateLoyaltyCardSuggestionsForMerge(
+      CreateLoyaltyCardSuggestionsForMergeDeprecated(
           valuables_data_manager(),
           MakeOrigin("https://common-matching-domain.example/test"),
           MakeOrigin("https://cross-origin.example"));
@@ -730,29 +584,75 @@ TEST_F(ValuableSuggestionGeneratorTest, LoyaltyCardsEmpty) {
               testing::IsEmpty());
 }
 
-// Tests that passing an empty list of loyalty card suggestions to
-// `MergeLoyaltyCardsAndAddressSuggestions` does not modify the input list of
-// address suggestions.
+// Tests that `CreateLoyaltyCardSuggestionsForMerge` filters standalone loyalty
+// card suggestions down to top-level affiliated entries (dropping the "All your
+// loyalty cards" submenu, undo, and top-level manage footer) and wraps them in
+// the "Loyalty cards" submenu on Desktop.
 TEST_F(ValuableSuggestionGeneratorTest,
-       MergeEmailSuggestionsWithNoLoyaltyCardSuggestions) {
-  std::vector<Suggestion> email_suggestions = {
-      Suggestion(u"buddy@gmail.com", SuggestionType::kAddressEntry),
-      Suggestion(u"theking@gmail.com", SuggestionType::kAddressEntry),
-      Suggestion(SuggestionType::kSeparator),
-      Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
-                 SuggestionType::kManageAddress)};
+       CreateLoyaltyCardSuggestionsForMerge_FiltersStandaloneSuggestions) {
+  set_last_committed_primary_main_frame_url(
+      GURL("https://domain2.example/test"));
+  field().AddFieldModifier(FieldModifier::kAutofill);
+  field().set_filling_product(FillingProduct::kLoyaltyCard);
 
-  MergeLoyaltyCardsAndAddressSuggestions(email_suggestions, {});
+  std::vector<Suggestion> standalone_suggestions =
+      GetSuggestionsForLoyaltyCards(form().ToFormData(), &form(), field(),
+                                    &field(), PasswordFormClassification(),
+                                    client());
+  std::vector<Suggestion> merged_suggestions =
+      CreateLoyaltyCardSuggestionsForMerge(std::move(standalone_suggestions));
+
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_THAT(merged_suggestions,
+              testing::ElementsAre(
+                  EqualsLoyaltyCardSuggestion(u"37262999281", u"Ticket Maester",
+                                              "loyalty_card_id_2"),
+                  EqualsLoyaltyCardSuggestion(u"998766823", u"Walgreens",
+                                              "loyalty_card_id_3")));
+#else
+  ASSERT_THAT(merged_suggestions,
+              testing::ElementsAre(EqualsSuggestion(
+                  SuggestionType::kAllLoyaltyCardsEntry,
+                  l10n_util::GetStringUTF16(
+                      IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE))));
+  const Suggestion& lc_submenu_suggestion = merged_suggestions[0];
+  EXPECT_EQ(lc_submenu_suggestion.acceptability,
+            Suggestion::Acceptability::kSelectableButUnacceptable);
+  EXPECT_THAT(lc_submenu_suggestion.children,
+              testing::ElementsAre(
+                  EqualsLoyaltyCardSuggestion(
+                      u"37262999281", u"Ticket Maester", "loyalty_card_id_2",
+                      Suggestion::LetterMonochromeIcon(u"T")),
+                  EqualsLoyaltyCardSuggestion(
+                      u"998766823", u"Walgreens", "loyalty_card_id_3",
+                      Suggestion::LetterMonochromeIcon(u"W")),
+                  EqualsSuggestion(SuggestionType::kSeparator),
+                  EqualsManageLoyaltyCardsSuggestion()));
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  EXPECT_THAT(lc_submenu_suggestion,
+              HasIcon(Suggestion::Icon::kGoogleWalletMonochrome));
+#endif
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+// Tests that `CreateLoyaltyCardSuggestionsForMerge` returns an empty list when
+// standalone suggestions only contain non-affiliated cards.
+TEST_F(ValuableSuggestionGeneratorTest,
+       CreateLoyaltyCardSuggestionsForMerge_OnlyNonAffiliatedCards) {
+  set_last_committed_primary_main_frame_url(
+      GURL("https://not-existing-domain.example/test"));
+
+  std::vector<Suggestion> standalone_suggestions =
+      GetSuggestionsForLoyaltyCards(
+          form().ToFormData(), &form(), field(), &field(),
+          PasswordFormClassification{
+              .type = PasswordFormClassification::Type::kNoPasswordForm},
+          client());
+  ASSERT_FALSE(standalone_suggestions.empty());
 
   EXPECT_THAT(
-      email_suggestions,
-      testing::ElementsAre(
-          EqualsSuggestion(SuggestionType::kAddressEntry, u"buddy@gmail.com"),
-          EqualsSuggestion(SuggestionType::kAddressEntry, u"theking@gmail.com"),
-          EqualsSuggestion(SuggestionType::kSeparator),
-          EqualsSuggestion(
-              SuggestionType::kManageAddress,
-              l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES))));
+      CreateLoyaltyCardSuggestionsForMerge(std::move(standalone_suggestions)),
+      testing::IsEmpty());
 }
 
 }  // namespace

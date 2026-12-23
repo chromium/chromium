@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/containers/extend.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
@@ -174,6 +173,36 @@ std::vector<Suggestion> GetSuggestionsForLoyaltyCards(
 }
 
 std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
+    std::vector<Suggestion> loyalty_card_suggestions) {
+  std::erase_if(loyalty_card_suggestions, [](const Suggestion& suggestion) {
+    return suggestion.type != SuggestionType::kLoyaltyCardEntry;
+  });
+  if (loyalty_card_suggestions.empty()) {
+    return {};
+  }
+#if BUILDFLAG(IS_ANDROID)
+  // No submenu on Android. Loyalty card suggestions are listed right after
+  // email suggestions.
+  return loyalty_card_suggestions;
+#else
+  std::vector<Suggestion> result;
+  Suggestion& submenu_suggestion = result.emplace_back(
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE),
+      SuggestionType::kAllLoyaltyCardsEntry);
+  submenu_suggestion.acceptability =
+      Suggestion::Acceptability::kSelectableButUnacceptable;
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  submenu_suggestion.icon = Suggestion::Icon::kGoogleWalletMonochrome;
+#endif
+  submenu_suggestion.children = std::move(loyalty_card_suggestions);
+  submenu_suggestion.children.emplace_back(SuggestionType::kSeparator);
+  submenu_suggestion.children.emplace_back(
+      CreateManageLoyaltyCardsSuggestion());
+  return result;
+#endif
+}
+
+std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMergeDeprecated(
     const ValuablesDataManager& valuables_manager,
     const url::Origin& main_frame_origin,
     const url::Origin& trigger_field_origin) {
@@ -220,24 +249,6 @@ std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
       CreateManageLoyaltyCardsSuggestion());
   return {submenu_suggestion};
 #endif
-}
-
-void MergeLoyaltyCardsAndAddressSuggestions(
-    std::vector<Suggestion>& email_suggestions,
-    std::vector<Suggestion> loyalty_card_suggestions) {
-  CHECK(!email_suggestions.empty());
-  if (loyalty_card_suggestions.empty()) {
-    return;
-  }
-#if BUILDFLAG(IS_ANDROID)
-  base::Extend(email_suggestions, std::move(loyalty_card_suggestions));
-  return;
-#else
-  // There is at least one email, separator and manage addresses suggestion.
-  CHECK_GE(email_suggestions.size(), 3u);
-
-  InsertBeforeFooter(email_suggestions, std::move(loyalty_card_suggestions));
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 LoyaltyCardSuggestionGenerator::LoyaltyCardSuggestionGenerator(

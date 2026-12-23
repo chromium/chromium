@@ -1654,9 +1654,12 @@ std::vector<Suggestion> BrowserAutofillManager::MergeWithAddressSuggestions(
          "generated. "
       << FillingProductToString(suggestions_map.begin()->first);
 
-  if (!loyalty_card_suggestions.empty()) {
-    MergeLoyaltyCardsAndAddressSuggestions(address_suggestions,
-                                           std::move(loyalty_card_suggestions));
+  if (!loyalty_card_suggestions.empty() && trigger_field &&
+      trigger_field->Type().GetLoyaltyCardType() ==
+          EMAIL_OR_LOYALTY_MEMBERSHIP_ID) {
+    MergeLoyaltyCardsAndAddressSuggestions(
+        address_suggestions, CreateLoyaltyCardSuggestionsForMerge(
+                                 std::move(loyalty_card_suggestions)));
   }
 
   if (!autocomplete_suggestions.empty() && trigger_field) {
@@ -1719,6 +1722,23 @@ void BrowserAutofillManager::MergeAutocompleteAndAddressSuggestions(
       autocomplete_suggestions.size());
 
   InsertBeforeFooter(suggestions, std::move(autocomplete_suggestions));
+}
+
+void BrowserAutofillManager::MergeLoyaltyCardsAndAddressSuggestions(
+    std::vector<Suggestion>& email_suggestions,
+    std::vector<Suggestion> loyalty_card_suggestions) {
+  if (loyalty_card_suggestions.empty()) {
+    return;
+  }
+#if BUILDFLAG(IS_ANDROID)
+  base::Extend(email_suggestions, std::move(loyalty_card_suggestions));
+  return;
+#else
+  // There is at least one email, separator and manage addresses suggestion.
+  CHECK_GE(email_suggestions.size(), 3u);
+
+  InsertBeforeFooter(email_suggestions, std::move(loyalty_card_suggestions));
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void BrowserAutofillManager::GenerateSuggestionsAndMaybeShowUIPhase1(
@@ -3435,7 +3455,7 @@ std::vector<Suggestion> BrowserAutofillManager::GetAvailableSuggestions(
                                                     field, &autofill_field);
           } else {
             std::vector<Suggestion> loyalty_cards_suggestions_for_merge =
-                CreateLoyaltyCardSuggestionsForMerge(
+                CreateLoyaltyCardSuggestionsForMergeDeprecated(
                     *valuables_manager,
                     client().GetLastCommittedPrimaryMainFrameOrigin(),
                     field.origin());
