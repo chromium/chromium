@@ -24,6 +24,7 @@
 #include "chrome/browser/net/profile_network_context_service.h"
 #include "chrome/browser/net/profile_network_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/account_reconcilor_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/enterprise/net/content/enterprise_proxy_tab_helper.h"
@@ -34,6 +35,9 @@
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/prefs/pref_service.h"
 #include "components/proxy_config/proxy_config_pref_names.h"
+#include "components/signin/core/browser/account_reconcilor.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/strings/grit/components_strings.h"
@@ -925,6 +929,26 @@ IN_PROC_BROWSER_TEST_F(EnterpriseProxyErrorBrowserTest,
 IN_PROC_BROWSER_TEST_F(
     EnterpriseProxyErrorBrowserTest,
     MAYBE_ReauthButtonRecoversEvenWhenGaiaRoutedThroughProxy) {
+  // Wait for the startup `AccountReconcilor` / `/ListAccounts` cycle from
+  // `SetUpOnMainThread()` to finish directly against `FakeGaia` before routing
+  // `kGaiaHost` through the proxy. Otherwise (notably when
+  // `kSkipListAccountsWithoutGaiaCookies` is disabled), an in-flight
+  // `/ListAccounts` hits HTTP 407 concurrently with `NavigateToURL()` and can
+  // trigger `EnterpriseProxyService`'s `kCredentialsInvalidated`
+  // `CloseAllConnections(ERR_ABORTED)` flush mid-handshake, aborting the
+  // navigation on `about:blank` instead of committing the authentication error
+  // page (crbug.com/599906187).
+  AccountReconcilor* reconcilor = AccountReconcilorFactory::GetForProfile(
+      chrome_test_utils::GetProfile(this));
+  ASSERT_TRUE(reconcilor);
+  ASSERT_TRUE(base::test::RunUntil([this, reconcilor]() {
+    return GetIdentityManager()->GetAccountsInCookieJar().AreAccountsFresh() &&
+           reconcilor->GetState() !=
+               signin_metrics::AccountReconcilorState::kRunning &&
+           reconcilor->GetState() !=
+               signin_metrics::AccountReconcilorState::kScheduled;
+  }));
+
   InvalidatePrimaryAccountCredentials();
 
   SetPvdJsonForDomain(
@@ -938,6 +962,7 @@ IN_PROC_BROWSER_TEST_F(
   domains.Append(CreateDomainPolicyEntry(kTestPvdDomain, /*use_oauth=*/false));
   SetUserProxyProvisioningDomains(std::move(domains));
   WaitForDynamicRoutesReady();
+  EXPECT_THAT(default_proxy_server().tunneled_targets(), testing::IsEmpty());
 
   content::WebContents* web_contents =
       chrome_test_utils::GetActiveWebContents(this);
@@ -948,6 +973,10 @@ IN_PROC_BROWSER_TEST_F(
                 web_contents,
                 "document.body.classList.contains('category-authentication')"));
   EXPECT_EQ(0u, origin_request_count());
+
+  // Let the post-407 `kCredentialsInvalidated` flush/refresh settle before
+  // resetting proxy stats and triggering re-authentication.
+  WaitForDynamicRoutesReady();
 
   signin::CancelAllOngoingGaiaCookieOperations(GetIdentityManager());
   signin::SetFreshnessOfAccountsInGaiaCookie(GetIdentityManager(),
