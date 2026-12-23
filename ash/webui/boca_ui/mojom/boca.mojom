@@ -438,6 +438,11 @@ interface PageHandler {
   StopPresentingOwnScreen() => (bool success);
   // Get Gemini enabled status.
   GetGeminiStatus() => (bool enabled);
+  // Switches focus to `tab_id` within the consumer's active Boca SWA window.
+  // Only valid for consumers; returns false if the feature is disabled, the
+  // tab is not in the active Boca SWA window, the session is paused, or
+  // `tab_id` is invalid.
+  SwitchToTab(int32 tab_id) => (bool success);
 };
 
 // Implemented by renderer process. There is an implementation in the browser

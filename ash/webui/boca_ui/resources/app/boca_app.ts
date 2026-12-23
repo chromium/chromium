@@ -465,6 +465,12 @@ export declare interface ClientApiDelegate {
    * Get Gemini enabled status.
    */
   getGeminiStatus(): Promise<boolean>;
+
+  /**
+   * Switch focus to the tab with the given id in the consumer's active Boca
+   * SWA window.
+   */
+  switchToTab(tabId: number): Promise<boolean>;
 }
 
 /**

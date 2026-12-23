@@ -140,6 +140,7 @@ class BocaAppHandler : public mojom::PageHandler,
   void StopPresentingOwnScreen(
       StopPresentingOwnScreenCallback callback) override;
   void GetGeminiStatus(GetGeminiStatusCallback callback) override;
+  void SwitchToTab(int32_t tab_id, SwitchToTabCallback callback) override;
 
   // mojom::Page:
   void OnStudentActivityUpdated(

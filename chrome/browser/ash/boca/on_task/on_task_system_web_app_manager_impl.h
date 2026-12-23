@@ -57,7 +57,7 @@ class OnTaskSystemWebAppManagerImpl : public OnTaskSystemWebAppManager {
   void PrepareSystemWebAppWindowForOnTask(SessionID window_id,
                                           bool close_bundle_content) override;
   SessionID GetActiveTabID() override;
-  void SwitchToTab(SessionID tab_id) override;
+  bool SwitchToTab(SessionID tab_id) override;
   void SetAllChromeTabsMuted(bool muted) override;
   bool IsWindowPinned(SessionID window_id) override;
 

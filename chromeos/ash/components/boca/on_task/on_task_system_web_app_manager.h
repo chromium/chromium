@@ -79,8 +79,9 @@ class OnTaskSystemWebAppManager {
   // there is no valid active tab, it returns `SessionID::InvalidValue()`.
   virtual SessionID GetActiveTabID() = 0;
 
-  // Switch to the tab with associated with `tab_id`.
-  virtual void SwitchToTab(SessionID tab_id) = 0;
+  // Switches to the tab associated with `tab_id` in the active Boca SWA window.
+  // Returns true if the tab was found and activated, false otherwise.
+  virtual bool SwitchToTab(SessionID tab_id) = 0;
 
   // Mute/unmute all tabs in all browser instances.
   virtual void SetAllChromeTabsMuted(bool muted) = 0;

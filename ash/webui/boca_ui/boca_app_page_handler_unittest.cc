@@ -41,6 +41,7 @@
 #include "chromeos/ash/components/boca/boca_role_util.h"
 #include "chromeos/ash/components/boca/boca_session_manager.h"
 #include "chromeos/ash/components/boca/gemini/gemini_status_fetcher.h"
+#include "chromeos/ash/components/boca/on_task/on_task_system_web_app_manager.h"
 #include "chromeos/ash/components/boca/proto/bundle.pb.h"
 #include "chromeos/ash/components/boca/proto/roster.pb.h"
 #include "chromeos/ash/components/boca/proto/session.pb.h"
@@ -66,6 +67,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/session_manager/test/user_session_test_environment.h"
+#include "components/sessions/core/session_id.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -583,6 +585,58 @@ class MockContentSettingsHandler : public ContentSettingsHandler {
               (override));
 };
 
+class MockOnTaskSystemWebAppManager : public OnTaskSystemWebAppManager {
+ public:
+  MockOnTaskSystemWebAppManager() = default;
+  ~MockOnTaskSystemWebAppManager() override = default;
+
+  MOCK_METHOD(void,
+              LaunchSystemWebAppAsync,
+              (base::OnceCallback<void(bool)>),
+              (override));
+  MOCK_METHOD(void, CloseSystemWebAppWindow, (SessionID window_id), (override));
+  MOCK_METHOD(SessionID, GetActiveSystemWebAppWindowID, (), (override));
+  MOCK_METHOD(void,
+              SetPinStateForSystemWebAppWindow,
+              (bool pinned, SessionID window_id),
+              (override));
+  MOCK_METHOD(void,
+              SetPauseStateForSystemWebAppWindow,
+              (bool paused, SessionID window_id),
+              (override));
+  MOCK_METHOD(void,
+              SetWindowTrackerForSystemWebAppWindow,
+              (SessionID window_id,
+               const std::vector<raw_ptr<boca::BocaWindowObserver>> observers),
+              (override));
+  MOCK_METHOD(
+      SessionID,
+      CreateBackgroundTabWithUrl,
+      (SessionID window_id,
+       GURL url,
+       ::boca::LockedNavigationOptions::NavigationType restriction_level),
+      (override));
+  MOCK_METHOD(
+      void,
+      SetParentTabsRestriction,
+      (SessionID window_id,
+       ::boca::LockedNavigationOptions::NavigationType restriction_level),
+      (override));
+  MOCK_METHOD(void,
+              RemoveTabsWithTabIds,
+              (SessionID window_id,
+               const std::set<SessionID>& tab_ids_to_remove),
+              (override));
+  MOCK_METHOD(void,
+              PrepareSystemWebAppWindowForOnTask,
+              (SessionID window_id, bool close_bundle_content),
+              (override));
+  MOCK_METHOD(SessionID, GetActiveTabID, (), (override));
+  MOCK_METHOD(bool, SwitchToTab, (SessionID tab_id), (override));
+  MOCK_METHOD(void, SetAllChromeTabsMuted, (bool muted), (override));
+  MOCK_METHOD(bool, IsWindowPinned, (SessionID window_id), (override));
+};
+
 class BocaAppPageHandlerTest : public AshTestBase {
  public:
   BocaAppPageHandlerTest()
@@ -649,6 +703,8 @@ class BocaAppPageHandlerTest : public AshTestBase {
 
     spotlight_service_ = std::make_unique<StrictMock<MockSpotlightService>>(
         session_manager_.get(), nullptr);
+    system_web_app_manager_ =
+        std::make_unique<NiceMock<MockOnTaskSystemWebAppManager>>();
 
     // Create the WebContents for the BrowserContext.
     web_contents_ = content::WebContents::Create(
@@ -664,6 +720,7 @@ class BocaAppPageHandlerTest : public AshTestBase {
     // Must outlive `boca_app_handler_`, which owns the ContentSettingsHandler
     // holding a raw_ref to it.
     boca_app_handler_.reset();
+    system_web_app_manager_.reset();
     host_content_settings_map_->ShutdownOnUIThread();
     host_content_settings_map_.reset();
     web_ui_.reset();
@@ -688,7 +745,9 @@ class BocaAppPageHandlerTest : public AshTestBase {
       bool is_producer,
       mojo::Remote<mojom::PageHandler>* remote,
       std::unique_ptr<FakePage>* fake_page,
-      std::unique_ptr<GeminiStatusFetcher> gemini_status_fetcher = nullptr) {
+      std::unique_ptr<GeminiStatusFetcher> gemini_status_fetcher = nullptr,
+      std::optional<OnTaskSystemWebAppManager*> system_web_app_manager =
+          std::nullopt) {
     mojo::PendingReceiver<mojom::Page> page_pending_receiver;
     remote->reset();
     // `BocaAppClient::GetSessionManager` should be called exactly once on
@@ -709,8 +768,8 @@ class BocaAppPageHandlerTest : public AshTestBase {
         session_manager(),
         /*classroom_client_impl=*/nullptr, std::move(content_settings_handler),
         std::move(fake_tab_info_collector),
-        /*system_web_app_manager=*/nullptr, &session_client_impl_,
-        std::move(gemini_status_fetcher), is_producer);
+        system_web_app_manager.value_or(system_web_app_manager_.get()),
+        &session_client_impl_, std::move(gemini_status_fetcher), is_producer);
     *fake_page = std::make_unique<FakePage>(std::move(page_pending_receiver));
     boca_app_handler->SetSpotlightService(spotlight_service_.get());
     // Explicitly set pref
@@ -793,6 +852,9 @@ class BocaAppPageHandlerTest : public AshTestBase {
     return fake_tab_info_collector_ptr_;
   }
   MockSpotlightService* spotlight_service() { return spotlight_service_.get(); }
+  MockOnTaskSystemWebAppManager* system_web_app_manager() {
+    return system_web_app_manager_.get();
+  }
   FakePage* fake_page() { return fake_page_.get(); }
   sync_preferences::TestingPrefServiceSyncable* pref_service() {
     return &pref_service_;
@@ -830,6 +892,8 @@ class BocaAppPageHandlerTest : public AshTestBase {
   std::unique_ptr<content::TestWebUI> web_ui_;
   mojo::Remote<mojom::PageHandler> remote_;
   std::unique_ptr<FakePage> fake_page_;
+  std::unique_ptr<NiceMock<MockOnTaskSystemWebAppManager>>
+      system_web_app_manager_;
   std::unique_ptr<BocaAppHandler> boca_app_handler_;
   std::unique_ptr<StrictMock<MockSpotlightService>> spotlight_service_;
   raw_ptr<content::BrowserContext> browser_context_;
@@ -4356,6 +4420,150 @@ INSTANTIATE_TEST_SUITE_P(
         BocaAppPageHandlerProducerUrlTypeTest::ParamType>& info) {
       return info.param.test_name;
     });
+
+class BocaAppPageHandlerConsumerMojomTabsTest
+    : public BocaAppPageHandlerConsumerTest {
+ public:
+  BocaAppPageHandlerConsumerMojomTabsTest() {
+    mojom_tabs_feature_list_.InitAndEnableFeature(
+        features::kBocaUseMojomForTabsAndWindows);
+  }
+
+ private:
+  base::test::ScopedFeatureList mojom_tabs_feature_list_;
+};
+
+class BocaAppPageHandlerConsumerMojomTabsDisabledTest
+    : public BocaAppPageHandlerConsumerTest {
+ public:
+  BocaAppPageHandlerConsumerMojomTabsDisabledTest() {
+    mojom_tabs_feature_list_.InitAndDisableFeature(
+        features::kBocaUseMojomForTabsAndWindows);
+  }
+
+ private:
+  base::test::ScopedFeatureList mojom_tabs_feature_list_;
+};
+
+class BocaAppPageHandlerProducerMojomTabsTest
+    : public BocaAppPageHandlerProducerTest {
+ public:
+  BocaAppPageHandlerProducerMojomTabsTest() {
+    mojom_tabs_feature_list_.InitAndEnableFeature(
+        features::kBocaUseMojomForTabsAndWindows);
+  }
+
+ private:
+  base::test::ScopedFeatureList mojom_tabs_feature_list_;
+};
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsDisabledTest,
+       SwitchToTab_FeatureDisabled) {
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->SwitchToTab(/*tab_id=*/42, future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerProducerMojomTabsTest, SwitchToTab_DeniedForProducer) {
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(_)).Times(0);
+
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  remote()->SwitchToTab(/*tab_id=*/42, base::DoNothing());
+  remote().FlushForTesting();
+  EXPECT_EQ("SwitchToTab called by producer.", bad_message);
+  EXPECT_FALSE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       SwitchToTab_DeniedOutsideBocaSwaWindow) {
+  EXPECT_CALL(*boca_app_client(), IsBocaAppWindow(_)).WillOnce(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(_)).Times(0);
+
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  remote()->SwitchToTab(/*tab_id=*/42, base::DoNothing());
+  remote().FlushForTesting();
+  EXPECT_EQ("SwitchToTab called outside of Boca SWA window.", bad_message);
+  EXPECT_FALSE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       SwitchToTab_FailsWhenNoWindowManager) {
+  mojo::Remote<mojom::PageHandler> local_remote;
+  std::unique_ptr<FakePage> local_fake_page;
+  // Save and restore the fixture's mock handler to avoid a dangling raw_ptr
+  // when `handler` is destroyed before TearDown().
+  MockContentSettingsHandler* const saved_mock =
+      mock_content_settings_handler_.get();
+  std::unique_ptr<BocaAppHandler> handler = CreateNewBocaAppHandler(
+      /*is_producer=*/false, &local_remote, &local_fake_page,
+      /*gemini_status_fetcher=*/nullptr, /*system_web_app_manager=*/nullptr);
+  mock_content_settings_handler_ = saved_mock;
+
+  base::test::TestFuture<bool> future;
+  local_remote->SwitchToTab(/*tab_id=*/42, future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(local_remote.is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       SwitchToTab_FailsWhenSessionPaused) {
+  ::boca::Session session = GetCommonActiveSessionProto();
+  (*session.mutable_student_group_configs())[kMainStudentGroupName]
+      .mutable_on_task_config()
+      ->mutable_active_bundle()
+      ->set_lock_to_app_home(true);
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(&session));
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->SwitchToTab(/*tab_id=*/42, future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       SwitchToTab_FailsForInvalidTabId) {
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->SwitchToTab(/*tab_id=*/-1, future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       SwitchToTab_SucceedsAndPropagatesResult) {
+  static constexpr SessionID kValidTabId = SessionID::FromSerializedValue(42);
+  static constexpr SessionID kMissingTabId = SessionID::FromSerializedValue(99);
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(kValidTabId))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*system_web_app_manager(), SwitchToTab(kMissingTabId))
+      .WillOnce(Return(false));
+
+  base::test::TestFuture<bool> success_future;
+  remote()->SwitchToTab(kValidTabId.id(), success_future.GetCallback());
+  EXPECT_TRUE(success_future.Get());
+
+  base::test::TestFuture<bool> missing_future;
+  remote()->SwitchToTab(kMissingTabId.id(), missing_future.GetCallback());
+  EXPECT_FALSE(missing_future.Get());
+}
 
 }  // namespace
 }  // namespace ash::boca

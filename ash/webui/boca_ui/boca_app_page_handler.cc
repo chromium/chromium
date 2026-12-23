@@ -62,6 +62,7 @@
 #include "chromeos/ui/wm/constants.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -1021,6 +1022,43 @@ void BocaAppHandler::GetGeminiStatus(GetGeminiStatusCallback callback) {
         << "Gemini status fetcher not available, fallback to default value";
     std::move(callback).Run(true);
   }
+}
+
+void BocaAppHandler::SwitchToTab(int32_t tab_id, SwitchToTabCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!features::IsBocaUseMojomForTabsAndWindowsEnabled()) {
+    std::move(callback).Run(false);
+    return;
+  }
+  if (is_producer_) {
+    receiver_.ReportBadMessage("SwitchToTab called by producer.");
+    return;
+  }
+  if (!BocaAppClient::Get()->IsBocaAppWindow(
+          web_ui_->GetWebContents()->GetTopLevelNativeWindow())) {
+    receiver_.ReportBadMessage(
+        "SwitchToTab called outside of Boca SWA window.");
+    return;
+  }
+  if (!system_web_app_manager_) {
+    std::move(callback).Run(false);
+    return;
+  }
+  ::boca::Session* const session = boca_session_manager_->GetCurrentSession();
+  if (session && session->session_state() == ::boca::Session::ACTIVE &&
+      GetSessionConfigSafe(session)
+          .on_task_config()
+          .active_bundle()
+          .lock_to_app_home()) {
+    std::move(callback).Run(false);
+    return;
+  }
+  const SessionID session_tab_id = SessionID::FromSerializedValue(tab_id);
+  if (!session_tab_id.is_valid()) {
+    std::move(callback).Run(false);
+    return;
+  }
+  std::move(callback).Run(system_web_app_manager_->SwitchToTab(session_tab_id));
 }
 
 void BocaAppHandler::OnStudentActivityUpdated(

@@ -386,6 +386,9 @@ export class ClientDelegateFactory {
       getGeminiStatus: async () => {
         return (await pageHandler.getGeminiStatus()).enabled;
       },
+      switchToTab: async (tabId: number) => {
+        return (await pageHandler.switchToTab(tabId)).success;
+      },
     };
   }
 

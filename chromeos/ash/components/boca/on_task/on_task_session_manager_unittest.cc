@@ -103,7 +103,7 @@ class OnTaskSystemWebAppManagerMock : public OnTaskSystemWebAppManager {
               (SessionID window_id, bool close_bundle_content),
               (override));
   MOCK_METHOD(SessionID, GetActiveTabID, (), (override));
-  MOCK_METHOD(void, SwitchToTab, (SessionID tab_id), (override));
+  MOCK_METHOD(bool, SwitchToTab, (SessionID tab_id), (override));
   MOCK_METHOD(void, SetAllChromeTabsMuted, (bool muted), (override));
   MOCK_METHOD(bool, IsWindowPinned, (SessionID window_id), (override));
 };

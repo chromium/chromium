@@ -419,6 +419,10 @@ class MockRemoteHandler extends PageHandlerRemote {
   override getGeminiStatus(): Promise<{enabled: boolean}> {
     return Promise.resolve({enabled: this.geminiEnabled});
   }
+
+  override switchToTab(tabId: number): Promise<{success: boolean}> {
+    return Promise.resolve({success: tabId > 0});
+  }
 }
 
 suite('ClientDelegateTest', function() {
@@ -1040,4 +1044,9 @@ suite('ClientDelegateTest', function() {
         remoteHandler.geminiEnabled = false;
         assertFalse(await clientDelegateImpl.getInstance().getGeminiStatus());
       });
+
+  test('client delegate should translate data for switch to tab', async () => {
+    assertTrue(await clientDelegateImpl.getInstance().switchToTab(1));
+    assertFalse(await clientDelegateImpl.getInstance().switchToTab(-1));
+  });
 });

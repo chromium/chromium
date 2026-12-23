@@ -778,6 +778,44 @@ IN_PROC_BROWSER_TEST_P(OnTaskSystemWebAppManagerImplBrowserTest,
   EXPECT_EQ(tab_strip_model->GetWebContentsAt(0), homepage_tab);
 }
 
+IN_PROC_BROWSER_TEST_P(OnTaskSystemWebAppManagerImplBrowserTest, SwitchToTab) {
+  // Launch Boca app for testing purposes.
+  OnTaskSystemWebAppManagerImpl system_web_app_manager(profile());
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager.LaunchSystemWebAppAsync(launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+
+  // Create a background tab and verify SwitchToTab activates it and returns
+  // true.
+  const SessionID homepage_tab_id = system_web_app_manager.GetActiveTabID();
+  ASSERT_TRUE(homepage_tab_id.is_valid());
+  const SessionID tab_id = system_web_app_manager.CreateBackgroundTabWithUrl(
+      boca_app_browser->GetSessionID(), GURL(kTestUrl),
+      LockedNavigationOptions::BLOCK_NAVIGATION);
+  ASSERT_TRUE(tab_id.is_valid());
+  EXPECT_NE(homepage_tab_id, tab_id);
+
+  EXPECT_TRUE(system_web_app_manager.SwitchToTab(tab_id));
+  EXPECT_EQ(system_web_app_manager.GetActiveTabID(), tab_id);
+
+  // Invalid or non-existent tab IDs return false.
+  EXPECT_FALSE(system_web_app_manager.SwitchToTab(SessionID::InvalidValue()));
+  EXPECT_FALSE(
+      system_web_app_manager.SwitchToTab(SessionID::FromSerializedValue(9999)));
+
+  // Switching tabs continues to work while the window is pinned (locked) in
+  // both unified and non-unified locked state modes.
+  system_web_app_manager.SetPinStateForSystemWebAppWindow(
+      /*pinned=*/true, boca_app_browser->GetSessionID());
+  EXPECT_TRUE(system_web_app_manager.SwitchToTab(homepage_tab_id));
+  EXPECT_EQ(system_web_app_manager.GetActiveTabID(), homepage_tab_id);
+  EXPECT_TRUE(system_web_app_manager.SwitchToTab(tab_id));
+  EXPECT_EQ(system_web_app_manager.GetActiveTabID(), tab_id);
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          OnTaskSystemWebAppManagerImplBrowserTest,
                          testing::Bool());

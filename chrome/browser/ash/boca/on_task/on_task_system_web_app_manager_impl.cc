@@ -399,20 +399,21 @@ SessionID OnTaskSystemWebAppManagerImpl::GetActiveTabID() {
   return tab_id;
 }
 
-void OnTaskSystemWebAppManagerImpl::SwitchToTab(SessionID tab_id) {
+bool OnTaskSystemWebAppManagerImpl::SwitchToTab(SessionID tab_id) {
   BrowserDelegate* const browser =
       GetBrowserWindowWithID(GetActiveSystemWebAppWindowID());
   if (!browser || !tab_id.is_valid()) {
-    return;
+    return false;
   }
   for (size_t idx = browser->GetWebContentsCount(); idx-- > 0;) {
     content::WebContents* const tab = browser->GetWebContentsAt(idx);
     const SessionID id = sessions::SessionTabHelper::IdForTab(tab);
     if (tab_id == id) {
       browser->ActivateWebContentsAt(idx);
-      return;
+      return true;
     }
   }
+  return false;
 }
 
 void OnTaskSystemWebAppManagerImpl::SetAllChromeTabsMuted(bool muted) {
