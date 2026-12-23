@@ -8,6 +8,11 @@
 
 namespace browser_ui {
 
+// Kill switch for deduplicating LayoutParams updates when setting bottom sheet
+// container margins.
+BASE_FEATURE(kBottomSheetDeduplicateContainerLayoutParams,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Kill switch for the fixes to how the bottom sheet hides one content and shows
 // the next queued content.
 BASE_FEATURE(kBottomSheetDeferContentSwapOnHidden,

@@ -15,6 +15,8 @@ import org.chromium.build.annotations.NullMarked;
 @JNINamespace("browser_ui")
 @NullMarked
 public final class BottomSheetFeatureMap extends FeatureMap {
+    public static final String BOTTOM_SHEET_DEDUPLICATE_CONTAINER_LAYOUT_PARAMS =
+            "BottomSheetDeduplicateContainerLayoutParams";
     public static final String BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN =
             "BottomSheetDeferContentSwapOnHidden";
     public static final String BOTTOM_SHEET_SMOOTH_KEYBOARD_TRANSITION =
@@ -23,6 +25,8 @@ public final class BottomSheetFeatureMap extends FeatureMap {
 
     private static final BottomSheetFeatureMap sInstance = new BottomSheetFeatureMap();
 
+    public static final MutableFlagWithSafeDefault sBottomSheetDeduplicateContainerLayoutParams =
+            newMutableFlagWithSafeDefault(BOTTOM_SHEET_DEDUPLICATE_CONTAINER_LAYOUT_PARAMS, true);
     public static final MutableFlagWithSafeDefault sBottomSheetDeferContentSwapOnHidden =
             newMutableFlagWithSafeDefault(BOTTOM_SHEET_DEFER_CONTENT_SWAP_ON_HIDDEN, true);
     public static final MutableFlagWithSafeDefault sBottomSheetSmoothKeyboardTransition =
