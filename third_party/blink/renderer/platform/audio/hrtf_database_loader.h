@@ -32,16 +32,11 @@
 #include <memory>
 
 #include "base/synchronization/lock.h"
-#include "base/synchronization/waitable_event.h"
 #include "third_party/blink/renderer/platform/audio/hrtf_database.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/scheduler/public/non_main_thread.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/ref_counted.h"
-
-namespace base {
-class WaitableEvent;
-}  // namespace base
 
 namespace blink {
 
@@ -80,7 +75,6 @@ class PLATFORM_EXPORT HRTFDatabaseLoader final
 
   // Called in asynchronous loading thread.
   void LoadTask();
-  void CleanupTask(base::WaitableEvent*);
 
   // `hrtf_database_lock_` guards `hrtf_database_` and `thread_lock_` guards
   // `thread_` so `WaitForLoaderThreadCompletion()` can wait for the loader

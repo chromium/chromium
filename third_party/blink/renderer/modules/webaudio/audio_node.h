@@ -137,9 +137,6 @@ class MODULES_EXPORT AudioNode : public EventTarget,
   // Returns true if the specified AudioParam was connected.
   bool DisconnectFromOutputIfConnected(unsigned output_index, AudioParam&);
 
-  // https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
-  void SendLogMessage(const String& function_name, const String& message);
-
   Member<BaseAudioContext> context_;
   scoped_refptr<DeferredTaskHandler> deferred_task_handler_;
   scoped_refptr<AudioHandler> handler_;

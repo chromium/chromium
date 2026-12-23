@@ -41,6 +41,16 @@
 
 namespace blink {
 
+namespace {
+
+// This cleanup task is needed just to make sure that the loader thread finishes
+// the load task and thus the loader thread doesn't touch thread_ any more.
+void CleanupTask(base::WaitableEvent* sync) {
+  sync->Signal();
+}
+
+}  // namespace
+
 using LoaderMap = HashMap<double, HRTFDatabaseLoader*>;
 
 // getLoaderMap() returns the static hash map that contains the mapping between
@@ -127,12 +137,6 @@ HRTFDatabase* HRTFDatabaseLoader::Database() {
   return hrtf_database_.get();
 }
 
-// This cleanup task is needed just to make sure that the loader thread finishes
-// the load task and thus the loader thread doesn't touch thread_ any more.
-void HRTFDatabaseLoader::CleanupTask(base::WaitableEvent* sync) {
-  sync->Signal();
-}
-
 void HRTFDatabaseLoader::WaitForLoaderThreadCompletion() {
   // We can lock this because this is called from either the main thread or
   // the offline audio rendering thread.
@@ -144,10 +148,9 @@ void HRTFDatabaseLoader::WaitForLoaderThreadCompletion() {
 
   base::WaitableEvent sync;
   // TODO(alexclarke): Should this be posted as a loading task?
-  PostCrossThreadTask(*thread_->GetTaskRunner(), FROM_HERE,
-                      CrossThreadBindOnce(&HRTFDatabaseLoader::CleanupTask,
-                                          CrossThreadUnretained(this),
-                                          CrossThreadUnretained(&sync)));
+  PostCrossThreadTask(
+      *thread_->GetTaskRunner(), FROM_HERE,
+      CrossThreadBindOnce(&CleanupTask, CrossThreadUnretained(&sync)));
   sync.Wait();
   thread_.reset();
 }

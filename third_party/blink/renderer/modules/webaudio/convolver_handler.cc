@@ -36,6 +36,17 @@ constexpr unsigned kMaxFftSize = 8192;
 constexpr unsigned kDefaultNumberOfInputChannels = 2;
 constexpr unsigned kDefaultNumberOfOutputChannels = 1;
 
+// Determine how many output channels to use from the number of
+// input channels and the number of channels in the impulse response
+// buffer.
+unsigned ComputeNumberOfOutputChannels(unsigned input_channels,
+                                       unsigned response_channels) {
+  // The number of output channels for a Convolver must be one or two.
+  // And can only be one if there's a mono source and a mono response
+  // buffer.
+  return ClampTo(std::max(input_channels, response_channels), 1, 2);
+}
+
 }  // namespace
 
 ConvolverHandler::ConvolverHandler(AudioNode& node, float sample_rate)
@@ -238,15 +249,6 @@ double ConvolverHandler::LatencyTime() const {
   // Since we don't want to block the Audio Device thread, we return a large
   // value instead of trying to acquire the lock.
   return std::numeric_limits<double>::infinity();
-}
-
-unsigned ConvolverHandler::ComputeNumberOfOutputChannels(
-    unsigned input_channels,
-    unsigned response_channels) const {
-  // The number of output channels for a Convolver must be one or two.
-  // And can only be one if there's a mono source and a mono response
-  // buffer.
-  return ClampTo(std::max(input_channels, response_channels), 1, 2);
 }
 
 void ConvolverHandler::SetChannelCount(unsigned channel_count,

@@ -55,6 +55,10 @@ namespace {
 using ::media::limits::kMaxWebAudioBufferSize;
 using ::media::limits::kMinWebAudioBufferSize;
 
+void SendLogMessage(const std::string& message) {
+  blink::WebRtcLogMessage(base::StrCat({"[WA]RWADI::", message}));
+}
+
 media::AudioParameters GetFallbackAudioParameters() {
   return media::AudioParameters(media::AudioParameters::AUDIO_FAKE,
                                 media::ChannelLayoutConfig::Stereo(), 48000,
@@ -541,10 +545,6 @@ RendererWebAudioDeviceImpl::GetSilentSinkTaskRunner() {
          base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
   }
   return silent_sink_task_runner_;
-}
-
-void RendererWebAudioDeviceImpl::SendLogMessage(const std::string& message) {
-  blink::WebRtcLogMessage(base::StrCat({"[WA]RWADI::", message}));
 }
 
 void RendererWebAudioDeviceImpl::CreateAudioRendererSink() {

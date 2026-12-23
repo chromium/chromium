@@ -45,6 +45,11 @@ namespace {
 // Default to stereo; `options` will update it appropriately if needed.
 constexpr uint32_t kDefaultNumberOfChannels = 2;
 
+// https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
+void SendLogMessage(const String& function_name, const String& message) {
+  WebRtcLogMessage(StrCat({"[WA]MSADN::", function_name, " ", message}).Utf8());
+}
+
 }  // namespace
 
 MediaStreamAudioDestinationNode::MediaStreamAudioDestinationNode(
@@ -157,12 +162,6 @@ void MediaStreamAudioDestinationNode::ReportDidCreate() {
 
 void MediaStreamAudioDestinationNode::ReportWillBeDestroyed() {
   GraphTracer().WillDestroyAudioNode(this);
-}
-
-void MediaStreamAudioDestinationNode::SendLogMessage(
-    const String& function_name,
-    const String& message) {
-  WebRtcLogMessage(StrCat({"[WA]MSADN::", function_name, " ", message}).Utf8());
 }
 
 }  // namespace blink

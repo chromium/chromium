@@ -56,6 +56,11 @@ bool IsScriptProcessorWithoutOutputChannels(const AudioHandler& handler) {
                  .NumberOfOutputChannels() == 0;
 }
 
+// https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
+void SendLogMessage(const String& function_name, const String& message) {
+  WebRtcLogMessage(StrCat({"[WA]AN::", function_name, " ", message}).Utf8());
+}
+
 }  // namespace
 
 AudioNode::AudioNode(BaseAudioContext& context)
@@ -634,11 +639,6 @@ void AudioNode::DidAddOutput(unsigned number_of_outputs) {
   DCHECK_EQ(number_of_outputs, connected_nodes_.size());
   connected_params_.push_back(nullptr);
   DCHECK_EQ(number_of_outputs, connected_params_.size());
-}
-
-void AudioNode::SendLogMessage(const String& function_name,
-                               const String& message) {
-  WebRtcLogMessage(StrCat({"[WA]AN::", function_name, " ", message}).Utf8());
 }
 
 bool AudioNode::HasOutputsConnected() const {

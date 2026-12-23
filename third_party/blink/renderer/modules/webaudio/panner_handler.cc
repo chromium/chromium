@@ -33,6 +33,80 @@ double EnsureFinite(double x) {
   return std::isfinite(x) ? x : 0.0;
 }
 
+// Calculates azimuth and elevation angles for a source relative to the
+// listener.
+void CalculateAzimuthElevation(double* out_azimuth,
+                               double* out_elevation,
+                               const gfx::Point3F& position,
+                               const gfx::Point3F& listener_position,
+                               const gfx::Vector3dF& listener_forward,
+                               const gfx::Vector3dF& listener_up) {
+  // Calculate the source-listener vector
+  gfx::Vector3dF source_listener = position - listener_position;
+
+  // Quick default return if the source and listener are at the same position.
+  if (!source_listener.GetNormalized(&source_listener)) {
+    *out_azimuth = 0;
+    *out_elevation = 0;
+    return;
+  }
+
+  // Align axes
+  gfx::Vector3dF listener_right =
+      gfx::CrossProduct(listener_forward, listener_up);
+  listener_right.GetNormalized(&listener_right);
+
+  gfx::Vector3dF listener_forward_norm = listener_forward;
+  listener_forward_norm.GetNormalized(&listener_forward_norm);
+
+  gfx::Vector3dF up = gfx::CrossProduct(listener_right, listener_forward_norm);
+
+  float up_projection = gfx::DotProduct(source_listener, up);
+
+  gfx::Vector3dF projected_source =
+      source_listener - gfx::ScaleVector3d(up, up_projection);
+  projected_source.GetNormalized(&projected_source);
+
+  // Don't use gfx::AngleBetweenVectorsInDegrees here.  It produces the wrong
+  // value when one of the vectors has zero length.  We know here that
+  // `projected_source` and `listener_right` are "normalized", so the dot
+  // product is good enough.
+  double azimuth = base::RadToDeg(acos(
+      ClampTo(gfx::DotProduct(projected_source, listener_right), -1.0f, 1.0f)));
+  azimuth = EnsureFinite(azimuth);  // avoid illegal values
+
+  // Source  in front or behind the listener
+  double front_back = gfx::DotProduct(projected_source, listener_forward_norm);
+  if (front_back < 0.0) {
+    azimuth = 360.0 - azimuth;
+  }
+
+  // Make azimuth relative to "front" and not "right" listener vector
+  if ((azimuth >= 0.0) && (azimuth <= 270.0)) {
+    azimuth = 90.0 - azimuth;
+  } else {
+    azimuth = 450.0 - azimuth;
+  }
+
+  // Elevation
+  double elevation =
+      90 - gfx::AngleBetweenVectorsInDegrees(source_listener, up);
+  elevation = EnsureFinite(elevation);  // avoid illegal values
+
+  if (elevation > 90.0) {
+    elevation = 180.0 - elevation;
+  } else if (elevation < -90.0) {
+    elevation = -180.0 - elevation;
+  }
+
+  if (out_azimuth) {
+    *out_azimuth = azimuth;
+  }
+  if (out_elevation) {
+    *out_elevation = elevation;
+  }
+}
+
 }  // namespace
 
 PannerHandler::PannerHandler(AudioNode& node,
@@ -570,79 +644,6 @@ void PannerHandler::SetOrientation(float x,
   orientation_z_->SetValueAtTime(z, now, exceptionState);
 
   MarkPannerAsDirty(PannerHandler::kDistanceConeGainDirty);
-}
-
-void PannerHandler::CalculateAzimuthElevation(
-    double* out_azimuth,
-    double* out_elevation,
-    const gfx::Point3F& position,
-    const gfx::Point3F& listener_position,
-    const gfx::Vector3dF& listener_forward,
-    const gfx::Vector3dF& listener_up) {
-  // Calculate the source-listener vector
-  gfx::Vector3dF source_listener = position - listener_position;
-
-  // Quick default return if the source and listener are at the same position.
-  if (!source_listener.GetNormalized(&source_listener)) {
-    *out_azimuth = 0;
-    *out_elevation = 0;
-    return;
-  }
-
-  // Align axes
-  gfx::Vector3dF listener_right =
-      gfx::CrossProduct(listener_forward, listener_up);
-  listener_right.GetNormalized(&listener_right);
-
-  gfx::Vector3dF listener_forward_norm = listener_forward;
-  listener_forward_norm.GetNormalized(&listener_forward_norm);
-
-  gfx::Vector3dF up = gfx::CrossProduct(listener_right, listener_forward_norm);
-
-  float up_projection = gfx::DotProduct(source_listener, up);
-
-  gfx::Vector3dF projected_source =
-      source_listener - gfx::ScaleVector3d(up, up_projection);
-  projected_source.GetNormalized(&projected_source);
-
-  // Don't use gfx::AngleBetweenVectorsInDegrees here.  It produces the wrong
-  // value when one of the vectors has zero length.  We know here that
-  // `projected_source` and `listener_right` are "normalized", so the dot
-  // product is good enough.
-  double azimuth = base::RadToDeg(acos(
-      ClampTo(gfx::DotProduct(projected_source, listener_right), -1.0f, 1.0f)));
-  azimuth = EnsureFinite(azimuth);  // avoid illegal values
-
-  // Source  in front or behind the listener
-  double front_back = gfx::DotProduct(projected_source, listener_forward_norm);
-  if (front_back < 0.0) {
-    azimuth = 360.0 - azimuth;
-  }
-
-  // Make azimuth relative to "front" and not "right" listener vector
-  if ((azimuth >= 0.0) && (azimuth <= 270.0)) {
-    azimuth = 90.0 - azimuth;
-  } else {
-    azimuth = 450.0 - azimuth;
-  }
-
-  // Elevation
-  double elevation =
-      90 - gfx::AngleBetweenVectorsInDegrees(source_listener, up);
-  elevation = EnsureFinite(elevation);  // avoid illegal values
-
-  if (elevation > 90.0) {
-    elevation = 180.0 - elevation;
-  } else if (elevation < -90.0) {
-    elevation = -180.0 - elevation;
-  }
-
-  if (out_azimuth) {
-    *out_azimuth = azimuth;
-  }
-  if (out_elevation) {
-    *out_elevation = elevation;
-  }
 }
 
 float PannerHandler::CalculateDistanceConeGain(

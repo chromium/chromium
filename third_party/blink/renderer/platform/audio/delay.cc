@@ -62,6 +62,18 @@ void CopyToCircularBuffer(base::span<float> buffer,
   }
 }
 
+size_t BufferLengthForDelay(double max_delay_time,
+                            double sample_rate,
+                            unsigned render_quantum_frames) {
+  // Compute the length of the buffer needed to handle a max delay of
+  // `maxDelayTime`. Add an additional render quantum frame size so we can
+  // vectorize the delay processing.  The extra space is needed so that writes
+  // to the buffer won't overlap reads from the buffer.
+  return render_quantum_frames +
+         audio_utilities::TimeToSampleFrame(max_delay_time, sample_rate,
+                                            audio_utilities::kRoundUp);
+}
+
 }  // namespace
 
 Delay::Delay(double max_delay_time,
@@ -80,18 +92,6 @@ Delay::Delay(double max_delay_time,
 
   buffer_.Allocate(buffer_length);
   buffer_.Zero();
-}
-
-size_t Delay::BufferLengthForDelay(double max_delay_time,
-                                   double sample_rate,
-                                   unsigned render_quantum_frames) const {
-  // Compute the length of the buffer needed to handle a max delay of
-  // `maxDelayTime`. Add an additional render quantum frame size so we can
-  // vectorize the delay processing.  The extra space is needed so that writes
-  // to the buffer won't overlap reads from the buffer.
-  return render_quantum_frames +
-         audio_utilities::TimeToSampleFrame(max_delay_time, sample_rate,
-                                            audio_utilities::kRoundUp);
 }
 
 double Delay::DelayTime(float sample_rate) {

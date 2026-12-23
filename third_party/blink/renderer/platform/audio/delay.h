@@ -92,10 +92,6 @@ class PLATFORM_EXPORT Delay final {
 
   double DelayTime(float sample_rate);
 
-  size_t BufferLengthForDelay(double delay_time,
-                              double sample_rate,
-                              unsigned render_quantum_frames) const;
-
   AudioFloatArray buffer_;
 
   // Time is usually best kept as a double, but AudioParams are inherently

@@ -36,6 +36,15 @@
 
 namespace blink {
 
+namespace {
+
+// https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
+void SendLogMessage(const String& function_name, const String& message) {
+  WebRtcLogMessage(StrCat({"[WA]MSASN::", function_name, " ", message}).Utf8());
+}
+
+}  // namespace
+
 MediaStreamAudioSourceNode::MediaStreamAudioSourceNode(
     AudioContext& context,
     MediaStream& media_stream,
@@ -158,11 +167,6 @@ void MediaStreamAudioSourceNode::Trace(Visitor* visitor) const {
 MediaStreamAudioSourceHandler&
 MediaStreamAudioSourceNode::GetMediaStreamAudioSourceHandler() const {
   return static_cast<MediaStreamAudioSourceHandler&>(Handler());
-}
-
-void MediaStreamAudioSourceNode::SendLogMessage(const String& function_name,
-                                                const String& message) {
-  WebRtcLogMessage(StrCat({"[WA]MSASN::", function_name, " ", message}).Utf8());
 }
 
 }  // namespace blink

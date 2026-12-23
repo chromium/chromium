@@ -108,14 +108,6 @@ class PannerHandler final : public AudioHandler {
   gfx::Point3F GetPosition() const;
   gfx::Vector3dF Orientation() const;
 
-  // Returns a combined gain attenuation for azimuth and elevation.
-  void CalculateAzimuthElevation(double* out_azimuth,
-                                 double* out_elevation,
-                                 const gfx::Point3F& position,
-                                 const gfx::Point3F& listener_position,
-                                 const gfx::Vector3dF& listener_forward,
-                                 const gfx::Vector3dF& listener_up);
-
   // Returns a combined gain attenuation for distance and sound cone.
   float CalculateDistanceConeGain(const gfx::Point3F& position,
                                   const gfx::Vector3dF& orientation,

@@ -80,9 +80,6 @@ class MODULES_EXPORT MediaStreamAudioDestinationHandler final
   // Must be called on the WebAudio rendering thread.
   void ConsumeAudio(const AudioBus* const bus, int number_of_frames);
 
-  // https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
-  void SendLogMessage(const String& function_name, const String& message);
-
   base::Lock consumer_lock_;
   // `destination_consumer_` is the `AudioConsumer` proxy that acts as a
   // thread-safe bridge between the AudioHandler on the real-time audio thread

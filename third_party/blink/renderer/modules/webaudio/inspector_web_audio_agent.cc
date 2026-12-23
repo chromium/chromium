@@ -53,6 +53,19 @@ String StripParamPrefix(const String& paramName) {
   return name_tokens.size() == 2 ? name_tokens.at(1) : "Unknown";
 }
 
+std::unique_ptr<protocol::WebAudio::BaseAudioContext> BuildProtocolContext(
+    BaseAudioContext* context) {
+  return protocol::WebAudio::BaseAudioContext::create()
+      .setContextId(context->Uuid())
+      .setContextType(GetContextTypeEnum(context))
+      .setContextState(GetContextStateEnum(context))
+      .setCallbackBufferSize(context->CallbackBufferSize())
+      .setMaxOutputChannelCount(context->MaxChannelCount())
+      .setSampleRate(context->sampleRate())
+      .setRenderQuantumSize(context->RenderQuantumFrames())
+      .build();
+}
+
 }  // namespace
 
 InspectorWebAudioAgent::InspectorWebAudioAgent(Page* page)
@@ -233,19 +246,6 @@ void InspectorWebAudioAgent::DidDisconnectNodeParam(
       source_node->Uuid(),
       destination_param->Uuid(),
       source_output_index);
-}
-
-std::unique_ptr<protocol::WebAudio::BaseAudioContext>
-InspectorWebAudioAgent::BuildProtocolContext(BaseAudioContext* context) {
-  return protocol::WebAudio::BaseAudioContext::create()
-      .setContextId(context->Uuid())
-      .setContextType(GetContextTypeEnum(context))
-      .setContextState(GetContextStateEnum(context))
-      .setCallbackBufferSize(context->CallbackBufferSize())
-      .setMaxOutputChannelCount(context->MaxChannelCount())
-      .setSampleRate(context->sampleRate())
-      .setRenderQuantumSize(context->RenderQuantumFrames())
-      .build();
 }
 
 void InspectorWebAudioAgent::Trace(Visitor* visitor) const {

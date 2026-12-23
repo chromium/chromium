@@ -53,12 +53,6 @@ class MODULES_EXPORT ConvolverHandler final : public AudioHandler {
   // the output channel count to match a 1-channel response.
   void ClearBuffer();
 
-  // Determine how many output channels to use from the number of
-  // input channels and the number of channels in the impulse response
-  // buffer.
-  unsigned ComputeNumberOfOutputChannels(unsigned input_channels,
-                                         unsigned response_channels) const;
-
   std::unique_ptr<Reverb> reverb_ GUARDED_BY(process_lock_);
   std::unique_ptr<SharedAudioBuffer> shared_buffer_ GUARDED_BY(process_lock_);
 

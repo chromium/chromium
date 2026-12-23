@@ -67,9 +67,6 @@ class MODULES_EXPORT MediaStreamAudioDestinationNode final
   void ReportWillBeDestroyed() final;
 
  private:
-  // https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
-  void SendLogMessage(const String& function_name, const String& message);
-
   Member<MediaStreamSource> source_;
   Member<MediaStream> stream_;
 };

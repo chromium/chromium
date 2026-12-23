@@ -19,6 +19,15 @@
 
 namespace blink {
 
+namespace {
+
+// https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
+void SendWebRtcLogMessage(const String& function_name, const String& message) {
+  WebRtcLogMessage(StrCat({"[WA]MSADH::", function_name, " ", message}).Utf8());
+}
+
+}  // namespace
+
 MediaStreamAudioDestinationHandler::MediaStreamAudioDestinationHandler(
     AudioNode& node,
     uint32_t number_of_channels,
@@ -29,7 +38,7 @@ MediaStreamAudioDestinationHandler::MediaStreamAudioDestinationHandler(
       mix_bus_(
           AudioBus::Create(number_of_channels,
                            GetDeferredTaskHandler().RenderQuantumFrames())) {
-  SendLogMessage(__func__, "");
+  SendWebRtcLogMessage(__func__, "");
 
   AddInput();
   consumer_bus_wrapper_.ReserveInitialCapacity(kMaxChannelCountSupported);
@@ -151,12 +160,6 @@ void MediaStreamAudioDestinationHandler::UpdatePullStatusIfNeeded() {
     Context()->GetDeferredTaskHandler().RemoveAutomaticPullNode(this);
     need_automatic_pull_ = false;
   }
-}
-
-void MediaStreamAudioDestinationHandler::SendLogMessage(
-    const String& function_name,
-    const String& message) {
-  WebRtcLogMessage(StrCat({"[WA]MSADH::", function_name, " ", message}).Utf8());
 }
 
 void MediaStreamAudioDestinationHandler::SetConsumer(

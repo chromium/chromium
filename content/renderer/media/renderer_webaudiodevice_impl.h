@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <optional>
-#include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -119,8 +118,6 @@ class CONTENT_EXPORT RendererWebAudioDeviceImpl
 
  private:
   scoped_refptr<base::SingleThreadTaskRunner> GetSilentSinkTaskRunner();
-
-  void SendLogMessage(const std::string& message);
 
   // Queries output device information for either silent or physical sink.
   media::OutputDeviceInfo GetSinkOutputDeviceInfo();

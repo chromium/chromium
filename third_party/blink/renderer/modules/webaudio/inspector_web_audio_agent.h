@@ -69,9 +69,6 @@ class MODULES_EXPORT InspectorWebAudioAgent final
   void Trace(Visitor*) const override;
 
  private:
-  std::unique_ptr<protocol::WebAudio::BaseAudioContext>
-      BuildProtocolContext(BaseAudioContext*);
-
   Member<Page> page_;
   InspectorAgentState::Boolean enabled_;
 };
