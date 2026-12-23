@@ -1,0 +1,204 @@
+%PDF-1.7
+% ò¤ô
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /MediaBox [0 0 400 400]
+  /Count 4
+  /Kids [3 0 R 5 0 R 6 0 R 7 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Contents 4 0 R
+  /Resources <<
+    /XObject <<
+      /Img50x200 9 0 R
+      /Img149x50 10 0 R
+      /Img2x2 11 0 R
+      /Img100x50 12 0 R
+    >>
+  >>
+>>
+endobj
+4 0 obj <<
+  /Length 632
+>>
+stream
+% Object 0: non-uniform scaling (50x200 raw displayed at 200x50).
+q
+200 0 0 50 10 20 cm
+/Img50x200 Do
+Q
+% Object 1: float rounding cap test (149x50 capped to 100).
+q
+149 0 0 50 10 20 cm
+/Img149x50 Do
+Q
+% Object 2: clip path (2x2 stretched to 200x50 at (30,40), clipped to right half).
+q
+130 40 100 50 re
+W n
+200 0 0 50 30 40 cm
+/Img2x2 Do
+Q
+% Object 3: empty bounds (zero scale matrix).
+q
+0 0 0 0 10 20 cm
+/Img2x2 Do
+Q
+% Object 4: matrix 90 deg CW rotation.
+q
+0 -100 50 0 10 110 cm
+/Img100x50 Do
+Q
+% Object 5: horizontal flip.
+q
+-100 0 0 50 110 10 cm
+/Img100x50 Do
+Q
+% Object 6: vertical flip.
+q
+100 0 0 -50 10 60 cm
+/Img100x50 Do
+Q
+endstream
+endobj
+5 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Rotate 90
+  /Contents 8 0 R
+  /Resources <<
+    /XObject <<
+      /Img100x50 12 0 R
+    >>
+  >>
+>>
+endobj
+6 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Rotate 180
+  /Contents 8 0 R
+  /Resources <<
+    /XObject <<
+      /Img100x50 12 0 R
+    >>
+  >>
+>>
+endobj
+7 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Rotate 270
+  /Contents 8 0 R
+  /Resources <<
+    /XObject <<
+      /Img100x50 12 0 R
+    >>
+  >>
+>>
+endobj
+8 0 obj <<
+  /Length 37
+>>
+stream
+q
+100 0 0 50 10 20 cm
+/Img100x50 Do
+Q
+endstream
+endobj
+% Shared 4-quadrant RGB image XObjects (TL=red, TR=green, BL=blue, BR=yellow).
+9 0 obj <<
+  /Type /XObject
+  /Subtype /Image
+  /Width 50
+  /Height 200
+  /BitsPerComponent 8
+  /ColorSpace /DeviceRGB
+  /Filter [/ASCIIHexDecode /FlateDecode]
+  /Length 314
+>>
+stream
+78daedcfb10d0000080241f75f1a1d82c2e212eacf919994560ba558a2a2a2a2a2a2a2a2a2a2a2a2
+a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2
+a2a2a2a2a27ad7ca7d2c8d8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a
+8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8aea9b6a01bbe0a5fd>
+endstream
+endobj
+10 0 obj <<
+  /Type /XObject
+  /Subtype /Image
+  /Width 149
+  /Height 50
+  /BitsPerComponent 8
+  /ColorSpace /DeviceRGB
+  /Filter [/ASCIIHexDecode /FlateDecode]
+  /Length 272
+>>
+stream
+78daedd2810900300c02c1ecbfb40d1da21439f805e4cc4c7a6bde760b3e7cf8f0e1c3870f1f3e7c
+f8f0e1c3870f1f3e7cf8f0e1c3870f1f3e7cf8f0e1c3870f1f3e7cf8f0e1c3870f1f3e0b9f97fd67
+75f8f0e1c3870f1f3e7cf8f0e1c3870f1f3e7cf8f0e1c3870f1f3e7cf8f0e1c3870f1f3e7cf8f0e1
+c3870f1f3e7cf8feec001a064ab0>
+endstream
+endobj
+11 0 obj <<
+  /Type /XObject
+  /Subtype /Image
+  /Width 2
+  /Height 2
+  /BitsPerComponent 8
+  /ColorSpace /DeviceRGB
+  /Filter /ASCIIHexDecode
+  /Length 25
+>>
+stream
+ff000000ff000000ffffff00>
+endstream
+endobj
+12 0 obj <<
+  /Type /XObject
+  /Subtype /Image
+  /Width 100
+  /Height 50
+  /BitsPerComponent 8
+  /ColorSpace /DeviceRGB
+  /Filter [/ASCIIHexDecode /FlateDecode]
+  /Length 207
+>>
+stream
+78daedd1810900000802c1f65fda1a43e8c0019e3333e95b63533aa358b162c58a152b56ac58b162
+c58a152b56ac58b162c58a152b56ac58b162f5282b7762df58b162c58a152b56ac58b162c58a152b
+56ac58b162c58a152b56ac58b162f5c76a0129da52ff>
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000068 00000 n 
+0000000175 00000 n 
+0000000380 00000 n 
+0000001065 00000 n 
+0000001215 00000 n 
+0000001366 00000 n 
+0000001517 00000 n 
+0000001685 00000 n 
+0000002201 00000 n 
+0000002676 00000 n 
+0000002885 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 13
+>>
+startxref
+3295
+%%EOF

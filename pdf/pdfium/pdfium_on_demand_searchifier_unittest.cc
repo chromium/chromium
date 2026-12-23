@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -26,6 +27,9 @@
 #include "pdf/test/test_client.h"
 #include "pdf/test/test_helpers.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace chrome_pdf {
 
@@ -147,8 +151,9 @@ class PDFiumOnDemandSearchifierTest : public PDFiumTestBase {
   }
 
   void MockPerformOcr(bool empty_results,
-                      const SkBitmap& /*image*/,
+                      const SkBitmap& image,
                       base::OnceCallback<void(VisualAnnotationPtr)> callback) {
+    ocr_image_sizes_.emplace_back(image.width(), image.height());
     VisualAnnotationPtr results = empty_results
                                       ? CreateEmptyAnnotation()
                                       : CreateSampleAnnotation(performed_ocrs_);
@@ -227,6 +232,9 @@ class PDFiumOnDemandSearchifierTest : public PDFiumTestBase {
   }
 
   int performed_ocrs() const { return performed_ocrs_; }
+  const std::vector<gfx::Size>& ocr_image_sizes() const {
+    return ocr_image_sizes_;
+  }
   int busy_state_changed_count() const {
     return client_.busy_state_changed_count();
   }
@@ -238,6 +246,7 @@ class PDFiumOnDemandSearchifierTest : public PDFiumTestBase {
   std::unique_ptr<PDFiumEngine> engine_;
   SearchifierTestClient client_;
   int performed_ocrs_ = 0;
+  std::vector<gfx::Size> ocr_image_sizes_;
   base::test::TestFuture<void> max_image_dimension_replied_;
 
   base::WeakPtrFactory<PDFiumOnDemandSearchifierTest> weak_factory_{this};
@@ -307,6 +316,8 @@ TEST_P(PDFiumOnDemandSearchifierTest, OnePageWithImages) {
 
   // The page has 2 images, so the text contains 2 fake OCR results.
   ASSERT_EQ(performed_ocrs(), 2);
+  EXPECT_THAT(ocr_image_sizes(),
+              testing::ElementsAre(gfx::Size(50, 50), gfx::Size(50, 50)));
   EXPECT_TRUE(page.IsPageSearchified());
   ASSERT_EQ(GetPageText(page), "OCR Text 0\r\nOCR Text 1");
 }

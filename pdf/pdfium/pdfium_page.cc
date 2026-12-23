@@ -40,7 +40,7 @@
 #include "pdf/pdfium/pdfium_api_string_buffer_adapter.h"
 #include "pdf/pdfium/pdfium_api_wrappers.h"
 #include "pdf/pdfium/pdfium_engine.h"
-#include "pdf/pdfium/pdfium_ocr.h"
+#include "pdf/pdfium/pdfium_image.h"
 #include "pdf/pdfium/pdfium_rotation.h"
 #include "pdf/pdfium/pdfium_transform.h"
 #include "pdf/pdfium/pdfium_unsupported_features.h"
@@ -63,6 +63,10 @@
 #include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+#include "pdf/pdfium/pdfium_ocr.h"
+#endif
 
 using printing::ConvertUnitFloat;
 using printing::kPixelsPerInch;
@@ -1332,13 +1336,22 @@ SkBitmap PDFiumPage::GetImageBitmap(int page_object_index,
                                     uint32_t max_image_dimension) {
   FPDF_PAGE page = GetPage();
   FPDF_PAGEOBJECT page_object = FPDFPage_GetObject(page, page_object_index);
-  return GetImageForOcr(engine_->doc(), page, page_object, max_image_dimension);
+  return GetRenderedImageBitmap(engine_->doc(), page, page_object,
+                                max_image_dimension);
 }
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 bool PDFiumPage::HasImages() {
   CalculateImages();
   return images_.size();
+}
+
+SkBitmap PDFiumPage::GetImageForOcr(int page_object_index,
+                                    uint32_t max_image_dimension) {
+  FPDF_PAGE page = GetPage();
+  FPDF_PAGEOBJECT page_object = FPDFPage_GetObject(page, page_object_index);
+  return chrome_pdf::GetImageForOcr(engine_->doc(), page, page_object,
+                                    max_image_dimension);
 }
 
 void PDFiumPage::OnSearchifyGotOcrResult(bool added_text) {

@@ -160,10 +160,10 @@ if (enable_pdf) {
       "pdfium/pdfium_engine_exports.h",
       "pdfium/pdfium_form_filler.cc",
       "pdfium/pdfium_form_filler.h",
+      "pdfium/pdfium_image.cc",
+      "pdfium/pdfium_image.h",
       "pdfium/pdfium_mem_buffer_file_write.cc",
       "pdfium/pdfium_mem_buffer_file_write.h",
-      "pdfium/pdfium_ocr.cc",
-      "pdfium/pdfium_ocr.h",
       "pdfium/pdfium_page.cc",
       "pdfium/pdfium_page.h",
       "pdfium/pdfium_permissions.cc",
@@ -307,6 +307,8 @@ if (enable_pdf) {
 
     if (enable_screen_ai_service) {
       sources += [
+        "pdfium/pdfium_ocr.cc",
+        "pdfium/pdfium_ocr.h",
         "pdfium/pdfium_on_demand_searchifier.cc",
         "pdfium/pdfium_on_demand_searchifier.h",
         "pdfium/pdfium_searchify.cc",

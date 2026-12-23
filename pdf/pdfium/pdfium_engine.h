@@ -282,7 +282,7 @@ class PDFiumEngine : public DocumentLoader::Client,
   // passing a valid `page_index`.
   std::u16string GetPageText(int page_index);
 
-  // Returns the decoded bitmap (with width and height at most
+  // Returns the rendered bitmap (with width and height at most
   // `max_image_dimension`) for the image object at `page_object_index` on the
   // page at `page_index`. Returns an empty bitmap if `page_index` or
   // `page_object_index` is out of bounds or not an image. Virtual to support

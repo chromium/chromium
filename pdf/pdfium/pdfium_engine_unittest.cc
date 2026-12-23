@@ -120,6 +120,8 @@ using ::testing::Return;
 using ::testing::SizeIs;
 using ::testing::StrictMock;
 
+constexpr uint32_t kMaxImageDimension = 4096;
+
 constexpr char kSelectTextExpectedText[] =
     "Hello, world!\nGoodbye, world!\nHello, world!\nGoodbye, world!";
 
@@ -1467,8 +1469,6 @@ TEST_P(PDFiumEngineTest, GetImageBitmap) {
   ASSERT_TRUE(engine);
   ASSERT_EQ(1, engine->GetNumberOfPages());
 
-  constexpr uint32_t kMaxImageDimension = 4096;
-
   // Out-of-bounds page index returns an empty bitmap.
   EXPECT_TRUE(engine->GetImageBitmap(1, 1, kMaxImageDimension).drawsNothing());
 
@@ -1478,11 +1478,13 @@ TEST_P(PDFiumEngineTest, GetImageBitmap) {
   EXPECT_TRUE(
       engine->GetImageBitmap(0, 1000, kMaxImageDimension).drawsNothing());
 
-  // Valid image object (index 1) returns a 50x50 bitmap.
+  // Valid image object (index 1) has a 49.9x50 PDF transform on a 50x50 image.
+  // Uniform scaling by `50 / 49.9` pushes both dimensions just past 50 in
+  // float, so PDFium's `ceil()` produces 51x51.
   SkBitmap bitmap = engine->GetImageBitmap(0, 1, kMaxImageDimension);
   EXPECT_FALSE(bitmap.drawsNothing());
-  EXPECT_EQ(50, bitmap.width());
-  EXPECT_EQ(50, bitmap.height());
+  EXPECT_EQ(51, bitmap.width());
+  EXPECT_EQ(51, bitmap.height());
 
   // Smaller `max_image_dimension` downscales the returned bitmap.
   SkBitmap downscaled_bitmap =
@@ -1490,6 +1492,21 @@ TEST_P(PDFiumEngineTest, GetImageBitmap) {
   EXPECT_FALSE(downscaled_bitmap.drawsNothing());
   EXPECT_EQ(25, downscaled_bitmap.width());
   EXPECT_EQ(25, downscaled_bitmap.height());
+}
+
+TEST_P(PDFiumEngineTest, GetImageBitmapRotatedPage) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("image_transforms.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(4, engine->GetNumberOfPages());
+
+  // Page 3 of `image_transforms.pdf` has `/Rotate 270` and a 100x50 image, so
+  // the rendered bitmap is rotated 270 degrees clockwise (50x100).
+  SkBitmap bitmap = engine->GetImageBitmap(3, 0, kMaxImageDimension);
+  ASSERT_FALSE(bitmap.drawsNothing());
+  EXPECT_EQ(50, bitmap.width());
+  EXPECT_EQ(100, bitmap.height());
 }
 
 INSTANTIATE_TEST_SUITE_P(All, PDFiumEngineTest, testing::Bool());

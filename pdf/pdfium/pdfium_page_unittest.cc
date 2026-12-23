@@ -30,11 +30,16 @@
 #include "pdf/test/test_helpers.h"
 #include "pdf/ui/thumbnail.h"
 #include "printing/units.h"
+#include "services/screen_ai/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/pdfium/public/fpdf_edit.h"
 #include "third_party/pdfium/public/fpdf_formfill.h"
 #include "third_party/pdfium/public/fpdf_transformpage.h"
+#include "third_party/skia/include/core/SkAlphaType.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkColorType.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
 #include "third_party/skia/include/core/SkPixmap.h"
@@ -56,8 +61,12 @@ namespace chrome_pdf {
 
 namespace {
 
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 // The maximum image dimension which is processed without downsampling by OCR.
 constexpr uint32_t kMaxImageDimensionForOcr = 2048;
+#endif
+
+constexpr uint32_t kMaxImageDimension = 4096;
 
 void CompareTextRuns(const AccessibilityTextRunInfo& expected_text_run,
                      const AccessibilityTextRunInfo& actual_text_run) {
@@ -159,6 +168,19 @@ void AddStrokedPath(FPDF_PAGE page, int line_count) {
   FPDFPageObj_SetStrokeColor(path, 0, 0, 0, 255);
   FPDFPath_SetDrawMode(path, FPDF_FILLMODE_NONE, /*stroke=*/true);
   FPDFPage_InsertObject(page, path);
+}
+
+void ExpectQuadrantColors(const SkBitmap& bitmap,
+                          SkColor tl,
+                          SkColor tr,
+                          SkColor bl,
+                          SkColor br) {
+  const int w = bitmap.width();
+  const int h = bitmap.height();
+  EXPECT_EQ(bitmap.getColor(w / 4, h / 4), tl);
+  EXPECT_EQ(bitmap.getColor(3 * w / 4, h / 4), tr);
+  EXPECT_EQ(bitmap.getColor(w / 4, 3 * h / 4), bl);
+  EXPECT_EQ(bitmap.getColor(3 * w / 4, 3 * h / 4), br);
 }
 
 }  // namespace
@@ -1068,9 +1090,10 @@ TEST_P(PDFiumPageImageTest, TextAndImagesWithAltText) {
 
 INSTANTIATE_TEST_SUITE_P(All, PDFiumPageImageTest, testing::Bool());
 
-using PDFiumPageImageBitmapTest = PDFiumPageImageTest;
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+using PDFiumPageImageForOcrTest = PDFiumPageImageTest;
 
-TEST_P(PDFiumPageImageBitmapTest, LowResolutionImage) {
+TEST_P(PDFiumPageImageForOcrTest, LowResolutionImage) {
   TestClient client(/*use_skia_renderer=*/GetParam());
   std::unique_ptr<PDFiumEngine> engine =
       InitializeEngine(&client, FILE_PATH_LITERAL("text_with_image.pdf"));
@@ -1082,14 +1105,14 @@ TEST_P(PDFiumPageImageBitmapTest, LowResolutionImage) {
   ASSERT_EQ(3u, page.images_.size());
 
   ASSERT_FALSE(page.images_[0].alt_text.empty());
-  SkBitmap image_bitmap = page.GetImageBitmap(page.images_[0].page_object_index,
+  SkBitmap image_bitmap = page.GetImageForOcr(page.images_[0].page_object_index,
                                               kMaxImageDimensionForOcr);
   EXPECT_FALSE(image_bitmap.drawsNothing());
   EXPECT_EQ(image_bitmap.width(), 50);
   EXPECT_EQ(image_bitmap.height(), 50);
 
   ASSERT_TRUE(page.images_[1].alt_text.empty());
-  image_bitmap = page.GetImageBitmap(page.images_[1].page_object_index,
+  image_bitmap = page.GetImageForOcr(page.images_[1].page_object_index,
                                      kMaxImageDimensionForOcr);
   EXPECT_FALSE(image_bitmap.drawsNothing());
   // While the scaled image size is 20x20, `image_data` has the same size as
@@ -1098,7 +1121,7 @@ TEST_P(PDFiumPageImageBitmapTest, LowResolutionImage) {
   EXPECT_EQ(image_bitmap.height(), 50);
 }
 
-TEST_P(PDFiumPageImageBitmapTest, HighResolutionImage) {
+TEST_P(PDFiumPageImageForOcrTest, HighResolutionImage) {
   TestClient client(/*use_skia_renderer=*/GetParam());
   std::unique_ptr<PDFiumEngine> engine =
       InitializeEngine(&client, FILE_PATH_LITERAL("big_image.pdf"));
@@ -1109,7 +1132,7 @@ TEST_P(PDFiumPageImageBitmapTest, HighResolutionImage) {
   page.PopulateImageAltText();
   ASSERT_EQ(1u, page.images_.size());
 
-  SkBitmap image_bitmap = page.GetImageBitmap(page.images_[0].page_object_index,
+  SkBitmap image_bitmap = page.GetImageForOcr(page.images_[0].page_object_index,
                                               kMaxImageDimensionForOcr);
   EXPECT_FALSE(image_bitmap.drawsNothing());
   // While the original image is 5000x5000, the returned image is
@@ -1120,7 +1143,7 @@ TEST_P(PDFiumPageImageBitmapTest, HighResolutionImage) {
             static_cast<float>(kMaxImageDimensionForOcr));
 }
 
-TEST_P(PDFiumPageImageBitmapTest, RotatedPage) {
+TEST_P(PDFiumPageImageForOcrTest, RotatedPage) {
   TestClient client(/*use_skia_renderer=*/GetParam());
   std::unique_ptr<PDFiumEngine> engine =
       InitializeEngine(&client, FILE_PATH_LITERAL("rotated_page.pdf"));
@@ -1131,7 +1154,7 @@ TEST_P(PDFiumPageImageBitmapTest, RotatedPage) {
   page.PopulateImageAltText();
   ASSERT_EQ(1u, page.images_.size());
 
-  SkBitmap image_bitmap = page.GetImageBitmap(page.images_[0].page_object_index,
+  SkBitmap image_bitmap = page.GetImageForOcr(page.images_[0].page_object_index,
                                               kMaxImageDimensionForOcr);
 
   // Page rotation does not affect the images that are sent to OCR.
@@ -1139,7 +1162,7 @@ TEST_P(PDFiumPageImageBitmapTest, RotatedPage) {
   EXPECT_EQ(image_bitmap.height(), 25);
 }
 
-TEST_P(PDFiumPageImageBitmapTest, NonImage) {
+TEST_P(PDFiumPageImageForOcrTest, NonImage) {
   TestClient client(/*use_skia_renderer=*/GetParam());
   std::unique_ptr<PDFiumEngine> engine =
       InitializeEngine(&client, FILE_PATH_LITERAL("text_with_image.pdf"));
@@ -1152,7 +1175,7 @@ TEST_P(PDFiumPageImageBitmapTest, NonImage) {
   ASSERT_EQ(1, page.images_[0].page_object_index);
 
   // Existing non-image object.
-  SkBitmap image_bitmap = page.GetImageBitmap(
+  SkBitmap image_bitmap = page.GetImageForOcr(
       /*page_object_index=*/0, kMaxImageDimensionForOcr);
   EXPECT_TRUE(image_bitmap.drawsNothing());
   EXPECT_EQ(image_bitmap.width(), 0);
@@ -1160,10 +1183,146 @@ TEST_P(PDFiumPageImageBitmapTest, NonImage) {
 
   // Out of range.
   image_bitmap =
-      page.GetImageBitmap(/*page_object_index=*/1000, kMaxImageDimensionForOcr);
+      page.GetImageForOcr(/*page_object_index=*/1000, kMaxImageDimensionForOcr);
   EXPECT_TRUE(image_bitmap.drawsNothing());
   EXPECT_EQ(image_bitmap.width(), 0);
   EXPECT_EQ(image_bitmap.height(), 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(All, PDFiumPageImageForOcrTest, testing::Bool());
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
+using PDFiumPageImageBitmapTest = PDFiumPageImageTest;
+
+TEST_P(PDFiumPageImageBitmapTest, NonUniformScaling) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("image_transforms.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(4, engine->GetNumberOfPages());
+
+  // Object 0 on page 0 is a 50x200 raw image displayed wide (200x50 pts):
+  // rendered preserves the 4:1 aspect ratio at native pixel density (800x200),
+  // or 100x25 when capped to 100.
+  PDFiumPage& page = GetPDFiumPage(*engine, 0);
+  SkBitmap rendered = page.GetImageBitmap(0, kMaxImageDimension);
+  ASSERT_FALSE(rendered.drawsNothing());
+  EXPECT_EQ(rendered.alphaType(), kUnpremul_SkAlphaType);
+  ASSERT_EQ(rendered.width(), 800);
+  ASSERT_EQ(rendered.height(), 200);
+  ExpectQuadrantColors(rendered, SK_ColorRED, SK_ColorGREEN, SK_ColorBLUE,
+                       SK_ColorYELLOW);
+
+  // Verify the image's original matrix is restored after rendering.
+  FS_MATRIX restored_matrix;
+  ASSERT_TRUE(FPDFPageObj_GetMatrix(FPDFPage_GetObject(page.GetPage(), 0),
+                                    &restored_matrix));
+  EXPECT_FLOAT_EQ(restored_matrix.a, 200.0f);
+  EXPECT_FLOAT_EQ(restored_matrix.b, 0.0f);
+  EXPECT_FLOAT_EQ(restored_matrix.c, 0.0f);
+  EXPECT_FLOAT_EQ(restored_matrix.d, 50.0f);
+  EXPECT_FLOAT_EQ(restored_matrix.e, 10.0f);
+  EXPECT_FLOAT_EQ(restored_matrix.f, 20.0f);
+
+  SkBitmap capped = page.GetImageBitmap(0, /*max_image_dimension=*/100);
+  EXPECT_EQ(capped.width(), 100);
+  EXPECT_EQ(capped.height(), 25);
+
+  EXPECT_TRUE(page.GetImageBitmap(0, /*max_image_dimension=*/0).drawsNothing());
+}
+
+TEST_P(PDFiumPageImageBitmapTest, MaxImageDimensionRounding) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("image_transforms.pdf"));
+  ASSERT_TRUE(engine);
+
+  // Object 1 on page 0 is 149x50. `149.0f * (100.0f / 149.0f)` rounds above
+  // `100.0f` in float, so without the rounding guard PDFium's `ceil()` would
+  // return width 101.
+  SkBitmap capped =
+      GetPDFiumPage(*engine, 0).GetImageBitmap(1, /*max_image_dimension=*/100);
+  ASSERT_FALSE(capped.drawsNothing());
+  EXPECT_EQ(capped.width(), 100);
+  EXPECT_EQ(capped.height(), 34);
+}
+
+TEST_P(PDFiumPageImageBitmapTest, ClipPath) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("image_transforms.pdf"));
+  ASSERT_TRUE(engine);
+
+  // Object 2 on page 0 is a 2x2 image translated to (30, 40), stretched to
+  // 200x50, and clipped to its right half [130, 230] x [40, 90].
+  SkBitmap rendered =
+      GetPDFiumPage(*engine, 0).GetImageBitmap(2, kMaxImageDimension);
+  ASSERT_FALSE(rendered.drawsNothing());
+  ASSERT_EQ(rendered.width(), 200);
+  ASSERT_EQ(rendered.height(), 50);
+  EXPECT_EQ(SkColorGetA(rendered.getColor(25, 25)), 0u);
+  EXPECT_EQ(rendered.getColor(150, 12), SK_ColorGREEN);
+  EXPECT_EQ(rendered.getColor(150, 37), SK_ColorYELLOW);
+}
+
+TEST_P(PDFiumPageImageBitmapTest, EmptyBounds) {
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("image_transforms.pdf"));
+  ASSERT_TRUE(engine);
+
+  // Object 3 on page 0 has an all-zero scale matrix and returns an empty
+  // bitmap.
+  EXPECT_TRUE(GetPDFiumPage(*engine, 0)
+                  .GetImageBitmap(3, kMaxImageDimension)
+                  .drawsNothing());
+}
+
+TEST_P(PDFiumPageImageBitmapTest, RotatedFlippedAndPageRotation) {
+  struct RotationTestCase {
+    const char* label;
+    size_t page_index;
+    int page_object_index;
+    int width;
+    int height;
+    SkColor tl;
+    SkColor tr;
+    SkColor bl;
+    SkColor br;
+  };
+
+  static constexpr std::array<RotationTestCase, 6> kTestCases = {{
+      {"matrix 90 CW", 0, 4, 50, 100, SK_ColorBLUE, SK_ColorRED, SK_ColorYELLOW,
+       SK_ColorGREEN},
+      {"horizontal flip", 0, 5, 100, 50, SK_ColorGREEN, SK_ColorRED,
+       SK_ColorYELLOW, SK_ColorBLUE},
+      {"vertical flip", 0, 6, 100, 50, SK_ColorBLUE, SK_ColorYELLOW,
+       SK_ColorRED, SK_ColorGREEN},
+      {"page rotate 90", 1, 0, 50, 100, SK_ColorBLUE, SK_ColorRED,
+       SK_ColorYELLOW, SK_ColorGREEN},
+      {"page rotate 180", 2, 0, 100, 50, SK_ColorYELLOW, SK_ColorBLUE,
+       SK_ColorGREEN, SK_ColorRED},
+      {"page rotate 270", 3, 0, 50, 100, SK_ColorGREEN, SK_ColorYELLOW,
+       SK_ColorRED, SK_ColorBLUE},
+  }};
+
+  TestClient client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine =
+      InitializeEngine(&client, FILE_PATH_LITERAL("image_transforms.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(4, engine->GetNumberOfPages());
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.label);
+    PDFiumPage& page = GetPDFiumPage(*engine, test_case.page_index);
+    SkBitmap rendered =
+        page.GetImageBitmap(test_case.page_object_index, kMaxImageDimension);
+    ASSERT_FALSE(rendered.drawsNothing());
+    ASSERT_EQ(rendered.width(), test_case.width);
+    ASSERT_EQ(rendered.height(), test_case.height);
+    ExpectQuadrantColors(rendered, test_case.tl, test_case.tr, test_case.bl,
+                         test_case.br);
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(All, PDFiumPageImageBitmapTest, testing::Bool());
