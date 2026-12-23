@@ -1903,6 +1903,7 @@ android_library("chrome_test_java_various") {
     "src/org/chromium/chrome/browser/ui/WebAppHeaderLayoutBrowserTest.java",
     "src/org/chromium/chrome/browser/ui/system/StatusBarColorControllerTest.java",
     "src/org/chromium/chrome/browser/usage_stats/TabSuspensionTest.java",
+    "src/org/chromium/chrome/browser/usage_stats/UsageStatsMultiProfileTest.java",
     "src/org/chromium/chrome/browser/video/FullscreenVideoTest.java",
     "src/org/chromium/chrome/browser/video/VideoTest.java",
     "src/org/chromium/chrome/browser/webauth/AuthenticatorImplTest.java",
