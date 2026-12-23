@@ -10,6 +10,7 @@
 #import <algorithm>
 #import <optional>
 
+#import "base/apple/bundle_locations.h"
 #import "base/ios/block_types.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
@@ -30,6 +31,7 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/disabled_buttons_tap_gesture_recognizer.h"
 #import "ios/chrome/browser/shared/ui/util/layout_constants.h"
@@ -39,6 +41,8 @@
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/public/provider/chrome/browser/lottie/lottie_animation_api.h"
+#import "ios/public/provider/chrome/browser/lottie/lottie_animation_configuration.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
@@ -70,6 +74,26 @@ constexpr CGFloat kTabGroupLabelOffset = 3;
 constexpr CGFloat kAssistantHighlightSize = 36;
 // The animation configuration for the assistant button highlight.
 constexpr CGFloat kAssistantHighlightDuration = 0.2;
+
+// Diameter of the task spinner shown while a Gemini task is running.
+constexpr CGFloat kTaskSpinnerSize = 26;
+// Border width of the static task spinner, matching the animated stroke.
+constexpr CGFloat kTaskSpinnerBorderWidth = 2;
+// Point size of the Gemini symbol inside the task spinner.
+constexpr CGFloat kTaskSpinnerSymbolPointSize = 16.3;
+// Lottie animation of the task spinner.
+NSString* const kTaskSpinnerAnimationName = @"app_bar_task_indicator_spinner";
+// The task spinner is drawn with solid strokes named "Stroke 1", so it can be
+// tinted.
+NSString* const kTaskSpinnerColorKeypath = @"**.Stroke 1.Color";
+
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+constexpr Symbol kTaskInputNeededSymbol = SymbolGeminiInputNeeded;
+constexpr Symbol kTaskDoneSymbol = SymbolGeminiTaskDone;
+#else
+constexpr Symbol kTaskInputNeededSymbol = SymbolErrorCircleFill;
+constexpr Symbol kTaskDoneSymbol = SymbolCheckmarkCircleFill;
+#endif
 
 // The spacing inside the stack view.
 constexpr CGFloat kStackViewSpacing = 4;
@@ -160,6 +184,43 @@ UIColor* InvertedButtonsForegroundColor() {
 // Returns a symbol with the common configuration.
 UIImage* AppBarSymbol(Symbol symbol) {
   return SymbolWithPointSize(symbol, kButtonSymbolPointSize);
+}
+
+// Returns the task indicator image, or `nil` to use the regular button image.
+UIImage* TaskIndicatorImage(AppBarGeminiTaskIndicatorState state) {
+  switch (state) {
+    case AppBarGeminiTaskIndicatorState::kNone:
+      return nil;
+    case AppBarGeminiTaskIndicatorState::kRunning:
+      // The smaller Gemini icon fits inside the spinner.
+      return SymbolWithPointSize(
+          AppBarAssistantButtonSymbol(AppBarAssistantButtonState::kAsk),
+          kTaskSpinnerSymbolPointSize);
+    case AppBarGeminiTaskIndicatorState::kInputNeeded:
+      return AppBarSymbol(kTaskInputNeededSymbol);
+    case AppBarGeminiTaskIndicatorState::kDone:
+      return AppBarSymbol(kTaskDoneSymbol);
+  }
+  NOTREACHED();
+}
+
+// The close action takes precedence over the task status when highlighted.
+int GeminiButtonAccessibilityLabelId(bool highlighted,
+                                     AppBarGeminiTaskIndicatorState state) {
+  if (highlighted) {
+    return IDS_IOS_APP_BAR_CLOSE_GEMINI;
+  }
+  switch (state) {
+    case AppBarGeminiTaskIndicatorState::kNone:
+      return IDS_IOS_APP_BAR_ASK_GEMINI;
+    case AppBarGeminiTaskIndicatorState::kRunning:
+      return IDS_IOS_APP_BAR_GEMINI_TASK_RUNNING;
+    case AppBarGeminiTaskIndicatorState::kInputNeeded:
+      return IDS_IOS_APP_BAR_GEMINI_TASK_INPUT_NEEDED;
+    case AppBarGeminiTaskIndicatorState::kDone:
+      return IDS_IOS_APP_BAR_GEMINI_TASK_DONE;
+  }
+  NOTREACHED();
 }
 
 // Returns the alpha for the button based on its enabled and highlighted state.
@@ -253,6 +314,18 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   UIView* _assistantHighlightView;
   // Constraints for the assistant highlight view.
   NSArray<NSLayoutConstraint*>* _assistantHighlightConstraints;
+  // The current Gemini task indicator state for the assistant button.
+  AppBarGeminiTaskIndicatorState _taskIndicatorState;
+  // Whether Reduce Motion is enabled.
+  BOOL _reduceMotionEnabled;
+  // Lazily created Lottie animation for the running task spinner; `nil` when
+  // Reduce Motion is enabled.
+  id<LottieAnimation> _taskSpinner;
+  // The static task spinner or the cached animation view. Some providers return
+  // a new view on each `animationView` call.
+  UIView* _taskSpinnerView;
+  // Constraints centering `_taskSpinnerView` on the assistant button image.
+  NSArray<NSLayoutConstraint*>* _taskSpinnerConstraints;
   // Container holding `_openNewTabBackgroundView` behind `_openNewTabButton`.
   UIView* _openNewTabButtonContainer;
   // Background circle or rounded square behind the New Tab symbol.
@@ -413,6 +486,12 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   _buttonsEnabled = YES;
   _assistantButtonEnabled = YES;
   _fullscreenProgress = 1;
+  _reduceMotionEnabled = UIAccessibilityIsReduceMotionEnabled();
+  [NSNotificationCenter.defaultCenter
+      addObserver:self
+         selector:@selector(reduceMotionStatusDidChange:)
+             name:UIAccessibilityReduceMotionStatusDidChangeNotification
+           object:nil];
 
   _assistantButton = [self createAssistantButton];
   _openNewTabButton = [self createOpenNewTabButton];
@@ -618,6 +697,28 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   [self updateNavigationButtonsAccessibilityHints];
 }
 
+- (void)setGeminiTaskIndicatorState:(AppBarGeminiTaskIndicatorState)state {
+  if (_taskIndicatorState == state) {
+    return;
+  }
+  _taskIndicatorState = state;
+  if (_assistantButtonState != AppBarAssistantButtonState::kAsk) {
+    return;
+  }
+  if (![self isAppBarVisible]) {
+    [self updateAssistantButton];
+    return;
+  }
+  [UIView transitionWithView:_assistantButton
+                    duration:kAppBarAnimationDuration
+                     options:UIViewAnimationOptionTransitionCrossDissolve |
+                             UIViewAnimationOptionAllowUserInteraction
+                  animations:^{
+                    [self updateAssistantButton];
+                  }
+                  completion:nil];
+}
+
 - (void)setAssistantButtonState:(AppBarAssistantButtonState)state
                     highlighted:(BOOL)highlighted
                         enabled:(BOOL)enabled
@@ -778,16 +879,21 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
     return;
   }
 
-  UIImage* image =
-      AppBarSymbol(AppBarAssistantButtonSymbol(_assistantButtonState));
-  // The avatar of the signed-in identity replaces the generic Account symbol.
-  if (_assistantButtonState == AppBarAssistantButtonState::kAccount &&
-      _assistantButtonAvatar) {
-    image = CircularAvatarImageMatchingSize(_assistantButtonAvatar, image.size);
+  UIImage* image = TaskIndicatorImage([self visibleTaskIndicatorState]);
+  if (!image) {
+    image = AppBarSymbol(AppBarAssistantButtonSymbol(_assistantButtonState));
+    // The avatar of the signed-in identity replaces the generic Account symbol.
+    if (_assistantButtonState == AppBarAssistantButtonState::kAccount &&
+        _assistantButtonAvatar) {
+      image =
+          CircularAvatarImageMatchingSize(_assistantButtonAvatar, image.size);
+    }
+    if (!image) {
+      image = AppBarSymbol(SymbolCameraLens);
+    }
   }
-
   UIButtonConfiguration* configuration = _assistantButton.configuration;
-  configuration.image = image ? image : AppBarSymbol(SymbolCameraLens);
+  configuration.image = image;
 
   [self animateAssistantButtonHighlight:_assistantButtonHighlighted];
 
@@ -817,9 +923,115 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   }
 
   _assistantButton.enabled = _buttonsEnabled && _assistantButtonEnabled;
+  [self updateTaskSpinner];
   [self updateAssistantButtonAccessibilityLabel];
   // Force a configuration update to refresh accessibility traits.
   [_assistantButton updateConfiguration];
+}
+
+// Returns the indicator state, or `kNone` if the Gemini button isn't showing.
+- (AppBarGeminiTaskIndicatorState)visibleTaskIndicatorState {
+  if (_assistantButtonState != AppBarAssistantButtonState::kAsk) {
+    return AppBarGeminiTaskIndicatorState::kNone;
+  }
+  return _taskIndicatorState;
+}
+
+// Updates the task spinner when Reduce Motion changes.
+- (void)reduceMotionStatusDidChange:(NSNotification*)notification {
+  [self setReduceMotionEnabled:UIAccessibilityIsReduceMotionEnabled()];
+}
+
+// Discards the old task spinner so the next button update creates the right
+// one.
+- (void)setReduceMotionEnabled:(BOOL)enabled {
+  if (_reduceMotionEnabled == enabled) {
+    return;
+  }
+  _reduceMotionEnabled = enabled;
+  if (!_taskSpinnerView && !_taskSpinner) {
+    return;
+  }
+  [_taskSpinner stop];
+  [_taskSpinnerView removeFromSuperview];
+  _taskSpinnerConstraints = nil;
+  _taskSpinnerView = nil;
+  _taskSpinner = nil;
+  [self updateAssistantButton];
+}
+
+// Lazily creates and configures the task spinner.
+- (void)createTaskSpinnerIfNeeded {
+  if (_taskSpinnerView || _taskSpinner) {
+    return;
+  }
+  if (_reduceMotionEnabled) {
+    _taskSpinnerView = [[UIView alloc] init];
+    _taskSpinnerView.layer.cornerRadius = kTaskSpinnerSize / 2;
+    _taskSpinnerView.layer.borderWidth = kTaskSpinnerBorderWidth;
+  } else {
+    LottieAnimationConfiguration* config =
+        [[LottieAnimationConfiguration alloc] init];
+    config.animationName = kTaskSpinnerAnimationName;
+    config.bundle = base::apple::FrameworkBundle();
+    config.shouldLoop = YES;
+    _taskSpinner = ios::provider::GenerateLottieAnimation(config);
+    _taskSpinnerView = [_taskSpinner animationView];
+    if (!_taskSpinnerView) {
+      return;
+    }
+  }
+  _taskSpinnerView.translatesAutoresizingMaskIntoConstraints = NO;
+  _taskSpinnerView.userInteractionEnabled = NO;
+  AddSquareConstraints(_taskSpinnerView, kTaskSpinnerSize);
+  [self updateTaskSpinnerColor];
+  [_assistantButton addSubview:_taskSpinnerView];
+}
+
+// Shows the task spinner around the assistant button image while a Gemini
+// task is running.
+- (void)updateTaskSpinner {
+  BOOL shouldShow = [self visibleTaskIndicatorState] ==
+                    AppBarGeminiTaskIndicatorState::kRunning;
+  UIImageView* imageView = shouldShow ? _assistantButton.imageView : nil;
+  if (!imageView) {
+    if (_taskSpinnerView && !_taskSpinnerView.hidden) {
+      [_taskSpinner stop];
+      _taskSpinnerView.hidden = YES;
+    }
+    return;
+  }
+
+  [self createTaskSpinnerIfNeeded];
+  UIView* spinnerView = _taskSpinnerView;
+  if (!spinnerView) {
+    return;
+  }
+  spinnerView.hidden = NO;
+  if (_taskSpinner && ![_taskSpinner isAnimationPlaying]) {
+    [_taskSpinner play];
+  }
+
+  if (_taskSpinnerConstraints.firstObject.secondItem == imageView) {
+    return;
+  }
+  [NSLayoutConstraint deactivateConstraints:_taskSpinnerConstraints];
+  _taskSpinnerConstraints = @[
+    [spinnerView.centerXAnchor constraintEqualToAnchor:imageView.centerXAnchor],
+    [spinnerView.centerYAnchor constraintEqualToAnchor:imageView.centerYAnchor],
+  ];
+  [NSLayoutConstraint activateConstraints:_taskSpinnerConstraints];
+}
+
+// Tints the task spinner with the buttons foreground color.
+- (void)updateTaskSpinnerColor {
+  UIColor* color = [ButtonsForegroundColor()
+      resolvedColorWithTraitCollection:self.traitCollection];
+  if (_reduceMotionEnabled) {
+    _taskSpinnerView.layer.borderColor = color.CGColor;
+  } else {
+    [_taskSpinner setColorValue:color forKeypath:kTaskSpinnerColorKeypath];
+  }
 }
 
 // Returns a new "Assistant" button.
@@ -1026,6 +1238,9 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   if (button == _tabGridButton) {
     _tabGridContentView.alpha = activeAlpha;
   }
+  if (button == _assistantButton) {
+    _taskSpinnerView.alpha = activeAlpha;
+  }
 
   if (button && button == _openNewTabButton) {
     [self updateOpenNewTabConfiguration:config activeAlpha:activeAlpha];
@@ -1209,26 +1424,24 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   if (!_assistantButton) {
     return;
   }
-  NSString* label;
+  int labelID;
   switch (_assistantButtonState) {
     case AppBarAssistantButtonState::kAsk:
-      label = l10n_util::GetNSString(_assistantButtonHighlighted
-                                         ? IDS_IOS_APP_BAR_CLOSE_GEMINI
-                                         : IDS_IOS_APP_BAR_ASK_GEMINI);
+      labelID = GeminiButtonAccessibilityLabelId(_assistantButtonHighlighted,
+                                                 _taskIndicatorState);
       break;
     case AppBarAssistantButtonState::kAIM:
-      label = l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GOOGLE);
+      labelID = IDS_IOS_APP_BAR_ASK_GOOGLE;
       break;
     case AppBarAssistantButtonState::kLens:
-      label = l10n_util::GetNSString(IDS_IOS_LENS_PRODUCT_NAME);
+      labelID = IDS_IOS_LENS_PRODUCT_NAME;
       break;
     case AppBarAssistantButtonState::kAccount:
-      label = (_signedIn || _incognito)
-                  ? l10n_util::GetNSString(IDS_IOS_APP_BAR_ACCOUNT)
-                  : l10n_util::GetNSString(IDS_IOS_APP_BAR_SIGN_IN);
+      labelID = (_signedIn || _incognito) ? IDS_IOS_APP_BAR_ACCOUNT
+                                          : IDS_IOS_APP_BAR_SIGN_IN;
       break;
   }
-  _assistantButton.accessibilityLabel = label;
+  _assistantButton.accessibilityLabel = l10n_util::GetNSString(labelID);
 }
 
 // Updates the accessibility label for the new tab button based on the current
@@ -1383,6 +1596,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
 
 // Updates the buttons for user interface style changes.
 - (void)updateForUserInterfaceStyle {
+  [self updateTaskSpinnerColor];
   [self updateShadowForButton:_assistantButton];
   [self updateShadowForButton:_openNewTabButton];
   [self updateShadowForButton:_tabGridButton];

@@ -40,6 +40,18 @@ enum class AppBarAssistantButtonPreferredState {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSAppBarAssistantButtonPreferredState)
 
+// State of the Gemini task indicator on the assistant button.
+enum class AppBarGeminiTaskIndicatorState {
+  // No task to indicate.
+  kNone,
+  // A Gemini task is running.
+  kRunning,
+  // A Gemini task needs the user's input, or failed and the user didn't see it.
+  kInputNeeded,
+  // A Gemini task finished and the user didn't see its result.
+  kDone,
+};
+
 // Returns the assistant button state matching `preferred_state`, or
 // `std::nullopt` if the user didn't choose any.
 std::optional<AppBarAssistantButtonState>

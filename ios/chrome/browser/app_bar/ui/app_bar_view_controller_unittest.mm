@@ -21,6 +21,8 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
+#import "ios/public/provider/chrome/browser/lottie/lottie_animation_api.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -30,6 +32,8 @@
 
 @interface AppBarViewController (Testing) <UIContextMenuInteractionDelegate>
 - (void)didTapDisabledNavigationButton;
+- (void)setReduceMotionEnabled:(BOOL)enabled;
+- (void)updateAssistantButton;
 @end
 
 namespace {
@@ -39,6 +43,24 @@ using layout_state::LayoutStateTestPassKeyFactory;
 // Enabled and dimmed button opacities.
 constexpr CGFloat kEnabledAlpha = 1.0;
 constexpr CGFloat kDisabledAlpha = 0.5;
+
+// Sets the assistant button state with default signed-out, no-avatar arguments.
+void SetAssistantButtonState(AppBarViewController* view_controller,
+                             AppBarAssistantButtonState state,
+                             bool highlighted = false,
+                             bool enabled = true) {
+  [view_controller setAssistantButtonState:state
+                               highlighted:highlighted
+                                   enabled:enabled
+                                    avatar:nil
+                                  signedIn:NO];
+}
+
+// Flushes UIButtonConfiguration updates in an unlaid-out unit test view.
+void FlushButtonConfiguration(UIButton* button) {
+  [button setNeedsUpdateConfiguration];
+  [button layoutIfNeeded];
+}
 
 // Tests for the AppBarViewController state.
 class AppBarViewControllerTest : public PlatformTest {
@@ -52,6 +74,7 @@ class AppBarViewControllerTest : public PlatformTest {
     view_controller_ = [[AppBarViewController alloc] init];
     view_controller_.layoutState = layout_state_;
     [view_controller_ view];
+    [view_controller_ setReduceMotionEnabled:NO];
   }
 
   void TearDown() override {
@@ -63,6 +86,14 @@ class AppBarViewControllerTest : public PlatformTest {
   base::test::TaskEnvironment task_environment_;
   AppBarViewController* view_controller_;
   SceneLayoutState* layout_state_;
+
+  UIView* TaskSpinnerView() {
+    return [view_controller_ valueForKey:@"taskSpinnerView"];
+  }
+
+  id<LottieAnimation> TaskSpinner() {
+    return [view_controller_ valueForKey:@"taskSpinner"];
+  }
 
   // Helper to access the private `_openNewTabButton` ivar using KVC.
   UIButton* openNewTabButton() {
@@ -513,6 +544,185 @@ TEST_F(AppBarViewControllerTest, TestAssistantButtonAccessibilityLabel) {
   EXPECT_FALSE(button.accessibilityTraits & UIAccessibilityTraitSelected);
 }
 
+// Tests that the task indicator updates the Gemini button image, spinner
+// playback, and accessibility label while Gemini is closed.
+TEST_F(AppBarViewControllerTest, TestTaskIndicatorWhileGeminiClosed) {
+  UIButton* button = assistantButton();
+  ASSERT_NE(button, nil);
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  UIImage* regular_image = button.configuration.image;
+  ASSERT_NE(regular_image, nil);
+
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kRunning];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_GEMINI_TASK_RUNNING));
+  UIImage* running_image = button.configuration.image;
+  ASSERT_NE(running_image, nil);
+  EXPECT_LT(running_image.size.width, regular_image.size.width);
+  EXPECT_LT(running_image.size.height, regular_image.size.height);
+  UIView* spinner = TaskSpinnerView();
+  id<LottieAnimation> task_spinner = TaskSpinner();
+  ASSERT_EQ(spinner.superview, button);
+  ASSERT_NE(task_spinner, nil);
+  EXPECT_FALSE(spinner.hidden);
+  EXPECT_FALSE(spinner.userInteractionEnabled);
+  EXPECT_TRUE([task_spinner isAnimationPlaying]);
+
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kInputNeeded];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_GEMINI_TASK_INPUT_NEEDED));
+  UIImage* input_needed_image = button.configuration.image;
+  ASSERT_NE(input_needed_image, nil);
+  EXPECT_NSNE(input_needed_image, regular_image);
+  EXPECT_TRUE(spinner.hidden);
+  EXPECT_FALSE([task_spinner isAnimationPlaying]);
+
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kDone];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_GEMINI_TASK_DONE));
+  UIImage* done_image = button.configuration.image;
+  ASSERT_NE(done_image, nil);
+  EXPECT_NSNE(done_image, regular_image);
+  EXPECT_NSNE(done_image, input_needed_image);
+  EXPECT_TRUE(spinner.hidden);
+  EXPECT_FALSE([task_spinner isAnimationPlaying]);
+
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kNone];
+  EXPECT_TRUE(spinner.hidden);
+  EXPECT_FALSE([task_spinner isAnimationPlaying]);
+  EXPECT_NSEQ(button.configuration.image, regular_image);
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
+}
+
+// Tests that Lens ignores task updates, switching away from Gemini hides and
+// stops the running spinner, and returning to Gemini restores the indicator.
+TEST_F(AppBarViewControllerTest, TestTaskIndicatorOnlyOnGeminiButton) {
+  UIButton* button = assistantButton();
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kLens);
+  UIImage* lens_image = button.configuration.image;
+  ASSERT_NE(lens_image, nil);
+  UIWindow* window = [[UIWindow alloc]
+      initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
+  [window addSubview:view_controller_.view];
+  ASSERT_EQ(button.window, window);
+  id mock = OCMPartialMock(view_controller_);
+  OCMReject([mock updateAssistantButton]);
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kDone];
+  EXPECT_OCMOCK_VERIFY(mock);
+  [mock stopMocking];
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_LENS_PRODUCT_NAME));
+
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk,
+                          /*highlighted=*/true);
+  UIImage* done_image = button.configuration.image;
+  ASSERT_NE(done_image, nil);
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_APP_BAR_CLOSE_GEMINI));
+
+  // Start running on Gemini, switch away to Lens, and return to Gemini.
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kRunning];
+  UIView* spinner = TaskSpinnerView();
+  id<LottieAnimation> task_spinner = TaskSpinner();
+  ASSERT_NE(spinner, nil);
+  ASSERT_NE(task_spinner, nil);
+  ASSERT_FALSE(spinner.hidden);
+  ASSERT_TRUE([task_spinner isAnimationPlaying]);
+
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kLens);
+  EXPECT_TRUE(spinner.hidden);
+  EXPECT_FALSE([task_spinner isAnimationPlaying]);
+  EXPECT_NSEQ(button.configuration.image, lens_image);
+  EXPECT_NSEQ(button.accessibilityLabel,
+              l10n_util::GetNSString(IDS_IOS_LENS_PRODUCT_NAME));
+
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  EXPECT_FALSE(spinner.hidden);
+  EXPECT_TRUE([task_spinner isAnimationPlaying]);
+
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kNone];
+  ASSERT_NE(button.configuration.image, nil);
+  EXPECT_NSNE(done_image, button.configuration.image);
+}
+
+// Tests that Reduce Motion swaps the task spinner without changing task
+// status.
+TEST_F(AppBarViewControllerTest, TestTaskSpinnerRespectsReduceMotion) {
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kRunning];
+  UIButton* button = assistantButton();
+  UIView* animated_spinner = TaskSpinnerView();
+  id<LottieAnimation> animation = TaskSpinner();
+  ASSERT_EQ(animated_spinner.superview, button);
+  ASSERT_TRUE([animation isAnimationPlaying]);
+  UIImage* running_image = button.configuration.image;
+  NSString* running_label = button.accessibilityLabel;
+
+  [view_controller_ setReduceMotionEnabled:YES];
+  EXPECT_FALSE([animation isAnimationPlaying]);
+  EXPECT_EQ(animated_spinner.superview, nil);
+  EXPECT_EQ(TaskSpinner(), nil);
+  UIView* static_spinner = TaskSpinnerView();
+  ASSERT_EQ(static_spinner.superview, button);
+  EXPECT_FALSE(static_spinner.hidden);
+  EXPECT_FALSE(static_spinner.userInteractionEnabled);
+  EXPECT_EQ(static_spinner.layer.cornerRadius, 13);
+  EXPECT_EQ(static_spinner.layer.borderWidth, 2);
+  EXPECT_NE(static_spinner.layer.borderColor, nullptr);
+  EXPECT_NSEQ(button.configuration.image, running_image);
+  EXPECT_NSEQ(button.accessibilityLabel, running_label);
+
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk,
+                          /*highlighted=*/false, /*enabled=*/false);
+  FlushButtonConfiguration(button);
+  EXPECT_FLOAT_EQ(static_spinner.alpha, kDisabledAlpha);
+  [view_controller_ setReduceMotionEnabled:NO];
+  EXPECT_EQ(static_spinner.superview, nil);
+  EXPECT_EQ(TaskSpinnerView().superview, button);
+  EXPECT_TRUE([TaskSpinner() isAnimationPlaying]);
+  EXPECT_NSEQ(button.accessibilityLabel, running_label);
+}
+
+// Tests that the running task spinner dims when the assistant button is
+// disabled or highlighted and returns to full opacity when re-enabled.
+TEST_F(AppBarViewControllerTest, TestTaskSpinnerDimsWhenDisabledOrHighlighted) {
+  UIButton* button = assistantButton();
+  ASSERT_NE(button, nil);
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kRunning];
+  UIView* spinner = TaskSpinnerView();
+  ASSERT_NE(spinner, nil);
+  EXPECT_FLOAT_EQ(spinner.alpha, kEnabledAlpha);
+
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk,
+                          /*highlighted=*/false, /*enabled=*/false);
+  FlushButtonConfiguration(button);
+  EXPECT_FLOAT_EQ(spinner.alpha, kDisabledAlpha);
+
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  FlushButtonConfiguration(button);
+  EXPECT_FLOAT_EQ(spinner.alpha, kEnabledAlpha);
+
+  button.highlighted = YES;
+  FlushButtonConfiguration(button);
+  EXPECT_FLOAT_EQ(spinner.alpha, kDisabledAlpha);
+
+  button.highlighted = NO;
+  FlushButtonConfiguration(button);
+  EXPECT_FLOAT_EQ(spinner.alpha, kEnabledAlpha);
+}
+
 using AppBarViewControllerTestManual = PlatformTest;
 
 // Tests that setting incognito before the view is loaded correctly applies
@@ -945,9 +1155,38 @@ TEST_F(AppBarViewControllerTestManual,
 
 // Expected bottom inset in the portrait layout.
 constexpr CGFloat kExpectedBottomInset = 13.0;
-// Portrait test App Bar width and icon vertical center tolerance (in points).
+// Portrait test App Bar width and icon center tolerance (in points).
 constexpr CGFloat kTestAppBarWidth = 390.0;
 constexpr CGFloat kIconCenterTolerance = 1.0;
+
+// Tests that the running glyph stays centered in the task spinner without
+// moving or resizing the assistant button.
+TEST_F(AppBarViewControllerTest, TestRunningTaskIndicatorLayout) {
+  UIView* app_bar_view = view_controller_.view;
+  app_bar_view.frame =
+      CGRectMake(0, 0, kTestAppBarWidth, AppBarHeightPortrait());
+  [view_controller_ updateForAngle:0];
+  SetAssistantButtonState(view_controller_, AppBarAssistantButtonState::kAsk);
+  [app_bar_view layoutIfNeeded];
+  UIButton* button = assistantButton();
+  CGRect regular_frame = button.frame;
+  CGSize regular_size = button.imageView.bounds.size;
+
+  [view_controller_
+      setGeminiTaskIndicatorState:AppBarGeminiTaskIndicatorState::kRunning];
+  [app_bar_view layoutIfNeeded];
+  EXPECT_TRUE(CGRectEqualToRect(button.frame, regular_frame));
+  UIView* spinner = TaskSpinnerView();
+  ASSERT_EQ(spinner.superview, button);
+  EXPECT_TRUE(CGSizeEqualToSize(spinner.bounds.size, CGSizeMake(26, 26)));
+  CGRect glyph = [button.imageView convertRect:button.imageView.bounds
+                                        toView:button];
+  ASSERT_FALSE(CGRectIsEmpty(glyph));
+  EXPECT_LT(CGRectGetWidth(glyph), regular_size.width);
+  EXPECT_LT(CGRectGetHeight(glyph), regular_size.height);
+  EXPECT_NEAR(CGRectGetMidX(glyph), spinner.center.x, kIconCenterTolerance);
+  EXPECT_NEAR(CGRectGetMidY(glyph), spinner.center.y, kIconCenterTolerance);
+}
 
 // Tests that the App Bar reserves bottom clearance in portrait, keeps
 // `kAppBarGuide` at full height, centers all five button icons, and clears the

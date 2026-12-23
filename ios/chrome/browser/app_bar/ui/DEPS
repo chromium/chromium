@@ -7,6 +7,7 @@ include_rules = [
   "+ios/chrome/browser/intents/model/intents_donation_helper.h",
   "+ios/chrome/browser/ntp/shared/metrics",
   "+ios/chrome/grit/ios_strings.h",
+  "+ios/public/provider/chrome/browser/lottie",
   "+ui/base/l10n/l10n_util_mac.h",
   # keep-sorted end
 ]

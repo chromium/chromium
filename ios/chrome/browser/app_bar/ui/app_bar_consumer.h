@@ -64,6 +64,9 @@ typedef NS_ENUM(NSUInteger, AppBarButtonType) {
 // Sets whether the active tab is currently controlled by the actor.
 - (void)setActorControlled:(BOOL)actorControlled;
 
+// Stores `state` across assistant button changes and shows it only in `kAsk`.
+- (void)setGeminiTaskIndicatorState:(AppBarGeminiTaskIndicatorState)state;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_APP_BAR_UI_APP_BAR_CONSUMER_H_

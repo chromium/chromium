@@ -19,8 +19,12 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"gemini_logo", SymbolType::kCustom};
     case SymbolGeminiFull:
       return {@"gemini_full", SymbolType::kCustom};
+    case SymbolGeminiInputNeeded:
+      return {@"gemini_input_needed", SymbolType::kCustom};
     case SymbolGeminiLiveLogo:
       return {@"gemini_live", SymbolType::kCustom};
+    case SymbolGeminiTaskDone:
+      return {@"gemini_task_done", SymbolType::kCustom};
     case SymbolGoogleDrive:
       return {@"google_drive", SymbolType::kCustom};
     case SymbolGoogleFull:

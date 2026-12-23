@@ -22,7 +22,9 @@ typedef NS_ENUM(NSInteger, Symbol) {
 #if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
   SymbolGeminiBrandedLogo,
   SymbolGeminiFull,
+  SymbolGeminiInputNeeded,
   SymbolGeminiLiveLogo,
+  SymbolGeminiTaskDone,
   SymbolGoogleDrive,
   SymbolGoogleFull,
   SymbolGoogleIconMonochrome,

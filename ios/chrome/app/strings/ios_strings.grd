@@ -776,6 +776,15 @@
       <message name="IDS_IOS_APP_BAR_GEMINI_NOT_AVAILABLE_INCOGNITO" desc="Snackbar message informing the user that Gemini is not available in Incognito mode.">
         Gemini isn't available in Incognito mode
       </message>
+      <message name="IDS_IOS_APP_BAR_GEMINI_TASK_DONE" is_accessibility_with_no_ui="true" desc="Accessibility label for the assistant button when a task that Gemini was performing in the browser finished and the user didn't see the result yet. Tapping this button opens Gemini. [iOS only]">
+        Gemini, task done
+      </message>
+      <message name="IDS_IOS_APP_BAR_GEMINI_TASK_INPUT_NEEDED" is_accessibility_with_no_ui="true" desc="Accessibility label for the assistant button when a task that Gemini is performing in the browser needs the user's input. Tapping this button opens Gemini. [iOS only]">
+        Gemini, input needed
+      </message>
+      <message name="IDS_IOS_APP_BAR_GEMINI_TASK_RUNNING" is_accessibility_with_no_ui="true" desc="Accessibility label for the assistant button while Gemini is performing a task in the browser. Tapping this button opens Gemini. [iOS only]">
+        Gemini, task running
+      </message>
       <message name="IDS_IOS_APP_BAR_SIGN_IN" desc="Title of the button opening the sign-in flow. [CHAR_LIMIT=14]" meaning="Tap this button to sign in.">
         Sign in
       </message>
