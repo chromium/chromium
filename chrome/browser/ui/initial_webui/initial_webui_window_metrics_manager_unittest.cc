@@ -7,21 +7,37 @@
 #include <optional>
 #include <utility>
 
+#include "base/callback_list.h"
+#include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+#include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/test/mock_base_window.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "base/test/scoped_command_line.h"
+#include "chrome/common/chrome_switches.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#endif
 
 namespace {
 
@@ -32,6 +48,32 @@ constexpr char kSurfaceSyncResultHistogram[] =
 constexpr char kSurfaceSyncTimeToPaintAfterBrowserPresentationHistogram[] =
     "InitialWebUI.ReloadButton.SurfaceSync.TimeToPaintAfterBrowserPresentation";
 
+class FakeExclusiveAccessContext : public ExclusiveAccessContext {
+ public:
+  explicit FakeExclusiveAccessContext(Profile* profile) : profile_(profile) {}
+  void set_is_fullscreen(bool is_fullscreen) { is_fullscreen_ = is_fullscreen; }
+  Profile* GetProfile() override { return profile_; }
+  bool IsFullscreen() const override { return is_fullscreen_; }
+  void EnterFullscreen(const url::Origin&,
+                       ExclusiveAccessBubbleType,
+                       FullscreenTabParams) override {}
+  void ExitFullscreen() override {}
+  void UpdateExclusiveAccessBubble(const ExclusiveAccessBubbleParams&,
+                                   ExclusiveAccessBubbleHideCallback) override {
+  }
+  bool IsExclusiveAccessBubbleDisplayed() const override { return false; }
+  void OnExclusiveAccessUserInput() override {}
+  content::WebContents* GetWebContentsForExclusiveAccess() override {
+    return nullptr;
+  }
+  bool CanUserEnterFullscreen() const override { return true; }
+  bool CanUserExitFullscreen() const override { return true; }
+
+ private:
+  const raw_ptr<Profile> profile_;
+  bool is_fullscreen_ = false;
+};
+
 }  // namespace
 
 class InitialWebUIWindowMetricsManagerTest : public testing::Test {
@@ -40,8 +82,14 @@ class InitialWebUIWindowMetricsManagerTest : public testing::Test {
     InitialWebUIWindowMetricsManager::ResetForTesting();
     EXPECT_CALL(browser_window_, GetProfile())
         .WillRepeatedly(testing::Return(&profile_));
+    EXPECT_CALL(testing::Const(browser_window_), GetProfile())
+        .WillRepeatedly(testing::Return(&profile_));
     EXPECT_CALL(browser_window_, GetUnownedUserDataHost())
         .WillRepeatedly(testing::ReturnRef(unowned_user_data_host_));
+    EXPECT_CALL(browser_window_, GetWindow())
+        .WillRepeatedly(testing::Return(nullptr));
+    EXPECT_CALL(browser_window_, RegisterBrowserDidClose(testing::_))
+        .WillRepeatedly([](auto) { return base::CallbackListSubscription(); });
   }
 
   void TearDown() override {
@@ -850,4 +898,236 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   EXPECT_TRUE(
       tester.GetTotalCountsForPrefix("InitialWebUI.NewWindow.").empty());
+}
+
+// Verifies that a window created in fullscreen skips metrics from construction
+// when its toolbar is hidden in fullscreen.
+TEST_F(InitialWebUIWindowMetricsManagerTest,
+       SkipsLatencyMetricsWhenWindowCreatedFullscreen) {
+  BrowserWindowCreateParams create_params(profile_, false);
+  create_params.initial_show_state = ui::mojom::WindowShowState::kFullscreen;
+  BrowserInitState init_state(std::move(create_params),
+                              unowned_user_data_host_);
+  const base::TimeTicks t = base::TimeTicks::Now();
+  auto run_window = [&](bool expect_skip) {
+    base::HistogramTester tester;
+    {
+      InitialWebUIWindowMetricsManager manager(&browser_window_);
+      EXPECT_EQ(expect_skip, manager.should_skip_latency_metrics());
+      manager.SetWindowCreationInfo(
+          initial_webui::NewWindowCreationSource::kSessionRestore, t);
+      manager.SkipStartupForTesting();
+      manager.InitPostWindowConstruction();
+      manager.OnBrowserWindowShowRequested(t + base::Milliseconds(10));
+      manager.OnBrowserWindowFirstPresentation(t + kTestLatency);
+      manager.TearDownPreBrowserWindowDestruction();
+    }
+    EXPECT_EQ(expect_skip,
+              tester.GetTotalCountsForPrefix("InitialWebUI.").empty());
+  };
+
+#if BUILDFLAG(IS_MAC)
+  profile_.GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, true);
+  run_window(/*expect_skip=*/false);
+  profile_.GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, false);
+#endif
+  run_window(/*expect_skip=*/true);
+}
+
+// Verifies runtime hidden-toolbar detection across fullscreen entry/exit,
+// `WindowFeatureController`, and (on macOS) `kShowFullscreenToolbar`.
+TEST_F(InitialWebUIWindowMetricsManagerTest,
+       HiddenToolbarBeforeFirstPaintSkipsMetrics) {
+  base::test::ScopedFeatureList feature_list(
+      blink::features::kInitialWebUISurfaceSync);
+#if BUILDFLAG(IS_MAC)
+  profile_.GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, false);
+#endif
+
+  FakeExclusiveAccessContext ea_context(&profile_);
+  ExclusiveAccessManager ea_manager(&browser_window_, &ea_context, nullptr,
+                                    nullptr);
+  testing::NiceMock<ui::MockBaseWindow> test_window;
+  bool is_fullscreen = false;
+  EXPECT_CALL(test_window, IsFullscreen()).WillRepeatedly([&]() {
+    return is_fullscreen;
+  });
+  EXPECT_CALL(browser_window_, GetWindow())
+      .WillRepeatedly(testing::Return(&test_window));
+
+  const base::TimeTicks t = base::TimeTicks::Now();
+  constexpr base::TimeDelta d = base::Milliseconds(20);
+  auto set_fs = [&](bool fs, bool notify = false) {
+    is_fullscreen = fs;
+    ea_context.set_is_fullscreen(fs);
+    if (notify) {
+      base::RunLoop run_loop;
+      base::CallbackListSubscription quit_sub =
+          ea_manager.fullscreen_controller()->RegisterOnFullscreenStateChanged(
+              run_loop.QuitClosure());
+      ea_manager.fullscreen_controller()->WindowFullscreenStateChanged();
+      run_loop.Run();
+    }
+  };
+  auto init = [&](InitialWebUIWindowMetricsManager& m) {
+    m.SetWindowCreationInfo(
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow, t);
+    m.SkipStartupForTesting();
+    m.InitPostWindowConstruction();
+  };
+  auto expect_skipped = [&](auto before_lifecycle) {
+    base::HistogramTester tester;
+    {
+      InitialWebUIWindowMetricsManager m(&browser_window_);
+      init(m);
+      before_lifecycle(m);
+      EXPECT_TRUE(m.should_skip_latency_metrics());
+      m.OnBrowserWindowShowRequested(t + d);
+      m.OnBrowserWindowFirstPresentation(t + 2 * d);
+      m.OnReloadButtonFirstPaint(t + 3 * d, false);
+      m.OnReloadButtonFirstContentfulPaint(t + 4 * d, false);
+      m.TearDownPreBrowserWindowDestruction();
+    }
+    EXPECT_TRUE(tester.GetTotalCountsForPrefix("InitialWebUI.").empty());
+  };
+
+  // Fullscreen before presentation skips all metrics even after exiting.
+  set_fs(true);
+  expect_skipped([&](auto&) { set_fs(false); });
+
+  // Fullscreen via `FullscreenController` while unpainted latches skip.
+  set_fs(false);
+  {
+    base::HistogramTester tester;
+    {
+      InitialWebUIWindowMetricsManager m(&browser_window_);
+      init(m);
+      m.OnBrowserWindowFirstPresentation(t + d);
+      EXPECT_FALSE(m.should_skip_latency_metrics());
+      set_fs(true, /*notify=*/true);
+      EXPECT_TRUE(m.should_skip_latency_metrics());
+      set_fs(false);
+      m.OnReloadButtonFirstPaint(t + 2 * d, false);
+      m.TearDownPreBrowserWindowDestruction();
+    }
+    EXPECT_TRUE(
+        tester.GetTotalCountsForPrefix("InitialWebUI.ReloadButton.").empty());
+  }
+
+  // Fullscreen entered between FP and FCP skips FCP while preserving already
+  // recorded FP and SurfaceSync metrics.
+  set_fs(false);
+  {
+    base::HistogramTester tester;
+    InitialWebUIWindowMetricsManager m(&browser_window_);
+    init(m);
+    m.OnBrowserWindowFirstPresentation(t + d);
+    m.OnReloadButtonFirstPaint(t + 2 * d, false);
+    set_fs(true, /*notify=*/true);
+    EXPECT_TRUE(m.should_skip_latency_metrics());
+    set_fs(false);
+    m.OnReloadButtonFirstContentfulPaint(t + 3 * d, false);
+    m.TearDownPreBrowserWindowDestruction();
+    VerifySurfaceSyncMetrics(
+        tester,
+        initial_webui::SurfaceSyncResult::kPaintedAfterBrowserPresentation, d);
+    tester.ExpectTotalCount(
+        "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow."
+        "ReloadButton.FirstContentfulPaint.FromConstructor3",
+        0);
+  }
+
+  // Fullscreen entered after all initial paints (including FCP) is a no-op.
+  set_fs(false);
+  {
+    base::HistogramTester tester;
+    InitialWebUIWindowMetricsManager m(&browser_window_);
+    init(m);
+    m.OnBrowserWindowFirstPresentation(t + d);
+    m.OnReloadButtonFirstPaint(t + 2 * d, false);
+    m.OnReloadButtonFirstContentfulPaint(t + 2 * d, false);
+    set_fs(true, /*notify=*/true);
+    m.TearDownPreBrowserWindowDestruction();
+    EXPECT_FALSE(m.should_skip_latency_metrics());
+    VerifySurfaceSyncMetrics(
+        tester,
+        initial_webui::SurfaceSyncResult::kPaintedAfterBrowserPresentation, d);
+  }
+
+  // Fullscreen entered before `BrowserDidClose` suppresses close metrics even
+  // before `PostFullscreenChangeNotification()` runs, while `GetWindow()` is
+  // still alive. Subsequent teardown with `GetWindow()` already nulled is safe.
+  set_fs(false);
+  {
+    base::HistogramTester tester;
+    base::RepeatingCallbackList<void(BrowserWindowInterface*)> close_callbacks;
+    EXPECT_CALL(browser_window_, RegisterBrowserDidClose(testing::_))
+        .WillRepeatedly(
+            [&](auto cb) { return close_callbacks.Add(std::move(cb)); });
+    {
+      InitialWebUIWindowMetricsManager m(&browser_window_);
+      init(m);
+      m.OnBrowserWindowFirstPresentation(t + d);
+      is_fullscreen = true;
+      close_callbacks.Notify(&browser_window_);
+      EXPECT_TRUE(m.should_skip_latency_metrics());
+      EXPECT_CALL(browser_window_, GetWindow())
+          .WillRepeatedly(testing::Return(nullptr));
+      m.TearDownPreBrowserWindowDestruction();
+    }
+    ExpectNoSurfaceSyncMetrics(tester);
+    EXPECT_CALL(browser_window_, GetWindow())
+        .WillRepeatedly(testing::Return(&test_window));
+    EXPECT_CALL(browser_window_, RegisterBrowserDidClose(testing::_))
+        .WillRepeatedly([](auto) { return base::CallbackListSubscription(); });
+  }
+
+  // `TearDownPreBrowserWindowDestruction()` on an unpainted non-skipped window
+  // when `GetWindow()` is already `nullptr` does not query
+  // `ExclusiveAccessContext::IsFullscreen()` or crash, and stops further
+  // hidden-toolbar checks.
+  set_fs(false);
+  {
+    InitialWebUIWindowMetricsManager m(&browser_window_);
+    init(m);
+    EXPECT_CALL(browser_window_, GetWindow())
+        .WillRepeatedly(testing::Return(nullptr));
+    ea_context.set_is_fullscreen(true);
+    m.TearDownPreBrowserWindowDestruction();
+    EXPECT_FALSE(m.ShouldSkipLatencyMetrics());
+    EXPECT_FALSE(m.should_skip_latency_metrics());
+    EXPECT_CALL(browser_window_, GetWindow())
+        .WillRepeatedly(testing::Return(&test_window));
+  }
+
+  // `WindowFeatureController` hiding the toolbar skips all metrics.
+  set_fs(false);
+  {
+    BrowserWindowFullscreenController fs_controller(browser_window_);
+    fs_controller.set_should_hide_ui_for_fullscreen_for_testing(true);
+    WindowFeatureController feature_controller(
+        &fs_controller, nullptr, BrowserWindowInterface::Type::TYPE_NORMAL,
+        false, unowned_user_data_host_);
+    expect_skipped([](auto&) {});
+  }
+
+#if BUILDFLAG(IS_MAC)
+  // Toggling `prefs::kShowFullscreenToolbar` off before first paint skips.
+  profile_.GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, true);
+  set_fs(true);
+  expect_skipped([&](auto& m) {
+    EXPECT_FALSE(m.should_skip_latency_metrics());
+    profile_.GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, false);
+  });
+
+  // `--kiosk` hides the toolbar in fullscreen even with always-show enabled.
+  profile_.GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, true);
+  set_fs(true);
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+        switches::kKioskMode);
+    expect_skipped([](auto&) {});
+  }
+#endif
 }

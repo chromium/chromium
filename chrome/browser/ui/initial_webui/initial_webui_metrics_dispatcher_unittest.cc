@@ -8,6 +8,7 @@
 
 #include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_metrics_service.h"
@@ -22,6 +23,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/test/mock_base_window.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#endif
 
 namespace {
 
@@ -41,6 +47,8 @@ class InitialWebUIMetricsDispatcherTest
         .WillRepeatedly(testing::Return(profile()));
     EXPECT_CALL(browser_window_, GetUnownedUserDataHost())
         .WillRepeatedly(testing::ReturnRef(unowned_user_data_host_));
+    EXPECT_CALL(browser_window_, GetWindow())
+        .WillRepeatedly(testing::Return(nullptr));
   }
 
   MockBrowserWindowInterface browser_window_;
@@ -427,6 +435,42 @@ TEST_F(InitialWebUIMetricsDispatcherTest,
       ->OnCreated();
 
   histograms.ExpectTotalCount("InitialWebUI.View.Creation", 0);
+}
+
+// Verifies that hidden-toolbar detection runs before recording startup metrics
+// or tripping global startup latches, even if fullscreen entered before an
+// async `FullscreenController` notification ran.
+TEST_F(InitialWebUIMetricsDispatcherTest,
+       SkipsStartupMetricsWhenToolbarHiddenBeforeNotification) {
+#if BUILDFLAG(IS_MAC)
+  profile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar, false);
+#endif
+  testing::NiceMock<ui::MockBaseWindow> test_window;
+  EXPECT_CALL(test_window, IsFullscreen())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(browser_window_, GetWindow())
+      .WillRepeatedly(testing::Return(&test_window));
+
+  const base::TimeTicks t = base::TimeTicks::Now();
+  auto expect_unlatched_skipped = [&](auto dispatch_fn) {
+    base::HistogramTester histograms;
+    InitialWebUIWindowMetricsManager manager(&browser_window_);
+    manager.SetWindowCreationInfo(
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow, t);
+    ASSERT_FALSE(manager.should_skip_latency_metrics());
+    dispatch_fn(manager.GetMetricsDispatcher());
+    EXPECT_TRUE(manager.should_skip_latency_metrics());
+    EXPECT_TRUE(histograms.GetTotalCountsForPrefix("InitialWebUI.").empty());
+  };
+
+  expect_unlatched_skipped(
+      [&](auto& d) { d.OnCommit(t, t + base::Milliseconds(10)); });
+  expect_unlatched_skipped([&](auto& d) { d.OnFirstPaint(t + kTestLatency); });
+  expect_unlatched_skipped(
+      [&](auto& d) { d.OnFirstContentfulPaint(t + kTestLatency); });
+  EXPECT_FALSE(InitialWebUIMetricsService::IsStartupFirstPaintRecorded());
+  EXPECT_FALSE(
+      InitialWebUIMetricsService::IsStartupFirstContentfulPaintRecorded());
 }
 
 }  // namespace

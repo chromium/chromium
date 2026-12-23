@@ -1079,6 +1079,8 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
                                                                      browser);
     }
 
+    initial_webui_window_metrics_manager_->InitPostWindowConstruction();
+
     if (MobilePromoOnDesktopEnabled()) {
       ios_promo_controller_ =
           GetUserDataFactory().CreateInstance<IOSPromoController>(*browser,
@@ -1213,6 +1215,10 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   omnibox_latency_tracker_.reset();
   memory_saver_opt_in_iph_controller_.reset();
   ios_promo_controller_.reset();
+  if (initial_webui_window_metrics_manager_) {
+    initial_webui_window_metrics_manager_
+        ->TearDownPreBrowserWindowDestruction();
+  }
   if (chrome_labs_coordinator_) {
     chrome_labs_coordinator_->TearDown();
   }

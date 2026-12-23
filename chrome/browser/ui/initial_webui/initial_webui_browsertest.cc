@@ -135,6 +135,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
+#endif
+
 namespace initial_webui {
 namespace {
 
@@ -1339,6 +1343,59 @@ IN_PROC_BROWSER_TEST_F(InitialWebUISurfaceSyncBrowserTest,
 
   // Assert that the FirstPaintGap is 0.
   histogram_tester.ExpectUniqueSample(expected_metric, 0, 1);
+}
+
+// Verifies that a normal browser window entering fullscreen (hiding its
+// toolbar) before first paint skips `InitialWebUI.*` latency and
+// `SurfaceSync.*` metrics.
+IN_PROC_BROWSER_TEST_F(InitialWebUISurfaceSyncBrowserTest,
+                       FullscreenBeforeFirstPaintSkipsMetrics) {
+  // Wait for the startup browser's surface-sync result to settle so it does
+  // not land inside `histogram_tester`.
+  ASSERT_TRUE(base::test::RunUntil([]() {
+    auto* histogram = base::StatisticsRecorder::FindHistogram(
+        "InitialWebUI.ReloadButton.SurfaceSync.Result");
+    return histogram && histogram->SnapshotSamples()->TotalCount() >= 1;
+  }));
+
+#if BUILDFLAG(IS_MAC)
+  ui::test::ScopedFakeNSWindowFullscreen fake_fullscreen;
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar,
+                                                  false);
+#endif
+
+  base::HistogramTester histogram_tester;
+
+  BrowserWindowCreateParams params(browser()->GetProfile(),
+                                   /*from_user_gesture=*/true);
+  BrowserWindowInterface* fullscreen_browser =
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNewEmptyWindow);
+  auto* fullscreen_manager =
+      InitialWebUIWindowMetricsManager::From(fullscreen_browser);
+  ASSERT_TRUE(fullscreen_manager);
+  fullscreen_manager->SkipStartupForTesting();
+
+  ASSERT_TRUE(AddTabAtIndexToBrowser(fullscreen_browser, 0,
+                                     GURL(url::kAboutBlankURL),
+                                     ui::PAGE_TRANSITION_AUTO_TOPLEVEL));
+
+  ui_test_utils::ToggleFullscreenModeAndWait(fullscreen_browser);
+  EXPECT_TRUE(fullscreen_browser->GetWindow()->IsFullscreen());
+  EXPECT_TRUE(fullscreen_manager->should_skip_latency_metrics());
+
+  fullscreen_browser->GetWindow()->Show();
+  content::WaitForCopyableViewInWebContents(
+      fullscreen_browser->GetTabStripModel()->GetActiveWebContents());
+  CloseBrowserSynchronously(fullscreen_browser);
+
+  EXPECT_TRUE(
+      histogram_tester.GetTotalCountsForPrefix("InitialWebUI.NewWindow.")
+          .empty());
+  EXPECT_TRUE(
+      histogram_tester
+          .GetTotalCountsForPrefix("InitialWebUI.ReloadButton.SurfaceSync.")
+          .empty());
 }
 
 // TODO(crbug.com/507317176): The following two tests now only work on Windows

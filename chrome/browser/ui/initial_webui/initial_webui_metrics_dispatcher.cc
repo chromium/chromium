@@ -61,7 +61,7 @@ void InitialWebUIMetricsDispatcher::OnFirstPaint(base::TimeTicks paint_time) {
   // which have no manager), minimized windows, and `SkipStartupForTesting()`
   // are all respected.
   InitialWebUIWindowMetricsManager* manager = GetWindowMetricsManager();
-  if (!manager || manager->should_skip_latency_metrics()) {
+  if (!manager || manager->ShouldSkipLatencyMetrics()) {
     return;
   }
 
@@ -86,7 +86,7 @@ void InitialWebUIMetricsDispatcher::OnFirstContentfulPaint(
   is_first_contentful_paint_handled_ = true;
 
   InitialWebUIWindowMetricsManager* manager = GetWindowMetricsManager();
-  if (!manager || manager->should_skip_latency_metrics()) {
+  if (!manager || manager->ShouldSkipLatencyMetrics()) {
     return;
   }
 
@@ -111,7 +111,7 @@ void InitialWebUIMetricsDispatcher::FlushMetricsToManager() {
   }
 
   if (renderer_process_times_.has_value()) {
-    if (!manager->should_skip_latency_metrics() &&
+    if (!manager->ShouldSkipLatencyMetrics() &&
         !manager->should_skip_startup_metrics()) {
       InitialWebUIMetricsService* service = GetService();
       CHECK(service);

@@ -7,11 +7,17 @@
 
 #include <optional>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_metrics_dispatcher.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "components/prefs/pref_change_registrar.h"
+#endif
 
 class BrowserWindowInterface;
 class InitialWebUIMetricsService;
@@ -87,8 +93,21 @@ class InitialWebUIWindowMetricsManager {
   // Called when the reload button renderer process terminates or crashes.
   void OnReloadButtonRenderProcessGone();
 
-  // Returns true if latency metrics should be skipped for this window (e.g.
-  // when the window is initially shown or restored in a minimized state).
+  // Subscribes to fullscreen state changes and (on macOS) toolbar visibility
+  // preferences once `ExclusiveAccessManager` and the window exist, and checks
+  // current toolbar visibility.
+  void InitPostWindowConstruction();
+
+  // Drops toolbar-visibility and close subscriptions before teardown.
+  void TearDownPreBrowserWindowDestruction();
+
+  // Re-checks current toolbar visibility before returning whether latency
+  // metrics should be skipped for this window (e.g. when the window is
+  // initially shown or restored in a minimized state, or when its toolbar is
+  // hidden before initial paints complete).
+  bool ShouldSkipLatencyMetrics();
+
+  // Returns the latched skip state without re-querying window state.
   bool should_skip_latency_metrics() const {
     return should_skip_latency_metrics_;
   }
@@ -153,6 +172,11 @@ class InitialWebUIWindowMetricsManager {
   // Helper to emit the delta metric once both timestamps are available.
   void RecordPaintDeltaIfAvailable();
 
+  bool HasCompletedInitialPaints() const;
+  void OnBrowserDidClose(BrowserWindowInterface* browser);
+  void MaybeSkipMetricsForHiddenToolbar();
+  void StopObservingToolbarVisibility();
+
   // The service used to record metrics. Never null.
   const raw_ptr<InitialWebUIMetricsService> metrics_service_;
 
@@ -190,6 +214,14 @@ class InitialWebUIWindowMetricsManager {
   bool skip_startup_metrics_for_testing_ = false;
   bool was_created_with_existing_windows_ = false;
   bool should_skip_latency_metrics_ = false;
+  bool reload_button_first_contentful_paint_recorded_ = false;
+  bool is_torn_down_ = false;
+
+  base::CallbackListSubscription browser_did_close_subscription_;
+  base::CallbackListSubscription fullscreen_state_changed_subscription_;
+#if BUILDFLAG(IS_MAC)
+  PrefChangeRegistrar pref_change_registrar_;
+#endif
 };
 
 #endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_
