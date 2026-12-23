@@ -5682,11 +5682,14 @@ void BrowserActions::InitializeSubmenuActions() {
                  ? kAccountCircleIcon
                  : kAccountCircleChromeRefreshOldIcon);
 
-  const int profile_title_id =
-      profile_->IsIncognitoProfile()
-          ? IDS_INCOGNITO_PROFILE_MENU_TITLE
-          : (profile_->IsGuestSession() ? IDS_GUEST_PROFILE_NAME
-                                        : IDS_SINGLE_PROFILE_DISPLAY_NAME);
+  int profile_title_id = IDS_SINGLE_PROFILE_DISPLAY_NAME;
+  if (profile_->IsEnterpriseIsolatedModeProfile()) {
+    profile_title_id = IDS_ISOLATED_MODE_PROFILE_MENU_TITLE;
+  } else if (profile_->IsIncognitoProfile()) {
+    profile_title_id = IDS_INCOGNITO_PROFILE_MENU_TITLE;
+  } else if (profile_->IsGuestSession()) {
+    profile_title_id = IDS_GUEST_PROFILE_NAME;
+  }
 
   root_action_item_->AddChild(
       ChromeMenuAction(

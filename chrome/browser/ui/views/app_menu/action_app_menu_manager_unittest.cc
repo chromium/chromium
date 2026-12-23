@@ -524,6 +524,47 @@ TEST_F(ActionAppMenuManagerIsolatedModeTest,
                            chrome::CleanTextOptions::kEllipses));
 }
 
+// Profile submenu is disabled for ChromeOS.
+#if BUILDFLAG(IS_CHROMEOS)
+#define MAYBE_ProfileSubmenuEnterpriseIsolatedModeTitle \
+  DISABLED_ProfileSubmenuEnterpriseIsolatedModeTitle
+#else
+#define MAYBE_ProfileSubmenuEnterpriseIsolatedModeTitle \
+  ProfileSubmenuEnterpriseIsolatedModeTitle
+#endif
+TEST_F(ActionAppMenuManagerIsolatedModeTest,
+       MAYBE_ProfileSubmenuEnterpriseIsolatedModeTitle) {
+  Profile* isolated_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(isolated_profile->IsEnterpriseIsolatedModeProfile());
+  ON_CALL(mock_window_interface_, GetProfile())
+      .WillByDefault(testing::Return(isolated_profile));
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  menu_manager.CreateMenuHierarchy();
+
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+
+  actions::ActionItem* your_chrome_section = GetYourChromeSection(root);
+  ASSERT_NE(your_chrome_section, nullptr);
+  ASSERT_FALSE(your_chrome_section->GetChildren().children().empty());
+
+  actions::BaseAction* profile_submenu =
+      your_chrome_section->GetChildren().children()[0].get();
+  EXPECT_EQ(profile_submenu->GetActionItem()->GetActionId(),
+            kActionProfileSubmenu);
+
+  std::u16string* text_override =
+      profile_submenu->GetProperty(AppMenuActionItem::kTextOverrideKey);
+  ASSERT_NE(text_override, nullptr);
+  EXPECT_EQ(*text_override,
+            l10n_util::GetStringUTF16(IDS_ISOLATED_MODE_PROFILE_MENU_TITLE));
+  EXPECT_NE(*text_override,
+            l10n_util::GetStringUTF16(IDS_INCOGNITO_PROFILE_MENU_TITLE));
+}
+
 TEST_F(ActionAppMenuManagerTest, BookmarkBarSubmenuCheckItems) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(

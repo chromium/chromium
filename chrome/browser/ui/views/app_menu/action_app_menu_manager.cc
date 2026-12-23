@@ -154,8 +154,9 @@ bool ArePromotionsEnabled() {
 
 #if !BUILDFLAG(IS_CHROMEOS)
 std::u16string GetProfileName(Profile* profile) {
-  if (profile->IsIncognitoProfile() ||
-      profile->IsEnterpriseIsolatedModeProfile()) {
+  if (profile->IsEnterpriseIsolatedModeProfile()) {
+    return l10n_util::GetStringUTF16(IDS_ISOLATED_MODE_PROFILE_MENU_TITLE);
+  } else if (profile->IsIncognitoProfile()) {
     return l10n_util::GetStringUTF16(IDS_INCOGNITO_PROFILE_MENU_TITLE);
   } else if (profile->IsGuestSession()) {
     return l10n_util::GetStringUTF16(IDS_GUEST_PROFILE_NAME);

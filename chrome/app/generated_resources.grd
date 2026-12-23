@@ -17254,6 +17254,9 @@ Please help our engineers fix this problem. Tell us what happened right before y
     <message name="IDS_INCOGNITO_PROFILE_MENU_TITLE" desc="The title of the Incognito version of profile menu.">
       Incognito
     </message>
+    <message name="IDS_ISOLATED_MODE_PROFILE_MENU_TITLE" desc="The title of the profile row in the app menu when the user is browsing in an Isolated window.">
+      Isolated
+    </message>
 
     <!-- Incognito Delete Browsing Data dialog bubble. -->
     <message name="IDS_INCOGNITO_CLEAR_BROWSING_DATA_DIALOG_PRIMARY_TEXT" desc ="The primary text of the delete browsing data dialog which is shown in Incognito when users invokes a delete browsing data action in Incognito. The text describes how Incognito users can delete the browsing data by closing all Incognito windows.">
