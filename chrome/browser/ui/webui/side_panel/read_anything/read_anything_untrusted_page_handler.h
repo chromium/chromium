@@ -57,6 +57,10 @@ class NavigationHandle;
 class ScopedAccessibilityMode;
 }
 
+namespace ui {
+class AXNode;
+}
+
 class ReadAnythingIphController;
 class ReadAnythingUntrustedPageHandler;
 
@@ -373,20 +377,24 @@ class ReadAnythingUntrustedPageHandler :
 
   // Returns whether a renderer request (e.g. a link click or image download)
   // targeting `tree_id` may be acted on, i.e. the tree is observed, actions
-  // are allowed in it, and if `link_node_id` is set, it is a known clickable
-  // link node. Records the result to `histogram_name`. `request_name` describes
-  // the request in logs.
-  bool CheckAndRecordRendererRequestAllowed(
-      const ui::AXTreeID& tree_id,
-      std::string_view histogram_name,
-      std::string_view request_name,
-      std::optional<ui::AXNodeID> link_node_id = std::nullopt) const;
+  // are allowed in it, and `is_allowed_node` is true. Records the result to
+  // `histogram_name`. `request_name` describes the request in logs.
+  bool CheckAndRecordRendererRequestAllowed(const ui::AXTreeID& tree_id,
+                                            std::string_view histogram_name,
+                                            std::string_view request_name,
+                                            bool is_allowed_node = true) const;
 
-  // Applies `details` to the copy of its tree in `observed_trees_`, so
-  // OnLinkClicked() only clicks nodes that are currently links.
+  // Applies `details` to the copy of its tree in `observed_trees_`, so node
+  // actions only act on nodes that currently match the expected type.
   void UpdateObservedTree(const ui::AXUpdatesAndEvents& details);
+  // Returns `node_id` in the copy of `tree_id` in `observed_trees_`, or null if
+  // either is unknown.
+  const ui::AXNode* GetObservedNode(const ui::AXTreeID& tree_id,
+                                    ui::AXNodeID node_id) const;
   bool IsAllowedLinkNode(const ui::AXTreeID& tree_id,
                          ui::AXNodeID node_id) const;
+  bool IsAllowedImageNode(const ui::AXTreeID& tree_id,
+                          ui::AXNodeID node_id) const;
 
   // ui::AXActionHandlerObserver:
   void TreeRemoved(ui::AXTreeID ax_tree_id) override;
@@ -588,8 +596,8 @@ class ReadAnythingUntrustedPageHandler :
   base::flat_set<ui::AXTreeID> forwarded_tree_ids_;
 
   // Copies of forwarded accessibility trees, used to check that link clicks
-  // target a current link node. A tree is dropped when it is removed or an
-  // update fails to apply.
+  // and image data requests target a current link or image node. A tree is
+  // dropped when it is removed or an update fails to apply.
   base::flat_map<ui::AXTreeID, std::unique_ptr<ui::AXTree>> observed_trees_;
 
   // Subscription for tab discard events.

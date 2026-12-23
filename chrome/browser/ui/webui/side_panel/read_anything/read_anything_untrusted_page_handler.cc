@@ -19,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/string_util.h"
 #include "base/types/pass_key.h"
 #include "base/values.h"
 #include "chrome/browser/accessibility/phrase_segmentation/dependency_parser_model_loader.h"
@@ -85,6 +86,7 @@
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_tree.h"
@@ -395,6 +397,25 @@ bool IsClickableLinkNode(const ui::AXNode& node) {
   return ui::IsLink(node.GetRole()) &&
          GURL(node.GetStringAttribute(ax::mojom::StringAttribute::kUrl))
              .SchemeIsHTTPOrHTTPS();
+}
+
+// Returns whether `node` is an image that Reading Mode may request pixel data
+// for. Requiring an <img> HTML tag (or an untagged PDF image node) excludes
+// <video> and <canvas> elements regardless of ARIA role. Ignored nodes are
+// rejected because Reading Mode doesn't display them, and the tag check alone
+// doesn't catch them: AXObject::Serialize() still sends kHtmlTag for focusable
+// ignored nodes. Invisible nodes are rejected because the page doesn't show
+// them, so their pixels aren't content Reading Mode should read.
+bool IsDownloadableImageNode(const ui::AXNode& node, bool is_pdf) {
+  if (node.IsIgnored() || node.data().IsInvisible()) {
+    return false;
+  }
+  const std::string& html_tag =
+      node.GetStringAttribute(ax::mojom::StringAttribute::kHtmlTag);
+  if (is_pdf) {
+    return node.GetRole() == ax::mojom::Role::kImage && html_tag.empty();
+  }
+  return base::EqualsCaseInsensitiveASCII(html_tag, "img");
 }
 
 }  // namespace
@@ -1026,7 +1047,7 @@ bool ReadAnythingUntrustedPageHandler::CheckAndRecordRendererRequestAllowed(
     const ui::AXTreeID& tree_id,
     std::string_view histogram_name,
     std::string_view request_name,
-    std::optional<ui::AXNodeID> link_node_id) const {
+    bool is_allowed_node) const {
   if (!IsObservingTree(tree_id)) {
     base::UmaHistogramEnumeration(
         histogram_name, ReadAnythingRendererRequestResult::kNotObservedTree);
@@ -1044,8 +1065,7 @@ bool ReadAnythingUntrustedPageHandler::CheckAndRecordRendererRequestAllowed(
     return false;
   }
 
-  if (link_node_id.has_value() &&
-      !IsAllowedLinkNode(tree_id, link_node_id.value())) {
+  if (!is_allowed_node) {
     base::UmaHistogramEnumeration(
         histogram_name,
         ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
@@ -1066,7 +1086,7 @@ void ReadAnythingUntrustedPageHandler::UpdateObservedTree(
   }
   for (const ui::AXTreeUpdate& update : details.updates) {
     if (!tree->Unserialize(update)) {
-      // Link clicks in this tree are rejected until it is sent again in full.
+      // Node actions in this tree are rejected until it is sent again in full.
       VLOG(1) << "Failed to apply accessibility update: " << tree->error();
       observed_trees_.erase(details.ax_tree_id);
       return;
@@ -1074,16 +1094,27 @@ void ReadAnythingUntrustedPageHandler::UpdateObservedTree(
   }
 }
 
-bool ReadAnythingUntrustedPageHandler::IsAllowedLinkNode(
+const ui::AXNode* ReadAnythingUntrustedPageHandler::GetObservedNode(
     const ui::AXTreeID& tree_id,
     ui::AXNodeID node_id) const {
   const std::unique_ptr<ui::AXTree>* tree =
       base::FindOrNull(observed_trees_, tree_id);
-  if (!tree) {
-    return false;
-  }
-  const ui::AXNode* node = (*tree)->GetFromId(node_id);
+  return tree ? (*tree)->GetFromId(node_id) : nullptr;
+}
+
+bool ReadAnythingUntrustedPageHandler::IsAllowedLinkNode(
+    const ui::AXTreeID& tree_id,
+    ui::AXNodeID node_id) const {
+  const ui::AXNode* node = GetObservedNode(tree_id, node_id);
   return node && IsClickableLinkNode(*node);
+}
+
+bool ReadAnythingUntrustedPageHandler::IsAllowedImageNode(
+    const ui::AXTreeID& tree_id,
+    ui::AXNodeID node_id) const {
+  const ui::AXNode* node = GetObservedNode(tree_id, node_id);
+  return node && IsDownloadableImageNode(
+                     *node, IsPdfContents(GetWebContents(), !!pdf_observer_));
 }
 
 void ReadAnythingUntrustedPageHandler::OnLineSpaceChange(
@@ -1389,9 +1420,9 @@ void ReadAnythingUntrustedPageHandler::OnLinkClicked(
     return;
   }
 
-  if (!CheckAndRecordRendererRequestAllowed(target_tree_id,
-                                            kRendererLinkRequestHistogram,
-                                            "link click", target_node_id)) {
+  if (!CheckAndRecordRendererRequestAllowed(
+          target_tree_id, kRendererLinkRequestHistogram, "link click",
+          IsAllowedLinkNode(target_tree_id, target_node_id))) {
     return;
   }
 
@@ -1412,7 +1443,8 @@ void ReadAnythingUntrustedPageHandler::OnImageDataRequested(
     const ui::AXTreeID& target_tree_id,
     ui::AXNodeID target_node_id) {
   if (!CheckAndRecordRendererRequestAllowed(
-          target_tree_id, kRendererImageRequestHistogram, "image data")) {
+          target_tree_id, kRendererImageRequestHistogram, "image data",
+          IsAllowedImageNode(target_tree_id, target_node_id))) {
     return;
   }
 
