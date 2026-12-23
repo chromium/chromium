@@ -1426,6 +1426,28 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::AddConv2dOperation(
       std::array<int64_t, 2> output_padding = {output_padding_height,
                                                output_padding_width};
 
+      // TODO(crbug.com/595266734): Remove once the OpenVINO NPU compiler fix
+      // ships.
+      if (ep_workarounds_
+              .conv_transpose2d_padding_beyond_filter_extent_unsupported) {
+        for (size_t i = 0; i < 2; ++i) {
+          // The effective filter size is validated by
+          // `ValidateAndCalculateConvTranspose2dOutputSizes()`.
+          const int64_t filter_extent =
+              ((base::CheckedNumeric<int64_t>(filter_size[i]) - 1) *
+               dilations[i])
+                  .ValueOrDie();
+          if (pads[i] > filter_extent ||
+              pads[i + 2] > filter_extent + output_padding[i]) {
+            return base::unexpected(mojom::Error::New(
+                mojom::Error::Code::kNotSupportedError,
+                ErrorWithLabel(conv2d.label,
+                               "Unsupported convTranspose2d with padding "
+                               "larger than the filter extent.")));
+          }
+        }
+      }
+
       attributes.push_back(
           model_editor_.CreateAttribute(kAttrOutputPadding, output_padding));
 

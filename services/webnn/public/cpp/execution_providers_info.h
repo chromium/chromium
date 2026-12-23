@@ -110,6 +110,14 @@ struct EpWorkarounds {
   // with a NotSupportedError.
   bool conv_transpose2d_depthwise_multiplier_unsupported = false;
 
+  // ONNX ConvTranspose `pads` crop the full transposed convolution output, so
+  // they may be larger than the effective filter extent, i.e.
+  // (filter_size - 1) * dilation at the beginning and
+  // (filter_size - 1) * dilation + output_padding at the end. Some EPs
+  // mishandle such pads. When set, the graph builder rejects such a
+  // ConvTranspose with a NotSupportedError.
+  bool conv_transpose2d_padding_beyond_filter_extent_unsupported = false;
+
   // The maximum supported effective (dilated) kernel size, i.e.
   // `(filter_size - 1) * dilation + 1`, of a 1-D conv2d or convTranspose2d
   // kernel, whose filter height or width is 1, with one input channel per
@@ -148,6 +156,8 @@ struct EpWorkarounds {
         other.gather_scatter_indices_require_nonnegative;
     conv_transpose2d_depthwise_multiplier_unsupported |=
         other.conv_transpose2d_depthwise_multiplier_unsupported;
+    conv_transpose2d_padding_beyond_filter_extent_unsupported |=
+        other.conv_transpose2d_padding_beyond_filter_extent_unsupported;
     if (other.conv2d_max_single_channel_1d_kernel_size.has_value()) {
       conv2d_max_single_channel_1d_kernel_size =
           conv2d_max_single_channel_1d_kernel_size.has_value()
@@ -288,6 +298,8 @@ inline constexpr auto kKnownEPs = base::MakeFixedFlatMap<std::string_view,
                     .resample2d_limit_to_nchw = true,
                     .gather_scatter_indices_require_nonnegative = true,
                     .conv_transpose2d_depthwise_multiplier_unsupported = true,
+                    .conv_transpose2d_padding_beyond_filter_extent_unsupported =
+                        true,
                     // The smallest maximum kernel size across Intel NPU
                     // generations.
                     .conv2d_max_single_channel_1d_kernel_size = 11u,

@@ -15,6 +15,7 @@
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/webnn/ort/test_base_ort.h"
+#include "services/webnn/public/cpp/execution_providers_info.h"
 #include "services/webnn/public/cpp/operand_descriptor.h"
 #include "services/webnn/public/mojom/webnn_error.mojom.h"
 #include "services/webnn/public/mojom/webnn_graph.mojom.h"
@@ -74,6 +75,37 @@ class WebNNOrtGraphBuilderTest : public TestBaseOrt {
         OperandDescriptor::CreateForDeserialization(data_type, shape, {})
             ->PackedByteLength());
     return builder.BuildConstant(shape, data_type, bytes);
+  }
+
+  // Builds a convTranspose2d with input [1, 1, 3, 3], filter [1, 1, 3, 3] and
+  // strides [2, 2], so the effective filter extent of both spatial dimensions
+  // is 3 - 1 = 2 and the output size is 2 * (3 - 1) + 3 + output padding -
+  // beginning padding - ending padding. `padding` is in the order of beginning
+  // height, ending height, beginning width and ending width.
+  void BuildConvTranspose2d(GraphInfoBuilder& builder,
+                            const std::vector<uint32_t>& padding,
+                            const std::vector<uint32_t>& output_padding = {0,
+                                                                           0}) {
+    OperandId input =
+        builder.BuildInput("input", {1, 1, 3, 3}, OperandDataType::kFloat32);
+    OperandId filter =
+        builder.BuildInput("filter", {1, 1, 3, 3}, OperandDataType::kFloat32);
+    OperandId output = builder.BuildOutput(
+        "output",
+        {1, 1, 7 + output_padding[0] - padding[0] - padding[1],
+         7 + output_padding[1] - padding[2] - padding[3]},
+        OperandDataType::kFloat32);
+    builder.BuildConv2d(
+        mojom::Conv2d::Kind::kTransposed, input, filter, output,
+        BuildConv2dAttributes{.padding = padding, .strides = {2, 2}},
+        /*bias_operand_id=*/std::nullopt);
+  }
+
+  static EpWorkarounds ConvTranspose2dPaddingWorkaround() {
+    EpWorkarounds ep_workarounds;
+    ep_workarounds.conv_transpose2d_padding_beyond_filter_extent_unsupported =
+        true;
+    return ep_workarounds;
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -322,6 +354,63 @@ TEST_F(WebNNOrtGraphBuilderTest,
                       /*bias_operand_id=*/std::nullopt);
 
   EXPECT_TRUE(Build(builder, LogicalNotConstantInputWorkaround()).has_value());
+}
+
+// The beginning height padding 3 is larger than the effective filter extent 2.
+TEST_F(WebNNOrtGraphBuilderTest,
+       ConvTranspose2dBeginningPaddingBeyondFilterExtentUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  BuildConvTranspose2d(builder, /*padding=*/{3, 0, 0, 0});
+
+  auto result = Build(builder, ConvTranspose2dPaddingWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+// The ending width padding 4 is larger than the effective filter extent 2 plus
+// the output padding 1.
+TEST_F(WebNNOrtGraphBuilderTest,
+       ConvTranspose2dEndingPaddingBeyondFilterExtentUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  BuildConvTranspose2d(builder, /*padding=*/{0, 0, 0, 4},
+                       /*output_padding=*/{0, 1});
+
+  auto result = Build(builder, ConvTranspose2dPaddingWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+// The beginning padding 2 equals the effective filter extent 2, and the ending
+// padding 3 equals the effective filter extent 2 plus the output padding 1.
+TEST_F(WebNNOrtGraphBuilderTest, ConvTranspose2dPaddingWithinFilterExtent) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  BuildConvTranspose2d(builder, /*padding=*/{2, 3, 2, 3},
+                       /*output_padding=*/{1, 1});
+
+  EXPECT_TRUE(Build(builder, ConvTranspose2dPaddingWorkaround()).has_value());
+}
+
+// Without the workaround, padding larger than the filter extent is supported.
+TEST_F(WebNNOrtGraphBuilderTest,
+       ConvTranspose2dPaddingBeyondFilterExtentSupportedByDefault) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  BuildConvTranspose2d(builder, /*padding=*/{3, 0, 0, 0});
+
+  EXPECT_TRUE(Build(builder).has_value());
+}
+
+TEST(WebNNOrtEpWorkaroundsTest,
+     OpenVINOConvTranspose2dPaddingBeyondFilterExtentUnsupported) {
+  EXPECT_TRUE(GetEpWorkaroundsForEp(kOpenVINOExecutionProvider)
+                  .conv_transpose2d_padding_beyond_filter_extent_unsupported);
+}
+
+TEST(WebNNOrtEpWorkaroundsTest,
+     MergeConvTranspose2dPaddingBeyondFilterExtentUnsupported) {
+  EpWorkarounds ep_workarounds;
+  ep_workarounds |= GetEpWorkaroundsForEp(kOpenVINOExecutionProvider);
+  EXPECT_TRUE(
+      ep_workarounds.conv_transpose2d_padding_beyond_filter_extent_unsupported);
 }
 
 }  // namespace webnn::ort
