@@ -1,0 +1,19 @@
+Tests $x for iterator and non-iterator types.
+$x('42')
+number: 42
+$x('name(/html)')
+string: "html"
+$x('not(42)')
+boolean: false
+$x('/html/body/p')
+Array (array): Array(1) [p#test]
+$x('/html/body/p').length
+number: 1
+$x('//a/@href')[0]
+Attr (node): nodeType=2, name=href, localName=href, value="http://chromium.org", nodeIdAssigned=true
+$x('./a/@href', document.body)[0]
+Attr (node): nodeType=2, name=href, localName=href, value="http://chromium.org", nodeIdAssigned=true
+$x('./a@href', document.body)
+SyntaxError: Failed to execute '$x' on 'CommandLineAPI': The string './a@href' is not a valid XPath expression.
+console.log: complete
+
