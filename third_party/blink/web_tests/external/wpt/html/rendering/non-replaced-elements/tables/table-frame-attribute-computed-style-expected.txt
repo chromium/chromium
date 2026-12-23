@@ -1,0 +1,25 @@
+This is a testharness.js-based test.
+[FAIL] frame="above" sets the table's border style
+  assert_array_equals: expected property 0 to be "outset" but got "solid" (expected array ["outset", "hidden", "hidden", "hidden"] got ["solid", "hidden", "hidden", "hidden"])
+[FAIL] frame="below" sets the table's border style
+  assert_array_equals: expected property 2 to be "outset" but got "solid" (expected array ["hidden", "hidden", "outset", "hidden"] got ["hidden", "hidden", "solid", "hidden"])
+[FAIL] frame="hsides" sets the table's border style
+  assert_array_equals: expected property 0 to be "outset" but got "solid" (expected array ["outset", "hidden", "outset", "hidden"] got ["solid", "hidden", "solid", "hidden"])
+[FAIL] frame="lhs" sets the table's border style
+  assert_array_equals: expected property 3 to be "outset" but got "solid" (expected array ["hidden", "hidden", "hidden", "outset"] got ["hidden", "hidden", "hidden", "solid"])
+[FAIL] frame="rhs" sets the table's border style
+  assert_array_equals: expected property 1 to be "outset" but got "solid" (expected array ["hidden", "outset", "hidden", "hidden"] got ["hidden", "solid", "hidden", "hidden"])
+[FAIL] frame="vsides" sets the table's border style
+  assert_array_equals: expected property 1 to be "outset" but got "solid" (expected array ["hidden", "outset", "hidden", "outset"] got ["hidden", "solid", "hidden", "solid"])
+[FAIL] frame="box" sets the table's border style
+  assert_array_equals: expected property 0 to be "outset" but got "solid" (expected array ["outset", "outset", "outset", "outset"] got ["solid", "solid", "solid", "solid"])
+[FAIL] frame="border" sets the table's border style
+  assert_array_equals: expected property 0 to be "outset" but got "solid" (expected array ["outset", "outset", "outset", "outset"] got ["solid", "solid", "solid", "solid"])
+[FAIL] border="5" frame="box" gives a 5px outset border
+  assert_array_equals: border style expected property 0 to be "outset" but got "solid" (expected array ["outset", "outset", "outset", "outset"] got ["solid", "solid", "solid", "solid"])
+[FAIL] frame="box" border="5" gives a 5px outset border
+  assert_array_equals: border style expected property 0 to be "outset" but got "solid" (expected array ["outset", "outset", "outset", "outset"] got ["solid", "solid", "solid", "solid"])
+[FAIL] adding and changing the border attribute on a table with frame="box" changes the border width
+  assert_array_equals: after adding border expected property 0 to be "5px" but got "1px" (expected array ["5px", "5px", "5px", "5px"] got ["1px", "1px", "1px", "1px"])
+Harness: the test ran to completion.
+

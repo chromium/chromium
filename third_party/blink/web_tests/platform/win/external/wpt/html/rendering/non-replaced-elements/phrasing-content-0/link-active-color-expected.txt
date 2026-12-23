@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Pressed links use the ActiveText system color
+  assert_equals: link uses LinkText before being pressed expected "rgb(0, 102, 204)" but got "rgb(0, 0, 238)"
+Harness: the test ran to completion.
+
