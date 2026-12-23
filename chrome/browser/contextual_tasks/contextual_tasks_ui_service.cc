@@ -2427,9 +2427,6 @@ ContextualTasksUiService::GetCommonSearchParamsMapForContextualTasks(
 
   bool is_side_panel =
       tabs::TabInterface::MaybeGetFromContents(source_contents) == nullptr;
-  if (contextual_tasks::ShouldForceGscInTabMode()) {
-    is_side_panel = true;
-  }
 
   std::string country_code = g_browser_process->GetApplicationLocale();
   if (contextual_tasks::ShouldForceCountryCodeUS()) {

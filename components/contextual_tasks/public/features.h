@@ -631,10 +631,6 @@ extern std::string GetContextualTasksDisplayUrlHost();
 // tasks page.
 extern std::string GetContextualTasksDisplayUrlPath();
 
-// Returns whether to show the expanded security chip in the location bar for
-// the contextual tasks page.
-extern bool ShouldShowExpandedSecurityChip();
-
 // Returns the host that all URLs loaded in the embedded page in the Contextual
 // Tasks WebUi should be routed to.
 extern std::optional<HostOverride> GetForcedEmbeddedPageHost();
@@ -675,11 +671,6 @@ extern bool GetIsTabAutoSuggestionChipEnabled();
 // Returns whether Lens is enabled in contextual tasks. When this is enabled,
 // Lens entry points will open results in the contextual tasks panels.
 extern bool GetEnableLensInContextualTasks();
-
-// Returns whether we should force the gsc=2 param to be added. This is used as
-// a temporary workaround since the server is not yet ready to adapt the side
-// panel UI unless the gsc=2 param is set.
-extern bool ShouldForceGscInTabMode();
 
 // Returns whether the country code should be forced to US.
 extern bool ShouldForceCountryCodeUS();

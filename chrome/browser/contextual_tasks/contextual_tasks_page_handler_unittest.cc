@@ -937,25 +937,6 @@ TEST_F(ContextualTasksPageHandlerTest, GetCommonSearchParams) {
             }));
     run_loop.Run();
   }
-
-  // Test with ForceGscInTabMode enabled.
-  {
-    base::test::ScopedFeatureList gsc_feature_list;
-    gsc_feature_list.InitAndEnableFeatureWithParameters(
-        kContextualTasks, {{"ContextualTasksForceGscInTabMode", "true"}});
-
-    base::RunLoop run_loop;
-    page_handler_->GetCommonSearchParams(
-        /*is_dark_mode=*/false, /*is_side_panel=*/false,
-        base::BindLambdaForTesting(
-            [&](const base::flat_map<std::string, std::string>& params) {
-              // Should be "2" even if is_side_panel was false because of the
-              // force flag.
-              EXPECT_EQ(params.at(lens::kChromeSidePanelParameterKey), "2");
-              run_loop.Quit();
-            }));
-    run_loop.Run();
-  }
 }
 
 TEST_F(ContextualTasksPageHandlerTest,

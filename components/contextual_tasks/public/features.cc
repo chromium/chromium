@@ -1005,11 +1005,6 @@ const base::FeatureParam<bool> kEnableLensInContextualTasks(
     "ContextualTasksEnableLensInContextualTasks",
     true);
 
-const base::FeatureParam<bool> kForceGscInTabMode(
-    &kContextualTasks,
-    "ContextualTasksForceGscInTabMode",
-    false);
-
 // The user agent suffix to use for requests from the contextual tasks UI.
 // Version 1.0: Initial version/implementation.
 // Version 1.1: Client is capable of native suggestions.
@@ -1141,11 +1136,6 @@ const base::FeatureParam<std::string> kContextualTasksDisplayUrlPath(
     "ContextualTasksDisplayUrlPath",
     "/search");
 
-const base::FeatureParam<bool> kContextualTasksShowExpandedSecurityChip(
-    &kContextualTasks,
-    "ContextualTasksShowExpandedSecurityChip",
-    false);
-
 const base::FeatureParam<bool>
     kContextualTasksForceBasicModeIfOpeningThreadHistory(
         &kContextualTasks,
@@ -1266,10 +1256,6 @@ bool ShouldForceBasicModeIfOpeningThreadHistory() {
   return kContextualTasksForceBasicModeIfOpeningThreadHistory.Get();
 }
 
-bool ShouldForceGscInTabMode() {
-  return kForceGscInTabMode.Get();
-}
-
 bool ShouldForceCountryCodeUS() {
   return base::FeatureList::IsEnabled(kContextualTasksForceCountryCodeUS);
 }
@@ -1292,10 +1278,6 @@ std::string GetContextualTasksDisplayUrlHost() {
 
 std::string GetContextualTasksDisplayUrlPath() {
   return kContextualTasksDisplayUrlPath.Get();
-}
-
-bool ShouldShowExpandedSecurityChip() {
-  return kContextualTasksShowExpandedSecurityChip.Get();
 }
 
 std::optional<HostOverride> GetForcedEmbeddedPageHost() {

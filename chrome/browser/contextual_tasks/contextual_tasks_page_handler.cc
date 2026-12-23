@@ -527,13 +527,6 @@ void ContextualTasksPageHandler::GetCommonSearchParams(
     bool is_dark_mode,
     bool is_side_panel,
     GetCommonSearchParamsCallback callback) {
-  // The server is not yet ready to adapt the side panel UI unless the gsc=2
-  // param is set. So force side panel mode if the temporary feature flag is
-  // enabled.
-  if (contextual_tasks::ShouldForceGscInTabMode()) {
-    is_side_panel = true;
-  }
-
   std::string country_code(g_browser_process->GetFeatures()
                                ->application_locale_storage()
                                ->GetTag()
