@@ -18,11 +18,13 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
+#include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
+#include "base/test/mock_log.h"
 #include "build/build_config.h"
 #include "cc/paint/paint_cache.h"
 #include "cc/paint/paint_flags.h"
@@ -709,6 +711,31 @@ TEST_F(RasterDecoderOOPTest, RasterCHROMIUMCapsSaveDepth) {
   EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
 }
 
+// A packed YUV format takes YUV samples, not the RGBA that raster draws. Only a
+// D3D backing creates one, so the image is registered directly.
+TEST_F(RasterDecoderOOPTest, BeginRasterRejectsPackedYUV) {
+  context_state_->set_need_context_state_reset(true);
+  gpu::Mailbox mailbox = gpu::Mailbox::Generate();
+  auto backing = std::make_unique<TestImageBacking>(
+      mailbox,
+      SharedImageInfo(
+          viz::SinglePlaneFormat::kY210, gfx::Size(2, 2),
+          gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+          kPremul_SkAlphaType,
+          SHARED_IMAGE_USAGE_RASTER_READ | SHARED_IMAGE_USAGE_RASTER_WRITE,
+          "TestLabel"),
+      /*estimated_size=*/0);
+  backing->SetCleared();
+  auto ref =
+      shared_image_manager()->Register(std::move(backing), &memory_tracker_);
+
+  auto& cmd = *GetImmediateAs<cmds::BeginRasterCHROMIUMImmediate>();
+  cmd.Init(0.0f, 0.0f, 0.0f, 0.0f, false, 0, kNoMSAA, false, 1.0f,
+           mailbox.name);
+  EXPECT_EQ(error::kNoError, ExecuteImmediateCmd(cmd, sizeof(mailbox.name)));
+  EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+}
+
 TEST_F(RasterDecoderOOPTest, SharedImageProviderRejectsActiveOutputMailbox) {
   context_state_->set_need_context_state_reset(true);
   gpu::Mailbox mailbox =
@@ -1388,6 +1415,51 @@ TEST_F(RasterDecoderOOPTest, WritePixelsMultiplanarDestinationFails) {
            /*pixels_offset=*/0, reinterpret_cast<GLbyte*>(&dest_mailbox));
   EXPECT_EQ(error::kNoError, ExecuteImmediateCmd(cmd, sizeof(dest_mailbox)));
   EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+
+  SharedImageRepresentationFactory repr_factory(shared_image_manager(),
+                                                nullptr);
+  auto dest_repr = repr_factory.ProduceSkia(dest_mailbox, context_state_.get());
+  ASSERT_TRUE(dest_repr);
+  EXPECT_FALSE(dest_repr->IsCleared());
+}
+
+// WritePixels writes RGBA, which a packed YUV destination can't take. Y210 has
+// no SkColorType at the image size, so the check of the bytes per pixel that
+// follows fails the write too: the logged error tells which check did.
+TEST_F(RasterDecoderOOPTest, WritePixelsPackedYUVDestinationFails) {
+  gpu::Mailbox dest_mailbox = gpu::Mailbox::Generate();
+  auto dest_backing = std::make_unique<TestImageBacking>(
+      dest_mailbox,
+      SharedImageInfo(
+          viz::SinglePlaneFormat::kY210, gfx::Size(2, 2),
+          gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+          kPremul_SkAlphaType,
+          SHARED_IMAGE_USAGE_RASTER_READ | SHARED_IMAGE_USAGE_RASTER_WRITE,
+          "TestLabel"),
+      /*estimated_size=*/0);
+  auto dest_ref = shared_image_manager()->Register(std::move(dest_backing),
+                                                   &memory_tracker_);
+
+  constexpr GLuint kWidth = 2;
+  constexpr GLuint kHeight = 2;
+  constexpr GLuint kBytesPerPixel = 4;
+
+  base::test::MockLog log;
+  // Other messages are logged too and are not checked.
+  EXPECT_CALL(log, Log(_, _, _, _, _)).WillRepeatedly(Return(false));
+  EXPECT_CALL(log, Log(::logging::LOGGING_ERROR, _, _, _,
+                       testing::HasSubstr("must not be packed YUV")))
+      .WillOnce(Return(false));
+  log.StartCapturingLogs();
+
+  auto& cmd = *GetImmediateAs<cmds::WritePixelsINTERNALImmediate>();
+  cmd.Init(/*x_offset=*/0, /*y_offset=*/0, kWidth, kHeight,
+           /*src_row_bytes=*/kWidth * kBytesPerPixel, kRGBA_8888_SkColorType,
+           kPremul_SkAlphaType, shared_memory_id_, shared_memory_offset_,
+           /*pixels_offset=*/0, reinterpret_cast<GLbyte*>(&dest_mailbox));
+  EXPECT_EQ(error::kNoError, ExecuteImmediateCmd(cmd, sizeof(dest_mailbox)));
+  EXPECT_EQ(GL_INVALID_OPERATION, GetGLError());
+  log.StopCapturingLogs();
 
   SharedImageRepresentationFactory repr_factory(shared_image_manager(),
                                                 nullptr);

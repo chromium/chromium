@@ -7,12 +7,14 @@
 #include "base/check_op.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
+#include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/skia_utils.h"
 #include "gpu/command_buffer/service/texture_manager.h"
 #include "third_party/skia/include/core/SkColorSpace.h"
+#include "third_party/skia/include/core/SkColorType.h"
 #include "third_party/skia/include/gpu/ganesh/GrBackendSurface.h"
 #include "third_party/skia/include/gpu/ganesh/GrContextThreadSafeProxy.h"
 #include "third_party/skia/include/gpu/ganesh/SkSurfaceGanesh.h"
@@ -152,9 +154,12 @@ std::vector<sk_sp<SkSurface>> SkiaGLImageRepresentation::BeginWriteAccess(
   std::vector<sk_sp<SkSurface>> surfaces;
   for (int plane_index = 0; plane_index < format().NumberOfPlanes();
        plane_index++) {
-    // Use the color type per plane for multiplanar formats.
+    // Use the color type per plane for multiplanar formats. A Y210 texel holds
+    // two pixels, so it is written as the half-width RGBA16 view.
     SkColorType sk_color_type =
-        viz::ToClosestSkColorType(format(), plane_index);
+        format() == viz::SinglePlaneFormat::kY210
+            ? kR16G16B16A16_unorm_SkColorType
+            : viz::ToClosestSkColorType(format(), plane_index);
     auto surface = SkSurfaces::WrapBackendTexture(
         context_state_->gr_context(),
         promise_textures_[plane_index]->backendTexture(), surface_origin(),

@@ -1773,6 +1773,12 @@ void RasterDecoderImpl::DoWritePixelsINTERNAL(GLint x_offset,
                        "Destination shared image must be single-plane.");
     return;
   }
+  // Packed YUV formats take YUV samples, not the RGBA pixels written here.
+  if (dest_format.IsPackedYUV()) {
+    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glWritePixels",
+                       "Destination shared image must not be packed YUV.");
+    return;
+  }
   if (SkColorTypeBytesPerPixel(viz::ToClosestSkColorType(dest_format)) !=
       SkColorTypeBytesPerPixel(static_cast<SkColorType>(src_sk_color_type))) {
     LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glWritePixels",
@@ -2572,6 +2578,14 @@ void RasterDecoderImpl::DoBeginRasterCHROMIUM(GLfloat r,
       ProduceSkiaFromClientMailbox(key, "glBeginRasterCHROMIUM",
                                    GL_INVALID_VALUE, "passed invalid mailbox.");
   if (!shared_image_) {
+    return;
+  }
+
+  // Raster draws RGBA, which packed YUV formats can't take.
+  if (shared_image_->format().IsPackedYUV()) {
+    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glBeginRasterCHROMIUM",
+                       "can't raster into a packed YUV SharedImage.");
+    shared_image_.reset();
     return;
   }
 

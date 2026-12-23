@@ -2921,6 +2921,27 @@ TEST_P(D3DImageBackingFactoryTest, Y210WriteUsagesNeedRenderTarget) {
   D3D11_TEXTURE2D_DESC desc;
   read_access->GetD3D11Texture().texture->GetDesc(&desc);
   EXPECT_TRUE(desc.BindFlags & D3D11_BIND_RENDER_TARGET);
+  read_access.reset();
+  representation.reset();
+
+  if (!context_state_->gr_context()) {
+    // Graphite can't write packed YUV yet.
+    return;
+  }
+  // Ganesh writes through the half-width RGBA16 view of the texture, one texel
+  // for each two pixels.
+  auto skia_representation = shared_image_representation_factory_->ProduceSkia(
+      mailbox, context_state_);
+  ASSERT_TRUE(skia_representation);
+  auto scoped_write_access = skia_representation->BeginScopedWriteAccess(
+      /*begin_semaphores=*/nullptr, /*end_semaphores=*/nullptr,
+      SharedImageRepresentation::AllowUnclearedAccess::kYes);
+  ASSERT_TRUE(scoped_write_access);
+  SkSurface* surface = scoped_write_access->surface();
+  ASSERT_TRUE(surface);
+  EXPECT_EQ(surface->width(), size.width() / 2);
+  EXPECT_EQ(surface->height(), size.height());
+  EXPECT_EQ(surface->imageInfo().colorType(), kR16G16B16A16_unorm_SkColorType);
 }
 
 TEST_P(D3DImageBackingFactoryTest, Y210CreateSkImage) {
