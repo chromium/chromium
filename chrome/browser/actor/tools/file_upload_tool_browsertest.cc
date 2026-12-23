@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -45,6 +46,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_utils.h"
 #include "crypto/hash.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/default_handlers.h"
@@ -124,6 +126,13 @@ class ActorFileUploadToolBrowserTest : public ActorToolsTest {
         kGlicActorFileUploadTool, {{"credentialed_hosts", kCredentialedHost}});
   }
   ~ActorFileUploadToolBrowserTest() override = default;
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ActorToolsTest::SetUpCommandLine(command_line);
+    // Cross-origin iframes must be out-of-process for the subframe and TOCTOU
+    // tests. Android does not isolate all sites by default.
+    content::IsolateAllSitesForTesting(command_line);
+  }
 
   void SetUpOnMainThread() override {
     ActorToolsTest::SetUpOnMainThread();

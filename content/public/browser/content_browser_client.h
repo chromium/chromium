@@ -3548,10 +3548,11 @@ class CONTENT_EXPORT ContentBrowserClient {
       const std::string& embedder_histogram_suffix);
 
 #if BUILDFLAG(IS_ANDROID)
-  // Gives the content embedder a chance to allow a system UI popup request.
-  // System UI popups have the ability to extend beyond the bounds of the web
-  // contents, e.g. date/time pickers, select dropdowns, file choosers, and
-  // color pickers.
+  // Gives the content embedder a chance to allow a system UI popup that
+  // content opens directly, e.g. date/time pickers and select dropdowns. These
+  // popups can extend beyond the bounds of the web contents. Popups that
+  // content delegates to the embedder through WebContentsDelegate, such as
+  // file choosers and color pickers, are controlled by the embedder directly.
   virtual bool ShouldAllowSystemUiPopups(WebContents* web_contents);
 #endif
 
