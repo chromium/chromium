@@ -152,6 +152,107 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
     assertFalse(!!rows[1]!.querySelector('.entry-favicon'));
   });
 
+  test('hides whole rows that do not fit the entries list', async () => {
+    // ResizeObserver callbacks run after a frame's rAF callbacks and the
+    // widget coalesces them into the next frame, so wait for two frames.
+    async function waitForResize() {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await microtasksFinished();
+    }
+
+    function createTabEntries(firstSessionId: number): RecentlyClosedEntry[] {
+      return Array.from({length: 8}, (_, i) => {
+        return {
+          sessionId: firstSessionId + i,
+          type: RecentlyClosedEntryType.kTab,
+          title: `Tab ${i}`,
+          url: `https://example.com/${i}`,
+          timeSinceClosedText: '2 min',
+        };
+      });
+    }
+
+    function assertRowsFit(widget: RecentlyClosedWidgetElement) {
+      const list = widget.shadowRoot.querySelector<HTMLElement>('#entries');
+      assertTrue(!!list);
+      const rows = Array.from(list.querySelectorAll<HTMLElement>('.entry'));
+      assertEquals(8, rows.length);
+      const hiddenCount = rows.filter(row => row.hidden).length;
+      assertTrue(hiddenCount > 0);
+      assertTrue(hiddenCount < rows.length);
+      // Only trailing rows are hidden, and visible rows are never clipped.
+      assertTrue(rows.slice(rows.length - hiddenCount).every(r => r.hidden));
+      const maxBottom = list.getBoundingClientRect().bottom + 0.5;
+      const visibleRows = rows.filter(row => !row.hidden);
+      for (const row of visibleRows) {
+        assertTrue(isVisible(row));
+        assertTrue(row.getBoundingClientRect().bottom <= maxBottom);
+      }
+      for (const row of rows.filter(row => row.hidden)) {
+        assertEquals('none', getComputedStyle(row).display);
+      }
+      // The last visible row gets the outer bottom corners.
+      const lastVisibleStyle = getComputedStyle(visibleRows.at(-1)!);
+      assertEquals('16px', lastVisibleStyle.borderBottomLeftRadius);
+      assertEquals('16px', lastVisibleStyle.borderBottomRightRadius);
+      if (visibleRows.length > 1) {
+        assertEquals(
+            '4px', getComputedStyle(visibleRows[0]!).borderBottomLeftRadius);
+      }
+    }
+
+    const container = document.createElement('div');
+    container.style.setProperty('--ntp-module-item-border-radius', '16px');
+    container.style.width = '360px';
+    // Header + footer leave room for some, but not all, of the 38px rows.
+    container.style.height = '200px';
+    document.body.append(container);
+
+    const widget = await recentlyClosedDescriptor.initialize(0) as
+        RecentlyClosedWidgetElement;
+    assertTrue(!!widget);
+    container.append(widget);
+    await handler.whenCalled('updateRecentlyClosedEntries');
+    await pushEntries(createTabEntries(101));
+    // Rows are fitted as soon as entries render, before any resize.
+    assertRowsFit(widget);
+    await waitForResize();
+    assertRowsFit(widget);
+
+    // Growing the widget reveals the hidden rows.
+    container.style.height = '600px';
+    await waitForResize();
+    const rows =
+        Array.from(widget.shadowRoot.querySelectorAll<HTMLElement>('.entry'));
+    assertEquals(8, rows.length);
+    assertTrue(rows.every(row => !row.hidden));
+    assertEquals('16px', getComputedStyle(rows[7]!).borderBottomLeftRadius);
+    assertEquals('4px', getComputedStyle(rows[6]!).borderBottomLeftRadius);
+
+    // Moving the element in the DOM reconnects the resize observer.
+    handler.resetResolver('updateRecentlyClosedEntries');
+    widget.remove();
+    container.append(widget);
+    await handler.whenCalled('updateRecentlyClosedEntries');
+    await microtasksFinished();
+    container.style.height = '200px';
+    await waitForResize();
+    assertRowsFit(widget);
+
+    // The zero state replaces the entries list; entries arriving afterwards
+    // are fitted and observed again.
+    await pushEntries([]);
+    assertFalse(!!widget.shadowRoot.querySelector('#entries'));
+    await pushEntries(createTabEntries(201));
+    assertRowsFit(widget);
+    container.style.height = '600px';
+    await waitForResize();
+    assertTrue(
+        Array.from(widget.shadowRoot.querySelectorAll<HTMLElement>('.entry'))
+            .every(row => !row.hidden));
+  });
+
   test('clicking open history link records usage metrics', async () => {
     const widget = await recentlyClosedDescriptor.initialize(0) as
         RecentlyClosedWidgetElement;

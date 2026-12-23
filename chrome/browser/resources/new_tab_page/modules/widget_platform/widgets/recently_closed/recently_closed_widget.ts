@@ -8,6 +8,7 @@ import '../../../icons.html.js';
 import '../../../module_header.js';
 
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../../../i18n_setup.js';
@@ -16,6 +17,7 @@ import {browserProxyFactory, EntryType} from '../../../../recently_closed.mojom-
 import {WindowProxy} from '../../../../window_proxy.js';
 import {ModuleDescriptor} from '../../../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../../../module_header.js';
+import {hideOverflowingRows, WidgetOverflowObserver} from '../../widget_overflow_helper.js';
 
 import {getCss} from './recently_closed_widget.css.js';
 import {getHtml} from './recently_closed_widget.html.js';
@@ -89,9 +91,14 @@ export class RecentlyClosedWidgetElement extends
   private deferredEntries_: RecentlyClosedEntry[]|null = null;
   private restoringIds_: Set<number> = new Set();
   private accessor removalTimers_: Map<number, number> = new Map();
+  private readonly overflowObserver_: WidgetOverflowObserver =
+      new WidgetOverflowObserver(() => this.updateVisibleRows_());
 
   override connectedCallback() {
     super.connectedCallback();
+    // Re-observe after the element is moved in the DOM (e.g. widget drag and
+    // drop), since disconnecting tears the observer down.
+    this.observeEntries_();
     const {callbackRouter, handler} = browserProxyFactory.getInstance();
     this.setEntriesListenerId_ =
         callbackRouter.setRecentlyClosedEntries.addListener(
@@ -114,6 +121,38 @@ export class RecentlyClosedWidgetElement extends
     this.removalTimers_ = new Map();
     this.restoringIds_.clear();
     this.deferredEntries_ = null;
+    this.overflowObserver_.disconnect();
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (changedProperties.has('entries')) {
+      // The entries list is replaced by the zero state when there are no
+      // entries, so the observed element can change between renders.
+      this.observeEntries_();
+      this.updateVisibleRows_();
+    }
+  }
+
+  private observeEntries_() {
+    if (!this.isConnected) {
+      return;
+    }
+    this.overflowObserver_.observe(
+        this.shadowRoot.querySelector<HTMLElement>('#entries'));
+  }
+
+  /**
+   * Hides whole trailing rows that do not fit the entries list so that rows
+   * are never clipped, while always keeping the first row visible.
+   */
+  private updateVisibleRows_() {
+    const list = this.shadowRoot.querySelector<HTMLElement>('#entries');
+    if (!list) {
+      return;
+    }
+    const rows = Array.from(list.querySelectorAll<HTMLElement>('.entry'));
+    hideOverflowingRows(list, rows, {keepFirst: true});
   }
 
   private hasActiveReopen_(): boolean {
