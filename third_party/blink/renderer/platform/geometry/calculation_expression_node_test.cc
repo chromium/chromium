@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/platform/geometry/calculation_expression_node.h"
 
+#include <cmath>
+#include <limits>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/geometry/evaluation_input.h"
 
@@ -304,6 +307,90 @@ TEST(CalculationExpressionOperationNodeTest, ColorChannelKeywordNode_Evaluate) {
 
   // Test behavior when channel values are missing.
   EXPECT_EQ(operation_node->Evaluate(FLT_MAX, {}), 0.f);
+}
+
+TEST(CalculationExpressionOperationNodeTest, MinMaxClampNanPropagation) {
+  constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+  const auto* nan_zero_percent =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(kNan, 0.f, /*has_explicit_pixels=*/true,
+                           /*has_explicit_percent=*/true));
+  const auto* px_10 =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(10.f));
+  const auto* px_100 =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(100.f));
+  const auto* pct_50 =
+      MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
+          PixelsAndPercent(0.f, 50.f, /*has_explicit_pixels=*/false,
+                           /*has_explicit_percent=*/true));
+
+  for (const auto op : {CalculationOperator::kMin, CalculationOperator::kMax}) {
+    const auto* nan_first =
+        CalculationExpressionOperationNode::CreateSimplified(
+            {nan_zero_percent, px_100}, op);
+    EXPECT_TRUE(nan_first->IsPixelsAndPercent());
+    EXPECT_TRUE(std::isnan(nan_first->Evaluate(100.f, {})));
+
+    const auto* nan_second =
+        CalculationExpressionOperationNode::CreateSimplified(
+            {px_100, nan_zero_percent}, op);
+    EXPECT_TRUE(nan_second->IsPixelsAndPercent());
+    EXPECT_TRUE(std::isnan(nan_second->Evaluate(100.f, {})));
+
+    const auto* nan_third =
+        CalculationExpressionOperationNode::CreateSimplified(
+            {px_10, px_100, nan_zero_percent}, op);
+    EXPECT_TRUE(nan_third->IsPixelsAndPercent());
+    EXPECT_TRUE(std::isnan(nan_third->Evaluate(100.f, {})));
+
+    const auto* nan_middle =
+        CalculationExpressionOperationNode::CreateSimplified(
+            {px_10, nan_zero_percent, px_100}, op);
+    EXPECT_TRUE(nan_middle->IsPixelsAndPercent());
+    EXPECT_TRUE(std::isnan(nan_middle->Evaluate(100.f, {})));
+
+    // Remaining operands after NaN must still prevent premature simplification
+    // when a percentage is present.
+    const auto* nan_then_percent =
+        CalculationExpressionOperationNode::CreateSimplified(
+            {nan_zero_percent, pct_50}, op);
+    EXPECT_TRUE(nan_then_percent->IsOperation());
+    EXPECT_TRUE(std::isnan(nan_then_percent->Evaluate(100.f, {})));
+  }
+
+  const auto* nested_add = CalculationExpressionOperationNode::CreateSimplified(
+      {CalculationExpressionOperationNode::CreateSimplified(
+           {px_100, nan_zero_percent}, CalculationOperator::kMin),
+       px_10},
+      CalculationOperator::kAdd);
+  EXPECT_TRUE(nested_add->IsPixelsAndPercent());
+  EXPECT_TRUE(std::isnan(nested_add->Evaluate(100.f, {})));
+
+  const auto* clamp_min_nan =
+      CalculationExpressionOperationNode::CreateSimplified(
+          {nan_zero_percent, px_10, px_100}, CalculationOperator::kClamp);
+  EXPECT_TRUE(clamp_min_nan->IsPixelsAndPercent());
+  EXPECT_TRUE(std::isnan(clamp_min_nan->Evaluate(100.f, {})));
+
+  const auto* clamp_val_nan =
+      CalculationExpressionOperationNode::CreateSimplified(
+          {px_10, nan_zero_percent, px_100}, CalculationOperator::kClamp);
+  EXPECT_TRUE(clamp_val_nan->IsPixelsAndPercent());
+  EXPECT_TRUE(std::isnan(clamp_val_nan->Evaluate(100.f, {})));
+
+  const auto* clamp_max_nan =
+      CalculationExpressionOperationNode::CreateSimplified(
+          {px_10, px_100, nan_zero_percent}, CalculationOperator::kClamp);
+  EXPECT_TRUE(clamp_max_nan->IsPixelsAndPercent());
+  EXPECT_TRUE(std::isnan(clamp_max_nan->Evaluate(100.f, {})));
+
+  const auto* clamp_nan_then_percent =
+      CalculationExpressionOperationNode::CreateSimplified(
+          {nan_zero_percent, px_10, pct_50}, CalculationOperator::kClamp);
+  EXPECT_TRUE(clamp_nan_then_percent->IsOperation());
+  EXPECT_TRUE(std::isnan(clamp_nan_then_percent->Evaluate(100.f, {})));
 }
 
 }  // namespace blink

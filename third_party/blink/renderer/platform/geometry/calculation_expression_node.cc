@@ -233,7 +233,7 @@ CalculationExpressionOperationNode::CreateSimplified(
     case CalculationOperator::kMin:
     case CalculationOperator::kMax: {
       DCHECK(children.size());
-      float simplified_px;
+      float simplified_px = 0.0f;
       bool can_simplify = true;
       for (wtf_size_t i = 0; i < children.size(); ++i) {
         const auto* pixels_and_percent =
@@ -242,16 +242,18 @@ CalculationExpressionOperationNode::CreateSimplified(
           can_simplify = false;
           break;
         }
+        float pixels = pixels_and_percent->Pixels();
         if (!i) {
-          simplified_px = pixels_and_percent->Pixels();
+          simplified_px = pixels;
+        } else if (std::isnan(simplified_px) || std::isnan(pixels)) {
+          // `std::min()`/`std::max()` drop a NaN second argument. Continue
+          // checking remaining operands for percentages or non-simplifiable
+          // nodes.
+          simplified_px = std::numeric_limits<float>::quiet_NaN();
+        } else if (op == CalculationOperator::kMin) {
+          simplified_px = std::min(simplified_px, pixels);
         } else {
-          if (op == CalculationOperator::kMin) {
-            simplified_px =
-                std::min(simplified_px, pixels_and_percent->Pixels());
-          } else {
-            simplified_px =
-                std::max(simplified_px, pixels_and_percent->Pixels());
-          }
+          simplified_px = std::max(simplified_px, pixels);
         }
       }
       if (!can_simplify) {
@@ -280,10 +282,17 @@ CalculationExpressionOperationNode::CreateSimplified(
       float min_px = operand_pixels[0];
       float val_px = operand_pixels[1];
       float max_px = operand_pixels[2];
-      // clamp(MIN, VAL, MAX) is identical to max(MIN, min(VAL, MAX))
-      // according to the spec,
-      // https://drafts.csswg.org/css-values-4/#funcdef-clamp.
-      float clamped_px = std::max(min_px, std::min(val_px, max_px));
+      // Any operation with a NaN argument produces NaN.
+      // https://drafts.csswg.org/css-values-4/#calc-type-checking
+      float clamped_px;
+      if (std::isnan(min_px) || std::isnan(val_px) || std::isnan(max_px)) {
+        clamped_px = std::numeric_limits<float>::quiet_NaN();
+      } else {
+        // clamp(MIN, VAL, MAX) is identical to max(MIN, min(VAL, MAX))
+        // according to the spec,
+        // https://drafts.csswg.org/css-values-4/#funcdef-clamp.
+        clamped_px = std::max(min_px, std::min(val_px, max_px));
+      }
       return MakeGarbageCollected<CalculationExpressionPixelsAndPercentNode>(
           PixelsAndPercent(clamped_px));
     }
