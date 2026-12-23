@@ -909,7 +909,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="OtherAccount"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/google_web_account_alignment_recorder.h:GoogleWebMostActiveAccount) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/google_web_account_alignment_recorder.h:GoogleWebMostActiveAccount) -->
 
 <enum name="IdentityConfirmationSnackbarDecision">
   <int value="0" label="Show"/>

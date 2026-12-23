@@ -19,8 +19,8 @@
 #include "chrome/browser/ui/browser_manager_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "components/pref_registry/pref_registry_syncable.h"
-#include "components/signin/core/browser/google_web_account_alignment_recorder.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/browser/google_web_account_alignment_recorder.h"
 
 namespace {
 

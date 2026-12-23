@@ -3103,7 +3103,7 @@ prefs when the profile is loaded.  -->
   <token key="ProfileIndex" variants="ProfileIndex"/>
 </histogram>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/google_web_account_alignment_recorder.cc:GoogleWebAccountAlignmentHistograms) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/google_web_account_alignment_recorder.cc:GoogleWebAccountAlignmentHistograms) -->
 
 <histogram name="Signin.HatsSurveyAndroid.TriedShowing"
     enum="SigninSurveyTrigger" expires_after="2027-06-13">

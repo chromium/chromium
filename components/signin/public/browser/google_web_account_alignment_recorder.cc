@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/google_web_account_alignment_recorder.h"
+#include "components/signin/public/browser/google_web_account_alignment_recorder.h"
 
 #include <algorithm>
 #include <bit>

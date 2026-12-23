@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/signin/features.gni")
+
 if (is_android) {
   import("//build/config/android/rules.gni")
 }
@@ -48,6 +50,17 @@ source_set("browser") {
     "//crypto",
     "//net",
   ]
+
+  if (enable_dice_support) {
+    sources += [
+      "google_web_account_alignment_recorder.cc",
+      "google_web_account_alignment_recorder.h",
+    ]
+    deps += [
+      "//components/google/core/common",
+      "//url",
+    ]
+  }
 
   if (is_ios) {
     sources += [
@@ -101,6 +114,14 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (enable_dice_support) {
+    sources += [ "google_web_account_alignment_recorder_unittest.cc" ]
+    deps += [
+      "//components/signin/core/browser:test_support",
+      "//url",
+    ]
+  }
 
   if (is_chromeos) {
     sources -= [

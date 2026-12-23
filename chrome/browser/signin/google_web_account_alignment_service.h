@@ -9,8 +9,8 @@
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/metrics/tab_stats/tab_stats_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/signin/core/browser/google_web_account_alignment_recorder.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/browser/google_web_account_alignment_recorder.h"
 
 static_assert(BUILDFLAG(ENABLE_DICE_SUPPORT));
 
