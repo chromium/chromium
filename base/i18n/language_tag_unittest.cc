@@ -54,6 +54,25 @@ TEST(LanguageTagTest, CompileTimeTags) {
   EXPECT_EQ(long_tag, LanguageTagConverter::GetInstance().FromString(kLongTag));
 }
 
+TEST(LanguageTagTest, CompileTimeTagsWithPrivateUse) {
+  // Private-use subtags are not registered, so any well-formed lowercase
+  // private-use section is accepted.
+  static_assert(GetKnownLanguageTag("ar-x-maghrebi").tag_string() ==
+                "ar-x-maghrebi");
+  static_assert(GetKnownLanguageTag("en-US-x-a-bc12").tag_string() ==
+                "en-US-x-a-bc12");
+
+  constexpr LanguageTag kArMaghrebi = GetKnownLanguageTag("ar-x-maghrebi");
+  EXPECT_THAT(kArMaghrebi.GetParentTag(), Optional(GetKnownLanguageTag("ar")));
+
+  // Verify that the compile-time tags match the runtime canonicalization.
+  EXPECT_EQ(kArMaghrebi,
+            LanguageTagConverter::GetInstance().FromString("ar-X-Maghrebi"));
+  constexpr LanguageTag kEnUsPrivate = GetKnownLanguageTag("en-US-x-a-bc12");
+  EXPECT_EQ(kEnUsPrivate,
+            LanguageTagConverter::GetInstance().FromString("en-us-x-A-BC12"));
+}
+
 TEST(LanguageTagTest, IsUndefined) {
   static_assert(GetKnownLanguageTag("und").IsUndefined());
   static_assert(!GetKnownLanguageTag("en-US").IsUndefined());

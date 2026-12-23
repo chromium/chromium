@@ -110,7 +110,8 @@ constexpr bool AreSubtagsKnown(const ParsedBcp47Tag& parsed_tag) {
 }
 
 // Parses a language tag according to the ABNF in RFC 5646 Section 2.1.
-// This does not support extended language subtags.
+// Only normalized tags are accepted, e.g. "en-US" but not "EN-us" (see
+// `Bcp47SubtagParser`). This does not support extended language subtags.
 // Currently supports:
 // language-tag =
 //   language["-"script]["-"region]*("-"variant)*["-"extensions]["-"private_use]

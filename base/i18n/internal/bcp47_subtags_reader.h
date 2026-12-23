@@ -20,17 +20,22 @@ class LanguageTag;
 
 namespace base::i18n_internal {
 
-constexpr bool VerifyAsciiAlphanumeric(std::string_view str) {
-  return std::ranges::all_of(
-      str, [](char c) { return base::IsAsciiAlphaNumeric(c); });
-}
-
 constexpr bool VerifyAsciiNumeric(std::string_view str) {
   return std::ranges::all_of(str, [](char c) { return base::IsAsciiDigit(c); });
 }
 
-constexpr bool VerifyAsciiAlpha(std::string_view str) {
-  return std::ranges::all_of(str, [](char c) { return base::IsAsciiAlpha(c); });
+constexpr bool VerifyAsciiLowerAlpha(std::string_view str) {
+  return std::ranges::all_of(str, [](char c) { return base::IsAsciiLower(c); });
+}
+
+constexpr bool VerifyAsciiUpperAlpha(std::string_view str) {
+  return std::ranges::all_of(str, [](char c) { return base::IsAsciiUpper(c); });
+}
+
+constexpr bool VerifyAsciiLowerAlphanumeric(std::string_view str) {
+  return std::ranges::all_of(str, [](char c) {
+    return base::IsAsciiLower(c) || base::IsAsciiDigit(c);
+  });
 }
 
 // Identifies the type of subtags as per the BCP47 standard.
@@ -52,6 +57,12 @@ class SubtagsReaderImpl;
 
 // Compile-time parser of BCP47 subtags. It provides a method that returns
 // whether a subtag string is of a given subtag type.
+//
+// Unlike RFC 5646, which is case-insensitive, it only accepts subtags in their
+// canonical (normalized) case: lowercase language, variant, extension and
+// private-use subtags, titlecase script subtags and uppercase region subtags,
+// e.g. "en-US" parses but "EN-us" does not. Use `GetLanguageTagFromString()`
+// to canonicalize arbitrary input.
 class Bcp47SubtagParser {
  private:
   friend class SubtagsReaderImpl<Bcp47SubtagParser>;
@@ -59,7 +70,7 @@ class Bcp47SubtagParser {
   // Returns whether `subtag` is of type `type`.
   static constexpr bool IsSubtagType(SubtagType type, std::string_view subtag) {
     switch (type) {
-      // Primary language subtag: 2-3 alpha characters.
+      // Primary language subtag: 2-3 lowercase alpha characters.
       // RFC 5646 Section 2.2.1.
       //  language      = 2*3ALPHA
       //                  ["-" extlang]
@@ -70,48 +81,48 @@ class Bcp47SubtagParser {
       // Note: 5*8ALPHA language subtags are not supported.
       case SubtagType::kLanguage:
         return subtag.size() >= 2 && subtag.size() <= 3 &&
-               VerifyAsciiAlpha(subtag);
-      // Script subtag: 4 alpha characters.
-      // RFC 5646 Section 2.2.3.
+               VerifyAsciiLowerAlpha(subtag);
+      // Script subtag: 4 alpha characters, the first one uppercase and the rest
+      // lowercase. RFC 5646 Section 2.2.3.
       //  script        = 4ALPHA
       case SubtagType::kScript:
-        return subtag.size() == 4 && VerifyAsciiAlpha(subtag);
-      // Region subtag: 2 alpha characters or 3 digits.
+        return subtag.size() == 4 && base::IsAsciiUpper(subtag[0]) &&
+               VerifyAsciiLowerAlpha(subtag.substr(1));
+      // Region subtag: 2 uppercase alpha characters or 3 digits.
       // RFC 5646 Section 2.2.4.
       //  region        = 2ALPHA
       //                / 3DIGIT
       case SubtagType::kRegion:
-        return (subtag.size() == 2 && VerifyAsciiAlpha(subtag)) ||
+        return (subtag.size() == 2 && VerifyAsciiUpperAlpha(subtag)) ||
                (subtag.size() == 3 && VerifyAsciiNumeric(subtag));
-      // Variant subtag: 5-8 alphanumeric characters, or 4 characters starting
-      // with a digit. RFC 5646 Section 2.2.5.
+      // Variant subtag: 5-8 lowercase alphanumeric characters, or 4 characters
+      // starting with a digit. RFC 5646 Section 2.2.5.
       //  variant       = 5*8alphanum
       //                 / (DIGIT 3alphanum)
       case SubtagType::kVariant:
         return (subtag.size() >= 5 && subtag.size() <= 8 &&
-                VerifyAsciiAlphanumeric(subtag)) ||
+                VerifyAsciiLowerAlphanumeric(subtag)) ||
                (subtag.size() == 4 && base::IsAsciiDigit(subtag[0]) &&
-                VerifyAsciiAlphanumeric(subtag));
-      // Singleton subtag: Single alphanumerics; "x" reserved for private use.
+                VerifyAsciiLowerAlphanumeric(subtag));
+      // Singleton subtag: Single lowercase alphanumerics; "x" reserved for
+      // private use.
       //  singleton     = DIGIT               ; 0 - 9
-      //                / %x41-57             ; A - W
-      //                / %x59-5A             ; Y - Z
       //                / %x61-77             ; a - w
       //                / %x79-7A             ; y - z
       case SubtagType::kExtensionSingleton:
-        return subtag.size() == 1 && subtag != "x" && subtag != "X" &&
-               VerifyAsciiAlphanumeric(subtag);
+        return subtag.size() == 1 && subtag != "x" &&
+               VerifyAsciiLowerAlphanumeric(subtag);
       // extension     = singleton 1*("-" (2*8alphanum))
       case SubtagType::kExtensionSubtag:
         return subtag.size() >= 2 && subtag.size() <= 8 &&
-               VerifyAsciiAlphanumeric(subtag);
+               VerifyAsciiLowerAlphanumeric(subtag);
       // privateuse    = "x" 1*("-" (1*8alphanum))
       case SubtagType::kPrivateUseSingleton:
-        return subtag == "x" || subtag == "X";
+        return subtag == "x";
       // privateuse    = "x" 1*("-" (1*8alphanum))
       case SubtagType::kPrivateUseSubtag:
         return subtag.size() >= 1 && subtag.size() <= 8 &&
-               VerifyAsciiAlphanumeric(subtag);
+               VerifyAsciiLowerAlphanumeric(subtag);
     }
   }
 };
@@ -315,8 +326,10 @@ class SubtagsReaderImpl {
         has_error_ = true;
         return;
       }
-      // That is the "--" case.
-      if (!remaining_.empty()) {
+      // If `front_` is non-empty, it failed to match any valid next subtag
+      // type. If `front_` is empty while `remaining_` is non-empty, that is
+      // the "--" case.
+      if (!front_.empty() || !remaining_.empty()) {
         has_error_ = true;
         return;
       }

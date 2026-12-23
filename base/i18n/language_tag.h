@@ -298,12 +298,16 @@ std::ostream& operator<<(std::ostream& os,
 // - script subtag: must have only the first letter uppercase (Latn).
 // - region subtag: must be all uppercase (US).
 // - variant subtags: must be all lowercase (oxendict).
+// - private-use subtags: must be all lowercase (x-maghrebi).
 //
-// The function currently does not support extensions.
+// Private-use subtags are not registered, so any well-formed lowercase
+// private-use section is accepted. The function currently does not support
+// extensions.
 //
 // Usage examples:
 //     // OK
 //   - GetKnownLanguageTag("en-US");
+//   - GetKnownLanguageTag("ar-x-maghrebi");
 //
 //     // Failed compilation: the tag is not well formed as the country code
 //     // subtag is expected to be all uppercase.
@@ -312,6 +316,10 @@ std::ostream& operator<<(std::ostream& os,
 //     // Failed compilation: the tag is not known "xx" even though it is
 //     // well-formed according to the BCP47 standard.
 //   - GetKnownLanguageTag("xx");
+//
+//     // Failed compilation: the tag is not well formed as private-use
+//     // subtags are expected to be all lowercase.
+//   - GetKnownLanguageTag("ar-x-Maghrebi");
 //
 consteval LanguageTag GetKnownLanguageTag(std::string_view tag) {
   std::optional<i18n_internal::ParsedBcp47Tag> parsed =

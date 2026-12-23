@@ -72,13 +72,6 @@ TEST(Bcp47ParserTest, ParseBcp47TagFromString) {
     EXPECT_EQ(parsed.region, "TW");
     EXPECT_TRUE(parsed.variants.empty());
   }
-  {
-    ASSERT_OK_AND_ASSIGN(ParsedBcp47Tag parsed, ParseBcp47Tag("Zh-tw"));
-    EXPECT_EQ(parsed.language, "Zh");
-    EXPECT_EQ(parsed.script, "");
-    EXPECT_EQ(parsed.region, "tw");
-    EXPECT_TRUE(parsed.variants.empty());
-  }
 
   {
     ASSERT_OK_AND_ASSIGN(ParsedBcp47Tag parsed,
@@ -122,17 +115,29 @@ TEST(Bcp47ParserTest, ParseBcp47TagFromStringExtensionAndPrivateUse) {
               ElementsAre("bla1", "bla2", "bla3", "a", "b", "c", "def"));
 }
 
-TEST(Bcp47ParserTest, ParseBcp47TagFromStringPrivateUseCaseInsensitive) {
-  ASSERT_OK_AND_ASSIGN(ParsedBcp47Tag parsed,
-                       ParseBcp47Tag("zh-Hant-TW-A-abc-def-U-ca-gregory-co-"
-                                     "phonebk-X-bla1-bla2-bla3-a-b-c-def"));
-  EXPECT_THAT(
-      parsed.extensions,
-      ElementsAre(Pair('a', ElementsAre("abc", "def")),
-                  Pair('u', ElementsAre("ca", "gregory", "co", "phonebk"))));
+TEST(Bcp47ParserTest, ParseBcp47TagFromStringNotNormalized) {
+  EXPECT_TRUE(ParseBcp47Tag("zh-Hant-TW-scouse-a-abc-x-abc").has_value());
+  EXPECT_TRUE(ParseBcp47Tag("es-419").has_value());
 
-  EXPECT_THAT(parsed.private_use,
-              ElementsAre("bla1", "bla2", "bla3", "a", "b", "c", "def"));
+  // Language subtags must be lowercase.
+  EXPECT_FALSE(ParseBcp47Tag("EN-US").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("Zh").has_value());
+  // Script subtags must be titlecase.
+  EXPECT_FALSE(ParseBcp47Tag("zh-hant").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("zh-HANT").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("zh-HAnt").has_value());
+  // Region subtags must be uppercase.
+  EXPECT_FALSE(ParseBcp47Tag("en-us").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("en-Us").has_value());
+  // Variant subtags must be lowercase.
+  EXPECT_FALSE(ParseBcp47Tag("en-Scouse").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("de-1996A").has_value());
+  // Extensions and private use must be lowercase.
+  EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-A-abc").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-a-Abc").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-X-abc").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-x-abC").has_value());
+  EXPECT_FALSE(ParseBcp47Tag("ar-x-a-X").has_value());
 }
 
 TEST(Bcp47ParserTest, ParseBcp47TagFromStringInvalidExtension) {
@@ -142,8 +147,8 @@ TEST(Bcp47ParserTest, ParseBcp47TagFromStringInvalidExtension) {
   EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-a-abc-def-u-x").has_value());
   // Space.
   EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-a-abc-def-u-1234 -x-abc").has_value());
-  // Duplicated singleton case-insensitive.
-  EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-a-abc-def-u-1234-U-5678").has_value());
+  // Duplicated singleton.
+  EXPECT_FALSE(ParseBcp47Tag("zh-Hant-TW-a-abc-def-u-1234-u-5678").has_value());
 }
 
 TEST(Bcp47ParserTest, ParseBcp47TagFromStringInvalidPrivateUse) {
