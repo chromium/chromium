@@ -94,21 +94,26 @@ void FileSystemAccessLocalPathWatcher::Initialize(
           base::BindPostTaskToCurrentDefault(std::move(on_change_callback)),
           base::BindPostTaskToCurrentDefault(
               std::move(on_usage_change_callback)))
-      .Then(base::BindOnce(
-          [](base::WeakPtr<FileSystemAccessLocalPathWatcher> self,
-             base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)>
-                 callback,
-             std::optional<size_t> current_usage) {
-            if (!current_usage.has_value()) {
-              std::move(callback).Run(file_system_access_error::FromStatus(
-                  blink::mojom::FileSystemAccessStatus::kOperationFailed));
-              return;
-            }
+      .Then(base::BindOnce(&FileSystemAccessLocalPathWatcher::OnInitialized,
+                           weak_factory_.GetWeakPtr(),
+                           std::move(on_source_initialized)));
+}
 
-            self->current_usage_ = current_usage.value();
-            std::move(callback).Run(file_system_access_error::Ok());
-          },
-          weak_factory_.GetWeakPtr(), std::move(on_source_initialized)));
+void FileSystemAccessLocalPathWatcher::OnInitialized(
+    base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)>
+        on_source_initialized,
+    std::optional<size_t> current_usage) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (!current_usage.has_value()) {
+    std::move(on_source_initialized)
+        .Run(file_system_access_error::FromStatus(
+            blink::mojom::FileSystemAccessStatus::kOperationFailed));
+    return;
+  }
+
+  current_usage_ = current_usage.value();
+  std::move(on_source_initialized).Run(file_system_access_error::Ok());
 }
 
 size_t FileSystemAccessLocalPathWatcher::current_usage() const {

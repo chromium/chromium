@@ -9,9 +9,12 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
@@ -575,6 +578,27 @@ TEST_F(FileSystemAccessWatcherManagerTest, BasicRegistration) {
   // for that source.
   EXPECT_FALSE(
       watcher_manager().HasSourceContainingScopeForTesting(*observation_scope));
+}
+
+TEST_F(FileSystemAccessWatcherManagerTest,
+       DestroyLocalPathWatcherDuringInitialize) {
+  auto dir_url =
+      manager_->CreateFileSystemURLFromPath(PathInfo(dir_.GetPath()));
+
+  watcher_manager().GetDirectoryObservation(
+      kTestStorageKey, dir_url, /*is_recursive=*/false, ukm::kInvalidSourceId,
+      base::DoNothing());
+
+  // Destroy the watcher before the ThreadPool reply runs on this sequence.
+  manager_remote_.reset();
+  manager_.reset();
+
+  // Flush the watcher ThreadPool task and drain the queued reply.
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) &&
         // !BUILDFLAG(IS_IOS)

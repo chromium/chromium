@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_FILE_SYSTEM_ACCESS_FILE_SYSTEM_ACCESS_LOCAL_PATH_WATCHER_H_
 #define CONTENT_BROWSER_FILE_SYSTEM_ACCESS_FILE_SYSTEM_ACCESS_LOCAL_PATH_WATCHER_H_
 
+#include <optional>
+
 #include "base/thread_annotations.h"
 #include "base/threading/sequence_bound.h"
 #include "base/types/pass_key.h"
@@ -37,6 +39,10 @@ class FileSystemAccessLocalPathWatcher : public FileSystemAccessChangeSource {
   size_t current_usage() const override;
 
  private:
+  void OnInitialized(
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)>
+          on_source_initialized,
+      std::optional<size_t> current_usage);
   void OnFilePathChanged(const FilePathWatcher::ChangeInfo& change_info,
                          const base::FilePath& changed_path,
                          bool error);
