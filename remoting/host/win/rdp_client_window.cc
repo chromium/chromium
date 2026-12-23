@@ -4,16 +4,20 @@
 
 #include "remoting/host/win/rdp_client_window.h"
 
+#include <windows.h>
+
 #include <wtsdefs.h>
 
 #include <list>
 #include <string>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/win/current_module.h"
 #include "base/win/scoped_bstr.h"
 #include "ui/base/win/atl_module.h"
 
@@ -56,9 +60,6 @@ enum RdpAudioMode {
   // Disable sound redirection; do not play sounds at the remote computer.
   kRdpAudioModeNone = 2
 };
-
-// Points to a per-thread instance of the window activation hook handle.
-constinit thread_local RdpClientWindow::WindowHook* window_hook = nullptr;
 
 // Finds a child window with the class name matching |class_name|. Unlike
 // FindWindowEx() this function walks the tree of windows recursively. The walk
@@ -118,6 +119,24 @@ ULONG GetScaleFactorFromDpi(UINT dpi) {
   return 500;
 }
 
+ATOM RegisterWindowClass(const wchar_t* class_name,
+                         WNDPROC window_proc,
+                         UINT style) {
+  WNDCLASSEX window_class = {};
+  window_class.cbSize = sizeof(window_class);
+  window_class.style = style;
+  window_class.lpfnWndProc = window_proc;
+  window_class.hInstance = CURRENT_MODULE();
+  window_class.hCursor = ::LoadCursor(nullptr, IDC_ARROW);
+  window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+  window_class.lpszClassName = class_name;
+  ATOM atom = ::RegisterClassEx(&window_class);
+  if (!atom) {
+    PLOG(ERROR) << "Failed to register window class " << class_name;
+  }
+  return atom;
+}
+
 }  // namespace
 
 // Used to close any windows activated on a particular thread. It installs
@@ -141,9 +160,15 @@ class RdpClientWindow::WindowHook : public base::RefCounted<WindowHook> {
                                                   WPARAM wparam,
                                                   LPARAM lparam);
 
+  // Points to a per-thread instance of the window activation hook handle.
+  static constinit thread_local WindowHook* window_hook;
+
   const base::AutoReset<WindowHook*> resetter_;
   HHOOK hook_;
 };
+
+constinit thread_local RdpClientWindow::WindowHook*
+    RdpClientWindow::WindowHook::window_hook = nullptr;
 
 RdpClientWindow::RdpClientWindow(const net::IPEndPoint& server_endpoint,
                                  const std::string& terminal_id,
@@ -155,8 +180,8 @@ RdpClientWindow::RdpClientWindow(const net::IPEndPoint& server_endpoint,
 }
 
 RdpClientWindow::~RdpClientWindow() {
-  if (m_hWnd) {
-    DestroyWindow();
+  if (hwnd_) {
+    ::DestroyWindow(hwnd_);
   }
 
   DCHECK(!client_.Get());
@@ -164,35 +189,54 @@ RdpClientWindow::~RdpClientWindow() {
 }
 
 bool RdpClientWindow::Connect(const ScreenResolution& resolution) {
-  DCHECK(!m_hWnd);
+  DCHECK(!hwnd_);
+
+  constexpr wchar_t kRdpClientWindowClass[] = L"RdpClientWindow";
+  // TODO(joedow): Consider using base::win::WrappedWindowProc.
+  static const ATOM window_class =
+      RegisterWindowClass(kRdpClientWindowClass, &RdpClientWindow::WndProc,
+                          CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS);
+  if (!window_class) {
+    return false;
+  }
+
+  constexpr DWORD kFrameWindowStyle =
+      WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
+  constexpr DWORD kFrameWindowExStyle = WS_EX_APPWINDOW | WS_EX_WINDOWEDGE;
 
   display_settings_ = resolution;
-  RECT rect = {0, 0, display_settings_.dimensions().width(),
-               display_settings_.dimensions().height()};
-  bool result = Create(nullptr, rect, nullptr) != nullptr;
+  HWND created_hwnd = ::CreateWindowEx(
+      kFrameWindowExStyle, MAKEINTATOM(window_class), /*lpWindowName=*/nullptr,
+      kFrameWindowStyle, /*X=*/0, /*Y=*/0,
+      display_settings_.dimensions().width(),
+      display_settings_.dimensions().height(), /*hWndParent=*/nullptr,
+      /*hMenu=*/nullptr, CURRENT_MODULE(), /*lpParam=*/this);
+  bool result = created_hwnd != nullptr;
 
   // Hide the window since this class is about establishing a connection, not
   // about showing a UI to the user.
   if (result) {
-    ShowWindow(SW_HIDE);
+    ::ShowWindow(hwnd_, SW_HIDE);
+  } else {
+    hwnd_ = nullptr;
   }
 
   return result;
 }
 
 void RdpClientWindow::Disconnect() {
-  if (m_hWnd) {
-    SendMessage(WM_CLOSE);
+  if (hwnd_) {
+    ::SendMessage(hwnd_, WM_CLOSE, 0, 0);
   }
 }
 
 void RdpClientWindow::InjectSas() {
-  if (!m_hWnd) {
+  if (!hwnd_) {
     return;
   }
 
   // Find the window handling the keyboard input.
-  HWND input_window = FindWindowRecursively(m_hWnd, kRdpInputWindowClass);
+  HWND input_window = FindWindowRecursively(hwnd_, kRdpInputWindowClass);
   if (!input_window) {
     LOG(ERROR) << "Failed to find the window handling the keyboard input.";
     return;
@@ -260,6 +304,51 @@ void RdpClientWindow::ChangeResolution(const ScreenResolution& resolution) {
   }
 }
 
+// static
+LRESULT CALLBACK RdpClientWindow::WndProc(HWND hwnd,
+                                          UINT message,
+                                          WPARAM wparam,
+                                          LPARAM lparam) {
+  RdpClientWindow* window = nullptr;
+  if (message == WM_NCCREATE) {
+    auto* cs = reinterpret_cast<CREATESTRUCT*>(lparam);
+    window = reinterpret_cast<RdpClientWindow*>(cs->lpCreateParams);
+    DCHECK(window);
+    ::SetWindowLongPtr(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(window));
+    window->hwnd_ = hwnd;
+  } else {
+    window = reinterpret_cast<RdpClientWindow*>(
+        ::GetWindowLongPtr(hwnd, GWLP_USERDATA));
+  }
+
+  if (!window) {
+    return ::DefWindowProc(hwnd, message, wparam, lparam);
+  }
+
+  return window->OnWndProc(message, wparam, lparam);
+}
+
+LRESULT RdpClientWindow::OnWndProc(UINT message, WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_CLOSE:
+      OnClose();
+      return 0;
+    case WM_CREATE:
+      return OnCreate();
+    case WM_DESTROY:
+      OnDestroy();
+      return 0;
+    case WM_NCDESTROY: {
+      HWND hwnd = hwnd_;
+      ::SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
+      hwnd_ = nullptr;
+      return ::DefWindowProc(hwnd, message, wparam, lparam);
+    }
+    default:
+      return ::DefWindowProc(hwnd_, message, wparam, lparam);
+  }
+}
+
 void RdpClientWindow::OnClose() {
   if (!client_.Get()) {
     NotifyDisconnected();
@@ -285,7 +374,7 @@ void RdpClientWindow::OnClose() {
   // to be called if mstsc::controlCloseWaitForEvents was returned.
 }
 
-LRESULT RdpClientWindow::OnCreate(CREATESTRUCT* create_struct) {
+LRESULT RdpClientWindow::OnCreate() {
   CAxWindow2 activex_window;
   Microsoft::WRL::ComPtr<IUnknown> control;
   HRESULT result = E_FAIL;
@@ -298,7 +387,7 @@ LRESULT RdpClientWindow::OnCreate(CREATESTRUCT* create_struct) {
   // Create the child window that actually hosts the ActiveX control.
   RECT rect = {0, 0, display_settings_.dimensions().width(),
                display_settings_.dimensions().height()};
-  activex_window.Create(m_hWnd, rect, nullptr,
+  activex_window.Create(hwnd_, rect, nullptr,
                         WS_CHILD | WS_VISIBLE | WS_BORDER);
   if (activex_window.m_hWnd == nullptr) {
     return LogOnCreateError(HRESULT_FROM_WIN32(GetLastError()));
