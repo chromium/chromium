@@ -236,20 +236,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="VisitedURLRanking.ScoredURLAction" enum="ScoredURLUserAction"
-    expires_after="2025-05-25">
-  <owner>romanarora@chromium.org</owner>
-  <owner>chrome-desktop-ntp@google.com</owner>
-  <summary>
-    Records the most relevant action that took place for a scored URL visit
-    resumption suggestion displayed on a UI, such as whether the user has seen,
-    activated, or dismissed the suggestion. Logged by various Tab Resumption UI
-    features when the user is presented with and/or interacts with a URL visit
-    resumption suggestion. Only logged when the visited url ranking service
-    feature is enabled.
-  </summary>
-</histogram>
-
 <histogram
     name="VisitedURLRanking.TransformType.{URLVisitAggregatesTransformType}.Latency"
     units="ms" expires_after="2025-08-22">

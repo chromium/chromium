@@ -30,7 +30,6 @@ const char kURLVisitDismissedEventName[] =
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.visited_url_ranking
-// LINT.IfChange(ScoredURLUserAction)
 enum ScoredURLUserAction {
   kUnknown = 0,
   kSeen = 1,
@@ -38,7 +37,6 @@ enum ScoredURLUserAction {
   kDismissed = 3,
   kMaxValue = kDismissed,
 };
-// LINT.ThenChange(/tools/metrics/histograms/visited_url_ranking/enums.xml:ScoredURLUserAction)
 
 // Settings leveraged for ranking `URLVisitAggregate` objects.
 struct Config {

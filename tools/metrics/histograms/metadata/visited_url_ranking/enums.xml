@@ -34,13 +34,6 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="SameOrigin"/>
 </enum>
 
-<enum name="ScoredURLUserAction">
-  <int value="0" label="Unknown"/>
-  <int value="1" label="Seen"/>
-  <int value="2" label="Activated"/>
-  <int value="3" label="Dismissed"/>
-</enum>
-
 <enum name="SuggestionUiEvent">
   <summary>
     Events related to the group suggestion service UI. See

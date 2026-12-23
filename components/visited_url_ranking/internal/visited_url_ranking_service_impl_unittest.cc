@@ -443,7 +443,6 @@ TEST_F(VisitedURLRankingServiceImplTest, RankURLVisitAggregates) {
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, RecordAction) {
-  base::HistogramTester histogram_tester;
   InitService(/*data_fetchers=*/{}, /*transformers=*/{});
 
   base::FieldTrialParams params = {
@@ -486,18 +485,9 @@ TEST_F(VisitedURLRankingServiceImplTest, RecordAction) {
   ASSERT_EQ(events.size(), 2u);
   EXPECT_EQ(events[0].second.count(visit_id_metric_hash), 1u);
   EXPECT_EQ(events[1].second.count(visit_id_metric_hash), 1u);
-
-  histogram_tester.ExpectBucketCount(
-      "VisitedURLRanking.ScoredURLAction",
-      static_cast<int>(ScoredURLUserAction::kSeen), 1);
-  histogram_tester.ExpectBucketCount(
-      "VisitedURLRanking.ScoredURLAction",
-      static_cast<int>(ScoredURLUserAction::kActivated), 1);
-  histogram_tester.ExpectTotalCount("VisitedURLRanking.ScoredURLAction", 2);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, RecordActionTimeout) {
-  base::HistogramTester histogram_tester;
   InitService(/*data_fetchers=*/{}, /*transformers=*/{});
 
   base::FieldTrialParams params = {
@@ -535,10 +525,6 @@ TEST_F(VisitedURLRankingServiceImplTest, RecordActionTimeout) {
           base::HashMetricName(kSampleSearchUrl));
   ASSERT_EQ(events.size(), 1u);
   EXPECT_EQ(events[0].second.count(visit_id_metric_hash), 1u);
-
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.ScoredURLAction",
-      static_cast<int>(ScoredURLUserAction::kSeen), 1);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, DecorateURLVisitAggregates) {

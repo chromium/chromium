@@ -390,7 +390,6 @@ void VisitedURLRankingServiceImpl::RecordAction(
   DCHECK(!visit_id.empty());
   VLOG(2) << "visited_url_ranking: RecordAction for " << visit_id << " "
           << static_cast<int>(action);
-  base::UmaHistogramEnumeration("VisitedURLRanking.ScoredURLAction", action);
   if (!visited_url_ranking::features::kVisitedURLRankingRecordActions.Get()) {
     return;
   }
