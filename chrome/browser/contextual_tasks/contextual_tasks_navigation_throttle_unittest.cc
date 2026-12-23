@@ -4,16 +4,28 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_navigation_throttle.h"
 
+#include <memory>
 #include <optional>
+#include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_test_base.h"
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
+#include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/mock_contextual_search_context_controller.h"
+#include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/page_navigator.h"
@@ -42,10 +54,40 @@ class ContextualTasksNavigationThrottleTest
 TEST_F(ContextualTasksNavigationThrottleTest,
        BrowserInitiated_UntrustedParamNotAppended) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kContextualTasks}, {});
+  scoped_feature_list.InitWithFeatures({kContextualTasksSidePanel}, {});
+  ON_CALL(*aim_eligibility_service_, IsCobrowseEligible())
+      .WillByDefault(Return(false));
+
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  testing::NiceMock<MockContextualTasksPanelController> panel_controller(
+      &browser);
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      mock_controller;
+
   GURL ai_url(kAiPageUrl);
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  sessions::SessionTabHelper::CreateForWebContents(
+      web_contents.get(),
+      base::BindRepeating([](content::WebContents* contents) {
+        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
+      }));
+
+  auto mock_session = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  ON_CALL(*mock_session, GetController())
+      .WillByDefault(Return(&mock_controller));
+  contextual_search::FileInfo file_info;
+  file_info.tab_session_id =
+      sessions::SessionTabHelper::IdForTab(web_contents.get());
+  ON_CALL(*mock_session, GetSubmittedContextFileInfos)
+      .WillByDefault(
+          Return(std::vector<contextual_search::FileInfo>{file_info}));
+  auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
+      web_contents.get());
+  helper->SetTaskSession(std::nullopt, std::move(mock_session),
+                         /*input_state_model=*/nullptr);
 
   content::MockNavigationHandle handle(ai_url,
                                        web_contents->GetPrimaryMainFrame());

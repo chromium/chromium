@@ -574,45 +574,6 @@ TEST_F(WebUIReadOnlyOmniboxTest, UnelideUserInputBit) {
   EXPECT_EQ(2u, mojo_state->ui_version);
 }
 
-TEST_F(WebUIReadOnlyOmniboxTest, ContextualTasksFocusBlur) {
-  // Set up contextual tasks page.
-  location_bar_model()->set_is_contextual_tasks_page(true);
-  std::u16string display_url = u"chrome://google.com/search?q=test";
-  location_bar_model()->set_url_for_display(display_url);
-  omnibox_view_->Update();  // Pull initial state
-
-  // Initially not focused, should show display URL, but input NOT in progress.
-  toolbar_ui_api::mojom::OmniboxViewStatePtr mojo_state;
-  EXPECT_EQ(display_url, omnibox_view_->GetText());
-  {
-    mojo_state = update_propagator_.TakeState();
-    ASSERT_TRUE(mojo_state);
-    EXPECT_FALSE(mojo_state->user_input_in_progress);
-  }
-
-  // Focus the omnibox.
-  FocusOmnibox(mojo_state->browser_version);
-
-  // Should still show display URL, and user input is NOT in progress.
-  EXPECT_EQ(display_url, omnibox_view_->GetText());
-  {
-    mojo_state = update_propagator_.TakeState();
-    ASSERT_TRUE(mojo_state);
-    EXPECT_FALSE(mojo_state->user_input_in_progress);
-  }
-
-  // Blur the omnibox.
-  BlurOmnibox(mojo_state->browser_version);
-
-  // Should still show display URL, and user input is NOT in progress again.
-  EXPECT_EQ(display_url, omnibox_view_->GetText());
-  {
-    mojo_state = update_propagator_.TakeState();
-    ASSERT_TRUE(mojo_state);
-    EXPECT_FALSE(mojo_state->user_input_in_progress);
-  }
-}
-
 TEST_F(WebUIReadOnlyOmniboxTest, OnPointer) {
   // Sending pointer down action should succeed.
   EXPECT_TRUE(

@@ -5947,9 +5947,9 @@ TEST_F(TabStripModelTest, CloseTypesPreservedAfterUnload) {
   std::unique_ptr<WebContents> contents = CreateWebContents();
   tabstrip.AppendWebContents(std::move(contents), true);
 
-  auto close_types = TabCloseTypes::CLOSE_EXPAND_SIDE_PANEL;
+  auto close_types = TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB;
   delegate.set_run_unload_listener(true);
-  tabstrip.CloseWebContentsAt(0, TabCloseTypes::CLOSE_EXPAND_SIDE_PANEL);
+  tabstrip.CloseWebContentsAt(0, close_types);
   EXPECT_EQ(1, tabstrip.count());
   WebContents* raw_contents = tabstrip.GetWebContentsAt(0);
   EXPECT_EQ(close_types,

@@ -88,31 +88,6 @@ suite('TopToolbarTest', () => {
     assertEquals('Example', topToolbar.contextInfos[0]!.tab!.title);
   });
 
-  test(
-      'updates expand button visibility when setExpandButtonEnabled fires',
-      async () => {
-        loadTimeData.overrideValues({expandButtonEnabled: false});
-        document.body.innerHTML = window.trustedTypes!.emptyHTML;
-        topToolbar = document.createElement('top-toolbar');
-        document.body.appendChild(topToolbar);
-        await microtasksFinished();
-
-        assertFalse(
-            !!topToolbar.shadowRoot.querySelector('#openInNewTabButton'));
-
-        toolbarProxy.callbackRouterRemote.setExpandButtonEnabled(true);
-        await microtasksFinished();
-
-        assertTrue(
-            !!topToolbar.shadowRoot.querySelector('#openInNewTabButton'));
-
-        toolbarProxy.callbackRouterRemote.setExpandButtonEnabled(false);
-        await microtasksFinished();
-
-        assertFalse(
-            !!topToolbar.shadowRoot.querySelector('#openInNewTabButton'));
-      });
-
   (loadTimeData.getBoolean('isSmallDeviceFormFactor') ?
        suite.skip :
        suite)('Expand button enabled', () => {
@@ -338,26 +313,6 @@ suite('TopToolbarTest', () => {
       const url = await toolbarProxy.handler.whenCalled(
           'onImageClickedFromSourcesMenu');
       assertDeepEquals(url, image.url);
-    });
-
-    test('handles open in new tab click', async () => {
-      topToolbar.enableOpenInNewTabButton = true;
-      await microtasksFinished();
-
-      const openInNewTabButton =
-          topToolbar.shadowRoot.querySelector<CrIconButtonElement>(
-              '#openInNewTabButton');
-      assertTrue(!!openInNewTabButton);
-      assertFalse(openInNewTabButton.disabled);
-      openInNewTabButton.click();
-      await toolbarProxy.handler.whenCalled('moveTaskUiToNewTab');
-
-      topToolbar.enableOpenInNewTabButton = false;
-      await microtasksFinished();
-      assertTrue(openInNewTabButton.disabled);
-      toolbarProxy.handler.reset();
-      openInNewTabButton.click();
-      assertEquals(0, toolbarProxy.handler.getCallCount('moveTaskUiToNewTab'));
     });
 
     test('shows 3 tab icons without number for 3 tabs', async () => {

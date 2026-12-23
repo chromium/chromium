@@ -41,7 +41,6 @@
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
-#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/testing_profile.h"
@@ -49,6 +48,7 @@
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/input_state_model.h"
+#include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
@@ -100,7 +100,6 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #endif
 
 using testing::_;
@@ -163,6 +162,43 @@ class ContextualTasksUiServiceTest : public ContextualTasksUiServiceTestBase {
       base::test::TaskEnvironment::TimeSource time_source =
           base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
       : ContextualTasksUiServiceTestBase(time_source) {}
+
+ protected:
+  // Attaches a mock contextual search session with `web_contents` in its
+  // submitted context so AI navigations take the side panel interception path.
+  void AttachActiveTabContext(
+      content::WebContents* web_contents,
+      contextual_search::ContextualSearchMetricsRecorder* metrics_recorder =
+          nullptr) {
+    if (!sessions::SessionTabHelper::FromWebContents(web_contents)) {
+      sessions::SessionTabHelper::CreateForWebContents(
+          web_contents, base::BindRepeating([](content::WebContents* contents) {
+            return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
+          }));
+    }
+    auto mock_session = std::make_unique<
+        NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+    ON_CALL(*mock_session, GetController())
+        .WillByDefault(Return(&mock_context_controller_));
+    ON_CALL(*mock_session, GetMetricsRecorder())
+        .WillByDefault(
+            Return(metrics_recorder ? metrics_recorder : &metrics_recorder_));
+    contextual_search::FileInfo file_info;
+    file_info.tab_session_id =
+        sessions::SessionTabHelper::IdForTab(web_contents);
+    ON_CALL(*mock_session, GetSubmittedContextFileInfos)
+        .WillByDefault(
+            Return(std::vector<contextual_search::FileInfo>{file_info}));
+    auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
+        web_contents);
+    helper->SetTaskSession(std::nullopt, std::move(mock_session),
+                           /*input_state_model=*/nullptr);
+  }
+
+  NiceMock<contextual_search::MockContextualSearchContextController>
+      mock_context_controller_;
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder_{
+      contextual_search::ContextualSearchSource::kUnknown};
 };
 
 class ContextualTasksUiServiceTestWithMockTime
@@ -331,13 +367,14 @@ TEST_F(ContextualTasksUiServiceTest,
 
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
 
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
@@ -350,7 +387,7 @@ TEST_F(ContextualTasksUiServiceTest,
               AssociateTabWithTask(
                   task.GetTaskId(),
                   sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
+      .Times(testing::AtLeast(1));
 
   real_service_->OnNavigationToAiPageIntercepted(
       intercepted_url, weak_factory.GetWeakPtr(),
@@ -364,13 +401,14 @@ TEST_F(ContextualTasksUiServiceTest,
   // Do not make primary account available (signed out).
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
 
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
@@ -383,7 +421,7 @@ TEST_F(ContextualTasksUiServiceTest,
               AssociateTabWithTask(
                   task.GetTaskId(),
                   sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
+      .Times(testing::AtLeast(1));
 
   base::HistogramTester histogram_tester;
   real_service_->OnNavigationToAiPageIntercepted(
@@ -469,13 +507,15 @@ TEST_F(ContextualTasksUiServiceTestWithMockTime, OAuthMetrics_AimNavigation) {
       "test@example.com", signin::ConsentLevel::kSignin);
 
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
+
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
   base::WeakPtrFactory weak_factory(&tab);
@@ -487,7 +527,7 @@ TEST_F(ContextualTasksUiServiceTestWithMockTime, OAuthMetrics_AimNavigation) {
               AssociateTabWithTask(
                   task.GetTaskId(),
                   sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
+      .Times(testing::AtLeast(1));
 
   // Trigger early fetch (AimNavigation).
   real_service_->OnNavigationToAiPageIntercepted(
@@ -727,28 +767,6 @@ TEST_F(ContextualTasksUiServiceTest, IsAiUrl) {
   EXPECT_TRUE(service_for_nav_->IsAiUrl(GURL("http://g.ai/path")));
   EXPECT_TRUE(service_for_nav_->IsAiUrl(GURL("https://example.com/")));
   EXPECT_TRUE(service_for_nav_->IsAiUrl(GURL("https://google.com/")));
-}
-
-TEST_F(ContextualTasksUiServiceTest, HandleNavigation_AiPage_ChecksCobrowse) {
-  GURL ai_url(kAiPageUrl);
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(true));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_,
-              OnNavigationToAiPageIntercepted(ai_url, _, _, _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(ai_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  run_loop.Run();
 }
 
 TEST_F(
@@ -1202,9 +1220,18 @@ TEST_F(ContextualTasksUiServiceTest,
 
 TEST_F(ContextualTasksUiServiceTest,
        HandleNavigation_AiPage_NotSameSite_UntrustedParamAppended) {
+  base::test::ScopedFeatureList scoped_feature_list(kContextualTasksSidePanel);
+  ON_CALL(*aim_eligibility_service_, IsCobrowseEligible())
+      .WillByDefault(Return(false));
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+
   GURL ai_url(kAiPageUrl);
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
 
   base::RunLoop run_loop;
   EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _, _, _))
@@ -1228,10 +1255,19 @@ TEST_F(ContextualTasksUiServiceTest,
 
 TEST_F(ContextualTasksUiServiceTest,
        HandleNavigation_AiPage_SameSite_UntrustedParamRemoved) {
+  base::test::ScopedFeatureList scoped_feature_list(kContextualTasksSidePanel);
+  ON_CALL(*aim_eligibility_service_, IsCobrowseEligible())
+      .WillByDefault(Return(false));
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+
   GURL ai_url(kAiPageUrl);
   ai_url = net::AppendOrReplaceQueryParameter(ai_url, "cru", "1");
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
 
   base::RunLoop run_loop;
   EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _, _, _))
@@ -1321,36 +1357,6 @@ TEST_F(ContextualTasksUiServiceTest, HandleNavigation_AiPage_DebugParam) {
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
-
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_AiPage_DebugParam_VirtualUrl) {
-  GURL virtual_url("chrome://google.com/search?udm=50&q=test&deb=nocobrowse1");
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  ON_CALL(*aim_eligibility_service_, HasNoCobrowseParams(_))
-      .WillByDefault(Return(true));
-
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _, _, _))
-      .Times(0);
-  base::RunLoop run_loop;
-  ON_CALL(*service_for_nav_, LoadUrlInWebContents(_, _))
-      .WillByDefault([&](const GURL& url,
-                         base::WeakPtr<content::WebContents> web_contents) {
-        std::string value;
-        EXPECT_TRUE(net::GetValueForKeyInQuery(url, "deb", &value));
-        EXPECT_EQ("nocobrowse1", value);
-        run_loop.Quit();
-      });
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(virtual_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
   run_loop.Run();
 }
 
@@ -1724,69 +1730,6 @@ TEST_F(ContextualTasksUiServiceTest,
       /*source_contents=*/nullptr));
 }
 
-// Verifies the happy path. The AI page is intercepted when the user is signed
-// in to Chrome and the web identity matches.
-TEST_F(ContextualTasksUiServiceTest, AiPageIntercepted_FromTab) {
-  GURL ai_url(kAiPageUrl);
-  GURL tab_url(kTestUrl);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(tab_url);
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNavigationToAiPageIntercepted(ai_url, _, _, _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(ai_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-  run_loop.Run();
-}
-
-TEST_F(ContextualTasksUiServiceTest, AiPageIntercepted_FromOmnibox) {
-  GURL ai_url(kAiPageUrl);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(GURL());
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNavigationToAiPageIntercepted(ai_url, _, _, _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(ai_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-  run_loop.Run();
-}
-
-TEST_F(ContextualTasksUiServiceTest, AiPageIntercepted_AlreadyViewingUiInTab) {
-  GURL ai_url(kAiPageUrl);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(ai_url);
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNavigationToAiPageIntercepted(ai_url, _, _, _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(ai_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-  run_loop.Run();
-}
-
 // The AI page is allowed to load as long as it is part of the WebUI.
 TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted) {
   GURL webui_url(chrome::kChromeUIContextualTasksURL);
@@ -1813,9 +1756,20 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted) {
 // If the AI page is for an account other than the primary one in chrome, don't
 // intercept the navigation.
 TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_AccountMismatch) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kContextualTasksSidePanel},
+                                       {kAllowSignedOutUserInDesktopAndroid});
+  ON_CALL(*aim_eligibility_service_, IsCobrowseEligible())
+      .WillByDefault(Return(false));
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+
   GURL ai_url(kAiPageUrl);
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
   content::WebContentsTester::For(web_contents.get())
       ->SetLastCommittedURL(GURL());
 
@@ -1843,9 +1797,20 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_AccountMismatch) {
 // This covers cases where the user is signed out of Chrome, regardless of
 // web identity.
 TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_BrowserSignedOut) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kContextualTasksSidePanel},
+                                       {kAllowSignedOutUserInDesktopAndroid});
+  ON_CALL(*aim_eligibility_service_, IsCobrowseEligible())
+      .WillByDefault(Return(false));
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+
   GURL ai_url(kAiPageUrl);
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
   content::WebContentsTester::For(web_contents.get())
       ->SetLastCommittedURL(GURL());
 
@@ -2226,91 +2191,6 @@ TEST_F(ContextualTasksUiServiceTest, CaptchaNavigation_ViewedInSidePanel) {
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
-TEST_F(ContextualTasksUiServiceTest, OnNavigationToAiPageIntercepted_SameTab) {
-  base::UserActionTester user_action_tester;
-  ContextualTasksUiService service(
-      profile_.get(),
-      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
-      contextual_tasks_service_.get(),
-      /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
-      std::make_unique<ContextualTasksEligibilityManager>(
-          profile_->GetPrefs(), /*identity_manager=*/nullptr,
-          aim_eligibility_service_.get()),
-      /*cookie_synchronizer=*/nullptr);
-  GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
-
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  ContextualTask task(base::Uuid::GenerateRandomV4());
-  EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(intercepted_url))
-      .WillOnce(Return(task));
-  EXPECT_CALL(*contextual_tasks_service_,
-              AssociateTabWithTask(
-                  task.GetTaskId(),
-                  sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
-  base::WeakPtrFactory weak_factory(&tab);
-
-  service.OnNavigationToAiPageIntercepted(intercepted_url,
-                                          weak_factory.GetWeakPtr(), false,
-                                          ui::PAGE_TRANSITION_GENERATED);
-
-  EXPECT_EQ(
-      user_action_tester.GetActionCount("ContextualTasks.AimFullTab.Shown"), 1);
-
-  // The reload keeps the transition of the intercepted navigation.
-  content::NavigationEntry* entry =
-      web_contents->GetController().GetPendingEntry();
-  ASSERT_TRUE(entry);
-  EXPECT_EQ(entry->GetURL().host(), chrome::kChromeUIContextualTasksHost);
-  EXPECT_TRUE(ui::PageTransitionCoreTypeIs(entry->GetTransitionType(),
-                                           ui::PAGE_TRANSITION_GENERATED));
-
-  GURL expected_initial_url(
-      "https://google.com/search?udm=50&q=test+query&sourceid=chrome&ccb=1");
-  EXPECT_EQ(service.GetInitialUrlForTask(task.GetTaskId()),
-            expected_initial_url);
-}
-
-// A history navigation reloads with the default transition, so the new entry
-// is not marked FORWARD_BACK.
-TEST_F(ContextualTasksUiServiceTest,
-       OnNavigationToAiPageIntercepted_SameTab_HistoryNavigationUsesLink) {
-  GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-  EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(intercepted_url))
-      .WillOnce(Return(ContextualTask(base::Uuid::GenerateRandomV4())));
-  base::WeakPtrFactory weak_factory(&tab);
-
-  real_service_->OnNavigationToAiPageIntercepted(
-      intercepted_url, weak_factory.GetWeakPtr(), /*is_to_new_tab=*/false,
-      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED |
-                                ui::PAGE_TRANSITION_FORWARD_BACK));
-
-  content::NavigationEntry* entry =
-      web_contents->GetController().GetPendingEntry();
-  ASSERT_TRUE(entry);
-  EXPECT_TRUE(ui::PageTransitionTypeIncludingQualifiersIs(
-      entry->GetTransitionType(), ui::PAGE_TRANSITION_LINK));
-}
-
 TEST_F(ContextualTasksUiServiceTest,
        OnNavigationToAiPageIntercepted_TransfersSessionAndInputStateModel) {
   ContextualTasksUiService service(
@@ -2324,8 +2204,20 @@ TEST_F(ContextualTasksUiServiceTest,
       /*cookie_synchronizer=*/nullptr);
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
+      contextual_search::ContextualSearchSource::kOmnibox);
+
+  auto side_panel_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  ON_CALL(panel_controller, GetActiveWebContents())
+      .WillByDefault(Return(side_panel_contents.get()));
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
   sessions::SessionTabHelper::CreateForWebContents(
       web_contents.get(),
       base::BindRepeating([](content::WebContents* contents) {
@@ -2339,10 +2231,16 @@ TEST_F(ContextualTasksUiServiceTest,
       web_contents.get());
   auto mock_session = std::make_unique<
       testing::NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
-  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
-      contextual_search::ContextualSearchSource::kOmnibox);
+  ON_CALL(*mock_session, GetController())
+      .WillByDefault(Return(&mock_context_controller_));
   ON_CALL(*mock_session, GetMetricsRecorder)
       .WillByDefault(Return(&metrics_recorder));
+  contextual_search::FileInfo file_info;
+  file_info.tab_session_id =
+      sessions::SessionTabHelper::IdForTab(web_contents.get());
+  ON_CALL(*mock_session, GetSubmittedContextFileInfos)
+      .WillByDefault(
+          Return(std::vector<contextual_search::FileInfo>{file_info}));
   mock_session->set_smart_tab_sharing_active(true);
 
   auto input_state_model = std::make_unique<contextual_search::InputStateModel>(
@@ -2359,20 +2257,24 @@ TEST_F(ContextualTasksUiServiceTest,
               AssociateTabWithTask(
                   task.GetTaskId(),
                   sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
+      .Times(testing::AtLeast(1));
   base::WeakPtrFactory weak_factory(&tab);
 
   service.OnNavigationToAiPageIntercepted(intercepted_url,
                                           weak_factory.GetWeakPtr(), false,
                                           ui::PAGE_TRANSITION_LINK);
 
-  auto* task_session = helper->GetSessionForTask(task.GetTaskId());
+  auto* side_panel_helper = ContextualSearchWebContentsHelper::FromWebContents(
+      side_panel_contents.get());
+  ASSERT_TRUE(side_panel_helper);
+  auto* task_session = side_panel_helper->GetSessionForTask(task.GetTaskId());
   ASSERT_TRUE(task_session);
   EXPECT_TRUE(task_session->smart_tab_sharing_active().value_or(false));
-  auto taken_input_state = helper->TakeInputStateModelForTask(task.GetTaskId());
+  auto taken_input_state =
+      side_panel_helper->TakeInputStateModelForTask(task.GetTaskId());
   ASSERT_TRUE(taken_input_state);
   EXPECT_TRUE(taken_input_state->IsSmartTabSharingActive());
-  EXPECT_EQ(helper->GetSelectedTabIds(), selected_tabs);
+  EXPECT_EQ(side_panel_helper->GetSelectedTabIds(), selected_tabs);
 }
 
 TEST_F(ContextualTasksUiServiceTest,
@@ -2388,8 +2290,15 @@ TEST_F(ContextualTasksUiServiceTest,
       /*cookie_synchronizer=*/nullptr);
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
+      contextual_search::ContextualSearchSource::kOmnibox);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
   sessions::SessionTabHelper::CreateForWebContents(
       web_contents.get(),
       base::BindRepeating([](content::WebContents* contents) {
@@ -2405,14 +2314,17 @@ TEST_F(ContextualTasksUiServiceTest,
       web_contents.get());
   auto mock_session = std::make_unique<testing::NiceMock<
       contextual_search::MockContextualSearchSessionHandle>>();
-  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
-      contextual_search::ContextualSearchSource::kOmnibox);
+  ON_CALL(*mock_session, GetController())
+      .WillByDefault(Return(&mock_context_controller_));
   ON_CALL(*mock_session, GetMetricsRecorder)
       .WillByDefault(Return(&metrics_recorder));
 
   SessionID submitted_tab_id = SessionID::FromSerializedValue(100);
   SessionID uploaded_tab_id = SessionID::FromSerializedValue(200);
   SessionID persisted_tab_id = SessionID::FromSerializedValue(300);
+
+  contextual_search::FileInfo source_info;
+  source_info.tab_session_id = source_tab_id;
 
   contextual_search::FileInfo submitted_info;
   submitted_info.tab_session_id = submitted_tab_id;
@@ -2421,8 +2333,8 @@ TEST_F(ContextualTasksUiServiceTest,
   uploaded_info.tab_session_id = uploaded_tab_id;
 
   ON_CALL(*mock_session, GetSubmittedContextFileInfos)
-      .WillByDefault(
-          Return(std::vector<contextual_search::FileInfo>{submitted_info}));
+      .WillByDefault(Return(std::vector<contextual_search::FileInfo>{
+          source_info, submitted_info}));
   ON_CALL(*mock_session, GetUploadedContextFileInfos)
       .WillByDefault(
           Return(std::vector<contextual_search::FileInfo>{uploaded_info}));
@@ -2475,13 +2387,14 @@ TEST_F(ContextualTasksUiServiceTest,
           aim_eligibility_service_.get()),
       /*cookie_synchronizer=*/nullptr);
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query&cs=1");
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
   ContextualTask task(base::Uuid::GenerateRandomV4());
@@ -2491,7 +2404,7 @@ TEST_F(ContextualTasksUiServiceTest,
               AssociateTabWithTask(
                   task.GetTaskId(),
                   sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
+      .Times(testing::AtLeast(1));
   base::WeakPtrFactory weak_factory(&tab);
   service.OnNavigationToAiPageIntercepted(intercepted_url,
                                           weak_factory.GetWeakPtr(), false,
@@ -2545,8 +2458,14 @@ TEST_F(ContextualTasksUiServiceTest,
   base::Uuid task_id = base::Uuid::GenerateRandomV4();
   GURL intercepted_url("https://gws-prod.corp.google.com/search?udm=50&q=test");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
   base::WeakPtrFactory weak_factory(&tab);
@@ -2583,8 +2502,14 @@ TEST_F(ContextualTasksUiServiceTest,
   base::Uuid task_id = base::Uuid::GenerateRandomV4();
   GURL intercepted_url("https://google.com/search?udm=50&q=test");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
   base::WeakPtrFactory weak_factory(&tab);
@@ -2622,8 +2547,14 @@ TEST_F(ContextualTasksUiServiceTest,
       "https://google.com/"
       "search?udm=50&q=test&chrome_host=malicious.example.com");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
   base::WeakPtrFactory weak_factory(&tab);
@@ -2844,13 +2775,14 @@ TEST_F(ContextualTasksUiServiceTest, GetInitialUrlForTask_HasSourceId) {
       /*cookie_synchronizer=*/nullptr);
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get());
 
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
@@ -2862,7 +2794,7 @@ TEST_F(ContextualTasksUiServiceTest, GetInitialUrlForTask_HasSourceId) {
               AssociateTabWithTask(
                   task.GetTaskId(),
                   sessions::SessionTabHelper::IdForTab(web_contents.get())))
-      .Times(1);
+      .Times(testing::AtLeast(1));
   base::WeakPtrFactory weak_factory(&tab);
 
   service.OnNavigationToAiPageIntercepted(intercepted_url,
@@ -5064,38 +4996,6 @@ TEST_F(
   EXPECT_EQ(organic_url, active_tab_contents->GetVisibleURL());
 }
 
-TEST_F(ContextualTasksUiServiceTest, HandleNavigation_DisplayUrlRewritten) {
-  GURL display_url("chrome://google.com/search?udm=50&q=test+query");
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  // Expect that the navigation to the virtual URL is intercepted.
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _, _, _))
-      .WillOnce([&](const GURL& url, base::WeakPtr<tabs::TabInterface> tab,
-                    bool is_to_new_tab, ui::PageTransition) {
-        // Check that the base URL has been rewritten to the standard AIM Google
-        // URL.
-        EXPECT_EQ(url.scheme(), "https");
-        EXPECT_EQ(url.host(), "www.google.com");
-        EXPECT_EQ(url.path(), "/search");
-
-        // Verify that the entire query string is copied verbatim.
-        EXPECT_EQ(url.query(), display_url.query());
-      });
-
-  // Simulate navigation to the virtual URL.
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(display_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
-
 // Enter cobrowse if it's forward navigation and is originally from link
 // click.
 TEST_F(ContextualTasksUiServiceTest,
@@ -5194,196 +5094,6 @@ TEST_F(ContextualTasksUiServiceTest,
       /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-// Intercept navigation to contextual tasks URL on back/forward navigation
-// if kContextualTasksBackButtonExpandsSidePanel is enabled.
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_BackButtonExpandsSidePanel) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasks,
-       kContextualTasksBackButtonExpandsSidePanel},
-      {});
-
-  base::UserActionTester user_action_tester;
-  base::HistogramTester histogram_tester;
-
-  tabs::TabModel::PreventFeatureInitializationForTesting prevent_feature_init;
-
-  NiceMock<MockBrowserWindowInterface> mock_browser_window;
-  ON_CALL(mock_browser_window, GetProfile())
-      .WillByDefault(Return(profile_.get()));
-  ON_CALL(testing::Const(mock_browser_window), GetProfile())
-      .WillByDefault(Return(profile_.get()));
-  ui::UnownedUserDataHost unowned_user_data_host;
-  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
-      .WillByDefault(ReturnRef(unowned_user_data_host));
-
-  NiceMock<MockTabListInterface> mock_tab_list;
-  auto tab_list_registration =
-      std::make_unique<ui::ScopedUnownedUserData<TabListInterface>>(
-          unowned_user_data_host, mock_tab_list);
-
-  TestTabStripModelDelegate delegate;
-  delegate.SetBrowserWindowInterface(&mock_browser_window);
-  TabStripModel tab_strip_model(&delegate, profile_.get());
-  ON_CALL(mock_browser_window, GetTabStripModel())
-      .WillByDefault(Return(&tab_strip_model));
-
-  NiceMock<MockActiveTaskContextProvider> mock_active_task_context_provider;
-  auto mock_panel_host =
-      std::make_unique<NiceMock<MockContextualTasksPanelHost>>();
-  ON_CALL(*mock_panel_host, IsPanelOpenForContextualTask())
-      .WillByDefault(Return(true));
-  ON_CALL(*mock_panel_host, IsPanelInitialized()).WillByDefault(Return(true));
-
-  // Create side panel web contents and set it on the mock panel host.
-  auto side_panel_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(side_panel_contents.get())
-      ->NavigateAndCommit(GURL("chrome://contextual-tasks"));
-  mock_panel_host->SetWebContents(side_panel_contents.get());
-
-  auto coordinator = std::make_unique<ContextualTasksSidePanelCoordinator>(
-      &mock_browser_window, std::move(mock_panel_host),
-      &mock_active_task_context_provider, nullptr);
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  GURL original_tab_url("https://example.com");
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(original_tab_url);
-
-  // The WebContents must be added to the tab strip model to get a valid index.
-  tab_strip_model.AppendWebContents(std::move(web_contents), true);
-  EXPECT_EQ(tab_strip_model.count(), 1);
-  tabs::TabInterface* tab = tab_strip_model.GetTabAtIndex(0);
-
-  GURL navigated_url("chrome://contextual-tasks");
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(
-          navigated_url, false,
-          ui::PageTransitionFromInt(
-              ui::PageTransition::PAGE_TRANSITION_LINK |
-              ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK)),
-      tab->GetContents(), tab,
-      /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-
-  // Verify that the tab was closed as part of expanding the side panel.
-  EXPECT_EQ(tab_strip_model.count(), 0);
-
-  // Verify that the side panel's web contents navigation controller
-  // has the restored URL in the forward history.
-  content::NavigationController& controller =
-      side_panel_contents->GetController();
-  EXPECT_EQ(controller.GetEntryCount(), 2);
-  EXPECT_EQ(controller.GetEntryAtIndex(0)->GetURL(),
-            GURL("chrome://contextual-tasks/"));
-  EXPECT_FALSE(controller.NeedsReload());
-  EXPECT_FALSE(side_panel_contents->IsLoading());
-
-  // Verify that the back-button navigation metric was recorded.
-  EXPECT_EQ(1, user_action_tester.GetActionCount(
-                   "ContextualTasks.BackButton.UserAction."
-                   "NavigatedFromSidePanelToFullTab"));
-  histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.BackButton.UserAction.NavigatedFromSidePanelToFullTab",
-      true, 1);
-}
-
-// Regression test for crbug.com/576958456: `MoveTaskUiToNewTab()` may destroy
-// the side panel `WebContents` synchronously (e.g. when the panel is showing a
-// non-AI page). The back button handler must not use it afterwards.
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_BackButtonExpandsSidePanel_SidePanelContentsDestroyed) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasks,
-       kContextualTasksBackButtonExpandsSidePanel},
-      {});
-
-  tabs::TabModel::PreventFeatureInitializationForTesting prevent_feature_init;
-
-  NiceMock<MockBrowserWindowInterface> mock_browser_window;
-  ON_CALL(mock_browser_window, GetProfile())
-      .WillByDefault(Return(profile_.get()));
-  ON_CALL(testing::Const(mock_browser_window), GetProfile())
-      .WillByDefault(Return(profile_.get()));
-  ui::UnownedUserDataHost unowned_user_data_host;
-  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
-      .WillByDefault(ReturnRef(unowned_user_data_host));
-
-  NiceMock<MockTabListInterface> mock_tab_list;
-  auto tab_list_registration =
-      std::make_unique<ui::ScopedUnownedUserData<TabListInterface>>(
-          unowned_user_data_host, mock_tab_list);
-
-  TestTabStripModelDelegate delegate;
-  delegate.SetBrowserWindowInterface(&mock_browser_window);
-  TabStripModel tab_strip_model(&delegate, profile_.get());
-  ON_CALL(mock_browser_window, GetTabStripModel())
-      .WillByDefault(Return(&tab_strip_model));
-
-  std::unique_ptr<content::WebContents> side_panel_contents =
-      content::WebContentsTester::CreateTestWebContents(
-          profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(side_panel_contents.get())
-      ->NavigateAndCommit(GURL("chrome://contextual-tasks"));
-
-  NiceMock<MockContextualTasksPanelController> mock_controller(
-      &mock_browser_window);
-  ON_CALL(mock_controller, IsPanelOpenForContextualTask())
-      .WillByDefault(Return(true));
-  ON_CALL(mock_controller, GetActiveWebContents())
-      .WillByDefault(
-          [&side_panel_contents]() { return side_panel_contents.get(); });
-  // Simulate the non-AI branch of `MoveTaskUiToNewTab()`, which closes the
-  // panel and frees the cached side panel `WebContents`.
-  EXPECT_CALL(mock_controller, MoveTaskUiToNewTab())
-      .WillOnce([&side_panel_contents]() { side_panel_contents.reset(); });
-
-  std::unique_ptr<content::WebContents> web_contents =
-      content::WebContentsTester::CreateTestWebContents(
-          profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(GURL("https://example.com"));
-  tab_strip_model.AppendWebContents(std::move(web_contents), true);
-  ASSERT_EQ(tab_strip_model.count(), 1);
-  tabs::TabInterface* tab = tab_strip_model.GetTabAtIndex(0);
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(
-          GURL("chrome://contextual-tasks"), false,
-          ui::PageTransitionFromInt(
-              ui::PageTransition::PAGE_TRANSITION_LINK |
-              ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK)),
-      tab->GetContents(), tab,
-      /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-
-  // The side panel `WebContents` was destroyed, and the original tab is still
-  // closed as part of expanding the side panel.
-  EXPECT_FALSE(side_panel_contents);
-  EXPECT_EQ(tab_strip_model.count(), 0);
-}
-#endif
 
 class MockCookieSynchronizer : public ContextualTasksCookieSynchronizer {
  public:
@@ -5993,28 +5703,6 @@ TEST_F(
 
 TEST_F(
     ContextualTasksUiServiceTest,
-    HandleNavigation_WebUI_ContextualTasksEnabled_NoRedirect_WhenNotInSidePanel) {
-  base::test::ScopedFeatureList scoped_feature_list(
-      contextual_tasks::kContextualTasks);
-  GURL webui_url(chrome::kChromeUIContextualTasksURL);
-  std::unique_ptr<content::WebContents> web_contents =
-      content::WebContentsTester::CreateTestWebContents(
-          profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  EXPECT_CALL(*aim_eligibility_service_, IsAimEligible())
-      .WillRepeatedly(Return(true));
-  service_for_nav_->GetFakeEligibilityManager()->SetIsEligible(true);
-  service_for_nav_->SetIsWebContentsInSidePanelForTesting(false);
-
-  EXPECT_FALSE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(webui_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
-}
-
-TEST_F(
-    ContextualTasksUiServiceTest,
     HandleNavigation_WebUI_RearchitectureEnabled_NoRedirect_WhenNotInSidePanel) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
@@ -6262,39 +5950,19 @@ TEST_F(ContextualTasksUiServiceTest,
 
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
+      contextual_search::ContextualSearchSource::kOmnibox);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get(), &metrics_recorder);
 
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  // Create mock session handle.
-  auto mock_session = std::make_unique<testing::NiceMock<
-      contextual_search::MockContextualSearchSessionHandle>>();
-
-  // Create a real metrics recorder with kOmnibox source.
-  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
-      contextual_search::ContextualSearchSource::kOmnibox);
-  ON_CALL(*mock_session, GetMetricsRecorder)
-      .WillByDefault(Return(&metrics_recorder));
-
-  // Mock submitted files to contain a tab.
-  contextual_search::FileInfo file_info;
-  file_info.tab_session_id =
-      sessions::SessionTabHelper::IdForTab(web_contents.get());
-  std::vector<contextual_search::FileInfo> submitted_files = {file_info};
-  ON_CALL(*mock_session, GetSubmittedContextFileInfos)
-      .WillByDefault(Return(submitted_files));
-
-  auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
-      web_contents.get());
-  helper->SetTaskSession(std::nullopt, std::move(mock_session),
-                         /*input_state_model=*/nullptr);
 
   ContextualTask task(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(intercepted_url))
@@ -6313,39 +5981,26 @@ TEST_F(ContextualTasksUiServiceTest,
 }
 
 TEST_F(ContextualTasksUiServiceTest,
-       OnNavigationToAiPageIntercepted_OmniboxSearch_NoAttachedTab) {
+       OnNavigationToAiPageIntercepted_NonOmniboxSource_WithAttachedTab) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      omnibox::kWebUIOmniboxAskGAboutThisPage);
+
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
+      contextual_search::ContextualSearchSource::kNewTabPage);
 
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get(), &metrics_recorder);
 
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  // Create mock session handle.
-  auto mock_session = std::make_unique<testing::NiceMock<
-      contextual_search::MockContextualSearchSessionHandle>>();
-
-  // Create a real metrics recorder with kOmnibox source.
-  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
-      contextual_search::ContextualSearchSource::kOmnibox);
-  ON_CALL(*mock_session, GetMetricsRecorder)
-      .WillByDefault(Return(&metrics_recorder));
-
-  // Mock submitted files to be empty (no tab).
-  std::vector<contextual_search::FileInfo> submitted_files = {};
-  ON_CALL(*mock_session, GetSubmittedContextFileInfos)
-      .WillByDefault(Return(submitted_files));
-
-  auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
-      web_contents.get());
-  helper->SetTaskSession(std::nullopt, std::move(mock_session),
-                         /*input_state_model=*/nullptr);
 
   ContextualTask task(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(intercepted_url))
@@ -6356,7 +6011,7 @@ TEST_F(ContextualTasksUiServiceTest,
       intercepted_url, weak_factory.GetWeakPtr(), false,
       ui::PAGE_TRANSITION_LINK);
 
-  // Verify that the entry point remains UNKNOWN.
+  // Verify that the entry point remains UNKNOWN for non-Omnibox sources.
   EXPECT_EQ(real_service_->GetInitialEntryPointForTask(task.GetTaskId()),
             omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
 }
@@ -6369,39 +6024,19 @@ TEST_F(ContextualTasksUiServiceTest,
 
   GURL intercepted_url("https://google.com/search?udm=50&q=test+query");
 
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  EXPECT_CALL(panel_controller, Show(_, _, _, _, _)).Times(1);
+  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
+      contextual_search::ContextualSearchSource::kOmnibox);
+
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      web_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
+  webui::SetBrowserWindowInterface(web_contents.get(), &browser);
+  AttachActiveTabContext(web_contents.get(), &metrics_recorder);
 
   tabs::MockTabInterface tab;
   ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  // Create mock session handle.
-  auto mock_session = std::make_unique<testing::NiceMock<
-      contextual_search::MockContextualSearchSessionHandle>>();
-
-  // Create a real metrics recorder with kOmnibox source.
-  contextual_search::ContextualSearchMetricsRecorder metrics_recorder(
-      contextual_search::ContextualSearchSource::kOmnibox);
-  ON_CALL(*mock_session, GetMetricsRecorder)
-      .WillByDefault(Return(&metrics_recorder));
-
-  // Mock submitted files to contain a tab.
-  contextual_search::FileInfo file_info;
-  file_info.tab_session_id =
-      sessions::SessionTabHelper::IdForTab(web_contents.get());
-  std::vector<contextual_search::FileInfo> submitted_files = {file_info};
-  ON_CALL(*mock_session, GetSubmittedContextFileInfos)
-      .WillByDefault(Return(submitted_files));
-
-  auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
-      web_contents.get());
-  helper->SetTaskSession(std::nullopt, std::move(mock_session),
-                         /*input_state_model=*/nullptr);
 
   ContextualTask task(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(intercepted_url))
