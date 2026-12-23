@@ -17,6 +17,7 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -32,7 +33,6 @@
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/font.h"
 #include "ui/gfx/font_list.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
@@ -40,15 +40,18 @@
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/render_text.h"
 #include "ui/gfx/text_constants.h"
-#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/layout_types.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 
 namespace views::examples {
 
@@ -203,56 +206,41 @@ int GetInt(const Textfield* field, int fallback) {
   return base::StringToInt(field->GetText(), &value) ? value : fallback;
 }
 
-// Adds a horizontal row of controls to `container`.
-View* AddRow(View* container) {
-  auto* row = container->AddChildView(std::make_unique<View>());
-  row
-      ->SetLayoutManager(std::make_unique<BoxLayout>(
-          BoxLayout::Orientation::kHorizontal, gfx::Insets(), kSpacing))
-      ->set_cross_axis_alignment(BoxLayout::CrossAxisAlignment::kCenter);
-  return row;
+Builder<BoxLayoutView> CreateRow() {
+  return Builder<BoxLayoutView>()
+      .SetBetweenChildSpacing(kSpacing)
+      .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kCenter);
+}
+
+template <typename T>
+void AddLabeled(Builder<BoxLayoutView>& row,
+                const std::u16string& name,
+                Builder<T> control) {
+  control.SetAccessibleName(name);
+  row.AddChildren(Builder<Label>().SetText(name), std::move(control));
 }
 
 template <typename T, size_t N>
-Combobox* AddCombobox(View* row,
-                      const std::u16string& name,
-                      const std::array<NamedValue<T>, N>& options,
-                      base::RepeatingClosure callback,
-                      size_t selected_index = 0) {
-  row->AddChildView(std::make_unique<Label>(name));
-  auto* combobox = row->AddChildView(std::make_unique<Combobox>(
-      std::make_unique<OptionComboboxModel<T>>(options)));
-  combobox->SetSelectedIndex(selected_index);
-  combobox->SetCallback(std::move(callback));
-  combobox->GetViewAccessibility().SetName(name);
-  return combobox;
+Builder<Combobox> CreateCombobox(const std::array<NamedValue<T>, N>& options,
+                                 base::RepeatingClosure callback,
+                                 raw_ptr<Combobox>* address,
+                                 size_t selected_index = 0) {
+  return Builder<Combobox>()
+      .CopyAddressTo(address)
+      .SetOwnedModel(std::make_unique<OptionComboboxModel<T>>(options))
+      .SetSelectedIndex(selected_index)
+      .SetCallback(std::move(callback));
 }
 
-Checkbox* AddCheckbox(View* row,
-                      const std::u16string& name,
-                      bool checked,
-                      base::RepeatingClosure callback) {
-  auto* checkbox =
-      row->AddChildView(std::make_unique<Checkbox>(name, std::move(callback)));
-  checkbox->SetChecked(checked);
-  return checkbox;
-}
-
-Textfield* AddTextfield(
-    View* row,
-    const std::u16string& name,
-    const std::u16string& text,
-    int width_in_chars,
-    base::RepeatingClosure callback,
-    std::vector<base::CallbackListSubscription>& subscriptions) {
-  row->AddChildView(std::make_unique<Label>(name));
-  auto* textfield = row->AddChildView(std::make_unique<Textfield>());
-  textfield->SetText(text);
-  textfield->SetDefaultWidthInChars(width_in_chars);
-  textfield->GetViewAccessibility().SetName(name);
-  subscriptions.push_back(
-      textfield->AddTextChangedCallback(std::move(callback)));
-  return textfield;
+Builder<Checkbox> CreateCheckbox(const std::u16string& name,
+                                 bool checked,
+                                 base::RepeatingClosure callback,
+                                 raw_ptr<Checkbox>* address) {
+  return Builder<Checkbox>()
+      .CopyAddressTo(address)
+      .SetText(name)
+      .SetChecked(checked)
+      .SetCallback(std::move(callback));
 }
 
 }  // namespace
@@ -316,87 +304,121 @@ RenderTextExample::RenderTextExample() = default;
 RenderTextExample::~RenderTextExample() = default;
 
 void RenderTextExample::CreateExampleView(View* container) {
-  auto* layout = container->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kVertical, gfx::Insets(kSpacing), kSpacing));
-
   const base::RepeatingClosure update = base::BindRepeating(
       &RenderTextExample::Update, weak_ptr_factory_.GetWeakPtr());
   const int default_font_size = gfx::FontList().GetFontSize();
 
-  View* row = AddRow(container);
-  sample_cb_ =
-      AddCombobox(row, u"Sample", kSamples,
-                  base::BindRepeating(&RenderTextExample::OnSampleChanged,
-                                      weak_ptr_factory_.GetWeakPtr()));
-  text_field_ = AddTextfield(row, u"Text (\\n is a newline)", kSamples[0].value,
-                             60, update, subscriptions_);
-  static_cast<BoxLayout*>(row->GetLayoutManager())
-      ->SetFlexForView(text_field_, 1);
+  auto create_textfield = [this, &update](const std::u16string& text,
+                                          int width_in_chars,
+                                          raw_ptr<Textfield>* address) {
+    return Builder<Textfield>()
+        .CopyAddressTo(address)
+        .SetText(text)
+        .SetDefaultWidthInChars(width_in_chars)
+        .CustomConfigure(base::BindOnce(
+            [](std::vector<base::CallbackListSubscription>* subscriptions,
+               base::RepeatingClosure callback, Textfield* textfield) {
+              subscriptions->push_back(
+                  textfield->AddTextChangedCallback(std::move(callback)));
+            },
+            &subscriptions_, update));
+  };
 
-  row = AddRow(container);
-  font_cb_ = AddCombobox(row, u"Font", kFonts, update);
-  font_size_field_ =
-      AddTextfield(row, u"Size", base::NumberToString16(default_font_size), 4,
-                   update, subscriptions_);
-  weight_cb_ =
-      AddCombobox(row, u"Weight", kWeights, update, kDefaultWeightIndex);
-  italic_checkbox_ = AddCheckbox(row, u"Italic", false, update);
-  underline_checkbox_ = AddCheckbox(row, u"Underline", false, update);
-  strike_checkbox_ = AddCheckbox(row, u"Strike", false, update);
+  Builder<BoxLayoutView> text_row = CreateRow();
+  AddLabeled(
+      text_row, u"Sample",
+      CreateCombobox(kSamples,
+                     base::BindRepeating(&RenderTextExample::OnSampleChanged,
+                                         weak_ptr_factory_.GetWeakPtr()),
+                     &sample_cb_));
+  AddLabeled(text_row, u"Text (\\n is a newline)",
+             create_textfield(kSamples[0].value, 60, &text_field_)
+                 .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification()));
 
-  row = AddRow(container);
-  color_cb_ = AddCombobox(row, u"Color", kColors, update);
-  range_color_cb_ = AddCombobox(row, u"Range color", kRangeColors, update);
-  color_range_start_field_ =
-      AddTextfield(row, u"Start", u"4", 4, update, subscriptions_);
-  color_range_end_field_ =
-      AddTextfield(row, u"End", u"12", 4, update, subscriptions_);
+  Builder<BoxLayoutView> font_row = CreateRow();
+  AddLabeled(font_row, u"Font", CreateCombobox(kFonts, update, &font_cb_));
+  AddLabeled(font_row, u"Size",
+             create_textfield(base::NumberToString16(default_font_size), 4,
+                              &font_size_field_));
+  AddLabeled(
+      font_row, u"Weight",
+      CreateCombobox(kWeights, update, &weight_cb_, kDefaultWeightIndex));
+  font_row.AddChildren(
+      CreateCheckbox(u"Italic", false, update, &italic_checkbox_),
+      CreateCheckbox(u"Underline", false, update, &underline_checkbox_),
+      CreateCheckbox(u"Strike", false, update, &strike_checkbox_));
 
-  row = AddRow(container);
-  elide_cb_ = AddCombobox(row, u"Elide", kElideBehaviors, update);
-  whitespace_elision_cb_ =
-      AddCombobox(row, u"Whitespace elision", kWhitespaceElisions, update);
-  clip_checkbox_ = AddCheckbox(row, u"Clip to display rect", true, update);
+  Builder<BoxLayoutView> color_row = CreateRow();
+  AddLabeled(color_row, u"Color", CreateCombobox(kColors, update, &color_cb_));
+  AddLabeled(color_row, u"Range color",
+             CreateCombobox(kRangeColors, update, &range_color_cb_));
+  AddLabeled(color_row, u"Start",
+             create_textfield(u"4", 4, &color_range_start_field_));
+  AddLabeled(color_row, u"End",
+             create_textfield(u"12", 4, &color_range_end_field_));
 
-  row = AddRow(container);
-  multiline_checkbox_ = AddCheckbox(row, u"Multiline", false, update);
-  max_lines_field_ =
-      AddTextfield(row, u"Max lines", u"0", 4, update, subscriptions_);
-  word_wrap_cb_ = AddCombobox(row, u"Word wrap", kWordWrapBehaviors, update);
+  Builder<BoxLayoutView> elide_row = CreateRow();
+  AddLabeled(elide_row, u"Elide",
+             CreateCombobox(kElideBehaviors, update, &elide_cb_));
+  AddLabeled(
+      elide_row, u"Whitespace elision",
+      CreateCombobox(kWhitespaceElisions, update, &whitespace_elision_cb_));
+  elide_row.AddChild(
+      CreateCheckbox(u"Clip to display rect", true, update, &clip_checkbox_));
 
-  row = AddRow(container);
-  h_align_cb_ =
-      AddCombobox(row, u"Horizontal alignment", kHorizontalAlignments, update);
-  v_align_cb_ = AddCombobox(row, u"Vertical alignment", kVerticalAlignments,
-                            update, kDefaultVerticalAlignmentIndex);
-  cursor_checkbox_ = AddCheckbox(row, u"Cursor enabled", true, update);
+  Builder<BoxLayoutView> multiline_row = CreateRow();
+  multiline_row.AddChild(
+      CreateCheckbox(u"Multiline", false, update, &multiline_checkbox_));
+  AddLabeled(multiline_row, u"Max lines",
+             create_textfield(u"0", 4, &max_lines_field_));
+  AddLabeled(multiline_row, u"Word wrap",
+             CreateCombobox(kWordWrapBehaviors, update, &word_wrap_cb_));
 
-  row = AddRow(container);
-  fit_checkbox_ =
-      AddCheckbox(row, u"Display rect fills the view", true, update);
-  rect_x_field_ =
-      AddTextfield(row, u"Display rect X", u"20", 5, update, subscriptions_);
-  rect_y_field_ = AddTextfield(row, u"Y", u"20", 5, update, subscriptions_);
-  rect_width_field_ =
-      AddTextfield(row, u"Width", u"300", 5, update, subscriptions_);
-  rect_height_field_ =
-      AddTextfield(row, u"Height", u"60", 5, update, subscriptions_);
+  Builder<BoxLayoutView> align_row = CreateRow();
+  AddLabeled(align_row, u"Horizontal alignment",
+             CreateCombobox(kHorizontalAlignments, update, &h_align_cb_));
+  AddLabeled(align_row, u"Vertical alignment",
+             CreateCombobox(kVerticalAlignments, update, &v_align_cb_,
+                            kDefaultVerticalAlignmentIndex));
+  align_row.AddChild(
+      CreateCheckbox(u"Cursor enabled", true, update, &cursor_checkbox_));
 
-  row = AddRow(container);
-  offset_x_field_ =
-      AddTextfield(row, u"Display offset X", u"0", 5, update, subscriptions_);
-  offset_y_field_ = AddTextfield(row, u"Y (top vertical alignment only)", u"0",
-                                 5, update, subscriptions_);
+  Builder<BoxLayoutView> rect_row = CreateRow();
+  rect_row.AddChild(CreateCheckbox(u"Display rect fills the view", true, update,
+                                   &fit_checkbox_));
+  AddLabeled(rect_row, u"Display rect X",
+             create_textfield(u"20", 5, &rect_x_field_));
+  AddLabeled(rect_row, u"Y", create_textfield(u"20", 5, &rect_y_field_));
+  AddLabeled(rect_row, u"Width",
+             create_textfield(u"300", 5, &rect_width_field_));
+  AddLabeled(rect_row, u"Height",
+             create_textfield(u"60", 5, &rect_height_field_));
 
-  status_label_ = container->AddChildView(std::make_unique<Label>());
-  status_label_->SetMultiLine(true);
-  status_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+  Builder<BoxLayoutView> offset_row = CreateRow();
+  AddLabeled(offset_row, u"Display offset X",
+             create_textfield(u"0", 5, &offset_x_field_));
+  AddLabeled(offset_row, u"Y (top vertical alignment only)",
+             create_textfield(u"0", 5, &offset_y_field_));
 
-  // This must be created last because it calls Update() as soon as it is
-  // attached to a widget, and Update() reads every control.
-  text_view_ =
-      container->AddChildView(std::make_unique<RenderTextView>(update));
-  layout->SetFlexForView(text_view_, 1);
+  auto text_view = std::make_unique<RenderTextView>(update);
+  text_view_ = text_view.get();
+
+  Builder<View>(container)
+      .AddChild(
+          CreateFillingExampleLayout()
+              .SetBetweenChildSpacing(kSpacing)
+              .AddChildren(std::move(text_row), std::move(font_row),
+                           std::move(color_row), std::move(elide_row),
+                           std::move(multiline_row), std::move(align_row),
+                           std::move(rect_row), std::move(offset_row),
+                           Builder<Label>()
+                               .CopyAddressTo(&status_label_)
+                               .SetMultiLine(true)
+                               .SetHorizontalAlignment(gfx::ALIGN_LEFT),
+                           Builder<View>(std::move(text_view))
+                               .SetProperty(kBoxLayoutFlexKey,
+                                            BoxLayoutFlexSpecification())))
+      .BuildChildren();
 
   Update();
 }
@@ -407,10 +429,8 @@ void RenderTextExample::OnSampleChanged() {
 }
 
 void RenderTextExample::Update() {
-  // `text_view_` runs this while it is being added, which is before the
-  // pointer to it is stored and may be before it has a widget. It runs this
-  // again once it has a widget.
-  if (!text_view_ || !text_view_->GetWidget()) {
+  // Colors need a widget. `text_view_` runs this again once it has one.
+  if (!text_view_->GetWidget()) {
     return;
   }
   gfx::RenderText* render_text = text_view_->render_text();

@@ -83,15 +83,6 @@ class VIEWS_EXAMPLES_EXPORT DialogExample : public ExampleBase,
   // Cancel or close callbacks.
   void CloseDialog();
 
-  // Helper methods to setup the configuration Views.
-  void StartTextfieldRow(View* parent,
-                         raw_ptr<Textfield>* member,
-                         std::u16string label,
-                         std::u16string value,
-                         Label** created_label = nullptr,
-                         bool pad_last_col = false);
-  void AddCheckbox(View* parent, raw_ptr<Checkbox>* member, Label* label);
-
   // Checkbox callback
   void OnPerformAction();
 

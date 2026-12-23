@@ -9,14 +9,13 @@
 #include <string_view>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
-#include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
-#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/label_button.h"
@@ -24,12 +23,16 @@
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/fill_layout.h"
-#include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/layout/table_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -155,86 +158,105 @@ DialogExample::~DialogExample() {
 }
 
 void DialogExample::CreateExampleView(View* container) {
-  auto* flex_layout =
-      container->SetLayoutManager(std::make_unique<FlexLayout>());
-  flex_layout->SetOrientation(LayoutOrientation::kVertical);
-
-  auto* table = container->AddChildView(std::make_unique<View>());
-  views::LayoutProvider* provider = views::LayoutProvider::Get();
+  const LayoutProvider* provider = LayoutProvider::Get();
   const int horizontal_spacing =
-      provider->GetDistanceMetric(views::DISTANCE_RELATED_BUTTON_HORIZONTAL);
-  auto* table_layout = table->SetLayoutManager(std::make_unique<TableLayout>());
-  table_layout
-      ->AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
-                  TableLayout::kFixedSize,
-                  TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddPaddingColumn(TableLayout::kFixedSize, horizontal_spacing)
-      .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 1.0f,
-                 TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddPaddingColumn(TableLayout::kFixedSize, horizontal_spacing)
-      .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch,
-                 TableLayout::kFixedSize,
-                 TableLayout::ColumnSize::kUsePreferred, 0, 0);
-  const int vertical_padding =
-      provider->GetDistanceMetric(views::DISTANCE_RELATED_CONTROL_VERTICAL);
-  for (int i = 0; i < 7; ++i) {
-    table_layout->AddPaddingRow(TableLayout::kFixedSize, vertical_padding)
-        .AddRows(1, TableLayout::kFixedSize);
+      provider->GetDistanceMetric(DISTANCE_RELATED_BUTTON_HORIZONTAL);
+  const int vertical_spacing =
+      provider->GetDistanceMetric(DISTANCE_RELATED_CONTROL_VERTICAL);
+
+  Builder<TableLayoutView> table =
+      Builder<TableLayoutView>()
+          .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
+                     TableLayout::kFixedSize,
+                     TableLayout::ColumnSize::kUsePreferred, 0, 0)
+          .AddPaddingColumn(TableLayout::kFixedSize, horizontal_spacing)
+          .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 1.0f,
+                     TableLayout::ColumnSize::kUsePreferred, 0, 0)
+          .AddPaddingColumn(TableLayout::kFixedSize, horizontal_spacing)
+          .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch,
+                     TableLayout::kFixedSize,
+                     TableLayout::ColumnSize::kUsePreferred, 0, 0)
+          .AddRows(1, TableLayout::kFixedSize, 0);
+  for (int i = 1; i < 7; ++i) {
+    table.AddPaddingRow(TableLayout::kFixedSize, vertical_spacing)
+        .AddRows(1, TableLayout::kFixedSize, 0);
   }
 
-  StartTextfieldRow(
-      table, &title_, l10n_util::GetStringUTF16(IDS_DIALOG_TITLE_LABEL),
-      l10n_util::GetStringUTF16(IDS_DIALOG_TITLE_TEXT), nullptr, true);
-  StartTextfieldRow(
-      table, &body_, l10n_util::GetStringUTF16(IDS_DIALOG_BODY_LABEL),
-      l10n_util::GetStringUTF16(IDS_DIALOG_BODY_LABEL), nullptr, true);
+  auto checkbox = [this](raw_ptr<Checkbox>* address,
+                         void (DialogExample::*callback)()) {
+    return Builder<Checkbox>()
+        .CopyAddressTo(address)
+        .SetChecked(true)
+        .SetCallback(base::BindRepeating(callback, base::Unretained(this)));
+  };
+  auto add_textfield_row = [this, &table, &checkbox](
+                               int label_id, int text_id,
+                               raw_ptr<Textfield>* textfield_address,
+                               raw_ptr<Checkbox>* checkbox_address) {
+    const std::u16string name = l10n_util::GetStringUTF16(label_id);
+    table.AddChildren(Builder<Label>().SetText(name),
+                      Builder<Textfield>()
+                          .CopyAddressTo(textfield_address)
+                          .SetController(this)
+                          .SetText(l10n_util::GetStringUTF16(text_id))
+                          .SetAccessibleName(name));
+    if (checkbox_address) {
+      table.AddChild(
+          checkbox(checkbox_address, &DialogExample::OtherCheckboxPressed)
+              .SetAccessibleName(name));
+    } else {
+      table.AddChild(Builder<View>());
+    }
+  };
 
-  Label* row_label = nullptr;
-  StartTextfieldRow(table, &ok_button_label_,
-                    l10n_util::GetStringUTF16(IDS_DIALOG_OK_BUTTON_LABEL),
-                    l10n_util::GetStringUTF16(IDS_DIALOG_OK_BUTTON_TEXT),
-                    &row_label, false);
-  AddCheckbox(table, &has_ok_button_, row_label);
+  add_textfield_row(IDS_DIALOG_TITLE_LABEL, IDS_DIALOG_TITLE_TEXT, &title_,
+                    nullptr);
+  add_textfield_row(IDS_DIALOG_BODY_LABEL, IDS_DIALOG_BODY_LABEL, &body_,
+                    nullptr);
+  add_textfield_row(IDS_DIALOG_OK_BUTTON_LABEL, IDS_DIALOG_OK_BUTTON_TEXT,
+                    &ok_button_label_, &has_ok_button_);
+  add_textfield_row(IDS_DIALOG_CANCEL_BUTTON_LABEL,
+                    IDS_DIALOG_CANCEL_BUTTON_TEXT, &cancel_button_label_,
+                    &has_cancel_button_);
+  add_textfield_row(IDS_DIALOG_EXTRA_BUTTON_LABEL, IDS_DIALOG_EXTRA_BUTTON_TEXT,
+                    &extra_button_label_, &has_extra_button_);
 
-  StartTextfieldRow(table, &cancel_button_label_,
-                    l10n_util::GetStringUTF16(IDS_DIALOG_CANCEL_BUTTON_LABEL),
-                    l10n_util::GetStringUTF16(IDS_DIALOG_CANCEL_BUTTON_TEXT),
-                    &row_label, false);
-  AddCheckbox(table, &has_cancel_button_, row_label);
-
-  StartTextfieldRow(table, &extra_button_label_,
-                    l10n_util::GetStringUTF16(IDS_DIALOG_EXTRA_BUTTON_LABEL),
-                    l10n_util::GetStringUTF16(IDS_DIALOG_EXTRA_BUTTON_TEXT),
-                    &row_label, false);
-  AddCheckbox(table, &has_extra_button_, row_label);
-
-  std::u16string modal_label =
+  const std::u16string modal_label =
       l10n_util::GetStringUTF16(IDS_DIALOG_MODAL_TYPE_LABEL);
-  table->AddChildView(std::make_unique<Label>(modal_label));
-  mode_ = table->AddChildView(std::make_unique<Combobox>(&mode_model_));
-  mode_->SetCallback(base::BindRepeating(&DialogExample::OnPerformAction,
-                                         base::Unretained(this)));
-  mode_->SetSelectedIndex(static_cast<size_t>(ui::mojom::ModalType::kChild));
-  mode_->GetViewAccessibility().SetName(modal_label);
-  table->AddChildView(std::make_unique<View>());
+  const std::u16string bubble_label =
+      l10n_util::GetStringUTF16(IDS_DIALOG_BUBBLE_LABEL);
+  table.AddChildren(
+      Builder<Label>().SetText(modal_label),
+      Builder<Combobox>()
+          .CopyAddressTo(&mode_)
+          .SetModel(&mode_model_)
+          .SetSelectedIndex(static_cast<size_t>(ui::mojom::ModalType::kChild))
+          .SetCallback(base::BindRepeating(&DialogExample::OnPerformAction,
+                                           base::Unretained(this)))
+          .SetAccessibleName(modal_label),
+      Builder<View>(), Builder<Label>().SetText(bubble_label),
+      checkbox(&bubble_, &DialogExample::BubbleCheckboxPressed)
+          .SetAccessibleName(bubble_label),
+      checkbox(&persistent_bubble_, &DialogExample::OtherCheckboxPressed)
+          .SetText(l10n_util::GetStringUTF16(IDS_DIALOG_PERSISTENT_LABEL)));
 
-  Label* bubble_label = table->AddChildView(std::make_unique<Label>(
-      l10n_util::GetStringUTF16(IDS_DIALOG_BUBBLE_LABEL)));
-  AddCheckbox(table, &bubble_, bubble_label);
-  AddCheckbox(table, &persistent_bubble_, nullptr);
-  persistent_bubble_->SetText(
-      l10n_util::GetStringUTF16(IDS_DIALOG_PERSISTENT_LABEL));
-
-  show_ = container->AddChildView(std::make_unique<views::MdTextButton>(
-      base::BindRepeating(&DialogExample::ShowButtonPressed,
-                          base::Unretained(this)),
-      l10n_util::GetStringUTF16(IDS_DIALOG_SHOW_BUTTON_LABEL)));
-  show_->SetProperty(kCrossAxisAlignmentKey, LayoutAlignment::kCenter);
-  show_->SetProperty(
-      kMarginsKey,
-      gfx::Insets::TLBR(provider->GetDistanceMetric(
-                            views::DISTANCE_UNRELATED_CONTROL_VERTICAL),
-                        0, 0, 0));
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout()
+                    .SetBetweenChildSpacing(provider->GetDistanceMetric(
+                        DISTANCE_UNRELATED_CONTROL_VERTICAL))
+                    .AddChildren(
+                        std::move(table),
+                        Builder<BoxLayoutView>()
+                            .SetMainAxisAlignment(
+                                BoxLayout::MainAxisAlignment::kCenter)
+                            .AddChild(Builder<MdTextButton>()
+                                          .CopyAddressTo(&show_)
+                                          .SetCallback(base::BindRepeating(
+                                              &DialogExample::ShowButtonPressed,
+                                              base::Unretained(this)))
+                                          .SetText(l10n_util::GetStringUTF16(
+                                              IDS_DIALOG_SHOW_BUTTON_LABEL)))))
+      .BuildChildren();
 }
 
 ui::mojom::ModalType DialogExample::GetModalType() const {
@@ -268,40 +290,6 @@ bool DialogExample::OnCancel() {
 
 bool DialogExample::OnAccept() {
   return AllowDialogClose(true);
-}
-
-void DialogExample::StartTextfieldRow(View* parent,
-                                      raw_ptr<Textfield>* member,
-                                      std::u16string label,
-                                      std::u16string value,
-                                      Label** created_label,
-                                      bool pad_last_col) {
-  Label* row_label = parent->AddChildView(std::make_unique<Label>(label));
-  if (created_label) {
-    *created_label = row_label;
-  }
-  auto textfield = std::make_unique<Textfield>();
-  textfield->set_controller(this);
-  textfield->SetText(value);
-  textfield->GetViewAccessibility().SetName(*row_label);
-  *member = parent->AddChildView(std::move(textfield));
-  if (pad_last_col) {
-    parent->AddChildView(std::make_unique<View>());
-  }
-}
-
-void DialogExample::AddCheckbox(View* parent,
-                                raw_ptr<Checkbox>* member,
-                                Label* label) {
-  auto callback = member == &bubble_ ? &DialogExample::BubbleCheckboxPressed
-                                     : &DialogExample::OtherCheckboxPressed;
-  auto checkbox = std::make_unique<Checkbox>(
-      std::u16string(), base::BindRepeating(callback, base::Unretained(this)));
-  checkbox->SetChecked(true);
-  if (label) {
-    checkbox->GetViewAccessibility().SetName(*label);
-  }
-  *member = parent->AddChildView(std::move(checkbox));
 }
 
 bool DialogExample::AllowDialogClose(bool accept) {
