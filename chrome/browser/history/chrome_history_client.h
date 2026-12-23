@@ -10,7 +10,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "components/bookmarks/browser/base_bookmark_model_observer.h"
 #include "components/history/core/browser/history_client.h"
 
@@ -46,8 +46,6 @@ class ChromeHistoryClient : public history::HistoryClient,
                                   base::Time time) override;
 
  private:
-  void StopObservingBookmarkModel();
-
   // bookmarks::BaseBookmarkModelObserver implementation.
   void BookmarkModelChanged() override;
   void BookmarkModelBeingDeleted() override;
@@ -59,15 +57,17 @@ class ChromeHistoryClient : public history::HistoryClient,
   void BookmarkAllUserNodesRemoved(const std::set<GURL>& removed_urls,
                                    const base::Location& location) override;
 
-  // BookmarkModel instance providing access to bookmarks. May be null during
-  // testing, and is null while shutting down.
-  raw_ptr<bookmarks::BookmarkModel> bookmark_model_;
-
   // Callback invoked when URLs are removed from BookmarkModel.
   base::RepeatingCallback<void(const std::set<GURL>&)> on_bookmarks_removed_;
 
   // Subscription for notifications of changes to favicons.
   base::CallbackListSubscription favicons_changed_subscription_;
+
+  // Observes the BookmarkModel instance providing access to bookmarks. May be
+  // unset during testing or after Shutdown()/BookmarkModelBeingDeleted().
+  base::ScopedObservation<bookmarks::BookmarkModel,
+                          bookmarks::BookmarkModelObserver>
+      bookmark_model_observation_{this};
 };
 
 #endif  // CHROME_BROWSER_HISTORY_CHROME_HISTORY_CLIENT_H_

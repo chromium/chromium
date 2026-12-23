@@ -10,7 +10,6 @@
 
 #include "base/callback_list.h"
 #include "base/gtest_prod_util.h"
-#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -106,6 +105,8 @@ class HistoryTabHelper
   // history::HistoryServiceObserver.
   void OnURLVisited(history::HistoryService* history_service,
                     const history::VisitedURLInfo& visited_url_info) override;
+  void HistoryServiceBeingDeleted(
+      history::HistoryService* history_service) override;
 
   // TranslateDriver::LanguageDetectionObserver implementation.
   void OnLanguageDetermined(
@@ -158,12 +159,13 @@ class HistoryTabHelper
   // "Open in New Tab", "Open in New Window", window.open(), etc.
   base::WeakPtr<content::WebContents> opener_web_contents_;
 
-  bool clear_app_id_after_first_commit_;
+  bool clear_app_id_after_first_commit_ = false;
 
-  // Set only when the history service observer event was invoked. Used to
-  // remove HistoryTabHelper object from the observer list in the destructor
-  // where |GetHistoryService()| doesn't work any longer.
-  raw_ptr<history::HistoryService> history_service_;
+  // Observes HistoryService while waiting for the first commit to clear
+  // `app_id_`. Automatically unregisters on destruction or service shutdown.
+  base::ScopedObservation<history::HistoryService,
+                          history::HistoryServiceObserver>
+      history_service_observation_{this};
 
   OnUpdatedHistoryForNavigationCallbackList
       on_updated_history_for_navigation_callbacks_;

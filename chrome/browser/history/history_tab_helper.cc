@@ -242,11 +242,7 @@ HistoryTabHelper::HistoryTabHelper(WebContents* web_contents)
   }
 }
 
-HistoryTabHelper::~HistoryTabHelper() {
-  if (history_service_) {
-    history_service_->RemoveObserver(this);
-  }
-}
+HistoryTabHelper::~HistoryTabHelper() = default;
 
 base::CallbackListSubscription
 HistoryTabHelper::RegisterOnUpdatedHistoryForNavigationCallback(
@@ -500,7 +496,12 @@ void HistoryTabHelper::OnURLVisited(
   if (clear_app_id_after_first_commit_) {
     app_id_ = std::nullopt;
   }
-  history_service->RemoveObserver(this);
+  history_service_observation_.Reset();
+}
+
+void HistoryTabHelper::HistoryServiceBeingDeleted(
+    history::HistoryService* history_service) {
+  history_service_observation_.Reset();
 }
 
 void HistoryTabHelper::OnPasswordStateUpdated(
@@ -763,8 +764,9 @@ void HistoryTabHelper::SetClearAppIdAfterFirstCommit() {
     return;
   }
   clear_app_id_after_first_commit_ = true;
-  history_service->AddObserver(this);
-  history_service_ = history_service;
+  if (!history_service_observation_.IsObserving()) {
+    history_service_observation_.Observe(history_service);
+  }
 }
 
 static void JNI_HistoryTabHelper_SetAppIdNative(

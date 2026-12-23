@@ -19,15 +19,13 @@
 #include "components/history/core/browser/history_service.h"
 
 ChromeHistoryClient::ChromeHistoryClient(
-    bookmarks::BookmarkModel* bookmark_model)
-    : bookmark_model_(bookmark_model) {
-  if (bookmark_model_)
-    bookmark_model_->AddObserver(this);
+    bookmarks::BookmarkModel* bookmark_model) {
+  if (bookmark_model) {
+    bookmark_model_observation_.Observe(bookmark_model);
+  }
 }
 
-ChromeHistoryClient::~ChromeHistoryClient() {
-  StopObservingBookmarkModel();
-}
+ChromeHistoryClient::~ChromeHistoryClient() = default;
 
 void ChromeHistoryClient::OnHistoryServiceCreated(
     history::HistoryService* history_service) {
@@ -41,14 +39,15 @@ void ChromeHistoryClient::OnHistoryServiceCreated(
         base::BindOnce(&history::HistoryService::EnsureBackendInitScheduled,
                        history_service->AsWeakPtr()));
   }
-  if (bookmark_model_) {
+  if (bookmarks::BookmarkModel* bookmark_model =
+          bookmark_model_observation_.GetSource()) {
     on_bookmarks_removed_ =
         base::BindRepeating(&history::HistoryService::URLsNoLongerBookmarked,
                             base::Unretained(history_service));
     favicons_changed_subscription_ =
         history_service->AddFaviconsChangedCallback(
             base::BindRepeating(&bookmarks::BookmarkModel::OnFaviconsChanged,
-                                base::Unretained(bookmark_model_)));
+                                base::Unretained(bookmark_model)));
   }
 }
 
@@ -59,7 +58,7 @@ bool ChromeHistoryClient::CanDeferBackendInit() const {
 
 void ChromeHistoryClient::Shutdown() {
   favicons_changed_subscription_ = {};
-  StopObservingBookmarkModel();
+  bookmark_model_observation_.Reset();
 }
 
 history::CanAddURLCallback ChromeHistoryClient::GetThreadSafeCanAddURLCallback()
@@ -75,34 +74,33 @@ void ChromeHistoryClient::NotifyProfileError(sql::InitStatus init_status,
 
 std::unique_ptr<history::HistoryBackendClient>
 ChromeHistoryClient::CreateBackendClient() {
+  bookmarks::BookmarkModel* bookmark_model =
+      bookmark_model_observation_.GetSource();
   return std::make_unique<ChromeHistoryBackendClient>(
-      bookmark_model_ ? bookmark_model_->model_loader() : nullptr);
+      bookmark_model ? bookmark_model->model_loader() : nullptr);
 }
 
 void ChromeHistoryClient::UpdateBookmarkLastUsedTime(int64_t bookmark_node_id,
                                                      base::Time time) {
-  if (!bookmark_model_)
+  bookmarks::BookmarkModel* bookmark_model =
+      bookmark_model_observation_.GetSource();
+  if (!bookmark_model) {
     return;
+  }
   const bookmarks::BookmarkNode* node =
-      bookmark_model_->GetNodeById(bookmark_node_id);
+      bookmark_model->GetNodeById(bookmark_node_id);
   // This call is async so the BookmarkNode could have already been deleted.
-  if (!node)
+  if (!node) {
     return;
-  bookmark_model_->UpdateLastUsedTime(node, time, /*just_opened=*/true);
-}
-
-void ChromeHistoryClient::StopObservingBookmarkModel() {
-  if (!bookmark_model_)
-    return;
-  bookmark_model_->RemoveObserver(this);
-  bookmark_model_ = nullptr;
+  }
+  bookmark_model->UpdateLastUsedTime(node, time, /*just_opened=*/true);
 }
 
 void ChromeHistoryClient::BookmarkModelChanged() {
 }
 
 void ChromeHistoryClient::BookmarkModelBeingDeleted() {
-  StopObservingBookmarkModel();
+  bookmark_model_observation_.Reset();
 }
 
 void ChromeHistoryClient::BookmarkNodeRemoved(

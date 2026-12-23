@@ -1171,6 +1171,58 @@ TEST_F(HistoryTabHelperTest, FeedNavigationsDoNotContributeToMostVisited) {
   EXPECT_THAT(GetMostVisitedURLSet(), testing::Not(testing::Contains(new_url)));
 }
 
+TEST_F(HistoryTabHelperTest,
+       SetClearAppIdAfterFirstCommitSurvivesHistoryServiceShutdown) {
+  // Build a profile without HistoryService so eager KeyedServices (e.g.
+  // BrowsingDataHistoryObserverService) do not attach to HistoryService before
+  // we shut it down mid-test out of DependencyManager order.
+  std::unique_ptr<TestingProfile> local_profile =
+      TestingProfile::Builder().Build();
+  HistoryServiceFactory::GetInstance()->SetTestingFactory(
+      local_profile.get(), HistoryServiceFactory::GetDefaultFactory());
+  ASSERT_TRUE(HistoryServiceFactory::GetForProfile(
+      local_profile.get(), ServiceAccessType::IMPLICIT_ACCESS));
+
+  std::unique_ptr<content::WebContents> local_contents =
+      content::WebContentsTester::CreateTestWebContents(local_profile.get(),
+                                                        nullptr);
+  HistoryTabHelper::CreateForWebContents(local_contents.get());
+  HistoryTabHelper* tab_helper =
+      HistoryTabHelper::FromWebContents(local_contents.get());
+  tab_helper->SetAppId("org.chromium.testapp");
+  tab_helper->SetClearAppIdAfterFirstCommit();
+
+  // Shut down and destroy HistoryService while HistoryTabHelper is still alive.
+  HistoryServiceFactory::GetInstance()->SetTestingFactory(
+      local_profile.get(), BrowserContextKeyedServiceFactory::TestingFactory());
+
+  // Destroying HistoryTabHelper after HistoryService deletion must not touch a
+  // dangling HistoryService pointer.
+  local_contents.reset();
+}
+
+TEST_F(HistoryTabHelperTest,
+       SetClearAppIdAfterFirstCommitClearsAppIdAndResetsObservation) {
+  history_tab_helper()->SetAppId("org.chromium.testapp");
+  history_tab_helper()->SetClearAppIdAfterFirstCommit();
+  // Calling SetClearAppIdAfterFirstCommit again before a commit should be safe
+  // and not double-register the observer.
+  history_tab_helper()->SetClearAppIdAfterFirstCommit();
+
+  const GURL new_url("https://example.com/");
+  web_contents_tester()->NavigateAndCommit(new_url);
+  EXPECT_TRUE(HasURLInHistory(new_url));
+  EXPECT_EQ(std::nullopt, history_tab_helper()->GetAppId());
+
+  // Setting a new app_id and committing a second navigation must leave app_id
+  // intact, proving OnURLVisited stopped observing HistoryService.
+  history_tab_helper()->SetAppId("org.chromium.secondapp");
+  const GURL second_url("https://example.com/second");
+  web_contents_tester()->NavigateAndCommit(second_url);
+  EXPECT_TRUE(HasURLInHistory(second_url));
+  EXPECT_EQ("org.chromium.secondapp", history_tab_helper()->GetAppId());
+}
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
 class HistoryTabHelperMPArchTest : public HistoryTabHelperTest {

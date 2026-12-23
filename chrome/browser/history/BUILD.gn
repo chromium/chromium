@@ -487,6 +487,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "chrome_history_client_unittest.cc",
     "history_service_factory_unittest.cc",
     "history_tab_helper_unittest.cc",
     "history_utils_unittest.cc",
@@ -506,6 +507,8 @@ source_set("unit_tests") {
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/bookmarks/browser",
+    "//components/bookmarks/test",
     "//components/history/core/browser",
     "//components/policy/core/common:common_constants",
     "//components/prefs",
