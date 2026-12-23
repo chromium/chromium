@@ -56,7 +56,7 @@ class MEDIA_EXPORT AudioOutputProxy : public AudioOutputStream {
 
   ~AudioOutputProxy() override;
 
-  base::WeakPtr<AudioOutputDispatcher> dispatcher_;
+  const base::WeakPtr<AudioOutputDispatcher> dispatcher_;
   State state_;
 
   // Need to save volume here, so that we can restore it in case the stream

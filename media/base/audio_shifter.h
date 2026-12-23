@@ -104,8 +104,8 @@ class MEDIA_EXPORT AudioShifter {
 
   // The clock smoothers are used to smooth out timestamps
   // and adjust for drift and inaccurate clocks.
-  std::unique_ptr<ClockSmoother> input_clock_smoother_;
-  std::unique_ptr<ClockSmoother> output_clock_smoother_;
+  const std::unique_ptr<ClockSmoother> input_clock_smoother_;
+  const std::unique_ptr<ClockSmoother> output_clock_smoother_;
 
   // Are we currently outputting data?
   bool running_;

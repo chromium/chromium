@@ -298,7 +298,7 @@ class MEDIA_EXPORT AudioManager {
   int current_trace_id_ GUARDED_BY(tracing_lock_) = 0;
   bool is_trace_started_ GUARDED_BY(tracing_lock_) = false;
 
-  std::unique_ptr<AudioThread> audio_thread_;
+  const std::unique_ptr<AudioThread> audio_thread_;
   bool shutdown_ = false;  // True after |this| has been shutdown.
 
   THREAD_CHECKER(thread_checker_);

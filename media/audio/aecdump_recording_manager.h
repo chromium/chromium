@@ -82,7 +82,7 @@ class MEDIA_EXPORT AecdumpRecordingManager {
   uint32_t recording_id_counter_ = 1;
 
   // The task runner this class lives on. Also used for file creation callbacks.
-  scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+  const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 
   // Recorders, one per source. Maps pointer to source id.
   std::map<raw_ptr<AecdumpRecordingSource>, uint32_t>

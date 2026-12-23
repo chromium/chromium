@@ -64,7 +64,7 @@ class MEDIA_EXPORT AudioBufferConverter : public AudioConverter::InputCallback {
   void Flush();
 
   // The output parameters.
-  AudioParameters output_params_;
+  const AudioParameters output_params_;
 
   // The current input parameters (we cache these to detect configuration
   // changes, so we know when to reset the AudioConverter).
@@ -100,7 +100,7 @@ class MEDIA_EXPORT AudioBufferConverter : public AudioConverter::InputCallback {
   bool is_flushing_;
 
   // Pool to avoid thrashing memory when allocating AudioBuffers.
-  scoped_refptr<AudioBufferMemoryPool> pool_;
+  const scoped_refptr<AudioBufferMemoryPool> pool_;
 
   // The AudioConverter which does the real work here.
   std::unique_ptr<AudioConverter> audio_converter_;

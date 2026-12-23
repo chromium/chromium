@@ -127,7 +127,7 @@ class ProcessingAudioFifo {
   // capture thread, and waited for on the processing thread.
   base::WaitableEvent new_data_captured_;
 
-  std::unique_ptr<StatsReporter> stats_reporter_;
+  const std::unique_ptr<StatsReporter> stats_reporter_;
 
   SEQUENCE_CHECKER(owning_sequence_checker_);
 

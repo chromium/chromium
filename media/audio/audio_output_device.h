@@ -195,7 +195,7 @@ class MEDIA_EXPORT AudioOutputDevice : public AudioRendererSink,
 
   // The media session ID used to identify which input device to be started.
   // Only used by Unified IO.
-  base::UnguessableToken session_id_;
+  const base::UnguessableToken session_id_;
 
   // ID of hardware output device to be used (provided |session_id_| is zero)
   const std::string device_id_;

@@ -144,7 +144,7 @@ class MEDIA_EXPORT AudioInputDevice : public AudioCapturerSource,
   // the stream implementation. No IPC requests are made when
   // `state_ == IPC_CLOSED`, though `ipc_` stays alive until destruction so any
   // AudioProcessorControls* handed out in OnStreamCreated() remains valid.
-  std::unique_ptr<AudioInputIPC> ipc_;
+  const std::unique_ptr<AudioInputIPC> ipc_;
 
   // Current state. See comments for State enum above.
   State state_;

@@ -147,7 +147,7 @@ class OutputDeviceMixerManager : public ReferenceSignalProviderFactory {
   // if not supported by the platform or not configured.
   std::string current_communication_device_id_;
 
-  OutputDeviceMixer::CreateCallback create_mixer_callback_;
+  const OutputDeviceMixer::CreateCallback create_mixer_callback_;
   OutputDeviceMixers output_device_mixers_;
   ListenerToDeviceMap listener_registration_;
 

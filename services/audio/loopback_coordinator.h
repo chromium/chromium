@@ -150,7 +150,7 @@ class LoopbackGroupObserver : public LoopbackCoordinator::Observer {
 
  private:
   const raw_ptr<LoopbackCoordinator> coordinator_;
-  std::unique_ptr<Matcher> matcher_;
+  const std::unique_ptr<Matcher> matcher_;
   raw_ptr<Listener> listener_ = nullptr;
 };
 

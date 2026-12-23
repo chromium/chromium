@@ -56,7 +56,7 @@ class COMPONENT_EXPORT(AUDIO_PUBLIC_CPP) DebugRecordingSession
 
    private:
     mojo::Receiver<mojom::DebugRecordingFileProvider> receiver_;
-    base::FilePath file_name_base_;
+    const base::FilePath file_name_base_;
   };
 
   DebugRecordingSession(

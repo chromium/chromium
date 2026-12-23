@@ -138,7 +138,7 @@ class InputSyncWriter final : public InputController::SyncWriter {
   uint32_t current_segment_id_ = 0;
 
   // The time of the creation of this object.
-  base::TimeTicks creation_time_;
+  const base::TimeTicks creation_time_;
 
   // The time of the last Write call.
   base::TimeTicks last_write_time_;
@@ -205,7 +205,7 @@ class InputSyncWriter final : public InputController::SyncWriter {
 
   std::vector<OverflowData> overflow_data_;
 
-  std::unique_ptr<InputGlitchCounter> glitch_counter_;
+  const std::unique_ptr<InputGlitchCounter> glitch_counter_;
 
   // Glitch info that has yet to be successfully communicated to the renderer.
   media::AudioGlitchInfo pending_glitch_info_;

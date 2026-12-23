@@ -119,7 +119,7 @@ class MEDIA_EXPORT AliveChecker {
   bool detected_dead_ = false;
 
   // The task runner on which this object lives.
-  scoped_refptr<base::SequencedTaskRunner> task_runner_;
+  const scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
   // Dead notification callback.
   base::OnceClosure dead_callback_;

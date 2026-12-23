@@ -92,8 +92,8 @@ class MEDIA_EXPORT FileSource : public AudioOutputStream::AudioSourceCallback,
   void OnError(ErrorType type) override;
 
  private:
-  AudioParameters params_;
-  base::FilePath path_to_wav_file_;
+  const AudioParameters params_;
+  const base::FilePath path_to_wav_file_;
 
   // The WAV data at |path_to_wav_file_| is read into memory and kept here.
   // This memory needs to survive for the lifetime of |wav_audio_handler_|,
@@ -103,7 +103,7 @@ class MEDIA_EXPORT FileSource : public AudioOutputStream::AudioSourceCallback,
   std::unique_ptr<WavAudioHandler> wav_audio_handler_;
   std::unique_ptr<AudioConverter> file_audio_converter_;
   bool load_failed_;
-  bool looping_;
+  const bool looping_;
 
   // Provides audio data from wav_audio_handler_ into the file audio converter.
   double ProvideInput(AudioBus* audio_bus,
@@ -133,12 +133,12 @@ class BeepingSource : public AudioOutputStream::AudioSourceCallback {
 
  private:
   base::HeapArray<uint8_t> buffer_;
-  AudioParameters params_;
+  const AudioParameters params_;
   base::TimeTicks last_callback_time_;
   base::TimeDelta interval_from_last_beep_;
-  int beep_duration_in_buffers_;
+  const int beep_duration_in_buffers_;
   int beep_generated_in_buffers_;
-  int beep_period_in_frames_;
+  const int beep_period_in_frames_;
 };
 
 }  // namespace media

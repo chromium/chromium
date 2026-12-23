@@ -372,7 +372,7 @@ class InputController final {
   // SyncWriter is used only in low-latency mode for synchronous writing.
   const raw_ptr<SyncWriter> sync_writer_;
 
-  StreamType type_;
+  const StreamType type_;
 
   // Helper class to report logs and UMA stats for delay and capture glitches.
   std::unique_ptr<StatsReporter> stats_reporter_;

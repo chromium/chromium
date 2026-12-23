@@ -59,7 +59,7 @@ class MEDIA_EXPORT AudioPullFifo {
   const ReadCB read_cb_;
 
   // Temporary audio bus to hold the data from the producer.
-  std::unique_ptr<AudioBus> fifo_;
+  const std::unique_ptr<AudioBus> fifo_;
   size_t fifo_index_;
 };
 

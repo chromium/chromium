@@ -80,7 +80,7 @@ class OutputGlitchCounter {
     std::vector<size_t> complete_samples_;
   };
 
-  media::AudioLatency::Type latency_tag_;
+  const media::AudioLatency::Type latency_tag_;
 
   Counter overall_counter_;
   Counter mixing_counter_;

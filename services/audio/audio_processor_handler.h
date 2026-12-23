@@ -218,7 +218,7 @@ class AudioProcessorHandler final : public ReferenceOutput::Listener,
 
   SEQUENCE_CHECKER(owning_sequence_);
 
-  std::unique_ptr<VoiceIsolationHandler> voice_isolation_handler_;
+  const std::unique_ptr<VoiceIsolationHandler> voice_isolation_handler_;
 
   // The audio processor is accessed on all threads (OS capture thread, OS
   // playout thread, owning sequence) and created / destroyed on the owning

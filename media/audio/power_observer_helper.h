@@ -53,7 +53,7 @@ class MEDIA_EXPORT PowerObserverHelper : public base::PowerSuspendObserver {
 
   // The task runner on which |is_suspending_| should live and the callbacks
   // should be run on.
-  scoped_refptr<base::SequencedTaskRunner> task_runner_;
+  const scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
   // Suspend and resume callbacks. Run on |task_runner_|.
   base::RepeatingClosure suspend_callback_;

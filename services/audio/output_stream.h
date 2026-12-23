@@ -147,7 +147,7 @@ class OutputStream final : public media::mojom::AudioOutputStream,
 
   // Polls for changes in the OutputStream's silence/audibility state, and
   // reports changes to OnAudibleStateChanged().
-  std::unique_ptr<AudibilityHelper> audibility_helper_;
+  const std::unique_ptr<AudibilityHelper> audibility_helper_;
 
   const perfetto::NamedTrack trace_track_;
   base::WeakPtrFactory<OutputStream> weak_factory_{this};

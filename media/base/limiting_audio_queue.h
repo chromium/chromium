@@ -64,7 +64,7 @@ class MEDIA_EXPORT LimitingAudioQueue {
   std::unique_ptr<AudioLimiter> limiter_;
 
   // Memory pool used to prevent memory thrashing.
-  scoped_refptr<AudioBufferMemoryPool> pool_;
+  const scoped_refptr<AudioBufferMemoryPool> pool_;
 };
 
 }  // namespace media

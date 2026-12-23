@@ -190,7 +190,7 @@ class VoiceIsolationHandler {
 
   // Preallocated buffer for processed audio, accessed exclusively in
   // ProcessCapturedAudioInternal() on the capture or FIFO thread.
-  std::unique_ptr<media::AudioBus> output_bus_;
+  const std::unique_ptr<media::AudioBus> output_bus_;
 
   // Smooths enable/disable transitions within a single buffer. Immutable and
   // real-time safe, used only in ProcessCapturedAudioInternal().

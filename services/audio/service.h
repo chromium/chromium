@@ -128,7 +128,7 @@ class Service final : public mojom::AudioService {
   // service. It must outlive `stream_factory_` and `system_info_`.
   MlModelManagerImpl ml_model_manager_;
 #endif
-  std::unique_ptr<AudioManagerAccessor> audio_manager_accessor_;
+  const std::unique_ptr<AudioManagerAccessor> audio_manager_accessor_;
   const bool enable_remote_client_support_;
   std::unique_ptr<base::SystemMonitor> system_monitor_;
 #if BUILDFLAG(IS_MAC)

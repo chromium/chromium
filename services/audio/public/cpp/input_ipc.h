@@ -69,7 +69,7 @@ class COMPONENT_EXPORT(AUDIO_PUBLIC_CPP) InputIPC
   mojo::Receiver<AudioInputStreamClient> stream_client_receiver_{this};
   raw_ptr<media::AudioInputIPCDelegate> delegate_ = nullptr;
 
-  std::string device_id_;
+  const std::string device_id_;
   std::optional<base::UnguessableToken> stream_id_;
 
   const std::optional<media::AudioProcessingSettings> processing_settings_;

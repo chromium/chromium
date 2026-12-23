@@ -99,7 +99,7 @@ class LoopbackMixin {
   const bool include_primary_source_;
 
   // The callback to which the mixed audio is passed.
-  OnDataCallback on_data_callback_;
+  const OnDataCallback on_data_callback_;
 };
 
 }  // namespace audio

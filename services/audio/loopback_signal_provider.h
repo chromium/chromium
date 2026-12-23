@@ -95,7 +95,7 @@ class LoopbackSignalProvider final : public LoopbackSignalProviderInterface,
   // combined signal, if there are several SnooperNodes.
   //
   // Only used on the audio thread.
-  std::unique_ptr<media::AudioBus> transfer_bus_;
+  const std::unique_ptr<media::AudioBus> transfer_bus_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };
