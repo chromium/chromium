@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -19,10 +20,6 @@
 namespace base {
 class TickClock;
 }  // namespace base
-
-namespace base::i18n {
-class LanguageTag;
-}  // namespace base::i18n
 
 namespace translate {
 
@@ -175,8 +172,8 @@ class TranslateMetricsLoggerImpl : public TranslateMetricsLogger {
   // Logs all relevant information about a translation.
   void RecordTranslationHistograms(
       TranslationType translation_type,
-      const std::string& source_language,
-      const std::string& target_language,
+      const std::optional<base::i18n::LanguageTag>& source_language,
+      const std::optional<base::i18n::LanguageTag>& target_language,
       TranslateBrowserMetrics::TargetLanguageOrigin target_language_origin);
 
   // Logs the final status of the translation.
@@ -265,12 +262,12 @@ class TranslateMetricsLoggerImpl : public TranslateMetricsLogger {
   base::TimeDelta total_time_not_translated_;
 
   // Tracks the source and target language over the course of the page load.
-  std::string initial_source_language_;
-  std::string current_source_language_;
+  std::optional<base::i18n::LanguageTag> initial_source_language_;
+  std::optional<base::i18n::LanguageTag> current_source_language_;
   bool is_initial_source_language_in_users_content_languages_ = false;
 
-  std::string initial_target_language_;
-  std::string current_target_language_;
+  std::optional<base::i18n::LanguageTag> initial_target_language_;
+  std::optional<base::i18n::LanguageTag> current_target_language_;
   int num_target_language_changes_ = 0;
   TranslateBrowserMetrics::TargetLanguageOrigin
       initial_target_language_origin_ =

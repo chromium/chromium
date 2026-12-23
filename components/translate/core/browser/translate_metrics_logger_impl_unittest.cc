@@ -1128,23 +1128,27 @@ TEST_F(TranslateMetricsLoggerImplTest, LogAutoTranslationSuccessThenRevert) {
 TEST_F(TranslateMetricsLoggerImplTest, LogTranslationLanguages) {
   const struct {
     base::i18n::LanguageTag source_language;
-    std::string target_language;
+    base::i18n::LanguageTag target_language;
     TranslateBrowserMetrics::TargetLanguageOrigin target_language_origin;
     int num_translations;
   } kTests[] = {
-      {base::i18n::GetKnownLanguageTag("en"), "b",
+      {base::i18n::GetKnownLanguageTag("en"),
+       base::i18n::GetKnownLanguageTag("bg"),
        TranslateBrowserMetrics::TargetLanguageOrigin::kRecentTarget, 1},
-      {base::i18n::GetKnownLanguageTag("es"), "c",
+      {base::i18n::GetKnownLanguageTag("es"),
+       base::i18n::GetKnownLanguageTag("cs"),
        TranslateBrowserMetrics::TargetLanguageOrigin::kLanguageModel, 2},
-      {base::i18n::GetKnownLanguageTag("en"), "c",
+      {base::i18n::GetKnownLanguageTag("en"),
+       base::i18n::GetKnownLanguageTag("cs"),
        TranslateBrowserMetrics::TargetLanguageOrigin::kApplicationUI, 3},
-      {base::i18n::GetKnownLanguageTag("de"), "a",
+      {base::i18n::GetKnownLanguageTag("de"),
+       base::i18n::GetKnownLanguageTag("ar"),
        TranslateBrowserMetrics::TargetLanguageOrigin::kChangedByUser, 4}};
 
   for (const auto& test : kTests) {
     translate_metrics_logger()->LogSourceLanguage(test.source_language);
-    translate_metrics_logger()->LogTargetLanguage(test.target_language,
-                                                  test.target_language_origin);
+    translate_metrics_logger()->LogTargetLanguage(
+        test.target_language.tag_string(), test.target_language_origin);
 
     for (int i = 0; i < test.num_translations; ++i) {
       translate_metrics_logger()->LogTranslationStarted(
@@ -1170,11 +1174,11 @@ TEST_F(TranslateMetricsLoggerImplTest, LogTranslationLanguages) {
                                         base::HashMetricName("de"), 4);
 
   histogram_tester()->ExpectBucketCount(kTranslateTranslationTargetLanguage,
-                                        base::HashMetricName("a"), 4);
+                                        base::HashMetricName("ar"), 4);
   histogram_tester()->ExpectBucketCount(kTranslateTranslationTargetLanguage,
-                                        base::HashMetricName("b"), 1);
+                                        base::HashMetricName("bg"), 1);
   histogram_tester()->ExpectBucketCount(kTranslateTranslationTargetLanguage,
-                                        base::HashMetricName("c"), 5);
+                                        base::HashMetricName("cs"), 5);
 
   histogram_tester()->ExpectBucketCount(
       kTranslateTranslationTargetLanguageOrigin,

@@ -4,7 +4,11 @@
 
 #include "components/translate/core/browser/translate_metrics_logger_impl.h"
 
+#include <optional>
+#include <string_view>
+
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/metrics_hashes.h"
 #include "base/time/default_tick_clock.h"
@@ -16,6 +20,15 @@
 #include "services/metrics/public/cpp/ukm_recorder.h"
 
 namespace translate {
+
+namespace {
+
+std::string_view TagStringOrEmpty(
+    const std::optional<base::i18n::LanguageTag>& language) {
+  return language ? language->tag_string() : std::string_view();
+}
+
+}  // namespace
 
 // Translation frequency UMA histograms.
 const char kTranslateTranslationSourceLanguage[] =
@@ -179,16 +192,16 @@ void TranslateMetricsLoggerImpl::RecordMetrics(bool is_final) {
           ukm::GetExponentialBucketMinForCounts1000(num_translations_))
       .SetNumReversions(
           ukm::GetExponentialBucketMinForCounts1000(num_reversions_))
-      .SetInitialSourceLanguage(
-          int(base::HashMetricName(initial_source_language_)))
-      .SetFinalSourceLanguage(
-          int(base::HashMetricName(current_source_language_)))
+      .SetInitialSourceLanguage(static_cast<int>(
+          base::HashMetricName(TagStringOrEmpty(initial_source_language_))))
+      .SetFinalSourceLanguage(static_cast<int>(
+          base::HashMetricName(TagStringOrEmpty(current_source_language_))))
       .SetInitialSourceLanguageInContentLanguages(
           int(is_initial_source_language_in_users_content_languages_))
-      .SetInitialTargetLanguage(
-          int(base::HashMetricName(initial_target_language_)))
-      .SetFinalTargetLanguage(
-          int(base::HashMetricName(current_target_language_)))
+      .SetInitialTargetLanguage(static_cast<int>(
+          base::HashMetricName(TagStringOrEmpty(initial_target_language_))))
+      .SetFinalTargetLanguage(static_cast<int>(
+          base::HashMetricName(TagStringOrEmpty(current_target_language_))))
       .SetNumTargetLanguageChanges(ukm::GetExponentialBucketMinForCounts1000(
           num_target_language_changes_))
       .SetFirstUIInteraction(int(first_ui_interaction_))
@@ -251,17 +264,21 @@ void TranslateMetricsLoggerImpl::RecordPageLoadUmaMetrics(
   base::UmaHistogramCounts10000(kTranslatePageLoadNumReversions,
                                 num_reversions_);
 
-  base::UmaHistogramSparse(kTranslatePageLoadInitialSourceLanguage,
-                           base::HashMetricName(initial_source_language_));
-  base::UmaHistogramSparse(kTranslatePageLoadFinalSourceLanguage,
-                           base::HashMetricName(current_source_language_));
+  base::UmaHistogramSparse(
+      kTranslatePageLoadInitialSourceLanguage,
+      base::HashMetricName(TagStringOrEmpty(initial_source_language_)));
+  base::UmaHistogramSparse(
+      kTranslatePageLoadFinalSourceLanguage,
+      base::HashMetricName(TagStringOrEmpty(current_source_language_)));
   base::UmaHistogramBoolean(
       kTranslatePageLoadIsInitialSourceLanguageInUsersContentLanguages,
       is_initial_source_language_in_users_content_languages_);
-  base::UmaHistogramSparse(kTranslatePageLoadInitialTargetLanguage,
-                           base::HashMetricName(initial_target_language_));
-  base::UmaHistogramSparse(kTranslatePageLoadFinalTargetLanguage,
-                           base::HashMetricName(current_target_language_));
+  base::UmaHistogramSparse(
+      kTranslatePageLoadInitialTargetLanguage,
+      base::HashMetricName(TagStringOrEmpty(initial_target_language_)));
+  base::UmaHistogramSparse(
+      kTranslatePageLoadFinalTargetLanguage,
+      base::HashMetricName(TagStringOrEmpty(current_target_language_)));
   base::UmaHistogramCustomCounts(kTranslatePageLoadNumTargetLanguageChanges,
                                  num_target_language_changes_, 1, 50, 20);
   base::UmaHistogramEnumeration(kTranslatePageLoadInitialTargetLanguageOrigin,
@@ -270,14 +287,16 @@ void TranslateMetricsLoggerImpl::RecordPageLoadUmaMetrics(
 
 void TranslateMetricsLoggerImpl::RecordTranslationHistograms(
     TranslationType translation_type,
-    const std::string& source_language,
-    const std::string& target_language,
+    const std::optional<base::i18n::LanguageTag>& source_language,
+    const std::optional<base::i18n::LanguageTag>& target_language,
     TranslateBrowserMetrics::TargetLanguageOrigin target_language_origin) {
   base::UmaHistogramEnumeration(kTranslateTranslationType, translation_type);
-  base::UmaHistogramSparse(kTranslateTranslationSourceLanguage,
-                           base::HashMetricName(source_language));
-  base::UmaHistogramSparse(kTranslateTranslationTargetLanguage,
-                           base::HashMetricName(target_language));
+  base::UmaHistogramSparse(
+      kTranslateTranslationSourceLanguage,
+      base::HashMetricName(TagStringOrEmpty(source_language)));
+  base::UmaHistogramSparse(
+      kTranslateTranslationTargetLanguage,
+      base::HashMetricName(TagStringOrEmpty(target_language)));
   base::UmaHistogramEnumeration(kTranslateTranslationTargetLanguageOrigin,
                                 target_language_origin);
 }
@@ -427,33 +446,36 @@ void TranslateMetricsLoggerImpl::LogOmniboxIconChange(
 void TranslateMetricsLoggerImpl::LogInitialSourceLanguage(
     std::string_view source_language_code,
     bool is_in_users_content_languages) {
-  initial_source_language_ = std::string(source_language_code);
+  initial_source_language_ =
+      base::i18n::GetLanguageTagFromString(source_language_code);
   is_initial_source_language_in_users_content_languages_ =
       is_in_users_content_languages;
 
-  current_source_language_ = std::string(source_language_code);
+  current_source_language_ = initial_source_language_;
 }
 
 void TranslateMetricsLoggerImpl::LogSourceLanguage(
     const base::i18n::LanguageTag& source_language) {
-  current_source_language_ = std::string(source_language.tag_string());
+  current_source_language_ = source_language;
 }
 
 void TranslateMetricsLoggerImpl::LogTargetLanguage(
     std::string_view target_language_code,
     TranslateBrowserMetrics::TargetLanguageOrigin target_language_origin) {
-  if (initial_target_language_ == "") {
-    initial_target_language_ = std::string(target_language_code);
+  std::optional<base::i18n::LanguageTag> target_language =
+      base::i18n::GetLanguageTagFromString(target_language_code);
+  if (!initial_target_language_) {
+    initial_target_language_ = target_language;
     initial_target_language_origin_ = target_language_origin;
   }
 
   // Only increment |num_target_language_changes_| if |current_target_language_|
   // changes between two languages.
-  if (current_target_language_ != "" &&
-      current_target_language_ != target_language_code)
+  if (current_target_language_ && current_target_language_ != target_language) {
     num_target_language_changes_++;
+  }
 
-  current_target_language_ = std::string(target_language_code);
+  current_target_language_ = target_language;
   current_target_language_origin_ = target_language_origin;
 }
 
