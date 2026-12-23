@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include "base/feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/preloading/preloading_prefs.h"
@@ -38,7 +36,6 @@ JNI_PrivacyPreferencesManagerImpl_ShouldUseMetricsChoiceRestructure() {
 }
 
 static bool JNI_PrivacyPreferencesManagerImpl_IsUniversalOptOutEligible(
-    JNIEnv* env,
     Profile* profile) {
   universal_optout::UniversalOptOutService* service =
       universal_optout::UniversalOptOutServiceFactory::GetForProfile(profile);

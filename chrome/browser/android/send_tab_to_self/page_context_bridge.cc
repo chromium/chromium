@@ -21,7 +21,6 @@
 namespace send_tab_to_self {
 
 static void JNI_PageContextBridge_FillWebContents(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const std::vector<uint8_t>& page_context_bytes,
     const GURL& url) {

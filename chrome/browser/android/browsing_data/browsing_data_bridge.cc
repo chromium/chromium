@@ -51,14 +51,16 @@ using jni_zero::ScopedJavaGlobalRef;
 
 namespace {
 
-void OnBrowsingDataRemoverDone(const ScopedJavaGlobalRef<jobject>& callback,
-                               uint64_t failed_data_types) {
+void OnBrowsingDataRemoverDone(
+    const ScopedJavaGlobalRef<JBrowsingDataBridge_OnClearBrowsingDataListener>&
+        callback,
+    uint64_t failed_data_types) {
   if (!callback) {
     return;
   }
 
   JNIEnv* env = AttachCurrentThread();
-  Java_OnClearBrowsingDataListener_onBrowsingDataCleared(env, callback);
+  callback->onBrowsingDataCleared(env);
 }
 
 PrefService* GetPrefService(Profile* profile) {
@@ -70,11 +72,12 @@ class PendingCallbacksHolder : public base::SupportsUserData::Data {
   PendingCallbacksHolder() = default;
   ~PendingCallbacksHolder() override = default;
 
-  void AddCallback(JavaRef<jobject> callback) {
+  void AddCallback(JavaRef<JCallback<JBrowsingDataModel>> callback) {
     callbacks_.emplace_back(callback);
   }
 
-  const std::vector<ScopedJavaGlobalRef<jobject>>& callbacks() const {
+  const std::vector<ScopedJavaGlobalRef<JCallback<JBrowsingDataModel>>>&
+  callbacks() const {
     return callbacks_;
   }
 
@@ -82,7 +85,7 @@ class PendingCallbacksHolder : public base::SupportsUserData::Data {
 
  private:
   static inline const int kUserDataKey = 0;
-  std::vector<ScopedJavaGlobalRef<jobject>> callbacks_;
+  std::vector<ScopedJavaGlobalRef<JCallback<JBrowsingDataModel>>> callbacks_;
 };
 
 void OnBrowsingDataModelBuiltForAll(Profile* profile,
@@ -99,7 +102,7 @@ void OnBrowsingDataModelBuiltForAll(Profile* profile,
   CHECK(pending_callbacks_holder);
 
   for (const auto& callback : pending_callbacks_holder->callbacks()) {
-    Java_BrowsingDataBridge_onBrowsingDataModelBuilt(
+    BrowsingDataBridgeJni::onBrowsingDataModelBuilt(
         env, callback,
         BrowsingDataModelAndroid::CreateJavaObject(env, shared_model));
   }
@@ -110,9 +113,8 @@ void OnBrowsingDataModelBuiltForAll(Profile* profile,
 }  // namespace
 
 static void JNI_BrowsingDataBridge_ClearBrowsingData(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> jcallback,
+    JavaRef<JBrowsingDataBridge_OnClearBrowsingDataListener> jcallback,
     const std::vector<int>& data_types_vector,
     int32_t time_period,
     const std::vector<std::string>& excluding_domains,
@@ -168,7 +170,9 @@ static void JNI_BrowsingDataBridge_ClearBrowsingData(
   }
 
   base::OnceCallback<void(uint64_t)> callback = base::BindOnce(
-      &OnBrowsingDataRemoverDone, ScopedJavaGlobalRef<jobject>(env, jcallback));
+      &OnBrowsingDataRemoverDone,
+      ScopedJavaGlobalRef<JBrowsingDataBridge_OnClearBrowsingDataListener>(
+          jcallback));
 
   browsing_data::TimePeriod period =
       static_cast<browsing_data::TimePeriod>(time_period);
@@ -179,19 +183,17 @@ static void JNI_BrowsingDataBridge_ClearBrowsingData(
 }
 
 static void EnableDialogAboutOtherFormsOfBrowsingHistory(
-    JavaRef<jobject> listener,
+    JavaRef<JBrowsingDataBridge_OtherFormsOfBrowsingHistoryListener> listener,
     bool enabled) {
   JNIEnv* env = AttachCurrentThread();
   if (!enabled)
     return;
-  Java_OtherFormsOfBrowsingHistoryListener_enableDialogAboutOtherFormsOfBrowsingHistory(
-      env, listener);
+  listener->enableDialogAboutOtherFormsOfBrowsingHistory(env);
 }
 
 static void JNI_BrowsingDataBridge_RequestInfoAboutOtherFormsOfBrowsingHistory(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> listener) {
+    JavaRef<JBrowsingDataBridge_OtherFormsOfBrowsingHistoryListener> listener) {
   TRACE_EVENT0(
       "browsing_data",
       "BrowsingDataBridge_RequestInfoAboutOtherFormsOfBrowsingHistory");
@@ -199,14 +201,17 @@ static void JNI_BrowsingDataBridge_RequestInfoAboutOtherFormsOfBrowsingHistory(
   browsing_data::ShouldPopupDialogAboutOtherFormsOfBrowsingHistory(
       SyncServiceFactory::GetForProfile(profile),
       WebHistoryServiceFactory::GetForProfile(profile), chrome::GetChannel(),
-      base::BindOnce(&EnableDialogAboutOtherFormsOfBrowsingHistory,
-                     ScopedJavaGlobalRef<jobject>(env, listener)));
+      base::BindOnce(
+          &EnableDialogAboutOtherFormsOfBrowsingHistory,
+          ScopedJavaGlobalRef<
+              JBrowsingDataBridge_OtherFormsOfBrowsingHistoryListener>(
+              listener)));
 }
 
 static void JNI_BrowsingDataBridge_FetchImportantSites(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> java_callback) {
+    JavaRef<JBrowsingDataBridge_ImportantSitesCallback> java_callback) {
   TRACE_EVENT0("browsing_data", "BrowsingDataBridge_FetchImportantSites");
   std::vector<site_engagement::ImportantSitesUtil::ImportantDomainInfo>
       important_sites =
@@ -225,18 +230,17 @@ static void JNI_BrowsingDataBridge_FetchImportantSites(
     important_domain_examples.push_back(info.example_origin.spec());
   }
 
-  Java_ImportantSitesCallback_onImportantRegisterableDomainsReady(
-      env, java_callback, important_domains, important_domain_examples,
+  java_callback->onImportantRegisterableDomainsReady(
+      env, important_domains, important_domain_examples,
       important_domain_reasons, dialog_disabled);
 }
 
 // This value should not change during a sessions, as it's used for UMA metrics.
-static int32_t JNI_BrowsingDataBridge_GetMaxImportantSites(JNIEnv* env) {
+static int32_t JNI_BrowsingDataBridge_GetMaxImportantSites() {
   return site_engagement::ImportantSitesUtil::kMaxImportantSites;
 }
 
 static void JNI_BrowsingDataBridge_MarkOriginAsImportantForTesting(
-    JNIEnv* env,
     Profile* profile,
     const std::string& jorigin) {
   GURL origin(jorigin);
@@ -246,7 +250,6 @@ static void JNI_BrowsingDataBridge_MarkOriginAsImportantForTesting(
 }
 
 static bool JNI_BrowsingDataBridge_GetBrowsingDataDeletionPreference(
-    JNIEnv* env,
     Profile* profile,
     int32_t data_type) {
   CHECK_GE(data_type, 0, base::NotFatalUntil::M161);
@@ -268,7 +271,6 @@ static bool JNI_BrowsingDataBridge_GetBrowsingDataDeletionPreference(
 }
 
 static void JNI_BrowsingDataBridge_SetBrowsingDataDeletionPreference(
-    JNIEnv* env,
     Profile* profile,
     int32_t data_type,
     bool value) {
@@ -287,14 +289,12 @@ static void JNI_BrowsingDataBridge_SetBrowsingDataDeletionPreference(
 }
 
 static int32_t JNI_BrowsingDataBridge_GetBrowsingDataDeletionTimePeriod(
-    JNIEnv* env,
     Profile* profile) {
   return GetPrefService(profile)->GetInteger(
       browsing_data::GetTimePeriodPreferenceName());
 }
 
 static void JNI_BrowsingDataBridge_SetBrowsingDataDeletionTimePeriod(
-    JNIEnv* env,
     Profile* profile,
     int32_t time_period) {
   CHECK_GE(time_period, 0, base::NotFatalUntil::M161);
@@ -314,12 +314,12 @@ static void JNI_BrowsingDataBridge_SetBrowsingDataDeletionTimePeriod(
 static void JNI_BrowsingDataBridge_BuildBrowsingDataModelFromDisk(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> java_callback) {
+    JavaRef<JCallback<JBrowsingDataModel>> java_callback) {
   auto* holder = static_cast<BrowsingDataModelAndroidHolder*>(
       profile->GetUserData(BrowsingDataModelAndroidHolder::UserDataKey()));
   if (holder) {
     if (BrowsingDataModelShared* shared_model = holder->model()) {
-      Java_BrowsingDataBridge_onBrowsingDataModelBuilt(
+      BrowsingDataBridgeJni::onBrowsingDataModelBuilt(
           env, java_callback,
           BrowsingDataModelAndroid::CreateJavaObject(
               env, base::WrapRefCounted(shared_model)));

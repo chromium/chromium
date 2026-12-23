@@ -55,12 +55,11 @@ class DeviceInfoObserverBridge : public syncer::DeviceInfoTracker::Observer,
                                  public ProfileObserver {
  public:
   DeviceInfoObserverBridge(
-      JNIEnv* env,
-      JavaRef<jobject> j_observer,
+      JavaRef<JSendTabToSelfAndroidBridge_DeviceInfoObserver> j_observer,
       Profile* profile,
       syncer::DeviceInfoTracker* tracker,
       sync_sessions::SessionSyncService* session_sync_service)
-      : j_observer_(env, j_observer) {
+      : j_observer_(j_observer) {
     observation_.Observe(tracker);
     profile_observation_.Observe(profile);
     if (session_sync_service) {
@@ -75,7 +74,7 @@ class DeviceInfoObserverBridge : public syncer::DeviceInfoTracker::Observer,
   // syncer::DeviceInfoTracker::Observer:
   void OnDeviceInfoChange() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_DeviceInfoObserver_onDeviceInfoChanged(env, j_observer_);
+    j_observer_->onDeviceInfoChanged(env);
   }
 
   // ProfileObserver:
@@ -89,7 +88,8 @@ class DeviceInfoObserverBridge : public syncer::DeviceInfoTracker::Observer,
   }
 
  private:
-  ScopedJavaGlobalRef<jobject> j_observer_;
+  ScopedJavaGlobalRef<JSendTabToSelfAndroidBridge_DeviceInfoObserver>
+      j_observer_;
   base::ScopedObservation<syncer::DeviceInfoTracker,
                           syncer::DeviceInfoTracker::Observer>
       observation_{this};
@@ -100,11 +100,12 @@ class DeviceInfoObserverBridge : public syncer::DeviceInfoTracker::Observer,
 class SendTabToSelfModelObserverBridge : public SendTabToSelfModelObserver,
                                          public ProfileObserver {
  public:
-  SendTabToSelfModelObserverBridge(JNIEnv* env,
-                                   JavaRef<jobject> j_observer,
-                                   Profile* profile,
-                                   SendTabToSelfModel* model)
-      : j_observer_(env, j_observer) {
+  SendTabToSelfModelObserverBridge(
+      JavaRef<JSendTabToSelfAndroidBridge_SendTabToSelfModelObserver>
+          j_observer,
+      Profile* profile,
+      SendTabToSelfModel* model)
+      : j_observer_(j_observer) {
     observation_.Observe(model);
     profile_observation_.Observe(profile);
   }
@@ -113,7 +114,7 @@ class SendTabToSelfModelObserverBridge : public SendTabToSelfModelObserver,
   // SendTabToSelfModelObserver:
   void OnModelReady() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_SendTabToSelfModelObserver_onModelReady(env, j_observer_);
+    j_observer_->onModelReady(env);
   }
 
   // ProfileObserver:
@@ -126,7 +127,8 @@ class SendTabToSelfModelObserverBridge : public SendTabToSelfModelObserver,
   }
 
  private:
-  ScopedJavaGlobalRef<jobject> j_observer_;
+  ScopedJavaGlobalRef<JSendTabToSelfAndroidBridge_SendTabToSelfModelObserver>
+      j_observer_;
   base::ScopedObservation<SendTabToSelfModel, SendTabToSelfModelObserver>
       observation_{this};
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
@@ -146,23 +148,26 @@ JNI_SendTabToSelfAndroidBridge_GetAllTargetDeviceInfos(Profile* profile) {
 }
 
 static void JNI_SendTabToSelfAndroidBridge_SendTabToDevice(
-    JNIEnv* env,
     Profile* profile,
     content::WebContents* web_contents,
     const std::string& target_device_sync_cache_guid,
     const std::string& url,
     const std::string& title,
-    JavaRef<jobject> j_callback,
+    JavaRef<JSendTabToSelfAndroidBridge_CommitConfirmationCallback> j_callback,
     ShareEntryPoint entry_point) {
   CHECK(j_callback);
   base::OnceCallback<void(SendTabToSelfResult)> commit_confirmation =
       base::BindOnce(
-          [](const ScopedJavaGlobalRef<jobject>& j_callback,
+          [](const ScopedJavaGlobalRef<
+                 JSendTabToSelfAndroidBridge_CommitConfirmationCallback>&
+                 j_callback,
              SendTabToSelfResult result) {
             JNIEnv* env = jni_zero::AttachCurrentThread();
-            Java_CommitConfirmationCallback_onResult(env, j_callback, result);
+            j_callback->onResult(env, result);
           },
-          ScopedJavaGlobalRef<jobject>(j_callback));
+          ScopedJavaGlobalRef<
+              JSendTabToSelfAndroidBridge_CommitConfirmationCallback>(
+              j_callback));
 
   if (web_contents) {
     SendTabToSelfPageHandler::GetOrCreateForWebContents(web_contents)
@@ -185,7 +190,6 @@ static void JNI_SendTabToSelfAndroidBridge_SendTabToDevice(
 
 // Marks the entry with the associated GUID as opened.
 static void JNI_SendTabToSelfAndroidBridge_MarkEntryOpened(
-    JNIEnv* env,
     Profile* profile,
     const std::string& guid) {
   auto* service = SendTabToSelfSyncServiceFactory::GetForProfile(profile);
@@ -197,7 +201,6 @@ static void JNI_SendTabToSelfAndroidBridge_MarkEntryOpened(
 }
 
 static void JNI_SendTabToSelfAndroidBridge_MarkEntryActivated(
-    JNIEnv* env,
     Profile* profile,
     const std::string& guid,
     ShareActivatedEntryPoint entry_point) {
@@ -211,7 +214,6 @@ static void JNI_SendTabToSelfAndroidBridge_MarkEntryActivated(
 
 // Marks the entry with the associated GUID as dismissed.
 static void JNI_SendTabToSelfAndroidBridge_DismissEntry(
-    JNIEnv* env,
     Profile* profile,
     const std::string& guid) {
   SendTabToSelfModel* model =
@@ -222,9 +224,8 @@ static void JNI_SendTabToSelfAndroidBridge_DismissEntry(
   }
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JInteger>
 JNI_SendTabToSelfAndroidBridge_GetEntryPointDisplayReason(
-    JNIEnv* env,
     Profile* profile,
     const std::string& url_to_share) {
   send_tab_to_self::SendTabToSelfSyncService* service =
@@ -245,7 +246,6 @@ JNI_SendTabToSelfAndroidBridge_GetEntryPointDisplayReason(
 }
 
 static void JNI_SendTabToSelfAndroidBridge_RecordTargetDeviceCount(
-    JNIEnv* env,
     ShareEntryPoint entry_point,
     EntryPointDisplayReason display_reason,
     jint device_count) {
@@ -254,7 +254,6 @@ static void JNI_SendTabToSelfAndroidBridge_RecordTargetDeviceCount(
 }
 
 static void JNI_SendTabToSelfTabCardLabelData_MarkEntryActivated(
-    JNIEnv* env,
     Profile* profile,
     const std::string& guid,
     ShareActivatedEntryPoint entry_point) {
@@ -268,12 +267,12 @@ static void JNI_SendTabToSelfTabCardLabelData_MarkEntryActivated(
 
 static void JNI_SendTabToSelfTabCardLabelData_OnTabShown(
     JNIEnv* env,
-    JavaRef<jobject> j_tab,
+    JavaRef<JTab> j_tab,
     const std::string& sender_device_name) {
   // Forward the call from the Java SendTabToSelfTabCardLabelData to the Java
   // SendTabToSelfAndroidBridge. It can't be done directly in Java due to build
   // dependencies.
-  Java_SendTabToSelfAndroidBridge_onTabShown(env, j_tab, sender_device_name);
+  SendTabToSelfAndroidBridgeJni::onTabShown(env, j_tab, sender_device_name);
 }
 
 void AttachTabLabel(TabAndroid* tab,
@@ -281,7 +280,7 @@ void AttachTabLabel(TabAndroid* tab,
                     std::string_view device_name) {
   CHECK(tab);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SendTabToSelfAndroidBridge_attachTabLabel(
+  SendTabToSelfAndroidBridgeJni::attachTabLabel(
       env, tab->GetJavaObject(), std::string(guid), std::string(device_name));
 }
 
@@ -290,49 +289,45 @@ void ShowMessageBanner(content::WebContents* web_contents,
                        int opened_tab_count,
                        const GURL& opened_tab_url) {
   JNIEnv* const env = jni_zero::AttachCurrentThread();
-  Java_SendTabToSelfAndroidBridge_showMessageBanner(
+  SendTabToSelfAndroidBridgeJni::showMessageBanner(
       env, web_contents, std::string(device_name), opened_tab_count,
       opened_tab_url);
 }
 
 static int64_t JNI_SendTabToSelfAndroidBridge_AddDeviceInfoObserver(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_observer) {
+    JavaRef<JSendTabToSelfAndroidBridge_DeviceInfoObserver> j_observer) {
   syncer::DeviceInfoTracker* tracker =
       DeviceInfoSyncServiceFactory::GetForProfile(profile)
           ->GetDeviceInfoTracker();
   sync_sessions::SessionSyncService* session_sync_service =
       SessionSyncServiceFactory::GetForProfile(profile);
   return reinterpret_cast<int64_t>(new DeviceInfoObserverBridge(
-      env, j_observer, profile, tracker, session_sync_service));
+      j_observer, profile, tracker, session_sync_service));
 }
 
 static void JNI_SendTabToSelfAndroidBridge_RemoveDeviceInfoObserver(
-    JNIEnv* env,
     int64_t observer_ptr) {
   delete reinterpret_cast<DeviceInfoObserverBridge*>(observer_ptr);
 }
 
 static int64_t JNI_SendTabToSelfAndroidBridge_AddModelObserver(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_observer) {
+    JavaRef<JSendTabToSelfAndroidBridge_SendTabToSelfModelObserver>
+        j_observer) {
   SendTabToSelfModel* model =
       SendTabToSelfSyncServiceFactory::GetForProfile(profile)
           ->GetSendTabToSelfModel();
   return reinterpret_cast<int64_t>(
-      new SendTabToSelfModelObserverBridge(env, j_observer, profile, model));
+      new SendTabToSelfModelObserverBridge(j_observer, profile, model));
 }
 
 static void JNI_SendTabToSelfAndroidBridge_RemoveModelObserver(
-    JNIEnv* env,
     int64_t observer_ptr) {
   delete reinterpret_cast<SendTabToSelfModelObserverBridge*>(observer_ptr);
 }
 
-static jboolean JNI_SendTabToSelfAndroidBridge_IsModelReady(JNIEnv* env,
-                                                            Profile* profile) {
+static bool JNI_SendTabToSelfAndroidBridge_IsModelReady(Profile* profile) {
   SendTabToSelfModel* model =
       SendTabToSelfSyncServiceFactory::GetForProfile(profile)
           ->GetSendTabToSelfModel();
@@ -341,7 +336,6 @@ static jboolean JNI_SendTabToSelfAndroidBridge_IsModelReady(JNIEnv* env,
 
 static jni_zero::JniUniquePtr<TargetDeviceListWaiter>
 JNI_SendTabToSelfAndroidBridge_AddTargetDeviceListWaiter(
-    JNIEnv* env,
     Profile* profile,
     const std::string& url,
     base::OnceClosure on_target_device_list_ready) {

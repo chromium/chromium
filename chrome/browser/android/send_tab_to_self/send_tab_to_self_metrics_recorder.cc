@@ -13,7 +13,6 @@
 namespace send_tab_to_self {
 
 static void JNI_SendTabToSelfMetricsRecorder_RecordNotificationStatus(
-    JNIEnv* env,
     NotificationStatus status) {
   RecordNotificationStatus(status);
   if (status == NotificationStatus::kOpened) {
@@ -22,7 +21,6 @@ static void JNI_SendTabToSelfMetricsRecorder_RecordNotificationStatus(
 }
 
 static void JNI_SendTabToSelfMetricsRecorder_AttachScrollObserver(
-    JNIEnv* env,
     content::WebContents* web_contents,
     jboolean has_scroll_position) {
   if (web_contents) {
@@ -32,19 +30,16 @@ static void JNI_SendTabToSelfMetricsRecorder_AttachScrollObserver(
 }
 
 static void JNI_SendTabToSelfMetricsRecorder_RecordHasScrollPositionOnOpened(
-    JNIEnv* env,
     jboolean has_scroll_position) {
   RecordHasScrollPositionOnOpened(has_scroll_position);
 }
 
 static void JNI_SendTabToSelfMetricsRecorder_RecordEntryPointInvoked(
-    JNIEnv* env,
     ShareEntryPoint entry_point) {
   RecordEntryPointInvoked(entry_point);
 }
 
 static void JNI_SendTabToSelfMetricsRecorder_RecordOpenedInNativeApp(
-    JNIEnv* env,
     NativeAppOpenEntryPoint entry_point) {
   RecordOpenedInNativeApp(entry_point);
 }

@@ -17,11 +17,10 @@
 #include "chrome/browser/history/jni_headers/HistoryDeletionBridge_jni.h"
 
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaGlobalRef;
 
-static int64_t JNI_HistoryDeletionBridge_Init(JNIEnv* env,
-                                              JavaRef<jobject> jobj,
-                                              Profile* profile) {
+static int64_t JNI_HistoryDeletionBridge_Init(
+    JavaRef<JHistoryDeletionBridge> jobj,
+    Profile* profile) {
   return reinterpret_cast<intptr_t>(new HistoryDeletionBridge(jobj, profile));
 }
 
@@ -39,9 +38,10 @@ history::DeletionInfo HistoryDeletionBridge::SanitizeDeletionInfo(
       deletion_info.restrict_urls());
 }
 
-HistoryDeletionBridge::HistoryDeletionBridge(JavaRef<jobject> jobj,
-                                             Profile* profile)
-    : jobj_(ScopedJavaGlobalRef<jobject>(jobj)) {
+HistoryDeletionBridge::HistoryDeletionBridge(
+    JavaRef<JHistoryDeletionBridge> jobj,
+    Profile* profile)
+    : jobj_(jobj) {
   history::HistoryService* history_service =
       HistoryServiceFactory::GetForProfile(profile,
                                            ServiceAccessType::IMPLICIT_ACCESS);
@@ -51,7 +51,7 @@ HistoryDeletionBridge::HistoryDeletionBridge(JavaRef<jobject> jobj,
 
 HistoryDeletionBridge::~HistoryDeletionBridge() = default;
 
-void HistoryDeletionBridge::Destroy(JNIEnv* env) {
+void HistoryDeletionBridge::Destroy() {
   delete this;
 }
 
@@ -61,8 +61,7 @@ void HistoryDeletionBridge::OnHistoryDeletions(
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   history::DeletionInfo sanitized_info = SanitizeDeletionInfo(deletion_info);
-  Java_HistoryDeletionBridge_onURLsDeleted(
-      env, jobj_, CreateHistoryDeletionInfo(env, &sanitized_info));
+  jobj_->onURLsDeleted(env, CreateHistoryDeletionInfo(env, &sanitized_info));
 }
 
 void HistoryDeletionBridge::HistoryServiceBeingDeleted(

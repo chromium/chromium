@@ -8,6 +8,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
+#include "chrome/browser/quick_delete/jni_headers/QuickDeleteBridge_shared_jni.h"
 #include "components/browsing_data/core/counters/browsing_data_counter.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -22,7 +23,8 @@ class HistoryCounter;
 // Quick Delete UI.
 class QuickDeleteBridge {
  public:
-  explicit QuickDeleteBridge(jni_zero::JavaRef<jobject> obj, Profile* profile);
+  explicit QuickDeleteBridge(jni_zero::JavaRef<JQuickDeleteBridge> obj,
+                             Profile* profile);
 
   QuickDeleteBridge(const QuickDeleteBridge&) = delete;
   QuickDeleteBridge& operator=(const QuickDeleteBridge&) = delete;
@@ -31,7 +33,7 @@ class QuickDeleteBridge {
   void RestartCounterForTimePeriod(const int32_t time_period);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<JQuickDeleteBridge> jobject_;
 
   raw_ptr<Profile> profile_;
 

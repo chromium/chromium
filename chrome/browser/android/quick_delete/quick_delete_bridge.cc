@@ -50,7 +50,7 @@ QuickDeleteDomainResult GetLastVisitedDomainAndUniqueDomainCountFromResult(
 }
 }  // namespace
 
-QuickDeleteBridge::QuickDeleteBridge(jni_zero::JavaRef<jobject> obj,
+QuickDeleteBridge::QuickDeleteBridge(jni_zero::JavaRef<JQuickDeleteBridge> obj,
                                      Profile* profile)
     : jobject_(obj) {
   profile_ = profile;
@@ -92,13 +92,13 @@ void QuickDeleteBridge::OnHistoryCounterResult(
           static_cast<const browsing_data::HistoryCounter::HistoryResult*>(
               result.get()));
 
-  Java_QuickDeleteBridge_onLastVisitedDomainAndUniqueDomainCountReady(
-      env, jobject_, quickDeleteResult.last_visited_domain,
+  jobject_->onLastVisitedDomainAndUniqueDomainCountReady(
+      env, quickDeleteResult.last_visited_domain,
       quickDeleteResult.domain_count);
 }
 
 static jni_zero::JniUniquePtr<QuickDeleteBridge> JNI_QuickDeleteBridge_Init(
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JQuickDeleteBridge> obj,
     Profile* profile) {
   return jni_zero::MakeUnique<QuickDeleteBridge>(obj, profile);
 }

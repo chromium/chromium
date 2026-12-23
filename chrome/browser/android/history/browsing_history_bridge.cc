@@ -17,7 +17,6 @@
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/critical_actions/critical_action_ui_utils.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/history/jni_headers/BrowsingHistoryBridge_shared_jni.h"
 #include "chrome/browser/history/web_history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
@@ -109,9 +108,9 @@ ToJniTrait<JCriticalAction, critical_actions::CriticalActionEntry>::Convert(
 
 const int kMaxQueryCount = 150;
 
-BrowsingHistoryBridge::BrowsingHistoryBridge(JNIEnv* env,
-                                             JavaRef<jobject> obj,
-                                             Profile* profile) {
+BrowsingHistoryBridge::BrowsingHistoryBridge(
+    JavaRef<JBrowsingHistoryBridge> obj,
+    Profile* profile) {
   CHECK(profile);
   CHECK(!profile->IsOffTheRecord());
   profile_ = profile;
@@ -130,14 +129,13 @@ BrowsingHistoryBridge::BrowsingHistoryBridge(JNIEnv* env,
                           : nullptr,
       critical_actions::CriticalActionFactory::GetForProfile(profile_));
 
-  j_history_service_obj_.Reset(env, obj);
+  j_history_service_obj_.Reset(obj);
 }
 
 BrowsingHistoryBridge::~BrowsingHistoryBridge() = default;
 
 void BrowsingHistoryBridge::QueryHistory(
-    JNIEnv* env,
-    JavaRef<jobject> j_result_obj,
+    JavaRef<JList<JHistoryItem>> j_result_obj,
     const std::u16string& query,
     const std::optional<std::string>& app_id,
     const std::optional<std::string>& hostname_suffix,
@@ -146,7 +144,7 @@ void BrowsingHistoryBridge::QueryHistory(
     bool include_actor_visits,
     int64_t begin_time_ms,
     int64_t end_time_ms) {
-  j_query_result_obj_.Reset(env, j_result_obj);
+  j_query_result_obj_.Reset(j_result_obj);
   query_history_continuation_.Reset();
 
   history::QueryOptions options;
@@ -171,15 +169,14 @@ void BrowsingHistoryBridge::QueryHistory(
 }
 
 void BrowsingHistoryBridge::QueryHistoryContinuation(
-    JNIEnv* env,
-    JavaRef<jobject> j_result_obj) {
+    JavaRef<JList<JHistoryItem>> j_result_obj) {
   // The Java side *should* only call this if there is actually a continuation,
   // but if its state got out of sync for some reason, better to do nothing than
   // to crash.
   if (!query_history_continuation_) {
     return;
   }
-  j_query_result_obj_.Reset(env, j_result_obj);
+  j_query_result_obj_.Reset(j_result_obj);
   std::move(query_history_continuation_).Run();
 }
 
@@ -198,13 +195,12 @@ std::vector<ClientGroup> BrowsingHistoryBridge::GetAllClients() {
 void BrowsingHistoryBridge::OnGetAllAppIds(
     const std::vector<std::string>& app_ids) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowsingHistoryBridge_onQueryAppsComplete(env, j_history_service_obj_,
-                                                 app_ids);
+  j_history_service_obj_->onQueryAppsComplete(env, app_ids);
 }
 
 void BrowsingHistoryBridge::GetLastVisitToHostBeforeRecentNavigations(
     const std::string& host_name,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JCallback<JLong>> jcallback) {
   browsing_history_service_->GetLastVisitToHostBeforeRecentNavigations(
       host_name, base::BindOnce(&base::android::RunTimeCallbackAndroid,
                                 jni_zero::ScopedJavaGlobalRef<JCallback<JLong>>(
@@ -246,7 +242,7 @@ void BrowsingHistoryBridge::OnQueryComplete(
         native_timestamps_list.push_back(std::move(native_timestamps));
       }
 
-      Java_BrowsingHistoryBridge_createHistoryItemAndAddToList(
+      BrowsingHistoryBridgeJni::createHistoryItemAndAddToList(
           env, j_query_result_obj_, entry.url, domain, entry.title,
           entry.app_id, most_recent_java_timestamp, urls,
           native_timestamps_list, entry.blocked_visit, entry.is_actor_visit,
@@ -265,7 +261,7 @@ void BrowsingHistoryBridge::OnQueryComplete(
         native_timestamps.push_back(
             val.ToDeltaSinceWindowsEpoch().InMicroseconds());
       }
-      Java_BrowsingHistoryBridge_createHistoryItemAndAddToList(
+      BrowsingHistoryBridgeJni::createHistoryItemAndAddToList(
           env, j_query_result_obj_, entry.url, domain, entry.title,
           entry.app_id, most_recent_java_timestamp, {entry.url},
           {native_timestamps}, entry.blocked_visit, entry.is_actor_visit,
@@ -273,9 +269,8 @@ void BrowsingHistoryBridge::OnQueryComplete(
     }
   }
 
-  Java_BrowsingHistoryBridge_onQueryHistoryComplete(
-      env, j_history_service_obj_, j_query_result_obj_,
-      !(query_results_info.reached_beginning));
+  j_history_service_obj_->onQueryHistoryComplete(
+      env, j_query_result_obj_, !(query_results_info.reached_beginning));
 }
 
 void BrowsingHistoryBridge::MarkItemForRemoval(
@@ -313,7 +308,7 @@ void BrowsingHistoryBridge::RemoveItems() {
 void BrowsingHistoryBridge::OpenCriticalActionConversation(
     const std::string& critical_action_id,
     TabAndroid* tab,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JInteger>> j_callback) {
   // The "Gemini actions" header button is the visit-level linkout, so it opens
   // the conversation at its default position, like "Go to Gemini chat" in the
   // Desktop history entry menu.
@@ -331,25 +326,24 @@ void BrowsingHistoryBridge::OpenCriticalActionConversation(
 
 void BrowsingHistoryBridge::OnRemoveVisitsComplete() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowsingHistoryBridge_onRemoveComplete(env, j_history_service_obj_);
+  j_history_service_obj_->onRemoveComplete(env);
 }
 
 void BrowsingHistoryBridge::OnRemoveVisitsFailed() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowsingHistoryBridge_onRemoveFailed(env, j_history_service_obj_);
+  j_history_service_obj_->onRemoveFailed(env);
 }
 
 void BrowsingHistoryBridge::HistoryDeleted() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowsingHistoryBridge_onHistoryDeleted(env, j_history_service_obj_);
+  j_history_service_obj_->onHistoryDeleted(env);
 }
 
 void BrowsingHistoryBridge::HasOtherFormsOfBrowsingHistory(
     bool has_other_forms,
     bool has_synced_results) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowsingHistoryBridge_hasOtherFormsOfBrowsingData(
-      env, j_history_service_obj_, has_other_forms);
+  j_history_service_obj_->hasOtherFormsOfBrowsingData(env, has_other_forms);
 }
 
 Profile* BrowsingHistoryBridge::GetProfile() {
@@ -389,14 +383,12 @@ void BrowsingHistoryBridge::GetPageTitleForUrl(
 }
 
 static jni_zero::JniUniquePtr<BrowsingHistoryBridge>
-JNI_BrowsingHistoryBridge_Init(JNIEnv* env,
-                               JavaRef<jobject> obj,
+JNI_BrowsingHistoryBridge_Init(JavaRef<JBrowsingHistoryBridge> obj,
                                Profile* profile) {
-  return jni_zero::MakeUnique<BrowsingHistoryBridge>(env, obj, profile);
+  return jni_zero::MakeUnique<BrowsingHistoryBridge>(obj, profile);
 }
 
 static void JNI_BrowsingHistoryBridge_GetPageTitleForUrl(
-    JNIEnv* env,
     Profile* profile,
     const GURL& url,
     JavaRef<JCallback<jstring>> j_callback) {
@@ -407,20 +399,18 @@ static void JNI_BrowsingHistoryBridge_GetPageTitleForUrl(
           jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(j_callback)));
 }
 
-static bool JNI_BrowsingHistoryBridge_IsBrowsingHistoryFilterByDeviceEnabled(
-    JNIEnv* env) {
+static bool JNI_BrowsingHistoryBridge_IsBrowsingHistoryFilterByDeviceEnabled() {
   return history::IsBrowsingHistoryFilterByDeviceEnabled();
 }
 
 // Returns the predefined time period options for the time period filter,
 // computed relative to now. Empty if the time period filter is disabled.
 static std::vector<TimePeriodOption>
-JNI_BrowsingHistoryBridge_GetTimePeriodOptions(JNIEnv* env) {
+JNI_BrowsingHistoryBridge_GetTimePeriodOptions() {
   return history::ComputeTimePeriodOptions(base::Time::Now());
 }
 
 static void JNI_BrowsingHistoryBridge_AddPageToHistoryForTesting(
-    JNIEnv* env,
     Profile* profile,
     const GURL& url,
     const std::u16string& title,

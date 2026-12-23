@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_ANDROID_PREFERENCES_AUTOFILL_AUTOFILL_PAYMENT_METHODS_DELEGATE_H_
 #define CHROME_BROWSER_ANDROID_PREFERENCES_AUTOFILL_AUTOFILL_PAYMENT_METHODS_DELEGATE_H_
 
-#include <jni.h>
 #include <stdint.h>
 
 #include "base/memory/raw_ref.h"
 #include "build/build_config.h"
+#include "chrome/android/chrome_jni_headers/AutofillPaymentMethodsDelegate_shared_jni.h"
 #include "components/autofill/core/browser/payments/multiple_request_payments_network_interface.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -34,16 +34,15 @@ class AutofillPaymentMethodsDelegate {
       const AutofillPaymentMethodsDelegate&) = delete;
 
   // Trigger enrollment/unenrollment action.
-  void InitVirtualCardEnrollment(JNIEnv* env,
-                                 int64_t instrument_id,
-                                 jni_zero::JavaRef<jobject> jcallback);
-  void EnrollOfferedVirtualCard(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> jcallback);
-  void UnenrollVirtualCard(JNIEnv* env,
-                           int64_t instrument_id,
-                           jni_zero::JavaRef<jobject> jcallback);
+  void InitVirtualCardEnrollment(
+      int64_t instrument_id,
+      jni_zero::JavaRef<JCallback<JVirtualCardEnrollmentFields>> jcallback);
+  void EnrollOfferedVirtualCard(
+      jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
+  void UnenrollVirtualCard(int64_t instrument_id,
+                           jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
 
-  void DeleteSavedCvcs(JNIEnv* env);
+  void DeleteSavedCvcs();
 
  private:
   const raw_ref<Profile> profile_;

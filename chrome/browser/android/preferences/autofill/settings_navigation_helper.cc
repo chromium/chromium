@@ -13,37 +13,37 @@
 namespace autofill {
 
 void ShowAutofillProfileSettings(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillProfileSettings(
+  SettingsNavigationHelperJni::showAutofillProfileSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 
 void ShowAutofillCreditCardSettings(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillCreditCardSettings(
+  SettingsNavigationHelperJni::showAutofillCreditCardSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 
 void ShowAutofillIdentityDocsSettings(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillIdentityDocsSettings(
+  SettingsNavigationHelperJni::showAutofillIdentityDocsSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 
 void ShowAutofillTravelSettings(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillTravelSettings(
+  SettingsNavigationHelperJni::showAutofillTravelSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 
 void ShowAutofillShoppingSettings(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillShoppingSettings(
+  SettingsNavigationHelperJni::showAutofillShoppingSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 
 void ShowAutofillPersonalContextSettings(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillPersonalContextSettings(
+  SettingsNavigationHelperJni::showAutofillPersonalContextSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 
 void ShowAutofillSettingsPage(content::WebContents* web_contents) {
-  Java_SettingsNavigationHelper_showAutofillSettings(
+  SettingsNavigationHelperJni::showAutofillSettings(
       jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
 }
 

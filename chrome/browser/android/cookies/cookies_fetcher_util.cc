@@ -31,7 +31,7 @@ namespace {
 // Passes the fetched `cookies` to the application so that can be saved in a
 // file. `profile` is the profile the cookies were fetched from.
 void OnCookiesFetchFinished(
-    const ScopedJavaGlobalRef<jobject>& j_cookie_fetcher,
+    const ScopedJavaGlobalRef<JCookiesFetcher>& j_cookie_fetcher,
     base::WeakPtr<Profile> profile,
     const net::CookieList& cookies) {
   // The fetch is asynchronous, so the profile may have started shutting down in
@@ -43,8 +43,8 @@ void OnCookiesFetchFinished(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobjectArray> joa =
-      Java_CookiesFetcher_createCookiesArray(env, cookies.size());
+  ScopedJavaLocalRef<JArray<JCanonicalCookie>> joa =
+      CookiesFetcherJni::createCookiesArray(env, cookies.size());
 
   int index = 0;
   for (const auto& cookie : cookies) {
@@ -57,27 +57,27 @@ void OnCookiesFetchFinished(
     if (!key_serialized_result.has_value()) {
       continue;
     }
-    ScopedJavaLocalRef<jobject> java_cookie = Java_CookiesFetcher_createCookie(
-        env, cookie.Name(), cookie.Value(), cookie.Domain(), cookie.Path(),
-        cookie.CreationDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
-        cookie.ExpiryDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
-        cookie.LastAccessDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
-        cookie.LastUpdateDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
-        cookie.SecureAttribute(), cookie.IsHttpOnly(),
-        static_cast<int>(cookie.SameSite()), cookie.Priority(),
-        key_serialized_result->TopLevelSite(),
-        static_cast<int>(cookie.SourceScheme()), cookie.SourcePort(),
-        static_cast<int>(cookie.SourceType()));
-    env->SetObjectArrayElement(joa.obj(), index++, java_cookie.obj());
+    ScopedJavaLocalRef<JCanonicalCookie> java_cookie =
+        CookiesFetcherJni::createCookie(
+            env, cookie.Name(), cookie.Value(), cookie.Domain(), cookie.Path(),
+            cookie.CreationDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
+            cookie.ExpiryDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
+            cookie.LastAccessDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
+            cookie.LastUpdateDate().ToDeltaSinceWindowsEpoch().InMicroseconds(),
+            cookie.SecureAttribute(), cookie.IsHttpOnly(),
+            static_cast<int>(cookie.SameSite()), cookie.Priority(),
+            key_serialized_result->TopLevelSite(),
+            static_cast<int>(cookie.SourceScheme()), cookie.SourcePort(),
+            static_cast<int>(cookie.SourceType()));
+    joa.Set(env, index++, java_cookie);
   }
 
-  Java_CookiesFetcher_onCookieFetchFinished(env, j_cookie_fetcher, joa);
+  j_cookie_fetcher->onCookieFetchFinished(env, joa);
 }
 
 }  // namespace
 
-static std::string JNI_CookiesFetcher_GetCookieFileDirectory(JNIEnv* env,
-                                                             Profile* profile) {
+static std::string JNI_CookiesFetcher_GetCookieFileDirectory(Profile* profile) {
   return profile->GetPath().Append(chrome::kOTRTempStateDirname).value();
 }
 
@@ -85,12 +85,11 @@ static std::string JNI_CookiesFetcher_GetCookieFileDirectory(JNIEnv* env,
 // no-op for the standard session. Typically associated with the #onPause of
 // Android's activity lifecycle.
 static void JNI_CookiesFetcher_PersistCookies(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_cookies_fetcher) {
+    JavaRef<JCookiesFetcher> j_cookies_fetcher) {
   cookie_fetcher_restore_util::GetCookieServiceClient(profile)->GetAllCookies(
       base::BindOnce(&OnCookiesFetchFinished,
-                     ScopedJavaGlobalRef<jobject>(j_cookies_fetcher),
+                     ScopedJavaGlobalRef<JCookiesFetcher>(j_cookies_fetcher),
                      profile->GetWeakPtr()));
 }
 

@@ -15,7 +15,6 @@
 using jni_zero::JavaRef;
 
 static int JNI_PolicyAuditor_GetCertificateFailure(
-    JNIEnv* env,
     JavaRef<JWebContents> java_web_contents) {
   // This function is similar to
   // LocationBarModelImpl::GetSecurityLevelForWebContents, but has a custom

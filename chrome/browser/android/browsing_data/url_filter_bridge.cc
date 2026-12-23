@@ -15,14 +15,13 @@
 UrlFilterBridge::UrlFilterBridge(
     const base::RepeatingCallback<bool(const GURL&)>& url_filter)
     : url_filter_(url_filter),
-      j_bridge_(Java_UrlFilterBridge_create(
+      j_bridge_(UrlFilterBridgeJni::create(
           jni_zero::AttachCurrentThread(),
           jni_zero::MakeUnique(base::WrapUnique(this)))) {}
 
 UrlFilterBridge::~UrlFilterBridge() = default;
 
-bool UrlFilterBridge::MatchesUrl(JNIEnv* env,
-                                 const std::string& url_spec) const {
+bool UrlFilterBridge::MatchesUrl(const std::string& url_spec) const {
   GURL url(url_spec);
   return url_filter_.Run(url);
 }

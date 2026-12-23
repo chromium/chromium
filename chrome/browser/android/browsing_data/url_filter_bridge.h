@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ANDROID_BROWSING_DATA_URL_FILTER_BRIDGE_H_
 
 #include "base/functional/callback.h"
+#include "chrome/android/chrome_jni_headers/UrlFilterBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
@@ -24,10 +25,10 @@ class UrlFilterBridge {
   ~UrlFilterBridge();
 
   // Whether |jurl| is matched by this filter.
-  bool MatchesUrl(JNIEnv* env, const std::string& url_spec) const;
+  bool MatchesUrl(const std::string& url_spec) const;
 
   // The Java counterpart of this object.
-  const jni_zero::ScopedJavaGlobalRef<jobject>& j_bridge() const {
+  const jni_zero::ScopedJavaGlobalRef<JUrlFilterBridge>& j_bridge() const {
     return j_bridge_;
   }
 
@@ -36,7 +37,7 @@ class UrlFilterBridge {
   base::RepeatingCallback<bool(const GURL&)> url_filter_;
 
   // The Java counterpart of this C++ object.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JUrlFilterBridge> j_bridge_;
 };
 
 #endif  // CHROME_BROWSER_ANDROID_BROWSING_DATA_URL_FILTER_BRIDGE_H_

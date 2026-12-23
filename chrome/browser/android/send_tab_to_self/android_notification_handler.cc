@@ -209,8 +209,8 @@ void AndroidNotificationHandler::ShowNotification(
   base::Time expiration_time = entry.GetSharedTime() + GetExpiryTime();
 
   ScopedJavaLocalRef<jclass> send_tab_to_self_notification_receiver_class =
-      Java_SendTabToSelfNotificationReceiver_getSendTabToSelfNotificationReciever(
-          env);
+      SendTabToSelfNotificationReceiverJni::
+          getSendTabToSelfNotificationReciever(env);
 
   std::optional<std::string> internal_scroll_to_text_fragment =
       GetScrollPositionAsTextFragment(&entry);
@@ -224,7 +224,7 @@ void AndroidNotificationHandler::ShowNotification(
                               serialized_page_context.end());
   }
 
-  Java_NotificationManager_showNotification(
+  NotificationManagerJni::showNotification(
       env, &profile_.get(), entry.GetGUID(), entry.GetURL().spec(),
       entry.GetTitle(), entry.GetDeviceName(),
       expiration_time.InMillisecondsSinceUnixEpoch(),
@@ -234,7 +234,7 @@ void AndroidNotificationHandler::ShowNotification(
 
 void AndroidNotificationHandler::HideNotification(const std::string& guid) {
   JNIEnv* env = AttachCurrentThread();
-  Java_NotificationManager_hideNotification(env, guid);
+  NotificationManagerJni::hideNotification(env, guid);
 }
 
 void AndroidNotificationHandler::DismissEntries(

@@ -15,7 +15,7 @@
 
 using jni_zero::ScopedJavaLocalRef;
 
-ScopedJavaLocalRef<jobject> CreateHistoryDeletionInfo(
+ScopedJavaLocalRef<JHistoryDeletionInfo> CreateHistoryDeletionInfo(
     JNIEnv* env,
     const history::DeletionInfo* deletion_info) {
   std::vector<std::string> deleted_urls;
@@ -23,7 +23,7 @@ ScopedJavaLocalRef<jobject> CreateHistoryDeletionInfo(
     deleted_urls.push_back(row.url().spec());
   }
 
-  return Java_HistoryDeletionInfo_create(
+  return HistoryDeletionInfoJni::create(
       env, base::android::ToJavaArrayOfStrings(env, deleted_urls),
       deletion_info->time_range().IsValid(),
       deletion_info->time_range().IsAllTime());

@@ -23,7 +23,7 @@ using url::GURLAndroid;
 namespace {
 
 bool HasPolicyAuditor(JNIEnv* env) {
-  return !Java_PolicyAuditorBridge_maybeGetPolicyAuditorInstance(env).is_null();
+  return !PolicyAuditorBridgeJni::maybeGetPolicyAuditorInstance(env).is_null();
 }
 
 }  // namespace
@@ -47,7 +47,7 @@ void PolicyAuditorBridge::DidFinishNavigation(
   if (navigation_handle->IsInPrimaryMainFrame()) {
     JNIEnv* env = AttachCurrentThread();
     CHECK(HasPolicyAuditor(env), base::NotFatalUntil::M161);
-    Java_PolicyAuditorBridge_notifyAuditEventForDidFinishNavigation(
+    PolicyAuditorBridgeJni::notifyAuditEventForDidFinishNavigation(
         env, navigation_handle->GetJavaNavigationHandle());
   }
 }
@@ -57,7 +57,7 @@ void PolicyAuditorBridge::DidFinishLoad(RenderFrameHost* render_frame_host,
   if (render_frame_host->IsInPrimaryMainFrame()) {
     JNIEnv* env = AttachCurrentThread();
     CHECK(HasPolicyAuditor(env), base::NotFatalUntil::M161);
-    Java_PolicyAuditorBridge_notifyAuditEventForDidFinishLoad(
+    PolicyAuditorBridgeJni::notifyAuditEventForDidFinishLoad(
         env, GURLAndroid::FromNativeGURL(env, validated_url));
   }
 }

@@ -89,8 +89,7 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   void TearDown() override {
     if (java_support_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_BrowsingHistoryBridgeNativeUnitTestSupport_destroy(env,
-                                                              java_support_);
+      java_support_->destroy(env);
       java_support_.Reset();
     }
     history_service_ = nullptr;
@@ -116,9 +115,8 @@ class BrowsingHistoryBridgeTest : public testing::Test {
     ASSERT_TRUE(history_service_);
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_support_.Reset(
-        Java_BrowsingHistoryBridgeNativeUnitTestSupport_Constructor(
-            env, bridge_profile_->GetJavaObject()));
+    java_support_.Reset(BrowsingHistoryBridgeNativeUnitTestSupportJni::New(
+        env, bridge_profile_->GetJavaObject()));
   }
 
   void FlushHistory() {
@@ -157,34 +155,22 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   }
 
   std::vector<JavaHistoryItem> ReadHistoryItems(JNIEnv* env) {
-    int count = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getResultCount(
-        env, java_support_);
+    int count = java_support_->getResultCount(env);
     std::vector<JavaHistoryItem> items;
     items.reserve(count);
     for (int i = 0; i < count; ++i) {
       JavaHistoryItem item;
-      item.url = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getUrl(
-          env, java_support_, i);
-      item.domain = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getDomain(
-          env, java_support_, i);
-      item.title = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTitle(
-          env, java_support_, i);
-      item.app_id = Java_BrowsingHistoryBridgeNativeUnitTestSupport_getAppId(
-          env, java_support_, i);
-      item.most_recent_timestamp_ms =
-          Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTimestamp(
-              env, java_support_, i);
-      item.is_actor_visit =
-          Java_BrowsingHistoryBridgeNativeUnitTestSupport_isActorVisit(
-              env, java_support_, i);
+      item.url = java_support_->getUrl(env, i);
+      item.domain = java_support_->getDomain(env, i);
+      item.title = java_support_->getTitle(env, i);
+      item.app_id = java_support_->getAppId(env, i);
+      item.most_recent_timestamp_ms = java_support_->getTimestamp(env, i);
+      item.is_actor_visit = java_support_->isActorVisit(env, i);
       std::vector<GURL> timestamp_urls =
-          Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTimestampUrls(
-              env, java_support_, i);
+          java_support_->getTimestampUrls(env, i);
       for (const GURL& ts_url : timestamp_urls) {
         item.all_timestamps.emplace(
-            ts_url,
-            Java_BrowsingHistoryBridgeNativeUnitTestSupport_getTimestampsForUrl(
-                env, java_support_, i, ts_url));
+            ts_url, java_support_->getTimestampsForUrl(env, i, ts_url));
       }
       items.push_back(std::move(item));
     }
@@ -193,8 +179,8 @@ class BrowsingHistoryBridgeTest : public testing::Test {
 
   std::vector<JavaHistoryItem> QueryHistory(const QueryParams& params = {}) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_queryHistory(
-        env, java_support_, params.query, params.app_id, params.hostname_suffix,
+    java_support_->queryHistory(
+        env, params.query, params.app_id, params.hostname_suffix,
         params.client_ids, params.include_user_visits,
         params.include_actor_visits, params.begin_time_ms, params.end_time_ms);
     FlushHistory();
@@ -203,22 +189,19 @@ class BrowsingHistoryBridgeTest : public testing::Test {
 
   std::vector<JavaHistoryItem> QueryHistoryContinuation() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_queryHistoryContinuation(
-        env, java_support_);
+    java_support_->queryHistoryContinuation(env);
     FlushHistory();
     return ReadHistoryItems(env);
   }
 
   int GetQueryCompleteCount() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_getQueryCompleteCount(
-        env, java_support_);
+    return java_support_->getQueryCompleteCount(env);
   }
 
   bool HasMorePotentialMatches() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_hasMorePotentialMatches(
-        env, java_support_);
+    return java_support_->hasMorePotentialMatches(env);
   }
 
   // Declared first so it outlives `task_environment_`, `bridge_profile_`, and
@@ -228,7 +211,8 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   TestingProfile profile_;
   std::unique_ptr<TestingProfile> bridge_profile_;
   raw_ptr<history::HistoryService> history_service_ = nullptr;
-  ScopedJavaGlobalRef<jobject> java_support_;
+  ScopedJavaGlobalRef<JBrowsingHistoryBridgeNativeUnitTestSupport>
+      java_support_;
 };
 
 TEST_F(BrowsingHistoryBridgeTest,

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <string>
 #include <vector>
@@ -25,7 +26,7 @@ static void JNI_ConsentAuditorBridge_RecordConsent(
     Profile* profile,
     const GaiaId& gaia_id,
     int32_t j_feature,
-    JavaRef<jintArray> j_consent_description,
+    JavaRef<JArray<int32_t>> j_consent_description,
     int32_t j_consent_confirmation) {
   // TODO(markusheintz): Update the ConsentAuditorBridgeInterface.
   CHECK_EQ(static_cast<consent_auditor::Feature>(j_feature),

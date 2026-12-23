@@ -14,6 +14,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/history/jni_headers/BrowsingHistoryBridge_shared_jni.h"
 #include "chrome/browser/history/profile_based_browsing_history_driver.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -24,8 +25,7 @@ class TabAndroid;
 // for callbacks.
 class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
  public:
-  explicit BrowsingHistoryBridge(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> obj,
+  explicit BrowsingHistoryBridge(jni_zero::JavaRef<JBrowsingHistoryBridge> obj,
                                  Profile* profile);
 
   BrowsingHistoryBridge(const BrowsingHistoryBridge&) = delete;
@@ -36,8 +36,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   // Queries history matching `query` and the given filters. `begin_time_ms`
   // (inclusive) and `end_time_ms` (exclusive) restrict the visit time in
   // milliseconds since the Unix epoch; 0 means unbounded.
-  void QueryHistory(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> j_result_obj,
+  void QueryHistory(jni_zero::JavaRef<JList<JHistoryItem>> j_result_obj,
                     const std::u16string& query,
                     const std::optional<std::string>& app_id,
                     const std::optional<std::string>& hostname_suffix,
@@ -47,8 +46,8 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
                     int64_t begin_time_ms,
                     int64_t end_time_ms);
 
-  void QueryHistoryContinuation(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> j_result_obj);
+  void QueryHistoryContinuation(
+      jni_zero::JavaRef<JList<JHistoryItem>> j_result_obj);
 
   void RetryPendingWebHistoryNow();
 
@@ -58,7 +57,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
 
   void GetLastVisitToHostBeforeRecentNavigations(
       const std::string& host_name,
-      jni_zero::JavaRef<jobject> jcallback_);
+      jni_zero::JavaRef<JCallback<JLong>> jcallback_);
 
   // Adds a HistoryEntry with the primary `url`, `app_id`, and
   // `native_timestamps_map` (mapping URLs, including any grouped similar visit
@@ -76,9 +75,10 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   // Opens the Gemini conversation associated with `critical_action_id` in Glic
   // and passes the resulting `critical_actions::OpenConversationResult` int
   // value to `j_callback`.
-  void OpenCriticalActionConversation(const std::string& critical_action_id,
-                                      TabAndroid* tab,
-                                      jni_zero::JavaRef<jobject> j_callback);
+  void OpenCriticalActionConversation(
+      const std::string& critical_action_id,
+      TabAndroid* tab,
+      jni_zero::JavaRef<JCallback<JInteger>> j_callback);
 
   // Queries `HistoryService` for the cached page title associated with `url` in
   // `profile`, invoking `callback` with the UTF-8 page title (or an empty
@@ -106,8 +106,8 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
 
  private:
   std::unique_ptr<history::BrowsingHistoryService> browsing_history_service_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_history_service_obj_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_query_result_obj_;
+  jni_zero::ScopedJavaGlobalRef<JBrowsingHistoryBridge> j_history_service_obj_;
+  jni_zero::ScopedJavaGlobalRef<JList<JHistoryItem>> j_query_result_obj_;
 
   std::vector<history::BrowsingHistoryService::HistoryEntry> items_to_remove_;
 

@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
-#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "chrome/android/chrome_jni_headers/UsageStatsBridge_shared_jni.h"
 #include "chrome/browser/android/usage_stats/usage_stats_database.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
@@ -40,48 +40,49 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
   explicit UsageStatsBridge(
       std::unique_ptr<UsageStatsDatabase> usage_stats_database,
       Profile* profile,
-      JavaRef<jobject> j_this);
+      JavaRef<JUsageStatsBridge> j_this);
 
   UsageStatsBridge(const UsageStatsBridge&) = delete;
   UsageStatsBridge& operator=(const UsageStatsBridge&) = delete;
 
   ~UsageStatsBridge() override;
 
-  void Destroy(JNIEnv* j_env);
+  void Destroy();
 
-  void GetAllEvents(JNIEnv* j_env, JavaRef<jobject> j_callback);
+  void GetAllEvents(
+      JavaRef<JCallback<JList<JWebsiteEventProtos_WebsiteEvent>>> j_callback);
 
-  void QueryEventsInRange(JNIEnv* j_env,
-                          const int64_t j_start,
-                          const int64_t j_end,
-                          JavaRef<jobject> j_callback);
+  void QueryEventsInRange(
+      const int64_t j_start,
+      const int64_t j_end,
+      JavaRef<JCallback<JList<JWebsiteEventProtos_WebsiteEvent>>> j_callback);
 
   void AddEvents(const std::vector<std::string>& serialized_events,
-                 JavaRef<jobject> j_callback);
+                 JavaRef<JCallback<JBoolean>> j_callback);
 
-  void DeleteAllEvents(JNIEnv* j_env, JavaRef<jobject> j_callback);
+  void DeleteAllEvents(JavaRef<JCallback<JBoolean>> j_callback);
 
-  void DeleteEventsInRange(JNIEnv* j_env,
-                           const int64_t j_start,
+  void DeleteEventsInRange(const int64_t j_start,
                            const int64_t j_end,
-                           JavaRef<jobject> j_callback);
+                           JavaRef<JCallback<JBoolean>> j_callback);
 
   void DeleteEventsWithMatchingDomains(JNIEnv* j_env,
                                        JavaRef<JArray<jstring>> j_domains,
-                                       JavaRef<jobject> j_callback);
+                                       JavaRef<JCallback<JBoolean>> j_callback);
 
-  void GetAllSuspensions(JNIEnv* j_env, JavaRef<jobject> j_callback);
+  void GetAllSuspensions(JavaRef<JCallback<JArray<jstring>>> j_callback);
 
   void SetSuspensions(JNIEnv* j_env,
                       JavaRef<JArray<jstring>> j_domains,
-                      JavaRef<jobject> j_callback);
+                      JavaRef<JCallback<JBoolean>> j_callback);
 
-  void GetAllTokenMappings(JNIEnv* j_env, JavaRef<jobject> j_callback);
+  void GetAllTokenMappings(
+      JavaRef<JCallback<JMap<jstring, jstring>>> j_callback);
 
   void SetTokenMappings(JNIEnv* j_env,
                         JavaRef<JArray<jstring>> j_tokens,
                         JavaRef<JArray<jstring>> j_fqdns,
-                        JavaRef<jobject> j_callback);
+                        JavaRef<JCallback<JBoolean>> j_callback);
 
   // Overridden from history::HistoryServiceObserver.
   void OnHistoryDeletions(history::HistoryService* history_service,
@@ -92,18 +93,21 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
  private:
-  void OnGetEventsDone(ScopedJavaGlobalRef<jobject> callback,
-                       UsageStatsDatabase::Error error,
-                       std::vector<WebsiteEvent> events);
+  void OnGetEventsDone(
+      ScopedJavaGlobalRef<JCallback<JList<JWebsiteEventProtos_WebsiteEvent>>>
+          callback,
+      UsageStatsDatabase::Error error,
+      std::vector<WebsiteEvent> events);
 
   void OnGetAllSuspensionsDone(
       ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
       UsageStatsDatabase::Error error,
       std::vector<std::string> suspensions);
 
-  void OnGetAllTokenMappingsDone(ScopedJavaGlobalRef<jobject> callback,
-                                 UsageStatsDatabase::Error error,
-                                 UsageStatsDatabase::TokenMap mappings);
+  void OnGetAllTokenMappingsDone(
+      ScopedJavaGlobalRef<JCallback<JMap<jstring, jstring>>> callback,
+      UsageStatsDatabase::Error error,
+      UsageStatsDatabase::TokenMap mappings);
 
   void OnUpdateDone(ScopedJavaGlobalRef<JCallback<JBoolean>> callback,
                     UsageStatsDatabase::Error error);
@@ -112,7 +116,7 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
 
   raw_ptr<Profile> profile_;
 
-  ScopedJavaGlobalRef<jobject> j_this_;
+  ScopedJavaGlobalRef<JUsageStatsBridge> j_this_;
 
   base::ScopedObservation<history::HistoryService,
                           history::HistoryServiceObserver>

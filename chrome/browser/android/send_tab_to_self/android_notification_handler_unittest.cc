@@ -686,7 +686,7 @@ TEST_F(AndroidNotificationHandlerTest, ShowNotificationWithPageContext) {
 
 // Verifies that `AndroidNotificationHandler::ShowNotification` correctly
 // serializes the entry's `PageContext` and invokes
-// `Java_NotificationManager_showNotification` via JNI without errors.
+// `NotificationManagerJni::showNotification` via JNI without errors.
 TEST_F(AndroidNotificationHandlerTest,
        ShowNotificationInvokesJavaNotificationManager) {
   PageContext page_context;
@@ -703,11 +703,11 @@ TEST_F(AndroidNotificationHandlerTest,
   handler.DisplayNewEntries({entry});
 
   // Verifying that hideNotification returns true confirms that
-  // Java_NotificationManager_showNotification was successfully invoked via JNI
+  // NotificationManagerJni::showNotification was successfully invoked via JNI
   // (with the serialized page context byte vector) and recorded an active
   // notification for `guid` in Java SharedPreferences.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  EXPECT_TRUE(Java_NotificationManager_hideNotification(env, guid));
+  EXPECT_TRUE(NotificationManagerJni::hideNotification(env, guid));
 }
 
 TEST_F(AndroidNotificationHandlerTest, IgnoresTabModelsFromOtherProfile) {

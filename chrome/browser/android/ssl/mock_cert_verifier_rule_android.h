@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_ANDROID_SSL_MOCK_CERT_VERIFIER_RULE_ANDROID_H_
 #define CHROME_BROWSER_ANDROID_SSL_MOCK_CERT_VERIFIER_RULE_ANDROID_H_
 
-#include <jni.h>
-
 #include "content/public/test/content_mock_cert_verifier.h"
 
 // Enables tests to force certificate verification results.
@@ -19,9 +17,9 @@ class MockCertVerifierRuleAndroid {
       delete;
 
   // Sets the certificate verification result to force.
-  void SetResult(JNIEnv* env, int result);
-  void SetUp(JNIEnv* env);
-  void TearDown(JNIEnv* env);
+  void SetResult(int result);
+  void SetUp();
+  void TearDown();
 
  private:
   content::ContentMockCertVerifier mock_cert_verifier_;

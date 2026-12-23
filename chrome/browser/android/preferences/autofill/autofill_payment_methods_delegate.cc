@@ -74,14 +74,13 @@ AutofillPaymentMethodsDelegate::~AutofillPaymentMethodsDelegate() = default;
 // Initializes an instance of AutofillPaymentMethodsDelegate from the
 // Java side.
 static jni_zero::JniUniquePtr<AutofillPaymentMethodsDelegate>
-JNI_AutofillPaymentMethodsDelegate_Init(JNIEnv* env, Profile* profile) {
+JNI_AutofillPaymentMethodsDelegate_Init(Profile* profile) {
   return jni_zero::MakeUnique<AutofillPaymentMethodsDelegate>(profile);
 }
 
 void AutofillPaymentMethodsDelegate::InitVirtualCardEnrollment(
-    JNIEnv* env,
     int64_t instrument_id,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JCallback<JVirtualCardEnrollmentFields>> jcallback) {
   const CreditCard* credit_card =
       payments_data_manager_->GetCreditCardByInstrumentId(instrument_id);
   virtual_card_enrollment_manager_->InitVirtualCardEnroll(
@@ -95,24 +94,22 @@ void AutofillPaymentMethodsDelegate::InitVirtualCardEnrollment(
 }
 
 void AutofillPaymentMethodsDelegate::EnrollOfferedVirtualCard(
-    JNIEnv* env,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JCallback<JBoolean>> jcallback) {
   virtual_card_enrollment_manager_->Enroll(
       base::BindOnce(&RunVirtualCardEnrollmentUpdateResponseCallback,
                      ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback)));
 }
 
 void AutofillPaymentMethodsDelegate::UnenrollVirtualCard(
-    JNIEnv* env,
     int64_t instrument_id,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JCallback<JBoolean>> jcallback) {
   virtual_card_enrollment_manager_->Unenroll(
       instrument_id,
       base::BindOnce(&RunVirtualCardEnrollmentUpdateResponseCallback,
                      ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback)));
 }
 
-void AutofillPaymentMethodsDelegate::DeleteSavedCvcs(JNIEnv* env) {
+void AutofillPaymentMethodsDelegate::DeleteSavedCvcs() {
   payments_data_manager_->ClearLocalCvcs();
   payments_data_manager_->ClearServerCvcs();
 }

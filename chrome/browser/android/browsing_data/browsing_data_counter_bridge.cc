@@ -19,8 +19,7 @@
 using jni_zero::JavaRef;
 
 BrowsingDataCounterBridge::BrowsingDataCounterBridge(
-    JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JBrowsingDataCounterBridge> obj,
     Profile* profile,
     int32_t selected_time_period,
     int32_t data_type)
@@ -57,7 +56,6 @@ BrowsingDataCounterBridge::BrowsingDataCounterBridge(
 BrowsingDataCounterBridge::~BrowsingDataCounterBridge() = default;
 
 void BrowsingDataCounterBridge::SetSelectedTimePeriod(
-    JNIEnv* env,
     int32_t selected_time_period) {
   if (!counter_) {
     return;
@@ -70,21 +68,19 @@ void BrowsingDataCounterBridge::SetSelectedTimePeriod(
 void BrowsingDataCounterBridge::onCounterFinished(
     std::unique_ptr<browsing_data::BrowsingDataCounter::Result> result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowsingDataCounterBridge_onBrowsingDataCounterFinished(
-      env, jobject_,
-      browsing_data_counter_utils::GetChromeCounterTextFromResult(result.get(),
-                                                                  profile_));
+  jobject_->onBrowsingDataCounterFinished(
+      env, browsing_data_counter_utils::GetChromeCounterTextFromResult(
+               result.get(), profile_));
 }
 
 static jni_zero::JniUniquePtr<BrowsingDataCounterBridge>
 JNI_BrowsingDataCounterBridge_InitWithoutPeriodPref(
-    JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JBrowsingDataCounterBridge> obj,
     Profile* profile,
     int32_t selected_time_period,
     int32_t data_type) {
   return jni_zero::MakeUnique<BrowsingDataCounterBridge>(
-      env, obj, profile, selected_time_period, data_type);
+      obj, profile, selected_time_period, data_type);
 }
 
 DEFINE_JNI(BrowsingDataCounterBridge)

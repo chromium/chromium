@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ANDROID_HISTORY_HISTORY_DELETION_BRIDGE_H_
 
 #include "base/scoped_observation.h"
+#include "chrome/browser/history/jni_headers/HistoryDeletionBridge_shared_jni.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
@@ -21,12 +22,13 @@ class HistoryService;
 // events that originate in native code and forwards them to Java.
 class HistoryDeletionBridge : public history::HistoryServiceObserver {
  public:
-  HistoryDeletionBridge(jni_zero::JavaRef<jobject> j_this, Profile* profile);
+  HistoryDeletionBridge(jni_zero::JavaRef<JHistoryDeletionBridge> j_this,
+                        Profile* profile);
 
   HistoryDeletionBridge(const HistoryDeletionBridge&) = delete;
   HistoryDeletionBridge& operator=(const HistoryDeletionBridge&) = delete;
 
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // history::HistoryServiceObserver.
   void OnHistoryDeletions(history::HistoryService* history_service,
@@ -44,7 +46,7 @@ class HistoryDeletionBridge : public history::HistoryServiceObserver {
   ~HistoryDeletionBridge() override;
 
   // Reference to the Java half of this bridge. Always valid.
-  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<JHistoryDeletionBridge> jobj_;
 
   base::ScopedObservation<history::HistoryService,
                           history::HistoryServiceObserver>
