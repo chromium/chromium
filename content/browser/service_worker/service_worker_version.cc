@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -75,6 +76,7 @@
 #include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/cross_origin_embedder_policy.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/origin_trials/trial_token_validator.h"
@@ -4106,6 +4108,20 @@ void ServiceWorkerVersion::MaybeRegisterNetworkRestrictions(
           mojo::WrapCallbackWithDefaultInvokeIfNotRun(base::BindOnce(
               &ServiceWorkerVersion::OnNetworkRestrictionsRegistered,
               weak_factory_.GetWeakPtr())));
+}
+
+void ServiceWorkerVersion::ResetResponseHeadForSyntheticResponse() {
+  synthetic_response_head_.reset();
+}
+
+void ServiceWorkerVersion::SetResponseHeadForSyntheticResponse(
+    network::mojom::URLResponseHeadPtr response_head) {
+  if (response_head) {
+    // Strip raw request cookies so caching headers for SyntheticResponse never
+    // retains cookies past the navigation lifetime or cookie clears.
+    response_head->request_cookies.clear();
+  }
+  synthetic_response_head_ = std::move(response_head);
 }
 
 void ServiceWorkerVersion::OnNetworkRestrictionsRegistered() {

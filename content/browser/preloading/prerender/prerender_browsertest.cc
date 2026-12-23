@@ -130,6 +130,7 @@
 #include "mojo/public/cpp/system/functions.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "net/base/url_util.h"
+#include "net/cookies/cookie_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
@@ -142,7 +143,9 @@
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/web_sandbox_flags.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/loader_constants.h"
@@ -176,6 +179,61 @@ namespace content {
 namespace {
 
 PreloadingPredictor kPreloadingPredictorEmbedderForTest(100, "EmbedderForTest");
+
+void RegisterActivationBeaconCookieTestHandler(
+    net::EmbeddedTestServer& server) {
+  server.RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.GetURL().path() != "/prerender_with_beacon") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        response->set_content(
+            "<html><body>prerender with beacon</body></html>");
+        response->AddCustomHeader("on-prefetch-activation", "/beacon");
+        return response;
+      }));
+}
+
+// Records `trusted_params->include_request_cookies_with_response` for document
+// requests observed through `URLLoaderInterceptor`.
+//
+// Thread-safe: `OnRequest()` may be invoked from the IO/network thread by
+// `URLLoaderInterceptor` while `GetObserved()` is called on the UI/test thread.
+// Access to `observed_` is synchronized by `lock_`, and `interceptor_` is
+// declared last so it tears down before `lock_` and `observed_` are destroyed.
+class DocumentIncludeRequestCookiesRecorder {
+ public:
+  DocumentIncludeRequestCookiesRecorder()
+      : interceptor_(base::BindRepeating(
+            &DocumentIncludeRequestCookiesRecorder::OnRequest,
+            base::Unretained(this))) {}
+
+  base::flat_map<GURL, bool> GetObserved() const {
+    base::AutoLock auto_lock(lock_);
+    return observed_;
+  }
+
+ private:
+  bool OnRequest(URLLoaderInterceptor::RequestParams* params) {
+    if (params->url_request.destination ==
+            network::mojom::RequestDestination::kDocument &&
+        params->url_request.trusted_params) {
+      base::AutoLock auto_lock(lock_);
+      observed_[params->url_request.url] =
+          params->url_request.trusted_params
+              ->include_request_cookies_with_response;
+    }
+    return false;
+  }
+
+  mutable base::Lock lock_;
+  base::flat_map<GURL, bool> observed_ GUARDED_BY(lock_);
+  URLLoaderInterceptor interceptor_;
+};
 
 enum class BackForwardCacheType {
   kDisabled,
@@ -20763,6 +20821,203 @@ INSTANTIATE_TEST_SUITE_P(All,
 INSTANTIATE_TEST_SUITE_P(All,
                          PrerenderActivationBeaconRedirectSameSiteBrowserTest,
                          ::testing::Bool());
+
+class PrerenderActivationBeaconRequestCookiesBrowserTest
+    : public PrerenderBrowserTestFallbackEnabledDisabled {
+ public:
+  PrerenderActivationBeaconRequestCookiesBrowserTest() {
+    feature_list_.InitAndEnableFeature(features::kPrerenderActivationBeacon);
+  }
+
+  void SetUp() override {
+    RegisterActivationBeaconCookieTestHandler(ssl_server());
+    PrerenderBrowserTestFallbackEnabledDisabled::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         PrerenderActivationBeaconRequestCookiesBrowserTest,
+                         ::testing::Bool());
+
+IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconRequestCookiesBrowserTest,
+                       StoreRequestCookiesInPrerenderHost) {
+  GURL initial_url = GetUrl("/empty.html");
+  GURL prerender_url = GetUrl("/prerender_with_beacon");
+
+  ASSERT_TRUE(
+      SetCookie(web_contents()->GetBrowserContext(), prerender_url, "c1=v1"));
+  ASSERT_TRUE(
+      SetCookie(web_contents()->GetBrowserContext(), prerender_url, "c2=v2"));
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  PrerenderHostId host_id = AddPrerender(prerender_url);
+  ASSERT_TRUE(host_id);
+
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          host_id);
+  ASSERT_NE(prerender_host, nullptr);
+  const net::cookie_util::ParsedRequestCookies kExpectedCookies = {
+      {"c1", "v1"}, {"c2", "v2"}};
+  EXPECT_EQ(prerender_host->request_cookies_for_testing(), kExpectedCookies);
+}
+
+IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconRequestCookiesBrowserTest,
+                       DoesNotStoreRequestCookiesWithoutBeaconHeader) {
+  GURL initial_url = GetUrl("/empty.html");
+  GURL prerender_url = GetUrl("/title1.html");
+
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), prerender_url,
+                        "session=secret; HttpOnly"));
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  PrerenderHostId host_id = AddPrerender(prerender_url);
+  ASSERT_TRUE(host_id);
+
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          host_id);
+  ASSERT_NE(prerender_host, nullptr);
+  EXPECT_THAT(prerender_host->request_cookies_for_testing(),
+              testing::IsEmpty());
+}
+
+class PrerenderActivationBeaconRequestCookiesFallbackDisabledBrowserTest
+    : public PrerenderBrowserTestFallbackDisabled {
+ public:
+  PrerenderActivationBeaconRequestCookiesFallbackDisabledBrowserTest() {
+    feature_list_.InitAndEnableFeature(features::kPrerenderActivationBeacon);
+  }
+
+  void SetUp() override {
+    RegisterActivationBeaconCookieTestHandler(ssl_server());
+    PrerenderBrowserTestFallbackDisabled::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    PrerenderActivationBeaconRequestCookiesFallbackDisabledBrowserTest,
+    DirectPrerenderRedirectStoresFinalRequestCookies) {
+  GURL initial_url = GetUrl("/empty.html");
+  GURL final_url = GetUrl("/prerender_with_beacon");
+  GURL prerender_url = GetUrl("/server-redirect?" + final_url.spec());
+
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(),
+                        GetUrl("/server-redirect"),
+                        "redirect_hop_cookie=1; Path=/server-redirect"));
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), final_url,
+                        "final_hop_cookie=2; Path=/prerender_with_beacon"));
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  DocumentIncludeRequestCookiesRecorder recorder;
+
+  PrerenderHostId host_id = AddPrerender(prerender_url);
+  ASSERT_TRUE(host_id);
+
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          host_id);
+  ASSERT_NE(prerender_host, nullptr);
+  const net::cookie_util::ParsedRequestCookies kExpectedCookies = {
+      {"final_hop_cookie", "2"}};
+  EXPECT_EQ(prerender_host->request_cookies_for_testing(), kExpectedCookies);
+  EXPECT_THAT(recorder.GetObserved(),
+              testing::Contains(testing::Pair(prerender_url, true)));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    PrerenderActivationBeaconRequestCookiesFallbackDisabledBrowserTest,
+    SubsequentPrerenderNavigationDoesNotIncludeOrOverwriteRequestCookies) {
+  GURL initial_url = GetUrl("/empty.html");
+  GURL prerender_url = GetUrl("/prerender_with_beacon");
+  GURL subsequent_url = GetUrl("/title2.html");
+
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), prerender_url,
+                        "initial_cookie=1; Path=/prerender_with_beacon"));
+  ASSERT_TRUE(SetCookie(web_contents()->GetBrowserContext(), subsequent_url,
+                        "subsequent_cookie=2; Path=/title2.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  DocumentIncludeRequestCookiesRecorder recorder;
+
+  PrerenderHostId host_id = AddPrerender(prerender_url);
+  ASSERT_TRUE(host_id);
+
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          host_id);
+  ASSERT_NE(prerender_host, nullptr);
+  const net::cookie_util::ParsedRequestCookies kExpectedCookies = {
+      {"initial_cookie", "1"}};
+  EXPECT_EQ(prerender_host->request_cookies_for_testing(), kExpectedCookies);
+
+  // Subsequent main-frame navigations inside the prerendered page must not set
+  // `include_request_cookies_with_response` or overwrite the initial cookie
+  // snapshot.
+  NavigatePrerenderedPage(host_id, subsequent_url);
+  WaitForPrerenderLoadCompletion(host_id);
+  EXPECT_EQ(prerender_host->request_cookies_for_testing(), kExpectedCookies);
+  EXPECT_THAT(
+      recorder.GetObserved(),
+      testing::AllOf(testing::Contains(testing::Pair(prerender_url, true)),
+                     testing::Contains(testing::Pair(subsequent_url, false))));
+}
+
+class PrerenderActivationBeaconKillSwitchBrowserTest
+    : public PrerenderBrowserTestFallbackEnabledDisabled {
+ public:
+  PrerenderActivationBeaconKillSwitchBrowserTest() {
+    // Explicitly disable both beacon features so fieldtrial testing configs
+    // (which enable `kPrefetchActivationBeacon`) do not keep prefetch-backed
+    // prerender cookie retention active via the prefetch-beacon fallback.
+    feature_list_.InitWithFeatures({}, {features::kPrerenderActivationBeacon,
+                                        features::kPrefetchActivationBeacon});
+  }
+
+  void SetUp() override {
+    RegisterActivationBeaconCookieTestHandler(ssl_server());
+    PrerenderBrowserTestFallbackEnabledDisabled::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         PrerenderActivationBeaconKillSwitchBrowserTest,
+                         ::testing::Bool());
+
+IN_PROC_BROWSER_TEST_P(PrerenderActivationBeaconKillSwitchBrowserTest,
+                       KillSwitchDisablesRequestCookies) {
+  GURL initial_url = GetUrl("/empty.html");
+  GURL prerender_url = GetUrl("/prerender_with_beacon");
+
+  ASSERT_TRUE(
+      SetCookie(web_contents()->GetBrowserContext(), prerender_url, "c1=v1"));
+  ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+
+  DocumentIncludeRequestCookiesRecorder recorder;
+
+  PrerenderHostId host_id = AddPrerender(prerender_url);
+  ASSERT_TRUE(host_id);
+
+  PrerenderHost* prerender_host =
+      web_contents_impl()->GetPrerenderHostRegistry()->FindNonReservedHostById(
+          host_id);
+  ASSERT_NE(prerender_host, nullptr);
+  EXPECT_THAT(prerender_host->request_cookies_for_testing(),
+              testing::IsEmpty());
+  if (!IsPrerender2FallbackPrefetchSpecRulesEnabled()) {
+    EXPECT_THAT(recorder.GetObserved(),
+                testing::Contains(testing::Pair(prerender_url, false)));
+  }
+}
 
 // Tests for the multi-RenderViewHost propagation of the
 // prerender-until-script to full prerender upgrade IPC. These exercise the

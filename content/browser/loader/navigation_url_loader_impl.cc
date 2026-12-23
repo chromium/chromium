@@ -46,6 +46,7 @@
 #include "content/browser/navigation_subresource_loader_params.h"
 #include "content/browser/preloading/prefetch/prefetch_features.h"
 #include "content/browser/preloading/prefetch/prefetch_url_loader_interceptor.h"
+#include "content/browser/preloading/prerender/prerender_host.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/navigation_request_info.h"
@@ -283,6 +284,20 @@ std::unique_ptr<network::ResourceRequest> CreateResourceRequest(
       request_info.client_security_state.Clone();
   new_request->trusted_params->allow_cookies_from_browser =
       request_info.allow_cookies_from_browser;
+  // Include sent request cookies on `URLResponseHead` for initial prerender
+  // main-frame navigations unless `kPrerenderActivationBeacon` is explicitly
+  // kill-switched (keeping Origin Trial working when the feature is at its
+  // default state). `NavigationRequest` clears `request_cookies` on redirect
+  // responses in `OnRequestRedirected()` and moves/clears them from the final
+  // response in `OnResponseStarted()` before forwarding to the renderer
+  // (enforced by `CHECK` in `CommitNavigation()`).
+  if (frame_tree_node->navigation_request()->IsInPrerenderedMainFrame() &&
+      PrerenderHost::GetFromFrameTreeNode(*frame_tree_node)
+          .IsInitialNavigation(*frame_tree_node->navigation_request()) &&
+      base::FeatureList::GetStateIfOverridden(
+          features::kPrerenderActivationBeacon) != false) {
+    new_request->trusted_params->include_request_cookies_with_response = true;
+  }
   new_request->is_outermost_main_frame = request_info.is_outermost_main_frame;
   new_request->request_initiator = request_info.common_params->initiator_origin;
   new_request->headers.AddHeadersFromString(request_info.begin_params->headers);

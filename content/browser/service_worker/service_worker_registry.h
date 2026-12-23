@@ -296,8 +296,9 @@ class CONTENT_EXPORT ServiceWorkerRegistry {
   // in storage and in the in-memory copy that synthetic versions are hydrated
   // from. Requires `response_head` and `response_head->headers` to be non-null,
   // `key` to be first-party, and `scope` to be same-origin with `key`. Cookie
-  // headers (`Set-Cookie`, `Set-Cookie2`, `Clear-Site-Data`) and
-  // `parsed_headers` are stripped; calls while storage is disabled are ignored.
+  // headers (`Set-Cookie`, `Set-Cookie2`, `Clear-Site-Data`),
+  // `request_cookies`, and `parsed_headers` are stripped; calls while storage
+  // is disabled are ignored.
   // The result of the write is not reported.
   void StoreSyntheticResponseEntry(
       const blink::StorageKey& key,

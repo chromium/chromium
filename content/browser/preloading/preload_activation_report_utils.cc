@@ -7,6 +7,7 @@
 #include "base/feature_list.h"
 #include "base/time/time.h"
 #include "content/public/common/content_features.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/origin_trials/trial_token_validator.h"
 
 namespace content {
@@ -50,6 +51,28 @@ PreloadActivationBeaconFeatureState GetPrerenderActivationBeaconFeatureState(
     const net::HttpResponseHeaders* response_headers) {
   return GetActivationBeaconFeatureState(features::kPrerenderActivationBeacon,
                                          request_url, response_headers);
+}
+
+bool IsResponseServedFromPrefetch(
+    const network::mojom::URLResponseHead& response_head) {
+  return response_head.was_in_prefetch_cache ||
+         response_head.navigation_delivery_type ==
+             network::mojom::NavigationDeliveryType::kNavigationalPrefetch;
+}
+
+PrerenderActivationBeaconResolution ResolvePrerenderActivationBeacon(
+    const GURL& target_url,
+    const net::HttpResponseHeaders* response_headers,
+    bool is_prefetched) {
+  PreloadActivationBeaconFeatureState prerender_state =
+      GetPrerenderActivationBeaconFeatureState(target_url, response_headers);
+  if (!is_prefetched ||
+      prerender_state == PreloadActivationBeaconFeatureState::kEnabled) {
+    return {.use_prerender_beacon = true, .feature_state = prerender_state};
+  }
+  return {.use_prerender_beacon = false,
+          .feature_state = GetPrefetchActivationBeaconFeatureState(
+              target_url, response_headers)};
 }
 
 }  // namespace content

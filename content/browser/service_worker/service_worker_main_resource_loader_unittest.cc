@@ -4,6 +4,7 @@
 
 #include "content/browser/service_worker/service_worker_main_resource_loader.h"
 
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -58,6 +59,7 @@
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/single_request_url_loader_factory.h"
 #include "services/network/public/cpp/timing_allow_origin_parser.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -77,6 +79,7 @@
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_event_status.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_fetch_handler_bypass_option.mojom-shared.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_running_status_callback.mojom.h"
@@ -1935,6 +1938,67 @@ TEST_F(ServiceWorkerMainResourceLoaderTest, FencedFrameNavigationPreload) {
   ExpectResponseInfo(*info, *expected_info);
 }
 
+TEST_F(ServiceWorkerMainResourceLoaderTest,
+       NavigationPreloadClearsIncludeRequestCookiesWithResponse) {
+  registration_->EnableNavigationPreload(true);
+  service_worker_->RespondWithFallback();
+
+  std::optional<bool> preload_include_request_cookies;
+  bool preload_has_header = false;
+  network_loader_factory_ =
+      base::MakeRefCounted<network::SingleRequestURLLoaderFactory>(
+          base::BindLambdaForTesting(
+              [&](const network::ResourceRequest& resource_request,
+                  mojo::PendingReceiver<network::mojom::URLLoader> receiver,
+                  mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
+                preload_has_header = resource_request.headers.HasHeader(
+                    "Service-Worker-Navigation-Preload");
+                if (resource_request.trusted_params) {
+                  preload_include_request_cookies =
+                      resource_request.trusted_params
+                          ->include_request_cookies_with_response;
+                }
+              }));
+
+  std::optional<bool> fallback_include_request_cookies;
+  bool fallback_has_header = false;
+  base::RunLoop fallback_run_loop;
+  fallback_url_loader_factory_ =
+      base::MakeRefCounted<network::SingleRequestURLLoaderFactory>(
+          base::BindLambdaForTesting(
+              [&](const network::ResourceRequest& resource_request,
+                  mojo::PendingReceiver<network::mojom::URLLoader> receiver,
+                  mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
+                fallback_has_header = resource_request.headers.HasHeader(
+                    "Service-Worker-Navigation-Preload");
+                if (resource_request.trusted_params) {
+                  fallback_include_request_cookies =
+                      resource_request.trusted_params
+                          ->include_request_cookies_with_response;
+                }
+                fallback_run_loop.Quit();
+              }));
+
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->trusted_params.emplace();
+  request->trusted_params->include_request_cookies_with_response = true;
+  SetUpTestWebContentsAndNavigation(request->url);
+
+  StartRequest(std::move(request));
+  fallback_run_loop.Run();
+
+  // Navigation preload must clear `include_request_cookies_with_response` on
+  // its cloned request so raw (potentially HttpOnly) cookies are never
+  // requested from the Network Service for a fetch handler.
+  EXPECT_TRUE(preload_has_header);
+  EXPECT_THAT(preload_include_request_cookies, testing::Optional(false));
+
+  // Falling back to network must preserve
+  // `include_request_cookies_with_response` on the original navigation request.
+  EXPECT_FALSE(fallback_has_header);
+  EXPECT_THAT(fallback_include_request_cookies, testing::Optional(true));
+}
+
 // Similar to Basic test setup, but with non matching static routing rules.
 TEST_F(ServiceWorkerMainResourceLoaderTest, StaticRoutingNoMatch) {
   base::HistogramTester histogram_tester;
@@ -2668,6 +2732,74 @@ TEST_F(ServiceWorkerMainResourceLoaderTest,
   EXPECT_EQ(
       service_worker_client()->fetch_handler_bypass_option(),
       blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
+}
+
+TEST_F(ServiceWorkerMainResourceLoaderTest,
+       SyntheticResponseFallbackWithIncludeRequestCookies) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      blink::features::kServiceWorkerSyntheticResponse,
+      {{"bypass_subresource", "true"}});
+
+  SetupStoragePartition();
+  registry().WaitForRegistrationsInitializedForTest();
+
+  MockSearchPrefetchContentBrowserClient mock_browser_client;
+  ContentBrowserClient* old_browser_client =
+      SetBrowserClientForTesting(&mock_browser_client);
+  base::ScopedClosureRunner restore_client(base::BindLambdaForTesting(
+      [&]() { SetBrowserClientForTesting(old_browser_client); }));
+
+  const GURL kSyntheticUrl("https://synthetic.example.com/page");
+  base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                         scoped_refptr<ServiceWorkerRegistration>>
+      find_future;
+  registry().FindRegistrationForClientUrl(
+      ServiceWorkerRegistry::Purpose::kNavigation, kSyntheticUrl,
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(kSyntheticUrl)),
+      find_future.GetCallback());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk, find_future.Get<0>());
+  registration_ = std::get<1>(find_future.Take());
+  ASSERT_TRUE(registration_);
+  version_ = registration_->active_version();
+  ASSERT_TRUE(version_);
+
+  std::optional<bool> fallback_include_request_cookies;
+  base::RunLoop fallback_run_loop;
+  fallback_url_loader_factory_ =
+      base::MakeRefCounted<network::SingleRequestURLLoaderFactory>(
+          base::BindLambdaForTesting(
+              [&](const network::ResourceRequest& resource_request,
+                  mojo::PendingReceiver<network::mojom::URLLoader> receiver,
+                  mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
+                if (resource_request.trusted_params) {
+                  fallback_include_request_cookies =
+                      resource_request.trusted_params
+                          ->include_request_cookies_with_response;
+                }
+                fallback_run_loop.Quit();
+              }));
+
+  std::unique_ptr<network::ResourceRequest> request = CreateRequest();
+  request->url = kSyntheticUrl;
+  request->is_outermost_main_frame = true;
+  request->trusted_params.emplace();
+  request->trusted_params->include_request_cookies_with_response = true;
+  SetUpTestWebContentsAndNavigation(request->url);
+
+  base::HistogramTester histogram_tester;
+  StartRequest(std::move(request));
+  fallback_run_loop.Run();
+
+  EXPECT_TRUE(did_call_fallback_callback_);
+  EXPECT_THAT(fallback_include_request_cookies, testing::Optional(true));
+  EXPECT_EQ(
+      service_worker_client()->fetch_handler_bypass_option(),
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
+  histogram_tester.ExpectTotalCount(
+      "ServiceWorker.SyntheticResponse.HasSearchPrefetchCache", 0);
+  histogram_tester.ExpectTotalCount(
+      "ServiceWorker.SyntheticResponse.Eligibility", 0);
 }
 
 // Verifies that a real (non-synthetic) service worker version bypasses

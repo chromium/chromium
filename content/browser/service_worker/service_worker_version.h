@@ -825,14 +825,12 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // handler.
   blink::mojom::ControllerServiceWorkerMode GetControllerMode() const;
 
-  void ResetResponseHeadForSyntheticResponse() {
-    synthetic_response_head_.reset();
-  }
+  void ResetResponseHeadForSyntheticResponse();
 
+  // Stores `response_head` for synthetic responses, stripping raw
+  // `request_cookies` so they are never retained past the navigation lifetime.
   void SetResponseHeadForSyntheticResponse(
-      network::mojom::URLResponseHeadPtr response_head) {
-    synthetic_response_head_ = std::move(response_head);
-  }
+      network::mojom::URLResponseHeadPtr response_head);
 
   const network::mojom::URLResponseHeadPtr&
   GetResponseHeadForSyntheticResponse() const {

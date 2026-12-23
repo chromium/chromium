@@ -59,6 +59,7 @@
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/headers_matcher.h"
 #include "services/network/public/mojom/supports_loading_mode.mojom.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/client_hints/enabled_client_hints.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
@@ -784,11 +785,25 @@ void PrerenderHost::ReadyToCommitNavigation(
           blink::mojom::WebFeature::kPrerender2CrossOriginIframes);
     }
 
-    if (GetPrerenderActivationBeaconFeatureState(
-            navigation_request->GetURL(),
-            navigation_request->GetResponseHeaders()) ==
-        PreloadActivationBeaconFeatureState::kEnabled) {
-      activation_beacon_url_ = FindActivationBeaconURL(*navigation_request);
+    const GURL beacon_url = FindActivationBeaconURL(*navigation_request);
+    if (!beacon_url.is_empty()) {
+      const PrerenderActivationBeaconResolution resolution =
+          ResolvePrerenderActivationBeacon(
+              navigation_request->GetURL(),
+              navigation_request->GetResponseHeaders(),
+              IsResponseServedFromPrefetch(*navigation_request->response()));
+      if (resolution.feature_state ==
+          PreloadActivationBeaconFeatureState::kEnabled) {
+        if (resolution.use_prerender_beacon) {
+          activation_beacon_url_ = beacon_url;
+        }
+        // Retain `request_cookies_` both for `PrerenderActivationBeacon` and
+        // for prefetch-backed prerenders falling back to
+        // `PrefetchActivationBeacon` (whose activation-time
+        // `NavigationRequest::OnResponseStarted()` reads `last_response_head()`
+        // after `request_cookies` were already stripped).
+        request_cookies_ = navigation_request->request_cookies();
+      }
     }
   }
   if (!has_no_vary_search_with_parse_error_header) {

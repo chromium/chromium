@@ -842,6 +842,13 @@ bool ServiceWorkerFetchDispatcher::MaybeStartNavigationPreload(
 
   resource_request.skip_service_worker = true;
   resource_request.do_not_prompt_for_login = true;
+  if (resource_request.trusted_params) {
+    // The Navigation Preload response is forwarded to the ServiceWorker fetch
+    // handler, so the cloned request must not ask for raw (`HttpOnly`) request
+    // cookies.
+    resource_request.trusted_params->include_request_cookies_with_response =
+        false;
+  }
 
   DCHECK(net::HttpUtil::IsValidHeaderValue(
       version_->navigation_preload_state().header));

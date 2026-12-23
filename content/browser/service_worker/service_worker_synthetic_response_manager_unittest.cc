@@ -42,6 +42,7 @@
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "mojo/public/cpp/system/data_pipe_utils.h"
 #include "net/base/net_errors.h"
+#include "net/cookies/cookie_util.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "net/ssl/ssl_info.h"
@@ -53,6 +54,7 @@
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
@@ -1194,6 +1196,37 @@ TEST_F(ServiceWorkerSyntheticResponseManagerTest,
   EXPECT_NE(first_registration->id(), second_registration->id());
   EXPECT_EQ(first_registration->scope(), scope);
   EXPECT_EQ(second_registration->scope(), other_scope);
+}
+
+TEST_F(ServiceWorkerSyntheticResponseManagerTest,
+       SetResponseHeadForSyntheticResponseClearsRequestCookies) {
+  ServiceWorkerSyntheticResponseManager manager(version_);
+
+  const net::cookie_util::ParsedRequestCookies kCookies = {
+      {"session", "secret"}};
+  auto head = network::mojom::URLResponseHead::New();
+  head->headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+  head->headers->AddHeader("Service-Worker-Synthetic-Response", "?1");
+  head->headers->AddHeader("Content-Security-Policy", "default-src 'none'");
+  head->request_cookies = kCookies;
+
+  CallMaybeSetResponseHead(&manager, *head);
+  ASSERT_TRUE(version_->GetResponseHeadForSyntheticResponse());
+  EXPECT_THAT(version_->GetResponseHeadForSyntheticResponse()->request_cookies,
+              testing::IsEmpty());
+  // The original response head passed by the caller keeps its cookies.
+  EXPECT_EQ(head->request_cookies, kCookies);
+
+  // Direct calls to `SetResponseHeadForSyntheticResponse()` also clear cookies
+  // and handle null pointers safely.
+  version_->SetResponseHeadForSyntheticResponse(head.Clone());
+  ASSERT_TRUE(version_->GetResponseHeadForSyntheticResponse());
+  EXPECT_THAT(version_->GetResponseHeadForSyntheticResponse()->request_cookies,
+              testing::IsEmpty());
+
+  version_->SetResponseHeadForSyntheticResponse(nullptr);
+  EXPECT_FALSE(version_->GetResponseHeadForSyntheticResponse());
 }
 
 }  // namespace content

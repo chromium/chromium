@@ -3167,6 +3167,7 @@ TEST_F(ServiceWorkerRegistrySyntheticResponseSnapshotTest,
       snapshot;
   auto valid_head = MakeEligibleHead("snapshot");
   valid_head->headers->AddHeader("Set-Cookie", "sid=secret");
+  valid_head->request_cookies = {{"session", "secret"}};
   valid_head->parsed_headers = network::mojom::ParsedHeaders::New();
   snapshot.emplace(SiteKey(kValidSite),
                    storage::mojom::ServiceWorkerSyntheticResponseEntry::New(
@@ -3189,6 +3190,7 @@ TEST_F(ServiceWorkerRegistrySyntheticResponseSnapshotTest,
       valid_version->GetResponseHeadForSyntheticResponse();
   ASSERT_TRUE(hydrated);
   EXPECT_FALSE(hydrated->headers->HasHeader("Set-Cookie"));
+  EXPECT_THAT(hydrated->request_cookies, testing::IsEmpty());
   EXPECT_FALSE(hydrated->parsed_headers);
   EXPECT_FALSE(HasHydratedHead(kNon2xxSite, SiteKey(kNon2xxSite)));
   EXPECT_FALSE(HasHydratedHead(kNoOptInSite, SiteKey(kNoOptInSite)));
@@ -3215,6 +3217,7 @@ TEST_F(ServiceWorkerRegistrySyntheticResponseSnapshotTest,
 
   network::mojom::URLResponseHeadPtr stored_head = MakeEligibleHead("store");
   stored_head->headers->AddHeader("Set-Cookie", "sid=secret");
+  stored_head->request_cookies = {{"session", "secret"}};
   stored_head->parsed_headers = network::mojom::ParsedHeaders::New();
   registry().StoreSyntheticResponseEntry(SiteKey(2), SiteScope(2),
                                          std::move(stored_head));
@@ -3228,6 +3231,8 @@ TEST_F(ServiceWorkerRegistrySyntheticResponseSnapshotTest,
   EXPECT_FALSE(
       version->GetResponseHeadForSyntheticResponse()->headers->HasHeader(
           "Set-Cookie"));
+  EXPECT_THAT(version->GetResponseHeadForSyntheticResponse()->request_cookies,
+              testing::IsEmpty());
   EXPECT_FALSE(version->GetResponseHeadForSyntheticResponse()->parsed_headers);
 }
 

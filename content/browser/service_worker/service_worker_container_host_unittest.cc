@@ -38,6 +38,7 @@
 #include "content/common/features.h"
 #include "content/common/url_schemes.h"
 #include "content/public/browser/child_process_host.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
@@ -64,6 +65,7 @@
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/messaging/delegated_capability.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_ancestor_frame_type.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_fetch_handler_bypass_option.mojom-shared.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
@@ -718,6 +720,113 @@ TEST_F(ServiceWorkerContainerHostTest, Controller) {
   EXPECT_TRUE(container->was_set_controller_called());
   EXPECT_EQ(registration1_.get(),
             committed_service_worker_client->MatchRegistration());
+}
+
+TEST_F(ServiceWorkerContainerHostTest,
+       InitializeForRequestResetsFetchHandlerBypassOption) {
+  const GURL initial_url("https://www.example.com/initial");
+  const url::Origin initial_origin = url::Origin::Create(initial_url);
+  ServiceWorkerMainResourceHandle handle(helper_->context_wrapper(),
+                                         base::DoNothing(),
+                                         /*fetch_event_client_id=*/"");
+  handle.set_service_worker_client(
+      context_->service_worker_client_owner()
+          .CreateServiceWorkerClientForWindow(
+              /*are_ancestors_secure=*/true, FrameTreeNodeId(1)),
+      net::IsolationInfo::Create(
+          net::IsolationInfo::RequestType::kMainFrame, initial_origin,
+          initial_origin, net::SiteForCookies::FromOrigin(initial_origin)));
+
+  ASSERT_TRUE(handle.service_worker_client());
+  ASSERT_TRUE(handle.InitializeForRequest(initial_url, initial_origin,
+                                          /*client_for_prefetch=*/nullptr));
+
+  auto version = base::MakeRefCounted<ServiceWorkerVersion>(
+      registration1_.get(), GURL("https://www.example.com/sw.js"),
+      blink::mojom::ScriptType::kClassic, /*version_id=*/1,
+      mojo::PendingRemote<storage::mojom::ServiceWorkerLiveVersionRef>(),
+      helper_->context()->AsWeakPtr(), std::nullopt, std::nullopt,
+      PolicyContainerPolicies());
+  version->set_fetch_handler_type(
+      ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+  version->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration1_->SetActiveVersion(version);
+  handle.service_worker_client()->SetControllerRegistration(
+      registration1_, /*notify_controllerchange=*/false);
+  ASSERT_EQ(handle.service_worker_client()->controller(), version.get());
+
+  handle.service_worker_client()->set_fetch_handler_bypass_option(
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
+
+  const GURL redirect_url("https://other.example/redirect");
+  const url::Origin redirect_origin = url::Origin::Create(redirect_url);
+  EXPECT_TRUE(handle.InitializeForRequest(redirect_url, redirect_origin,
+                                          /*client_for_prefetch=*/nullptr));
+  EXPECT_EQ(handle.service_worker_client()->controller(), nullptr);
+  EXPECT_EQ(handle.service_worker_client()->fetch_handler_bypass_option(),
+            blink::mojom::ServiceWorkerFetchHandlerBypassOption::kDefault);
+}
+
+TEST_F(ServiceWorkerContainerHostTest,
+       UpdateControllerResetsFetchHandlerBypassOption) {
+  auto make_version = [&](ServiceWorkerRegistration* registration,
+                          int64_t version_id,
+                          ServiceWorkerVersion::Status status) {
+    auto version = base::MakeRefCounted<ServiceWorkerVersion>(
+        registration, GURL("https://www.example.com/sw.js"),
+        blink::mojom::ScriptType::kClassic, version_id,
+        mojo::PendingRemote<storage::mojom::ServiceWorkerLiveVersionRef>(),
+        helper_->context()->AsWeakPtr(), std::nullopt, std::nullopt,
+        PolicyContainerPolicies());
+    version->set_fetch_handler_type(
+        ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+    version->SetStatus(status);
+    return version;
+  };
+
+  scoped_refptr<ServiceWorkerVersion> version1 = make_version(
+      registration1_.get(), /*version_id=*/1, ServiceWorkerVersion::ACTIVATED);
+  registration1_->SetActiveVersion(version1);
+
+  CommittedServiceWorkerClient client = PrepareServiceWorkerContainerHost(
+      GURL("https://www.example.com/example/page"));
+  auto container =
+      std::make_unique<MockServiceWorkerContainer>(client.TakeClientReceiver());
+  client->SetControllerRegistration(registration1_,
+                                    /*notify_controllerchange=*/false);
+  client.host_remote()->OnExecutionReady();
+  client.host_remote().FlushForTesting();
+  ASSERT_EQ(client->controller(), version1.get());
+
+  // OnSkippedWaiting(): a waiting version activates on the same registration.
+  client->set_fetch_handler_bypass_option(
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
+  scoped_refptr<ServiceWorkerVersion> version2 = make_version(
+      registration1_.get(), /*version_id=*/2, ServiceWorkerVersion::ACTIVATING);
+  registration1_->SetActiveVersion(version2);
+  client->OnSkippedWaiting(registration1_.get());
+  EXPECT_EQ(client->controller(), version2.get());
+  EXPECT_EQ(client->fetch_handler_bypass_option(),
+            blink::mojom::ServiceWorkerFetchHandlerBypassOption::kDefault);
+
+  // ClaimedByRegistration(): another registration claims the client.
+  client->set_fetch_handler_bypass_option(
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
+  scoped_refptr<ServiceWorkerVersion> version3 = make_version(
+      registration2_.get(), /*version_id=*/3, ServiceWorkerVersion::ACTIVATED);
+  registration2_->SetActiveVersion(version3);
+  client->ClaimedByRegistration(registration2_);
+  EXPECT_EQ(client->controller(), version3.get());
+  EXPECT_EQ(client->fetch_handler_bypass_option(),
+            blink::mojom::ServiceWorkerFetchHandlerBypassOption::kDefault);
+
+  // NotifyControllerLost(): the controller is lost.
+  client->set_fetch_handler_bypass_option(
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kSyntheticResponse);
+  client->NotifyControllerLost();
+  EXPECT_EQ(client->controller(), nullptr);
+  EXPECT_EQ(client->fetch_handler_bypass_option(),
+            blink::mojom::ServiceWorkerFetchHandlerBypassOption::kDefault);
 }
 
 TEST_F(ServiceWorkerContainerHostTest, UncontrolledWithMatchingRegistration) {

@@ -45,6 +45,7 @@
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/service_worker/service_worker_scope_match.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_fetch_handler_bypass_option.mojom-shared.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_running_status_callback.mojom.h"
 
 namespace content {
@@ -1172,6 +1173,12 @@ void ServiceWorkerClient::UpdateController(bool notify_controllerchange) {
 
   scoped_refptr<ServiceWorkerVersion> previous_version = controller_;
   controller_ = version;
+  // Reset any per-controller fetch-handler bypass option (e.g.,
+  // `kSyntheticResponse`) whenever the controller changes so redirects,
+  // `clients.claim()`, `skipWaiting()`, or controller loss cannot leave a stale
+  // bypass option active for a different controller.
+  fetch_handler_bypass_option_ =
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption::kDefault;
   was_controlled_when_entered_back_forward_cache_ = false;
   if (version) {
     // TODO(crbug.com/330928087): remove check when this issue resolved.

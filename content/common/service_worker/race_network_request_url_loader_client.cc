@@ -269,6 +269,12 @@ void ServiceWorkerRaceNetworkRequestURLLoaderClient::OnReceiveRedirect(
   data_consume_policy_ = DataConsumePolicy::kForwardingOnly;
   response_received_time_ = base::TimeTicks::Now();
   redirected_ = true;
+  if (head) {
+    // Only the final response's `request_cookies` are used for activation
+    // beacons; strip redirect-hop cookies immediately so they are not buffered
+    // in `head_` or forwarded to `owner_`.
+    head->request_cookies.clear();
+  }
   if (base::FeatureList::IsEnabled(kServiceWorkerAutoPreloadFixRedirectHang)) {
     redirect_info_ = redirect_info;
     head_ = head.Clone();

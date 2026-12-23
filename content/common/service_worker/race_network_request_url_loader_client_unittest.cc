@@ -27,6 +27,7 @@
 #include "services/network/public/mojom/ssl_info.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/test/test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace content {
@@ -783,7 +784,10 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
   EXPECT_TRUE(
       owner()->received_redirect_head()->load_timing_internal_info.has_value());
   EXPECT_TRUE(owner()->received_redirect_head()->ssl_info.has_value());
-  EXPECT_EQ(owner()->received_redirect_head()->request_cookies.size(), 1u);
+  // Redirect-hop request cookies are stripped immediately on arrival so they
+  // are not buffered in `head_` or forwarded to `owner_`.
+  EXPECT_THAT(owner()->received_redirect_head()->request_cookies,
+              testing::IsEmpty());
 }
 
 TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,

@@ -34,6 +34,7 @@
 #include "third_party/blink/public/common/service_worker/service_worker_router_rule.h"
 #include "third_party/blink/public/mojom/blob/blob.mojom.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_response.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_fetch_handler_bypass_option.mojom-forward.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_fetch_response_callback.mojom-forward.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_stream_handle.mojom.h"
 
@@ -209,6 +210,9 @@ class CONTENT_EXPORT ServiceWorkerMainResourceLoader
       bool is_warmed_up);
 
   void Fallback(ResponseHeadUpdateParams response_header_params);
+  void FallbackForSyntheticResponse(
+      blink::mojom::ServiceWorkerFetchHandlerBypassOption bypass_option,
+      bool is_dry_run_mode = false);
 
   std::string_view GetInitialServiceWorkerStatusString();
   std::string GetFrameTreeNodeTypeString();

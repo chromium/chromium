@@ -2158,7 +2158,10 @@ chromium-metrics-reviews@google.com.
     Records the eligibility of the synthetic response.
 
     This is recorded when the main resource request is handled in ServiceWorker,
-    and the page is avalable to use the synthetic response.
+    and the page is available to use the synthetic response. Requests with
+    `include_request_cookies_with_response` (e.g., initial prerender navigations
+    for activation beacons) that are not intercepted by an embedder preload
+    handler fall back to the network without recording this histogram.
   </summary>
 </histogram>
 
@@ -2170,7 +2173,12 @@ chromium-metrics-reviews@google.com.
     Records whether the search prefetch cache is found.
 
     This is recorded when the synthetic response is considered being handled,
-    but before actually starting it.
+    but before actually starting it. Requests with
+    `include_request_cookies_with_response` (e.g., initial prerender navigations
+    for activation beacons) that are not intercepted by an embedder preload
+    handler fall back to the network without recording this histogram, keeping
+    counts aligned with non-reload `ServiceWorker.SyntheticResponse.Eligibility`
+    samples.
   </summary>
 </histogram>
 

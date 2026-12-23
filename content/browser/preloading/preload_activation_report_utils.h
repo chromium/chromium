@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_PRELOADING_PRELOAD_ACTIVATION_REPORT_UTILS_H_
 
 #include "content/common/content_export.h"
+#include "services/network/public/mojom/url_response_head.mojom-forward.h"
 
 class GURL;
 
@@ -84,6 +85,36 @@ CONTENT_EXPORT PreloadActivationBeaconFeatureState
 GetPrerenderActivationBeaconFeatureState(
     const GURL& request_url,
     const net::HttpResponseHeaders* response_headers);
+
+// Returns whether `response_head` was served from a navigational prefetch
+// (either via the prefetch cache or `kNavigationalPrefetch` delivery).
+// TODO(crbug.com/499814382): Reuse `IsResponseServedFromPrefetch()` and
+// `ResolvePrerenderActivationBeacon()` in
+// `NavigationRequest::OnResponseStarted()` to deduplicate the prerender
+// activation beacon resolution logic.
+CONTENT_EXPORT bool IsResponseServedFromPrefetch(
+    const network::mojom::URLResponseHead& response_head);
+
+// Result of resolving whether a prerender navigation's activation beacon is
+// handled by `PrerenderActivationBeacon` or falls back to
+// `PrefetchActivationBeacon` (for prefetch-backed prerenders when
+// `PrerenderActivationBeacon` is not enabled).
+struct CONTENT_EXPORT PrerenderActivationBeaconResolution {
+  bool use_prerender_beacon = false;
+  PreloadActivationBeaconFeatureState feature_state =
+      PreloadActivationBeaconFeatureState::kNoOriginTrialToken;
+};
+
+// Resolves whether a prerender navigation's activation beacon is handled by
+// `PrerenderActivationBeacon` or falls back to `PrefetchActivationBeacon`
+// (when `is_prefetched` is true and `PrerenderActivationBeacon` is not
+// enabled). `response_headers` may be `nullptr`, in which case Origin Trial
+// token validation is skipped.
+CONTENT_EXPORT PrerenderActivationBeaconResolution
+ResolvePrerenderActivationBeacon(
+    const GURL& target_url,
+    const net::HttpResponseHeaders* response_headers,
+    bool is_prefetched);
 
 }  // namespace content
 

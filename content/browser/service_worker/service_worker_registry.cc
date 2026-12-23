@@ -139,9 +139,11 @@ void EvictOldestSyntheticResponseEntriesIfNeeded(
 
 void SanitizeURLResponseHeadForSyntheticResponseCache(
     network::mojom::URLResponseHead& response_head) {
-  // Neither the in-memory cache nor storage keeps `parsed_headers` or cookie
-  // headers (`Set-Cookie`, `Set-Cookie2`, `Clear-Site-Data`).
+  // Neither the in-memory cache nor storage keeps `parsed_headers`,
+  // `request_cookies`, or cookie headers (`Set-Cookie`, `Set-Cookie2`,
+  // `Clear-Site-Data`).
   response_head.parsed_headers.reset();
+  response_head.request_cookies.clear();
   base::Pickle headers_pickle;
   response_head.headers->Persist(
       &headers_pickle, net::HttpResponseHeaders::PERSIST_SANS_COOKIES);

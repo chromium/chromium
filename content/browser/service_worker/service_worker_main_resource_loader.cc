@@ -55,6 +55,7 @@
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
 #include "services/network/public/cpp/document_isolation_policy.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/sri_message_signatures.h"
 #include "services/network/public/cpp/timing_allow_origin_parser.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
@@ -1116,6 +1117,9 @@ void ServiceWorkerMainResourceLoader::Fallback(
     ResponseHeadUpdateParams response_header_params) {
   CHECK(url_loader_client_.is_bound());
   CHECK(receiver_.is_bound());
+  if (status_ != Status::kCompleted) {
+    TransitionToStatus(Status::kCompleted);
+  }
   mojo::PendingRemote<network::mojom::URLLoaderClient> client =
       url_loader_client_.Unbind();
   mojo::PendingReceiver<network::mojom::URLLoader> receiver =
@@ -1143,6 +1147,21 @@ void ServiceWorkerMainResourceLoader::Fallback(
 
   // The fallback factory isn't available. The pending remote/receiver are
   // destroyed here and the loading is terminated.
+}
+
+void ServiceWorkerMainResourceLoader::FallbackForSyntheticResponse(
+    blink::mojom::ServiceWorkerFetchHandlerBypassOption bypass_option,
+    bool is_dry_run_mode) {
+  MaybeSetFetchHandlerBypassOptionForsyntheticResponse(
+      service_worker_client_.get(), bypass_option);
+  ResponseHeadUpdateParams head_update_params;
+  head_update_params.load_timing_info = response_head_->load_timing;
+  if (initial_service_worker_status_.has_value()) {
+    head_update_params.initial_service_worker_status =
+        initial_service_worker_status_.value();
+  }
+  head_update_params.is_synthetic_response_dry_run_mode = is_dry_run_mode;
+  Fallback(std::move(head_update_params));
 }
 
 bool ServiceWorkerMainResourceLoader::MaybeStartSyntheticNetworkRequest(
@@ -1193,8 +1212,8 @@ bool ServiceWorkerMainResourceLoader::MaybeStartSyntheticNetworkRequest(
   // prefetch cache used by DSEv2 supports responses from service workers.
   std::optional<ContentBrowserClient::URLLoaderRequestHandler> handler =
       service_worker_client_->TakeInterceptingPreloadHandler(resource_request_);
-  RecordHasSearchPrefetchCache(handler.has_value());
   if (handler.has_value()) {
+    RecordHasSearchPrefetchCache(true);
     RecordSyntheticResponseEligibility(
         SyntheticResponseEligibility::kNotEligibleByIntercepted);
     CHECK(url_loader_client_.is_bound());
@@ -1221,6 +1240,22 @@ bool ServiceWorkerMainResourceLoader::MaybeStartSyntheticNetworkRequest(
         .Run(resource_request_, receiver_.Unbind(), std::move(client_to_pass));
     return true;
   }
+
+  // SyntheticResponse synthesizes headers without `request_cookies`. Fall back
+  // to the network when the navigation requires `request_cookies` (e.g. initial
+  // prerender navigations for activation beacons) before recording
+  // `HasSearchPrefetchCache` / `Eligibility` and before dry-run handling so
+  // both histograms stay paired and dry-run control/treatment stay aligned
+  // while keeping subresource bypass active.
+  if (resource_request_.trusted_params &&
+      resource_request_.trusted_params->include_request_cookies_with_response) {
+    FallbackForSyntheticResponse(
+        blink::mojom::ServiceWorkerFetchHandlerBypassOption::
+            kSyntheticResponse);
+    return true;
+  }
+
+  RecordHasSearchPrefetchCache(false);
 
   if (service_worker_loader_helpers::IsSyntheticResponseDryRunModeEnabled()) {
     if (version->GetResponseHeadForSyntheticResponse()) {
@@ -1250,20 +1285,10 @@ bool ServiceWorkerMainResourceLoader::MaybeStartSyntheticNetworkRequest(
       RecordSyntheticResponseEligibility(
           SyntheticResponseEligibility::kNotEligibleByNoHeaderStored);
     }
-    MaybeSetFetchHandlerBypassOptionForsyntheticResponse(
-        service_worker_client_.get(),
+    FallbackForSyntheticResponse(
         blink::mojom::ServiceWorkerFetchHandlerBypassOption::
-            kSyntheticResponseDryRunMode);
-
-    ResponseHeadUpdateParams head_update_params;
-    head_update_params.load_timing_info = response_head_->load_timing;
-    if (initial_service_worker_status_.has_value()) {
-      head_update_params.initial_service_worker_status =
-          initial_service_worker_status_.value();
-    }
-    head_update_params.is_synthetic_response_dry_run_mode =
-        is_synthetic_response_used_;
-    Fallback(std::move(head_update_params));
+            kSyntheticResponseDryRunMode,
+        /*is_dry_run_mode=*/is_synthetic_response_used_);
     return true;
   }
 
