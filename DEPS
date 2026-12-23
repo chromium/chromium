@@ -341,7 +341,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling V8
   # and whatever else without interference from each other.
-  'v8_revision': '47d343aeed05f423b4bce6f896bd1946897a9bd6',
+  'v8_revision': 'fa035a9fb2168590b5896dac3df1b4d60682bf54',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ANGLE
   # and whatever else without interference from each other.
