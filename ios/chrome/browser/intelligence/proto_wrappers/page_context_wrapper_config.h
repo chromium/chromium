@@ -106,6 +106,12 @@ class PageContextWrapperConfig {
 
   // True to allow HTTP(S) `application/pdf` tabs through the eligibility gate
   // when `shouldGetAnnotatedPageContent` is enabled.
+  //
+  // PDF APC extraction currently only succeeds on iOS 26+, where `WKWebView`
+  // exposes a main `WebFrame` for PDFs.
+  //
+  // TODO(crbug.com/600174435): Support PDF APC extraction on earlier iOS
+  // versions.
   bool allow_pdf_apc() const;
 
  private:
@@ -269,6 +275,9 @@ class PageContextWrapperConfigBuilder {
 
   // Sets whether HTTP(S) `application/pdf` tabs are allowed when extracting
   // APC. Defaults to false.
+  //
+  // TODO(crbug.com/600174435): Currently succeeds on iOS 26+. Fix to support
+  // all OS versions.
   PageContextWrapperConfigBuilder& SetAllowPdfApc(bool allow_pdf_apc);
 
   // Returns the PageContextWrapperConfig.

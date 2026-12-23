@@ -13643,82 +13643,89 @@ TEST_F(PageContextWrapperTest, AllowPdfApcRespectsUrlAndProtectedGates) {
 }
 
 // Tests that `allow_pdf_apc` succeeds end-to-end on a real `WKWebView` loading
-// an HTTP PDF, returning both populated `annotated_page_content` and
+// an HTTP PDF on iOS 26+, returning both populated `annotated_page_content` and
 // `tab_screenshot` without raw `pdf_data`.
 TEST_F(PageContextWrapperTest,
        AllowPdfApcExtractsApcAndScreenshotFromPdfWebView) {
-  NSData* pdf_data =
-      [[[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 200, 200)]
-          PDFDataWithActions:^(UIGraphicsPDFRendererContext* context) {
-            [context beginPage];
-            [@"Sample PDF content" drawAtPoint:CGPointMake(10, 10)
-                                withAttributes:nil];
-          }];
-  std::string pdf_bytes(static_cast<const char*>(pdf_data.bytes),
-                        pdf_data.length);
+  if (@available(iOS 26, *)) {
+    NSData* pdf_data = [[[UIGraphicsPDFRenderer alloc]
+        initWithBounds:CGRectMake(0, 0, 200, 200)]
+        PDFDataWithActions:^(UIGraphicsPDFRendererContext* context) {
+          [context beginPage];
+          [@"Sample PDF content" drawAtPoint:CGPointMake(10, 10)
+                              withAttributes:nil];
+        }];
+    std::string pdf_bytes(static_cast<const char*>(pdf_data.bytes),
+                          pdf_data.length);
 
-  test_server_.RegisterRequestHandler(base::BindRepeating(
-      &net::test_server::HandlePrefixedRequest, "/sample.pdf",
-      base::BindRepeating(
-          [](const std::string& bytes,
-             const net::test_server::HttpRequest& request)
-              -> std::unique_ptr<net::test_server::HttpResponse> {
-            auto response =
-                std::make_unique<net::test_server::BasicHttpResponse>();
-            response->set_content_type(web::kPDFMimeType);
-            response->set_content(bytes);
-            return response;
-          },
-          std::move(pdf_bytes))));
-  ASSERT_TRUE(test_server_.Start());
+    test_server_.RegisterRequestHandler(base::BindRepeating(
+        &net::test_server::HandlePrefixedRequest, "/sample.pdf",
+        base::BindRepeating(
+            [](const std::string& bytes,
+               const net::test_server::HttpRequest& request)
+                -> std::unique_ptr<net::test_server::HttpResponse> {
+              auto response =
+                  std::make_unique<net::test_server::BasicHttpResponse>();
+              response->set_content_type(web::kPDFMimeType);
+              response->set_content(bytes);
+              return response;
+            },
+            std::move(pdf_bytes))));
+    ASSERT_TRUE(test_server_.Start());
 
-  const GURL pdf_url = test_server_.GetURL("/sample.pdf");
-  web::test::LoadUrl(web_state(), pdf_url);
-  ASSERT_TRUE(WaitForCommittedUrl(pdf_url));
-  ASSERT_EQ(web_state()->GetContentsMimeType(), web::kPDFMimeType);
+    const GURL pdf_url = test_server_.GetURL("/sample.pdf");
+    web::test::LoadUrl(web_state(), pdf_url);
+    ASSERT_TRUE(WaitForCommittedUrl(pdf_url));
+    ASSERT_EQ(web_state()->GetContentsMimeType(), web::kPDFMimeType);
 
-  web::WebFramesManager* frames_manager = web_state()->GetWebFramesManager(
-      extractor_feature()->GetSupportedContentWorld());
-  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
-      TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
-        return frames_manager->GetMainWebFrame() != nullptr;
-      }));
+    web::WebFramesManager* frames_manager = web_state()->GetWebFramesManager(
+        extractor_feature()->GetSupportedContentWorld());
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        TestTimeouts::action_max_timeout(), /*run_message_loop=*/true, ^bool {
+          return frames_manager->GetMainWebFrame() != nullptr;
+        }));
 
-  // Default config (`allow_pdf_apc == false`) still rejects the live PDF tab.
-  PageContextWrapperConfig default_config =
-      PageContextWrapperConfigBuilder()
-          .SetDefaultRichExtraction(true)
-          .SetUseRichExtractionWithActionable(true)
-          .Build();
-  PageContextWrapperCallbackResponse rejected_response =
-      RunPageContextWrapperWithConfig(
-          web_state(), default_config, ^(PageContextWrapper* wrapper) {
-            wrapper.shouldGetAnnotatedPageContent = YES;
-            wrapper.shouldGetSnapshot = YES;
-          });
-  ASSERT_FALSE(rejected_response.has_value());
-  EXPECT_EQ(rejected_response.error(),
-            PageContextWrapperError::kPageNotExtractableError);
+    // Default config (`allow_pdf_apc == false`) still rejects the live PDF tab.
+    PageContextWrapperConfig default_config =
+        PageContextWrapperConfigBuilder()
+            .SetDefaultRichExtraction(true)
+            .SetUseRichExtractionWithActionable(true)
+            .Build();
+    PageContextWrapperCallbackResponse rejected_response =
+        RunPageContextWrapperWithConfig(
+            web_state(), default_config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+              wrapper.shouldGetSnapshot = YES;
+            });
+    ASSERT_FALSE(rejected_response.has_value());
+    EXPECT_EQ(rejected_response.error(),
+              PageContextWrapperError::kPageNotExtractableError);
 
-  // With `allow_pdf_apc == true`, extraction returns both APC and screenshot.
-  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
-      web_state(), PdfApcConfig(), ^(PageContextWrapper* wrapper) {
-        wrapper.shouldGetAnnotatedPageContent = YES;
-        wrapper.shouldGetSnapshot = YES;
-      });
-  ASSERT_TRUE(response.has_value());
-  ASSERT_TRUE(response.value());
-  const optimization_guide::proto::PageContext& page_context =
-      *response.value();
-  EXPECT_EQ(page_context.url(), pdf_url.spec());
-  EXPECT_TRUE(page_context.has_annotated_page_content());
-  EXPECT_TRUE(page_context.annotated_page_content().has_main_frame_data());
-  EXPECT_EQ(page_context.annotated_page_content().main_frame_data().url(),
-            pdf_url.spec());
-  EXPECT_TRUE(page_context.annotated_page_content().has_root_node());
-  ASSERT_TRUE(page_context.has_tab_screenshot());
-  EXPECT_FALSE(page_context.tab_screenshot().empty());
-  EXPECT_FALSE(page_context.has_pdf_data());
+    // With `allow_pdf_apc == true`, extraction returns both APC and screenshot.
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(), PdfApcConfig(), ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+              wrapper.shouldGetSnapshot = YES;
+            });
+    ASSERT_TRUE(response.has_value());
+    ASSERT_TRUE(response.value());
+    const optimization_guide::proto::PageContext& page_context =
+        *response.value();
+    EXPECT_EQ(page_context.url(), pdf_url.spec());
+    EXPECT_TRUE(page_context.has_annotated_page_content());
+    EXPECT_TRUE(page_context.annotated_page_content().has_main_frame_data());
+    EXPECT_EQ(page_context.annotated_page_content().main_frame_data().url(),
+              pdf_url.spec());
+    EXPECT_TRUE(page_context.annotated_page_content().has_root_node());
+    ASSERT_TRUE(page_context.has_tab_screenshot());
+    EXPECT_FALSE(page_context.tab_screenshot().empty());
+    EXPECT_FALSE(page_context.has_pdf_data());
+  } else {
+    // Prior to iOS 26, `WKWebView` does not expose a main `WebFrame` for PDFs.
+    // TODO(crbug.com/600174435): Support PDF APC extraction on iOS 18.
+    GTEST_SKIP() << "WKWebView PDF main WebFrame requires iOS 26+.";
+  }
 }
 
 // Fixture configuring `IdentityManager` on `TestProfileIOS` to test native
