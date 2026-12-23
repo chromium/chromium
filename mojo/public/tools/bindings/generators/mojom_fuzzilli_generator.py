@@ -248,15 +248,8 @@ class Generator(generator.Generator):
       "module": self.module,
       "mojo_scripts_page_path": self._GetMojoScriptsPagePath(),
       "primary": self.primary_interface,
-      # `InterfaceUse`s of all interfaces, and of the ones that JS calls /
-      # implements.
+      # `InterfaceUse`s of all interfaces.
       "interface_uses": list(self.interfaces_uses.values()),
-      "js_called_interfaces_uses": [
-        use for use in self.interfaces_uses.values() if use.js_calls
-      ],
-      "js_implemented_interfaces_uses": [
-        use for use in self.interfaces_uses.values() if use.js_implements
-      ],
       "js_arrays": list(self.js_arrays.values()),
       # Union of `js_arrays` and `browser_arrays`
       "arrays": list((self.js_arrays | self.browser_arrays).values()),
