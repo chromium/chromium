@@ -58,7 +58,7 @@ BlobStorageLimits::BlobStorageLimits() {
         &min_page_file_size))
         << "Unable to parse "
         << command_line->GetSwitchValueASCII(
-               kBlobSharedMemoryTransportMaxSizeSwitch);
+               kBlobFileTransportMinFileSizeSwitch);
   }
   if (command_line->HasSwitch(kBlobFileTransportMaxFileSizeSwitch))
       [[unlikely]] {
@@ -67,7 +67,7 @@ BlobStorageLimits::BlobStorageLimits() {
         &max_file_size))
         << "Unable to parse "
         << command_line->GetSwitchValueASCII(
-               kBlobSharedMemoryTransportMaxSizeSwitch);
+               kBlobFileTransportMaxFileSizeSwitch);
   }
   CHECK(IsValid());
 }

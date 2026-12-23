@@ -713,11 +713,17 @@ class BlinkPerfOWPStorage(_BlinkPerfBenchmark):
   def SetExtraBrowserOptions(self, options):
     options.AppendExtraBrowserArgs(
       [
-        # This ensures that all blobs >= 20MB will be transported by files.
-        # TODO(crbug.com/517803856): Fix switch names and the above comment.
+        # 307300 bytes is just above 300 KiB (307200), so blob-perf-shm.html
+        # (300 KiB) stays on shared memory while blob-perf-files.html (301 KiB)
+        # uses file transport. FileTransportStrategy caps each file at
+        # max_file_size (100 KiB) and does not enforce a minimum (the 4th file
+        # for a 301 KiB blob is 1 KiB). --blob-transport-file-min-size sets
+        # min_page_file_size (used for disk paging/eviction) so that
+        # min_page_file_size <= max_file_size passes
+        # BlobStorageLimits::IsValid().
         '--blob-transport-by-file-trigger=307300',
-        '--blob-transport-min-file-size=2048',
-        '--blob-transport-max-file-size=10240',
+        '--blob-transport-file-min-size=2048',
+        '--blob-transport-file-max-size=102400',
         '--blob-transport-shared-memory-max-size=30720',
         # Enables tests to optionally exercise database cold-open.
         '--idb-expedite-backing-store-shutdown',

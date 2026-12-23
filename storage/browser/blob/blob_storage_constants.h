@@ -93,7 +93,7 @@ struct COMPONENT_EXPORT(STORAGE_BROWSER) BlobStorageLimits {
   uint64_t max_file_size = kDefaultMaxPageFileSize;
   // This overrides the minimum size for transporting a blob using the file
   // strategy. This allows perf tests to force file transportation. This is
-  // usually set using the "blob-transport-by-file-min-size" switch (see
+  // usually set using the "blob-transport-by-file-trigger" switch (see
   // BlobMemoryController).
   uint64_t override_file_transport_min_size = 0ull;
 };

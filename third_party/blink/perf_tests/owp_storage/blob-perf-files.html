@@ -5,10 +5,10 @@
 <script>
 // Note: This test requires setting the command line flags:
 // --blob-transport-by-file-trigger=307300
-// --blob-transport-min-file-size=2048
-// --blob-transport-max-file-size=10240
+// --blob-transport-file-min-size=2048
+// --blob-transport-file-max-size=102400
 // to guarantee these blobs are transported using files.
-// There should be 31 files created for each blob.
+// There should be 4 files created for each blob.
 let runnerParams = { size: 301 * 1024, numBlobs: 10 };
 let test = {
   description:
