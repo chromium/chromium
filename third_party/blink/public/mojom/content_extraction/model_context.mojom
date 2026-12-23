@@ -44,6 +44,30 @@ union ScriptToolData {
   CloneableMessage structured;
 };
 
+// The ancestors that a tool can be composed under, if they aren't given as a
+// list of origins.
+enum ScriptToolsAllowedOrigins {
+  // Only ancestors that are same-origin with the registering document. This is
+  // the default.
+  kSameOrigin,
+  // Any ancestor (`*`).
+  kAll,
+};
+
+// The ancestors that a tool registered by a document can be composed under,
+// from `compositionUnderAncestors` in the tool's registration options. A tool can
+// only be composed with the tools and content of other frames (e.g., exposed to
+// browser-hosted agents) if every ancestor of the registering document is
+// same-origin with it, or allowed here. This policy only applies to
+// browser-agent tool exposure, not to exposing tools to other frames.
+union CompositionUnderAncestors {
+  ScriptToolsAllowedOrigins scope;
+  // The origins, besides the registering document's own, that ancestors are
+  // allowed to have. Like `exposed_origins`, these must be potentially
+  // trustworthy. Never empty: an empty list is sent as `kSameOrigin`.
+  array<url.mojom.Origin> origins;
+};
+
 // Interface implemented by `content::ScriptToolDocumentUserData` (1:1 with Document),
 // for the renderer to request actions from the browser related to WebMCP. See
 // https://github.com/webmachinelearning/webmcp.
@@ -57,7 +81,11 @@ interface ModelContextHost {
   // frames in the tree about the new tool. `exposed_origins` are the origins,
   // besides the caller's own, that the tool is exposed to; see the
   // documentation in `model_context.idl` for more about this member.
-  RegisterScriptTool(ScriptTool tool, array<url.mojom.Origin> exposed_origins)
+  // `composition_under_ancestors` controls whether the tool can be composed with
+  // the tools and content of its ancestors.
+  RegisterScriptTool(ScriptTool tool,
+                     array<url.mojom.Origin> exposed_origins,
+                     CompositionUnderAncestors composition_under_ancestors)
       => ();
 
   // Unregisters a previously-declared tool. When this is called, `tool_id` is

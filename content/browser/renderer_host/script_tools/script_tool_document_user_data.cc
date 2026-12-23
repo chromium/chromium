@@ -9,6 +9,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "content/browser/bad_message.h"
@@ -74,6 +75,40 @@ blink::mojom::ExecuteRemoteScriptToolError ToExecuteRemoteScriptToolError(
     case blink::mojom::ScriptToolErrorCode::kToolCancelled:
       return blink::mojom::ExecuteRemoteScriptToolError::kAbortError;
   }
+}
+
+// Returns whether every ancestor of `rfh` is same-origin with it, or allowed by
+// `composition_under_ancestors`. Like permissions policy inheritance, this
+// stops at the root of `rfh`'s frame tree, which is a GuestView's main frame
+// for frames in a GuestView: the GuestView's embedder isn't an ancestor.
+bool AllowsCompositionWithAncestors(
+    const RenderFrameHost& rfh,
+    const blink::mojom::CompositionUnderAncestors&
+        composition_under_ancestors) {
+  base::span<const url::Origin> allowed_origins;
+  switch (composition_under_ancestors.which()) {
+    case blink::mojom::CompositionUnderAncestors::Tag::kScope:
+      switch (composition_under_ancestors.get_scope()) {
+        case blink::mojom::ScriptToolsAllowedOrigins::kAll:
+          return true;
+        case blink::mojom::ScriptToolsAllowedOrigins::kSameOrigin:
+          break;
+      }
+      break;
+    case blink::mojom::CompositionUnderAncestors::Tag::kOrigins:
+      allowed_origins = composition_under_ancestors.get_origins();
+      break;
+  }
+  const url::Origin& origin = rfh.GetLastCommittedOrigin();
+  for (const RenderFrameHost* ancestor = rfh.GetParentOrOuterDocument();
+       ancestor; ancestor = ancestor->GetParentOrOuterDocument()) {
+    const url::Origin& ancestor_origin = ancestor->GetLastCommittedOrigin();
+    if (!ancestor_origin.IsSameOriginWith(origin) &&
+        !std::ranges::contains(allowed_origins, ancestor_origin)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 }  // namespace
@@ -149,8 +184,11 @@ void ScriptToolDocumentUserData::BindModelContext(
 
 ScriptToolDocumentUserData::RegisteredScriptTool::RegisteredScriptTool(
     blink::mojom::ScriptToolPtr tool,
-    std::vector<url::Origin> exposed_origins)
-    : tool(std::move(tool)), exposed_origins(std::move(exposed_origins)) {}
+    std::vector<url::Origin> exposed_origins,
+    bool allows_composition_with_ancestors)
+    : tool(std::move(tool)),
+      exposed_origins(std::move(exposed_origins)),
+      allows_composition_with_ancestors(allows_composition_with_ancestors) {}
 ScriptToolDocumentUserData::RegisteredScriptTool::RegisteredScriptTool(
     RegisteredScriptTool&&) = default;
 ScriptToolDocumentUserData::RegisteredScriptTool&
@@ -167,7 +205,8 @@ ScriptToolDocumentUserData::GetScriptToolsForHostedAgents() {
     return tools;
   }
   for (const RegisteredScriptTool& registered_tool : script_tools_) {
-    if (registered_tool.tool->natural_language_properties) {
+    if (registered_tool.tool->natural_language_properties &&
+        registered_tool.allows_composition_with_ancestors) {
       tools.push_back(registered_tool.tool.Clone());
     }
   }
@@ -227,6 +266,7 @@ ScriptToolDocumentUserData::GetToolsAccessibleTo(
 void ScriptToolDocumentUserData::RegisterScriptTool(
     blink::mojom::ScriptToolPtr tool,
     const std::vector<url::Origin>& exposed_origins,
+    blink::mojom::CompositionUnderAncestorsPtr composition_under_ancestors,
     RegisterScriptToolCallback callback) {
   if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
@@ -287,7 +327,20 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
     }
   }
 
-  script_tools_.emplace_back(std::move(tool), exposed_origins);
+  if (composition_under_ancestors->is_origins() &&
+      composition_under_ancestors->get_origins().empty()) {
+    // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
+    bad_message::ReceivedBadMessage(
+        render_frame_host().GetProcess(),
+        bad_message::RFHI_WEBMCP_EMPTY_COMPOSITION_ORIGINS);
+    std::move(callback).Run();
+    return;
+  }
+
+  script_tools_.emplace_back(
+      std::move(tool), exposed_origins,
+      AllowsCompositionWithAncestors(render_frame_host(),
+                                     *composition_under_ancestors));
   OnToolsChanged(exposed_origins);
   std::move(callback).Run();
 }

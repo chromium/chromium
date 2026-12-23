@@ -2121,7 +2121,9 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestPaidContentDisabled,
 // Registers a tool named `name` in `rfh` with `window.toolManager`, and
 // waits until the browser has registered it, which is when `registerTool()`'s
 // promise resolves. The tool is annotated with `debugging: true` if `debugging`
-// is true.
+// is true. It can be composed under any ancestor, so that only the
+// `tool-composition` permissions policy decides whether a subframe's tools are
+// included.
 [[nodiscard]] bool RegisterScriptTool(content::RenderFrameHost* rfh,
                                       std::string_view name,
                                       bool debugging = false) {
@@ -2135,7 +2137,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestPaidContentDisabled,
         outputSchema: {type: 'object'},
         annotations: {debugging: $2},
       },
-    });
+    }, {compositionUnderAncestors: ['*']});
   )",
                                                  name, debugging));
 }

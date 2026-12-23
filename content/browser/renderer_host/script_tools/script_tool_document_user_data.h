@@ -47,9 +47,11 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   void BindModelContext(
       mojo::PendingAssociatedRemote<blink::mojom::ModelContext> model_context)
       override;
-  void RegisterScriptTool(blink::mojom::ScriptToolPtr tool,
-                          const std::vector<url::Origin>& exposed_origins,
-                          RegisterScriptToolCallback callback) override;
+  void RegisterScriptTool(
+      blink::mojom::ScriptToolPtr tool,
+      const std::vector<url::Origin>& exposed_origins,
+      blink::mojom::CompositionUnderAncestorsPtr composition_under_ancestors,
+      RegisterScriptToolCallback callback) override;
   void UnregisterScriptTool(const blink::ScriptToolToken& tool_id) override;
   void GetScriptTools(const std::vector<url::Origin>& from_origins,
                       GetScriptToolsCallback callback) override;
@@ -76,13 +78,20 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   // document's) that it's exposed to.
   struct RegisteredScriptTool {
     RegisteredScriptTool(blink::mojom::ScriptToolPtr tool,
-                         std::vector<url::Origin> exposed_origins);
+                         std::vector<url::Origin> exposed_origins,
+                         bool allows_composition_with_ancestors);
     RegisteredScriptTool(RegisteredScriptTool&&);
     RegisteredScriptTool& operator=(RegisteredScriptTool&&);
     ~RegisteredScriptTool();
 
     blink::mojom::ScriptToolPtr tool;
     std::vector<url::Origin> exposed_origins;
+    // Whether every ancestor of this document is allowed by the tool's
+    // `compositionUnderAncestors`, so that the tool can be composed with the
+    // tools and content of other frames. The ancestors of a document don't
+    // change: a parent's navigation *must* destroy all child Documents. So this
+    // state is computed at registration.
+    bool allows_composition_with_ancestors;
   };
 
   // See `RenderFrameHost::GetScriptToolsForHostedAgents()`.

@@ -150,6 +150,7 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
   void RegisterScriptTool(
       mojom::blink::ScriptToolPtr tool,
       const Vector<scoped_refptr<const SecurityOrigin>>& exposed_origins,
+      mojom::blink::CompositionUnderAncestorsPtr composition_under_ancestors,
       RegisterScriptToolCallback callback) override {
     tool_names_by_id_.insert(*tool->tool_id, tool->name);
     registered_tools_.push_back(tool->name);

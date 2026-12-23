@@ -19,6 +19,7 @@ ScriptPromise<IDLUndefined> DOMToolManager::registerTool(
     ToolManagerRegisterToolOptions* options) {
   return model_context_->RegisterTool(
       script_state, tool, options->exposedTo(),
+      options->compositionUnderAncestors(),
       options->hasSignal() ? options->signal() : nullptr);
 }
 

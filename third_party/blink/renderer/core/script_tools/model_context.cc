@@ -577,6 +577,29 @@ void ResolveWithToolResult(ScriptPromiseResolver<IDLAny>* resolver,
   resolver->Resolve(value);
 }
 
+// Converts the `compositionUnderAncestors` registration option to mojom. `*` is
+// only allowed as the list's only entry. Returns null if the list has an entry
+// that isn't a secure origin.
+mojom::blink::CompositionUnderAncestorsPtr ToCompositionUnderAncestors(
+    const Vector<String>& composition_under_ancestors) {
+  if (composition_under_ancestors.empty()) {
+    return mojom::blink::CompositionUnderAncestors::NewScope(
+        mojom::blink::ScriptToolsAllowedOrigins::kSameOrigin);
+  }
+  if (composition_under_ancestors.size() == 1 &&
+      composition_under_ancestors[0] == "*") {
+    return mojom::blink::CompositionUnderAncestors::NewScope(
+        mojom::blink::ScriptToolsAllowedOrigins::kAll);
+  }
+  std::optional<OriginList> origins =
+      ParseScriptToolOriginList(composition_under_ancestors);
+  if (!origins) {
+    return nullptr;
+  }
+  return mojom::blink::CompositionUnderAncestors::NewOrigins(
+      std::move(*origins));
+}
+
 }  // namespace
 
 class ModelContext::ToolUnregisterAbortAlgorithm final
@@ -855,6 +878,7 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
     ScriptState* script_state,
     ToolManagerTool* tool,
     const Vector<String>& exposed_to,
+    const Vector<String>& composition_under_ancestors,
     AbortSignal* signal) {
   const String& name = tool->name();
   if (DOMException* exception = CheckCanRegisterTool(name)) {
@@ -865,7 +889,8 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   if (!tool->hasNaturalLanguageProperties()) {
     return FinishRegisteringTool(script_state, name,
                                  /*natural_language_properties=*/nullptr,
-                                 tool->execute(), exposed_to, signal);
+                                 tool->execute(), exposed_to,
+                                 composition_under_ancestors, signal);
   }
 
   const NaturalLanguageProperties* natural_language_properties =
@@ -928,9 +953,9 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
     mojo_natural_language_properties->annotations =
         ToMojoAnnotations(*natural_language_properties->annotations());
   }
-  return FinishRegisteringTool(script_state, name,
-                               std::move(mojo_natural_language_properties),
-                               tool->execute(), exposed_to, signal);
+  return FinishRegisteringTool(
+      script_state, name, std::move(mojo_natural_language_properties),
+      tool->execute(), exposed_to, composition_under_ancestors, signal);
 }
 
 ScriptPromise<IDLUndefined> ModelContext::LegacyRegisterTool(
@@ -992,9 +1017,11 @@ ScriptPromise<IDLUndefined> ModelContext::LegacyRegisterTool(
     natural_language_properties->annotations =
         ToMojoAnnotations(*tool->annotations());
   }
-  return FinishRegisteringTool(script_state, name,
-                               std::move(natural_language_properties),
-                               tool->execute(), exposed_to, signal);
+  return FinishRegisteringTool(
+      script_state, name, std::move(natural_language_properties),
+      tool->execute(), exposed_to,
+      // `document.modelContext` tools can be composed under any ancestor.
+      /*composition_under_ancestors=*/{"*"}, signal);
 }
 
 DOMException* ModelContext::CheckCanRegisterTool(const String& name) const {
@@ -1043,6 +1070,7 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
     mojom::blink::NaturalLanguagePropertiesPtr natural_language_properties,
     V8ToolExecuteCallback* execute,
     const Vector<String>& exposed_to,
+    const Vector<String>& composition_under_ancestors,
     AbortSignal* signal) {
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
@@ -1059,6 +1087,15 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
     resolver->RejectWithDOMException(
         DOMExceptionCode::kSecurityError,
         "Only secure origins are allowed in the exposedTo list.");
+    return promise;
+  }
+
+  mojom::blink::CompositionUnderAncestorsPtr composition =
+      ToCompositionUnderAncestors(composition_under_ancestors);
+  if (!composition) {
+    resolver->RejectWithDOMException(DOMExceptionCode::kSecurityError,
+                                     "Only secure origins are allowed in the "
+                                     "compositionUnderAncestors list.");
     return promise;
   }
 
@@ -1092,6 +1129,7 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
   tool_map_.insert(tool_id, tool_data);
   model_context_host_remote_->RegisterScriptTool(
       tool_data->ScriptTool().Clone(), std::move(*exposed_origins),
+      std::move(composition),
       blink::BindOnce(
           [](ScriptPromiseResolver<IDLUndefined>* resolver) {
             resolver->Resolve();
@@ -1612,6 +1650,10 @@ bool ModelContext::RegisterDeclarativeTool(
   model_context_host_remote_->RegisterScriptTool(
       tool_data->ScriptTool().Clone(),
       /*exposed_origins=*/Vector<scoped_refptr<const SecurityOrigin>>(),
+      // Like `document.modelContext` tools, declarative tools can be composed
+      // under any ancestor.
+      mojom::blink::CompositionUnderAncestors::NewScope(
+          mojom::blink::ScriptToolsAllowedOrigins::kAll),
       base::DoNothing());
   probe::WebMCPToolAdded(document_, *tool_data);
   MaybeRecordToolCount();

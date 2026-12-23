@@ -620,6 +620,7 @@ Called by update_bad_message_reasons.py.-->
   <int value="425" label="PWM_USE_WITHOUT_FEATURE"/>
   <int value="426" label="RFHI_WEBMCP_INVALID_TOOL_RESULT"/>
   <int value="427" label="RFHI_WEBMCP_INVALID_TOOL_INPUT"/>
+  <int value="428" label="RFHI_WEBMCP_EMPTY_COMPOSITION_ORIGINS"/>
 </enum>
 
 <enum name="BadMessageReasonExtensions">

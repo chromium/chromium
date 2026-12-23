@@ -168,10 +168,12 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       base::FunctionRef<void(const ToolData&)> func) const;
 
   // Used by the `window.toolManager` web API.
-  ScriptPromise<IDLUndefined> RegisterTool(ScriptState* script_state,
-                                           ToolManagerTool* tool,
-                                           const Vector<String>& exposed_to,
-                                           AbortSignal* signal);
+  ScriptPromise<IDLUndefined> RegisterTool(
+      ScriptState* script_state,
+      ToolManagerTool* tool,
+      const Vector<String>& exposed_to,
+      const Vector<String>& composition_under_ancestors,
+      AbortSignal* signal);
   // Used by the `document.modelContext` web API.
   ScriptPromise<IDLUndefined> LegacyRegisterTool(
       ScriptState* script_state,
@@ -285,6 +287,7 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       mojom::blink::NaturalLanguagePropertiesPtr natural_language_properties,
       V8ToolExecuteCallback* execute,
       const Vector<String>& exposed_to,
+      const Vector<String>& composition_under_ancestors,
       AbortSignal* signal);
 
   // mojom::blink::ModelContext implementation:
