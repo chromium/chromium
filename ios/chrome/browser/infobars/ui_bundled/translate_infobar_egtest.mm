@@ -1097,10 +1097,20 @@ TAG_SMOKE_TEST(TranslateInfobarTestCase, testInfobarTranslateRevert);
           grey_accessibilityID(kBadgeButtonTranslateAccessibilityIdentifier)]
       performAction:grey_tap()];
 
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityLabel(@"From, French")]
-      assertWithMatcher:grey_notNil()];
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityLabel(@"To, English")]
-      assertWithMatcher:grey_notNil()];
+  // The language rows open the language selection screen, so they must be
+  // exposed as buttons.
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(
+                                   grey_accessibilityLabel(@"From, French"),
+                                   grey_accessibilityTrait(
+                                       UIAccessibilityTraitButton),
+                                   nil)] assertWithMatcher:grey_notNil()];
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(
+                                   grey_accessibilityLabel(@"To, English"),
+                                   grey_accessibilityTrait(
+                                       UIAccessibilityTraitButton),
+                                   nil)] assertWithMatcher:grey_notNil()];
 }
 
 #pragma mark - Utility methods

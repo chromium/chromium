@@ -465,6 +465,9 @@ typedef NS_ENUM(NSInteger, ItemType) {
       [[TableViewTextEditItem alloc] initWithType:itemType];
   item.textFieldBackgroundColor = [UIColor clearColor];
   item.textFieldEnabled = NO;
+  // The row opens the language selection screen when tapped, so it must be
+  // announced as a button rather than as static text.
+  item.accessibilityTraits |= UIAccessibilityTraitButton;
   item.fieldNameLabelText = name;
   item.textFieldValue = value;
   return item;
