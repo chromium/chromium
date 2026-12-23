@@ -8,6 +8,7 @@
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/browser_process.h"
@@ -24,10 +25,13 @@
 #include "components/safe_browsing/core/browser/suspicious_site_warning_allowlist.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/security_state/core/security_state.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 
@@ -348,7 +352,7 @@ IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest,
   EXPECT_FALSE(safe_browsing::SuspiciousSiteControllerAndroid::FromWebContents(
       GetActiveWebContents()));
 
-  auto security_state =
+  std::unique_ptr<security_state::VisibleSecurityState> security_state =
       chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
   ASSERT_TRUE(security_state);
   EXPECT_NE(security_state->malicious_content_status,
@@ -374,6 +378,235 @@ IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest, ErrorPageDismissesWarning) {
   // Error page should dismiss warning controller.
   EXPECT_FALSE(safe_browsing::SuspiciousSiteControllerAndroid::FromWebContents(
       GetActiveWebContents()));
+}
+
+IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest,
+                       WarningPersistsAcrossSameOriginBlobNavigation) {
+  base::HistogramTester histogram_tester;
+  GURL suspicious_url = embedded_test_server()->GetURL("/title1.html");
+  SetURLThreatType(suspicious_url,
+                   SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+
+  base::test::TestFuture<void> shown_future;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      shown_future.GetCallback());
+
+  content::NavigateToURLBlockUntilNavigationsComplete(
+      GetActiveWebContents(), suspicious_url,
+      /*number_of_navigations=*/1);
+
+  ASSERT_TRUE(shown_future.Wait());
+  ASSERT_TRUE(
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents()));
+
+  // Page script navigates top frame to a same-origin blob: document.
+  content::TestNavigationObserver nav_observer(GetActiveWebContents());
+  content::ExecuteScriptAsync(GetActiveWebContents(), R"(
+    const blob = new Blob(['<html><body>spoof</body></html>'],
+                          {type: 'text/html'});
+    location.replace(URL.createObjectURL(blob));
+  )");
+  nav_observer.Wait();
+
+  EXPECT_TRUE(GetActiveWebContents()->GetLastCommittedURL().SchemeIsBlob());
+  auto* controller =
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents());
+  ASSERT_TRUE(controller);
+  EXPECT_TRUE(controller->HasDialogViewForTesting());
+
+  std::unique_ptr<security_state::VisibleSecurityState> security_state =
+      chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
+  ASSERT_TRUE(security_state);
+  EXPECT_EQ(security_state->malicious_content_status,
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kShown, 1);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kManualNavigation, 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+
+  // Navigating away to a safe HTTP page should cleanly dismiss the warning.
+  GURL safe_url = embedded_test_server()->GetURL("/title2.html");
+  content::NavigateToURLBlockUntilNavigationsComplete(
+      GetActiveWebContents(), safe_url,
+      /*number_of_navigations=*/1);
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents()));
+  security_state =
+      chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
+  ASSERT_TRUE(security_state);
+  EXPECT_NE(security_state->malicious_content_status,
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteWarningOutcome::kAdhered, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SuspiciousSiteBrowserTest,
+    WarningPersistsAcrossHistoryAssignBlobAndBackBFCacheRoundTrip) {
+  if (!content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  base::HistogramTester histogram_tester;
+  GURL suspicious_url =
+      embedded_test_server()->GetURL("suspicious.test", "/title1.html");
+  SetURLThreatType(suspicious_url,
+                   SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE);
+
+  // Flush the initial tab load, then navigate to `suspicious_url` via a
+  // renderer-initiated navigation so both the initial load and the later
+  // `history.back()` go through RequestDesktopSiteWebContentsObserverAndroid
+  // with matching UA override state (otherwise on desktop/tablet Android,
+  // C++ browser-initiated LoadURL commits with UA override false while
+  // renderer-initiated `history.back()` sets it true, evicting BFCache with
+  // kUserAgentOverrideDiffers).
+  content::NavigateToURLBlockUntilNavigationsComplete(
+      GetActiveWebContents(), GURL("about:blank"),
+      /*number_of_navigations=*/1);
+
+  base::test::TestFuture<void> shown_future;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      shown_future.GetCallback());
+
+  content::TestNavigationObserver suspicious_observer(GetActiveWebContents());
+  content::ExecuteScriptAsync(
+      GetActiveWebContents(),
+      content::JsReplace("location.href = $1;", suspicious_url));
+  suspicious_observer.Wait();
+
+  ASSERT_EQ(GetActiveWebContents()->GetLastCommittedURL(), suspicious_url);
+  ASSERT_TRUE(shown_future.Wait());
+  ASSERT_TRUE(
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents()));
+  content::RenderFrameHostWrapper initial_rfh(
+      GetActiveWebContents()->GetPrimaryMainFrame());
+
+  // History-pushing location.assign() to a same-origin blob: caches the flagged
+  // HTTP(S) page in BFCache while keeping the warning active.
+  content::TestNavigationObserver blob_observer(GetActiveWebContents());
+  content::ExecuteScriptAsync(GetActiveWebContents(), R"(
+    const blob = new Blob(['<html><body>blob</body></html>'],
+                          {type: 'text/html'});
+    location.assign(URL.createObjectURL(blob));
+  )");
+  blob_observer.Wait();
+
+  EXPECT_TRUE(GetActiveWebContents()->GetLastCommittedURL().SchemeIsBlob());
+  ASSERT_TRUE(initial_rfh.get());
+  EXPECT_EQ(initial_rfh->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kInBackForwardCache);
+  EXPECT_TRUE(
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents()));
+
+  // Restoring the flagged page from BFCache via history.back() must keep the
+  // controller and Suspicious indicator intact.
+  content::TestNavigationObserver back_observer(GetActiveWebContents());
+  content::ExecuteScriptAsync(GetActiveWebContents(), "history.back();");
+  back_observer.Wait();
+
+  EXPECT_EQ(GetActiveWebContents()->GetLastCommittedURL(), suspicious_url);
+  EXPECT_EQ(GetActiveWebContents()->GetPrimaryMainFrame(), initial_rfh.get());
+  auto* controller =
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents());
+  ASSERT_TRUE(controller);
+  EXPECT_TRUE(controller->HasDialogViewForTesting());
+
+  std::unique_ptr<security_state::VisibleSecurityState> security_state =
+      chrome_security_state::GetVisibleSecurityState(GetActiveWebContents());
+  ASSERT_TRUE(security_state);
+  EXPECT_EQ(security_state->malicious_content_status,
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kShown, 1);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteWarningUserInteraction::kManualNavigation, 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(SuspiciousSiteBrowserTest,
+                       LateVerdictOnFastBlobNavigationFlushesBackForwardCache) {
+  if (!content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  GURL suspicious_url =
+      embedded_test_server()->GetURL("suspicious.test", "/title1.html");
+
+  content::NavigateToURLBlockUntilNavigationsComplete(
+      GetActiveWebContents(), GURL("about:blank"),
+      /*number_of_navigations=*/1);
+
+  content::TestNavigationManager nav_manager(GetActiveWebContents(),
+                                             suspicious_url);
+  content::ExecuteScriptAsync(
+      GetActiveWebContents(),
+      content::JsReplace("location.href = $1;", suspicious_url));
+  ASSERT_TRUE(nav_manager.WaitForRequestStart());
+  const int64_t flagged_nav_id =
+      nav_manager.GetNavigationHandle()->GetNavigationId();
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  ASSERT_TRUE(content::WaitForLoadStop(GetActiveWebContents()));
+  ASSERT_EQ(GetActiveWebContents()->GetLastCommittedURL(), suspicious_url);
+  content::RenderFrameHostWrapper initial_rfh(
+      GetActiveWebContents()->GetPrimaryMainFrame());
+
+  // Push a same-origin blob: navigation before the verdict arrives so
+  // `initial_rfh` enters BFCache with no controller attached yet.
+  content::TestNavigationObserver blob_observer(GetActiveWebContents());
+  content::ExecuteScriptAsync(GetActiveWebContents(), R"(
+    const blob = new Blob(['<html><body>blob</body></html>'],
+                          {type: 'text/html'});
+    location.assign(URL.createObjectURL(blob));
+  )");
+  blob_observer.Wait();
+  ASSERT_TRUE(GetActiveWebContents()->GetLastCommittedURL().SchemeIsBlob());
+  ASSERT_TRUE(initial_rfh.get());
+  ASSERT_EQ(initial_rfh->GetLifecycleState(),
+            content::RenderFrameHost::LifecycleState::kInBackForwardCache);
+
+  // Deliver the late verdict while on the blob: document. Because
+  // `flagged_document_` could not be recorded for `initial_rfh`,
+  // `MaybeShowDialog()` must flush BFCache so `history.back()` cannot restore
+  // the cached page unwarned.
+  base::test::TestFuture<void> shown_future;
+  SuspiciousSiteControllerAndroid::SetDialogShownCallbackForTesting(
+      shown_future.GetCallback());
+
+  security_interstitials::UnsafeResource resource;
+  resource.url = suspicious_url;
+  resource.threat_type = SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+  resource.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource.is_async_check = true;
+  resource.navigation_id = flagged_nav_id;
+  resource.rfh_locator =
+      security_interstitials::UnsafeResourceLocator::CreateForFrameTreeNodeId(
+          GetActiveWebContents()
+              ->GetPrimaryMainFrame()
+              ->GetFrameTreeNodeId()
+              .value());
+  SuspiciousSiteControllerAndroid::ShowForWebContents(GetActiveWebContents(),
+                                                      resource);
+
+  ASSERT_TRUE(shown_future.Wait());
+  auto* controller =
+      SuspiciousSiteControllerAndroid::FromWebContents(GetActiveWebContents());
+  ASSERT_TRUE(controller);
+  EXPECT_TRUE(controller->HasDialogViewForTesting());
+  EXPECT_TRUE(initial_rfh.WaitUntilRenderFrameDeleted());
 }
 
 }  // namespace safe_browsing

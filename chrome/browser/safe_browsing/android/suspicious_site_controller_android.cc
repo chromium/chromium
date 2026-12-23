@@ -7,6 +7,10 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
@@ -30,9 +34,11 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/referrer.h"
 #include "ui/android/window_android.h"
@@ -41,6 +47,8 @@
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/scheme_host_port.h"
+#include "url/url_constants.h"
 
 namespace safe_browsing {
 namespace {
@@ -95,12 +103,19 @@ void SuspiciousSiteControllerAndroid::ShowForWebContents(
     content::WebContents* web_contents,
     const security_interstitials::UnsafeResource& resource) {
   auto* tracker = AsyncCheckTracker::FromWebContents(web_contents);
-  if (FromWebContents(web_contents)) {
+  if (auto* existing = FromWebContents(web_contents)) {
     // Do not let a verdict for an already-committed navigation (such as a
     // retained earlier hop or a subsequent already-committed same-origin hop)
     // tear down an existing active, dismissed, or newly staged controller.
     if (tracker && resource.navigation_id.has_value() &&
         !tracker->IsNavigationPending(resource.navigation_id.value())) {
+      return;
+    }
+    // Fallback when `AsyncCheckTracker` is absent (e.g., `NoStatePrefetch` or
+    // enterprise RT lookup on a non-`TabFeatures` `WebContents`).
+    if (existing->navigation_id_.has_value() &&
+        resource.navigation_id == existing->navigation_id_ &&
+        existing->navigation_committed_) {
       return;
     }
     web_contents->RemoveUserData(UserDataKey());
@@ -109,7 +124,7 @@ void SuspiciousSiteControllerAndroid::ShowForWebContents(
   auto* controller = FromWebContents(web_contents);
   controller->resource_ = resource;
   controller->navigation_id_ = resource.navigation_id;
-  controller->is_suspended_ = true;
+  controller->state_ = DialogState::kSuspended;
 
   if (tracker && !controller->async_check_observation_.IsObserving()) {
     controller->async_check_observation_.Observe(tracker);
@@ -120,41 +135,87 @@ void SuspiciousSiteControllerAndroid::ShowForWebContents(
 
 void SuspiciousSiteControllerAndroid::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
-  if (!navigation_handle->IsInPrimaryMainFrame() ||
-      !navigation_handle->HasCommitted() ||
-      navigation_handle->IsSameDocument()) {
+  if (!navigation_handle->IsInPrimaryMainFrame()) {
+    return;
+  }
+
+  if (navigation_handle->IsSameDocument() ||
+      !navigation_handle->HasCommitted()) {
+    if (state_ == DialogState::kDismissedByNavigation &&
+        !web_contents()->IsBeingDestroyed()) {
+      // Defer checking for an in-flight navigation until after FrameTreeNode
+      // finishes discarding any speculative RenderFrameHost or installing a
+      // superseding NavigationRequest.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&SuspiciousSiteControllerAndroid::
+                             MaybeRestoreDialogAfterAbortedNavigation,
+                         weak_ptr_factory_.GetWeakPtr()));
+    }
+    return;
+  }
+
+  if (navigation_committed_ && !navigation_handle->IsErrorPage() &&
+      navigation_id_.has_value() &&
+      navigation_handle->GetNavigationId() != navigation_id_.value() &&
+      ShouldPersistWarningForDocument(
+          *navigation_handle->GetRenderFrameHost())) {
+    if (state_ == DialogState::kDismissedByNavigation) {
+      state_ = DialogState::kSuspended;
+    }
+    web_contents()->DidChangeVisibleSecurityState();
+    MaybeShowDialog();
     return;
   }
 
   // If this navigation failed or if a different navigation completed, clean up.
   if (navigation_handle->IsErrorPage() || !navigation_id_.has_value() ||
       navigation_handle->GetNavigationId() != navigation_id_.value()) {
-    // The user navigated away while the warning was showing. The Java modal
-    // dialog manager normally reports this as DismissalCause::NAVIGATE when the
-    // navigation starts, but not when the navigation was already in flight
-    // when the dialog appeared or when the activity has no tab-modal lifetime
-    // handler, so record the outcome here if it is still undecided.
-    if (has_shown_ && !is_suspended_ &&
+    // Record manual navigation if the outcome is still undecided. This covers
+    // both deferred DismissalCause::NAVIGATE (when the persistence feature is
+    // enabled) and fallback cases where the dialog was not dismissed on
+    // navigation start (e.g., navigation already in flight when shown, or no
+    // tab-modal lifetime handler).
+    if (has_shown_ &&
+        (state_ == DialogState::kShowing ||
+         state_ == DialogState::kDismissedByNavigation) &&
         warning_outcome_ == WarningOutcome::kUnknown) {
-      CloseDialog(ui::ModalDialogWrapper::DismissalCause::NAVIGATE);
+      warning_outcome_ = WarningOutcome::kAdhered;
+      base::UmaHistogramEnumeration(
+          "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+          UserInteraction::kManualNavigation);
+      MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
     }
     web_contents()->RemoveUserData(UserDataKey());
     return;
   }
 
-  navigation_committed_ = true;
+  MarkFlaggedNavigationCommitted(*navigation_handle->GetRenderFrameHost());
   MaybeShowDialog();
 }
 
 void SuspiciousSiteControllerAndroid::OnVisibilityChanged(
     content::Visibility visibility) {
-  if (visibility == content::Visibility::VISIBLE && is_suspended_) {
+  if (visibility == content::Visibility::VISIBLE &&
+      state_ == DialogState::kSuspended) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&SuspiciousSiteControllerAndroid::MaybeShowDialog,
                        weak_ptr_factory_.GetWeakPtr()));
-  } else if (visibility == content::Visibility::HIDDEN) {
-    is_suspended_ = true;
+  } else if (visibility == content::Visibility::HIDDEN &&
+             state_ == DialogState::kShowing) {
+    AccumulateVisibleTime();
+    state_ = DialogState::kSuspended;
+  }
+}
+
+void SuspiciousSiteControllerAndroid::WebContentsDestroyed() {
+  if (has_shown_ && state_ == DialogState::kDismissedByNavigation &&
+      warning_outcome_ == WarningOutcome::kUnknown) {
+    warning_outcome_ = WarningOutcome::kAdhered;
+    base::UmaHistogramEnumeration(
+        "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+        UserInteraction::kCloseTab);
   }
 }
 
@@ -168,7 +229,8 @@ void SuspiciousSiteControllerAndroid::
 }
 
 void SuspiciousSiteControllerAndroid::MaybeShowDialog() {
-  if (!web_contents() || !navigation_id_.has_value() || !is_suspended_) {
+  if (!web_contents() || !navigation_id_.has_value() ||
+      state_ != DialogState::kSuspended) {
     return;
   }
 
@@ -186,30 +248,38 @@ void SuspiciousSiteControllerAndroid::MaybeShowDialog() {
   // 2. Defer if background async Safe Browsing checks are still in-flight.
   auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
   if (tracker && tracker->IsNavigationPending(navigation_id_.value())) {
-    is_suspended_ = true;
     return;
   }
 
   // 3. Defer if target navigation has not committed yet.
   if (!navigation_committed_) {
-    if (tracker &&
-        tracker->GetNavigationCommittedTimestamp(navigation_id_.value())
-            .has_value()) {
-      navigation_committed_ = true;
+    if (HasFlaggedNavigationCommitted()) {
+      content::RenderFrameHost* main_frame =
+          web_contents()->GetPrimaryMainFrame();
+      if (main_frame && !main_frame->IsErrorDocument()) {
+        MarkFlaggedNavigationCommitted(*main_frame);
+      } else {
+        web_contents()->RemoveUserData(UserDataKey());
+        return;
+      }
     } else {
-      is_suspended_ = true;
       return;
     }
   }
 
-  // 4. Suppress and clean up if the committed host differs from the flagged
-  // URL's host (e.g., a cross-host redirect from a flagged hop to a clean
-  // destination).
+  // 4. Suppress and clean up if the committed document does not belong to the
+  // flagged URL's host (e.g., a cross-host redirect from a flagged hop to a
+  // clean destination), while allowing persisted non-HTTP(S) documents whose
+  // origin or opaque precursor matches the flagged host.
   const GURL& committed_url = web_contents()->GetLastCommittedURL();
-  if (!resource_.has_value() || !resource_->url.is_valid() ||
-      !resource_->url.has_host() || !committed_url.is_valid() ||
-      !committed_url.has_host() ||
-      committed_url.host() != resource_->url.host()) {
+  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  const bool matches_flagged_host =
+      resource_.has_value() && resource_->url.is_valid() &&
+      resource_->url.has_host() &&
+      ((committed_url.is_valid() && committed_url.has_host() &&
+        committed_url.host() == resource_->url.host()) ||
+       (main_frame && ShouldPersistWarningForDocument(*main_frame)));
+  if (!matches_flagged_host) {
     web_contents()->RemoveUserData(UserDataKey());
     return;
   }
@@ -229,16 +299,23 @@ void SuspiciousSiteControllerAndroid::MaybeShowDialog() {
     }
   }
 
+  // If a late verdict arrives after the flagged navigation was superseded
+  // (e.g., by a history-pushing non-HTTP(S) or same-host HTTP(S) navigation),
+  // `flagged_document_` was never recorded for the earlier HTTP(S) page; flush
+  // BFCache so a subsequent `history.back()` reloads and re-checks it.
+  if (!has_shown_ && !flagged_document_.AsRenderFrameHostIfValid()) {
+    web_contents()->GetController().GetBackForwardCache().Flush();
+  }
+
   // 6. Defer if native Android window is not attached or web contents is
   // hidden.
   ui::WindowAndroid* window_android = web_contents()->GetTopLevelNativeWindow();
   if (!window_android ||
       web_contents()->GetVisibility() != content::Visibility::VISIBLE) {
-    is_suspended_ = true;
     return;
   }
 
-  is_suspended_ = false;
+  state_ = DialogState::kShowing;
   ShowDialog();
 }
 
@@ -252,9 +329,11 @@ void SuspiciousSiteControllerAndroid::ShowDialog() {
 
   ui::WindowAndroid* window_android = web_contents()->GetTopLevelNativeWindow();
   if (!window_android) {
-    is_suspended_ = true;
+    state_ = DialogState::kSuspended;
     return;
   }
+
+  state_ = DialogState::kShowing;
 
   // Stop observing AsyncCheckTracker once the warning is shown so a later
   // completion for another navigation cannot recreate or re-open the dialog.
@@ -273,20 +352,11 @@ void SuspiciousSiteControllerAndroid::ShowDialog() {
     }
   }
 
-  // Populate current_suspicious_url_ and current_referrer_url_ for the active
-  // warning session.
+  // Populate current_suspicious_url_ and capture the original referrer once
+  // for the active warning session.
+  CaptureOriginalReferrer();
   CHECK(resource_.has_value() && resource_->url.is_valid());
   current_suspicious_url_ = resource_->url;
-  current_referrer_url_ = GURL();
-  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
-  const bool is_superseded =
-      tracker && navigation_id_.has_value() &&
-      tracker->IsNavigationSuperseded(navigation_id_.value());
-  if (!is_superseded) {
-    if (auto* entry = web_contents()->GetController().GetLastCommittedEntry()) {
-      current_referrer_url_ = entry->GetReferrer().url;
-    }
-  }
 
   // Pre-fetch repeat visit count right after populating
   // current_suspicious_url_.
@@ -309,8 +379,23 @@ void SuspiciousSiteControllerAndroid::ShowDialog() {
   // creating a new one, and displaying it causes UI flicker.
   dialog_view_->Show(*window_android);
   if (!has_shown_) {
+    // Populate both `navigation_url` and `referrer_url` on a copy so a first
+    // show over a persisted non-HTTP(S) or superseded entry does not
+    // misattribute `page_url` (and because
+    // `client_report_utils::GetReferrerUrl()` stops reading `NavigationEntry`
+    // once `navigation_url` is non-empty).
+    security_interstitials::UnsafeResource report_resource = resource_.value();
+    if (report_resource.navigation_url.is_empty()) {
+      const content::NavigationEntry* entry =
+          GetUnsupersededHttpCommittedEntry();
+      report_resource.navigation_url =
+          entry ? entry->GetURL() : report_resource.url;
+    }
+    if (report_resource.referrer_url.is_empty()) {
+      report_resource.referrer_url = *current_referrer_url_;
+    }
     sb_service->ui_manager()->CreateAndSendClientSafeBrowsingWarningShownReport(
-        resource_.value());
+        report_resource);
     base::UmaHistogramEnumeration(
         "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
         UserInteraction::kShown);
@@ -327,7 +412,7 @@ void SuspiciousSiteControllerAndroid::CloseDialog(
   // Prevent false telemetry/HaTS triggers from phantom interactions while
   // hidden, but allow lifecycle and terminal system events to properly update
   // state and clean up backgrounded tabs.
-  if (is_suspended_ &&
+  if (state_ != DialogState::kShowing &&
       dismissal_cause != ui::ModalDialogWrapper::DismissalCause::TAB_SWITCHED &&
       dismissal_cause !=
           ui::ModalDialogWrapper::DismissalCause::ACTIVITY_DESTROYED &&
@@ -351,22 +436,27 @@ void SuspiciousSiteControllerAndroid::CloseDialog(
       return;
     case ui::ModalDialogWrapper::DismissalCause::NAVIGATE:
       is_closing_ = true;
-      warning_outcome_ = WarningOutcome::kAdhered;
-      base::UmaHistogramEnumeration(
-          "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
-          UserInteraction::kManualNavigation);
-      MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
-      is_suspended_ = true;
+      if (base::FeatureList::IsEnabled(
+              kSuspiciousSiteWarningPersistOnNonHttpNavigation)) {
+        AccumulateVisibleTime();
+        state_ = DialogState::kDismissedByNavigation;
+      } else {
+        warning_outcome_ = WarningOutcome::kAdhered;
+        base::UmaHistogramEnumeration(
+            "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+            UserInteraction::kManualNavigation);
+        MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
+        state_ = DialogState::kSuspended;
+      }
       break;
     case ui::ModalDialogWrapper::DismissalCause::TAB_SWITCHED:
     case ui::ModalDialogWrapper::DismissalCause::DIALOG_INTERACTION_DEFERRED:
     case ui::ModalDialogWrapper::DismissalCause::ACTIVITY_DESTROYED:
-      if (!dialog_shown_time_.is_null()) {
-        survey_state_.accumulated_visible_time +=
-            base::TimeTicks::Now() - dialog_shown_time_;
-        dialog_shown_time_ = base::TimeTicks();
+    default:
+      if (state_ == DialogState::kShowing) {
+        AccumulateVisibleTime();
+        state_ = DialogState::kSuspended;
       }
-      is_suspended_ = true;
       break;
     case ui::ModalDialogWrapper::DismissalCause::TAB_DESTROYED:
     case ui::ModalDialogWrapper::DismissalCause::WEB_CONTENTS_DESTROYED:
@@ -375,7 +465,7 @@ void SuspiciousSiteControllerAndroid::CloseDialog(
       base::UmaHistogramEnumeration(
           "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
           UserInteraction::kCloseTab);
-      is_suspended_ = true;
+      state_ = DialogState::kSuspended;
       break;
     case ui::ModalDialogWrapper::DismissalCause::TOUCH_OUTSIDE:
     case ui::ModalDialogWrapper::DismissalCause::ACTION_ON_CONTENT:
@@ -385,11 +475,7 @@ void SuspiciousSiteControllerAndroid::CloseDialog(
           "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
           UserInteraction::kDismissed);
       MaybeTriggerHatsSurvey(UserChoice::kDismiss);
-      is_suspended_ = false;
-      break;
-    default:
-      is_closing_ = true;
-      is_suspended_ = false;
+      state_ = DialogState::kDismissed;
       break;
   }
 
@@ -425,6 +511,127 @@ void SuspiciousSiteControllerAndroid::HandleBackNavigation(
   // NOTE: Calling RemoveUserData synchronously destroys this object, so there
   // must be no member accesses after this point.
   contents->RemoveUserData(UserDataKey());
+}
+
+void SuspiciousSiteControllerAndroid::
+    MaybeRestoreDialogAfterAbortedNavigation() {
+  if (!web_contents() || web_contents()->IsBeingDestroyed() ||
+      state_ != DialogState::kDismissedByNavigation ||
+      web_contents()->HasUncommittedNavigationInPrimaryMainFrame()) {
+    return;
+  }
+  state_ = DialogState::kSuspended;
+  MaybeShowDialog();
+}
+
+bool SuspiciousSiteControllerAndroid::HasFlaggedNavigationCommitted() const {
+  if (!navigation_id_.has_value()) {
+    return false;
+  }
+  if (has_shown_ || navigation_committed_) {
+    return true;
+  }
+  if (!web_contents()) {
+    return false;
+  }
+  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
+  return tracker &&
+         tracker->GetNavigationCommittedTimestamp(navigation_id_.value())
+             .has_value();
+}
+
+void SuspiciousSiteControllerAndroid::MarkFlaggedNavigationCommitted(
+    content::RenderFrameHost& committed_rfh) {
+  CHECK(!committed_rfh.IsErrorDocument());
+  navigation_committed_ = true;
+  const GURL& url = committed_rfh.GetLastCommittedURL();
+  const std::string_view warning_host = GetWarningSiteHost();
+  if (!IsFlaggedNavigationSuperseded() && url.is_valid() &&
+      url.SchemeIsHTTPOrHTTPS() && url.has_host() && !warning_host.empty() &&
+      url.host() == warning_host) {
+    flagged_document_ = committed_rfh.GetWeakDocumentPtr();
+  }
+  CaptureOriginalReferrer();
+}
+
+void SuspiciousSiteControllerAndroid::CaptureOriginalReferrer() {
+  if (!web_contents() || current_referrer_url_.has_value()) {
+    return;
+  }
+  const content::NavigationEntry* entry = GetUnsupersededHttpCommittedEntry();
+  current_referrer_url_ = entry ? entry->GetReferrer().url : GURL();
+}
+
+void SuspiciousSiteControllerAndroid::AccumulateVisibleTime() {
+  if (!dialog_shown_time_.is_null()) {
+    survey_state_.accumulated_visible_time +=
+        base::TimeTicks::Now() - dialog_shown_time_;
+    dialog_shown_time_ = base::TimeTicks();
+  }
+}
+
+bool SuspiciousSiteControllerAndroid::IsFlaggedNavigationSuperseded() const {
+  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
+  return tracker && navigation_id_.has_value() &&
+         tracker->IsNavigationSuperseded(navigation_id_.value());
+}
+
+const content::NavigationEntry*
+SuspiciousSiteControllerAndroid::GetUnsupersededHttpCommittedEntry() const {
+  CHECK(web_contents());
+  if (IsFlaggedNavigationSuperseded()) {
+    return nullptr;
+  }
+  const content::NavigationEntry* entry =
+      web_contents()->GetController().GetLastCommittedEntry();
+  return (entry && entry->GetURL().SchemeIsHTTPOrHTTPS()) ? entry : nullptr;
+}
+
+std::string_view SuspiciousSiteControllerAndroid::GetWarningSiteHost() const {
+  if (resource_.has_value() && resource_->url.is_valid() &&
+      resource_->url.has_host()) {
+    return resource_->url.host();
+  }
+  return std::string_view();
+}
+
+bool SuspiciousSiteControllerAndroid::ShouldPersistWarningForDocument(
+    const content::RenderFrameHost& render_frame_host) const {
+  if (!base::FeatureList::IsEnabled(
+          kSuspiciousSiteWarningPersistOnNonHttpNavigation)) {
+    return false;
+  }
+  if (render_frame_host.IsErrorDocument()) {
+    return false;
+  }
+  if (flagged_document_.AsRenderFrameHostIfValid() == &render_frame_host) {
+    return true;
+  }
+  CHECK(web_contents());
+  CHECK_EQ(&render_frame_host, web_contents()->GetPrimaryMainFrame());
+  if (content::NavigationEntry* entry =
+          web_contents()->GetController().GetLastCommittedEntry();
+      entry && (entry->IsViewSourceMode() ||
+                entry->GetURL().SchemeIs(url::kViewSourceScheme))) {
+    return false;
+  }
+  const GURL& url = render_frame_host.GetLastCommittedURL();
+  if (!url.is_valid() || url.SchemeIsHTTPOrHTTPS() || url.has_host() ||
+      url.SchemeIs(url::kViewSourceScheme)) {
+    return false;
+  }
+  const std::string_view warning_host = GetWarningSiteHost();
+  if (warning_host.empty()) {
+    return false;
+  }
+  const url::SchemeHostPort& origin_tuple =
+      render_frame_host.GetLastCommittedOrigin()
+          .GetTupleOrPrecursorTupleIfOpaque();
+  if (!origin_tuple.IsValid() || (origin_tuple.scheme() != url::kHttpScheme &&
+                                  origin_tuple.scheme() != url::kHttpsScheme)) {
+    return false;
+  }
+  return origin_tuple.host() == warning_host;
 }
 
 void SuspiciousSiteControllerAndroid::OnContinueButtonClicked() {
@@ -525,8 +732,8 @@ void SuspiciousSiteControllerAndroid::MaybeTriggerHatsSurvey(
   // TODO(crbug.com/516759212): Coarsen site origin and referrer origin to
   // eTLD+1.
   std::string referrer_origin;
-  if (current_referrer_url_.is_valid()) {
-    url::Origin origin = url::Origin::Create(current_referrer_url_);
+  if (current_referrer_url_.has_value() && current_referrer_url_->is_valid()) {
+    url::Origin origin = url::Origin::Create(*current_referrer_url_);
     if (!origin.opaque()) {
       referrer_origin = origin.Serialize();
     }
