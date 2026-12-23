@@ -6760,24 +6760,6 @@
             ]
         }
     ],
-    "ContextualTasksBackButtonExpandsSidePanel": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "ContextualTasksBackButtonExpandsSidePanel"
-                    ]
-                }
-            ]
-        }
-    ],
     "ContextualTasksCookiePrefetch": [
         {
             "platforms": [
@@ -6791,24 +6773,6 @@
                     "name": "Enabled",
                     "enable_features": [
                         "ContextualTasksCookiePrefetch"
-                    ]
-                }
-            ]
-        }
-    ],
-    "ContextualTasksDesktop": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "ContextualTasks"
                     ]
                 }
             ]
