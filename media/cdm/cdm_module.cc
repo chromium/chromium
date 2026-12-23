@@ -20,8 +20,6 @@
 #endif
 
 #if BUILDFLAG(ENABLE_CDM_HOST_VERIFICATION)
-#include "base/feature_list.h"
-#include "media/base/media_switches.h"
 #include "media/cdm/cdm_host_files.h"
 #endif  // BUILDFLAG(ENABLE_CDM_HOST_VERIFICATION)
 
@@ -173,8 +171,7 @@ bool CdmModule::Initialize(const base::FilePath& cdm_path) {
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_CDM_HOST_VERIFICATION)
-  if (base::FeatureList::IsEnabled(media::kCdmHostVerification))
-    InitCdmHostVerification(library_.get(), cdm_path_, cdm_host_file_paths);
+  InitCdmHostVerification(library_.get(), cdm_path_, cdm_host_file_paths);
 #endif  // BUILDFLAG(ENABLE_CDM_HOST_VERIFICATION)
 
   ReportLoadResult(kUmaPrefix, CdmLoadResult::kLoadSuccess);

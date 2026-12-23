@@ -423,10 +423,6 @@ BASE_FEATURE(kCastStreamingPerformanceOverlay,
 // A video encoder is allowed to drop a frame in cast mirroring.
 BASE_FEATURE(kCastVideoEncoderFrameDrop, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// CDM host verification is enabled by default. Can be disabled for testing.
-// Has no effect if ENABLE_CDM_HOST_VERIFICATION buildflag is false.
-BASE_FEATURE(kCdmHostVerification, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Elevates the CDM service process' priority to improve media playback
 // performance.
 BASE_FEATURE(kCdmProcessPriorityElevation, base::FEATURE_ENABLED_BY_DEFAULT);
