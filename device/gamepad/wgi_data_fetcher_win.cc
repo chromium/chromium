@@ -26,7 +26,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/hstring_reference.h"
-#include "base/win/windows_version.h"
 #include "device/base/event_utils_winrt.h"
 #include "device/gamepad/dualshock4_controller.h"
 #include "device/gamepad/gamepad_id_list.h"
@@ -155,16 +154,11 @@ void RecordWgiMetaButtonPress() {
 }
 
 // Checks if the provided gamepad has paddles and returns the available
-// quantity. If the Windows version is less then WIN10_RS1 (WIN10.0.14393.0),
-// this function returns 0, since IGamepad2 interface will not be available.
+// quantity.
 uint32_t GetPaddleNumber(
     const Microsoft::WRL::ComPtr<ABI::Windows::Gaming::Input::IGamepad>&
         gamepad) {
   uint32_t num_paddles = 0;
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1) {
-    return num_paddles;
-  }
-
   static constexpr ABI::Windows::Gaming::Input::GamepadButtons kPaddles[] = {
       ABI::Windows::Gaming::Input::GamepadButtons::GamepadButtons_Paddle1,
       ABI::Windows::Gaming::Input::GamepadButtons::GamepadButtons_Paddle2,
