@@ -1,13 +1,15 @@
-caption: Settings for GenAI local foundational model
+caption: Settings for local on-device generative AI models
 
 desc: |-
-  Configure how <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> downloads the foundational GenAI model and uses for inference locally.
+  Configure how <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> downloads local on-device generative AI models and uses them for local inference.
 
-  When the policy is set to Allowed (0) or not set, the model is downloaded automatically, and used for inference.
+  This policy applies only to local on-device generative AI models, including generalist and task-specific models such as <ph name="GEMINI_NANO_MODEL_NAME">Gemini Nano</ph>, <ph name="GEMMA_MODEL_NAME">Gemma</ph>, and generative speech models. It does not apply to non-generative on-device models, such as those used for translation (for example, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME">TranslatorAPIAllowed</ph>) and non-generative speech recognition.
 
-  When the policy is set to Disabled (1), the model will not be downloaded, and the existing model (if already downloaded) will be deleted.
+  When the policy is set to Allowed (0) or not set, <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> can download local on-device generative AI models and use them for local inference. Models are downloaded only when requested by an eligible <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> feature, website, or extension. <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> does not download models proactively at startup or immediately when the policy changes from Disabled (1) to Allowed (0).
 
-  On desktop platforms, model downloading can also be disabled by setting <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME">ComponentUpdatesEnabled</ph> to false.
+  When the policy is set to Disabled (1), <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> does not download or use local on-device generative AI models. This setting takes effect upon policy refresh without requiring a browser restart, immediately canceling active downloads and deleting downloaded models from disk.
+
+  On desktop platforms, model downloading can also be disabled by setting <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME">ComponentUpdatesEnabled</ph> to false. However, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME">GenAILocalFoundationalModelSettings</ph> is recommended when targeting generative AI models. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME">ComponentUpdatesEnabled</ph> disables updates for all non-critical browser components and requires a browser restart to take effect, so it does not stop active downloads immediately.
 
 default: 0
 example_value: 1
@@ -15,10 +17,10 @@ features:
   dynamic_refresh: true
   per_profile: false
 items:
-- caption: Downloads model automatically
+- caption: Allow downloading models only when requested by an eligible <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> feature, website, or extension
   name: Allowed
   value: 0
-- caption: Do not download model
+- caption: Do not download models
   name: Disabled
   value: 1
 owners:
