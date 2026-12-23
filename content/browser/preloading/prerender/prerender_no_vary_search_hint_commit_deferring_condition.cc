@@ -9,7 +9,9 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
@@ -248,7 +250,6 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
 
   // Resume the navigation once the prerender main page has received the
   // headers.
-  CHECK(resume_);
   ResumeNavigation();
 
   // Don't add any more code as "this" may be destroyed by running the
@@ -274,7 +275,7 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
   // We don't need the timer anymore.
   block_until_head_timer_.reset();
 
-  // Resume the navigation if it is still deferred.
+  // Resume the navigation.
   ResumeNavigation();
 
   // Don't add any more code as "this" may be destroyed by running the
@@ -300,18 +301,15 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::
   // posting a task could let a queued prerender response populate
   // No-Vary-Search headers and match activation after recording
   // kTimeoutElapsed.
-  if (resume_) {
-    std::move(resume_).Run();
-  }
+  CHECK(resume_);
+  std::move(resume_).Run();
 
   // Don't add any more code as "this" is destroyed by calling the
   // resume_ callback.
 }
 
 void PrerenderNoVarySearchHintCommitDeferringCondition::ResumeNavigation() {
-  if (!resume_) {
-    return;
-  }
+  CHECK(resume_);
   if (base::FeatureList::IsEnabled(kPrerenderAsyncResumeNoVarySearchHint)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, std::move(resume_));
@@ -329,6 +327,8 @@ PrerenderNoVarySearchHintCommitDeferringCondition::GetTimerTaskRunner() {
 
 bool PrerenderNoVarySearchHintCommitDeferringCondition::
     MaybeStopWaitingOnHeaders() {
+  // `observation_` and `resume_` are always set and cleared together.
+  CHECK_EQ(observation_.IsObserving(), !resume_.is_null());
   if (!observation_.IsObserving()) {
     return false;
   }
