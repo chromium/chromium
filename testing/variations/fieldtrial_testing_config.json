@@ -16111,26 +16111,6 @@
             ]
         }
     ],
-    "OnDeviceCategoryClassifierAndroid": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_4GB",
-                    "params": {
-                        "PassageEmbedderMinRequiredRamMb": "4096"
-                    },
-                    "enable_features": [
-                        "OnDeviceCategoryClassifier",
-                        "PassageEmbedder"
-                    ]
-                }
-            ]
-        }
-    ],
     "OnDeviceModelAsrSpeculativeDecoding": [
         {
             "platforms": [
@@ -16704,6 +16684,25 @@
                     "name": "Enabled_20261209",
                     "enable_features": [
                         "PageContentStoreLimitSqliteCacheSize"
+                    ]
+                }
+            ]
+        }
+    ],
+    "PageEmbeddingsDarkExperimentAndroidDesktop": [
+        {
+            "platforms": [
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledContinuous_20261202",
+                    "params": {
+                        "mode": "continuous"
+                    },
+                    "enable_features": [
+                        "PageEmbeddingsDarkExperiment",
+                        "PassageEmbedder"
                     ]
                 }
             ]
