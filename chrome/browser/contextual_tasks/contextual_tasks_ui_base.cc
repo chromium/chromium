@@ -793,13 +793,7 @@ base::DictValue ContextualTasksUIBase::GetContextualTasksLoadTimeData(
   dict.Set("isSignedIn", cookie_account.has_value() &&
                              !cookie_account->signed_out &&
                              cookie_account->valid);
-  dict.Set(
-      "expandButtonEnabled",
-      contextual_tasks::
-              IsContextualTasksSidePanelRearchitectureExpandToFullTabEnabled() &&
-          is_eligible &&
-          contextual_tasks::GetExpandButtonOption() ==
-              contextual_tasks::ExpandButtonOption::kSidePanelExpandButton);
+  dict.Set("expandButtonEnabled", false);
   dict.Set("profileAvatarUrl",
            contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()
                ? GetProfileAvatarUrl(profile, GURL()).spec()
@@ -899,12 +893,6 @@ void ContextualTasksUIBase::CreatePageHandler(
 #endif
   if (IsAiPage()) {
     NotifyAiPageStatusChanged(true);
-  }
-  if (contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()) {
-    if (ContextualTasksPanelController* panel_controller =
-            GetPanelController()) {
-      panel_controller->NotifyExpandToFullTabStateChanged();
-    }
   }
   if (GetThreadTitle().has_value() && toolbar_page_) {
     toolbar_page_->SetThreadTitle(*GetThreadTitle());
@@ -1427,9 +1415,6 @@ void ContextualTasksUIBase::SetIsAiPage(bool is_ai_page) {
   if (!panel_controller) {
     return;
   }
-  if (contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()) {
-    panel_controller->NotifyExpandToFullTabStateChanged();
-  }
   // This runs on every committed navigation of the results page, in both the
   // inner-frame and rearchitected panel layouts, so it doubles as the
   // results-page-changed signal.
@@ -1437,9 +1422,7 @@ void ContextualTasksUIBase::SetIsAiPage(bool is_ai_page) {
 }
 
 bool ContextualTasksUIBase::CanExpandToFullTab() const {
-  return contextual_tasks::
-             IsContextualTasksSidePanelRearchitectureExpandToFullTabEnabled() &&
-         is_ai_page_ && is_contextual_tasks_eligible_on_init_;
+  return false;
 }
 
 void ContextualTasksUIBase::UpdateExpandButtonEnabled(bool enabled) {

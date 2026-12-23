@@ -157,11 +157,6 @@ BASE_DECLARE_FEATURE(kContextualTasksRearchitecture);
 // Enables the side panel changes as part of the rearchitecture.
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelRearchitecture);
 
-// Allows the rearchitected side panel to offer expanding the active task into
-// a full tab ("Open in new tab"). Has no effect unless
-// `kContextualTasksSidePanelRearchitecture` is enabled.
-BASE_DECLARE_FEATURE(kContextualTasksSidePanelRearchitectureExpandToFullTab);
-
 // Killswitch for allowing `window.open()` to create windows natively from the
 // desktop rearchitected side panel. Has no effect unless
 // `kContextualTasksSidePanelRearchitecture` is enabled.
@@ -804,8 +799,6 @@ extern bool GetIsWebpageApcComparisonEnabled();
 
 extern bool IsContextualTasksRearchitectureEnabled();
 extern bool IsContextualTasksSidePanelRearchitectureEnabled();
-// Returns whether the rearchitected side panel may expand to a full tab.
-extern bool IsContextualTasksSidePanelRearchitectureExpandToFullTabEnabled();
 // Returns whether the rearchitected side panel allows native `window.open()`.
 extern bool IsContextualTasksSidePanelAllowWindowOpenEnabled();
 extern bool IsContextualTasksClobberActiveTabEnabled();
