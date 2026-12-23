@@ -1,6 +1,6 @@
 {
-  "version": "101.7",
-  "log_list_timestamp": "2026-12-22T13:45:26Z",
+  "version": "103.0",
+  "log_list_timestamp": "2026-12-23T13:59:01Z",
   "operators": [
     {
       "name": "Google",
@@ -733,24 +733,6 @@
           "temporal_interval": {
             "start_inclusive": "2027-06-18T00:00:00Z",
             "end_exclusive": "2027-12-16T00:00:00Z"
-          }
-        },
-        {
-          "name": "letsencrypt_willow2026h2",
-          "description": "Let's Encrypt Willow2026h2",
-          "log_id": "qCbL4wrGNRJGUz/gZfFPGdluGQgTxB3ZbXkAsxI8VSc=",
-          "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEp8wH8R6zfM+UhsQq5un+lPdNTDkzcgkWLi1DwyqU6T00mtP5/CuGjvpw4mIz89I6KV5ZvhRHt5ZTF6qe24pqiA==",
-          "submission_url": "https://log.willow.ct.letsencrypt.org/2026h2/",
-          "monitoring_url": "https://mon.willow.ct.letsencrypt.org/2026h2/",
-          "mmd": 60,
-          "state": {
-            "usable": {
-              "timestamp": "2025-11-27T03:00:00Z"
-            }
-          },
-          "temporal_interval": {
-            "start_inclusive": "2026-06-17T00:00:00Z",
-            "end_exclusive": "2026-12-16T00:00:00Z"
           }
         },
         {
@@ -1642,8 +1624,8 @@
           "monitoring_url": "https://selene.mon.ct.harica.eu/selene2027h1/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-10-13T13:55:00Z"
+            "usable": {
+              "timestamp": "2026-12-23T14:05:00Z"
             }
           },
           "temporal_interval": {
@@ -1660,8 +1642,8 @@
           "monitoring_url": "https://selene.mon.ct.harica.eu/selene2027h2/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-10-13T13:55:00Z"
+            "usable": {
+              "timestamp": "2026-12-23T14:05:00Z"
             }
           },
           "temporal_interval": {
@@ -1678,8 +1660,8 @@
           "monitoring_url": "https://selene.mon.ct.harica.eu/selene2028h1/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-10-13T13:55:00Z"
+            "usable": {
+              "timestamp": "2026-12-23T14:05:00Z"
             }
           },
           "temporal_interval": {
@@ -1696,8 +1678,8 @@
           "monitoring_url": "https://selene.mon.ct.harica.eu/selene2028h2/",
           "mmd": 60,
           "state": {
-            "qualified": {
-              "timestamp": "2026-10-13T13:55:00Z"
+            "usable": {
+              "timestamp": "2026-12-23T14:05:00Z"
             }
           },
           "temporal_interval": {
