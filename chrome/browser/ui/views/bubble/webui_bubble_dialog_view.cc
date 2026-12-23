@@ -19,6 +19,7 @@
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/widget/widget.h"
 
@@ -189,8 +190,15 @@ void WebUIBubbleDialogView::ShowUI() {
       GetWidget()->IsClosed()) {
     return;
   }
-  GetWidget()->Show();
-  web_view_->GetWebContents()->Focus();
+  if (GetWidget()->CanActivate()) {
+    GetWidget()->Show();
+    web_view_->GetWebContents()->Focus();
+  } else {
+    // Focusing the contents of a non-activatable bubble can activate it on some
+    // platforms, so focus the contents once the bubble is activated instead.
+    GetWidget()->ShowInactive();
+    GetWidget()->GetFocusManager()->SetStoredFocusView(web_view_);
+  }
 }
 
 void WebUIBubbleDialogView::CloseUI() {

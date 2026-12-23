@@ -234,12 +234,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   ASSERT_TRUE(ShowForHover(controller));
   EXPECT_FALSE(GetBubbleWidget(controller)->CanActivate());
   EXPECT_FALSE(GetBubbleWidget(controller)->IsActive());
-#if !BUILDFLAG(IS_WIN)
-  // TODO(erikchen): On Windows, WebUIBubbleDialogView::ShowUI() focuses the
-  // bubble's WebContents, which deactivates the browser window even though the
-  // bubble can't activate.
   EXPECT_TRUE(browser_view()->GetWidget()->IsActive());
-#endif  // !BUILDFLAG(IS_WIN)
 
   // Reshowing cached contents shows the bubble synchronously, which must not
   // activate it either.
@@ -251,12 +246,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
                   ->bubble_using_cached_web_contents());
   EXPECT_FALSE(GetBubbleWidget(controller)->CanActivate());
   EXPECT_FALSE(GetBubbleWidget(controller)->IsActive());
-#if !BUILDFLAG(IS_WIN)
-  // TODO(erikchen): On Windows, WebUIBubbleDialogView::ShowUI() focuses the
-  // bubble's WebContents, which deactivates the browser window even though the
-  // bubble can't activate.
   EXPECT_TRUE(browser_view()->GetWidget()->IsActive());
-#endif  // !BUILDFLAG(IS_WIN)
 }
 
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,

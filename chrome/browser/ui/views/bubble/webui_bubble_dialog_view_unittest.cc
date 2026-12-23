@@ -20,6 +20,7 @@
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/unique_widget_ptr.h"
 
@@ -210,6 +211,23 @@ TEST_P(WebUIBubbleDialogViewTest, ShowUIAndCloseUIWithoutWidget) {
   EXPECT_EQ(nullptr, bubble_dialog->GetWidget());
   bubble_dialog->ShowUI();
   bubble_dialog->CloseUI();
+}
+
+TEST_P(WebUIBubbleDialogViewTest, ShowUIDoesNotActivateNonActivatableBubble) {
+  ASSERT_TRUE(web_view()->GetWebContents());
+  bubble_dialog_view()->SetCanActivate(false);
+  bubble_dialog_view()->ShowUI();
+  EXPECT_FALSE(bubble_widget()->IsActive());
+  EXPECT_EQ(nullptr, bubble_widget()->GetFocusManager()->GetFocusedView());
+}
+
+TEST_P(WebUIBubbleDialogViewTest,
+       ShowUISetsStoredFocusViewForNonActivatableBubble) {
+  ASSERT_TRUE(web_view()->GetWebContents());
+  bubble_dialog_view()->SetCanActivate(false);
+  bubble_dialog_view()->ShowUI();
+  EXPECT_EQ(web_view(),
+            bubble_widget()->GetFocusManager()->GetStoredFocusView());
 }
 
 TEST_P(WebUIBubbleDialogViewTest, DraggableRegionIsReflectedInHitTest) {
