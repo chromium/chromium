@@ -3767,6 +3767,8 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 <!-- LINT.IfChange(Autofill.Bubble.Queue.TimeInQueue.BubbleType) -->
 
   <token key="BubbleType">
+    <variant name="CrossDeviceSigninPromo"
+        summary="Cross-device sign-in QR promo bubble."/>
     <variant name="FilledCardInformation"
         summary="Filled card information bubble."/>
     <variant name="GmailOtpOptIn" summary="Gmail OTP opt-in bubble."/>

@@ -1175,6 +1175,63 @@ TEST_F(BubbleManagerImplTest, RemovePendingBubble_DoesNotAffectActiveBubble) {
   EXPECT_TRUE(card_controller->IsShowingBubble());
 }
 
+// Tests that `kCrossDeviceSigninPromo` sits below save prompts and above
+// passive notices/offers: passive bubbles queue behind it and show once it
+// closes, while save prompts preempt it without re-queueing when
+// `CanBeReshown()` is false.
+TEST_F(BubbleManagerImplTest, CrossDeviceSigninPromo_PriorityAndNonReshowable) {
+  std::unique_ptr<MockBubbleController> promo_controller =
+      CreateController(BubbleType::kCrossDeviceSigninPromo);
+  ON_CALL(*promo_controller, CanBeReshown()).WillByDefault(Return(false));
+  std::unique_ptr<MockBubbleController> offer_controller =
+      CreateController(BubbleType::kOfferNotification);
+  std::unique_ptr<MockBubbleController> address_controller =
+      CreateController(BubbleType::kSaveUpdateAddress);
+
+  EXPECT_EQ(bubble_manager().GetActiveBubble(), nullptr);
+  EXPECT_CALL(*promo_controller, ShowBubble());
+  bubble_manager().RequestShowController(*promo_controller,
+                                         /*force_show=*/false);
+  ASSERT_TRUE(promo_controller->IsShowingBubble());
+  EXPECT_EQ(bubble_manager().GetActiveBubble(), promo_controller.get());
+
+  // Lower-priority passive bubbles queue behind the promo instead of opening on
+  // top.
+  EXPECT_CALL(*offer_controller, ShowBubble()).Times(0);
+  bubble_manager().RequestShowController(*offer_controller,
+                                         /*force_show=*/false);
+  EXPECT_TRUE(promo_controller->IsShowingBubble());
+  EXPECT_FALSE(offer_controller->IsShowingBubble());
+  EXPECT_EQ(bubble_manager().GetActiveBubble(), promo_controller.get());
+  EXPECT_TRUE(bubble_manager().HasPendingBubbleOfSameType(
+      BubbleType::kOfferNotification));
+
+  // Higher-priority save prompts preempt the promo without re-queueing it.
+  EXPECT_CALL(*promo_controller,
+              HideBubble(/*initiated_by_bubble_manager=*/true));
+  EXPECT_CALL(*address_controller, ShowBubble());
+  bubble_manager().RequestShowController(*address_controller,
+                                         /*force_show=*/false);
+  EXPECT_FALSE(promo_controller->IsShowingBubble());
+  EXPECT_TRUE(address_controller->IsShowingBubble());
+  EXPECT_EQ(bubble_manager().GetActiveBubble(), address_controller.get());
+  EXPECT_FALSE(bubble_manager().HasPendingBubbleOfSameType(
+      BubbleType::kCrossDeviceSigninPromo));
+
+  // Closing the preempting prompt resumes the queued offer bubble rather than
+  // re-showing the promo.
+  EXPECT_CALL(*promo_controller, ShowBubble()).Times(0);
+  EXPECT_CALL(*offer_controller, ShowBubble());
+  bubble_manager().OnBubbleHiddenByController(*address_controller,
+                                              /*show_next_bubble=*/true);
+  EXPECT_TRUE(offer_controller->IsShowingBubble());
+  EXPECT_EQ(bubble_manager().GetActiveBubble(), offer_controller.get());
+
+  // An active controller that is no longer showing its bubble is not reported.
+  ON_CALL(*offer_controller, IsShowingBubble()).WillByDefault(Return(false));
+  EXPECT_EQ(bubble_manager().GetActiveBubble(), nullptr);
+}
+
 struct BubblePriorityTestCase {
   std::string test_name;
   bool prioritize_payments_over_autofill_ai;

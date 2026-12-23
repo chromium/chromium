@@ -43,7 +43,9 @@ enum class BubbleType {
   kWalletReminderNotice = 13,
   // Denotes bubble for Gmail OTP opt-in.
   kGmailOtpOptIn = 14,
-  kMaxValue = kGmailOtpOptIn
+  // Denotes post-save cross-device sign-in QR promo bubble.
+  kCrossDeviceSigninPromo = 15,
+  kMaxValue = kCrossDeviceSigninPromo
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/autofill/enums.xml:AutofillBubbleType)
 
