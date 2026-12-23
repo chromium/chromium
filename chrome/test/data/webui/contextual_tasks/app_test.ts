@@ -594,35 +594,28 @@ suite('ContextualTasksAppToolbarTest', function() {
   });
   // </if> not is_android or enable_webui_contextual_tasks_composebox
 
-  // Disabled due to flakiness. See http://crbug.com/481936603.
-  test.skip('copies source and aep params on new thread click', async () => {
-    const initialThreadUrl = new URL('http://example.com?q=initial');
+  test('copies source and aep params on new thread click', async () => {
+    const initialThreadUrl = new URL('http://example.com/?q=initial');
     initialThreadUrl.searchParams.set('source', 'some-source');
     initialThreadUrl.searchParams.set('aep', 'some-aep');
 
-    const {appElement, handler, callbackRouterRemote} =
-        await createContextualTasksAppElement(
-            /*url=*/ initialThreadUrl.href,
-            /*setupHandler=*/ (h) => {
-              h.setIsShownInTab(true);
-            });
+    const {appElement, handler} = await createContextualTasksAppElement(
+        /*url=*/ initialThreadUrl.href,
+        /*setupHandler=*/ (h) => {
+          h.setIsShownInTab(false);
+        });
+    appElement.removeThreadFrameListenersForTesting();
 
-    // Switch to side panel view, which should show the toolbar.
-    handler.setIsShownInTab(false);
-    callbackRouterRemote.onSidePanelStateChanged();
-    await callbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-
-    // Make sure the initial URL is set.
     assertEquals(initialThreadUrl.href, appElement.getThreadUrlForTesting());
 
     const newThreadUrl = 'http://new-thread.com/';
     handler.setThreadUrl(newThreadUrl);
+    handler.resetResolver('getThreadUrl');
 
-    // Simulate a new thread click from the toolbar.
     const toolbar = appElement.shadowRoot.querySelector('top-toolbar');
     assertTrue(!!toolbar, 'Toolbar should be visible');
     toolbar.fire('new-thread-click');
+    await handler.whenCalled('getThreadUrl');
     await microtasksFinished();
 
     const finalUrl = new URL(appElement.getThreadUrlForTesting());

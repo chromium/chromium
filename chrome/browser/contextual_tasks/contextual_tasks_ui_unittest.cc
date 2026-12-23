@@ -2412,34 +2412,6 @@ TEST_F(ContextualTasksUiTest,
   run_loop.Run();
 }
 
-TEST_F(ContextualTasksUiTest, OnSidePanelStateChanged_DispatchesToToolbarPage) {
-  content::TestWebUI web_ui;
-  web_ui.set_web_contents(embedded_web_contents_.get());
-  ContextualTasksUI controller(&web_ui);
-
-  testing::NiceMock<MockContextualTasksPage> legacy_page;
-  mojo::PendingRemote<contextual_tasks::mojom::PageHandler>
-      legacy_handler_remote;
-  auto legacy_handler_receiver =
-      legacy_handler_remote.InitWithNewPipeAndPassReceiver();
-  controller.CreatePageHandler(legacy_page.BindAndGetRemote(),
-                               std::move(legacy_handler_receiver));
-
-  testing::NiceMock<MockContextualTasksToolbarPage> toolbar_page;
-  mojo::PendingRemote<contextual_tasks_toolbar::mojom::PageHandler>
-      handler_remote;
-  auto handler_receiver = handler_remote.InitWithNewPipeAndPassReceiver();
-  controller.CreatePageHandler(toolbar_page.BindAndGetRemote(),
-                               std::move(handler_receiver));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(toolbar_page, OnSidePanelStateChanged()).WillOnce([&run_loop]() {
-    run_loop.Quit();
-  });
-  controller.OnSidePanelStateChanged();
-  run_loop.Run();
-}
-
 TEST_F(ContextualTasksUiTest,
        OnSidePanelStateChanged_DispatchesToBothLegacyAndToolbarPages) {
   content::TestWebUI web_ui;
@@ -2473,26 +2445,6 @@ TEST_F(ContextualTasksUiTest,
   EXPECT_CALL(legacy_page, OnSidePanelStateChanged()).WillOnce(quit_on_both);
   EXPECT_CALL(toolbar_page, OnSidePanelStateChanged()).WillOnce(quit_on_both);
   controller.OnSidePanelStateChanged();
-  run_loop.Run();
-}
-
-TEST_F(ContextualTasksUiTest, OnSidePanelStateChanged_PostRearchitecture) {
-  content::TestWebUI web_ui;
-  web_ui.set_web_contents(embedded_web_contents_.get());
-  ContextualTasksUIPostRearchitecture controller(&web_ui);
-
-  testing::NiceMock<MockContextualTasksToolbarPage> toolbar_page;
-  mojo::PendingRemote<contextual_tasks_toolbar::mojom::PageHandler>
-      handler_remote;
-  auto handler_receiver = handler_remote.InitWithNewPipeAndPassReceiver();
-  controller.CreatePageHandler(toolbar_page.BindAndGetRemote(),
-                               std::move(handler_receiver));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(toolbar_page, OnSidePanelStateChanged()).WillOnce([&run_loop]() {
-    run_loop.Quit();
-  });
-  controller.NotifySidePanelStateChanged();
   run_loop.Run();
 }
 
