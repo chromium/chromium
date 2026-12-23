@@ -553,52 +553,54 @@ TEST_F(ContextualTasksUtilsTest,
 }
 
 TEST_F(ContextualTasksUtilsTest, GetSearchHandshakeMessageProto_Capabilities) {
+  using HandshakePing = lens::ClientToSearchMessage::HandshakePing;
+
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       /*enabled_features=*/{kContextualTasksForceEntryPointEligibility},
       /*disabled_features=*/{kContextualTasksRearchitecture});
 
-  // Regular profile with tab sharing enabled includes both `TABS` and `LENS`.
+  // Regular profile with tab sharing enabled includes `TABS`, `LENS`, and
+  // `LENS_CHIP_CORNER_CLOSE`.
   lens::ClientToSearchMessage regular_msg =
       GetSearchHandshakeMessageProto(profile_.get());
   ASSERT_TRUE(regular_msg.has_handshake_ping());
-  EXPECT_THAT(
-      regular_msg.handshake_ping().capabilities(),
-      testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::TABS,
-                           lens::ClientToSearchMessage::HandshakePing::LENS));
+  EXPECT_THAT(regular_msg.handshake_ping().capabilities(),
+              testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
 
   // Incognito (OTR) profile omits `TABS` when rearchitecture is disabled.
   Profile* otr_profile = profile_->GetPrimaryOTRProfile(true);
   lens::ClientToSearchMessage otr_msg =
       GetSearchHandshakeMessageProto(otr_profile);
   ASSERT_TRUE(otr_msg.has_handshake_ping());
-  EXPECT_THAT(
-      otr_msg.handshake_ping().capabilities(),
-      testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::LENS));
+  EXPECT_THAT(otr_msg.handshake_ping().capabilities(),
+              testing::ElementsAre(HandshakePing::LENS,
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
 
-  // Incognito (OTR) profile includes `TABS` and `LENS` when rearchitecture is
-  // enabled.
+  // Incognito (OTR) profile includes `TABS`, `LENS`, and
+  // `LENS_CHIP_CORNER_CLOSE` when rearchitecture is enabled.
   {
     base::test::ScopedFeatureList rearch_feature_list;
     rearch_feature_list.InitAndEnableFeature(kContextualTasksRearchitecture);
     lens::ClientToSearchMessage otr_rearch_msg =
         GetSearchHandshakeMessageProto(otr_profile);
     ASSERT_TRUE(otr_rearch_msg.has_handshake_ping());
-    EXPECT_THAT(
-        otr_rearch_msg.handshake_ping().capabilities(),
-        testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::TABS,
-                             lens::ClientToSearchMessage::HandshakePing::LENS));
+    EXPECT_THAT(otr_rearch_msg.handshake_ping().capabilities(),
+                testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
+                                     HandshakePing::LENS_CHIP_CORNER_CLOSE));
   }
 
-  // Null profile omits `TABS` and includes only `LENS`.
+  // Null profile omits `TABS` and includes `LENS` and `LENS_CHIP_CORNER_CLOSE`.
   lens::ClientToSearchMessage null_msg =
       GetSearchHandshakeMessageProto(nullptr);
   ASSERT_TRUE(null_msg.has_handshake_ping());
-  EXPECT_THAT(
-      null_msg.handshake_ping().capabilities(),
-      testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::LENS));
+  EXPECT_THAT(null_msg.handshake_ping().capabilities(),
+              testing::ElementsAre(HandshakePing::LENS,
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
 
-  // Disabling context sharing via pref omits `TABS` and includes only `LENS`.
+  // Disabling context sharing via pref omits `TABS` and includes `LENS` and
+  // `LENS_CHIP_CORNER_CLOSE`.
   profile_->GetPrefs()->SetInteger(
       contextual_search::kSearchContentSharingSettings,
       static_cast<int>(
@@ -606,9 +608,9 @@ TEST_F(ContextualTasksUtilsTest, GetSearchHandshakeMessageProto_Capabilities) {
   lens::ClientToSearchMessage disabled_pref_msg =
       GetSearchHandshakeMessageProto(profile_.get());
   ASSERT_TRUE(disabled_pref_msg.has_handshake_ping());
-  EXPECT_THAT(
-      disabled_pref_msg.handshake_ping().capabilities(),
-      testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::LENS));
+  EXPECT_THAT(disabled_pref_msg.handshake_ping().capabilities(),
+              testing::ElementsAre(HandshakePing::LENS,
+                                   HandshakePing::LENS_CHIP_CORNER_CLOSE));
 }
 
 TEST_F(ContextualTasksUtilsTest, IsUrlValidForContextSharing) {

@@ -1092,6 +1092,8 @@ lens::ClientToSearchMessage GetSearchHandshakeMessageProto(Profile* profile) {
     ping->add_capabilities(lens::ClientToSearchMessage::HandshakePing::TABS);
   }
   ping->add_capabilities(lens::ClientToSearchMessage::HandshakePing::LENS);
+  ping->add_capabilities(
+      lens::ClientToSearchMessage::HandshakePing::LENS_CHIP_CORNER_CLOSE);
   return message;
 }
 

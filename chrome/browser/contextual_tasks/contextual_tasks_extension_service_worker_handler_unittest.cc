@@ -515,10 +515,12 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
 
 TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
        HandshakeCapabilitiesReflectTabSharingEligibility) {
+  using HandshakePing = lens::ClientToSearchMessage::HandshakePing;
   const std::string document_id = GetMainFrameDocumentId();
 
   // When `CanShareTabContext()` is false (no eligibility forced or `AimService`
-  // configured), `TABS` is omitted and `LENS` is included.
+  // configured), `TABS` is omitted and `LENS` and `LENS_CHIP_CORNER_CLOSE` are
+  // included.
   {
     base::test::TestFuture<mojo_base::ProtoWrapper> handshake_future;
     handler_->GetHandshakeMessage(document_id, handshake_future.GetCallback());
@@ -527,12 +529,13 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
         handshake_wrapper.As<lens::ClientToSearchMessage>();
     ASSERT_TRUE(handshake.has_value());
     ASSERT_TRUE(handshake->has_handshake_ping());
-    EXPECT_THAT(
-        handshake->handshake_ping().capabilities(),
-        testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::LENS));
+    EXPECT_THAT(handshake->handshake_ping().capabilities(),
+                testing::ElementsAre(HandshakePing::LENS,
+                                     HandshakePing::LENS_CHIP_CORNER_CLOSE));
   }
 
-  // When `CanShareTabContext()` is true, both `TABS` and `LENS` are included.
+  // When `CanShareTabContext()` is true, `TABS`, `LENS`, and
+  // `LENS_CHIP_CORNER_CLOSE` are included.
   {
     base::test::ScopedFeatureList force_eligibility;
     force_eligibility.InitAndEnableFeature(
@@ -545,10 +548,9 @@ TEST_F(ContextualTasksExtensionServiceWorkerHandlerTest,
         handshake_wrapper.As<lens::ClientToSearchMessage>();
     ASSERT_TRUE(handshake.has_value());
     ASSERT_TRUE(handshake->has_handshake_ping());
-    EXPECT_THAT(
-        handshake->handshake_ping().capabilities(),
-        testing::ElementsAre(lens::ClientToSearchMessage::HandshakePing::TABS,
-                             lens::ClientToSearchMessage::HandshakePing::LENS));
+    EXPECT_THAT(handshake->handshake_ping().capabilities(),
+                testing::ElementsAre(HandshakePing::TABS, HandshakePing::LENS,
+                                     HandshakePing::LENS_CHIP_CORNER_CLOSE));
   }
 }
 
