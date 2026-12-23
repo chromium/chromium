@@ -5589,9 +5589,6 @@
                         "LensAimSuggestions",
                         "LensOverlaySuggestionsMigration",
                         "LensSearchReinvocationAffordance"
-                    ],
-                    "disable_features": [
-                        "LensAimSuggestionsGradientBackground"
                     ]
                 }
             ]

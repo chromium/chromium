@@ -89,9 +89,6 @@ LensSidePanelUntrustedUI::LensSidePanelUntrustedUI(content::WebUI* web_ui)
       lens::features::ShouldEnableSummarizeHintForContextualSuggest());
   html_source->AddBoolean("enableLensAimSuggestions",
                           lens::features::GetAimSuggestionsEnabled());
-  html_source->AddBoolean(
-      "enableLensAimSuggestionsGradientBackground",
-      lens::features::GetAimSuggestionsGradientBackgroundEnabled());
 
   html_source->AddBoolean("enableFloatingGForHeader", false);
   html_source->AddBoolean("enableClientSideAimHeader", false);

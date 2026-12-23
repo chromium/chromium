@@ -379,31 +379,6 @@ side-panel-error-page {
   position: absolute;
 }
 
-/* When the gradient is enabled, the container only spans the height of the composebox and dropdown. */
-:host(
-    [enable-lens-aim-suggestions][enable-lens-aim-suggestions-gradient-background][is-composebox-focused]
-  )
-  #composeboxContainer:has(#composebox[show-dropdown]) {
-  height: var(--composebox-container-height);
-  background-color: var(--search-background-color);
-  inset-block-start: auto;
-}
-
-:host(
-    [enable-lens-aim-suggestions][enable-lens-aim-suggestions-gradient-background][is-composebox-focused]
-  )
-  #composeboxContainer:has(#composebox[show-dropdown])::before {
-  /* The gradient should have more spread when the dropdown is showing. */
-  background: linear-gradient(
-    to top,
-    rgba(var(--search-background-color-rgb), 1) 65vh,
-    rgba(var(--search-background-color-rgb), 0.9) 75vh,
-    transparent
-  );
-  /* Calculates the height between the header and the composebox container. */
-  inset: calc(-1 * (100vh - var(--aim-header-height) - var(--composebox-container-height))) 0 0;
-}
-
 :host([enable-lens-aim-suggestions][is-composebox-focused])
   #composeboxContainer:has(#composebox[show-dropdown]) {
   background-color: var(--search-background-color);

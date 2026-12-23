@@ -125,10 +125,6 @@ BASE_DECLARE_FEATURE(kLensOverlayForceEmptyCsbQuery);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensAimSuggestions);
 
-// Enables configuring the gradient background for AIM suggestions.
-COMPONENT_EXPORT(LENS_FEATURES)
-BASE_DECLARE_FEATURE(kLensAimSuggestionsGradientBackground);
-
 
 // Enables handling for the video citations feature.
 COMPONENT_EXPORT(LENS_FEATURES)
@@ -701,10 +697,6 @@ extern bool ShowContextualSearchboxZeroPrefixSuggest();
 // Whether lens should show AIM suggestions.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool GetAimSuggestionsEnabled();
-
-// Whether lens should show AIM suggestions with a gradient background.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool GetAimSuggestionsGradientBackgroundEnabled();
 
 // Enum for the parameter values.
 enum class LensAimSuggestionsType {

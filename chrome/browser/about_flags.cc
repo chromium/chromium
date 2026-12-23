@@ -10204,12 +10204,6 @@ const FeatureEntry kFeatureEntries[] = {
                                     kLensAimSuggestionsVariations,
                                     "LensAimSuggestions")},
 
-    {"lens-aim-gradient-suggest-background",
-     flag_descriptions::kLensAimSuggestionsGradientBackgroundName,
-     flag_descriptions::kLensAimSuggestionsGradientBackgroundDescription,
-     kOsAll,
-     FEATURE_VALUE_TYPE(lens::features::kLensAimSuggestionsGradientBackground)},
-
 #if BUILDFLAG(IS_ANDROID)
     {"sensitive-content", flag_descriptions::kSensitiveContentName,
      flag_descriptions::kSensitiveContentDescription, kOsAndroid,

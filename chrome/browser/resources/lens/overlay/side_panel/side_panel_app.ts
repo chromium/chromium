@@ -94,10 +94,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
         type: Boolean,
         reflect: true,
       },
-      enableLensAimSuggestionsGradientBackground: {
-        type: Boolean,
-        reflect: true,
-      },
       enableCsbMotionTweaks: {
         type: Boolean,
         reflect: true,
@@ -189,10 +185,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
       loadTimeData.getBoolean('enableClientSideAimHeader');
   protected accessor enableLensAimSuggestions: boolean =
       loadTimeData.getBoolean('enableLensAimSuggestions');
-  // Whether the gradient background for AIM suggestions is enabled via feature
-  // flag.
-  protected accessor enableLensAimSuggestionsGradientBackground: boolean =
-      loadTimeData.getBoolean('enableLensAimSuggestionsGradientBackground');
   protected accessor darkMode: boolean = loadTimeData.getBoolean('darkMode');
   protected accessor toastMessage: string = '';
   // The number of suggestions currently being shown to the user.

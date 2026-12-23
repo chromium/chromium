@@ -3362,12 +3362,6 @@ inline constexpr char kLensAimSuggestionsDescription[] =
     "Enables suggestions in the Lens composebox. This will have an effect "
     "only when the Lens search AIM M3 flag is also enabled.";
 
-inline constexpr char kLensAimSuggestionsGradientBackgroundName[] =
-    "Lens AIM M3 Side Panel Suggestions Gradient Background";
-inline constexpr char kLensAimSuggestionsGradientBackgroundDescription[] =
-    "Enables a gradient background for the Lens composebox dropdown that does "
-    "not cover the entire side panel.";
-
 inline constexpr char kLensUseSeparateRequestIdForViewportImagesName[] =
     "Lens Use Separate Request ID for Viewport Images";
 inline constexpr char kLensUseSeparateRequestIdForViewportImagesDescription[] =

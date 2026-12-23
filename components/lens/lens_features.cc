@@ -94,9 +94,6 @@ BASE_FEATURE(kLensOverlayForceEmptyCsbQuery, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensAimSuggestions, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kLensAimSuggestionsGradientBackground,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kLensVideoCitations, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensUpdatedFeedbackEntrypoint, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -894,11 +891,6 @@ bool GetAimSuggestionsEnabled() {
   return base::FeatureList::IsEnabled(kLensAimSuggestions) &&
          kLensAimSuggestionsType.Get() !=
              LensAimSuggestionsType::kNone;
-}
-
-bool GetAimSuggestionsGradientBackgroundEnabled() {
-  return GetAimSuggestionsEnabled() &&
-         base::FeatureList::IsEnabled(kLensAimSuggestionsGradientBackground);
 }
 
 LensAimSuggestionsType GetLensAimSuggestionsType() {
