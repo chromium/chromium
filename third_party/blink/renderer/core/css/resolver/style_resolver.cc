@@ -691,20 +691,6 @@ static CSSPropertyValueSet* ForcedColorsUserAgentDeclarations() {
   return *decl;
 }
 
-// UA rule: * { overlay: none !important }
-static CSSPropertyValueSet* UniversalOverlayUserAgentDeclaration() {
-  static base::NoDestructor<Persistent<MutableCSSPropertyValueSet>> decl{
-      MakeGarbageCollected<MutableCSSPropertyValueSet>(kHTMLStandardMode)};
-  CHECK(IsMainThread());
-
-  if ((*decl)->IsEmpty()) {
-    (*decl)->SetProperty(CSSPropertyID::kOverlay,
-                         *CSSIdentifierValue::Create(CSSValueID::kNone),
-                         true /* important */);
-  }
-  return *decl;
-}
-
 static void CollectScopedResolversForHostedShadowTrees(
     const Element& element,
     HeapVector<Member<ScopedStyleResolver>, 8>& resolvers) {
@@ -2022,19 +2008,6 @@ void StyleResolver::ApplyBaseStyleNoCache(
     if (IsForcedColorsModeEnabled()) {
       cascade.MutableMatchResult().AddMatchedProperties(
           ForcedColorsUserAgentDeclarations(),
-          /*mixin_parameter_bindings=*/nullptr,
-          {.origin = CascadeOrigin::kUserAgent});
-    }
-
-    if (RuntimeEnabledFeatures::OverlayPropertyEnabled() &&
-        !RuntimeEnabledFeatures::OverlayGlobalRuleRemovalEnabled()) {
-      // UA rule: * { overlay: none !important }
-      // Implemented here because DCHECKs ensures we don't add universal rules
-      // to the UA sheets. Note that this is a universal rule in any namespace.
-      // Adding this to the html.css would only do the override in the HTML
-      // namespace since the sheet has a default namespace.
-      cascade.MutableMatchResult().AddMatchedProperties(
-          UniversalOverlayUserAgentDeclaration(),
           /*mixin_parameter_bindings=*/nullptr,
           {.origin = CascadeOrigin::kUserAgent});
     }

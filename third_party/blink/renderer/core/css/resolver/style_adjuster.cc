@@ -1288,11 +1288,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
   if (!is_document_element && element) {
     if (RuntimeEnabledFeatures::OverlayPropertyEnabled()) {
       if (builder.Overlay() == EOverlay::kAuto) {
-        if (RuntimeEnabledFeatures::OverlayGlobalRuleRemovalEnabled()) {
-          is_in_top_layer = element->IsInTopLayer();
-        } else {
-          is_in_top_layer = true;
-        }
+        is_in_top_layer = element->IsInTopLayer();
       }
     } else {
       is_in_top_layer = element->IsRenderedInTopLayer();

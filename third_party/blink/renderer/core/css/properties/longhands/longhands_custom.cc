@@ -12594,9 +12594,6 @@ const CSSValue* Overlay::CSSValueFromComputedStyleInternal(
     const LayoutObject* object,
     bool allow_visited_style,
     CSSValuePhase value_phase) const {
-  if (!RuntimeEnabledFeatures::OverlayGlobalRuleRemovalEnabled()) {
-    return CSSIdentifierValue::Create(style.Overlay());
-  }
   if (object) {
     if (auto* element = DynamicTo<Element>(object->GetNode())) {
       if (element->IsInTopLayer()) {
