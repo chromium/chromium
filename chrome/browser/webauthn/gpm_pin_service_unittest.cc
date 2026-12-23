@@ -65,7 +65,7 @@ TEST_F(GpmPinServiceTest, NullForGuestProfile) {
   EXPECT_FALSE(GpmPinServiceFactory::GetForProfile(guest.get()));
 }
 
-TEST_F(GpmPinServiceTest, HasCachedPinReturnsFalseAsPlaceholder) {
+TEST_F(GpmPinServiceTest, HasCachedPinReturnsNulloptAsPlaceholder) {
   signin::IdentityTestEnvironment identity_env;
   identity_env.MakePrimaryAccountAvailable("user@example.com",
                                            signin::ConsentLevel::kSignin);
@@ -77,7 +77,7 @@ TEST_F(GpmPinServiceTest, HasCachedPinReturnsFalseAsPlaceholder) {
   base::test::TestFuture<std::optional<bool>> future;
   service.HasCachedPin(account, future.GetCallback());
   EXPECT_FALSE(future.IsReady());
-  EXPECT_EQ(future.Take(), false);
+  EXPECT_EQ(future.Take(), std::nullopt);
 
   service.Shutdown();
 }

@@ -62,7 +62,7 @@ void GpmPinService::SetPin(const CoreAccountInfo& account,
 
 void GpmPinService::HasCachedPin(const CoreAccountInfo& account,
                                  HasCachedPinCallback callback) {
-  // TODO(crbug.com/570170982): Read cached PIN state from Trusted Vault.
+  // TODO(crbug.com/599406071): Read cached PIN state from Trusted Vault.
   FIDO_LOG(EVENT) << "GpmPinService::HasCachedPin called";
   CHECK(callback);
   if (!IsCurrentPrimaryAccount(account)) {
@@ -71,7 +71,7 @@ void GpmPinService::HasCachedPin(const CoreAccountInfo& account,
     return;
   }
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), /*has_pin=*/false));
+      FROM_HERE, base::BindOnce(std::move(callback), /*has_pin=*/std::nullopt));
 }
 
 bool GpmPinService::IsCurrentPrimaryAccount(
