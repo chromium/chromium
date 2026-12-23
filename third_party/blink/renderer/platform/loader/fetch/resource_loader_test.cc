@@ -15,6 +15,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "mojo/public/c/system/data_pipe.h"
+#include "net/http/http_connection_info.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/fetch_api.mojom-blink.h"
@@ -1094,5 +1095,76 @@ TEST_P(ResourceLoaderBlockPartialResponseWithoutRangeTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          ResourceLoaderBlockPartialResponseWithoutRangeTest,
                          testing::Bool());
+
+struct Http1HeadResponseTestCase {
+  const char* name;
+  const char* method;
+  net::HttpConnectionInfo connection_info;
+  bool network_accessed;
+  bool expected_counted;
+};
+
+class ResourceLoaderHttp1HeadResponseTest
+    : public ResourceLoaderTest,
+      public testing::WithParamInterface<Http1HeadResponseTestCase> {};
+
+TEST_P(ResourceLoaderHttp1HeadResponseTest, UseCounter) {
+  const auto& test_case = GetParam();
+  auto* properties = MakeGarbageCollected<TestResourceFetcherProperties>();
+  FetchContext* context = MakeGarbageCollected<MockFetchContext>();
+  auto* fetcher = MakeResourceFetcher(properties, context);
+
+  KURL url("https://www.example.com/");
+  ResourceRequest request(url);
+  request.SetRequestContext(mojom::blink::RequestContextType::FETCH);
+  request.SetHttpMethod(AtomicString(test_case.method));
+  FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+  Resource* resource = RawResource::Fetch(params, fetcher, nullptr);
+
+  if (test_case.expected_counted) {
+    EXPECT_CALL(*UseCounter(),
+                CountUse(mojom::WebFeature::kHttp1ResponseToHeadRequest))
+        .Times(1);
+  }
+
+  ResourceResponse response(url);
+  response.SetHttpStatusCode(200);
+  response.SetConnectionInfo(test_case.connection_info);
+  response.SetNetworkAccessed(test_case.network_accessed);
+  resource->Loader()->DidReceiveResponse(WrappedResourceResponse(response),
+                                         mojo::ScopedDataPipeConsumerHandle(),
+                                         /*cached_metadata=*/std::nullopt);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ResourceLoaderHttp1HeadResponseTest,
+    testing::Values(Http1HeadResponseTestCase{"HeadHttp09", "HEAD",
+                                              net::HttpConnectionInfo::kHTTP0_9,
+                                              true, true},
+                    Http1HeadResponseTestCase{"HeadHttp10", "HEAD",
+                                              net::HttpConnectionInfo::kHTTP1_0,
+                                              true, true},
+                    Http1HeadResponseTestCase{"HeadHttp11", "HEAD",
+                                              net::HttpConnectionInfo::kHTTP1_1,
+                                              true, true},
+                    Http1HeadResponseTestCase{"HeadHttp2", "HEAD",
+                                              net::HttpConnectionInfo::kHTTP2,
+                                              true, false},
+                    Http1HeadResponseTestCase{
+                        "HeadQuic", "HEAD",
+                        net::HttpConnectionInfo::kQUIC_RFC_V1, true, false},
+                    Http1HeadResponseTestCase{"HeadUnknown", "HEAD",
+                                              net::HttpConnectionInfo::kUNKNOWN,
+                                              true, false},
+                    Http1HeadResponseTestCase{
+                        "HeadHttp11NotNetworkAccessed", "HEAD",
+                        net::HttpConnectionInfo::kHTTP1_1, false, false},
+                    Http1HeadResponseTestCase{"GetHttp11", "GET",
+                                              net::HttpConnectionInfo::kHTTP1_1,
+                                              true, false}),
+    [](const testing::TestParamInfo<Http1HeadResponseTestCase>& info) {
+      return info.param.name;
+    });
 
 }  // namespace blink

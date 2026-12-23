@@ -6957,6 +6957,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6182" label="ScopedCustomElementRegistry"/>
   <int value="6183" label="V8RegExpMatcherFlagsMismatch"/>
   <int value="6184" label="V8RegExpCustomSpecies"/>
+  <int value="6185" label="Http1ResponseToHeadRequest"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->

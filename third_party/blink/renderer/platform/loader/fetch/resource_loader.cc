@@ -47,6 +47,7 @@
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/load_flags.h"
+#include "net/http/http_connection_info.h"
 #include "net/http/http_request_headers.h"
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -209,6 +210,17 @@ std::unique_ptr<network::ResourceRequest> CreateNetworkRequest(
     request_body = ResourceRequestBody(std::move(form_body));
   }
   return network_resource_request;
+}
+
+bool IsHttp1ConnectionInfo(net::HttpConnectionInfo connection_info) {
+  switch (connection_info) {
+    case net::HttpConnectionInfo::kHTTP0_9:
+    case net::HttpConnectionInfo::kHTTP1_0:
+    case net::HttpConnectionInfo::kHTTP1_1:
+      return true;
+    default:
+      return false;
+  }
 }
 
 }  // namespace
@@ -851,6 +863,16 @@ void ResourceLoader::DidReceiveDataForTesting(base::span<const char> data) {
 void ResourceLoader::DidReceiveResponseInternal(
     const ResourceResponse& response,
     std::optional<mojo_base::BigBuffer> cached_metadata) {
+  // Count responses to HEAD requests that came in over HTTP/0.9, HTTP/1.0, or
+  // HTTP/1.1. ConnectionInfo() is checked rather than HttpVersion() because
+  // HTTP/2 and HTTP/3 synthesize HTTP/1.1 in HttpResponseHeaders, and
+  // NetworkAccessed() excludes cache hits served from a previously cached GET.
+  if (resource_->LastResourceRequest().HttpMethod() == http_names::kHEAD &&
+      response.NetworkAccessed() &&
+      IsHttp1ConnectionInfo(response.ConnectionInfo())) {
+    fetcher_->GetUseCounter().CountUse(WebFeature::kHttp1ResponseToHeadRequest);
+  }
+
   const ResourceRequestHead& request = resource_->GetResourceRequest();
 
   AtomicString content_encoding =

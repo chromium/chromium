@@ -5533,6 +5533,7 @@ enum WebFeature {
   kScopedCustomElementRegistry = 6182,
   kV8RegExpMatcherFlagsMismatch = 6183,
   kV8RegExpCustomSpecies = 6184,
+  kHttp1ResponseToHeadRequest = 6185,
 
   // Add new features immediately above this line. Don't change the existing
   // numbers of any item, and don't reuse removed slots. Also don't add extra
