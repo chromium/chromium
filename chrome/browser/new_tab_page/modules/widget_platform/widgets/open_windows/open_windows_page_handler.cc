@@ -4,6 +4,7 @@
 
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows_page_handler.h"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,10 +17,12 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/sessions/core/session_id.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -257,6 +260,22 @@ OpenWindowPageHandler::OpenWindowPageHandler(
 
 OpenWindowPageHandler::~OpenWindowPageHandler() = default;
 
+void OpenWindowPageHandler::ActivateWindow(int32_t session_id) {
+  const SessionID id = SessionID::FromSerializedValue(session_id);
+  if (!browser_collection_ || !id.is_valid()) {
+    return;
+  }
+
+  BrowserWindowInterface* browser = browser_collection_->FindBrowserWithID(id);
+  if (!IsEligibleWindow(browser)) {
+    return;
+  }
+
+  if (ui::BaseWindow* window = browser->GetWindow()) {
+    window->Activate();
+  }
+}
+
 void OpenWindowPageHandler::OpenNewWindow() {
 #if BUILDFLAG(IS_ANDROID)
   BrowserWindowCreateParams params(BrowserWindowInterface::TYPE_NORMAL,
@@ -297,6 +316,7 @@ OpenWindowPageHandler::BuildWindows(
 
         const bool is_current = (browser == current_browser);
         auto item = ntp::open_windows::mojom::OpenWindow::New();
+        item->session_id = browser->GetSessionID().id();
         item->title = GetWindowTitle(browser, tab_list, is_current);
         item->subtitle = FormatWindowSubtitle(
             tab_list->GetTabCount(), NumTabGroups(tab_list, closing_group_id));

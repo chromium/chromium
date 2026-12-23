@@ -290,6 +290,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
+    "//ui/base:test_support",
     "//ui/base/unowned_user_data",
     "//url",
   ]
@@ -334,7 +335,6 @@ source_set("unit_tests") {
       "//components/sync",
       "//components/tabs:public",
       "//mojo/public/cpp/bindings",
-      "//ui/base:test_support",
     ]
   }
 }

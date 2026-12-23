@@ -91,6 +91,19 @@ export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
     });
   }
 
+  protected onWindowCardClick_(e: Event) {
+    const target = e.currentTarget as HTMLElement;
+    if (target.hasAttribute('current')) {
+      return;
+    }
+    const sessionId = Number(target.dataset['sessionId']);
+    if (Number.isNaN(sessionId)) {
+      return;
+    }
+    this.fire('usage');
+    browserProxyFactory.getInstance().handler.activateWindow(sessionId);
+  }
+
   protected onOpenWindowClick_() {
     this.fire('usage');
     browserProxyFactory.getInstance().handler.openNewWindow();

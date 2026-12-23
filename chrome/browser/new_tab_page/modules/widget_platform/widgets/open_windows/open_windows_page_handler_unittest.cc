@@ -29,6 +29,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/test/mock_base_window.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -180,6 +181,10 @@ class FakeBrowserWindow {
     ON_CALL(browser_window_interface_, GetType()).WillByDefault(Return(type));
     ON_CALL(browser_window_interface_, IsDeleteScheduled())
         .WillByDefault(Return(delete_scheduled));
+    ON_CALL(browser_window_interface_, GetWindow())
+        .WillByDefault(Return(&base_window_));
+    ON_CALL(std::as_const(browser_window_interface_), GetWindow())
+        .WillByDefault(Return(&base_window_));
 
 #if BUILDFLAG(IS_ANDROID)
     ON_CALL(tab_list_, AddTabListInterfaceObserver(testing::_))
@@ -331,6 +336,8 @@ class FakeBrowserWindow {
   BrowserWindowInterface* browser_window_interface() {
     return &browser_window_interface_;
   }
+  SessionID session_id() const { return session_id_; }
+  ui::MockBaseWindow& base_window() { return base_window_; }
 
  private:
   std::unique_ptr<content::WebContents> CreateCommittedWebContents(
@@ -345,7 +352,8 @@ class FakeBrowserWindow {
   }
 
   raw_ptr<TestingProfile> profile_;
-  SessionID session_id_ = SessionID::InvalidValue();
+  SessionID session_id_ = SessionID::NewUnique();
+  NiceMock<ui::MockBaseWindow> base_window_;
   NiceMock<MockBrowserWindowInterface> browser_window_interface_;
 #if BUILDFLAG(IS_ANDROID)
   struct FakeTab {
@@ -506,6 +514,45 @@ TEST_F(OpenWindowsPageHandlerTest,
   CreateHandler(/*collection=*/nullptr, /*current_browser=*/nullptr);
 
   EXPECT_THAT(FetchOpenWindows(), IsEmpty());
+}
+
+TEST_F(OpenWindowsPageHandlerTest, ActivateWindow_ActivatesMatchingWindow) {
+  FakeBrowserWindow* current = CreateWindow();
+  current->AppendTab(u"New Tab");
+
+  FakeBrowserWindow* other = CreateWindow();
+  other->AppendTab(u"Docs");
+
+  collection().AddBrowser(other->browser_window_interface());
+  collection().AddBrowser(current->browser_window_interface());
+  set_current_browser(current->browser_window_interface());
+
+  const auto& windows = FetchOpenWindows();
+  ASSERT_EQ(2u, windows.size());
+  EXPECT_EQ(current->session_id().id(), windows[0]->session_id);
+  EXPECT_EQ(other->session_id().id(), windows[1]->session_id);
+
+  EXPECT_CALL(current->base_window(), Activate()).Times(0);
+  EXPECT_CALL(other->base_window(), Activate()).Times(1);
+  handler().ActivateWindow(windows[1]->session_id);
+}
+
+TEST_F(OpenWindowsPageHandlerTest, ActivateWindow_IgnoresInvalidWindows) {
+  FakeBrowserWindow* normal = CreateWindow();
+  normal->AppendTab(u"Normal");
+
+  FakeBrowserWindow* closing = CreateWindow(
+      "", BrowserWindowInterface::Type::TYPE_NORMAL, /*delete_scheduled=*/true);
+  closing->AppendTab(u"Closing");
+
+  collection().AddBrowser(normal->browser_window_interface());
+  collection().AddBrowser(closing->browser_window_interface());
+
+  EXPECT_CALL(normal->base_window(), Activate()).Times(0);
+  EXPECT_CALL(closing->base_window(), Activate()).Times(0);
+
+  handler().ActivateWindow(SessionID::NewUnique().id());
+  handler().ActivateWindow(closing->session_id().id());
 }
 
 TEST_F(OpenWindowsPageHandlerTest, ObservesBrowserCreateActivateAndClose) {

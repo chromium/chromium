@@ -6,6 +6,8 @@ module ntp.open_windows.mojom;
 
 // Open window details shown in the NTP Open Windows widget.
 struct OpenWindow {
+  // Serialized `SessionID` identifying this open browser window.
+  int32 session_id;
   // "This window" when `is_current` is true; otherwise, user-defined window
   // title if named (not available on Android Desktop), or active tab title.
   string title;
@@ -25,6 +27,11 @@ interface PageHandlerFactory {
 
 // Browser-side handler for requests from the NTP Open Windows widget.
 interface PageHandler {
+  // Brings the open normal browser window identified by `session_id` to the
+  // foreground (restoring it if minimized). No-op if no matching eligible
+  // window exists in the current profile.
+  ActivateWindow(int32 session_id);
+
   // Creates a new normal browser window for the current profile.
   OpenNewWindow();
 

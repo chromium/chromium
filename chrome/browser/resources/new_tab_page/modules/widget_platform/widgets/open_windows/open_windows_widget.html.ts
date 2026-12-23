@@ -18,7 +18,9 @@ export function getHtml(this: OpenWindowsWidgetElement) {
 </ntp-module-header>
 <div id="windowsGrid">
   ${this.windows.map(item => html`
-    <button class="window-card" type="button" ?current="${item.isCurrent}">
+    <button class="window-card" type="button"
+        data-session-id="${item.sessionId}" ?current="${item.isCurrent}"
+        @click="${this.onWindowCardClick_}">
       <span class="window-title">${item.title}</span>
       <span class="window-subtitle">${item.subtitle}</span>
     </button>

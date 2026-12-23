@@ -72,8 +72,14 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
     assertEquals(1, handler.getCallCount('updateOpenWindows'));
 
     const sampleWindows: OpenWindow[] = [
-      {title: 'This window', subtitle: '20 tabs', isCurrent: true},
       {
+        sessionId: 1,
+        title: 'This window',
+        subtitle: '20 tabs',
+        isCurrent: true,
+      },
+      {
+        sessionId: 2,
         title: 'Q4 roadmap',
         subtitle: '65 tabs · 6 groups',
         isCurrent: false,
@@ -102,6 +108,50 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
     assertEquals(
         '65 tabs · 6 groups',
         cards[1]!.querySelector('.window-subtitle')!.textContent.trim());
+  });
+
+  test('clicking a window card calls ActivateWindow', async () => {
+    const widget = await createOpenWindowsWidget();
+    callbackRemote.setOpenWindows([
+      {sessionId: 1, title: 'This window', subtitle: '2 tabs', isCurrent: true},
+      {sessionId: 42, title: 'Docs', subtitle: '5 tabs', isCurrent: false},
+    ]);
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const cards = widget.$.windowsGrid.querySelectorAll<HTMLButtonElement>(
+        '.window-card');
+    assertEquals(2, cards.length);
+
+    const usageEvent = eventToPromise('usage', widget);
+    cards[1]!.click();
+    await usageEvent;
+
+    assertEquals(1, handler.getCallCount('activateWindow'));
+    assertEquals(42, await handler.whenCalled('activateWindow'));
+  });
+
+  test('clicking current window card is a no-op', async () => {
+    const widget = await createOpenWindowsWidget();
+    callbackRemote.setOpenWindows([
+      {sessionId: 1, title: 'This window', subtitle: '2 tabs', isCurrent: true},
+      {sessionId: 42, title: 'Docs', subtitle: '5 tabs', isCurrent: false},
+    ]);
+    await callbackRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    let usageFired = false;
+    widget.addEventListener('usage', () => {
+      usageFired = true;
+    });
+
+    const currentCard = widget.$.windowsGrid.querySelector<HTMLButtonElement>(
+        '.window-card[current]');
+    assertTrue(!!currentCard);
+    currentCard.click();
+
+    assertFalse(usageFired);
+    assertEquals(0, handler.getCallCount('activateWindow'));
   });
 
   test('clicking open window button calls OpenNewWindow', async () => {

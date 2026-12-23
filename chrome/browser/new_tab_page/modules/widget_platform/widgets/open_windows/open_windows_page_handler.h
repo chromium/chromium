@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_NEW_TAB_PAGE_MODULES_WIDGET_PLATFORM_WIDGETS_OPEN_WINDOWS_OPEN_WINDOWS_PAGE_HANDLER_H_
 #define CHROME_BROWSER_NEW_TAB_PAGE_MODULES_WIDGET_PLATFORM_WIDGETS_OPEN_WINDOWS_OPEN_WINDOWS_PAGE_HANDLER_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -59,6 +60,7 @@ class OpenWindowPageHandler : public ntp::open_windows::mojom::PageHandler,
   ~OpenWindowPageHandler() override;
 
   // ntp::open_windows::mojom::PageHandler:
+  void ActivateWindow(int32_t session_id) override;
   void OpenNewWindow() override;
   void UpdateOpenWindows() override;
 
