@@ -1762,6 +1762,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/backup/IntPrefBackupSerializerTest.java",
       "src/org/chromium/chrome/browser/base/DexFixerTest.java",
       "src/org/chromium/chrome/browser/base/SplitChromeApplicationTest.java",
+      "src/org/chromium/chrome/browser/base/SplitCompatApplicationUnitTest.java",
       "src/org/chromium/chrome/browser/base/SplitPreloaderTest.java",
       "src/org/chromium/chrome/browser/browsing_data/BrowsingDataBridgeUnitTest.java",
       "src/org/chromium/chrome/browser/content_capture/ContentCaptureHistoryDeletionObserverTest.java",

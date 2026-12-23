@@ -81,6 +81,9 @@ public class SplitCompatApplication extends Application {
     private Supplier<Impl> mImplSupplier;
     private @Nullable Impl mImpl;
 
+    // See createLaunchContext() for why this field exists.
+    private @Nullable Context mLaunchContext;
+
     /**
      * Holds the implementation of application logic. Will be called by {@link
      * SplitCompatApplication}.
@@ -129,7 +132,47 @@ public class SplitCompatApplication extends Application {
      * at the start.
      */
     private void superStartActivity(Intent intent, @Nullable Bundle options) {
+        if (mLaunchContext != null) {
+            mLaunchContext.startActivity(intent, options);
+            return;
+        }
         super.startActivity(intent, options);
+    }
+
+    @VisibleForTesting
+    void initLaunchContext() {
+        mLaunchContext = createLaunchContext(this);
+    }
+
+    /**
+     * Snapshots a display-unassociated {@link Context} for launching activities.
+     *
+     * <p>When a window created from a view whose Context wraps the Application (e.g. a tooltip
+     * shown from a tab's ContentView) attaches to a display, the framework associates the
+     * Application context with that display and never clears it. On Android 16+, {@code
+     * ContextImpl#startActivity} injects that display as the {@code launchDisplayId} of launches
+     * whose options are {@code null} or name no launch target container, redirecting launches to a
+     * still-valid tainted display or failing with a {@link SecurityException} once the display is
+     * removed.
+     *
+     * <p>{@link Context#createAttributionContext} returns a distinct {@code ContextImpl} sharing
+     * resources with its own {@code mOuterContext} (preventing recursion) and independent display
+     * state, so later {@code updateDisplay()} calls on the Application context never taint
+     * launches.
+     *
+     * @param appContext The Application context to snapshot from.
+     * @return A distinct context to forward launches to, or {@code null} below Android 16 or if the
+     *     framework did not return a context with a distinct base context.
+     */
+    @VisibleForTesting
+    static @Nullable Context createLaunchContext(Context appContext) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return null;
+        Context launchContext = appContext.createAttributionContext(appContext.getAttributionTag());
+        if (ContextUtils.getBaseContext(launchContext) == ContextUtils.getBaseContext(appContext)) {
+            Log.w(TAG, "createAttributionContext did not return a distinct base context.");
+            return null;
+        }
+        return launchContext;
     }
 
     // Called by the framework for ALL processes. Runs before ContentProviders are created.
@@ -299,6 +342,9 @@ public class SplitCompatApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        if (isBrowserProcess()) {
+            initLaunchContext();
+        }
         // These can't go in attachBaseContext because Context.getApplicationContext() (which
         // they use under-the-hood) does not work until after it returns.
         MemoryPressureMonitor.INSTANCE.registerComponentCallbacks();
