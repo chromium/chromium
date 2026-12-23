@@ -149,6 +149,7 @@ class ToolbarActionHoverCardController : public views::ViewObserver {
   std::optional<ToolbarActionsModel::ActionId> target_action_id_;
   const raw_ref<Delegate> delegate_;
   raw_ptr<ToolbarActionHoverCardBubbleView> hover_card_ = nullptr;
+  bool creating_hover_card_ = false;
 
   base::ScopedObservation<views::View, views::ViewObserver>
       hover_card_observation_{this};

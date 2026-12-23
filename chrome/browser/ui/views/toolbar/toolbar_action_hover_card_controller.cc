@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check_deref.h"
 #include "base/feature_list.h"
@@ -320,6 +321,7 @@ void ToolbarActionHoverCardController::UpdateHoverCardContent(
 void ToolbarActionHoverCardController::CreateHoverCard(
     views::BubbleAnchor anchor) {
   CHECK(!anchor.IsNull(), base::NotFatalUntil::M162);
+  base::AutoReset<bool> creating_hover_card_reset(&creating_hover_card_, true);
 
   hover_card_ = new ToolbarActionHoverCardBubbleView(
       anchor, weak_ptr_factory_.GetWeakPtr());
@@ -348,17 +350,34 @@ void ToolbarActionHoverCardController::CreateHoverCard(
 void ToolbarActionHoverCardController::ShowHoverCard(
     bool is_initial,
     const ToolbarActionsModel::ActionId& intended_action_id) {
-  // Make sure the hover card isn't accidentally shown if it's already visible
-  // or if the anchor is gone or changed.
-  if (hover_card_ || target_action_id_ != intended_action_id ||
-      !TargetActionIsValid()) {
+  // Make sure the hover card isn't accidentally shown if it's already visible,
+  // being created, or if the anchor is gone or changed.
+  if (hover_card_ || creating_hover_card_ ||
+      target_action_id_ != intended_action_id || !TargetActionIsValid()) {
     return;
   }
 
   views::BubbleAnchor anchor =
       delegate_->GetHoverCardAnchor(*target_action_id_);
+  // Note: `target_action_id_` can be reset or changed via re-entrant callbacks
+  // invoked during hover card creation or content updates (e.g. native widget
+  // creation pumping focus or visibility events). Early-return and hide the
+  // card if the target is no longer valid. See
+  // `TabHoverCardController::ShowHoverCard()`.
   CreateHoverCard(anchor);
+  if (!hover_card_ || !TargetActionIsValid()) {
+    HideHoverCard(/*force=*/true);
+    return;
+  }
+
   UpdateHoverCardContent(*target_action_id_);
+  if (!hover_card_ || !TargetActionIsValid()) {
+    HideHoverCard(/*force=*/true);
+    return;
+  }
+
+  delayed_show_timer_.Stop();
+  anchor = delegate_->GetHoverCardAnchor(*target_action_id_);
   slide_animator_->UpdateTargetBounds(anchor);
   // TODO(crbug.com/40857356): Do we need to fix widget stack order? Revisit
   // this, specially after adding IPH.
