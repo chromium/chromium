@@ -341,26 +341,6 @@ suite('ContextualTasksAppHistoryTest', function() {
 
     await promise;
   });
-
-  test('history requested if url param set', async () => {
-    // Make sure the history panel is requested in the URL.
-    window.history.replaceState({}, '', '?open_history=true');
-
-    const {appElement} =
-        await createContextualTasksAppElement(/*url=*/ 'http://example.com');
-
-    const threadUrl = new URL(appElement.getThreadUrlForTesting());
-
-    // The param to open history should have been added to the initial thread
-    // URL.
-    assertEquals('1', threadUrl.searchParams.get('atvm'));
-
-    // The URL param asking to open history should have been removed.
-    const currentUrl = new URL(window.location.href);
-    assertFalse(currentUrl.searchParams.has('open_history'));
-
-    await microtasksFinished();
-  });
 });
 
 suite('ContextualTasksAppPageStateTest', function() {

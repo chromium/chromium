@@ -247,8 +247,6 @@ class ContextualTasksUIBase
   virtual const std::optional<std::string>& GetThreadTitle();
   virtual void SetThreadTitle(std::optional<std::string> title);
 
-  void NotifySidePanelStateChanged();
-
  protected:
   // Returns whether the pinning promo can be triggered for `url` and
   // `panel_controller` (returns false if null). The pinning IPH should only be

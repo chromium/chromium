@@ -143,7 +143,6 @@ class MockContextualTasksToolbarPage
       (override));
   MOCK_METHOD(void, SetExpandButtonEnabled, (bool enabled), (override));
   MOCK_METHOD(void, SetThreadTitle, (const std::string& title), (override));
-  MOCK_METHOD(void, OnSidePanelStateChanged, (), (override));
   MOCK_METHOD(void, SetProfileAvatarUrl, (const GURL& avatar_url), (override));
   MOCK_METHOD(void,
               SetAccountInfo,

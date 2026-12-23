@@ -338,7 +338,6 @@ class MockToolbarPage : public contextual_tasks_toolbar::mojom::Page {
       (override));
   MOCK_METHOD(void, SetExpandButtonEnabled, (bool enabled), (override));
   MOCK_METHOD(void, SetThreadTitle, (const std::string&), (override));
-  MOCK_METHOD(void, OnSidePanelStateChanged, (), (override));
   MOCK_METHOD(void, SetProfileAvatarUrl, (const GURL& avatar_url), (override));
   MOCK_METHOD(void,
               SetAccountInfo,
@@ -2412,8 +2411,7 @@ TEST_F(ContextualTasksUiTest,
   run_loop.Run();
 }
 
-TEST_F(ContextualTasksUiTest,
-       OnSidePanelStateChanged_DispatchesToBothLegacyAndToolbarPages) {
+TEST_F(ContextualTasksUiTest, OnSidePanelStateChanged_DispatchesToLegacyPage) {
   content::TestWebUI web_ui;
   web_ui.set_web_contents(embedded_web_contents_.get());
   ContextualTasksUI controller(&web_ui);
@@ -2426,24 +2424,10 @@ TEST_F(ContextualTasksUiTest,
   controller.CreatePageHandler(legacy_page.BindAndGetRemote(),
                                std::move(legacy_handler_receiver));
 
-  testing::NiceMock<MockContextualTasksToolbarPage> toolbar_page;
-  mojo::PendingRemote<contextual_tasks_toolbar::mojom::PageHandler>
-      toolbar_handler_remote;
-  auto toolbar_handler_receiver =
-      toolbar_handler_remote.InitWithNewPipeAndPassReceiver();
-  controller.CreatePageHandler(toolbar_page.BindAndGetRemote(),
-                               std::move(toolbar_handler_receiver));
-
   base::RunLoop run_loop;
-  int call_count = 0;
-  auto quit_on_both = [&run_loop, &call_count]() {
-    if (++call_count == 2) {
-      run_loop.Quit();
-    }
-  };
-
-  EXPECT_CALL(legacy_page, OnSidePanelStateChanged()).WillOnce(quit_on_both);
-  EXPECT_CALL(toolbar_page, OnSidePanelStateChanged()).WillOnce(quit_on_both);
+  EXPECT_CALL(legacy_page, OnSidePanelStateChanged()).WillOnce([&run_loop]() {
+    run_loop.Quit();
+  });
   controller.OnSidePanelStateChanged();
   run_loop.Run();
 }

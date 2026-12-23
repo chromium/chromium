@@ -1460,12 +1460,6 @@ void ContextualTasksUIBase::SetThreadTitle(std::optional<std::string> title) {
   }
 }
 
-void ContextualTasksUIBase::NotifySidePanelStateChanged() {
-  if (auto* toolbar_page = GetToolbarPageRemote()) {
-    toolbar_page->OnSidePanelStateChanged();
-  }
-}
-
 void ContextualTasksUIBase::GetInitialState(GetInitialStateCallback callback) {
   auto* controller = GetActiveController();
   if (!controller) {

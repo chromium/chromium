@@ -759,16 +759,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
       this.isInBasicMode_ = true;
     }
 
-    // If the "open_history" param has any value, open the history panel.
-    if (webUiUrlOnLoad.searchParams.has('open_history')) {
-      threadUrlAsUrl.searchParams.set('atvm', '1');
-
-      // Remove the param so subsequent loads don't show history again.
-      const url = new URL(window.location.href);
-      url.searchParams.delete('open_history');
-      window.history.replaceState({}, '', url.href);
-    }
-
     if (taskUuid) {
       const {isPendingErrorPage} =
           await this.browserProxy_.handler.isPendingErrorPage(
