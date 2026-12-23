@@ -53,3 +53,50 @@
   min-height: 0;
   padding: 16px;
 }
+
+#content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+#status {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  margin: 0;
+}
+
+#emptyState {
+  color: var(--color-sys-on-surface-subtle);
+  font-size: 13px;
+  margin: 0;
+}
+
+#footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#controls cr-button {
+  flex: 1;
+  height: 36px;
+}
+
+#controls cr-button:not(.tonal-button) {
+  --cr-button-text-color: var(--color-sys-on-surface);
+}
+
+#footerHint {
+  color: var(--color-sys-on-surface-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  margin: 0;
+  text-align: center;
+}

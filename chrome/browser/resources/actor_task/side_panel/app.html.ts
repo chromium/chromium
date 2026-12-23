@@ -21,6 +21,45 @@ export function getHtml(this: ActorTaskAppElement) {
       @click="${this.onCloseClick_}">
   </cr-icon-button>
 </header>
-<div id="body"></div>
+<div id="body">
+  <main id="content">
+    ${this.currentTask_ ? html`
+      <p id="status" role="status">${this.getStatusText_()}</p>
+    ` : ''}
+    ${!this.currentTask_ && this.hasSnapshot_ ? html`
+      <p id="emptyState">$i18n{emptyState}</p>
+    ` : ''}
+  </main>
+  ${this.hasControls_() ? html`
+    <footer id="footer">
+      <div id="controls">
+        ${this.currentTask_!.allowedControls.pause ? html`
+          <cr-button id="pauseButton" @click="${this.onPauseClick_}">
+            $i18n{controlPause}
+          </cr-button>
+        ` : ''}
+        ${this.currentTask_!.allowedControls.takeOver ? html`
+          <cr-button id="takeOverButton" @click="${this.onTakeOverClick_}">
+            $i18n{controlTakeOver}
+          </cr-button>
+        ` : ''}
+        ${this.currentTask_!.allowedControls.resume ? html`
+          <cr-button id="resumeButton" @click="${this.onResumeClick_}">
+            $i18n{controlResume}
+          </cr-button>
+        ` : ''}
+        ${this.currentTask_!.allowedControls.stop ? html`
+          <cr-button id="stopButton" class="tonal-button"
+              @click="${this.onStopClick_}">
+            $i18n{controlStop}
+          </cr-button>
+        ` : ''}
+      </div>
+      ${this.isRunning_() ? html`
+        <p id="footerHint">$i18n{footerHint}</p>
+      ` : ''}
+    </footer>
+  ` : ''}
+</div>
 <!--_html_template_end_-->`;
 }

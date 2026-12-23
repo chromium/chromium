@@ -42,6 +42,20 @@ ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
 
   static constexpr webui::LocalizedString kStrings[] = {
       {"close", IDS_CLOSE},
+      {"controlPause", IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_PAUSE},
+      {"controlResume", IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_RESUME},
+      {"controlStop", IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_STOP},
+      {"controlTakeOver", IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_TAKE_OVER},
+      {"emptyState", IDS_SIDE_PANEL_ACTOR_TASK_EMPTY_STATE},
+      {"footerHint", IDS_SIDE_PANEL_ACTOR_TASK_FOOTER_HINT},
+      {"statusCancelled", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_CANCELLED},
+      {"statusFailed", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_FAILED},
+      {"statusNeedsUser", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_NEEDS_USER},
+      {"statusPaused", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_PAUSED},
+      {"statusRunning", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_RUNNING},
+      {"statusStarting", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_STARTING},
+      {"statusSucceeded", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_SUCCEEDED},
+      {"statusUserInControl", IDS_SIDE_PANEL_ACTOR_TASK_STATUS_USER_IN_CONTROL},
       {"title", IDS_SIDE_PANEL_ACTOR_TASK_TITLE},
   };
   source->AddLocalizedStrings(kStrings);

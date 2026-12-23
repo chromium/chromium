@@ -241,4 +241,50 @@
   <message name="IDS_ACTOR_TASK_CLIENT_GEMINI_OPEN_PARENT_TOOLTIP" desc="Placeholder tooltip for the button that opens the parent Gemini conversation for an actor task." translateable="false">
     Open in Gemini
   </message>
+
+  <!-- Actor task side panel strings -->
+  <!-- TODO(crbug.com/587403465): Finalize copy, add screenshots, and remove
+       translateable="false" before enabling actor task side panel. -->
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_EMPTY_STATE" desc="Placeholder text shown in the actor task side panel when no task is active." translateable="false">
+    No active tasks
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_STARTING" desc="Placeholder status text in the actor task side panel while a task is starting." translateable="false">
+    Starting...
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_RUNNING" desc="Placeholder status text in the actor task side panel while a task is running." translateable="false">
+    Working on task...
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_PAUSED" desc="Placeholder status text in the actor task side panel while a task is paused." translateable="false">
+    Paused
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_NEEDS_USER" desc="Placeholder status text in the actor task side panel when a task needs user input." translateable="false">
+    Needs your attention
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_USER_IN_CONTROL" desc="Placeholder status text in the actor task side panel when the user has taken control of the task." translateable="false">
+    You're in control
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_SUCCEEDED" desc="Placeholder status text in the actor task side panel when a task completed successfully." translateable="false">
+    Task complete
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_FAILED" desc="Placeholder status text in the actor task side panel when a task failed." translateable="false">
+    Task couldn't be completed
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_STATUS_CANCELLED" desc="Placeholder status text in the actor task side panel when a task was cancelled." translateable="false">
+    Task stopped
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_PAUSE" desc="Placeholder label for the pause button in the actor task side panel." translateable="false">
+    Pause
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_TAKE_OVER" desc="Placeholder label for the take over button in the actor task side panel." translateable="false">
+    Take over
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_RESUME" desc="Placeholder label for the resume button in the actor task side panel." translateable="false">
+    Resume
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_CONTROL_STOP" desc="Placeholder label for the stop button in the actor task side panel." translateable="false">
+    Stop
+  </message>
+  <message name="IDS_SIDE_PANEL_ACTOR_TASK_FOOTER_HINT" desc="Placeholder helper text below the controls while a task is running in the actor task side panel." translateable="false">
+    You'll be asked if anything is needed
+  </message>
 </grit-part>
