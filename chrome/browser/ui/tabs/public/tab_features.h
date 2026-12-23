@@ -136,7 +136,6 @@ class GmailOtpOptInBubbleController;
 class OmniboxAutofillBubbleController;
 class OmniboxAutofillPageActionController;
 class PaymentsChurnedUsersBubbleController;
-class PaymentsChurnedUsersPageActionController;
 class WalletReminderNoticeBubbleController;
 class WalletReminderNoticePageActionController;
 }  // namespace autofill
@@ -693,10 +692,6 @@ class TabFeatures {
       tab_creation_metrics_controller_;
 
   std::unique_ptr<autofill::BubbleManager> autofill_bubble_manager_;
-
-  // Responsible for managing the "Payments Churned Users" page action.
-  std::unique_ptr<autofill::PaymentsChurnedUsersPageActionController>
-      payments_churned_users_page_action_controller_;
 
   // Responsible for managing the "Autofill payment" page action.
   std::unique_ptr<autofill::OmniboxAutofillPageActionController>
