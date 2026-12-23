@@ -2698,7 +2698,7 @@ deps = {
   },
 
   'src/third_party/libphonenumber/src':
-    Var('chromium_git') + '/external/libphonenumber.git' + '@' + 'e7c72a9d276bf385bd93f018d0cd9ad2844efd6c',
+    Var('chromium_git') + '/external/libphonenumber.git' + '@' + '9c0e0539bbf0d8e698305a98cc3fe40ea597b8c9',
 
   'src/third_party/libprotobuf-mutator/src':
     Var('chromium_git') + '/external/github.com/google/libprotobuf-mutator.git' + '@' +  Var('libprotobuf-mutator'),
