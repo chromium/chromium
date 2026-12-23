@@ -5,10 +5,13 @@
 #ifndef CHROME_SERVICES_SHARING_NEARBY_PLATFORM_BLUETOOTH_CLASSIC_MEDIUM_H_
 #define CHROME_SERVICES_SHARING_NEARBY_PLATFORM_BLUETOOTH_CLASSIC_MEDIUM_H_
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/timer/timer.h"
 #include "chrome/services/sharing/nearby/platform/bluetooth_device.h"
 #include "device/bluetooth/public/mojom/adapter.mojom.h"
@@ -75,15 +78,24 @@ class BluetoothClassicMedium : public api::BluetoothClassicMedium,
   std::optional<DiscoveryCallback> discovery_callback_;
   mojo::Remote<bluetooth::mojom::DiscoverySession> discovery_session_;
 
+  base::Lock discovered_bluetooth_devices_lock_;
+
   // Mapping of MAC addresses to Bluetooth devices vended via discovery
   // callbacks or GetRemoteDevice(). Entries are never erased while this medium
   // is alive because callers (e.g., Nearby Connections endpoints and
   // BluetoothSocket) retain raw pointers and references to them across
-  // discovery events and sessions. An entry with a populated
-  // `last_discovered_time` is currently active in discovery; clearing it marks
-  // the device lost/inactive without freeing it.
+  // discovery events and sessions. Because std::map insertions do not
+  // invalidate existing pointers/references and BluetoothDevice is thread-safe,
+  // pointers may outlive `discovered_bluetooth_devices_lock_`. An entry with a
+  // populated `last_discovered_time` is currently active in discovery; clearing
+  // it marks the device lost/inactive without freeing it.
+  //
+  // Lock ordering: `discovered_bluetooth_devices_lock_` may be acquired before
+  // `BluetoothDevice`'s internal lock, and must not be held while invoking
+  // `discovery_callback_` or synchronous Mojo calls.
   std::map<std::string, chrome::BluetoothDevice>
-      discovered_bluetooth_devices_map_;
+      discovered_bluetooth_devices_map_
+          GUARDED_BY(discovered_bluetooth_devices_lock_);
 
   // Used to periodically mark devices lost when they haven't produced any
   // Bluetooth events for `kStaleBluetoothDeviceTimeout`.
