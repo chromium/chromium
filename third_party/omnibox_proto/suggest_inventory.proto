@@ -13,10 +13,6 @@ option java_outer_classname = 'SuggestInventoryProto';
 
 package omnibox;
 
-import option "google/protobuf/cpp_features.proto";
-
-option features.(pb.cpp).string_type = VIEW;
-
 // This enum can switch the inventory of suggestions that are shown dynamically
 // based on the SBS entry point.
 // Next ID: 17

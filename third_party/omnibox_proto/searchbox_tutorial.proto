@@ -13,10 +13,6 @@ option java_outer_classname = 'SearchboxTutorialProto';
 
 package omnibox;
 
-import option "google/protobuf/cpp_features.proto";
-
-option features.(pb.cpp).string_type = VIEW;
-
 // The Searchbox tutorial experience to trigger.
 // Next ID: 2
 // LINT.IfChange(SearchboxTutorial)

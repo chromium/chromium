@@ -74,6 +74,7 @@ message ActionInfo {
   // Entity Suggestion Action type received in the server response and
   // echoed back as part of the searchboxstats. The values are not used in
   // Chrome in any way and thus do not need names or comments that describe
+  // what they represent.
   enum ActionType {
     UNKNOWN_ACTION_TYPE = 0;
     ACTION_PHONE_CALL = 1;
