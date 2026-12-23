@@ -708,6 +708,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="PasswordSave"/>
   <int value="7" label="OtherDeviceTabsMenu"/>
   <int value="8" label="AddressSave"/>
+  <int value="9" label="PaymentSave"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/signin/cross_device_signin_promo_manager.h:CrossDeviceSigninPromoEntryPoint) -->

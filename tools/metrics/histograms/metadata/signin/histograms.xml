@@ -156,6 +156,7 @@ chromium-metrics-reviews@google.com.
   <variant name="OtherDeviceTabsMenu"
       summary="Other device tabs menu entry point"/>
   <variant name="PasswordSave" summary="Password save bubble entry point"/>
+  <variant name="PaymentSave" summary="Payment method save bubble entry point"/>
   <variant name="ProfileMenu" summary="Profile Menu entry point"/>
   <variant name="SendTabToSelf" summary="Send Tab to Self entry point"/>
   <variant name="WhatsNewPage"

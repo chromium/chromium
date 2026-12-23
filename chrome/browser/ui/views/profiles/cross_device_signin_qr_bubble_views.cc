@@ -67,9 +67,9 @@ constexpr int kWebViewWidth = kDialogWidth - kHorizontalPadding;
 struct OmniboxAnchorConfig {
   actions::ActionId action_id;
   ui::ElementIdentifier highlighted_element;
-  // Ephemeral page actions (such as save-address) hide their omnibox icon once
-  // the save bubble closes, so keep the icon visible while the follow-up QR
-  // bubble is shown.
+  // Ephemeral page actions (such as save-address and save-payments) hide their
+  // omnibox icon once the save bubble closes, so keep the icon visible while
+  // the follow-up QR bubble is shown.
   bool show_ephemeral_page_action = false;
 };
 
@@ -95,6 +95,11 @@ constexpr std::optional<OmniboxAnchorConfig> GetOmniboxAnchorConfig(
       return OmniboxAnchorConfig{
           .action_id = kActionShowAddressesBubbleOrPage,
           .highlighted_element = kAutofillAddressPageActionElementId,
+          .show_ephemeral_page_action = true};
+    case CrossDeviceSigninPromoEntryPoint::kPaymentSave:
+      return OmniboxAnchorConfig{
+          .action_id = kActionShowPaymentsBubbleOrPage,
+          .highlighted_element = kAutofillSavePaymentsPageActionElementId,
           .show_ephemeral_page_action = true};
   }
 }

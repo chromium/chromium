@@ -28,7 +28,8 @@ enum class CrossDeviceSigninPromoEntryPoint {
   kPasswordSave = 6,
   kOtherDeviceTabsMenu = 7,
   kAddressSave = 8,
-  kMaxValue = kAddressSave,
+  kPaymentSave = 9,
+  kMaxValue = kPaymentSave,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:CrossDeviceSigninPromoEntryPoint)
 

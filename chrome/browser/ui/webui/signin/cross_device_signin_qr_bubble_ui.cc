@@ -162,6 +162,8 @@ int GetBubbleSubtitleResourceId(CrossDeviceSigninPromoEntryPoint entry_point) {
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_PASSWORDS;
     case CrossDeviceSigninPromoEntryPoint::kAddressSave:
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_ADDRESSES;
+    case CrossDeviceSigninPromoEntryPoint::kPaymentSave:
+      return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_PAYMENTS;
   }
 }
 
@@ -221,6 +223,8 @@ int CrossDeviceSigninQrBubbleUI::GetTitleResourceId(
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_PASSWORDS;
     case CrossDeviceSigninPromoEntryPoint::kAddressSave:
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_ADDRESSES;
+    case CrossDeviceSigninPromoEntryPoint::kPaymentSave:
+      return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_PAYMENTS;
   }
 }
 

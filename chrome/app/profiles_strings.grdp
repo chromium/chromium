@@ -1381,4 +1381,7 @@
     <message name="IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_ADDRESSES" desc="Title of the cross-device sign-in QR Code bubble shown right after saving an address.">
       Get addresses on your phone
     </message>
+    <message name="IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_PAYMENTS" desc="Title of the cross-device sign-in QR Code bubble shown right after saving a payment method.">
+      Get payment methods on your phone
+    </message>
 </grit-part>

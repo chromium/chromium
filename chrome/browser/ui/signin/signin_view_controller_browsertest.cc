@@ -1619,6 +1619,10 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
        kActionShowAddressesBubbleOrPage,
        IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_ADDRESSES,
        IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_ADDRESSES, true},
+      {CrossDeviceSigninPromoEntryPoint::kPaymentSave,
+       kActionShowPaymentsBubbleOrPage,
+       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_PAYMENTS,
+       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_PAYMENTS, true},
   };
 
   for (const auto& test_case : kTestCases) {
@@ -1740,6 +1744,8 @@ IN_PROC_BROWSER_TEST_F(
        kActionShowPasswordsBubbleOrPage, false},
       {CrossDeviceSigninPromoEntryPoint::kAddressSave,
        kActionShowAddressesBubbleOrPage, true},
+      {CrossDeviceSigninPromoEntryPoint::kPaymentSave,
+       kActionShowPaymentsBubbleOrPage, true},
   };
 
   for (const auto& test_case : kEntryPoints) {
@@ -2164,6 +2170,8 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
        false},
       {CrossDeviceSigninPromoEntryPoint::kAddressSave,
        kActionShowAddressesBubbleOrPage, true},
+      {CrossDeviceSigninPromoEntryPoint::kPaymentSave,
+       kActionShowPaymentsBubbleOrPage, true},
   };
 
   for (const auto& test_case : kEntryPoints) {
