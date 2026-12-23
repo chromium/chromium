@@ -273,12 +273,13 @@ PA_ALWAYS_INLINE size_t PartitionRoot::AdjustSize0IfNeeded(size_t size) const {
 }
 
 // Adjusts the size by adding extras. Also include the 0->1 adjustment if
-// needed.
+// needed. Crashes on overflow.
 PA_ALWAYS_INLINE size_t
 PartitionRoot::AdjustSizeForExtrasAdd(size_t size) const {
   size = AdjustSize0IfNeeded(size);
-  PA_DCHECK(size + settings_.extras_size >= size);
-  return size + settings_.extras_size;
+  const size_t raw_size = size + settings_.extras_size;
+  PA_CHECK(raw_size >= size);
+  return raw_size;
 }
 
 // Adjusts the size by subtracing extras. Doesn't include the 0->1 adjustment,
@@ -1357,7 +1358,6 @@ PartitionRoot::AllocInternalNoHooks(size_t requested_size,
   // 3. Handle cookie/in-slot metadata, zero allocation if required
 
   size_t raw_size = AdjustSizeForExtrasAdd(requested_size);
-  PA_CHECK(raw_size >= requested_size);  // check for overflows
 
   // We should avoid calling `GetBucketDistribution()` repeatedly in the
   // same function, since the bucket distribution can change underneath

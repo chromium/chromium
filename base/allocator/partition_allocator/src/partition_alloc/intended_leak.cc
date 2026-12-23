@@ -85,7 +85,6 @@ void PartitionRoot::RecordLeakSizePerTypeId(uint32_t type_id,
 size_t PartitionRoot::GetSlotSizeFromRequestedSizeForTesting(
     size_t requested_size) const {
   size_t raw_size = AdjustSizeForExtrasAdd(requested_size);
-  PA_CHECK(raw_size >= requested_size);  // check for overflows
 
   // We should avoid calling `GetBucketDistribution()` repeatedly in the
   // same function, since the bucket distribution can change underneath

@@ -730,7 +730,7 @@ class alignas(internal::kPartitionCachelineSize)
   PA_ALWAYS_INLINE size_t AdjustSize0IfNeeded(size_t size) const;
 
   // Adjusts the size by adding extras. Also include the 0->1 adjustment if
-  // needed.
+  // needed. Crashes on overflow.
   PA_ALWAYS_INLINE size_t AdjustSizeForExtrasAdd(size_t size) const;
 
   // Adjusts the size by subtracing extras. Doesn't include the 0->1 adjustment,

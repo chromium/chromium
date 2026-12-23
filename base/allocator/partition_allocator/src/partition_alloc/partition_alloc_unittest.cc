@@ -1677,6 +1677,16 @@ TEST_P(PartitionAllocTest, AllocGetSizeAndStart) {
   EXPECT_EQ(requested_size, predicted_capacity);
 }
 
+TEST_P(PartitionAllocTest, AllocationCapacityFromRequestedSizeMaxNonOverflow) {
+  // The largest size that does not overflow when adding extras (equals
+  // `size_t::max()` when `extras_size == 0`) is returned unchanged.
+  const size_t max_non_overflow =
+      std::numeric_limits<size_t>::max() - ExtraAllocSize(allocator);
+  EXPECT_EQ(
+      allocator.root()->AllocationCapacityFromRequestedSize(max_non_overflow),
+      max_non_overflow);
+}
+
 TEST_P(PartitionAllocTest, AllowGigaAllocationsLimits) {
   // Normal root:
   EXPECT_FALSE(allocator.root()->allow_giga_allocations());
@@ -3180,6 +3190,22 @@ TEST_P(PartitionAllocDeathTest, LargeAllocs) {
       allocator.root()->Realloc(nullptr, MaxAllocationSize() + 1, type_name),
       "");
   allocator.root()->Free(ptr);
+}
+
+TEST_P(PartitionAllocDeathTest, AllocationCapacityFromRequestedSizeOverflow) {
+  const size_t extras_size = ExtraAllocSize(allocator);
+  if (extras_size == 0u) {
+    GTEST_SKIP() << "Adding zero extras cannot overflow.";
+  }
+
+  const size_t min_overflow =
+      std::numeric_limits<size_t>::max() - extras_size + 1u;
+  PA_EXPECT_CHECK_DEATH(
+      std::ignore =
+          allocator.root()->AllocationCapacityFromRequestedSize(min_overflow));
+  PA_EXPECT_CHECK_DEATH(
+      std::ignore = allocator.root()->AllocationCapacityFromRequestedSize(
+          std::numeric_limits<size_t>::max()));
 }
 
 TEST_P(PartitionAllocDeathTest, AllowGigaAllocations) {

@@ -1528,6 +1528,9 @@ size_t PartitionRoot::GetExternalUsableSize(const void* ptr) {
 // readily available. It merely means that if an allocation happened with that
 // returned value, it'd use the same amount of underlying memory as the
 // allocation with |size|.
+//
+// Oversized requests are returned unchanged, unless adding PartitionAlloc's
+// internal extras would overflow `size_t`, in which case this crashes.
 size_t PartitionRoot::AllocationCapacityFromRequestedSize(size_t size) const {
 #if PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
   return size;
