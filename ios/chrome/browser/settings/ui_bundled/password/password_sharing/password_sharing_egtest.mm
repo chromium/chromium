@@ -38,6 +38,7 @@ namespace {
 
 using ::base::test::ios::kWaitForActionTimeout;
 using ::chrome_test_util::NavigationBarCancelButton;
+using ::chrome_test_util::PasswordsTableViewMatcher;
 using ::password_manager_test_utils::EditDoneButton;
 using ::password_manager_test_utils::kScrollAmount;
 using ::password_manager_test_utils::NavigationBarEditButton;
@@ -63,16 +64,24 @@ id<GREYMatcher> PasswordPickerViewMatcher() {
   return grey_accessibilityID(kPasswordPickerViewID);
 }
 
-GREYElementInteraction* TapCredentialEntryWithDomain(NSString* domain) {
-  return [[[EarlGrey
+// Taps the credential entry matching `domain` and waits for the navigation
+// push transition to the Password Details view to finish.
+void TapCredentialEntryWithDomain(NSString* domain) {
+  [[[EarlGrey
       selectElementWithMatcher:grey_allOf(grey_accessibilityID(domain),
                                           grey_accessibilityTrait(
                                               UIAccessibilityTraitButton),
                                           grey_sufficientlyVisible(), nil)]
          usingSearchAction:grey_scrollInDirection(kGREYDirectionDown,
                                                   kScrollAmount)
-      onElementWithMatcher:grey_accessibilityID(kPasswordsTableViewID)]
+      onElementWithMatcher:PasswordsTableViewMatcher()]
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordsTableViewMatcher()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      PasswordDetailsTableViewMatcher()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:NavigationBarEditButton()];
 }
 
 // Unless it's a first time sharing run or sharing is disabled by enterprise,
@@ -86,6 +95,8 @@ GREYElementInteraction* TapCredentialEntryWithDomain(NSString* domain) {
 // interact with the view displayed in 4).
 void TapShareButtonAndWaitForSpinnerToDisappear() {
   id<GREYMatcher> shareButtonMatcher = PasswordDetailsShareButtonMatcher();
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:shareButtonMatcher];
   [[EarlGrey selectElementWithMatcher:shareButtonMatcher]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:shareButtonMatcher];
@@ -96,29 +107,29 @@ void TapShareButtonAndWaitForSpinnerToDisappear() {
 // Test case for the Password Sharing flow.
 @interface PasswordSharingTestCase : ChromeTestCase
 
-- (GREYElementInteraction*)saveExamplePasswordToProfileStoreAndOpenDetails;
+- (void)saveExamplePasswordToProfileStoreAndOpenDetails;
 
-- (GREYElementInteraction*)saveExamplePasswordsToProfileStoreAndOpenDetails;
+- (void)saveExamplePasswordsToProfileStoreAndOpenDetails;
 
-- (GREYElementInteraction*)saveExamplePasskeyToStoreAndOpenDetails;
+- (void)saveExamplePasskeyToStoreAndOpenDetails;
 
-- (GREYElementInteraction*)saveExamplePasskeyAndPasswordToStoreAndOpenDetails;
+- (void)saveExamplePasskeyAndPasswordToStoreAndOpenDetails;
 
 @end
 
 @implementation PasswordSharingTestCase
 
-- (GREYElementInteraction*)saveExamplePasswordToProfileStoreAndOpenDetails {
+- (void)saveExamplePasswordToProfileStoreAndOpenDetails {
   // Mock successful reauth for opening the Password Manager.
   [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
                                     ReauthenticationResult::kSuccess];
 
   SavePasswordFormToProfileStore();
   OpenPasswordManager();
-  return TapCredentialEntryWithDomain(@"example.com");
+  TapCredentialEntryWithDomain(@"example.com");
 }
 
-- (GREYElementInteraction*)saveExamplePasswordsToProfileStoreAndOpenDetails {
+- (void)saveExamplePasswordsToProfileStoreAndOpenDetails {
   // Mock successful reauth for opening the Password Manager.
   [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
                                     ReauthenticationResult::kSuccess];
@@ -128,20 +139,20 @@ void TapShareButtonAndWaitForSpinnerToDisappear() {
   SavePasswordFormToProfileStore(/*password=*/@"password2",
                                  /*username=*/@"username2");
   OpenPasswordManager();
-  return TapCredentialEntryWithDomain(@"example.com, 2 accounts");
+  TapCredentialEntryWithDomain(@"example.com, 2 accounts");
 }
 
-- (GREYElementInteraction*)saveExamplePasskeyToStoreAndOpenDetails {
+- (void)saveExamplePasskeyToStoreAndOpenDetails {
   // Mock successful reauth for opening the Password Manager.
   [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
                                     ReauthenticationResult::kSuccess];
 
   SaveExamplePasskeyToStore();
   OpenPasswordManager();
-  return TapCredentialEntryWithDomain(@"example.com");
+  TapCredentialEntryWithDomain(@"example.com");
 }
 
-- (GREYElementInteraction*)saveExamplePasskeyAndPasswordToStoreAndOpenDetails {
+- (void)saveExamplePasskeyAndPasswordToStoreAndOpenDetails {
   // Mock successful reauth for opening the Password Manager.
   [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
                                     ReauthenticationResult::kSuccess];
@@ -149,7 +160,7 @@ void TapShareButtonAndWaitForSpinnerToDisappear() {
   SaveExamplePasskeyToStore();
   SavePasswordFormToProfileStore();
   OpenPasswordManager();
-  return TapCredentialEntryWithDomain(@"example.com, 2 accounts");
+  TapCredentialEntryWithDomain(@"example.com, 2 accounts");
 }
 
 - (AppLaunchConfiguration)appConfigurationForTestCase {
