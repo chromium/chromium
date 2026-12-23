@@ -97,3 +97,41 @@ The current available examples are listed below:
 - [Vector Icon](/ui/views/examples/vector_example.cc)
 - [Widget](/ui/views/examples/widget_example.cc)
 
+## Writing a new example
+
+1. Add `foo_example.h` and `foo_example.cc` with a class `FooExample` that
+   derives from [`ExampleBase`](/ui/views/examples/example_base.h), and list
+   both files in [BUILD.gn](/ui/views/examples/BUILD.gn).
+2. Build the views in `CreateExampleView()` with
+   [`views::Builder`](/ui/views/metadata/view_factory.h), under the root
+   returned by `CreateExampleLayout()` or `CreateFillingExampleLayout()` from
+   [example_layout.h](/ui/views/examples/example_layout.h). The root gives all
+   examples the same margins and alignment:
+
+   ```cpp
+   void FooExample::CreateExampleView(View* container) {
+     Builder<View>(container)
+         .AddChild(CreateExampleLayout()
+                       .SetBetweenChildSpacing(
+                           LayoutProvider::Get()->GetDistanceMetric(
+                               DISTANCE_RELATED_CONTROL_VERTICAL))
+                       .AddChildren(Builder<Label>().SetText(u"Foo"),
+                                    Builder<MdTextButton>().SetText(u"Bar")))
+         .BuildChildren();
+   }
+   ```
+
+   Use `CreateExampleLayout()` for controls that keep their preferred size,
+   and `CreateFillingExampleLayout()` for content that fills the example area,
+   such as tables or scroll views. If the example needs another layout, such
+   as `FlexLayout` or `TableLayout`, add a `FlexLayoutView` or
+   `TableLayoutView` as a child of the root.
+3. Add an `IDS_FOO_SELECT_LABEL` message with the example's title to
+   [views_examples_resources.grd](/ui/views/examples/views_examples_resources.grd),
+   and register the example in `CreateExampleDescriptors()` in
+   [create_examples.cc](/ui/views/examples/create_examples.cc):
+
+   ```cpp
+   MakeExampleDescriptor<FooExample>(IDS_FOO_SELECT_LABEL),
+   ```
+4. Add the example to the [list above](#examples).

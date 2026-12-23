@@ -33,10 +33,10 @@
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/submenu_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/vector_icons.h"
@@ -121,7 +121,7 @@ class ExampleMenuButton : public MenuButton {
 
   ~ExampleMenuButton() override;
 
-  void set_menu_runner_factory(
+  void SetMenuRunnerFactory(
       std::unique_ptr<MenuRunnerFactory> menu_runner_factory) {
     menu_runner_factory_ = std::move(menu_runner_factory);
   }
@@ -140,6 +140,7 @@ BEGIN_METADATA(ExampleMenuButton)
 END_METADATA
 
 BEGIN_VIEW_BUILDER(/* no export */, ExampleMenuButton, MenuButton)
+VIEW_BUILDER_PROPERTY(std::unique_ptr<MenuRunnerFactory>, MenuRunnerFactory)
 END_VIEW_BUILDER
 
 // Shows a simple menu using `ui::SimpleMenuModel`.
@@ -646,40 +647,30 @@ MenuExample::MenuExample() = default;
 MenuExample::~MenuExample() = default;
 
 void MenuExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<FlexLayout>())
-      ->SetInteriorMargin(gfx::Insets(10))
-      .SetOrientation(LayoutOrientation::kVertical)
-      .SetDefault(views::kMarginsKey, gfx::Insets(10))
-      .SetCrossAxisAlignment(LayoutAlignment::kStart);
+  auto menu_button =
+      [](int label_id, std::unique_ptr<MenuRunnerFactory> menu_runner_factory) {
+        return Builder<ExampleMenuButton>()
+            .SetText(GetStringUTF16(label_id))
+            .SetMenuRunnerFactory(std::move(menu_runner_factory))
+            .SetBorder(CreatePaddedBorder(
+                CreateRoundedRectBorder(1, 5, kColorMenuButtonExampleBorder),
+                LayoutProvider::Get()->GetInsetsMetric(
+                    InsetsMetric::INSETS_LABEL_BUTTON)));
+      };
 
-  // We add a button to open a simple menu.
-  auto example_menu_button = Builder<ExampleMenuButton>()
-                                 .SetText(GetStringUTF16(IDS_MENU_BUTTON_LABEL))
-                                 .Build();
-  example_menu_button->set_menu_runner_factory(
-      std::make_unique<ExampleMenuRunnerFactory>());
-
-  example_menu_button->SetBorder(CreatePaddedBorder(
-      CreateRoundedRectBorder(1, 5, kColorMenuButtonExampleBorder),
-      LayoutProvider::Get()->GetInsetsMetric(
-          InsetsMetric::INSETS_LABEL_BUTTON)));
-
-  container->AddChildView(std::move(example_menu_button));
-
-  // We add a button to open a menu with draggable items.
-  auto draggable_menu_button =
-      Builder<ExampleMenuButton>()
-          .SetText(GetStringUTF16(IDS_DRAGGABLE_MENU_BUTTON_LABEL))
-          .Build();
-  draggable_menu_button->set_menu_runner_factory(
-      std::make_unique<DraggableMenuRunnerFactory>());
-
-  draggable_menu_button->SetBorder(CreatePaddedBorder(
-      CreateRoundedRectBorder(1, 5, kColorMenuButtonExampleBorder),
-      LayoutProvider::Get()->GetInsetsMetric(
-          InsetsMetric::INSETS_LABEL_BUTTON)));
-
-  container->AddChildView(std::move(draggable_menu_button));
+  Builder<View>(container)
+      .AddChild(
+          CreateExampleLayout()
+              .SetBetweenChildSpacing(LayoutProvider::Get()->GetDistanceMetric(
+                  DISTANCE_RELATED_CONTROL_VERTICAL))
+              .AddChildren(
+                  // We add a button to open a simple menu.
+                  menu_button(IDS_MENU_BUTTON_LABEL,
+                              std::make_unique<ExampleMenuRunnerFactory>()),
+                  // We add a button to open a menu with draggable items.
+                  menu_button(IDS_DRAGGABLE_MENU_BUTTON_LABEL,
+                              std::make_unique<DraggableMenuRunnerFactory>())))
+      .BuildChildren();
 }
 
 }  // namespace views::examples
