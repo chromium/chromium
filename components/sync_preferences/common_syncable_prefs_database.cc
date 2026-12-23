@@ -188,6 +188,7 @@ enum {
   kSafeBrowsingNoProtectionReminderCount = 136,
   kAutofillOffersAndLoyaltyCardsEnabled = 137,
   kAutofillNameAndEmailProfileSignatureV2 = 138,
+  kRemoteActorManualAuthSaveToGpmDefault = 139,
   // New entries should be added above this line.
   kSubscriptionEligibilityAiSubscriptionTier =
       100338,  // (different ID as it's a move from //chrome)
@@ -342,6 +343,10 @@ constexpr auto kCommonSyncablePrefsAllowlist =
           MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},
         {password_manager::prefs::kAutomaticPasskeyUpgrades,
          {syncable_prefs_ids::kAutomaticPasskeyUpgrades,
+          syncer::PRIORITY_PREFERENCES, PrefSensitivity::kNone,
+          MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},
+        {password_manager::prefs::kRemoteActorManualAuthSaveToGpmDefault,
+         {syncable_prefs_ids::kRemoteActorManualAuthSaveToGpmDefault,
           syncer::PRIORITY_PREFERENCES, PrefSensitivity::kNone,
           MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},
         {password_manager::prefs::kPasswordDismissCompromisedAlertEnabled,

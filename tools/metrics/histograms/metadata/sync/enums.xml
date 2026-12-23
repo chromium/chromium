@@ -410,6 +410,7 @@ chromium-metrics-reviews@google.com.
   <int value="136" label="SafeBrowsingNoProtectionReminderCount"/>
   <int value="137" label="AutofillOffersAndLoyaltyCardsEnabled"/>
   <int value="138" label="AutofillNameAndEmailProfileSignatureV2"/>
+  <int value="139" label="RemoteActorManualAuthSaveToGpmDefault"/>
 <!-- LINT.ThenChange(/components/sync_preferences/common_syncable_prefs_database.cc:CommonSyncablePref)-->
 
 <!-- LINT.IfChange(ChromeSyncablePref) -->

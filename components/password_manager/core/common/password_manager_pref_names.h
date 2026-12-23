@@ -359,6 +359,18 @@ inline constexpr char kProfileStoreBackupPasswordCleaningLastTimestamp[] =
 inline constexpr char kLastNegativePasswordChangeTimestamp[] =
     "password_manager.last_negative_password_change_timestamp";
 
+// Synced priority integer controlling the default state of the "Save to Google
+// Password Manager" toggle in the remote actor manual authentication UI across
+// platforms (Desktop, Android GMSCore, iOS).
+// - Values <= 0 disable the toggle by default.
+// - Values > 0 allow the toggle to default ON when requested by the caller.
+// Clients start at `constants::kRemoteActorManualAuthSaveToGpmDefaultValue`,
+// decrement by 1 on explicit opt-out down to 0, and set back to
+// `constants::kRemoteActorManualAuthSaveToGpmDefaultValue` on opt-in (do not
+// use `ClearPref()`, which syncs `ACTION_DELETE` and leaves stale local 0s).
+inline constexpr char kRemoteActorManualAuthSaveToGpmDefault[] =
+    "credentials_agent_manual_entry_save_to_gpm_default";
+
 // List of urls for which password manager is disabled/blocked.
 inline constexpr char kPasswordManagerBlocklist[] =
     "password_manager.password_manager_blocklist";

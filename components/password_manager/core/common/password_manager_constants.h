@@ -39,6 +39,11 @@ inline constexpr int kMaxPasswordsPerCSVFile = 3000;
 inline constexpr base::TimeDelta kPasswordManagerAuthValidity =
     base::Minutes(5);
 
+// Default initial value for `prefs::kRemoteActorManualAuthSaveToGpmDefault`.
+// Decrements toward 0 on each explicit opt-out and resets to this value on
+// explicit opt-in; values <= 0 default the "Save to GPM" toggle to OFF.
+inline constexpr int kRemoteActorManualAuthSaveToGpmDefaultValue = 3;
+
 // Password manager specific regexes are defined below.
 
 // Form parsing related regexes, used to rule out irrelevant fields (SSN, OTP,
