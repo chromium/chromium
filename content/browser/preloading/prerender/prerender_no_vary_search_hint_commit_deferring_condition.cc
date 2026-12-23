@@ -92,16 +92,9 @@ PrerenderNoVarySearchHintCommitDeferringCondition::MaybeCreate(
 PrerenderNoVarySearchHintCommitDeferringCondition::
     ~PrerenderNoVarySearchHintCommitDeferringCondition() {
   block_until_head_timer_.reset();
-  if (!observation_.IsObserving()) {
-    CHECK(!waiting_on_headers_);
+  if (!MaybeStopWaitingOnHeaders()) {
     return;
   }
-  // Stop observing the associated PrerenderHost to avoid use-after-free.
-  observation_.Reset();
-  if (!waiting_on_headers_) {
-    return;
-  }
-  waiting_on_headers_ = false;
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   if (prerender_frame_tree_node) {
@@ -178,7 +171,6 @@ PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation(
 
   // Let the `prerender_host` know that this navigation is waiting on the
   // associated prerender's headers.
-  waiting_on_headers_ = true;
   prerender_host.OnWaitingForHeadersStarted(GetNavigationHandle(), reason);
 
   return Result::kDefer;
@@ -205,13 +197,12 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
   CHECK(prerender_host.were_headers_received());
 
   // Remove the observer from the prerender host.
-  observation_.Reset();
+  const bool was_waiting_on_headers = MaybeStopWaitingOnHeaders();
+  CHECK(was_waiting_on_headers);
 
   // Let the `prerender_host` know that this navigation is done waiting on the
   // associated prerender's headers.
-  if (waiting_on_headers_) {
-    waiting_on_headers_ = false;
-
+  if (was_waiting_on_headers) {
     auto* navigation_request = NavigationRequest::From(&navigation_handle);
 
     // Determine the finished reason.
@@ -270,7 +261,8 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHeadersReceived(
 void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
     PrerenderFinalStatus status) {
   // Stop observing the prerender host before running cleanup.
-  observation_.Reset();
+  const bool was_waiting_on_headers = MaybeStopWaitingOnHeaders();
+  CHECK(was_waiting_on_headers);
 
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
@@ -279,15 +271,12 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
         PrerenderHost::GetFromFrameTreeNode(*prerender_frame_tree_node);
 
     // We might need to hold more state to know.
-    if (waiting_on_headers_) {
+    if (was_waiting_on_headers) {
       // Let the `prerender_host` know that this navigation is done waiting on
       // the associated prerender's headers.
-      waiting_on_headers_ = false;
       prerender_host.OnWaitingForHeadersFinished(
           PrerenderHost::WaitingForHeadersFinishedReason::kHostDestroyed);
     }
-  } else {
-    waiting_on_headers_ = false;
   }
 
   // We don't need the timer anymore.
@@ -303,9 +292,7 @@ void PrerenderNoVarySearchHintCommitDeferringCondition::OnHostDestroyed(
 void PrerenderNoVarySearchHintCommitDeferringCondition::
     OnBlockUntilHeadTimerElapsed() {
   // We should never fire the timer if we are not waiting on headers.
-  CHECK(waiting_on_headers_);
-  waiting_on_headers_ = false;
-  observation_.Reset();
+  CHECK(MaybeStopWaitingOnHeaders());
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   if (prerender_frame_tree_node) {
@@ -346,6 +333,15 @@ PrerenderNoVarySearchHintCommitDeferringCondition::GetTimerTaskRunner() {
   return GetTimerTaskRunnerForTesting()        // IN-TEST
              ? GetTimerTaskRunnerForTesting()  // IN-TEST
              : base::SingleThreadTaskRunner::GetCurrentDefault();
+}
+
+bool PrerenderNoVarySearchHintCommitDeferringCondition::
+    MaybeStopWaitingOnHeaders() {
+  if (!observation_.IsObserving()) {
+    return false;
+  }
+  observation_.Reset();
+  return true;
 }
 
 // static

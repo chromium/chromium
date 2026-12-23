@@ -61,6 +61,9 @@ class CONTENT_EXPORT PrerenderNoVarySearchHintCommitDeferringCondition
   void ResumeNavigation();
   // Used to set the timer to support testing.
   scoped_refptr<base::SingleThreadTaskRunner> GetTimerTaskRunner();
+  // Stops observing the PrerenderHost if currently waiting on headers.
+  // Returns true if it was waiting on headers.
+  bool MaybeStopWaitingOnHeaders();
 
   const FrameTreeNodeId candidate_prerender_frame_tree_node_id_;
   base::OnceClosure resume_;
@@ -72,8 +75,6 @@ class CONTENT_EXPORT PrerenderNoVarySearchHintCommitDeferringCondition
   // make sure to remove it in PrerenderHost::Observer::OnHostDestroyed.
   // In this way we don't risk blocking the navigation forever.
   std::unique_ptr<base::OneShotTimer> block_until_head_timer_;
-  // Keep track if we are waiting on headers during navigation.
-  bool waiting_on_headers_ = false;
   base::ScopedObservation<PrerenderHost, PrerenderHost::Observer> observation_{
       this};
 
