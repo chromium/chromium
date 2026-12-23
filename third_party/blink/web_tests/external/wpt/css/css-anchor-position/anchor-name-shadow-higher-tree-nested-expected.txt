@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] anchor() nested two shadow trees deep can reference an anchor-name defined in a higher tree
+  assert_equals: positioned element two shadow trees deep should resolve anchor-name from the document tree expected 150 but got 37
+Harness: the test ran to completion.
+

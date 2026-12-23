@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] setProperty() with the important priority doesn't change result in a function body
+  assert_equals: expected "2px" but got ""
+[FAIL] setProperty() ignores --y with the important priority in a function body
+  assert_equals: expected "" but got "2px"
+[FAIL] setProperty() with the important priority doesn't change --y in a function body
+  assert_equals: expected "2px" but got "3px"
+[FAIL] setProperty() with the important priority doesn't change result in a conditional function body
+  assert_equals: expected "2px" but got ""
+[FAIL] setProperty() ignores --y with the important priority in a conditional function body
+  assert_equals: expected "" but got "2px"
+[FAIL] setProperty() with the important priority doesn't change --y in a conditional function body
+  assert_equals: expected "2px" but got "3px"
+Harness: the test ran to completion.
+
