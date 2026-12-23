@@ -30,6 +30,7 @@
 #include "components/live_caption/caption_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #include "content/public/common/content_features.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -241,15 +242,32 @@ void AiSection::RegisterSearchItems() {
 
   if (active_glic_section_ != ActiveGlicSection::kNone) {
     if (auto* glic_service = glic::GlicKeyedService::Get(profile_)) {
-      // `base::Unretained(this)` is safe because the subscription is owned by
-      // `this` and unregisters on destruction. Mirrors
+      if (active_glic_section_ == ActiveGlicSection::kGemini) {
+        show_experimental_triggering_at_load_ =
+            glic_service->enabling().ShouldShowExperimentalTriggeringToggle();
+      }
+      // `base::Unretained(this)` is safe because the subscriptions and
+      // registrar are owned by `this` and unregister on destruction. Mirrors
       // GlicHandler::OnGlicAllowedChanged(), which pushes disallowedByAdmin and
       // provider-switcher updates to the open Settings page.
       allowed_changed_subscription_ =
           glic_service->enabling().RegisterAllowedChanged(base::BindRepeating(
               &AiSection::UpdateGlicItems, base::Unretained(this)));
+      // Mirrors GlicHandler::OnJavascriptAllowed() /
+      // OnWebActuationPrefChanged(), which pushes web-actuation visibility
+      // updates when the user-enabled pref or subscription tier changes.
+      web_actuation_pref_subscription_ =
+          glic_service->enabling().RegisterOnUserEnabledActuationOnWebChanged(
+              base::BindRepeating(&AiSection::UpdateWebActuationItems,
+                                  base::Unretained(this)));
+      profile_pref_change_registrar_.Init(profile_->GetPrefs());
+      profile_pref_change_registrar_.Add(
+          subscription_eligibility::prefs::kAiSubscriptionTier,
+          base::BindRepeating(&AiSection::UpdateWebActuationItems,
+                              base::Unretained(this)));
     }
     UpdateGlicItems();
+    UpdateWebActuationItems();
   }
 }
 
@@ -327,6 +345,7 @@ void AiSection::UpdateGlicItems() {
       disallowed_changed) {
     UpdateGeminiDynamicItems(disallowed_by_admin);
     UpdateGlicShortcutItems();
+    UpdateExperimentalTriggeringItem();
   }
   UpdateProviderSwitcherItem();
 }
@@ -470,6 +489,67 @@ void AiSection::UpdateGlicShortcutItems() {
     gemini.Add(SettingId::kGeminiSelectionShortcut,
                IDS_SETTINGS_GLIC_SELECTION_SHORTCUT);
   }
+}
+
+void AiSection::UpdateWebActuationItems() {
+  CHECK_NE(active_glic_section_, ActiveGlicSection::kNone);
+
+  // Mirrors settings-glic-web-actuation-section: hidden when
+  // ShouldShowWebActuationToggle() is false (including enterprise-disabled
+  // managed profiles unless overridden by command-line switch), and kept
+  // visible (disabled) when disallowedByAdmin.
+  auto* glic_service = glic::GlicKeyedService::Get(profile_);
+  const bool show_auto_browse =
+      glic_service && glic_service->enabling().ShouldShowWebActuationToggle();
+  if (show_auto_browse == auto_browse_registered_) {
+    return;
+  }
+
+  if (show_auto_browse) {
+    switch (active_glic_section_) {
+      case ActiveGlicSection::kGemini:
+        Page(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs)
+            .Add(SettingId::kGeminiAutoBrowse,
+                 IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE);
+        break;
+      case ActiveGlicSection::kGeminiEnterprise:
+        Page(registry(), chrome::kGlicEnterpriseSettingsSubpage,
+             kGeminiEnterpriseBreadcrumbs)
+            .Add(SettingId::kGeminiAutoBrowse,
+                 IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE);
+        break;
+      case ActiveGlicSection::kNone:
+        NOTREACHED();
+    }
+  } else {
+    registry()->RemoveItem(SettingId::kGeminiAutoBrowse);
+  }
+  auto_browse_registered_ = show_auto_browse;
+  UpdateExperimentalTriggeringItem();
+}
+
+void AiSection::UpdateExperimentalTriggeringItem() {
+  CHECK(glic_disallowed_by_admin_.has_value());
+
+  // Mirrors glic_subpage.html.ts: slotted inside
+  // <settings-glic-web-actuation-section>, so hidden whenever the host section
+  // is hidden or when disallowedByAdmin;
+  // `show_experimental_triggering_at_load_` is read once from loadTimeData and
+  // is only ever set for kGemini.
+  const bool show_experimental_triggering =
+      auto_browse_registered_ && !*glic_disallowed_by_admin_ &&
+      show_experimental_triggering_at_load_;
+  if (show_experimental_triggering == experimental_triggering_registered_) {
+    return;
+  }
+  experimental_triggering_registered_ = show_experimental_triggering;
+  if (!show_experimental_triggering) {
+    registry()->RemoveItem(SettingId::kGeminiExperimentalTriggering);
+    return;
+  }
+  Page(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs)
+      .Add(SettingId::kGeminiExperimentalTriggering,
+           IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_TOGGLE);
 }
 
 }  // namespace settings_search

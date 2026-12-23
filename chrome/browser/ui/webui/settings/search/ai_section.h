@@ -42,22 +42,30 @@ class AiSection : public SettingsSection {
   void UpdateGeminiDynamicItems(bool disallowed_by_admin);
   void UpdateProviderSwitcherItem();
   void UpdateGlicShortcutItems();
+  void UpdateWebActuationItems();
+  void UpdateExperimentalTriggeringItem();
 
   const raw_ptr<Profile> profile_;
   // Latched at construction to match loadTimeData ("aiSettingsSection",
-  // "glicCanUseLive", "showGeminiPersonalContextLink", "showInstructionLink")
-  // and route.ts, which are evaluated once when Settings loads.
+  // "glicCanUseLive", "showGeminiPersonalContextLink", "showInstructionLink",
+  // "showGlicExperimentalTriggering") and route.ts, which are evaluated once
+  // when Settings loads.
   ActiveGlicSection active_glic_section_ = ActiveGlicSection::kNone;
   bool can_use_live_at_load_ = false;
   bool show_personal_context_at_load_ = false;
   bool show_instructions_at_load_ = false;
+  bool show_experimental_triggering_at_load_ = false;
   // Live state pushed to the open Settings page by GlicHandler / prefs.
   std::optional<bool> glic_disallowed_by_admin_;
   bool provider_switcher_registered_ = false;
   bool shortcuts_registered_ = false;
+  bool auto_browse_registered_ = false;
+  bool experimental_triggering_registered_ = false;
   std::vector<mojom::SettingId> gemini_dynamic_item_ids_;
   base::CallbackListSubscription allowed_changed_subscription_;
+  base::CallbackListSubscription web_actuation_pref_subscription_;
   PrefChangeRegistrar local_state_pref_change_registrar_;
+  PrefChangeRegistrar profile_pref_change_registrar_;
 };
 
 }  // namespace settings_search

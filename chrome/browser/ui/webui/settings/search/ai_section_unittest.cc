@@ -13,16 +13,19 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch_factory.h"
 #include "chrome/browser/glic/public/provider_features.h"
@@ -37,6 +40,7 @@
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
@@ -48,6 +52,7 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
 #include "components/skills/features.h"
 #include "components/strings/grit/components_strings.h"
@@ -865,6 +870,26 @@ TEST_F(AiSectionSwitchableGeicTest, RegistersProviderSwitcherItem) {
           l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_SECTION_TITLE)));
 }
 
+class AiSectionGlicActorDisabledTest : public AiSectionGlicTest {
+ protected:
+  AiSectionGlicActorDisabledTest()
+      : AiSectionGlicTest(/*config=*/{},
+                          /*enabled_features=*/{},
+                          /*disabled_features=*/{features::kGlicActor}) {}
+};
+
+TEST_F(AiSectionGlicActorDisabledTest, DoesNotCrashWhenGlicActorDisabled) {
+  auto* glic_service = glic::GlicKeyedService::Get(profile());
+  ASSERT_NE(nullptr, glic_service);
+  ASSERT_FALSE(glic_service->HasActorPolicyChecker());
+
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGemini));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kGeminiExperimentalTriggering)));
+}
+
 TEST_F(AiSectionGlicTest, RuntimeLauncherPrefTogglesShortcutItems) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({features::kGlicCaptureRegion},
@@ -935,6 +960,235 @@ TEST_F(AiSectionGlicTest, HotkeyLocalScopeShowsShortcutsWhenLauncherDisabled) {
       static_cast<int>(
           optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiKeyboardShortcut)));
+}
+
+TEST_F(AiSectionGlicTest, RuntimeWebActuationAddsAutoBrowseItem) {
+  // Relies on kGlicActor and its default kGlicActorEligibleTiers ("1,2,3");
+  // the parsed set is cached process-wide in
+  // GlicActorPolicyChecker::GetActorEligibleTiers().
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicWebActuationSetting,
+       features::kGlicWebActuationSettingsToggle},
+      {features::kGlicSubscriptionBenefitsEligibility});
+  auto* glic_service = glic::GlicKeyedService::Get(profile());
+  ASSERT_NE(nullptr, glic_service);
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+
+  // Opting into web actuation updates the pref and surfaces Auto Browse.
+  glic_service->enabling().SetUserEnabledActuationOnWeb(true);
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+  const SettingsSearchItem& auto_browse = GetItem(SettingId::kGeminiAutoBrowse);
+  EXPECT_EQ("/ai/gemini", auto_browse.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_SETTINGS_GLIC_PERMISSIONS_CHROME_WEB_ACTUATION_TOGGLE),
+            auto_browse.GetTitle());
+
+  // Flipping the toggle off keeps a non-default pref stored, so
+  // ShouldShowWebActuationToggle() keeps Auto Browse visible so the user can
+  // re-enable it.
+  glic_service->enabling().SetUserEnabledActuationOnWeb(false);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+}
+
+TEST_F(AiSectionGlicTest, RuntimeSubscriptionTierUpdatesAutoBrowseItem) {
+  // Relies on kGlicActor and its default kGlicActorEligibleTiers ("1,2,3");
+  // the parsed set is cached process-wide in
+  // GlicActorPolicyChecker::GetActorEligibleTiers().
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicWebActuationSetting,
+       features::kGlicWebActuationSettingsToggle},
+      {features::kGlicSubscriptionBenefitsEligibility});
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+}
+
+TEST_F(AiSectionGlicTest, RuntimeActuationPolicyOnlyAppliesOnReload) {
+  // Mirrors GlicHandler::OnWebActuationCapabilityChanged(), which does not
+  // re-evaluate toggle visibility while Settings is open. Relies on kGlicActor
+  // and its default kGlicActorEligibleTiers ("1,2,3").
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicWebActuationSetting,
+       features::kGlicWebActuationSettingsToggle},
+      {features::kGlicSubscriptionBenefitsEligibility});
+  policy::ScopedManagementServiceOverrideForTesting browser_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(
+          glic::prefs::GlicActuationOnWebPolicyState::kDisabled));
+
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+
+  // Flipping policy while open does not surface Auto Browse until reload.
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+
+  // Disabling policy while open keeps Auto Browse visible (disabled) until
+  // reload, matching <settings-glic-web-actuation-section>.
+  profile()->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(
+          glic::prefs::GlicActuationOnWebPolicyState::kDisabled));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+}
+
+TEST_F(AiSectionGlicTest, WebActuationSwitchShowsAutoBrowseOnGemini) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kGlicAlwaysShowWebActuationToggle);
+  RegisterItems();
+
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+  // Auto Browse remains registered (shown disabled) when disallowed by admin.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+}
+
+TEST_F(AiSectionGlicTest,
+       ExperimentalTriggeringRegisteredAndHiddenWhenAdminDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicWebActuationSetting,
+       features::kGlicWebActuationSettingsToggle,
+       features::kGlicExperimentalTriggering},
+      {features::kGlicSubscriptionBenefitsEligibility});
+  auto* glic_service = glic::GlicKeyedService::Get(profile());
+  ASSERT_NE(nullptr, glic_service);
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  // `showGlicExperimentalTriggering` is read once at load time (false while the
+  // pref is at its default value), so enabling it after construction does not
+  // surface the item until reload.
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kGeminiExperimentalTriggering)));
+  glic_service->enabling().SetExperimentalTriggeringEnabled(true);
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kGeminiExperimentalTriggering)));
+
+  // Reloading picks up the enabled state.
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiExperimentalTriggering));
+  const SettingsSearchItem& triggering =
+      GetItem(SettingId::kGeminiExperimentalTriggering);
+  EXPECT_EQ("/ai/gemini", triggering.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_SETTINGS_GLIC_EXPERIMENTAL_TRIGGERING_TOGGLE),
+            triggering.GetTitle());
+  EXPECT_THAT(
+      triggering.breadcrumbs(),
+      ElementsAre(
+          l10n_util::GetStringUTF16(IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE),
+          l10n_util::GetStringUTF16(IDS_SETTINGS_GLIC_PAGE_TITLE)));
+
+  // Admin policy disables Gemini: experimental triggering is hidden while Auto
+  // Browse remains visible (disabled).
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kGeminiExperimentalTriggering)));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+
+  // Re-enabling admin policy restores experimental triggering.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiExperimentalTriggering));
+
+  // Hiding Auto Browse at runtime also hides the slotted experimental
+  // triggering toggle.
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kGeminiExperimentalTriggering)));
+}
+
+TEST_F(AiSectionGeicTest, WebActuationSwitchShowsAutoBrowseOnEnterprise) {
+  base::test::ScopedFeatureList feature_list(
+      features::kGlicExperimentalTriggering);
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kGlicAlwaysShowWebActuationToggle);
+  auto* glic_service = glic::GlicKeyedService::Get(profile());
+  ASSERT_NE(nullptr, glic_service);
+  glic_service->enabling().SetExperimentalTriggeringEnabled(true);
+  RegisterItems();
+
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+  EXPECT_THAT(GetIds(),
+              Not(Contains(SettingId::kGeminiExperimentalTriggering)));
+  const SettingsSearchItem& auto_browse = GetItem(SettingId::kGeminiAutoBrowse);
+  EXPECT_EQ("/ai/geminienterprise", auto_browse.route_path());
+  EXPECT_THAT(
+      auto_browse.breadcrumbs(),
+      ElementsAre(
+          l10n_util::GetStringUTF16(IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE),
+          l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_SECTION_TITLE)));
+}
+
+TEST_F(AiSectionGeicTest, RuntimeSubscriptionTierUpdatesAutoBrowseItem) {
+  // Exercises direct kAiSubscriptionTier observation on non-switchable Gemini
+  // Enterprise, where GlicEnabling does not observe
+  // SubscriptionEligibilityService.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGeicActuation, features::kGlicWebActuationSetting,
+       features::kGlicWebActuationSettingsToggle},
+      {features::kGlicSubscriptionBenefitsEligibility});
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
+
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiAutoBrowse));
+  EXPECT_EQ("/ai/geminienterprise",
+            GetItem(SettingId::kGeminiAutoBrowse).route_path());
+
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 0);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiAutoBrowse)));
 }
 
 }  // namespace
