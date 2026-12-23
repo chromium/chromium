@@ -25,6 +25,10 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kAAudioVariableSizedCallbacks);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kMacCatapRestartAudioProcessOnTimeout);
 #endif
 
+#if BUILDFLAG(IS_WIN)
+MEDIA_EXPORT BASE_DECLARE_FEATURE(kWasapiEndpointLoopbackUseMixFormat);
+#endif
+
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kAudioThreadHangMonitorRearmAfterLateCheck);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kWebAudioRemoveAudioDestinationResampler);
 

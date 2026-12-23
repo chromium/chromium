@@ -6,16 +6,33 @@
 
 #include <wrl.h>
 
+#include "base/check_op.h"
+#include "base/containers/span.h"
+
 namespace media {
 
 FakeIAudioCaptureClient::FakeIAudioCaptureClient(
     FakeIAudioClient::ClientType client_type,
     UINT32 buffer_size_frames,
-    WORD frame_size_bytes)
+    WORD frame_size_bytes,
+    base::span<const uint8_t> frame_bytes)
     : client_type_(client_type),
       packet_size_frames_(buffer_size_frames),
-      buffer_data_(buffer_size_frames * frame_size_bytes, /*initial_value=*/1),
-      next_packet_size_(buffer_size_frames) {}
+      buffer_data_(static_cast<size_t>(buffer_size_frames) * frame_size_bytes,
+                   /*initial_value=*/1),
+      next_packet_size_(buffer_size_frames) {
+  // Replace the default byte fill with the caller's per-frame sample pattern
+  // when provided (kept as raw bytes because GetBuffer() returns BYTE*).
+  if (!frame_bytes.empty()) {
+    CHECK_EQ(frame_bytes.size(), frame_size_bytes);
+    auto dest = base::span(buffer_data_);
+    for (UINT32 frame = 0; frame < packet_size_frames_; ++frame) {
+      dest.subspan(static_cast<size_t>(frame) * frame_size_bytes,
+                   frame_size_bytes)
+          .copy_from(frame_bytes);
+    }
+  }
+}
 
 FakeIAudioCaptureClient::~FakeIAudioCaptureClient() = default;
 

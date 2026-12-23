@@ -1754,6 +1754,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.Audio.Capture.Win.EndpointLoopbackMixFormatResult"
+    enum="WasapiEndpointLoopbackMixFormatResult" expires_after="2027-12-20">
+  <owner>henrika@chromium.org</owner>
+  <owner>olka@chromium.org</owner>
+  <owner>webrtc-audio-uma@google.com</owner>
+  <summary>
+    Outcome of applying the render endpoint's shared-mode mix format when
+    opening a Windows endpoint loopback audio input stream (when
+    kWasapiEndpointLoopbackUseMixFormat is enabled). Logged once per endpoint
+    loopback Open() call in WASAPIAudioInputStream::DesiredFormatIsSupported(),
+    recording whether the mix format matched directly, required AudioConverter
+    for channels and/or sample rate, or was unsupported for conversion.
+  </summary>
+</histogram>
+
 <histogram name="Media.Audio.Capture.Win.FakeTimestamps" enum="Boolean"
     expires_after="2027-12-20">
   <owner>henrika@chromium.org</owner>

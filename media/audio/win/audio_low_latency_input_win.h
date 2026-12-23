@@ -65,7 +65,9 @@
 #include <wrl/client.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/compiler_specific.h"
@@ -86,6 +88,7 @@
 #include "media/base/audio_converter.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/channel_layout.h"
 #include "media/base/media_export.h"
 #include "media/base/sample_format.h"
 
@@ -126,6 +129,21 @@ class MEDIA_EXPORT WASAPIAudioInputStream
     OPEN_RESULT_MAX = OPEN_RESULT_OK_WITH_RESAMPLING
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:AudioStreamOpenResult)
+
+  // Outcome of applying the render endpoint's shared-mode mix format for
+  // Windows endpoint loopback capture.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(WasapiEndpointLoopbackMixFormatResult)
+  enum class EndpointLoopbackMixFormatResult {
+    kDirectMatch = 0,
+    kChannelConversion = 1,
+    kSampleRateConversion = 2,
+    kChannelAndSampleRateConversion = 3,
+    kUnsupportedForConversion = 4,
+    kMaxValue = kUnsupportedForConversion,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:WasapiEndpointLoopbackMixFormatResult)
 
   using ActivateAudioInterfaceAsyncCallback =
       base::RepeatingCallback<HRESULT(LPCWSTR,
@@ -182,6 +200,12 @@ class MEDIA_EXPORT WASAPIAudioInputStream
     audio_client_start_callback_for_testing_ = std::move(callback);
   }
 
+  // Overrides the IMMDevice used in SetCaptureDevice() instead of enumerating
+  // a real Windows audio endpoint. Intended for tests that inject fake WASAPI
+  // devices and clients. Must be called before Open().
+  void SetEndpointDeviceForTesting(
+      Microsoft::WRL::ComPtr<IMMDevice> endpoint_device);
+
   // Returns whether the capture thread has been created. This is used for
   // testing purposes only.
   bool HasCaptureThreadForTesting() const { return capture_thread_ != nullptr; }
@@ -220,12 +244,26 @@ class MEDIA_EXPORT WASAPIAudioInputStream
   // Raw capture mode is only enabled if the native number of input channels is
   // less than `kMaxRawCaptureChannels` (8).
   HRESULT SetCommunicationsCategoryAndMaybeRawCaptureMode(WORD channels);
-  // Returns whether the desired format is supported or not and writes the
-  // result of a failing system call to |*hr|, or S_OK if successful. If this
-  // function returns false with |*hr| == S_FALSE, the OS supports a closest
-  // match but we don't support conversion to it.
-  bool DesiredFormatIsSupported(HRESULT* hr);
-  bool SetupConverterAndStoreFormatInfo();
+  // Returns whether the desired format is supported and writes the result of a
+  // failing system call to `*hr`, or `S_OK` if successful. When non-null,
+  // `shared_mode_mix_format` holds the endpoint's shared-mode mix format for
+  // endpoint loopback selection. Returning `false` with `*hr == S_FALSE` means
+  // either the OS supports a closest match we cannot convert from, or (for
+  // endpoint loopback) the endpoint's shared-mode mix format cannot be
+  // converted to the requested format.
+  bool DesiredFormatIsSupported(
+      const WAVEFORMATEXTENSIBLE* shared_mode_mix_format,
+      HRESULT* hr);
+
+  // Configures an endpoint loopback stream to capture in the render endpoint's
+  // post-mix format (converting to the requested format if needed) instead of
+  // querying `IAudioClient::IsFormatSupported()`, which only validates
+  // playback. Must be called during `Open()` for endpoint loopback streams
+  // before `InitializeAudioEngine()`. Returns `false` if
+  // `shared_mode_mix_format` cannot be converted to the requested format.
+  bool ApplyEndpointLoopbackMixFormat(
+      WAVEFORMATEXTENSIBLE shared_mode_mix_format);
+  bool SetupConverterAndStoreFormatInfo(ChannelLayoutConfig input_layout);
   HRESULT InitializeAudioEngine();
 
   void ReportOpenResult(HRESULT hr);
@@ -246,8 +284,11 @@ class MEDIA_EXPORT WASAPIAudioInputStream
   // converter.
   HRESULT CreateFifoIfNeeded();
 
-  // Sets up `input_format_` and `output_format_` based on `params_`.
-  bool UpdateFormats();
+  // Sets up `input_format_` and `output_format_` based on `params_`, and
+  // stores the endpoint's shared-mode mix format in `shared_mode_mix_format`
+  // when queried and using a supported sample format.
+  bool UpdateFormats(
+      std::optional<WAVEFORMATEXTENSIBLE>& shared_mode_mix_format);
 
   const base::UnguessableToken id_;
 
@@ -436,6 +477,7 @@ class MEDIA_EXPORT WASAPIAudioInputStream
   bool use_device_sample_format_ = true;
 
   AudioClientStartCallback audio_client_start_callback_for_testing_;
+  Microsoft::WRL::ComPtr<IMMDevice> endpoint_device_for_testing_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };

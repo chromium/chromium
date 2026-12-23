@@ -6,10 +6,12 @@
 #define MEDIA_AUDIO_WIN_TEST_SUPPORT_FAKE_IAUDIO_CAPTURE_CLIENT_H_
 
 #include <audioclient.h>
+#include <stdint.h>
 #include <wrl.h>
 
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/win/windows_types.h"
 #include "media/audio/win/test_support/fake_iaudio_client.h"
 
@@ -19,6 +21,11 @@ namespace media {
 // interface. It is used for testing purposes and simulates the behavior of an
 // IAudioCaptureClient without requiring actual audio hardware or a real
 // WASAPI environment.
+//
+// Every GetBuffer() returns one full packet of `buffer_size_frames`. If
+// `frame_bytes` is non-empty it must be exactly `frame_size_bytes` long and
+// is copied into every frame of the packet, so tests can control the sample
+// values the stream reads. Otherwise every byte of the packet is 1.
 class FakeIAudioCaptureClient
     : public Microsoft::WRL::RuntimeClass<
           Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
@@ -27,7 +34,8 @@ class FakeIAudioCaptureClient
  public:
   FakeIAudioCaptureClient(FakeIAudioClient::ClientType client_type,
                           UINT32 buffer_size_frames,
-                          WORD frame_size_bytes);
+                          WORD frame_size_bytes,
+                          base::span<const uint8_t> frame_bytes = {});
   FakeIAudioCaptureClient(const FakeIAudioCaptureClient&) = delete;
   FakeIAudioCaptureClient& operator=(const FakeIAudioCaptureClient&) = delete;
   ~FakeIAudioCaptureClient() override;

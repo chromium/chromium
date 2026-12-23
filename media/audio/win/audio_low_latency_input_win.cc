@@ -18,12 +18,15 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -150,6 +153,37 @@ ChannelConfig ChannelLayoutToChannelConfig(ChannelLayout layout) {
   }
 }
 
+// Copies `dwChannelMask` and `wValidBitsPerSample` from `source` into `dest`
+// when `source` is `WAVE_FORMAT_EXTENSIBLE` (e.g., 7.1 speaker mask or 24-in-32
+// PCM). When `source` is a plain `WAVEFORMATEX`, updates them for `dest`'s
+// channel count so WASAPI does not reject a stale mask with E_INVALIDARG.
+void CopyExtensibleLayoutFrom(const CoreAudioUtil::WaveFormatWrapper& source,
+                              WAVEFORMATEXTENSIBLE& dest) {
+  if (source.IsExtensible()) {
+    const WAVEFORMATEXTENSIBLE* source_ext = source.GetExtensible();
+    dest.dwChannelMask = source_ext->dwChannelMask;
+    const WORD valid_bits = source_ext->Samples.wValidBitsPerSample;
+    dest.Samples.wValidBitsPerSample =
+        (valid_bits > 0 && valid_bits <= dest.Format.wBitsPerSample)
+            ? valid_bits
+            : dest.Format.wBitsPerSample;
+    return;
+  }
+  switch (dest.Format.nChannels) {
+    case 1:
+      dest.dwChannelMask = KSAUDIO_SPEAKER_MONO;
+      break;
+    case 2:
+      dest.dwChannelMask = KSAUDIO_SPEAKER_STEREO;
+      break;
+    default:
+      // Plain WAVEFORMATEX carries no speaker positions beyond stereo.
+      dest.dwChannelMask = KSAUDIO_SPEAKER_DIRECTOUT;
+      break;
+  }
+  dest.Samples.wValidBitsPerSample = dest.Format.wBitsPerSample;
+}
+
 const char* StreamOpenResultToString(
     WASAPIAudioInputStream::StreamOpenResult result) {
   switch (result) {
@@ -220,6 +254,12 @@ void LogFakeAudioCaptureTimestamps(bool use_fake_audio_capture_timestamps,
                             use_fake_audio_capture_timestamps);
   base::UmaHistogramLongTimes("Media.Audio.Capture.Win.AbsTimestampDiffMs",
                               abs_delta_time);
+}
+
+void RecordEndpointLoopbackMixFormatResult(
+    WASAPIAudioInputStream::EndpointLoopbackMixFormatResult result) {
+  base::UmaHistogramEnumeration(
+      "Media.Audio.Capture.Win.EndpointLoopbackMixFormatResult", result);
 }
 
 WASAPIAudioInputStream::ActivateAudioInterfaceAsyncCallback&
@@ -733,8 +773,10 @@ WASAPIAudioInputStream::~WASAPIAudioInputStream() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-bool WASAPIAudioInputStream::UpdateFormats() {
+bool WASAPIAudioInputStream::UpdateFormats(
+    std::optional<WAVEFORMATEXTENSIBLE>& shared_mode_mix_format) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  shared_mode_mix_format.reset();
   sample_format_ = kSampleFormatS16;
   input_format_.SubFormat = KSDATAFORMAT_SUBTYPE_PCM;
   output_format_.wFormatTag = WAVE_FORMAT_PCM;
@@ -782,6 +824,7 @@ bool WASAPIAudioInputStream::UpdateFormats() {
             {__func__, " => (ERROR: unsupported wFormatTag in mix format)"}));
         return false;
       }
+      shared_mode_mix_format = mix_format;
     } else {
       const uint32_t format_tag =
           EXTRACT_WAVEFORMATEX_ID(&mix_format.SubFormat);
@@ -875,7 +918,8 @@ AudioInputStream::OpenOutcome WASAPIAudioInputStream::Open() {
     return OpenOutcome::kFailed;
   }
 
-  if (!UpdateFormats()) {
+  std::optional<WAVEFORMATEXTENSIBLE> shared_mode_mix_format;
+  if (!UpdateFormats(shared_mode_mix_format)) {
     return OpenOutcome::kFailed;
   }
 
@@ -910,7 +954,8 @@ AudioInputStream::OpenOutcome WASAPIAudioInputStream::Open() {
   // Verify that the selected audio endpoint supports the specified format
   // set during construction and using the specified client properties.
   hr = S_OK;
-  if (!DesiredFormatIsSupported(&hr)) {
+  if (!DesiredFormatIsSupported(
+          shared_mode_mix_format ? &*shared_mode_mix_format : nullptr, &hr)) {
     open_result_ = OPEN_RESULT_FORMAT_NOT_SUPPORTED;
     ReportOpenResult(hr);
     return OpenOutcome::kFailed;
@@ -1206,6 +1251,13 @@ void WASAPIAudioInputStream::
     OverrideActivateAudioInterfaceAsyncCallbackForTesting(
         ActivateAudioInterfaceAsyncCallback callback) {
   GetActivateAudioInterfaceAsyncCallback() = callback;
+}
+
+void WASAPIAudioInputStream::SetEndpointDeviceForTesting(
+    Microsoft::WRL::ComPtr<IMMDevice> endpoint_device) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!opened_);
+  endpoint_device_for_testing_ = std::move(endpoint_device);
 }
 
 void WASAPIAudioInputStream::SimulateErrorForTesting() {
@@ -1604,38 +1656,45 @@ HRESULT WASAPIAudioInputStream::SetCaptureDevice() {
   DCHECK(!endpoint_device_.Get());
   SendLogMessage(base::StrCat({__func__, "()"}));
 
-  Microsoft::WRL::ComPtr<IMMDeviceEnumerator> enumerator;
-  HRESULT hr = ::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
-                                  CLSCTX_ALL, IID_PPV_ARGS(&enumerator));
-  if (FAILED(hr)) {
-    open_result_ = OPEN_RESULT_CREATE_INSTANCE;
-    return hr;
-  }
-
-  // Retrieve the IMMDevice by using the specified role or the specified
-  // unique endpoint device-identification string.
-
-  // To open a stream in loopback mode, the client must obtain an IMMDevice
-  // interface for the rendering endpoint device. Make that happen if needed;
-  // otherwise use default capture data-flow direction.
-  const EDataFlow data_flow =
-      AudioDeviceDescription::IsLoopbackDevice(device_id_) ? eRender : eCapture;
-  // Determine selected role to be used if the device is a default device.
-  const ERole role = AudioDeviceDescription::IsCommunicationsDevice(device_id_)
-                         ? eCommunications
-                         : eConsole;
-  if (AudioDeviceDescription::IsDefaultDevice(device_id_) ||
-      AudioDeviceDescription::IsCommunicationsDevice(device_id_) ||
-      AudioDeviceDescription::IsLoopbackDevice(device_id_)) {
-    hr =
-        enumerator->GetDefaultAudioEndpoint(data_flow, role, &endpoint_device_);
+  HRESULT hr = S_OK;
+  if (endpoint_device_for_testing_) {
+    endpoint_device_ = endpoint_device_for_testing_;
   } else {
-    hr = enumerator->GetDevice(base::UTF8ToWide(device_id_).c_str(),
-                               &endpoint_device_);
-  }
-  if (FAILED(hr)) {
-    open_result_ = OPEN_RESULT_NO_ENDPOINT;
-    return hr;
+    Microsoft::WRL::ComPtr<IMMDeviceEnumerator> enumerator;
+    hr = ::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                            IID_PPV_ARGS(&enumerator));
+    if (FAILED(hr)) {
+      open_result_ = OPEN_RESULT_CREATE_INSTANCE;
+      return hr;
+    }
+
+    // Retrieve the IMMDevice by using the specified role or the specified
+    // unique endpoint device-identification string.
+
+    // To open a stream in loopback mode, the client must obtain an IMMDevice
+    // interface for the rendering endpoint device. Make that happen if needed;
+    // otherwise use default capture data-flow direction.
+    const EDataFlow data_flow =
+        AudioDeviceDescription::IsLoopbackDevice(device_id_) ? eRender
+                                                             : eCapture;
+    // Determine selected role to be used if the device is a default device.
+    const ERole role =
+        AudioDeviceDescription::IsCommunicationsDevice(device_id_)
+            ? eCommunications
+            : eConsole;
+    if (AudioDeviceDescription::IsDefaultDevice(device_id_) ||
+        AudioDeviceDescription::IsCommunicationsDevice(device_id_) ||
+        AudioDeviceDescription::IsLoopbackDevice(device_id_)) {
+      hr = enumerator->GetDefaultAudioEndpoint(data_flow, role,
+                                               &endpoint_device_);
+    } else {
+      hr = enumerator->GetDevice(base::UTF8ToWide(device_id_).c_str(),
+                                 &endpoint_device_);
+    }
+    if (FAILED(hr)) {
+      open_result_ = OPEN_RESULT_NO_ENDPOINT;
+      return hr;
+    }
   }
 
   // Get the volume interface for the endpoint. Used in `Stop()` to query the
@@ -1865,7 +1924,9 @@ WASAPIAudioInputStream::SetCommunicationsCategoryAndMaybeRawCaptureMode(
   return hr;
 }
 
-bool WASAPIAudioInputStream::DesiredFormatIsSupported(HRESULT* hr) {
+bool WASAPIAudioInputStream::DesiredFormatIsSupported(
+    const WAVEFORMATEXTENSIBLE* shared_mode_mix_format,
+    HRESULT* hr) {
   SendLogMessage(base::StrCat({__func__, "()"}));
 
   // Process loopback mode is a virtual device. Therefore, neither
@@ -1874,6 +1935,20 @@ bool WASAPIAudioInputStream::DesiredFormatIsSupported(HRESULT* hr) {
   // into the call to IAudioClient::Initialize.
   if (is_process_loopback_capture_) {
     return true;
+  }
+
+  // On an eRender endpoint, IsFormatSupported() only checks if we can play the
+  // format (e.g., a 7.1 driver upmixing stereo 2->8 returns S_OK). Loopback
+  // Initialize() captures the post-mix audio instead and requires the mix
+  // format (https://crbug.com/598678876).
+  if (IsEndpointLoopbackCapture(device_id_, is_process_loopback_capture_) &&
+      shared_mode_mix_format &&
+      base::FeatureList::IsEnabled(
+          features::kWasapiEndpointLoopbackUseMixFormat)) {
+    const bool supported =
+        ApplyEndpointLoopbackMixFormat(*shared_mode_mix_format);
+    *hr = supported ? S_OK : S_FALSE;
+    return supported;
   }
 
   // An application that uses WASAPI to manage shared-mode streams can rely
@@ -1926,7 +2001,8 @@ bool WASAPIAudioInputStream::DesiredFormatIsSupported(HRESULT* hr) {
         input_format->nSamplesPerSec * input_format->nBlockAlign;
 
     if (IsSupportedFormatForConversion(&input_format_) &&
-        SetupConverterAndStoreFormatInfo()) {
+        SetupConverterAndStoreFormatInfo(
+            ChannelLayoutConfig::Guess(input_format->nChannels))) {
       SendLogMessage(base::StrCat(
           {__func__, " => (WARNING: Captured audio will be converted: [",
            CoreAudioUtil::WaveFormatToString(&input_format_), "] ==> [",
@@ -1945,7 +2021,66 @@ bool WASAPIAudioInputStream::DesiredFormatIsSupported(HRESULT* hr) {
   return (hresult == S_OK);
 }
 
-bool WASAPIAudioInputStream::SetupConverterAndStoreFormatInfo() {
+bool WASAPIAudioInputStream::ApplyEndpointLoopbackMixFormat(
+    WAVEFORMATEXTENSIBLE shared_mode_mix_format) {
+  // Wrap the mix format so it can be read safely whether or not it is
+  // WAVE_FORMAT_EXTENSIBLE.
+  CoreAudioUtil::WaveFormatWrapper mix_format(&shared_mode_mix_format);
+  WAVEFORMATEX* input_format = &input_format_.Format;
+  input_format->nChannels = mix_format->nChannels;
+  input_format->nSamplesPerSec = mix_format->nSamplesPerSec;
+  input_format->nBlockAlign =
+      (input_format->wBitsPerSample / 8) * input_format->nChannels;
+  input_format->nAvgBytesPerSec =
+      input_format->nSamplesPerSec * input_format->nBlockAlign;
+
+  CopyExtensibleLayoutFrom(mix_format, input_format_);
+
+  const bool channels_differ =
+      input_format->nChannels != output_format_.nChannels;
+  const bool sample_rate_differs =
+      input_format->nSamplesPerSec != output_format_.nSamplesPerSec;
+  if (!channels_differ && !sample_rate_differs) {
+    RecordEndpointLoopbackMixFormatResult(
+        EndpointLoopbackMixFormatResult::kDirectMatch);
+    SendLogMessage(base::StrCat(
+        {__func__, " => (using endpoint mix format directly: [",
+         CoreAudioUtil::WaveFormatToString(&input_format_), "])"}));
+    return true;
+  }
+
+  const auto input_layout = ChannelLayoutConfig::FromChannelMask(
+      input_format_.dwChannelMask, input_format->nChannels);
+  if (!IsSupportedFormatForConversion(&input_format_) ||
+      !SetupConverterAndStoreFormatInfo(input_layout)) {
+    RecordEndpointLoopbackMixFormatResult(
+        EndpointLoopbackMixFormatResult::kUnsupportedForConversion);
+    SendLogMessage(base::StrCat(
+        {__func__,
+         " => (ERROR: endpoint mix format is not supported for conversion: [",
+         CoreAudioUtil::WaveFormatToString(&input_format_), "])"}));
+    return false;
+  }
+
+  const EndpointLoopbackMixFormatResult result =
+      channels_differ && sample_rate_differs
+          ? EndpointLoopbackMixFormatResult::kChannelAndSampleRateConversion
+          : (channels_differ
+                 ? EndpointLoopbackMixFormatResult::kChannelConversion
+                 : EndpointLoopbackMixFormatResult::kSampleRateConversion);
+  RecordEndpointLoopbackMixFormatResult(result);
+  SendLogMessage(base::StrCat(
+      {__func__,
+       " => (WARNING: Endpoint loopback mix format will be converted "
+       "(input_layout=",
+       ChannelLayoutToString(input_layout.channel_layout()), "): [",
+       CoreAudioUtil::WaveFormatToString(&input_format_), "] ==> [",
+       CoreAudioUtil::WaveFormatToString(&output_format_), "])"}));
+  return true;
+}
+
+bool WASAPIAudioInputStream::SetupConverterAndStoreFormatInfo(
+    ChannelLayoutConfig input_layout) {
   const auto output_layout =
       ChannelLayoutConfig::Guess(output_format_.nChannels);
   const AudioParameters output(AudioParameters::AUDIO_PCM_LOW_LATENCY,
@@ -1973,8 +2108,6 @@ bool WASAPIAudioInputStream::SetupConverterAndStoreFormatInfo() {
   const int input_frames_per_buffer =
       std::max(1, static_cast<int>(ideal_input_frames));
 
-  const auto input_layout =
-      ChannelLayoutConfig::Guess(input_format_.Format.nChannels);
   const AudioParameters input(AudioParameters::AUDIO_PCM_LOW_LATENCY,
                               input_layout, input_format_.Format.nSamplesPerSec,
                               input_frames_per_buffer);
@@ -2118,8 +2251,9 @@ HRESULT WASAPIAudioInputStream::InitializeAudioEngine() {
     // stream in event-driven mode. Each time the client receives an event for
     // the render stream, it must signal the capture client to run the capture
     // thread that reads the next set of samples from the capture endpoint
-    // buffer. Note that |input_format_| corresponds to the preferred parameters
-    // of the default output device in loopback mode.
+    // buffer. Note that `input_format_` is normally the endpoint's shared-mode
+    // mix format in loopback mode (or the preferred parameters if the legacy
+    // path is used).
     // http://msdn.microsoft.com/en-us/library/windows/desktop/dd316551(v=vs.85).aspx
     hr = audio_render_client_for_loopback_->Initialize(
         AUDCLNT_SHAREMODE_SHARED,

@@ -4,27 +4,41 @@
 
 #include "media/audio/win/audio_low_latency_input_win.h"
 
+#include <objbase.h>
+
 #include <windows.h>
 
+#include <endpointvolume.h>
+#include <ksmedia.h>
 #include <mmsystem.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
 
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -32,16 +46,21 @@
 #include "base/win/scoped_com_initializer.h"
 #include "media/audio/audio_device_description.h"
 #include "media/audio/audio_device_info_accessor_for_tests.h"
+#include "media/audio/audio_features.h"
 #include "media/audio/audio_input_stream_data_interceptor.h"
 #include "media/audio/audio_io.h"
 #include "media/audio/audio_manager.h"
 #include "media/audio/audio_unittest_util.h"
 #include "media/audio/test_audio_thread.h"
 #include "media/audio/win/core_audio_util_win.h"
+#include "media/audio/win/test_support/fake_iaudio_client.h"
+#include "media/audio/win/test_support/fake_imm_device.h"
 #include "media/audio/win/test_support/fake_win_wasapi_environment.h"
 #include "media/audio/win/test_support/wasapi_test_error_code.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_sample_types.h"
+#include "media/base/channel_mixer.h"
+#include "media/base/limits.h"
 #include "media/base/media_switches.h"
 #include "media/base/seekable_buffer.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -116,7 +135,7 @@ class FakeAudioInputCallback : public AudioInputStream::AudioInputCallback {
   FakeAudioInputCallback(const FakeAudioInputCallback&) = delete;
   FakeAudioInputCallback& operator=(const FakeAudioInputCallback&) = delete;
 
-  bool error() const { return error_; }
+  bool error() const { return error_.load(); }
   std::optional<Error> last_error_code() const { return last_error_code_; }
   int num_callbacks() const { return num_callbacks_; }
   int num_received_audio_frames() const { return num_received_audio_frames_; }
@@ -144,8 +163,8 @@ class FakeAudioInputCallback : public AudioInputStream::AudioInputCallback {
   }
 
   void OnError(Error error_code) override {
-    error_ = true;
     last_error_code_ = error_code;
+    error_.store(true);
     if (!error_event_.IsSignaled()) {
       error_event_.Signal();
     }
@@ -156,8 +175,28 @@ class FakeAudioInputCallback : public AudioInputStream::AudioInputCallback {
   int num_received_audio_frames_;
   base::WaitableEvent data_event_;
   base::WaitableEvent error_event_;
-  bool error_;
+  std::atomic<bool> error_;
   std::optional<Error> last_error_code_;
+};
+
+// FakeAudioInputCallback that runs a caller-supplied check on every OnData().
+class CheckingAudioInputCallback : public FakeAudioInputCallback {
+ public:
+  explicit CheckingAudioInputCallback(
+      base::RepeatingCallback<void(const AudioBus*)> check_callback)
+      : check_callback_(std::move(check_callback)) {}
+
+  // FakeAudioInputCallback:
+  void OnData(const AudioBus* src,
+              base::TimeTicks capture_time,
+              double volume,
+              const AudioGlitchInfo& glitch_info) override {
+    check_callback_.Run(src);
+    FakeAudioInputCallback::OnData(src, capture_time, volume, glitch_info);
+  }
+
+ private:
+  base::RepeatingCallback<void(const AudioBus*)> check_callback_;
 };
 
 class FakeAudioOutputCallback : public AudioOutputStream::AudioSourceCallback {
@@ -1099,6 +1138,29 @@ TEST_F(WinAudioInputTest, WASAPIAudioInputStreamChannelMixOddBufferSize) {
   EXPECT_FALSE(sink.error());
 }
 
+namespace {
+
+// Starts `stream`, waits for two callbacks while running `check_callback` on
+// each `AudioBus`, closes `stream`, and verifies no errors occurred.
+void CaptureAndCheck(
+    ScopedAudioInputStream& stream,
+    base::RepeatingCallback<void(const AudioBus*)> check_callback) {
+  CheckingAudioInputCallback sink(std::move(check_callback));
+  stream->Start(&sink);
+  // Always call `stream.Close()` before `sink` goes out of scope so the
+  // capture thread cannot dereference a destroyed `sink_`.
+  if (!sink.error()) {
+    sink.WaitForData();
+    sink.WaitForData();
+  }
+  stream.Close();
+  EXPECT_GE(sink.num_callbacks(), 2);
+  EXPECT_GT(sink.num_received_audio_frames(), 0);
+  EXPECT_FALSE(sink.error());
+}
+
+}  // namespace
+
 class WinAudioInputLoopbackTest : public WinAudioInputTest {
  public:
   WinAudioInputLoopbackTest() : device_info_accessor_(audio_manager_.get()) {
@@ -1177,6 +1239,457 @@ TEST_F(WinAudioInputLoopbackTest,
   EXPECT_EQ(sink.num_callbacks(), 2);
   EXPECT_GT(sink.num_received_audio_frames(), 0);
   EXPECT_FALSE(sink.error());
+}
+
+// Verifies endpoint loopback conversion against the real default render
+// endpoint (skipped on bots without audio hardware; the FakeIMMDevice tests
+// below run on all bots without hardware).
+TEST_F(WinAudioInputLoopbackTest, LoopbackWithChannelCountMismatch) {
+  // Force a channel mismatch against the real output device (mono on a stereo
+  // speaker, or stereo on a multichannel/mono device) so loopback must open in
+  // the endpoint's mix format and convert with AudioConverter.
+  const ChannelLayoutConfig alt_layout = output_params_.channels() == 2
+                                             ? ChannelLayoutConfig::Mono()
+                                             : ChannelLayoutConfig::Stereo();
+  AudioParameters mismatched_params(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                    alt_layout, output_params_.sample_rate(),
+                                    output_params_.frames_per_buffer());
+
+  ScopedAudioInputStream mismatched_stream(audio_manager_->MakeAudioInputStream(
+      mismatched_params, AudioDeviceDescription::kLoopbackInputDeviceId,
+      base::BindRepeating(&LogCallbackDummy)));
+  ASSERT_THAT(mismatched_stream.get(), NotNull());
+  base::HistogramTester histogram_tester;
+  ASSERT_EQ(mismatched_stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Capture.Win.Open",
+      WASAPIAudioInputStream::OPEN_RESULT_OK_WITH_RESAMPLING, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Audio.Capture.Win.EndpointLoopbackMixFormatResult",
+      WASAPIAudioInputStream::EndpointLoopbackMixFormatResult::
+          kChannelConversion,
+      1);
+
+  // Start a muted playback stream on the default output device so loopback has
+  // live rendered audio to capture.
+  FakeAudioOutputCallback source;
+  output_stream_->Start(&source);
+  output_stream_->SetVolume(0.0);
+  source.WaitForMoreData();
+
+  // Capture at least two callbacks and verify each arrives converted to the
+  // requested channel count without errors.
+  const int expected_channels = alt_layout.channels();
+  CaptureAndCheck(
+      mismatched_stream,
+      base::BindLambdaForTesting([expected_channels](const AudioBus* src) {
+        EXPECT_EQ(src->channels(), expected_channels);
+      }));
+  output_stream_.Close();
+}
+
+namespace {
+
+// Builds a WAVEFORMATEXTENSIBLE mix format (32-bit float by default, or PCM
+// with custom container/valid bit depths such as 24-in-32).
+WAVEFORMATEXTENSIBLE MakeExtensibleFormat(
+    WORD channels,
+    DWORD sample_rate,
+    DWORD channel_mask,
+    GUID sub_format = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT,
+    WORD container_bits = 32,
+    WORD valid_bits = 32) {
+  WAVEFORMATEXTENSIBLE format = {};
+  format.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+  format.Format.nChannels = channels;
+  format.Format.nSamplesPerSec = sample_rate;
+  format.Format.wBitsPerSample = container_bits;
+  format.Format.nBlockAlign = (container_bits / 8) * channels;
+  format.Format.nAvgBytesPerSec = sample_rate * format.Format.nBlockAlign;
+  format.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
+  format.Samples.wValidBitsPerSample = valid_bits;
+  format.dwChannelMask = channel_mask;
+  format.SubFormat = sub_format;
+  return format;
+}
+
+// Builds a plain 32-bit float WAVEFORMATEX (`cbSize == 0`, no channel mask).
+WAVEFORMATEXTENSIBLE MakeNonExtensibleFloatFormat(WORD channels,
+                                                  DWORD sample_rate) {
+  WAVEFORMATEXTENSIBLE format =
+      MakeExtensibleFormat(channels, sample_rate, /*channel_mask=*/0);
+  format.Format.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
+  format.Format.cbSize = 0;
+  format.Samples.wValidBitsPerSample = 0;
+  format.SubFormat = {};
+  return format;
+}
+
+// Serializes one float audio frame to raw bytes for FakeIAudioCaptureClient
+// (`allow_nonunique_obj` is required because `float` lacks unique object
+// representations, e.g. +0.0 vs -0.0).
+std::vector<uint8_t> MakeFloatFrameBytes(base::span<const float> samples) {
+  const auto bytes = base::as_byte_span(base::allow_nonunique_obj, samples);
+  return {bytes.begin(), bytes.end()};
+}
+
+// Creates a FakeIMMDevice whose loopback client requires the exact mix format
+// and matching channel mask. Defaults `is_format_supported_result` to
+// `E_NOTIMPL` so tests prove `IsFormatSupported()` is not called unless
+// explicitly overridden.
+Microsoft::WRL::ComPtr<FakeIMMDevice> MakeLoopbackDevice(
+    WAVEFORMATEXTENSIBLE mix_format,
+    std::vector<uint8_t> frame_bytes = {},
+    HRESULT is_format_supported_result = E_NOTIMPL) {
+  FakeIAudioClient::Config config;
+  config.mix_format = mix_format;
+  config.frame_bytes = std::move(frame_bytes);
+  config.is_format_supported_result = is_format_supported_result;
+  config.require_mix_format_for_loopback = true;
+  config.require_matching_channel_mask = true;
+  return Microsoft::WRL::Make<FakeIMMDevice>(std::move(config));
+}
+
+// Creates a 10 ms AudioInputStream backed by `fake_device` instead of a real
+// Windows audio endpoint (defaults to endpoint loopback).
+AudioInputStream* CreateFakeEndpointStream(
+    AudioManager& audio_manager,
+    const Microsoft::WRL::ComPtr<FakeIMMDevice>& fake_device,
+    ChannelLayoutConfig layout,
+    int sample_rate,
+    const char* device_id = AudioDeviceDescription::kLoopbackInputDeviceId) {
+  AudioParameters params(AudioParameters::AUDIO_PCM_LOW_LATENCY, layout,
+                         sample_rate, sample_rate / 100);
+  AudioInputStream* stream = audio_manager.MakeAudioInputStream(
+      params, device_id, base::BindRepeating(&LogCallbackDummy));
+  CHECK(stream);
+  auto* interceptor = static_cast<AudioInputStreamDataInterceptor*>(stream);
+  auto* wasapi_stream = static_cast<WASAPIAudioInputStream*>(
+      interceptor->GetUnderlyingStreamForTesting());
+  CHECK(wasapi_stream);
+  wasapi_stream->SetEndpointDeviceForTesting(fake_device);
+  return stream;
+}
+
+// Verifies endpoint loopback activated both the capture client (`[0]`) and the
+// event-driven render helper (`[1]`) initialized with `expected_format`.
+void ExpectLoopbackClientsInitializedWith(
+    const Microsoft::WRL::ComPtr<FakeIMMDevice>& fake_device,
+    const WAVEFORMATEXTENSIBLE& expected_format,
+    std::optional<DWORD> expected_channel_mask = std::nullopt) {
+  const bool is_extensible =
+      expected_format.Format.wFormatTag == WAVE_FORMAT_EXTENSIBLE;
+  const DWORD mask =
+      expected_channel_mask.value_or(expected_format.dwChannelMask);
+  const WORD valid_bits = is_extensible
+                              ? expected_format.Samples.wValidBitsPerSample
+                              : expected_format.Format.wBitsPerSample;
+  ASSERT_EQ(fake_device->activated_clients().size(), 2u);
+  for (const auto& client : fake_device->activated_clients()) {
+    ASSERT_TRUE(client->initialized_format().has_value());
+    const WAVEFORMATEXTENSIBLE& actual = *client->initialized_format();
+    EXPECT_EQ(actual.Format.nChannels, expected_format.Format.nChannels);
+    EXPECT_EQ(actual.Format.nSamplesPerSec,
+              expected_format.Format.nSamplesPerSec);
+    EXPECT_EQ(actual.dwChannelMask, mask);
+    EXPECT_EQ(actual.Samples.wValidBitsPerSample, valid_bits);
+    if (is_extensible) {
+      EXPECT_TRUE(IsEqualGUID(actual.SubFormat, expected_format.SubFormat));
+    }
+  }
+  EXPECT_TRUE(fake_device->activated_clients()[0]->initialized_flags() &
+              AUDCLNT_STREAMFLAGS_LOOPBACK);
+  EXPECT_TRUE(fake_device->activated_clients()[1]->initialized_flags() &
+              AUDCLNT_STREAMFLAGS_EVENTCALLBACK);
+}
+
+void ExpectLoopbackOpenUma(
+    const base::HistogramTester& histogram_tester,
+    WASAPIAudioInputStream::StreamOpenResult open_result,
+    std::optional<WASAPIAudioInputStream::EndpointLoopbackMixFormatResult>
+        mix_format_result = std::nullopt) {
+  histogram_tester.ExpectUniqueSample("Media.Audio.Capture.Win.Open",
+                                      open_result, 1);
+  if (mix_format_result) {
+    histogram_tester.ExpectUniqueSample(
+        "Media.Audio.Capture.Win.EndpointLoopbackMixFormatResult",
+        *mix_format_result, 1);
+  } else {
+    histogram_tester.ExpectTotalCount(
+        "Media.Audio.Capture.Win.EndpointLoopbackMixFormatResult", 0);
+  }
+}
+
+}  // namespace
+
+// Regression test for https://crbug.com/598678876: verifies endpoint loopback
+// opens in the multichannel mix format (without calling `IsFormatSupported()`)
+// and downmixes to stereo using `dwChannelMask`. Covers both 7.1 (44.1 kHz)
+// and 4-channel `KSAUDIO_SPEAKER_SURROUND` (48 kHz), where `FromChannelMask()`
+// selects `CHANNEL_LAYOUT_4_0` (channel 2 = FC, mixed into both L and R)
+// whereas `Guess(4)` would select `QUAD` (channel 2 = BL, leaving R at -0.25).
+TEST_F(WinAudioInputTest,
+       EndpointLoopbackMultichannelMixFormatDownmixesToStereo) {
+  struct Case {
+    const char* name;
+    WORD channels;
+    int sample_rate;
+    DWORD channel_mask;
+  };
+  constexpr Case kCases[] = {
+      {"7.1_surround", 8, kSampleRate44kHz, KSAUDIO_SPEAKER_7POINT1_SURROUND},
+      {"4.0_surround_mask", 4, kSampleRate48kHz, KSAUDIO_SPEAKER_SURROUND},
+  };
+
+  for (const Case& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    base::HistogramTester histogram_tester;
+    const WAVEFORMATEXTENSIBLE mix_format = MakeExtensibleFormat(
+        test_case.channels, test_case.sample_rate, test_case.channel_mask);
+    // FL = 0.25, FR = -0.25, FC = 0.5, remaining channels = 0.
+    std::vector<float> frame(test_case.channels, 0.0f);
+    frame[0] = 0.25f;
+    frame[1] = -0.25f;
+    frame[2] = 0.5f;
+    auto fake_device =
+        MakeLoopbackDevice(mix_format, MakeFloatFrameBytes(frame));
+
+    ScopedAudioInputStream stream(CreateFakeEndpointStream(
+        *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+        test_case.sample_rate));
+
+    ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+    ExpectLoopbackOpenUma(
+        histogram_tester,
+        WASAPIAudioInputStream::OPEN_RESULT_OK_WITH_RESAMPLING,
+        WASAPIAudioInputStream::EndpointLoopbackMixFormatResult::
+            kChannelConversion);
+    ExpectLoopbackClientsInitializedWith(fake_device, mix_format);
+
+    const int expected_frames = test_case.sample_rate / 100;
+    CaptureAndCheck(
+        stream,
+        base::BindLambdaForTesting([expected_frames](const AudioBus* src) {
+          EXPECT_EQ(src->channels(), 2);
+          EXPECT_EQ(src->frames(), expected_frames);
+          // Center mixes into L and R at ChannelMixer::kHalfPower.
+          EXPECT_NEAR(src->channel(0)[0],
+                      0.25f + 0.5f * ChannelMixer::kHalfPower, 1.0e-4f);
+          EXPECT_NEAR(src->channel(1)[0],
+                      -0.25f + 0.5f * ChannelMixer::kHalfPower, 1.0e-4f);
+        }));
+  }
+}
+
+// Covers the remaining Open-only mix-format variants against a stereo 48 kHz
+// request without calling `IsFormatSupported()`: stereo float and 24-in-32 PCM
+// exact matches, mask-0 8-channel 44.1 kHz combined conversion, and plain
+// non-extensible (`cbSize == 0`) 2-channel and 8-channel mix formats.
+TEST_F(WinAudioInputTest, EndpointLoopbackMixFormatMatrix) {
+  using MixFormatResult =
+      WASAPIAudioInputStream::EndpointLoopbackMixFormatResult;
+  struct Case {
+    const char* name;
+    WAVEFORMATEXTENSIBLE mix_format;
+    WASAPIAudioInputStream::StreamOpenResult open_result;
+    MixFormatResult mix_format_result;
+    std::optional<DWORD> expected_channel_mask = std::nullopt;
+  };
+  const Case cases[] = {
+      {"stereo_float",
+       MakeExtensibleFormat(/*channels=*/2, kSampleRate48kHz,
+                            KSAUDIO_SPEAKER_STEREO),
+       WASAPIAudioInputStream::OPEN_RESULT_OK, MixFormatResult::kDirectMatch},
+      {"stereo_pcm_24in32",
+       MakeExtensibleFormat(/*channels=*/2, kSampleRate48kHz,
+                            KSAUDIO_SPEAKER_STEREO, KSDATAFORMAT_SUBTYPE_PCM,
+                            /*container_bits=*/32, /*valid_bits=*/24),
+       WASAPIAudioInputStream::OPEN_RESULT_OK, MixFormatResult::kDirectMatch},
+      {"zero_mask_8ch_44k",
+       MakeExtensibleFormat(/*channels=*/8, kSampleRate44kHz,
+                            /*channel_mask=*/0),
+       WASAPIAudioInputStream::OPEN_RESULT_OK_WITH_RESAMPLING,
+       MixFormatResult::kChannelAndSampleRateConversion},
+      {"non_extensible_stereo",
+       MakeNonExtensibleFloatFormat(/*channels=*/2, kSampleRate48kHz),
+       WASAPIAudioInputStream::OPEN_RESULT_OK, MixFormatResult::kDirectMatch,
+       KSAUDIO_SPEAKER_STEREO},
+      {"non_extensible_8ch",
+       MakeNonExtensibleFloatFormat(/*channels=*/8, kSampleRate48kHz),
+       WASAPIAudioInputStream::OPEN_RESULT_OK_WITH_RESAMPLING,
+       MixFormatResult::kChannelConversion, KSAUDIO_SPEAKER_DIRECTOUT},
+  };
+
+  for (const Case& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    base::HistogramTester histogram_tester;
+    auto fake_device = MakeLoopbackDevice(test_case.mix_format);
+    ScopedAudioInputStream stream(CreateFakeEndpointStream(
+        *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+        kSampleRate48kHz));
+
+    ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+    ExpectLoopbackOpenUma(histogram_tester, test_case.open_result,
+                          test_case.mix_format_result);
+    ExpectLoopbackClientsInitializedWith(fake_device, test_case.mix_format,
+                                         test_case.expected_channel_mask);
+    stream.Close();
+  }
+}
+
+// Verifies that an endpoint loopback mix format exceeding
+// `limits::kMaxChannels` fails cleanly during `Open()` without initializing the
+// audio client.
+TEST_F(WinAudioInputTest, EndpointLoopbackUnsupportedChannelCountFailsOpen) {
+  base::HistogramTester histogram_tester;
+  auto fake_device = MakeLoopbackDevice(MakeExtensibleFormat(
+      static_cast<WORD>(limits::kMaxChannels + 1), kSampleRate48kHz,
+      /*channel_mask=*/0));
+
+  ScopedAudioInputStream stream(CreateFakeEndpointStream(
+      *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+      kSampleRate48kHz));
+
+  EXPECT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kFailed);
+  ExpectLoopbackOpenUma(
+      histogram_tester,
+      WASAPIAudioInputStream::OPEN_RESULT_FORMAT_NOT_SUPPORTED,
+      WASAPIAudioInputStream::EndpointLoopbackMixFormatResult::
+          kUnsupportedForConversion);
+  ASSERT_EQ(fake_device->activated_clients().size(), 1u);
+  EXPECT_FALSE(fake_device->activated_clients()[0]->initialized_format());
+  stream.Close();
+}
+
+// Verifies `kLoopbackWithMuteDeviceId` on an 8-channel 24-in-32 PCM surround
+// mix format preserves `wValidBitsPerSample`, downmixes to stereo, and mutes
+// the endpoint during `Start()` / unmutes on `Stop()`.
+TEST_F(WinAudioInputTest,
+       EndpointLoopbackWithMuteMultichannelPcmOpensAndMutes) {
+  base::HistogramTester histogram_tester;
+  const WAVEFORMATEXTENSIBLE mix_format = MakeExtensibleFormat(
+      /*channels=*/8, kSampleRate48kHz, KSAUDIO_SPEAKER_7POINT1_SURROUND,
+      KSDATAFORMAT_SUBTYPE_PCM, /*container_bits=*/32, /*valid_bits=*/24);
+  auto fake_device = MakeLoopbackDevice(mix_format);
+
+  Microsoft::WRL::ComPtr<IAudioEndpointVolume> endpoint_volume;
+  ASSERT_EQ(fake_device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL,
+                                  nullptr, &endpoint_volume),
+            S_OK);
+
+  ScopedAudioInputStream stream(CreateFakeEndpointStream(
+      *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+      kSampleRate48kHz, AudioDeviceDescription::kLoopbackWithMuteDeviceId));
+
+  ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+  ExpectLoopbackOpenUma(
+      histogram_tester, WASAPIAudioInputStream::OPEN_RESULT_OK_WITH_RESAMPLING,
+      WASAPIAudioInputStream::EndpointLoopbackMixFormatResult::
+          kChannelConversion);
+  ExpectLoopbackClientsInitializedWith(fake_device, mix_format);
+
+  FakeAudioInputCallback sink;
+  stream->Start(&sink);
+  BOOL muted = FALSE;
+  EXPECT_EQ(endpoint_volume->GetMute(&muted), S_OK);
+  EXPECT_TRUE(muted);
+  if (!sink.error()) {
+    sink.WaitForData();
+  }
+  stream->Stop();
+  EXPECT_EQ(endpoint_volume->GetMute(&muted), S_OK);
+  EXPECT_FALSE(muted);
+  stream.Close();
+  EXPECT_FALSE(sink.error());
+}
+
+// Verifies endpoint loopback sample-rate mismatch (44.1 kHz mix vs 48 kHz
+// requested) engages `AudioConverter` resampling and delivers non-zero samples.
+TEST_F(WinAudioInputTest, EndpointLoopbackSampleRateMismatchResamples) {
+  base::HistogramTester histogram_tester;
+  const WAVEFORMATEXTENSIBLE mix_format = MakeExtensibleFormat(
+      /*channels=*/2, kSampleRate44kHz, KSAUDIO_SPEAKER_STEREO);
+  constexpr std::array<float, 2> kFrameSamples = {0.5f, -0.5f};
+  auto fake_device =
+      MakeLoopbackDevice(mix_format, MakeFloatFrameBytes(kFrameSamples));
+
+  ScopedAudioInputStream stream(CreateFakeEndpointStream(
+      *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+      kSampleRate48kHz));
+
+  ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+  ExpectLoopbackOpenUma(
+      histogram_tester, WASAPIAudioInputStream::OPEN_RESULT_OK_WITH_RESAMPLING,
+      WASAPIAudioInputStream::EndpointLoopbackMixFormatResult::
+          kSampleRateConversion);
+  ExpectLoopbackClientsInitializedWith(fake_device, mix_format);
+
+  CaptureAndCheck(stream, base::BindLambdaForTesting([](const AudioBus* src) {
+                    EXPECT_EQ(src->channels(), 2);
+                    EXPECT_EQ(src->frames(), kSampleRate48kHz / 100);
+                    // Check the tail frame, past the initial PrimeWithSilence()
+                    // ramp-up in SincResampler.
+                    const int last_frame = src->frames() - 1;
+                    EXPECT_NEAR(src->channel(0)[last_frame], 0.5f, 1.0e-2f);
+                    EXPECT_NEAR(src->channel(1)[last_frame], -0.5f, 1.0e-2f);
+                  }));
+}
+
+// Verifies disabling `kWasapiEndpointLoopbackUseMixFormat` restores the legacy
+// `IsFormatSupported()` path.
+TEST_F(WinAudioInputTest, EndpointLoopbackKillswitchUsesIsFormatSupported) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kWasapiEndpointLoopbackUseMixFormat);
+  base::HistogramTester histogram_tester;
+  auto fake_device = MakeLoopbackDevice(
+      MakeExtensibleFormat(/*channels=*/8, kSampleRate44kHz,
+                           KSAUDIO_SPEAKER_7POINT1_SURROUND),
+      /*frame_bytes=*/{}, /*is_format_supported_result=*/S_OK);
+
+  ScopedAudioInputStream stream(CreateFakeEndpointStream(
+      *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+      kSampleRate44kHz));
+
+  EXPECT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kFailed);
+  ExpectLoopbackOpenUma(
+      histogram_tester,
+      WASAPIAudioInputStream::OPEN_RESULT_AUDIO_CLIENT_INIT_FAILED);
+  stream.Close();
+}
+
+// Verifies regular microphone capture (`eCapture`) does not use the endpoint
+// loopback mix-format path: it still evaluates `IsFormatSupported()` and opens
+// in the requested stereo format instead of adopting an 8-channel mix format.
+TEST_F(WinAudioInputTest, RegularCaptureUsesRequestedFormatWhenSupported) {
+  base::HistogramTester histogram_tester;
+
+  // Give the fake device an 8-channel mix format while `IsFormatSupported()`
+  // accepts stereo. If regular capture wrongly took the loopback mix-format
+  // path, it would open in 8 channels and create an `AudioConverter`.
+  auto fake_device = MakeLoopbackDevice(
+      MakeExtensibleFormat(/*channels=*/8, kSampleRate48kHz,
+                           KSAUDIO_SPEAKER_7POINT1_SURROUND),
+      /*frame_bytes=*/{}, /*is_format_supported_result=*/S_OK);
+
+  // Open a non-loopback (`kDefaultDeviceId`) stereo capture stream and confirm
+  // it opens directly without conversion (`OPEN_RESULT_OK`).
+  ScopedAudioInputStream stream(CreateFakeEndpointStream(
+      *audio_manager_, fake_device, ChannelLayoutConfig::Stereo(),
+      kSampleRate48kHz, AudioDeviceDescription::kDefaultDeviceId));
+
+  ASSERT_EQ(stream->Open(), AudioInputStream::OpenOutcome::kSuccess);
+  ExpectLoopbackOpenUma(histogram_tester,
+                        WASAPIAudioInputStream::OPEN_RESULT_OK);
+
+  // Regular capture activates only one `IAudioClient` (no loopback render
+  // helper), initialized in the requested stereo format without `LOOPBACK`.
+  ASSERT_EQ(fake_device->activated_clients().size(), 1u);
+  const auto& client = fake_device->activated_clients()[0];
+  ASSERT_TRUE(client->initialized_format());
+  EXPECT_EQ(client->initialized_format()->Format.nChannels, 2);
+  EXPECT_FALSE(client->initialized_flags() & AUDCLNT_STREAMFLAGS_LOOPBACK);
+  stream.Close();
 }
 
 class WinAudioProcessLoopbackTest

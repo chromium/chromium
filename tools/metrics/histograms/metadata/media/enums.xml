@@ -3440,6 +3440,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//services/audio/voice_isolation_handler.cc:VoiceIsolationStartupResult) -->
 
+<!-- LINT.IfChange(WasapiEndpointLoopbackMixFormatResult) -->
+
+<enum name="WasapiEndpointLoopbackMixFormatResult">
+  <int value="0" label="Direct match (no conversion)"/>
+  <int value="1" label="Channel conversion"/>
+  <int value="2" label="Sample rate conversion"/>
+  <int value="3" label="Channel and sample rate conversion"/>
+  <int value="4" label="Unsupported for conversion"/>
+</enum>
+
+<!-- LINT.ThenChange(//media/audio/win/audio_low_latency_input_win.h:WasapiEndpointLoopbackMixFormatResult) -->
+
 </enums>
 
 </histogram-configuration>

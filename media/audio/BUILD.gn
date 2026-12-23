@@ -550,6 +550,8 @@ source_set("unit_tests") {
       "win/test_support/fake_iaudio_capture_client.h",
       "win/test_support/fake_iaudio_client.cc",
       "win/test_support/fake_iaudio_client.h",
+      "win/test_support/fake_imm_device.cc",
+      "win/test_support/fake_imm_device.h",
       "win/test_support/fake_win_wasapi_environment.cc",
       "win/test_support/fake_win_wasapi_environment.h",
       "win/test_support/wasapi_test_error_code.h",

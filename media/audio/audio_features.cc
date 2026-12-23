@@ -82,4 +82,15 @@ BASE_FEATURE(kMacCatapRestartAudioProcessOnTimeout,
 
 #endif
 
+#if BUILDFLAG(IS_WIN)
+// Kill switch for https://crbug.com/598678876. When enabled (default), Windows
+// endpoint loopback opens in the render endpoint's shared-mode mix format and
+// converts via AudioConverter when needed, instead of relying on
+// IAudioClient::IsFormatSupported() (which evaluates playback rather than
+// loopback capture).
+// TODO(https://crbug.com/598678876): Remove once the fix has rolled out.
+BASE_FEATURE(kWasapiEndpointLoopbackUseMixFormat,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
+
 }  // namespace features
