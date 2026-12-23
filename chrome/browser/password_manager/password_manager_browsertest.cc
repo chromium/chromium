@@ -4974,8 +4974,7 @@ class PasswordManagerDriverFillFieldBrowserTest
     entry->GetSSL().content_status |= content::SSLStatus::RAN_INSECURE_CONTENT;
     ASSERT_FALSE(
         ChromePasswordManagerClient::FromWebContents(WebContents())
-            ->IsFillingEnabled(RenderFrameHost()->GetLastCommittedOrigin(),
-                               RenderFrameHost()->GetLastCommittedURL()));
+            ->IsFillingEnabled(RenderFrameHost()->GetLastCommittedOrigin()));
   }
 
   // Asks the driver to fill the password field with `value` and returns the

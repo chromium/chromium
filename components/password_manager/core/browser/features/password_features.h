@@ -110,10 +110,6 @@ BASE_DECLARE_FEATURE(kPasswordBlockCertErrorExceptions);
 // M163.
 BASE_DECLARE_FEATURE(kPasswordBlockInsecureContent);
 
-// PasswordManagerClient::IsFillingEnabled returns `false` for opaque origins.
-// Intended as a kill-switch.
-BASE_DECLARE_FEATURE(kPasswordBlockOpaqueOrigins);
-
 // Re-checks `PasswordManagerClient::IsFillingEnabled()` (and frame activity at
 // the `ContentPasswordManagerDriver` boundary) before filling passwords.
 // Intended as a kill switch.

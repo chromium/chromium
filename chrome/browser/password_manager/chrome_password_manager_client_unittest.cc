@@ -1250,33 +1250,14 @@ TEST_F(ChromePasswordManagerClientTest, SavingAndFillingDisabledForAboutBlank) {
   EXPECT_FALSE(GetClient()->IsFillingEnabled(url::Origin::Create(kUrl)));
 }
 
-TEST_F(ChromePasswordManagerClientTest, OpaqueOriginFillingFeatureGated) {
+TEST_F(ChromePasswordManagerClientTest, FillingDisabledForOpaqueOrigin) {
   // Use a data URL which results in an opaque origin.
   const GURL kDataUrl("data:text/html,<html></html>");
   NavigateAndCommit(kDataUrl);
   ASSERT_TRUE(GetClient()->GetLastCommittedOrigin().opaque());
 
-  // By default, the feature is enabled, so filling is disabled for opaque
-  // origins.
   EXPECT_FALSE(
       GetClient()->IsFillingEnabled(GetClient()->GetLastCommittedOrigin()));
-
-  // Disable the feature.
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      password_manager::features::kPasswordBlockOpaqueOrigins);
-
-  // When the feature is disabled, filling should be enabled for data URLs
-  // (since the scheme is web-safe and it's not a disallowed URL).
-  // Without URL, it should still return false even if feature is disabled
-  // because we cannot verify the scheme of the opaque origin.
-  EXPECT_FALSE(
-      GetClient()->IsFillingEnabled(GetClient()->GetLastCommittedOrigin()));
-
-  // With URL, it should return true.
-  EXPECT_TRUE(
-      GetClient()->IsFillingEnabled(GetClient()->GetLastCommittedOrigin(),
-                                    GetClient()->GetLastCommittedURL()));
 }
 
 // Tests that filling and saving are blocked on HTTPS pages (and same-origin
@@ -1542,14 +1523,7 @@ TEST_F(ChromePasswordManagerClientTest, NoFillingOnInvalidUrls) {
   GURL kEmpty;
   ASSERT_FALSE(kEmpty.is_valid());
 
-  EXPECT_FALSE(
-      GetClient()->IsFillingEnabled(url::Origin::Create(kEmpty), kEmpty));
-
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      password_manager::features::kPasswordBlockOpaqueOrigins);
-  EXPECT_FALSE(
-      GetClient()->IsFillingEnabled(url::Origin::Create(kEmpty), kEmpty));
+  EXPECT_FALSE(GetClient()->IsFillingEnabled(url::Origin::Create(kEmpty)));
 }
 
 TEST_F(ChromePasswordManagerClientTest,

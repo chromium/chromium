@@ -65,12 +65,9 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
  public:
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
   MOCK_METHOD(const GURL&, GetLastCommittedURL, (), (const, override));
   MOCK_METHOD(void,
               AutofillHttpAuth,
@@ -594,7 +591,7 @@ TEST_P(HttpAuthManagerTest, HttpAuthSaving) {
     SCOPED_TRACE(testing::Message("filling_and_saving_enabled=")
                  << filling_and_saving_enabled);
 
-    EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
+    EXPECT_CALL(client_, IsSavingAndFillingEnabled)
         .WillRepeatedly(Return(filling_and_saving_enabled));
     EXPECT_CALL(client_, IsFillingEnabled)
         .WillRepeatedly(Return(filling_and_saving_enabled));
@@ -697,8 +694,7 @@ TEST_P(HttpAuthManagerTest, DontSaveEmptyPasswords) {
 }
 
 TEST_P(HttpAuthManagerTest, NavigationWithoutSubmission) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
   EXPECT_CALL(client_, IsFillingEnabled).WillRepeatedly(Return(true));
   PasswordForm observed_form;
   observed_form.scheme = PasswordForm::Scheme::kBasic;

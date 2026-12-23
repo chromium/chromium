@@ -412,18 +412,18 @@ bool CredentialManagerImpl::MatchesLastReturnedCredential(
 
 void CredentialManagerImpl::OnProvisionalSaveComplete() {
   DCHECK(form_manager_);
-  const PasswordForm& form = form_manager_->GetPendingCredentials();
   last_submitted_form_ = std::nullopt;
   // Saving can become disabled while the async store fetch is in flight (for
   // example, if the page runs untrusted active content). Note that resetting
   // `form_manager_` here synchronously destroys the calling
   // `CredentialManagerPasswordFormManager` and its owned `FormFetcherImpl`
   // inside `OnFetchCompleted()`.
-  if (!client_->IsSavingAndFillingEnabled(GetOrigin(), form.url)) {
+  if (!client_->IsSavingAndFillingEnabled(GetOrigin())) {
     form_manager_.reset();
     return;
   }
 
+  const PasswordForm& form = form_manager_->GetPendingCredentials();
   if (form.federation_origin.IsValid()) {
     // If this is a federated credential, check it against the federated matches
     // produced by the PasswordFormManager. Only save silently if an exact match

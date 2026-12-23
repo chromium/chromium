@@ -17,7 +17,6 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
-#include "base/types/optional_ref.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/password_manager/password_manager_test_util.h"
 #include "chrome/browser/ui/android/passwords/all_passwords_bottom_sheet_view.h"
@@ -132,10 +131,7 @@ class MockAllPasswordsBottomSheetView : public AllPasswordsBottomSheetView {
 class MockPasswordManagerClient
     : public password_manager::StubPasswordManagerClient {
  public:
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
   MOCK_METHOD(bool,
               IsReauthBeforeFillingRequired,
               (device_reauth::DeviceAuthAvailabilityChecker*),

@@ -990,8 +990,7 @@ void PasswordFormManager::OnFetchCompleted() {
 
   if (IsHttpAuth() ||
       client_->IsFillingEnabled(driver_ ? driver_->GetLastCommittedOrigin()
-                                        : url::Origin::Create(GetURL()),
-                                GetURL())) {
+                                        : url::Origin::Create(GetURL()))) {
     std::vector<PasswordForm> legacy_best =
         base::ToVector(form_fetcher_->GetBestMatches(),
                        [](const auto& cred) { return ToPasswordForm(cred); });
@@ -1097,7 +1096,7 @@ bool PasswordFormManager::ProvisionallySave(
 
   url::Origin origin = driver_ ? driver_->GetLastCommittedOrigin()
                                : url::Origin::Create(submitted_form.url());
-  if (!client_->IsSavingAndFillingEnabled(origin, submitted_form.url())) {
+  if (!client_->IsSavingAndFillingEnabled(origin)) {
     RecordSavingIsDisabled(client_);
     is_saving_allowed_ = false;
   }
@@ -1241,7 +1240,7 @@ void PasswordFormManager::FillNow() {
     return;
   }
 
-  if (!client_->IsFillingEnabled(driver_->GetLastCommittedOrigin(), GetURL())) {
+  if (!client_->IsFillingEnabled(driver_->GetLastCommittedOrigin())) {
     return;
   }
 

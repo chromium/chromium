@@ -380,8 +380,7 @@ void ChromePasswordManagerClient::BindPasswordGenerationDriver(
 ChromePasswordManagerClient::~ChromePasswordManagerClient() = default;
 
 bool ChromePasswordManagerClient::IsSavingAndFillingEnabled(
-    const url::Origin& origin,
-    base::optional_ref<const GURL> url) const {
+    const url::Origin& origin) const {
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kEnableAutomation)) {
     // Disable the password saving UI for automated tests. It obscures the
@@ -393,15 +392,12 @@ bool ChromePasswordManagerClient::IsSavingAndFillingEnabled(
   return settings_service &&
          settings_service->IsSettingEnabled(
              PasswordManagerSetting::kOfferToSavePasswords) &&
-         !IsOffTheRecord() && IsFillingEnabled(origin, url);
+         !IsOffTheRecord() && IsFillingEnabled(origin);
 }
 
 bool ChromePasswordManagerClient::IsFillingEnabled(
-    const url::Origin& origin,
-    base::optional_ref<const GURL> url) const {
-  if (origin.opaque() &&
-      base::FeatureList::IsEnabled(
-          password_manager::features::kPasswordBlockOpaqueOrigins)) {
+    const url::Origin& origin) const {
+  if (origin.opaque()) {
     return false;
   }
 
@@ -431,11 +427,6 @@ bool ChromePasswordManagerClient::IsFillingEnabled(
     logger.LogBoolean(Logger::STRING_SSL_ERRORS_PRESENT, ssl_errors);
   }
 
-  if (url && !base::FeatureList::IsEnabled(
-                 password_manager::features::kPasswordBlockOpaqueOrigins)) {
-    return !ssl_errors && !ran_unsafe_content &&
-           IsPasswordManagementEnabledForCurrentPage(*url);
-  }
   return !ssl_errors && !ran_unsafe_content &&
          IsPasswordManagementEnabledForCurrentPage(origin.GetURL());
 }

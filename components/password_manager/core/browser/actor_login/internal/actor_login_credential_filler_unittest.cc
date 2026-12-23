@@ -161,10 +161,7 @@ class MockPasswordManagerClient
               GetPasswordManager,
               (),
               (const, override));
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
   MOCK_METHOD(bool,
               IsReauthBeforeFillingRequired,
               (DeviceAuthAvailabilityChecker*),
@@ -253,7 +250,7 @@ class ActorLoginCredentialFillerTestBase : public ::testing::Test {
 
     ON_CALL(mock_password_manager_, GetClient())
         .WillByDefault(Return(&mock_client_));
-    ON_CALL(mock_client_, IsFillingEnabled(_, _)).WillByDefault(Return(true));
+    ON_CALL(mock_client_, IsFillingEnabled).WillByDefault(Return(true));
     ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
         .WillByDefault(Return(false));
     ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
@@ -2236,8 +2233,7 @@ TEST_P(ActorLoginCredentialFillerTest, FillingIsDisabled) {
   const Credential credential =
       CreateTestCredential(u"username", origin.GetURL(), origin);
 
-  EXPECT_CALL(mock_client_, IsFillingEnabled(origin, _))
-      .WillOnce(Return(false));
+  EXPECT_CALL(mock_client_, IsFillingEnabled(origin)).WillOnce(Return(false));
 
   base::MockCallback<LoginStatusResultOrErrorReply> mock_callback;
   auto filler = std::make_unique<ActorLoginCredentialFiller>(

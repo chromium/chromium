@@ -7,7 +7,6 @@
 
 #include <optional>
 
-#include "base/types/optional_ref.h"
 #include "components/autofill/core/browser/logging/stub_log_manager.h"
 #include "components/device_reauth/device_authenticator.h"
 #include "components/metrics/profile_metrics_service.h"
@@ -33,13 +32,8 @@ class StubPasswordManagerClient : public PasswordManagerClient {
   ~StubPasswordManagerClient() override;
 
   // PasswordManagerClient:
-  using PasswordManagerClient::IsFillingEnabled;
-  using PasswordManagerClient::IsSavingAndFillingEnabled;
-  bool IsSavingAndFillingEnabled(
-      const url::Origin& origin,
-      base::optional_ref<const GURL> url) const override;
-  bool IsFillingEnabled(const url::Origin& origin,
-                        base::optional_ref<const GURL> url) const override;
+  bool IsSavingAndFillingEnabled(const url::Origin& origin) const override;
+  bool IsFillingEnabled(const url::Origin& origin) const override;
   bool IsFieldFilledWithOtp(autofill::FormGlobalId form_id,
                             autofill::FieldGlobalId field_id) override;
   bool PromptUserToSaveOrUpdatePassword(

@@ -109,8 +109,6 @@ BASE_FEATURE(kPasswordBlockCertErrorExceptions,
 
 BASE_FEATURE(kPasswordBlockInsecureContent, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kPasswordBlockOpaqueOrigins, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kPasswordCheckFillingEnabledBeforeFill,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

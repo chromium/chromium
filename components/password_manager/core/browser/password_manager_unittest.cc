@@ -238,12 +238,9 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
 
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
   MOCK_METHOD(net::CertStatus, GetMainFrameCertStatus, (), (const, override));
   MOCK_METHOD(void,
               AutofillHttpAuth,
@@ -960,9 +957,7 @@ TEST_P(PasswordManagerTest, FormSubmitWithOnlyNewPasswordField) {
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return manager()->HaveFormManagersReceivedData(&driver_); }));
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -1139,8 +1134,7 @@ TEST_P(PasswordManagerTest,
 }
 
 TEST_P(PasswordManagerTest, EditingGeneratedPasswordOnIOS) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   FormData form_data = MakeSimpleFormData();
   std::u16string username = form_data.fields()[0].value();
@@ -1184,7 +1178,7 @@ TEST_P(PasswordManagerTest, EditingGeneratedPasswordOnIOS) {
 }
 
 TEST_P(PasswordManagerTest, ShowHideManualFallbackOnIOS) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSimpleFormData();
   FieldRendererId password_element = form_data.fields()[1].renderer_id();
@@ -1250,7 +1244,7 @@ TEST_P(PasswordManagerTest,
 // Tests that the user input in a single username form is correctly added to
 // the possible usernames.
 TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSingleUsernameFormData();
   FieldRendererId username_renderer_id = form_data.fields()[0].renderer_id();
@@ -1295,7 +1289,7 @@ TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames) {
 // corresponding PasswordFormManager can be retrieved based on the unique field
 // ID.
 TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_BasedOnFieldId) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSingleUsernameFormData();
   FieldRendererId username_renderer_id = form_data.fields()[0].renderer_id();
@@ -1328,7 +1322,7 @@ TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_BasedOnFieldId) {
 // the autocomplete attribute.
 TEST_P(PasswordManagerTest,
        AddUserInputToPossibleUsernames_AutocompleteWithUsername) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSingleUsernameFormData();
   test_api(form_data).field(0).set_autocomplete_attribute("username");
@@ -1365,7 +1359,7 @@ TEST_P(PasswordManagerTest,
 // correctly set to true when there is a username value in the autocomplete
 // attribute.
 TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_LikelyOtp) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSingleUsernameFormData();
   test_api(form_data).field(0).set_name_attribute(u"onetime");
@@ -1397,7 +1391,7 @@ TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_LikelyOtp) {
 
 // Tests that save possible username is disabled by default.
 TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_DisabledByDefault) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSimpleFormData();
   const FieldRendererId password_renderer_id =
@@ -1426,7 +1420,7 @@ TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_DisabledByDefault) {
 // Tests that a user input on a password field isn't considered as a possible
 // username.
 TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_OnPasswordInput) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSimpleFormData();
   const FieldRendererId password_renderer_id =
@@ -1455,7 +1449,7 @@ TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_OnPasswordInput) {
 // Tests that a user input on a non-text field isn't considered as a possible
 // username.
 TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_OnNonTextInput) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSingleUsernameFormData();
   // Make the field a non-text field.
@@ -1493,7 +1487,7 @@ TEST_P(PasswordManagerTest, AddUserInputToPossibleUsernames_OnNonTextInput) {
 // possible username.
 TEST_P(PasswordManagerTest,
        AddUserInputToPossibleUsernames_NotConsideredAsUsername) {
-  ON_CALL(client_, IsSavingAndFillingEnabled(_, _)).WillByDefault(Return(true));
+  ON_CALL(client_, IsSavingAndFillingEnabled).WillByDefault(Return(true));
 
   FormData form_data = MakeSingleUsernameFormData();
   // Single character values that aren't considered as a username.
@@ -1543,9 +1537,7 @@ TEST_P(PasswordManagerTest, FormSubmitNoGoodMatch) {
       manager()->form_managers().front()->votes_uploader();
   ASSERT_TRUE(votes_uploader);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -1581,9 +1573,7 @@ TEST_P(PasswordManagerTest, DontSaveAlreadySavedCredential) {
   PasswordForm form(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(form));
   std::vector<FormData> observed = {form.form_data};
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   EXPECT_CALL(driver_, PropagateFillDataOnParsingCompletion);
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -1827,9 +1817,7 @@ TEST_P(PasswordManagerTest, DoNotSaveWhenUserDeletesPassword) {
   stored_form.password_value = PasswordString(u"old_password");
   store_->AddLogin(password_manager::FromPasswordForm(stored_form));
 
-  ON_CALL(client_,
-          IsSavingAndFillingEnabled(url::Origin::Create(form.url),
-                                    base::optional_ref<const GURL>(form.url)))
+  ON_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillByDefault(Return(true));
 
   std::vector<FormData> observed = {form.form_data};
@@ -1865,9 +1853,8 @@ TEST_P(PasswordManagerTest, DoNotSaveOnChromeSignInForm) {
   FormData form_data(MakeSimpleFormData());
   form_data.set_is_gaia_with_skip_save_password_form(true);
   std::vector<FormData> observed = {form_data};
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -1896,9 +1883,7 @@ TEST_P(PasswordManagerTest,
   PasswordForm form(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(form));
   observed.push_back(form.form_data);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   EXPECT_CALL(driver_, PropagateFillDataOnParsingCompletion).Times(AnyNumber());
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -1957,9 +1942,7 @@ TEST_P(PasswordManagerTest, FormSubmit) {
       manager()->form_managers().front()->votes_uploader();
   ASSERT_TRUE(votes_uploader);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -1998,9 +1981,7 @@ TEST_P(PasswordManagerTest, NonPasswordLoginSuppressesSavePrompt) {
   PasswordForm form(MakeSimpleForm());
   std::vector<FormData> observed = {form.form_data};
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -2031,9 +2012,7 @@ TEST_P(PasswordManagerTest, NonPasswordLoginNoSuppressionWhenFeatureDisabled) {
   PasswordForm form(MakeSimpleForm());
   std::vector<FormData> observed = {form.form_data};
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -2087,9 +2066,8 @@ TEST_P(PasswordManagerTest, FormSubmitWhenPasswordsCannotBeSaved) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form_data);
 
@@ -2139,9 +2117,8 @@ TEST_P(
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return manager()->HaveFormManagersReceivedData(&driver_); }));
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form_data);
 
@@ -2190,9 +2167,8 @@ TEST_P(
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return manager()->HaveFormManagersReceivedData(&driver_); }));
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form_data);
 
@@ -2229,9 +2205,8 @@ TEST_P(PasswordManagerTest,
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form_data);
 
@@ -2840,9 +2815,8 @@ TEST_P(PasswordManagerTest, FormSubmitWithFormOnPreviousPage) {
   task_environment_.RunUntilIdle();
 
   // Now submit this form
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(second_form.url),
-                           base::optional_ref<const GURL>(second_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(second_form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(second_form.form_data);
 
@@ -2876,9 +2850,7 @@ TEST_P(PasswordManagerTest, FormSubmitInvisibleLogin) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -2921,9 +2893,7 @@ TEST_P(PasswordManagerTest, FillPasswordsOnDisabledManager) {
   // password manager is disabled.
   const PasswordForm form(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(form));
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(false));
   std::vector<FormData> observed = {form.form_data};
   EXPECT_CALL(driver_, PropagateFillDataOnParsingCompletion);
@@ -3044,9 +3014,8 @@ TEST_P(PasswordManagerTest, SyncCredentialsNotSaved) {
       .WillByDefault(Return(true));
   EXPECT_CALL(reuse_manager_, MaybeSavePasswordHash);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   client_.FilterAllResultsForSaving();
@@ -3070,9 +3039,8 @@ TEST_P(PasswordManagerTest, HashSavedOnGaiaFormWithSkipSavePassword) {
   SetDriverOrigin(url::Origin::Create(form_data.url()));
   observed.push_back(form_data);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -3103,9 +3071,8 @@ TEST_P(PasswordManagerTest,
   // saving/filling.
   form_data.set_is_gaia_with_skip_save_password_form(true);
   SetDriverOrigin(url::Origin::Create(form_data.url()));
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, {form_data});
 
@@ -3143,9 +3110,8 @@ TEST_P(PasswordManagerTest, ShouldSaveCalled) {
   task_environment_.RunUntilIdle();
 
   // Submit form and finish navigation.
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(observed_form.url),
-                           base::optional_ref<const GURL>(observed_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(observed_form.url)))
       .WillRepeatedly(Return(true));
 
   OnPasswordFormSubmitted(observed_form.form_data);
@@ -3182,9 +3148,7 @@ TEST_P(PasswordManagerTest, SyncCredentialsNotDroppedIfUpToDate) {
   task_environment_.RunUntilIdle();
 
   // Submit form and finish navigation.
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   ON_CALL(*client_.GetStoreResultFilter(), ShouldSaveGaiaPasswordHash(_))
@@ -3291,9 +3255,8 @@ TEST_P(PasswordManagerTest, AttemptedSavePasswordSameOriginInsecureScheme) {
   insecure_form.match_type = affiliations::MatchType::kExact;
 
   SetDriverOrigin(url::Origin::Create(secure_form.url));
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(secure_form.url),
-                           base::optional_ref<const GURL>(secure_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(secure_form.url)))
       .WillRepeatedly(Return(true));
 
   // Parse, render and submit the secure form.
@@ -3312,9 +3275,8 @@ TEST_P(PasswordManagerTest, AttemptedSavePasswordSameOriginInsecureScheme) {
   // Parse, render and submit the insecure form.
   observed = {insecure_form.form_data};
   SetDriverOrigin(url::Origin::Create(insecure_form.url));
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(insecure_form.url),
-                           base::optional_ref<const GURL>(insecure_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(insecure_form.url)))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -3361,9 +3323,8 @@ TEST_P(PasswordManagerTest, DoNotSaveWithEmptyNewPasswordAndNonemptyPassword) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form_data);
 
@@ -3395,9 +3356,7 @@ TEST_P(PasswordManagerTest, FormSubmitWithOnlyPasswordField) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -3490,9 +3449,7 @@ TEST_P(PasswordManagerTest, SameDocumentNavigation) {
   std::vector<FormData> observed;
   PasswordForm form(MakeSimpleForm());
   observed.push_back(form.form_data);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -3523,9 +3480,8 @@ TEST_P(PasswordManagerTest, DynamicFormSubmissionIgnoredForGaia) {
   PasswordForm gaia_form = MakeSimpleGAIAForm();
   SetDriverOrigin(url::Origin::Create(gaia_form.url));
   std::vector<FormData> observed = {gaia_form.form_data};
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(gaia_form.url),
-                           base::optional_ref<const GURL>(gaia_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(gaia_form.url)))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -3550,9 +3506,7 @@ TEST_P(PasswordManagerTest, SameDocumentBlockedSite) {
   blocked_form.blocked_by_user = true;
   store_->AddLogin(password_manager::FromPasswordForm(blocked_form));
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -3579,9 +3533,7 @@ TEST_P(PasswordManagerTest, FormSubmittedUnchangedNotifiesClient) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -3617,9 +3569,7 @@ TEST_P(PasswordManagerTest, SaveFormFetchedAfterSubmit) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   OnPasswordFormSubmitted(form.form_data);
@@ -3655,9 +3605,8 @@ TEST_P(PasswordManagerTest, PasswordGeneration_FailedSubmission) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
@@ -3692,9 +3641,8 @@ TEST_P(PasswordManagerTest, PasswordGenerationPasswordEdited_FailedSubmission) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
@@ -3736,9 +3684,8 @@ TEST_P(PasswordManagerTest,
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
@@ -3776,9 +3723,8 @@ TEST_P(PasswordManagerTest,
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
@@ -3815,9 +3761,8 @@ TEST_P(PasswordManagerTest, PasswordGenerationUsernameChanged) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
@@ -3847,9 +3792,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationPresavePassword) {
   std::vector<FormData> observed;
   PasswordForm form(MakeFormWithOnlyNewPasswordField());
   observed.push_back(form.form_data);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -3902,9 +3845,8 @@ TEST_P(PasswordManagerTest, PasswordGenerationPresavePassword_NoFormManager) {
 
   // The user accepts a generated password.
   FormData form_data(MakeSignUpFormData());
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         form_data.fields()[1].value());
@@ -3913,8 +3855,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationPresavePassword_NoFormManager) {
 }
 
 TEST_P(PasswordManagerTest, PasswordGenerationPresavePasswordAndLogin) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
   const bool kFalseTrue[] = {false, true};
   for (bool found_matched_logins_in_store : kFalseTrue) {
     SCOPED_TRACE(testing::Message("found_matched_logins_in_store = ")
@@ -3978,9 +3919,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationPresavePasswordAndLogin) {
 
 TEST_P(PasswordManagerTest, SetGenerationElementAndTypeForForm) {
   PasswordForm form(MakeSimpleForm());
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   manager()->OnPasswordFormsParsed(&driver_, {form.form_data});
@@ -4171,9 +4110,8 @@ TEST_P(PasswordManagerTest, AutofillingOfAffiliatedCredentials) {
 #endif
   EXPECT_EQ(android_form.signon_realm, form_data.preferred_login.realm);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(observed_form.url),
-                           base::optional_ref<const GURL>(observed_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(observed_form.url)))
       .WillRepeatedly(Return(true));
 
   PasswordForm filled_form(observed_form);
@@ -4222,9 +4160,8 @@ TEST_P(PasswordManagerTest, UpdatePasswordOfAffiliatedCredential) {
   manager()->OnPasswordFormsRendered(&driver_, observed_forms);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(observed_form.url),
-                           base::optional_ref<const GURL>(observed_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(observed_form.url)))
       .WillRepeatedly(Return(true));
 
   PasswordForm filled_form(observed_form);
@@ -4272,9 +4209,7 @@ TEST_P(PasswordManagerTest, ClearedFieldsSuccessCriteria) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   OnPasswordFormSubmitted(form.form_data);
@@ -4305,9 +4240,8 @@ TEST_P(PasswordManagerTest, NotSavingSyncPasswordHash_NoUsername) {
   observed.push_back(form_data);
   manager()->OnPasswordFormsRendered(&driver_, observed);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   // Simulate that this credentials which is similar to be sync credentials.
@@ -4328,9 +4262,8 @@ TEST_P(PasswordManagerTest, NotSavingSyncPasswordHash_NotSyncCredentials) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save;
@@ -4351,9 +4284,7 @@ TEST_P(PasswordManagerTest, ManualFallbackForSaving) {
   PasswordForm stored_form = form;
   stored_form.password_value = PasswordString(u"old_password");
   store_->AddLogin(password_manager::FromPasswordForm(stored_form));
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   EXPECT_CALL(driver_, PropagateFillDataOnParsingCompletion);
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -4402,9 +4333,8 @@ TEST_P(PasswordManagerTest, ManualFallbackForSaving_SlowBackend) {
   std::vector<FormData> observed;
   FormData form_data(MakeSimpleFormData());
   observed.push_back(form_data);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -4428,9 +4358,7 @@ TEST_P(PasswordManagerTest, ManualFallbackForSaving_GeneratedPassword) {
   std::vector<FormData> observed;
   PasswordForm form(MakeSimpleForm());
   observed.push_back(form.form_data);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   // TODO(crbug.com/40621653): replace WillRepeatedly with WillOnce when
   // the old parser is gone.
@@ -4481,9 +4409,8 @@ TEST_P(PasswordManagerTest, SaveSyncPasswordHashOnChangePasswordPage) {
   task_environment_.RunUntilIdle();
 
   // Submit form and finish navigation.
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   ON_CALL(*client_.GetStoreResultFilter(), ShouldSaveGaiaPasswordHash(_))
@@ -4513,9 +4440,8 @@ TEST_P(PasswordManagerTest, SaveOtherGaiaPasswordHash) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
   // Submit form and finish navigation.
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(false));
 
   ON_CALL(*client_.GetStoreResultFilter(), ShouldSaveGaiaPasswordHash(_))
@@ -4542,9 +4468,8 @@ TEST_P(PasswordManagerTest, SaveOtherGaiaPasswordHashOnChangePasswordPage) {
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
   // Submit form and finish navigation.
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   ON_CALL(*client_.GetStoreResultFilter(), ShouldSaveGaiaPasswordHash(_))
@@ -4572,9 +4497,8 @@ TEST_P(PasswordManagerTest, SaveEnterprisePasswordHash) {
   task_environment_.RunUntilIdle();
 
   // Submit form and finish navigation.
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   ON_CALL(*client_.GetStoreResultFilter(), ShouldSaveEnterprisePasswordHash(_))
@@ -4632,7 +4556,7 @@ TEST_P(PasswordManagerTest, ProcessingNormalFormSubmission) {
     SCOPED_TRACE(testing::Message("successful_submission = ")
                  << successful_submission);
 
-    EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
+    EXPECT_CALL(client_, IsSavingAndFillingEnabled)
         .WillRepeatedly(Return(true));
 
     FormData form_data(MakeSimpleFormData());
@@ -4673,8 +4597,7 @@ TEST_P(PasswordManagerTest, ProcessingNormalFormSubmission) {
 // with the new parsing. For details see scheme 2 in comments before
 // |form_managers_| in password_manager.h.
 TEST_P(PasswordManagerTest, ProcessingOtherSubmissionTypes) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   FormData form_data(MakeSimpleFormData());
 
@@ -4707,9 +4630,8 @@ TEST_P(PasswordManagerTest, SubmittedGaiaFormWithoutVisiblePasswordField) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
 
   test_api(form_data).field(0).set_value(u"username");
@@ -4728,9 +4650,8 @@ TEST_P(PasswordManagerTest, MetricForSchemeOfSuccessfulLogins) {
         GURL(origin_is_secure ? "https://example.com" : "http://example.com"));
     SetDriverOrigin(url::Origin::Create(form_data.url()));
     std::vector<FormData> observed = {form_data};
-    EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                             url::Origin::Create(form_data.url()),
-                             base::optional_ref<const GURL>(form_data.url())))
+    EXPECT_CALL(client_,
+                IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
         .WillRepeatedly(Return(true));
     manager()->OnPasswordFormsParsed(&driver_, observed);
     manager()->OnPasswordFormsRendered(&driver_, observed);
@@ -4760,9 +4681,7 @@ TEST_P(PasswordManagerTest, ManualFallbackForSavingNewParser) {
   PasswordForm stored_form = form;
   stored_form.password_value = PasswordString(u"old_password");
   store_->AddLogin(password_manager::FromPasswordForm(stored_form));
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   EXPECT_CALL(driver_, PropagateFillDataOnParsingCompletion);
   manager()->OnPasswordFormsParsed(&driver_, observed);
@@ -4795,9 +4714,8 @@ TEST_P(PasswordManagerTest, ManualFallbackForSavingNewParser) {
 
 TEST_P(PasswordManagerTest, NoSavePromptWhenPasswordManagerDisabled) {
   FormData form_data(MakeSimpleFormData());
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(false));
   manager()->OnPasswordFormsParsed(&driver_, {form_data});
 
@@ -4812,9 +4730,8 @@ TEST_P(PasswordManagerTest, NoSavePromptWhenPasswordManagerDisabled) {
 
 TEST_P(PasswordManagerTest, NoSavePromptForNotPasswordForm) {
   FormData form_data(MakeSimpleFormData());
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form_data.url()),
-                           base::optional_ref<const GURL>(form_data.url())))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(form_data.url())))
       .WillRepeatedly(Return(true));
   // Make the form to be credit card form.
   test_api(form_data).field(1).set_autocomplete_attribute("cc-csc");
@@ -4957,8 +4874,7 @@ TEST_P(PasswordManagerTest,
 // multiple forms on a page, including forms that have UsernameFirstFlow votes.
 TEST_P(PasswordManagerTest, AutofillPredictionBeforeMultipleFormsParsed) {
   PasswordFormManager::set_wait_for_server_predictions_for_filling(true);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   PasswordForm form1(MakeSimpleFormWithOnlyUsernameField());
   PasswordForm form2(MakeSimpleForm());
@@ -4995,9 +4911,8 @@ TEST_P(PasswordManagerTest, SavingAfterUserTypingAndNavigation) {
     SCOPED_TRACE(testing::Message()
                  << "form_may_be_submitted = " << form_may_be_submitted);
     PasswordForm form(MakeSimpleForm());
-    EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                             url::Origin::Create(form.url),
-                             base::optional_ref<const GURL>(form.url)))
+    EXPECT_CALL(client_,
+                IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
         .WillRepeatedly(Return(true));
     manager()->OnPasswordFormsParsed(&driver_, {form.form_data});
     task_environment_.RunUntilIdle();
@@ -5033,8 +4948,7 @@ TEST_P(PasswordManagerTest, SavingAfterUserTypingAndNavigation) {
 // Check that when a form is submitted and a PasswordFormManager not present,
 // this ends up reported in ProvisionallySaveFailure UMA and UKM.
 TEST_P(PasswordManagerTest, ProvisionallySaveFailure) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
   manager()->OnPasswordFormsParsed(&driver_, {});
 
   base::HistogramTester histogram_tester;
@@ -5164,7 +5078,7 @@ TEST_P(PasswordManagerTest, ReportMissingFormManager) {
   };
 
   for (const MissingFormManagerTestCase& test_case : kTestCases) {
-    EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
+    EXPECT_CALL(client_, IsSavingAndFillingEnabled)
         .WillRepeatedly(Return(test_case.saving ==
                                MissingFormManagerTestCase::Saving::Enabled));
 
@@ -5212,8 +5126,7 @@ TEST_P(PasswordManagerTest, ReportMissingFormManager) {
 // Tests that despite there a form was not seen on a page load, new
 // |PasswordFormManager| is created in process of saving.
 TEST_P(PasswordManagerTest, CreatePasswordFormManagerOnSaving) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   PasswordForm form(MakeSimpleForm());
   manager()->OnPasswordFormsParsed(&driver_, {form.form_data});
@@ -5251,8 +5164,7 @@ TEST_P(PasswordManagerTest, CreatePasswordFormManagerOnSaving) {
 // Tests that no save prompt from form manager is shown when Credentials
 // Management API function store is called.
 TEST_P(PasswordManagerTest, NoSavePromptAfterStoreCalled) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   FormData form_data(MakeSimpleFormData());
   manager()->OnPasswordFormsParsed(&driver_, {form_data});
@@ -5271,8 +5183,7 @@ TEST_P(PasswordManagerTest, NoSavePromptAfterStoreCalled) {
 // but no automatic filling and saving are available.
 TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnNonPasswordForm) {
   PasswordFormManager::set_wait_for_server_predictions_for_filling(false);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   PasswordForm saved_match(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(saved_match));
@@ -5328,8 +5239,7 @@ TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnNonPasswordForm) {
 // suspected to be credit card forms by client-side heuristics.
 TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnCreditCardForm) {
   PasswordFormManager::set_wait_for_server_predictions_for_filling(false);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   PasswordForm saved_match(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(saved_match));
@@ -5373,8 +5283,7 @@ TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnCreditCardForm) {
 // automatically, but is available on manual trigger.
 TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnOtpFormWithoutUsername) {
   PasswordFormManager::set_wait_for_server_predictions_for_filling(false);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   PasswordForm saved_match(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(saved_match));
@@ -5432,8 +5341,7 @@ TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnOtpFormWithoutUsername) {
 // but is available on manual trigger.
 TEST_P(PasswordManagerTest, FillingAndSavingFallbacksOnOtpFormWithUsername) {
   PasswordFormManager::set_wait_for_server_predictions_for_filling(false);
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   PasswordForm saved_match(MakeSimpleForm());
   store_->AddLogin(password_manager::FromPasswordForm(saved_match));
@@ -5694,9 +5602,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowSavingWithServerPredictions) {
   manager()->OnPasswordFormsParsed(&driver_,
                                    {password_form.form_data} /* observed */);
   task_environment_.RunUntilIdle();
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(password_form.url),
-                           base::optional_ref<const GURL>(password_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(password_form.url)))
       .WillRepeatedly(Return(true));
 
   // Simulate that the user typed a password and submitted the password form.
@@ -5780,9 +5687,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowSignUpFormWithIntermediaryFields) {
 
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(password_form.url),
-                           base::optional_ref<const GURL>(password_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(password_form.url)))
       .WillRepeatedly(Return(true));
 
   // Simulate that the user typed a password and submitted the password form.
@@ -5852,9 +5758,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowSignInFormWithIntermediaryFields) {
 
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(password_form.url),
-                           base::optional_ref<const GURL>(password_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(password_form.url)))
       .WillRepeatedly(Return(true));
 
   // Simulate that the user typed a password and submitted the password form.
@@ -5911,9 +5816,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowSavingOnPasswordFormWithCaptcha) {
   manager()->OnPasswordFormsParsed(&driver_, {password_form.form_data});
   task_environment_.RunUntilIdle();
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(password_form.url),
-                           base::optional_ref<const GURL>(password_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(password_form.url)))
       .WillRepeatedly(Return(true));
 
   // Simulate that the user typed a password and submitted the password form.
@@ -5983,9 +5887,8 @@ TEST_P(PasswordManagerTest,
   PasswordForm signup_form(MakeSignUpFormWithoutUsername());
 
   manager()->OnPasswordFormsParsed(&driver_, {signup_form.form_data});
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(signup_form.url),
-                           base::optional_ref<const GURL>(signup_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(signup_form.url)))
       .WillRepeatedly(Return(true));
 
   // Set up a override prediction for the single username field.
@@ -6065,9 +5968,8 @@ TEST_P(PasswordManagerTest,
 
   manager()->OnPasswordFormsParsed(&driver_, {signin_form.form_data});
   manager()->OnPasswordFormsRendered(&driver_, {signin_form.form_data});
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(signin_form.url),
-                           base::optional_ref<const GURL>(signin_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(signin_form.url)))
       .WillRepeatedly(Return(true));
 
   // Set up an override prediction for the stale single username field.
@@ -6131,9 +6033,8 @@ TEST_P(PasswordManagerTest,
   manager()->OnPasswordFormsRendered(
       &driver_, /*visible_forms_data=*/{password_form.form_data});
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(password_form.url),
-                           base::optional_ref<const GURL>(password_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(password_form.url)))
       .WillRepeatedly(Return(true));
 
   // Simulate that the user typed a password and submitted the password form.
@@ -6187,9 +6088,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowSavingWithoutServerPredictions) {
   manager()->OnPasswordFormsParsed(&driver_,
                                    {password_form.form_data} /* observed */);
   task_environment_.RunUntilIdle();
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(password_form.url),
-                           base::optional_ref<const GURL>(password_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(password_form.url)))
       .WillRepeatedly(Return(true));
 
   // Simulate that the user typed previously not saved password and submitted
@@ -6221,9 +6121,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowSavingWithoutServerPredictions) {
 // Tests that LRU cache entries storing username candidates outside of the
 // password form are not cleared up after user keystroke.
 TEST_P(PasswordManagerTest, UsernameFirstFlowKeepServerPredictions) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(test_form_url_),
-                           base::optional_ref<const GURL>(test_form_url_)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(test_form_url_)))
       .WillRepeatedly(Return(true));
 
   // Simulate the user typed in a username form.
@@ -6290,9 +6189,8 @@ TEST_P(PasswordManagerTest, UsernameFirstFlowOTPPasswordForm) {
 
   manager()->OnPasswordFormsParsed(&driver_, {otp_form.form_data});
   manager()->OnPasswordFormsRendered(&driver_, {otp_form.form_data});
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(otp_form.url),
-                           base::optional_ref<const GURL>(otp_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(otp_form.url)))
       .WillRepeatedly(Return(true));
 
   std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save;
@@ -6399,8 +6297,7 @@ TEST_P(PasswordManagerTest, FormSubmittedOnIFramePrimaryMainFrameLoaded) {
 }
 
 TEST_P(PasswordManagerTest, GenerationOnChangedForm) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
 
   // Create FormdData for a form with 1 password field and process it.
   FormData form_data;
@@ -6793,9 +6690,7 @@ TEST_P(PasswordManagerTest, IncognitoProfileTypeMetricSubmission) {
       "PasswordManager.FormVisited.PerProfileType",
       profile_metrics::BrowserProfileType::kIncognito, 1);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -6823,9 +6718,7 @@ TEST_P(PasswordManagerTest, GuestProfileTypeMetricSubmission) {
       "PasswordManager.FormVisited.PerProfileType",
       profile_metrics::BrowserProfileType::kGuest, 1);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(form.form_data);
 
@@ -6844,9 +6737,8 @@ TEST_P(PasswordManagerTest, SubmittedManagerClearingOnSuccessfulLogin) {
   manager()->OnPasswordFormsParsed(&driver_, observed_forms);
   manager()->OnPasswordFormsRendered(&driver_, observed_forms);
   task_environment_.RunUntilIdle();
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(observed_form.url),
-                           base::optional_ref<const GURL>(observed_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(observed_form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(observed_form.form_data);
 
@@ -6921,9 +6813,8 @@ TEST_P(PasswordManagerTest, FormSubmissionTrackingAfterTouchToFill) {
   manager()->OnPasswordFormsParsed(&driver_, observed_forms);
   manager()->OnPasswordFormsRendered(&driver_, observed_forms);
   task_environment_.RunUntilIdle();
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(observed_form.url),
-                           base::optional_ref<const GURL>(observed_form.url)))
+  EXPECT_CALL(client_,
+              IsSavingAndFillingEnabled(url::Origin::Create(observed_form.url)))
       .WillRepeatedly(Return(true));
   OnPasswordFormSubmitted(observed_form.form_data);
 
@@ -7930,9 +7821,7 @@ TEST_P(PasswordManagerTest, LoginFormClearingIsConsideredFailedLoginAttempt) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
   task_environment_.RunUntilIdle();
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(
-                           url::Origin::Create(form.url),
-                           base::optional_ref<const GURL>(form.url)))
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled(url::Origin::Create(form.url)))
       .WillRepeatedly(Return(true));
 
   OnPasswordFormSubmitted(form_data);
@@ -7955,7 +7844,7 @@ TEST_P(PasswordManagerTest, LoginFormClearingIsConsideredFailedLoginAttempt) {
 TEST_P(PasswordManagerTest,
        DisabledFillingFormManagerNotCreatedWhenFillingIsDisabled) {
   FormData form(MakeSimpleFormData());
-  EXPECT_CALL(client_, IsFillingEnabled(url::Origin::Create(form.url()), _))
+  EXPECT_CALL(client_, IsFillingEnabled(url::Origin::Create(form.url())))
       .WillRepeatedly(Return(false));
 
   manager()->OnPasswordFormsParsed(&driver_, {form});
@@ -7971,7 +7860,7 @@ TEST_P(PasswordManagerTest,
 TEST_P(PasswordManagerTest,
        DisabledFillingFormManagerNotCreatedOnServerPredictionsArrival) {
   FormData form(MakeSingleUsernameFormData());
-  EXPECT_CALL(client_, IsFillingEnabled(url::Origin::Create(form.url()), _))
+  EXPECT_CALL(client_, IsFillingEnabled(url::Origin::Create(form.url())))
       .WillRepeatedly(Return(false));
 
   manager()->ProcessAutofillPredictions(
@@ -7985,7 +7874,7 @@ TEST_P(PasswordManagerTest,
 TEST_P(PasswordManagerTest,
        DisabledFillingFormManagerNotCreatedOnModelPredictionsArrival) {
   FormData form(MakeFormDataWithOnlyNewPasswordField());
-  EXPECT_CALL(client_, IsFillingEnabled(url::Origin::Create(form.url()), _))
+  EXPECT_CALL(client_, IsFillingEnabled(url::Origin::Create(form.url())))
       .WillRepeatedly(Return(false));
 
   manager()->ProcessClassificationModelPredictions(
@@ -8256,8 +8145,7 @@ TEST_P(PasswordManagerWithOtpVariationsTest,
   PasswordFormManager::set_wait_for_server_predictions_for_filling(
       prediction_type == PredictionSource::SERVER);
 
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled(_, _))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
   std::optional<PasswordForm> saved_form;
   std::optional<PasswordForm> another_saved_form;
   // No saved password means no saved credential.

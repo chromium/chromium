@@ -24,7 +24,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "base/types/expected.h"
-#include "base/types/optional_ref.h"
 #include "chrome/browser/android/resource_mapper.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_controller.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_sheet_enums.h"
@@ -178,13 +177,10 @@ class MockPasswordManagerClient
 
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
 
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
 
   MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthenticator>,
               GetDeviceAuthenticator,
@@ -998,7 +994,7 @@ TEST_F(PasswordAccessoryControllerTest, AddsSaveToggleIfIsBlocklisted) {
       {}, CredentialCache::IsOriginBlocklisted(true), std::nullopt,
       url::Origin::Create(GURL(kExampleSite)));
   ON_CALL(*password_client(),
-          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite)), _))
+          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite))))
       .WillByDefault(Return(true));
 
   EXPECT_CALL(filling_source_observer_,
@@ -1023,7 +1019,7 @@ TEST_F(PasswordAccessoryControllerTest,
   // Simulate saving being disabled (e.g. being in incognito or having password
   // saving disabled from settings).
   ON_CALL(*password_client(),
-          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite)), _))
+          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite))))
       .WillByDefault(Return(false));
 
   cache()->SaveCredentialsAndBlocklistedForOrigin(
@@ -1052,7 +1048,7 @@ TEST_F(PasswordAccessoryControllerTest, AddsSaveToggleIfWasBlocklisted) {
       {}, CredentialCache::IsOriginBlocklisted(false), std::nullopt,
       url::Origin::Create(GURL(kExampleSite)));
   ON_CALL(*password_client(),
-          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite)), _))
+          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite))))
       .WillByDefault(Return(true));
 
   EXPECT_CALL(filling_source_observer_,
@@ -1076,7 +1072,7 @@ TEST_F(PasswordAccessoryControllerTest, AddsSaveToggleOnAnyFieldIfBlocked) {
       {}, CredentialCache::IsOriginBlocklisted(true), std::nullopt,
       url::Origin::Create(GURL(kExampleSite)));
   ON_CALL(*password_client(),
-          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite)), _))
+          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite))))
       .WillByDefault(Return(true));
 
   EXPECT_CALL(filling_source_observer_,
@@ -1104,7 +1100,7 @@ TEST_F(PasswordAccessoryControllerTest,
       {}, CredentialCache::IsOriginBlocklisted(true), std::nullopt,
       url::Origin::Create(GURL(kExampleSite)));
   ON_CALL(*password_client(),
-          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite)), _))
+          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite))))
       .WillByDefault(Return(true));
 
   EXPECT_CALL(filling_source_observer_,
@@ -1130,7 +1126,7 @@ TEST_F(PasswordAccessoryControllerTest, NoAccessoryImpressionsIfUnblocklisted) {
       url::Origin::Create(GURL(kExampleSite)));
 
   ON_CALL(*password_client(),
-          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite)), _))
+          IsSavingAndFillingEnabled(url::Origin::Create(GURL(kExampleSite))))
       .WillByDefault(Return(true));
   EXPECT_CALL(filling_source_observer_,
               Run(controller(), IsFillingSourceAvailable(true)));

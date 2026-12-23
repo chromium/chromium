@@ -28,7 +28,7 @@ class MockPasswordManagerClient
  public:
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
 };
 

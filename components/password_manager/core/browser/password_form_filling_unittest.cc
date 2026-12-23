@@ -82,7 +82,7 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
               (override));
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
   MOCK_METHOD(bool, IsCommittedMainFrameSecure, (), (const, override));
   MOCK_METHOD(MockWebAuthnCredentialsDelegate*,

@@ -224,7 +224,7 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
  public:
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
   MOCK_METHOD(bool,
               IsFieldFilledWithOtp,
@@ -966,20 +966,14 @@ TEST_P(PasswordFormManagerTest, SetSubmitted) {
 }
 
 TEST_P(PasswordFormManagerTest, TestSaveFormAllowedNegative) {
-  EXPECT_CALL(client_,
-              IsSavingAndFillingEnabled(
-                  _, base::optional_ref<const GURL>(submitted_form_.url())))
-      .WillRepeatedly(Return(false));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(false));
   form_manager_->ProvisionallySave(submitted_form_, &driver_,
                                    possible_usernames_);
   EXPECT_FALSE(form_manager_->IsSavingAllowed());
 }
 
 TEST_P(PasswordFormManagerTest, TestSaveFormAllowed) {
-  EXPECT_CALL(client_,
-              IsSavingAndFillingEnabled(
-                  _, base::optional_ref<const GURL>(submitted_form_.url())))
-      .WillRepeatedly(Return(true));
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(true));
   form_manager_->ProvisionallySave(submitted_form_, &driver_,
                                    possible_usernames_);
   EXPECT_TRUE(form_manager_->IsSavingAllowed());

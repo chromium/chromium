@@ -98,7 +98,7 @@ class FakePasswordManagerClient
               (override, const));
   MOCK_METHOD(bool,
               IsFillingEnabled,
-              (const url::Origin& origin, base::optional_ref<const GURL>),
+              (const url::Origin& origin),
               (override, const));
   FakePasswordManagerClient() {
     profile_store_ = base::MakeRefCounted<password_manager::TestPasswordStore>(
@@ -1035,7 +1035,7 @@ TEST_F(ActorLoginPasswordCredentialsFetcherTest,
 }
 
 TEST_F(ActorLoginPasswordCredentialsFetcherTest, FillingNotAllowed) {
-  EXPECT_CALL(*client(), IsFillingEnabled(kOrigin, _)).WillOnce(Return(false));
+  EXPECT_CALL(*client(), IsFillingEnabled(kOrigin)).WillOnce(Return(false));
   base::test::TestFuture<std::vector<Credential>,
                          ActorLoginCredentialsFetcher::Status>
       future;

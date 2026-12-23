@@ -104,22 +104,6 @@ bool IsEligibleForEmptyUsernameMatching(const PasswordForm& submitted_form) {
   return submitted_form.username_value.empty() &&
          submitted_form.type != PasswordForm::Type::kApi;
 }
-
-bool IsFillingEnabledForDriver(
-    const password_manager::PasswordManagerClient& client,
-    const password_manager::PasswordManagerDriver& driver) {
-  const url::Origin& frame_origin = driver.GetLastCommittedOrigin();
-  const GURL& frame_url = driver.GetLastCommittedURL();
-  // TODO(crbug.com/523735038): Remove the `url` fallback once
-  // `kPasswordBlockOpaqueOrigins` is cleaned up.
-  // Match `GetURLFromRenderFrameHost()`: `about:blank` / `about:srcdoc`
-  // documents inherit their origin, while `CanShowBubbleOnURL()` rejects
-  // `about:` URLs when `kPasswordBlockOpaqueOrigins` is disabled.
-  if (frame_url.SchemeIs(url::kAboutScheme)) {
-    return client.IsFillingEnabled(frame_origin, frame_origin.GetURL());
-  }
-  return client.IsFillingEnabled(frame_origin, frame_url);
-}
 }  // namespace
 
 // Update |credential| to reflect usage.
@@ -840,11 +824,12 @@ std::u16string GetHumanReadableRealm(const std::string& signon_realm) {
 FrameFillingStatus CheckFillingEnabledForFrame(
     const password_manager::PasswordManagerClient& client,
     const password_manager::PasswordManagerDriver& driver) {
-  if (!IsFillingEnabledForDriver(client, driver)) {
+  const url::Origin& frame_origin = driver.GetLastCommittedOrigin();
+  if (!client.IsFillingEnabled(frame_origin)) {
     return FrameFillingStatus::kTargetFrameDisabled;
   }
   const url::Origin main_frame_origin = client.GetLastCommittedOrigin();
-  if (!driver.GetLastCommittedOrigin().IsSameOriginWith(main_frame_origin) &&
+  if (!frame_origin.IsSameOriginWith(main_frame_origin) &&
       !client.IsFillingEnabled(main_frame_origin)) {
     return FrameFillingStatus::kMainFrameDisabled;
   }

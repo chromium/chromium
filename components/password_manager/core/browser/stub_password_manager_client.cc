@@ -22,14 +22,12 @@ StubPasswordManagerClient::StubPasswordManagerClient()
 StubPasswordManagerClient::~StubPasswordManagerClient() = default;
 
 bool StubPasswordManagerClient::IsSavingAndFillingEnabled(
-    const url::Origin& origin,
-    base::optional_ref<const GURL> url) const {
+    const url::Origin& origin) const {
   return true;
 }
 
 bool StubPasswordManagerClient::IsFillingEnabled(
-    const url::Origin& origin,
-    base::optional_ref<const GURL> url) const {
+    const url::Origin& origin) const {
   return true;
 }
 

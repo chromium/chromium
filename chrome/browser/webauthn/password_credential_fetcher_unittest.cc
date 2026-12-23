@@ -14,7 +14,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
-#include "base/types/optional_ref.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/password_manager/core/browser/fake_form_fetcher.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -66,7 +65,7 @@ class MockPasswordManagerClient
  public:
   MOCK_METHOD(bool,
               IsFillingEnabled,
-              (const url::Origin& origin, base::optional_ref<const GURL> url),
+              (const url::Origin& origin),
               (const, override));
   MOCK_METHOD(password_manager::PasswordStoreInterface*,
               GetProfilePasswordStore,
@@ -197,7 +196,7 @@ TEST_F(PasswordCredentialFetcherTest, InsecureOriginReturnsEmpty) {
 TEST_F(PasswordCredentialFetcherTest, FillingDisabledReturnsEmpty) {
   form_fetcher_->SetBestMatches({CreatePasswordForm(u"user", u"password")});
   const url::Origin origin = url::Origin::Create(GURL(kTestURL));
-  EXPECT_CALL(*client_, IsFillingEnabled(origin, _)).WillOnce(Return(false));
+  EXPECT_CALL(*client_, IsFillingEnabled(origin)).WillOnce(Return(false));
 
   base::test::TestFuture<PasswordCredentialFetcher::PasswordCredentials> future;
   fetcher_->FetchPasswords(origin, future.GetCallback());

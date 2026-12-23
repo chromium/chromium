@@ -240,11 +240,7 @@ class TestPasswordManagerClient : public StubPasswordManagerClient {
               GetPasswordManager,
               (),
               (const, override));
-  using PasswordManagerClient::IsFillingEnabled;
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
   MOCK_METHOD(void, GeneratePassword, (PasswordGenerationType), (override));
   MOCK_METHOD(void,
               StartTrustedVaultKeyRetrieval,
@@ -2734,9 +2730,7 @@ TEST_F(PasswordAutofillManagerTest,
                                     /*autofill_client=*/nullptr);
 
   EXPECT_CALL(client,
-              IsFillingEnabled(
-                  client.mock_driver()->GetLastCommittedOrigin(),
-                  testing::Eq(client.mock_driver()->GetLastCommittedURL())))
+              IsFillingEnabled(client.mock_driver()->GetLastCommittedOrigin()))
       .WillOnce(Return(false));
   EXPECT_CALL(manual_fallback_flow(), RunFlow).Times(0);
   autofill::TriggeringField field = kTriggeringField;

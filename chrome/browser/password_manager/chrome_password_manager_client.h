@@ -15,7 +15,6 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
-#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
@@ -147,13 +146,8 @@ class ChromePasswordManagerClient
   ~ChromePasswordManagerClient() override;
 
   // PasswordManagerClient implementation.
-  using password_manager::PasswordManagerClient::IsFillingEnabled;
-  using password_manager::PasswordManagerClient::IsSavingAndFillingEnabled;
-  bool IsSavingAndFillingEnabled(
-      const url::Origin& origin,
-      base::optional_ref<const GURL> url) const override;
-  bool IsFillingEnabled(const url::Origin& origin,
-                        base::optional_ref<const GURL> url) const override;
+  bool IsSavingAndFillingEnabled(const url::Origin& origin) const override;
+  bool IsFillingEnabled(const url::Origin& origin) const override;
   bool IsFieldFilledWithOtp(autofill::FormGlobalId form_id,
                             autofill::FieldGlobalId field_id) override;
   bool IsAutoSignInEnabled() const override;

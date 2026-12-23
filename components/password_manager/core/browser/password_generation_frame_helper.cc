@@ -113,8 +113,7 @@ bool PasswordGenerationFrameHelper::IsGenerationEnabled(
         client_->GetCurrentLogManager());
   }
 
-  GURL url = driver_->GetLastCommittedURL();
-  if (url.DomainIs("google.com")) {
+  if (driver_->GetLastCommittedURL().DomainIs("google.com")) {
     return false;
   }
 
@@ -125,8 +124,7 @@ bool PasswordGenerationFrameHelper::IsGenerationEnabled(
     return false;
   }
 
-  if (!client_->IsSavingAndFillingEnabled(driver_->GetLastCommittedOrigin(),
-                                          url)) {
+  if (!client_->IsSavingAndFillingEnabled(driver_->GetLastCommittedOrigin())) {
     if (logger) {
       logger->LogMessage(Logger::STRING_GENERATION_DISABLED_BY_USER_OR_POLICY);
     }

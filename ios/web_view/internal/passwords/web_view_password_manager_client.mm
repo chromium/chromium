@@ -283,11 +283,10 @@ void WebViewPasswordManagerClient::NotifyUserCredentialsWereLeaked(
 void WebViewPasswordManagerClient::NotifyKeychainError() {}
 
 bool WebViewPasswordManagerClient::IsSavingAndFillingEnabled(
-    const url::Origin& origin,
-    base::optional_ref<const GURL> url) const {
+    const url::Origin& origin) const {
   return *saving_passwords_enabled_ && !IsOffTheRecord() &&
          !net::IsCertStatusError(GetMainFrameCertStatus()) &&
-         IsFillingEnabled(origin, url);
+         IsFillingEnabled(origin);
 }
 
 bool WebViewPasswordManagerClient::IsCommittedMainFrameSecure() const {

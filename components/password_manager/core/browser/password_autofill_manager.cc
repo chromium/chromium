@@ -1162,8 +1162,7 @@ bool PasswordAutofillManager::MaybeTriggerPasswordManualFallback(
   if (base::FeatureList::IsEnabled(
           features::kPasswordManualFallbackSkipOpaqueOrigins)) {
     if (!password_client_->IsFillingEnabled(
-            password_manager_driver_->GetLastCommittedOrigin(),
-            password_manager_driver_->GetLastCommittedURL())) {
+            password_manager_driver_->GetLastCommittedOrigin())) {
       // Skip manual filling for opaque origins.
       return true;
     }

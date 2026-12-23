@@ -93,12 +93,9 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
  public:
   MOCK_METHOD(bool,
               IsSavingAndFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
+              (const url::Origin&),
               (const, override));
-  MOCK_METHOD(bool,
-              IsFillingEnabled,
-              (const url::Origin&, base::optional_ref<const GURL>),
-              (const, override));
+  MOCK_METHOD(bool, IsFillingEnabled, (const url::Origin&), (const, override));
   MOCK_METHOD(bool, IsOffTheRecord, (), (const, override));
   MOCK_METHOD(bool, NotifyUserAutoSigninPtr, (), ());
   MOCK_METHOD(bool,
@@ -1215,7 +1212,7 @@ TEST_P(CredentialManagerImplTest,
        CredentialManagerSignInWithSavingDisabledForCurrentPage) {
   auto info = PasswordFormToCredentialInfo(form_);
   EXPECT_CALL(*client_,
-              IsSavingAndFillingEnabled(url::Origin::Create(form_.url), _))
+              IsSavingAndFillingEnabled(url::Origin::Create(form_.url)))
       .WillRepeatedly(Return(false));
   EXPECT_CALL(*client_, PromptUserToSaveOrUpdatePassword).Times(0);
   EXPECT_CALL(*client_, NotifyStorePasswordCalled).Times(0);

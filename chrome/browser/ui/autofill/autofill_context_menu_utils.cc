@@ -84,7 +84,7 @@ bool ShouldAddPasswordsManualFallbackItem(
   }
 
   return driver->GetPasswordManager()->GetClient()->IsFillingEnabled(
-      driver->GetLastCommittedOrigin(), driver->GetLastCommittedURL());
+      driver->GetLastCommittedOrigin());
 }
 
 bool ShouldShowSelectPasswordContextMenuItem(

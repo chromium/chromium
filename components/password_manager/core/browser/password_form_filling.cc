@@ -188,12 +188,8 @@ LikelyFormFilling SendFillInformationToRenderer(
               client, driver)) {
         should_show_popup_without_passwords = true;
       } else {
-        const url::Origin origin =
-            base::FeatureList::IsEnabled(
-                password_manager::features::kPasswordBlockOpaqueOrigins)
-                ? driver->GetLastCommittedOrigin()
-                : url::Origin::Create(observed_form.url);
-        client->MaybeShowSavePasswordPrimingPromo(origin);
+        client->MaybeShowSavePasswordPrimingPromo(
+            driver->GetLastCommittedOrigin());
       }
     }
 #endif
