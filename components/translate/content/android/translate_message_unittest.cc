@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <string_view>
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
@@ -85,7 +86,7 @@ class TestBridge : public TranslateMessage::Bridge {
                jni_zero::ScopedJavaLocalRef<JArray<jstring>>,
                jni_zero::ScopedJavaLocalRef<JArray<bool>>,
                jni_zero::ScopedJavaLocalRef<JArray<int32_t>>,
-               jni_zero::ScopedJavaLocalRef<JArray<jstring>>),
+               std::vector<base::i18n::LanguageTag>),
               (override));
 
   MOCK_METHOD(void, ClearNativePointer, (JNIEnv*), (override));
@@ -151,6 +152,7 @@ CreateTestJobjectArray(JNIEnv* env) {
 }
 
 constexpr int kDefaultDismissalDurationSeconds = 10;
+constexpr std::string_view kInvalidLanguageTagString = "und-x-kinvalid";
 
 struct SecondaryMenuItem {
   TranslateMessage::OverflowMenuItemId id;
@@ -305,15 +307,19 @@ class TranslateMessageTest : public ::testing::Test {
                                           return static_cast<int>(item.id);
                                         });
             }),
-            /*language_codes=*/
-            Truly([env,
-                   expected_items](jni_zero::JavaRef<JArray<jstring>> actual) {
-              std::vector<std::string> actual_vector;
-              base::android::AppendJavaStringArrayToStringVector(
-                  env, actual, &actual_vector);
-              return std::ranges::equal(expected_items, actual_vector,
-                                        std::equal_to<>(),
-                                        &SecondaryMenuItem::language_code);
+            /*language_tags=*/
+            Truly([expected_items](
+                      const std::vector<base::i18n::LanguageTag>& actual) {
+              return std::ranges::equal(
+                  expected_items, actual, std::equal_to<>(),
+                  [](const SecondaryMenuItem& item) {
+                    return item.language_code.empty()
+                               ? std::string(kInvalidLanguageTagString)
+                               : item.language_code;
+                  },
+                  [](const base::i18n::LanguageTag& tag) {
+                    return std::string(tag.tag_string());
+                  });
             })))
         .WillOnce(Return(return_value));
   }
@@ -559,7 +565,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleAlwaysTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleAlwaysTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_ALWAYS_TRANSLATE, 1);
@@ -596,7 +602,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleAlwaysTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleAlwaysTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(true)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_ALWAYS_TRANSLATE_UNDO, 1);
@@ -647,7 +653,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleNeverTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE, 1);
@@ -681,7 +687,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateLanguage) {
         env,
         static_cast<int>(TranslateMessage::OverflowMenuItemId::
                              kToggleNeverTranslateLanguage),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(true)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE_UNDO, 1);
@@ -732,7 +738,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateSite) {
         env,
         static_cast<int>(
             TranslateMessage::OverflowMenuItemId::kToggleNeverTranslateSite),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE_SITE, 1);
@@ -767,7 +773,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateSite) {
         env,
         static_cast<int>(
             TranslateMessage::OverflowMenuItemId::kToggleNeverTranslateSite),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(true)));
     histogram_tester.ExpectUniqueSample(
         kInfobarEventHistogram, InfobarEvent::INFOBAR_NEVER_TRANSLATE_SITE_UNDO,
@@ -839,7 +845,7 @@ TEST_F(TranslateMessageTest, OverflowMenuChangeSourceLanguage) {
         env,
         static_cast<int>(
             TranslateMessage::OverflowMenuItemId::kChangeSourceLanguage),
-        base::android::ConvertUTF8ToJavaString(env, std::string()),
+        base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
         static_cast<bool>(false)));
     histogram_tester.ExpectUniqueSample(kInfobarEventHistogram,
                                         InfobarEvent::INFOBAR_PAGE_NOT_IN, 1);
@@ -926,7 +932,7 @@ TEST_F(TranslateMessageTest,
       env,
       static_cast<int>(
           TranslateMessage::OverflowMenuItemId::kChangeTargetLanguage),
-      base::android::ConvertUTF8ToJavaString(env, std::string()),
+      base::android::ConvertUTF8ToJavaString(env, kInvalidLanguageTagString),
       static_cast<bool>(false)));
 
   // Clicking a language should kick off a translation.

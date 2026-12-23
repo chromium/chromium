@@ -259,6 +259,25 @@ TEST_F(TranslatePrefsTest, GetTranslatableContentLanguagesCorrectLocale) {
   EXPECT_THAT(result_codes, expected_translatable_codes);
 }
 
+TEST_F(TranslatePrefsTest, GetTranslatableContentLanguagesLanguageTag) {
+  accept_languages_tester_->SetLanguagePrefs({"ja", "en", "en-US", "wa"});
+  EXPECT_THAT(translate_prefs_->GetTranslatableContentLanguages(nullptr),
+              IsEmpty());
+
+  const base::i18n::LanguageTag en_us =
+      base::i18n::GetKnownLanguageTag("en-US");
+  EXPECT_THAT(translate_prefs_->GetTranslatableContentLanguages(&en_us),
+              ElementsAre(base::i18n::GetKnownLanguageTag("ja"),
+                          base::i18n::GetKnownLanguageTag("en")));
+
+  accept_languages_tester_->SetLanguagePrefs({"en", "nb", "zh-HK"});
+  const base::i18n::LanguageTag ja = base::i18n::GetKnownLanguageTag("ja");
+  EXPECT_THAT(translate_prefs_->GetTranslatableContentLanguages(&ja),
+              ElementsAre(base::i18n::GetKnownLanguageTag("en"),
+                          base::i18n::GetKnownLanguageTag("no"),
+                          base::i18n::GetKnownLanguageTag("zh-TW")));
+}
+
 TEST_F(TranslatePrefsTest, BlockLanguage) {
   // `en` is a default blocked language, it should be present already.
   ExpectBlockedLanguageListContent({"en"});

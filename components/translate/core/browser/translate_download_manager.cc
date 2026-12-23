@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/check.h"
+#include "base/i18n/tag_converters.h"
 #include "base/memory/singleton.h"
 #include "components/translate/core/browser/translate_pref_names.h"
 #include "components/translate/core/common/translate_switches.h"
@@ -29,6 +30,13 @@ void TranslateDownloadManager::Shutdown() {
   language_list_.reset();
   script_.reset();
   url_loader_factory_ = nullptr;
+}
+
+void TranslateDownloadManager::set_application_locale(
+    const std::string& locale) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  application_locale_ = locale;
+  application_locale_tag_ = base::i18n::GetLanguageTagFromString(locale);
 }
 
 // static

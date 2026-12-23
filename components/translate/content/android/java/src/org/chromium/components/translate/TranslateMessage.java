@@ -241,7 +241,7 @@ class TranslateMessage implements TranslateMessageSecondaryMenu.Handler {
             String[] subtitles,
             boolean[] hasCheckmarks,
             int[] overflowMenuItemIds,
-            String[] languageCodes) {
+            @JniType("std::vector<base::i18n::LanguageTag>") String[] languageCodes) {
         assert titles.length == subtitles.length
                 && titles.length == hasCheckmarks.length
                 && titles.length == overflowMenuItemIds.length

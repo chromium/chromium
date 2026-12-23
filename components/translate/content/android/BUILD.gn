@@ -54,12 +54,13 @@ static_library("android") {
     "translate_message.h",
   ]
 
-  public_deps = [ ":jni_headers" ]
-
+  public_deps = [
+    ":jni_headers",
+    "//base/i18n:language_tag",
+  ]
   deps = [
     "//base",
     "//components/language/core/common",
-    "//components/language_detection/core",
     "//components/messages/android",
     "//components/metrics",
     "//components/strings:components_strings_grit",

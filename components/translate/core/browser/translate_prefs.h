@@ -241,6 +241,8 @@ class TranslatePrefs {
   // returned.
   void GetTranslatableContentLanguages(const std::string& app_locale,
                                        std::vector<std::string>* codes);
+  std::vector<base::i18n::LanguageTag> GetTranslatableContentLanguages(
+      const base::i18n::LanguageTag* app_locale) const;
 
   bool IsSiteOnNeverPromptList(std::string_view site) const;
   void AddSiteToNeverPromptList(std::string_view site);

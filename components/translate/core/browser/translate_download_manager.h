@@ -6,6 +6,7 @@
 #define COMPONENTS_TRANSLATE_CORE_BROWSER_TRANSLATE_DOWNLOAD_MANAGER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,10 +47,11 @@ class TranslateDownloadManager {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return application_locale_;
   }
-  void set_application_locale(const std::string& locale) {
+  const std::optional<base::i18n::LanguageTag>& application_locale_tag() const {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    application_locale_ = locale;
+    return application_locale_tag_;
   }
+  void set_application_locale(const std::string& locale);
 
   // The language list.
   TranslateLanguageList* language_list() {
@@ -118,6 +120,7 @@ class TranslateDownloadManager {
   std::unique_ptr<TranslateScript> script_;
 
   std::string application_locale_;
+  std::optional<base::i18n::LanguageTag> application_locale_tag_;
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
 };
 

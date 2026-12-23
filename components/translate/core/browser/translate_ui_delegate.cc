@@ -4,10 +4,14 @@
 
 #include "components/translate/core/browser/translate_ui_delegate.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/types/optional_util.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/language/core/common/language_experiments.h"
 #include "components/language_detection/core/constants.h"
@@ -138,14 +142,9 @@ const LanguageState* TranslateUIDelegate::GetLanguageState() {
   return nullptr;
 }
 
-void TranslateUIDelegate::GetContentLanguagesCodes(
-    std::vector<std::string>* content_codes) const {
-  DCHECK(content_codes != nullptr);
-  content_codes->clear();
-
-  for (auto& entry : translatable_content_languages_codes_) {
-    content_codes->push_back(entry);
-  }
+std::vector<base::i18n::LanguageTag>
+TranslateUIDelegate::GetContentLanguageTags() const {
+  return translatable_content_language_tags_;
 }
 
 void TranslateUIDelegate::Translate() {
@@ -342,11 +341,9 @@ void TranslateUIDelegate::ReportUIChange(bool is_ui_shown) {
 }
 
 void TranslateUIDelegate::MaybeSetContentLanguages() {
-  std::string locale =
-      TranslateDownloadManager::GetInstance()->application_locale();
-  translatable_content_languages_codes_.clear();
-  prefs_->GetTranslatableContentLanguages(
-      locale, &translatable_content_languages_codes_);
+  translatable_content_language_tags_ =
+      prefs_->GetTranslatableContentLanguages(base::OptionalToPtr(
+          TranslateDownloadManager::GetInstance()->application_locale_tag()));
 }
 
 bool TranslateUIDelegate::IsIncognito() const {

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/gtest_prod_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
@@ -58,8 +59,7 @@ class TranslateUIDelegate {
   const LanguageState* GetLanguageState();
 
   // Translatable content languages.
-  void GetContentLanguagesCodes(
-      std::vector<std::string>* content_languages_codes) const;
+  std::vector<base::i18n::LanguageTag> GetContentLanguageTags() const;
 
   // Starts translating the current page.
   void Translate();
@@ -161,9 +161,9 @@ class TranslateUIDelegate {
   // Manages the Translate UI language list related APIs.
   std::unique_ptr<TranslateUILanguagesManager> translate_ui_languages_manager_;
 
-  // The list of language codes representing translatable user's setting
+  // The list of language tags representing translatable user's setting
   // languages. The languages are in order defined by the user.
-  std::vector<std::string> translatable_content_languages_codes_;
+  std::vector<base::i18n::LanguageTag> translatable_content_language_tags_;
 
   // Translate related preferences.
   std::unique_ptr<TranslatePrefs> prefs_;

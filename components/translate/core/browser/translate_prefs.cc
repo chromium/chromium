@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -66,6 +67,31 @@ LanguageTag ResolveLanguagTag(const LanguageTag& language_tag) {
   return translate::GetTranslateLanguageMatcher()
       .Match(language_tag)
       .value_or(language_tag);
+}
+
+// Filters `language_tags` to translatable languages in Translate format,
+// deduplicated and preserving order.
+std::vector<LanguageTag> ComputeTranslatableContentLanguages(
+    const std::vector<LanguageTag>& language_tags) {
+  std::vector<LanguageTag> result;
+  absl::flat_hash_set<LanguageTag> unique_languages;
+  unique_languages.reserve(language_tags.size());
+  for (const auto& entry : language_tags) {
+    // Get the language in Translate format.
+    LanguageTag supports_translate_code = ResolveLanguagTag(entry);
+    // Extract the language code, for example for en-US it returns en.
+    std::string lang_code = TranslateDownloadManager::GetLanguageCode(
+        supports_translate_code.tag_string());
+    // If the language code for a translatable language hasn't yet been added,
+    // add it to the result list.
+    if (TranslateDownloadManager::IsSupportedLanguage(lang_code)) {
+      if (std::optional<LanguageTag> tag = GetLanguageTagFromString(lang_code);
+          tag && unique_languages.insert(*tag).second) {
+        result.push_back(std::move(*tag));
+      }
+    }
+  }
+  return result;
 }
 
 // Returns whether or not the given list includes at least one language with
@@ -561,26 +587,19 @@ void TranslatePrefs::GetTranslatableContentLanguages(
   }
   codes->clear();
 
-  // Get the language codes of user content languages.
-  // Returned in Chrome format.
-  std::vector<base::i18n::LanguageTag> language_tags = GetLanguageList();
-
-  absl::flat_hash_set<std::string> unique_languages;
-  unique_languages.reserve(language_tags.size());
-  for (const auto& entry : language_tags) {
-    // Get the language in Translate format.
-    LanguageTag supports_translate_code = ResolveLanguagTag(entry);
-    // Extract the language code, for example for en-US it returns en.
-    std::string lang_code = TranslateDownloadManager::GetLanguageCode(
-        supports_translate_code.tag_string());
-    // If the language code for a translatable language hasn't yet been added,
-    // add it to the result list.
-    if (TranslateDownloadManager::IsSupportedLanguage(lang_code)) {
-      if (unique_languages.insert(lang_code).second) {
-        codes->push_back(std::move(lang_code));
-      }
-    }
+  for (const LanguageTag& tag :
+       ComputeTranslatableContentLanguages(GetLanguageList())) {
+    codes->emplace_back(tag.tag_string());
   }
+}
+
+std::vector<LanguageTag> TranslatePrefs::GetTranslatableContentLanguages(
+    const LanguageTag* app_locale) const {
+  if (!app_locale) {
+    return {};
+  }
+
+  return ComputeTranslatableContentLanguages(GetLanguageList());
 }
 
 bool TranslatePrefs::IsSiteOnNeverPromptList(std::string_view site) const {

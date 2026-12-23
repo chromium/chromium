@@ -93,20 +93,20 @@ class TranslateUIDelegateTest : public ::testing::Test {
         std::make_unique<TranslateUIDelegate>(manager_->GetWeakPtr(), "en",
                                               "fr");
 
-    std::vector<std::string> expected_codes = {"de", "pl"};
-    std::vector<std::string> actual_codes;
-
-    delegate->GetContentLanguagesCodes(&actual_codes);
-
-    EXPECT_THAT(expected_codes, ::testing::ContainerEq(actual_codes));
+    std::vector<base::i18n::LanguageTag> expected_tags = {
+        base::i18n::GetKnownLanguageTag("de"),
+        base::i18n::GetKnownLanguageTag("pl")};
+    EXPECT_THAT(expected_tags,
+                ::testing::ContainerEq(delegate->GetContentLanguageTags()));
 
     prefs->AddToLanguageList(base::i18n::GetKnownLanguageTag("it"),
                              /*force_blocked=*/false);
 
-    delegate->GetContentLanguagesCodes(&actual_codes);
-
-    expected_codes = {"de", "pl", "it"};
-    EXPECT_THAT(expected_codes, ::testing::ContainerEq(actual_codes));
+    expected_tags = {base::i18n::GetKnownLanguageTag("de"),
+                     base::i18n::GetKnownLanguageTag("pl"),
+                     base::i18n::GetKnownLanguageTag("it")};
+    EXPECT_THAT(expected_tags,
+                ::testing::ContainerEq(delegate->GetContentLanguageTags()));
   }
   // Do not reorder. These are ordered for dependency on creation/destruction.
   MockTranslateDriver driver_;

@@ -10,9 +10,11 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/translate/content/android/jni_headers/TranslateMessage_shared_jni.h"
@@ -109,7 +111,7 @@ class TranslateMessage {
         jni_zero::ScopedJavaLocalRef<JArray<jstring>> subtitles,
         jni_zero::ScopedJavaLocalRef<JArray<bool>> has_checkmarks,
         jni_zero::ScopedJavaLocalRef<JArray<int32_t>> overflow_menu_item_ids,
-        jni_zero::ScopedJavaLocalRef<JArray<jstring>> language_codes) = 0;
+        std::vector<base::i18n::LanguageTag> language_tags) = 0;
 
     virtual void ClearNativePointer(JNIEnv* env) = 0;
     virtual void Dismiss(JNIEnv* env) = 0;
@@ -150,8 +152,8 @@ class TranslateMessage {
   ConstructLanguagePickerMenu(
       JNIEnv* env,
       OverflowMenuItemId overflow_menu_item_id,
-      base::span<const std::string> content_language_codes,
-      base::span<const std::string> skip_language_codes) const;
+      base::span<const base::i18n::LanguageTag> content_language_tags,
+      base::span<const base::i18n::LanguageTag> skip_language_tags) const;
 
   raw_ptr<content::WebContents> web_contents_;
   base::WeakPtr<TranslateManager> translate_manager_;
