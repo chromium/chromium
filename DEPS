@@ -2710,7 +2710,7 @@ deps = {
     Var('chromium_git') + '/chromiumos/platform/libva-fake-driver.git' + '@' + 'cde6b4b4f3df52bfcaa0e28b1991345e1c506d87',
 
   'src/third_party/libvpx/source/libvpx':
-    Var('chromium_git') + '/webm/libvpx.git' + '@' +  '98963ebe80f355b543f3201154d081d7e396bb9f',
+    Var('chromium_git') + '/webm/libvpx.git' + '@' +  '91054f38cbba222ec11a9a361c4fbbd636dbb921',
 
   'src/third_party/libwebm/source':
     Var('chromium_git') + '/webm/libwebm.git' + '@' + '3def93969e733172978969357049a56e9100667c',
