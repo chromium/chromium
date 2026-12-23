@@ -1033,7 +1033,9 @@ void ReadAnythingUntrustedPageHandler::OnImageDataRequested(
     const ui::AXTreeID& target_tree_id,
     ui::AXNodeID target_node_id) {
   if (!accessibility_bridge_.CheckAndRecordRendererRequestAllowed(
-          target_tree_id, kRendererImageRequestHistogram, "image data")) {
+          target_tree_id, kRendererImageRequestHistogram, "image data",
+          accessibility_bridge_.IsAllowedImageNode(target_tree_id,
+                                                   target_node_id))) {
     return;
   }
 

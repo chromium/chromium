@@ -166,6 +166,18 @@ ui::AXNodeData MakeNode(ui::AXNodeID id,
   return node;
 }
 
+// Returns an image node with `html_tag`, or no tag if empty (as in PDFs).
+ui::AXNodeData MakeImageNode(ui::AXNodeID id,
+                             std::string_view html_tag,
+                             ax::mojom::Role role = ax::mojom::Role::kImage) {
+  ui::AXNodeData node = MakeNode(id, role);
+  if (!html_tag.empty()) {
+    node.AddStringAttribute(ax::mojom::StringAttribute::kHtmlTag,
+                            std::string(html_tag));
+  }
+  return node;
+}
+
 ui::AXTreeUpdate MakeTreeUpdate(const ui::AXTreeID& tree_id,
                                 ui::AXNodeID root_id,
                                 std::vector<ui::AXNodeData> nodes) {
@@ -298,6 +310,19 @@ class ReadAnythingAccessibilityBridgeTest
   void ExpectAccessibilityEventDropped(const ui::AXTreeID& tree_id) {
     // `page_` is a StrictMock, so any unexpected forward fails the test.
     bridge_->AccessibilityEventReceived(MakeUpdatesAndEvents(tree_id));
+  }
+
+  // Forwards a full tree for `tree_id` with `children` under a root node with
+  // ID 1, so node checks (e.g. for image data requests) can find them.
+  void ForwardTreeWithChildren(const ui::AXTreeID& tree_id,
+                               std::vector<ui::AXNodeData> children) {
+    ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
+    for (const ui::AXNodeData& child : children) {
+      root.child_ids.push_back(child.id);
+    }
+    children.insert(children.begin(), std::move(root));
+    ExpectAccessibilityEventForwarded(
+        tree_id, {MakeTreeUpdate(tree_id, /*root_id=*/1, std::move(children))});
   }
 
   void SimulateDidStopLoading(content::WebContents* contents) {
@@ -1210,5 +1235,55 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   ExpectCollapseSelectionResult(
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
 }
+
+TEST_F(ReadAnythingAccessibilityBridgeTest, IsAllowedImageNode_HtmlValidation) {
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+
+  // Rejected before any tree updates have been applied.
+  EXPECT_FALSE(bridge_->IsAllowedImageNode(tree_id, /*node_id=*/2));
+
+  ui::AXNodeData ignored_img = MakeImageNode(7, "img");
+  ignored_img.AddState(ax::mojom::State::kIgnored);
+  ui::AXNodeData invisible_img = MakeImageNode(8, "img");
+  invisible_img.AddState(ax::mojom::State::kInvisible);
+  ForwardTreeWithChildren(
+      tree_id, {
+                   MakeImageNode(2, "img"),
+                   // <video>, <canvas> and other elements with role="img" are
+                   // not downloadable images.
+                   MakeImageNode(3, "video"),
+                   MakeImageNode(4, "canvas"),
+                   MakeImageNode(5, "div"),
+                   // Untagged image nodes are only allowed in PDFs.
+                   MakeImageNode(6, /*html_tag=*/""),
+                   ignored_img,
+                   invisible_img,
+                   MakeImageNode(9, "video", ax::mojom::Role::kVideo),
+               });
+
+  EXPECT_TRUE(bridge_->IsAllowedImageNode(tree_id, /*node_id=*/2));
+  for (ui::AXNodeID node_id : {3, 4, 5, 6, 7, 8, 9, 99}) {
+    SCOPED_TRACE(node_id);
+    EXPECT_FALSE(bridge_->IsAllowedImageNode(tree_id, node_id));
+  }
+}
+
+#if BUILDFLAG(ENABLE_PDF)
+TEST_F(ReadAnythingAccessibilityBridgeTest, IsAllowedImageNode_PdfValidation) {
+  PdfFrames pdf = SetUpFullPagePdf();
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID pdf_tree_id = pdf.content_frame->GetAXTreeID();
+  ForwardTreeWithChildren(
+      pdf_tree_id,
+      {MakeImageNode(2, "img"), MakeNode(3, ax::mojom::Role::kParagraph),
+       MakeImageNode(4, /*html_tag=*/"")});
+
+  // PDF images have no HTML tag, so tagged nodes and non-images are rejected.
+  EXPECT_FALSE(bridge_->IsAllowedImageNode(pdf_tree_id, /*node_id=*/2));
+  EXPECT_FALSE(bridge_->IsAllowedImageNode(pdf_tree_id, /*node_id=*/3));
+  EXPECT_TRUE(bridge_->IsAllowedImageNode(pdf_tree_id, /*node_id=*/4));
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 }  // namespace

@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_UI_WEBUI_SIDE_PANEL_READ_ANYTHING_READ_ANYTHING_ACCESSIBILITY_BRIDGE_H_
 
 #include <memory>
-#include <optional>
 #include <string_view>
 
 #include "base/containers/flat_map.h"
@@ -29,6 +28,7 @@ class WebContents;
 }  // namespace content
 
 namespace ui {
+class AXNode;
 struct AXActionData;
 struct AXUpdatesAndEvents;
 }  // namespace ui
@@ -120,23 +120,26 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   //  - for full-page PDFs, the PDF extension host and PDF content frame.
   bool IsObservingTree(const ui::AXTreeID& tree_id) const;
 
+  // Returns whether `node_id` in `tree_id` is a known downloadable image node
+  // (a visible, non-ignored <img> element, or an untagged PDF image node).
+  bool IsAllowedImageNode(const ui::AXTreeID& tree_id,
+                          ui::AXNodeID node_id) const;
+
   // Returns whether a renderer request (e.g. a link click or image download)
   // targeting `tree_id` may be acted on, i.e. the tree is observed, actions
-  // are allowed in it, and if `link_node_id` is set, it is a known clickable
-  // link node. Records the result to `histogram_name`. `request_name` describes
-  // the request in logs.
-  bool CheckAndRecordRendererRequestAllowed(
-      const ui::AXTreeID& tree_id,
-      std::string_view histogram_name,
-      std::string_view request_name,
-      std::optional<ui::AXNodeID> link_node_id = std::nullopt) const;
+  // are allowed in it, and `is_allowed_node` is true. Records the result to
+  // `histogram_name`. `request_name` describes the request in logs.
+  bool CheckAndRecordRendererRequestAllowed(const ui::AXTreeID& tree_id,
+                                            std::string_view histogram_name,
+                                            std::string_view request_name,
+                                            bool is_allowed_node = true) const;
 
  private:
   // Returns false if the target tree has no action handler.
   bool PerformActionInTargetTree(const ui::AXActionData& data);
 
-  // Applies `details` to the copy of its tree in `observed_trees_`, so link
-  // click checks only allow nodes that are currently links.
+  // Applies `details` to the copy of its tree in `observed_trees_`, so node
+  // actions only act on nodes that currently match the expected type.
   void UpdateObservedTree(const ui::AXUpdatesAndEvents& details);
 
   // Used to verify if an incoming action request (e.g. clicking a link or
@@ -144,6 +147,10 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   // if the page is HTTP/HTTPS or a PDF.
   bool AreActionsAllowedInTree(const ui::AXTreeID& tree_id) const;
 
+  // Returns `node_id` in the copy of `tree_id` in `observed_trees_`, or null if
+  // either is unknown.
+  const ui::AXNode* GetObservedNode(const ui::AXTreeID& tree_id,
+                                    ui::AXNodeID node_id) const;
   bool IsAllowedLinkNode(const ui::AXTreeID& tree_id,
                          ui::AXNodeID node_id) const;
 
@@ -171,8 +178,8 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   base::flat_set<ui::AXTreeID> forwarded_tree_ids_;
 
   // Copies of forwarded accessibility trees, used to check that link clicks
-  // target a current link node. A tree is dropped when it is removed or an
-  // update fails to apply.
+  // and image data requests target a current link or image node. A tree is
+  // dropped when it is removed or an update fails to apply.
   base::flat_map<ui::AXTreeID, std::unique_ptr<ui::AXTree>> observed_trees_;
 
   // Observes the AXActionHandlerRegistry for AXTree removals.
