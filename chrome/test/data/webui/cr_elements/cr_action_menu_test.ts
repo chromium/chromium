@@ -12,10 +12,15 @@ import {isMac, isWindows} from 'chrome://resources/js/platform.js';
 import {FocusOutlineManager} from 'chrome://resources/js/focus_outline_manager.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
+import {assertEquals, assertFalse, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+// <if expr="not is_android or is_desktop_android">
 import {html, css, CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {assertEquals, assertFalse, assertNear, assertNotEquals, assertThrows, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {getTrustedHtml} from 'chrome://webui-test/trusted_html.js';
+// </if>
+// <if expr="not is_android">
+import {assertThrows} from 'chrome://webui-test/chai_assert.js';
+// </if>
+import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {getTrustedHTML as getTrustedStaticHtml} from 'chrome://resources/js/static_types.js';
 // clang-format on
 
@@ -28,7 +33,6 @@ suite('CrActionMenu', function() {
   let dialog: HTMLDialogElement;
   let items: NodeListOf<HTMLElement>;
   let dots: HTMLElement;
-  let container: HTMLElement;
   let checkboxFocusableElement: Element|null = null;
 
   setup(function() {
@@ -637,7 +641,12 @@ suite('CrActionMenu', function() {
     assertFalse(menu.$.dialog.hasAttribute('aria-roledescription'));
   });
 
+  // <if expr="not is_android or is_desktop_android">
+  // Mobile Android uses a scaled dual visual/layout viewport for the
+  // 20000px-wide test document, causing scrollIntoViewIfNeeded() and
+  // document.scrollingElement bounds to diverge from desktop expectations.
   suite('offscreen scroll positioning', function() {
+    let container: HTMLElement;
     const bodyHeight = 10000;
     const bodyWidth = 20000;
     const containerLeft = 5000;
@@ -778,6 +787,7 @@ suite('CrActionMenu', function() {
           menu.querySelector('.dropdown-item'), getDeepActiveElement());
     });
   });
+  // </if>
 
   suite('NonModal', function() {
     let menu: CrActionMenuElement;
@@ -892,7 +902,7 @@ suite('CrActionMenu', function() {
       const scrollingElement = document.scrollingElement!;
       try {
         document.body.innerHTML = getTrustedStaticHtml`
-          <div style="height: 2000px; width: 2000px;">
+          <div style="height: 4000px; width: 2000px;">
             <div id="offsetHost"
                 style="position: relative; top: 140px; left: 60px;
                        width: 400px; height: 200px;">
@@ -972,6 +982,10 @@ suite('CrActionMenu', function() {
           assertPositionedWhenScrolledHorizontally();
         });
 
+    // <if expr="not is_android or is_desktop_android">
+    // Mobile Android uses a scaled dual visual/layout viewport for the
+    // 3000px-wide test document, shifting RTL `scrollingElement.scrollLeft`
+    // clamping relative to desktop expectations.
     test(
         'positions inside offset containing block when scrolled horizontally ' +
             'in rtl',
@@ -979,6 +993,7 @@ suite('CrActionMenu', function() {
           document.body.style.direction = 'rtl';
           assertPositionedWhenScrolledHorizontally();
         });
+    // </if>
 
     test('positions inside offset containing block in shadow root', () => {
       document.body.innerHTML = getTrustedStaticHtml`<div id="host"></div>`;
@@ -1167,6 +1182,8 @@ suite('CrActionMenu', function() {
         });
   });
 
+  // <if expr="not is_android">
+  // Unbounded elements are disabled on Android emulators / pre-U Android.
   suite('Unbounded', function() {
     let menu: CrActionMenuElement;
     let dots: HTMLElement;
@@ -1665,4 +1682,5 @@ suite('CrActionMenu', function() {
       boundedMenu.remove();
     });
   });
+  // </if>
 });
