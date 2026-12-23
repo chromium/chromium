@@ -775,6 +775,9 @@ TypeConverter<PublicKeyCredentialCreationOptionsPtr,
     if (extensions->hasCmtgKeys()) {
       mojo_options->cmtg_key = extensions->cmtgKeys();
     }
+    if (extensions->hasReplacedCredentials()) {
+      mojo_options->replaced_credentials = extensions->replacedCredentials();
+    }
   }
 
   return mojo_options;

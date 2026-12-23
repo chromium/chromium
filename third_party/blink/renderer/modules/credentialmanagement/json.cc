@@ -31,6 +31,8 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_public_key_credential_request_options_js_on.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_public_key_credential_user_entity.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_public_key_credential_user_entity_js_on.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_replaced_credentials_output.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_replaced_credentials_output_js_on.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer_base.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer_util.h"
@@ -246,6 +248,9 @@ AuthenticationExtensionsClientInputsFromJSON(
   if (json.hasCmtgKeys()) {
     result->setCmtgKeys(json.cmtgKeys());
   }
+  if (json.hasReplacedCredentials()) {
+    result->setReplacedCredentials(json.replacedCredentials());
+  }
   return result;
 }
 
@@ -329,6 +334,17 @@ AuthenticationExtensionsClientOutputsToJSON(
   }
   if (in.hasRemoteClientDataJSON()) {
     json->setRemoteClientDataJSON(in.remoteClientDataJSON());
+  }
+  if (in.hasReplacedCredentials()) {
+    auto* replaced_json = ReplacedCredentialsOutputJSON::Create();
+    Vector<String> credentials_json;
+    credentials_json.ReserveInitialCapacity(
+        in.replacedCredentials()->credentials().size());
+    for (const auto& cred_id : in.replacedCredentials()->credentials()) {
+      credentials_json.push_back(WebAuthnBase64UrlEncode(cred_id->ByteSpan()));
+    }
+    replaced_json->setCredentials(std::move(credentials_json));
+    json->setReplacedCredentials(replaced_json);
   }
   return json;
 }

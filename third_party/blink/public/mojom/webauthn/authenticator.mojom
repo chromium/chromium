@@ -203,6 +203,13 @@ struct MakeCredentialAuthenticatorResponse {
   // PublicKeyCredential instance should contain a `remoteClientDataJSON`
   // extension output.
   bool echo_remote_client_data_json;
+
+  // The credential IDs reported by the `replacedCredentials` extension.
+  // Null when the extension was not requested or is unsupported by the
+  // authenticator; an empty array means the authenticator supports the
+  // extension and reported zero replaced credentials.
+  // https://github.com/w3c/webauthn/pull/2520
+  array<array<uint8>>? replaced_credentials;
 };
 
 struct GetAssertionAuthenticatorResponse {
@@ -651,6 +658,11 @@ struct PublicKeyCredentialCreationOptions {
   // Group key extension.
   // https://github.com/w3c/webauthn/pull/2377
   bool cmtg_key = false;
+
+  // `replaced_credentials` is true if the request contained a
+  // `replacedCredentials` extension.
+  // https://github.com/w3c/webauthn/pull/2520
+  bool replaced_credentials = false;
 };
 
 // See https://w3c.github.io/webauthn/#enumdef-attestationconveyancepreference

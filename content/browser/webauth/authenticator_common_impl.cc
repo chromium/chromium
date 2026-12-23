@@ -20,6 +20,7 @@
 #include "base/base64url.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/command_line.h"
 #include "base/containers/enum_set.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
@@ -72,6 +73,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webauth_request_security_checker.h"
 #include "content/public/common/content_client.h"
+#include "content/public/common/content_switches.h"
 #include "crypto/hash.h"
 #include "device/bluetooth/bluetooth_adapter.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
@@ -143,6 +145,7 @@ enum class RequestExtension {
   kCrossDeviceFallbackUrl,
   kCmtgKey,
   kRemoteClientDataJSON,
+  kReplacedCredentials,
 };
 
 enum class AttestationErasureOption {
@@ -184,6 +187,17 @@ enum class AmbientRequestedCredentialTypes {
 
 WebAuthenticationDelegate* GetWebAuthenticationDelegate() {
   return GetContentClient()->browser()->GetWebAuthenticationDelegate();
+}
+
+// `WebAuthenticationReplacedCredentials` has `status: "experimental"` in
+// Blink, so `--enable-experimental-web-platform-features` enables it in the
+// renderer without flipping the `base::Feature`. Check both here to match
+// Blink's behavior from the browser process.
+bool IsWebAuthnReplacedCredentialsEnabled() {
+  return base::FeatureList::IsEnabled(
+             blink::features::kWebAuthenticationReplacedCredentials) ||
+         base::CommandLine::ForCurrentProcess()->HasSwitch(
+             switches::kEnableExperimentalWebPlatformFeatures);
 }
 
 // Parses and validates a `clientDataJSON` string supplied by the renderer via
@@ -1592,6 +1606,11 @@ void AuthenticatorCommonImpl::ContinueMakeCredentialAfterRpIdCheck(
   if (options->cmtg_key) {
     req_state_->requested_extensions.insert(RequestExtension::kCmtgKey);
     ctap_make_credential_request->cmtg_key = true;
+  }
+  if (options->replaced_credentials && IsWebAuthnReplacedCredentialsEnabled()) {
+    req_state_->requested_extensions.insert(
+        RequestExtension::kReplacedCredentials);
+    ctap_make_credential_request->replaced_credentials = true;
   }
   make_credential_options->large_blob_support = options->large_blob_enable;
   ctap_make_credential_request->app_id_exclude = std::move(appid_exclude);
@@ -3472,6 +3491,10 @@ AuthenticatorCommonImpl::CreateMakeCredentialResponse(
       case RequestExtension::kRemoteClientDataJSON:
         response->echo_remote_client_data_json = true;
         break;
+      case RequestExtension::kReplacedCredentials:
+        response->replaced_credentials =
+            std::move(response_data.replaced_credentials);
+        break;
       case RequestExtension::kAppID:
       case RequestExtension::kLargeBlobRead:
       case RequestExtension::kLargeBlobWrite:
@@ -3636,6 +3659,7 @@ AuthenticatorCommonImpl::CreateGetAssertionResponse(
       case RequestExtension::kLargeBlobEnable:
       case RequestExtension::kCredBlob:
       case RequestExtension::kMinPINLength:
+      case RequestExtension::kReplacedCredentials:
         NOTREACHED();
     }
   }

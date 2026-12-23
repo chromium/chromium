@@ -4,6 +4,11 @@
 
 typedef sequence<sequence<unsigned long>> UvmEntries;
 
+// https://github.com/w3c/webauthn/pull/2520
+dictionary ReplacedCredentialsOutput {
+  required sequence<ArrayBuffer> credentials;
+};
+
 // https://w3c.github.io/webauthn/#dictdef-authenticationextensionsclientoutputs
 dictionary AuthenticationExtensionsClientOutputs {
   boolean appid;
@@ -42,4 +47,8 @@ dictionary AuthenticationExtensionsClientOutputs {
   // RemoteClientDataJSON extension for remote desktop clients.
   // https://w3c.github.io/webauthn/#sctn-remote-client-data-json-extension
   [RuntimeEnabled=WebAuthenticationRemoteClientDataJson] boolean remoteClientDataJSON;
+
+  // Replaced credentials extension.
+  // https://github.com/w3c/webauthn/pull/2520
+  [RuntimeEnabled=WebAuthenticationReplacedCredentials] ReplacedCredentialsOutput replacedCredentials;
 };

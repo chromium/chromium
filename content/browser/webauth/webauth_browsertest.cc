@@ -6,6 +6,7 @@
 
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -30,6 +31,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "content/browser/back_forward_cache/back_forward_cache_disable.h"
 #include "content/browser/payments/stub_secure_payment_confirmation_service.h"
@@ -73,6 +75,7 @@
 #include "device/fido/public/fido_types.h"
 #include "device/fido/public/public_key_credential_params.h"
 #include "device/fido/public/public_key_credential_user_entity.h"
+#include "device/fido/virtual_ctap2_device.h"
 #include "device/fido/virtual_fido_device.h"
 #include "device/fido/virtual_fido_device_factory.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -2150,6 +2153,147 @@ IN_PROC_BROWSER_TEST_F(WebAuthConnectionAllowlistTest,
   EXPECT_EQ(kNotAllowedErrorMessage,
             EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
                    BuildCreateCallWithParameters(parameters)));
+}
+
+class WebAuthReplacedCredentialsBrowserTest : public WebAuthBrowserTestBase {
+ protected:
+  struct CreateResult {
+    std::string id;
+    std::optional<std::vector<std::string>> replaced_credentials;
+  };
+
+  void SetUpVirtualAuthenticator(bool replaced_credentials_support) {
+    // Required for WebAuthenticationDelegate::SupportsResidentKeys to return
+    // true.
+    content::AuthenticatorEnvironment::GetInstance()
+        ->EnableVirtualAuthenticatorFor(
+            static_cast<content::RenderFrameHostImpl*>(
+                shell()->web_contents()->GetPrimaryMainFrame())
+                ->frame_tree_node(),
+            /*enable_ui=*/false);
+    auto* virtual_device_factory = InjectVirtualFidoDeviceFactory();
+    device::VirtualCtap2Device::Config config;
+    config.resident_key_support = true;
+    config.resident_credential_storage = 10;
+    config.internal_uv_support = true;
+    config.replaced_credentials_support = replaced_credentials_support;
+    config.ctap2_versions = {device::Ctap2Version::kCtap2_1};
+    virtual_device_factory->SetSupportedProtocol(
+        device::ProtocolVersion::kCtap2);
+    virtual_device_factory->SetCtap2Config(config);
+    virtual_device_factory->mutable_state()->fingerprints_enrolled = true;
+    virtual_device_factory->mutable_state()
+        ->maximum_credential_count_per_rp_and_user = 2;
+  }
+
+  CreateResult CreateCredentialWithReplacedCredentials(
+      std::string_view resident_key) {
+    static constexpr char kCreateTemplate[] = R"((async () => {
+      const options = PublicKeyCredential.parseCreationOptionsFromJSON({
+        rp: { id: 'www.acme.com', name: 'Acme' },
+        user: { id: 'dXNlci0x', name: 'alice@acme.com', displayName: 'Alice' },
+        challenge: 'Y2hhbGxlbmdl',
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { residentKey: $1 },
+        extensions: { replacedCredentials: true },
+      });
+      if (options.extensions?.replacedCredentials !== true) {
+        throw new Error('parseCreationOptionsFromJSON dropped extension');
+      }
+      const cred = await navigator.credentials.create({ publicKey: options });
+      const raw = cred.getClientExtensionResults().replacedCredentials;
+      const json = cred.toJSON().clientExtensionResults.replacedCredentials;
+      const toB64Url = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
+          .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+      if (raw && !raw.credentials.every(c => c instanceof ArrayBuffer)) {
+        throw new Error('replacedCredentials entry is not an ArrayBuffer');
+      }
+      return {
+        id: cred.id,
+        raw: raw?.credentials.map(toB64Url) ?? null,
+        json: json?.credentials ?? null,
+      };
+    })())";
+
+    EvalJsResult eval = EvalJs(shell()->web_contents(),
+                               JsReplace(kCreateTemplate, resident_key));
+    CHECK(eval.is_ok()) << eval.ExtractError();
+    const base::DictValue& dict = eval.ExtractDict();
+
+    auto extract_ids =
+        [&dict](
+            std::string_view key) -> std::optional<std::vector<std::string>> {
+      const base::ListValue* list = dict.FindList(key);
+      if (!list) {
+        return std::nullopt;
+      }
+      std::vector<std::string> ids;
+      for (const base::Value& entry : *list) {
+        ids.push_back(entry.GetString());
+      }
+      return ids;
+    };
+
+    std::optional<std::vector<std::string>> raw = extract_ids("raw");
+    std::optional<std::vector<std::string>> json = extract_ids("json");
+    EXPECT_EQ(raw, json);
+
+    return {
+        .id = std::string(dict.FindStr("id").value()),
+        .replaced_credentials = std::move(raw),
+    };
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      blink::features::kWebAuthenticationReplacedCredentials};
+};
+
+IN_PROC_BROWSER_TEST_F(WebAuthReplacedCredentialsBrowserTest,
+                       GetClientCapabilities) {
+  EXPECT_EQ(true, EvalJs(shell()->web_contents(),
+                         "PublicKeyCredential.getClientCapabilities().then("
+                         "  c => c['extension:replacedCredentials'])"));
+}
+
+// Verifies end-to-end plumbing of the replacedCredentials extension:
+// parseCreationOptionsFromJSON(), extension output in
+// getClientExtensionResults() and toJSON(), and reporting of prior discoverable
+// credentials for the same (RP, user) pair.
+IN_PROC_BROWSER_TEST_F(WebAuthReplacedCredentialsBrowserTest,
+                       SupportedAuthenticator) {
+  SetUpVirtualAuthenticator(/*replaced_credentials_support=*/true);
+
+  // With maximum_credential_count_per_rp_and_user = 2:
+  // 1st discoverable credential has no prior credentials to report.
+  CreateResult cred1 = CreateCredentialWithReplacedCredentials("required");
+  EXPECT_THAT(cred1.replaced_credentials,
+              testing::Optional(testing::IsEmpty()));
+
+  // 2nd discoverable credential reports cred1.
+  CreateResult cred2 = CreateCredentialWithReplacedCredentials("required");
+  EXPECT_THAT(cred2.replaced_credentials,
+              testing::Optional(testing::UnorderedElementsAre(cred1.id)));
+
+  // 3rd discoverable credential reports both stored credentials.
+  CreateResult cred3 = CreateCredentialWithReplacedCredentials("required");
+  EXPECT_THAT(
+      cred3.replaced_credentials,
+      testing::Optional(testing::UnorderedElementsAre(cred1.id, cred2.id)));
+
+  // Non-discoverable credentials do not replace discoverable credentials.
+  CreateResult non_discoverable =
+      CreateCredentialWithReplacedCredentials("discouraged");
+  EXPECT_THAT(non_discoverable.replaced_credentials,
+              testing::Optional(testing::IsEmpty()));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAuthReplacedCredentialsBrowserTest,
+                       UnsupportedAuthenticator) {
+  SetUpVirtualAuthenticator(/*replaced_credentials_support=*/false);
+
+  CreateResult cred = CreateCredentialWithReplacedCredentials("required");
+  EXPECT_EQ(std::nullopt, cred.replaced_credentials);
 }
 
 }  // namespace

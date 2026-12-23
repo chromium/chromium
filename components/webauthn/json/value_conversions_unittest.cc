@@ -153,7 +153,7 @@ TEST(WebAuthenticationJSONConversionTest,
       /*remote_client_data_json=*/std::nullopt,
       /*payment_browser_bound_key_parameters=*/std::nullopt,
       std::vector<std::string>{"attfmt1", "attfmt2"}, /*is_conditional=*/false,
-      /*cmtg_key=*/true);
+      /*cmtg_key=*/true, /*replaced_credentials=*/false);
 
   base::Value value = ToValue(options);
   std::string json;
@@ -195,7 +195,8 @@ TEST(WebAuthenticationJSONConversionTest,
       /*payment_browser_bound_key_parameters=*/std::nullopt,
       /*attestation_formats=*/std::vector<std::string>(),
       /*is_conditional=*/false,
-      /*cmtg_key=*/false);
+      /*cmtg_key=*/false,
+      /*replaced_credentials=*/false);
 
   {
     // Test with 2-second timeout, less than the minimum.
@@ -394,7 +395,8 @@ TEST(WebAuthenticationJSONConversionTest,
       /*supports_large_blob=*/true,
       /*payment=*/nullptr,
       /*cmtg_keys=*/MakeTestCmtgKeys(),
-      /*echo_remote_client_data_json=*/false);
+      /*echo_remote_client_data_json=*/false,
+      /*replaced_credentials=*/std::nullopt);
 
   EXPECT_EQ(response->cmtg_keys, expected->cmtg_keys);
 

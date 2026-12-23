@@ -57,6 +57,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_public_key_credential_request_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_public_key_credential_rp_entity.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_public_key_credential_user_entity.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_replaced_credentials_output.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_htmlformelement_passwordcredentialdata.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
@@ -722,6 +723,17 @@ void OnMakePublicKeyCredentialComplete(
   }
   if (credential->echo_remote_client_data_json) {
     extension_outputs->setRemoteClientDataJSON(true);
+  }
+  if (credential->replaced_credentials) {
+    auto* replaced_credentials_output = ReplacedCredentialsOutput::Create();
+    HeapVector<Member<DOMArrayBuffer>> credentials;
+    credentials.ReserveInitialCapacity(
+        credential->replaced_credentials->size());
+    for (const auto& cred_id : *credential->replaced_credentials) {
+      credentials.push_back(DOMArrayBuffer::Create(cred_id));
+    }
+    replaced_credentials_output->setCredentials(std::move(credentials));
+    extension_outputs->setReplacedCredentials(replaced_credentials_output);
   }
   resolver->Resolve(MakeGarbageCollected<PublicKeyCredential>(
       credential->info->id, raw_id, authenticator_response,

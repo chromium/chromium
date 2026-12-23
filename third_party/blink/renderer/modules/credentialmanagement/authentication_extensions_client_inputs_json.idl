@@ -37,4 +37,5 @@ dictionary AuthenticationExtensionsClientInputsJSON {
   AuthenticationExtensionsPRFInputsJSON prf;
   [RuntimeEnabled=WebAuthenticationCmtgKey] boolean cmtgKeys;
   [RuntimeEnabled=WebAuthenticationCrossDeviceFallbackUrl] USVString crossDeviceFallbackUrl;
+  [RuntimeEnabled=WebAuthenticationReplacedCredentials] boolean replacedCredentials;
 };

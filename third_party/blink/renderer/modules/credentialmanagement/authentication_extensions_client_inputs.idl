@@ -61,5 +61,9 @@ dictionary AuthenticationExtensionsClientInputs {
   // Cross-device fallback URL support.
   // https://github.com/w3c/webauthn/pull/2380
   [RuntimeEnabled=WebAuthenticationCrossDeviceFallbackUrl] USVString crossDeviceFallbackUrl;
+
+  // Replaced credentials extension.
+  // https://github.com/w3c/webauthn/pull/2520
+  [RuntimeEnabled=WebAuthenticationReplacedCredentials] boolean replacedCredentials;
 };
 // LINT.ThenChange(//third_party/blink/renderer/modules/credentialmanagement/public_key_credential.cc)

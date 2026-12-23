@@ -7,6 +7,10 @@ dictionary AuthenticationExtensionsCmtgKeyOutputsJSON {
   required Base64URLString signature;
 };
 
+dictionary ReplacedCredentialsOutputJSON {
+  required sequence<Base64URLString> credentials;
+};
+
 // https://w3c.github.io/webauthn/#dictdef-authenticationextensionsclientoutputsjson
 
 dictionary AuthenticationExtensionsClientOutputsJSON {
@@ -39,4 +43,8 @@ dictionary AuthenticationExtensionsClientOutputsJSON {
   // remoteClientDataJSON extension output.
   // https://w3c.github.io/webauthn/#sctn-remote-client-data-json-extension
   [RuntimeEnabled=WebAuthenticationRemoteClientDataJson] boolean remoteClientDataJSON;
+
+  // Replaced credentials extension.
+  // https://github.com/w3c/webauthn/pull/2520
+  [RuntimeEnabled=WebAuthenticationReplacedCredentials] ReplacedCredentialsOutputJSON replacedCredentials;
 };

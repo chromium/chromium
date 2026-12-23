@@ -95,6 +95,9 @@ void OnGetClientCapabilitiesComplete(
           resolver->GetExecutionContext())) {
     results.emplace_back("extension:remoteClientDataJSON", true);
   }
+  if (RuntimeEnabledFeatures::WebAuthenticationReplacedCredentialsEnabled()) {
+    results.emplace_back("extension:replacedCredentials", true);
+  }
 
   // Results should be sorted lexicographically based on the keys.
   std::sort(

@@ -8486,6 +8486,10 @@
       public: true,
     },
     {
+      name: "WebAuthenticationReplacedCredentials",
+      status: "experimental",
+    },
+    {
       // Reflects the HTML `autocorrect` content attribute's used autocorrection
       // state to the platform IME: autocorrection is On by default and forced
       // Off for URL/Email/Password inputs (and an `autocorrect=off` form owner).
