@@ -18,7 +18,9 @@ namespace extensions {
 struct CSPInfo : public Extension::ManifestData {
   static const char* kManifestDataKey;
 
-  explicit CSPInfo(std::string extension_pages_csp, std::string sandbox_csp);
+  explicit CSPInfo(std::string extension_pages_csp,
+                   std::string sandbox_csp,
+                   std::string minimum_mv3_csp = std::string());
   ~CSPInfo() override;
 
   // The Content-Security-Policy for an extension. This is applied to an
@@ -31,6 +33,12 @@ struct CSPInfo : public Extension::ManifestData {
   // by sandboxed pages (guaranteed to have the "sandbox" directive without the
   // "allow-same-origin" token).
   const std::string sandbox_csp;
+
+  // Optional MV3 minimum CSP override for component extensions that need
+  // additional script-src sources (e.g. chrome://resources,
+  // chrome://webui-test, or validated SHA-256 hashes for inline WebUI import
+  // maps). Empty for MV2 extensions and non-component MV3 extensions.
+  const std::string minimum_mv3_csp;
 
   // Returns the CSP to be used for the extension frames (tabs, popups, iframes)
   // and background contexts, or an empty string if there is no defined CSP.

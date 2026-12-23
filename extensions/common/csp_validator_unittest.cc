@@ -6,7 +6,10 @@
 
 #include <stddef.h>
 
+#include <initializer_list>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -826,4 +829,92 @@ TEST(ExtensionCSPValidator, DoesCSPDisallowRemoteCodeChromeWebUITest) {
       extensions::mojom::ManifestLocation::kInternal, policy, kManifestKey,
       &error));
   EXPECT_EQ(base::ASCIIToUTF16(expected_error), error);
+}
+
+TEST(ExtensionCSPValidator, DoesCSPDisallowRemoteCodeScriptSrcHash) {
+  static constexpr char kManifestKey[] = "mock_key";
+  static constexpr char kSha256Hash[] =
+      "'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='";
+  const std::string policy_with_chrome_resources = base::StringPrintf(
+      "script-src 'self' chrome://resources %s; object-src 'self';",
+      kSha256Hash);
+  const std::string policy_hash_only = base::StringPrintf(
+      "script-src 'self' %s; object-src 'self';", kSha256Hash);
+  const std::string expected_error = ErrorUtils::FormatErrorMessage(
+      extensions::manifest_errors::kInvalidCSPInsecureValueError, kManifestKey,
+      kSha256Hash, "script-src");
+  std::u16string error;
+
+  // Component extensions allowed to use chrome://resources may specify a
+  // sha256 script-src hash (used for inline WebUI import maps).
+  EXPECT_TRUE(extensions::csp_validator::DoesCSPDisallowRemoteCode(
+      extension_misc::kPdfExtensionId,
+      extensions::mojom::ManifestLocation::kComponent,
+      policy_with_chrome_resources, kManifestKey, &error));
+  EXPECT_EQ(u"", error);
+
+  // Non-component extensions and non-allowlisted component extensions may not.
+  EXPECT_FALSE(extensions::csp_validator::DoesCSPDisallowRemoteCode(
+      extension_misc::kPdfExtensionId,
+      extensions::mojom::ManifestLocation::kInternal, policy_hash_only,
+      kManifestKey, &error));
+  EXPECT_EQ(base::ASCIIToUTF16(expected_error), error);
+
+  error.clear();
+  EXPECT_FALSE(extensions::csp_validator::DoesCSPDisallowRemoteCode(
+      extension_misc::kPdfExtensionId,
+      extensions::mojom::ManifestLocation::kExternalComponent, policy_hash_only,
+      kManifestKey, &error));
+  EXPECT_EQ(base::ASCIIToUTF16(expected_error), error);
+
+  error.clear();
+  EXPECT_FALSE(extensions::csp_validator::DoesCSPDisallowRemoteCode(
+      extension_misc::kQuickOfficeInternalExtensionId,
+      extensions::mojom::ManifestLocation::kComponent, policy_hash_only,
+      kManifestKey, &error));
+  EXPECT_EQ(base::ASCIIToUTF16(expected_error), error);
+
+  // Empty or non-sha256 hashes are rejected even for allowlisted component
+  // extensions.
+  for (const char* invalid_hash :
+       {"'sha256-'", "'sha256-not!base64'", "'sha384-abcd'"}) {
+    error.clear();
+    const std::string invalid_policy = base::StringPrintf(
+        "script-src 'self' chrome://resources %s; object-src 'self';",
+        invalid_hash);
+    EXPECT_FALSE(extensions::csp_validator::DoesCSPDisallowRemoteCode(
+        extension_misc::kPdfExtensionId,
+        extensions::mojom::ManifestLocation::kComponent, invalid_policy,
+        kManifestKey, &error));
+    EXPECT_EQ(base::ASCIIToUTF16(ErrorUtils::FormatErrorMessage(
+                  extensions::manifest_errors::kInvalidCSPInsecureValueError,
+                  kManifestKey, invalid_hash, "script-src")),
+              error);
+  }
+
+  // SHA-256 hashes are only allowed in explicit `script-src`, not in other
+  // directives (`worker-src`, `object-src`, or `default-src` fallback).
+  for (const auto& [disallowed_policy, expected_directive] :
+       std::initializer_list<std::pair<std::string, const char*>>{
+           {base::StringPrintf("script-src 'self'; worker-src 'self' %s; "
+                               "object-src 'self';",
+                               kSha256Hash),
+            "worker-src"},
+           {base::StringPrintf("script-src 'self'; object-src 'self' %s;",
+                               kSha256Hash),
+            "object-src"},
+           {base::StringPrintf("default-src 'self' %s; object-src 'self';",
+                               kSha256Hash),
+            "script-src"},
+       }) {
+    error.clear();
+    EXPECT_FALSE(extensions::csp_validator::DoesCSPDisallowRemoteCode(
+        extension_misc::kPdfExtensionId,
+        extensions::mojom::ManifestLocation::kComponent, disallowed_policy,
+        kManifestKey, &error));
+    EXPECT_EQ(base::ASCIIToUTF16(ErrorUtils::FormatErrorMessage(
+                  extensions::manifest_errors::kInvalidCSPInsecureValueError,
+                  kManifestKey, kSha256Hash, expected_directive)),
+              error);
+  }
 }

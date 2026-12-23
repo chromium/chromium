@@ -9,8 +9,10 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/containers/linear_find.h"
 #include "base/feature_list.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -48,22 +50,6 @@ constexpr char kDefaultMV3CSP[] = "script-src 'self';";
 // The minimum CSP to be used in order to prevent remote scripts.
 constexpr char kMinimumMV3CSP[] =
     "script-src 'self' 'wasm-unsafe-eval' 'inline-speculation-rules'; "
-    "object-src 'self';";
-// The minimum CSP for extensions that can access chrome://resources.
-constexpr char kMinimumMV3CSPWithChromeResources[] =
-    "script-src 'self' chrome://resources 'wasm-unsafe-eval' "
-    "'inline-speculation-rules'; "
-    "object-src 'self';";
-// The minimum CSP for component extensions that can access chrome://webui-test.
-static const char kMinimumMV3CSPWithWebUITest[] =
-    "script-src 'self' chrome://webui-test 'wasm-unsafe-eval' "
-    "'inline-speculation-rules'; "
-    "object-src 'self';";
-// The minimum CSP for component extensions that can access both
-// chrome://resources and chrome://webui-test.
-static const char kMinimumMV3CSPWithChromeResourcesAndWebUITest[] =
-    "script-src 'self' chrome://resources chrome://webui-test "
-    "'wasm-unsafe-eval' 'inline-speculation-rules'; "
     "object-src 'self';";
 // The minimum CSP to be used in isolated worlds. The placeholder is for the
 // extension's dynamic URL.
@@ -181,39 +167,57 @@ void MaybeAppendWebUITestSource(const Extension& extension,
                               " chrome://webui-test");
 }
 
-// Returns the minimum CSP to apply for the given MV3 extension.
-std::string_view GetMinimumMV3CSPForExtension(const Extension& extension) {
+// Returns the minimum MV3 CSP for component extensions that need extra
+// script-src sources (chrome://resources, chrome://webui-test, and/or
+// validated 'sha256-...' hashes), or an empty string to fall back to the
+// standard minimum MV3 CSP.
+std::string BuildMinimumComponentMV3CSP(const Extension& extension,
+                                        std::string_view extension_pages_csp) {
   CHECK_GE(extension.manifest_version(), 3);
+  CHECK_EQ(extension.location(), mojom::ManifestLocation::kComponent);
 
-  if (extension.location() == mojom::ManifestLocation::kComponent) {
-    const bool allows_chrome_resources =
-        csp_validator::IsExtensionAllowedToUseChromeResources(extension.id());
-    // Including chrome://webui-test in the minimum CSP requires both the
-    // test-only switch and chrome://webui-test in the effective extension pages
-    // CSP (e.g. `MaybeAppendWebUITestSource()` leaves `script-src 'none'`
-    // unchanged).
-    const bool allows_webui_test =
-        csp_validator::IsWebUITestAllowedForLocation(extension.location()) &&
-        CSPInfo::GetExtensionPagesCSP(&extension).find("chrome://webui-test") !=
-            std::string::npos;
+  const bool allows_chrome_resources =
+      csp_validator::IsExtensionAllowedToUseChromeResources(extension.id());
+  // Including chrome://webui-test in the minimum CSP requires both the
+  // test-only switch and chrome://webui-test in the effective extension pages
+  // CSP (e.g. `MaybeAppendWebUITestSource()` leaves `script-src 'none'`
+  // unchanged).
+  const bool allows_webui_test =
+      csp_validator::IsWebUITestAllowedForLocation(extension.location()) &&
+      extension_pages_csp.find("chrome://webui-test") != std::string::npos;
 
-    // The minimum CSP for these extensions may include access to
-    // chrome://resources and chrome://webui-test. This is okay because they
-    // are built into the browser as component extensions.
-    if (allows_chrome_resources && allows_webui_test) {
-      return kMinimumMV3CSPWithChromeResourcesAndWebUITest;
-    }
-    if (allows_chrome_resources) {
-      return kMinimumMV3CSPWithChromeResources;
-    }
-    if (allows_webui_test) {
-      return kMinimumMV3CSPWithWebUITest;
+  std::string extra_sources;
+  if (allows_chrome_resources) {
+    extra_sources += " chrome://resources";
+  }
+  if (allows_webui_test) {
+    extra_sources += " chrome://webui-test";
+  }
+  if (allows_chrome_resources) {
+    csp_validator::CSPParser parser{std::string(extension_pages_csp)};
+    if (const auto* script_src = base::LinearFind(
+            parser.directives(), "script-src",
+            &csp_validator::CSPParser::Directive::directive_name)) {
+      for (std::string_view value : script_src->directive_values) {
+        if (csp_validator::IsSha256HashSource(value)) {
+          base::StrAppend(&extra_sources, {" ", value});
+        }
+      }
     }
   }
 
-  return Manifest::IsUnpackedLocation(extension.location())
-             ? kMinimumUnpackedMV3CSP
-             : kMinimumMV3CSP;
+  if (extra_sources.empty()) {
+    return std::string();
+  }
+
+  // The minimum CSP for these extensions may include chrome://resources,
+  // chrome://webui-test, and validated SHA-256 script hashes. This is okay
+  // because they are built into the browser as component extensions.
+  static constexpr char kMinimumComponentMV3CSPTemplate[] =
+      "script-src 'self'%s 'wasm-unsafe-eval' 'inline-speculation-rules'; "
+      "object-src 'self';";
+  return base::StringPrintf(kMinimumComponentMV3CSPTemplate,
+                            extra_sources.c_str());
 }
 
 }  // namespace
@@ -221,9 +225,12 @@ std::string_view GetMinimumMV3CSPForExtension(const Extension& extension) {
 // static
 const char* CSPInfo::kManifestDataKey = keys::kContentSecurityPolicy;
 
-CSPInfo::CSPInfo(std::string extension_pages_csp, std::string sandbox_csp)
+CSPInfo::CSPInfo(std::string extension_pages_csp,
+                 std::string sandbox_csp,
+                 std::string minimum_mv3_csp)
     : extension_pages_csp(std::move(extension_pages_csp)),
-      sandbox_csp(std::move(sandbox_csp)) {}
+      sandbox_csp(std::move(sandbox_csp)),
+      minimum_mv3_csp(std::move(minimum_mv3_csp)) {}
 
 CSPInfo::~CSPInfo() = default;
 
@@ -260,8 +267,14 @@ std::optional<std::string_view> CSPInfo::GetMinimumCSPToAppend(
   // additionally helps protect against bugs in our CSP parsing code which may
   // cause the parsed CSP to not be as strong as the default one. For example,
   // see crbug.com/1042963.
+  if (const CSPInfo* csp_info = extension.GetManifestData<CSPInfo>();
+      csp_info && !csp_info->minimum_mv3_csp.empty()) {
+    return csp_info->minimum_mv3_csp;
+  }
 
-  return GetMinimumMV3CSPForExtension(extension);
+  return Manifest::IsUnpackedLocation(extension.location())
+             ? kMinimumUnpackedMV3CSP
+             : kMinimumMV3CSP;
 }
 
 // static
@@ -405,9 +418,14 @@ bool CSPHandler::ParseCSPDictionary(Extension* extension,
     return false;
   }
 
-  extension->SetManifestData(
-      std::make_unique<CSPInfo>(std::move(extension_pages_csp),
-                                std::move(sandbox_csp)));
+  std::string minimum_mv3_csp;
+  if (extension->location() == mojom::ManifestLocation::kComponent) {
+    minimum_mv3_csp =
+        BuildMinimumComponentMV3CSP(*extension, extension_pages_csp);
+  }
+  extension->SetManifestData(std::make_unique<CSPInfo>(
+      std::move(extension_pages_csp), std::move(sandbox_csp),
+      std::move(minimum_mv3_csp)));
   return true;
 }
 

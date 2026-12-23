@@ -736,8 +736,10 @@ bool DoesCSPDisallowRemoteCode(const std::string& extension_id,
     }
 
     auto directive_values = mapping.directive->directive_values;
+    const std::string_view directive_name = mapping.directive->directive_name;
     auto it = std::ranges::find_if_not(
-        directive_values, [extension_id, location](std::string_view source) {
+        directive_values,
+        [extension_id, location, directive_name](std::string_view source) {
           std::string source_lower = base::ToLowerASCII(source);
 
           if (source_lower == kChromeResourcesUrl &&
@@ -746,6 +748,14 @@ bool DoesCSPDisallowRemoteCode(const std::string& extension_id,
             // We explicitly allow some component extensions to include scripts
             // from chrome://resources. These extensions are built into the
             // browser, and chrome://resources isn't really remote.
+            return true;
+          }
+
+          if (directive_name == kScriptSrc && IsSha256HashSource(source) &&
+              IsExtensionAllowedToUseChromeResources(extension_id) &&
+              location == mojom::ManifestLocation::kComponent) {
+            // Component extensions allowed to use chrome://resources may also
+            // embed an inline import map script allowed by its SHA-256 hash.
             return true;
           }
 
@@ -799,6 +809,15 @@ bool DoesCSPDisallowRemoteCode(const std::string& extension_id,
 bool IsExtensionAllowedToUseChromeResources(const std::string& extension_id) {
   return std::ranges::contains(kExtensionsAllowedToUseChromeResources,
                                extension_id);
+}
+
+bool IsSha256HashSource(std::string_view source) {
+  static constexpr std::string_view kSha256Prefix = "'sha256-";
+  // Require at least one base64 character between the prefix and closing quote.
+  return source.size() > kSha256Prefix.size() + 1 &&
+         base::StartsWith(source, kSha256Prefix,
+                          base::CompareCase::INSENSITIVE_ASCII) &&
+         IsHashSource(source);
 }
 
 bool IsWebUITestAllowedForLocation(mojom::ManifestLocation location) {

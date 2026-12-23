@@ -147,6 +147,10 @@ bool DoesCSPDisallowRemoteCode(const std::string& extension_id,
 // chrome://resources in its Content Security Policy.
 bool IsExtensionAllowedToUseChromeResources(const std::string& extension_id);
 
+// Returns true if `source` is a syntactically valid 'sha256-<base64>' CSP
+// hash source with a non-empty digest.
+bool IsSha256HashSource(std::string_view source);
+
 // Returns true if extensions at `location` may use chrome://webui-test in their
 // Content Security Policy. This requires a built-in component extension and the
 // test-only --allow-webui-test-in-component-extensions switch. WebUI pages are

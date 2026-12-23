@@ -6,18 +6,24 @@
 
 #include <optional>
 #include <string_view>
+#include <utility>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/values_test_util.h"
+#include "base/values.h"
 #include "components/version_info/channel.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/error_utils.h"
+#include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/manifest_handlers/sandboxed_page_info.h"
 #include "extensions/common/manifest_test.h"
+#include "extensions/common/mojom/manifest.mojom-shared.h"
 #include "extensions/common/switches.h"
 
 namespace extensions {
@@ -786,6 +792,92 @@ TEST_F(CSPInfoUnitTest, ComponentExtensionWebUITestCSP) {
       "script-src 'self' chrome://webui-test 'wasm-unsafe-eval' "
       "'inline-speculation-rules'; object-src 'self';",
       *CSPInfo::GetMinimumCSPToAppend(*standard_component, "/test.html",
+                                      /*is_service_worker=*/false));
+}
+
+TEST_F(CSPInfoUnitTest, ComponentExtensionScriptSrcHashCSP) {
+  static constexpr char kSha256Hash[] =
+      "'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='";
+  const std::string hash_csp = base::StringPrintf(
+      "script-src 'self' chrome://resources %s; object-src 'self';",
+      kSha256Hash);
+  static constexpr char kNoHashCsp[] =
+      "script-src 'self' chrome://resources; object-src 'self';";
+
+  auto build_pdf_extension = [](std::string_view extension_pages_csp) {
+    base::DictValue manifest =
+        base::DictValue()
+            .Set("name", "PDF Extension")
+            .Set("manifest_version", 3)
+            .Set("version", "0.1")
+            .Set("content_security_policy",
+                 base::DictValue().Set("extension_pages", extension_pages_csp));
+    return ExtensionBuilder()
+        .SetManifest(std::move(manifest))
+        .SetLocation(mojom::ManifestLocation::kComponent)
+        .SetID(extension_misc::kPdfExtensionId)
+        .Build();
+  };
+
+  scoped_refptr<const Extension> extension = build_pdf_extension(hash_csp);
+  ASSERT_TRUE(extension);
+  EXPECT_EQ(base::StringPrintf(
+                "script-src 'self' chrome://resources %s 'wasm-unsafe-eval' "
+                "'inline-speculation-rules'; object-src 'self';",
+                kSha256Hash),
+            *CSPInfo::GetMinimumCSPToAppend(*extension, "/index.html",
+                                            /*is_service_worker=*/false));
+
+  // Without hashes, chrome://resources component extensions still get the
+  // standard chrome://resources minimum CSP.
+  scoped_refptr<const Extension> no_hash_extension =
+      build_pdf_extension(kNoHashCsp);
+  ASSERT_TRUE(no_hash_extension);
+  EXPECT_EQ(
+      "script-src 'self' chrome://resources 'wasm-unsafe-eval' "
+      "'inline-speculation-rules'; object-src 'self';",
+      *CSPInfo::GetMinimumCSPToAppend(*no_hash_extension, "/index.html",
+                                      /*is_service_worker=*/false));
+
+  // Duplicate script-src directives are ignored per the CSP spec, so a hash in
+  // a second script-src directive must not be copied into the minimum CSP.
+  scoped_refptr<const Extension> duplicate_script_src_extension =
+      build_pdf_extension(base::StringPrintf(
+          "script-src 'self' chrome://resources; "
+          "script-src 'self' chrome://resources %s; object-src 'self';",
+          kSha256Hash));
+  ASSERT_TRUE(duplicate_script_src_extension);
+  EXPECT_EQ(
+      "script-src 'self' chrome://resources 'wasm-unsafe-eval' "
+      "'inline-speculation-rules'; object-src 'self';",
+      *CSPInfo::GetMinimumCSPToAppend(*duplicate_script_src_extension,
+                                      "/index.html",
+                                      /*is_service_worker=*/false));
+
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kAllowWebUITestInComponentExtensions);
+
+  scoped_refptr<const Extension> test_extension = build_pdf_extension(hash_csp);
+  ASSERT_TRUE(test_extension);
+  EXPECT_EQ(
+      base::StringPrintf(
+          "script-src 'self' chrome://resources chrome://webui-test %s "
+          "'wasm-unsafe-eval' 'inline-speculation-rules'; object-src 'self';",
+          kSha256Hash),
+      *CSPInfo::GetMinimumCSPToAppend(*test_extension, "/index.html",
+                                      /*is_service_worker=*/false));
+
+  // Without hashes, chrome://resources component extensions with the test
+  // switch enabled still get chrome://resources + chrome://webui-test in the
+  // minimum CSP.
+  scoped_refptr<const Extension> test_no_hash_extension =
+      build_pdf_extension(kNoHashCsp);
+  ASSERT_TRUE(test_no_hash_extension);
+  EXPECT_EQ(
+      "script-src 'self' chrome://resources chrome://webui-test "
+      "'wasm-unsafe-eval' 'inline-speculation-rules'; object-src 'self';",
+      *CSPInfo::GetMinimumCSPToAppend(*test_no_hash_extension, "/index.html",
                                       /*is_service_worker=*/false));
 }
 
