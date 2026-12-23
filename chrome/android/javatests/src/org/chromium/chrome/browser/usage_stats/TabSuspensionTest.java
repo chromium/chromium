@@ -387,7 +387,6 @@ public class TabSuspensionTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/40232211")
     public void testNavigationFromSuspendedTabToInterstitial() {
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(STARTING_FQDN);
         startLoadingUrl(mTab, mStartingUrl);
@@ -400,6 +399,13 @@ public class TabSuspensionTest {
         startLoadingUrl(mTab, mDifferentUrl);
 
         waitForSuspendedTabToHide(mTab);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    var webContents = mTab.getWebContents();
+                    return webContents != null && "Security error".equals(webContents.getTitle());
+                },
+                "Interstitial should be shown");
+        assertSuspendedTabHidden(mTab);
     }
 
     @Test
