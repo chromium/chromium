@@ -9,6 +9,11 @@ import type {ProfileHeaderElement} from './profile_header.js';
 export function getHtml(this: ProfileHeaderElement) {
   return html`<!--_html_template_start_-->
 <div id="header">
+  <picture id="background" aria-hidden="true">
+    <source srcset="./images/profile_header_background_dark.svg"
+        media="(prefers-color-scheme: dark)">
+    <img alt="" src="./images/profile_header_background.svg">
+  </picture>
   <img id="avatar" alt="" ?hidden="${!this.profileInfo_}"
       src="${this.getAvatarUrl_()}">
 <if expr="not is_chromeos">

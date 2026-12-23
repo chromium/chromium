@@ -14,7 +14,7 @@ import {AccountManagerBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 // </if>
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 // <if expr="is_chromeos">
 import {TestAccountManagerBrowserProxy} from './test_account_manager_browser_proxy.js';
@@ -100,6 +100,23 @@ suite('ProfileHeader', function() {
     assertEquals(
         profileInfoBrowserProxy.fakeProfileInfo.iconUrl,
         profileHeader.$.avatar.getAttribute('src'));
+    const background =
+        profileHeader.shadowRoot.querySelector<HTMLElement>('#background');
+    assertTrue(!!background);
+    const backgroundImg = background.querySelector('img');
+    assertTrue(!!backgroundImg);
+    if (!backgroundImg.complete) {
+      await eventToPromise('load', backgroundImg);
+    }
+    assertTrue(isVisible(background));
+    assertEquals(
+        './images/profile_header_background.svg',
+        backgroundImg.getAttribute('src'));
+    assertEquals(
+        './images/profile_header_background_dark.svg',
+        background
+            .querySelector('source[media="(prefers-color-scheme: dark)"]')
+            ?.getAttribute('srcset'));
 
     const updatedIconUrl = 'data:image/gif;base64,' +
         'R0lGODdhAQABAPAAAP8AAAAAACwAAAAAAQABAAACAkQBADs=';

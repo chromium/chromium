@@ -25,6 +25,19 @@
   width: 100%;
 }
 
+#background {
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  user-select: none;
+}
+
+#background img {
+  display: block;
+}
+
 #avatar {
   border-radius: var(--profile-icon-border-radius);
   height: 104px;
