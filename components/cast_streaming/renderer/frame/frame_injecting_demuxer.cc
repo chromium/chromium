@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
@@ -108,6 +109,9 @@ class FrameInjectingDemuxerStream
   void AbortPendingRead() {
     DVLOG(3) << __func__;
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    // TODO(b/594594838): Only track an aborted read when a
+    // ReadBufferAsync() request is in flight so aborting between reads cannot
+    // stall the next Read().
     was_read_aborted_ = true;
     if (pending_read_cb_) {
       std::move(pending_read_cb_).Run(Status::kAborted, {});
@@ -127,7 +131,7 @@ class FrameInjectingDemuxerStream
 
     is_bitstream_enable_in_progress_ = false;
     if (pending_read_cb_) {
-      Read(1, std::move(pending_read_cb_));
+      ReadInternal();
     }
   }
 
@@ -174,7 +178,7 @@ class FrameInjectingDemuxerStream
     pending_config_change_ = true;
 
     if (pending_read_cb_) {
-      Read(1, std::move(pending_read_cb_));
+      ReadInternal();
     }
   }
 
@@ -216,10 +220,24 @@ class FrameInjectingDemuxerStream
     DVLOG(3) << __func__;
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     CHECK(!pending_read_cb_, base::NotFatalUntil::M163);
+
+    // Ensure |read_cb| is always invoked asynchronously (matching
+    // ChunkDemuxerStream and FFmpegDemuxerStream). Callers such as
+    // VideoRendererImpl invoke DemuxerStream::Read() while holding an internal
+    // lock: a synchronous kAborted callback after OnMojoDisconnect() re-enters
+    // VideoRendererImpl::FrameReady() and deadlocks, and a synchronous
+    // kConfigChanged callback re-enters DecoderStream::OnBuffersReady()
+    // (notifying OnConfigChange() and flushing the decoder) while that lock is
+    // still held.
+    pending_read_cb_ = base::BindPostTaskToCurrentDefault(std::move(read_cb));
+    ReadInternal();
+  }
+
+  void ReadInternal() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK(pending_read_cb_);
     CHECK(!buffer_requester_ || current_buffer_provider_,
           base::NotFatalUntil::M163);
-
-    pending_read_cb_ = std::move(read_cb);
 
     // Check whether OnMojoDisconnect() has been called and abort if so.
     if (!buffer_requester_) {
