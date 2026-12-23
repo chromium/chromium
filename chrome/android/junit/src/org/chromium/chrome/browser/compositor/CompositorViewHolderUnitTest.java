@@ -114,6 +114,7 @@ import org.chromium.chrome.browser.toolbar.ControlContainer;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiSpecs;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest.UpdateReason;
+import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModelSelector;
 import org.chromium.components.browser_ui.widget.TouchEventObserver;
@@ -1903,7 +1904,7 @@ public class CompositorViewHolderUnitTest {
         mSideUiStateProviderSupplier.set(mSideUiStateProvider);
         runCurrentTasks();
 
-        verify(mSideUiStateProvider).addObserver(mCompositorViewHolder);
+        verify(mSideUiStateProvider).addObserver(getSideUiObserver());
     }
 
     @Test
@@ -2059,20 +2060,22 @@ public class CompositorViewHolderUnitTest {
 
         SideUiSpecs specs = new SideUiSpecs(SIDE_UI_START_WIDTH, /* rightContainerWidth= */ 0);
         when(mSideUiStateProvider.getExpectedSideUiSpecsForTab(mTab)).thenReturn(specs);
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                specs,
-                UiUpdateRequest.getRequestForTesting(
-                        /* suppressAnimations= */ true, UpdateReason.RESIZE_LIVE));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        specs,
+                        UiUpdateRequest.getRequestForTesting(
+                                /* suppressAnimations= */ true, UpdateReason.RESIZE_LIVE));
         runCurrentTasks();
 
         verify(mLayoutManager).setContentOffsetX(SIDE_UI_START_WIDTH);
         assertEquals(SIDE_UI_START_WIDTH, mContentView.getContentOffsetXPix());
         verify(mWebContents, never()).setSize(anyInt(), anyInt());
 
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                specs,
-                UiUpdateRequest.getRequestForTesting(
-                        /* suppressAnimations= */ true, UpdateReason.RESIZE_COMMITTED));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        specs,
+                        UiUpdateRequest.getRequestForTesting(
+                                /* suppressAnimations= */ true, UpdateReason.RESIZE_COMMITTED));
         runCurrentTasks();
 
         verify(mWebContents).setSize(VIEWPORT_WIDTH - SIDE_UI_START_WIDTH, VIEWPORT_HEIGHT);
@@ -2113,9 +2116,10 @@ public class CompositorViewHolderUnitTest {
                 .thenReturn(currentSideUiSpecs);
         mSideUiStateProviderSupplier.set(mSideUiStateProvider);
         runCurrentTasks();
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                currentSideUiSpecs,
-                UiUpdateRequest.getRequestForTesting(/* suppressAnimations= */ true));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        currentSideUiSpecs,
+                        UiUpdateRequest.getRequestForTesting(/* suppressAnimations= */ true));
 
         // Verify layout params.
         MarginLayoutParams layoutParams = (MarginLayoutParams) mTab.getView().getLayoutParams();
@@ -2130,10 +2134,11 @@ public class CompositorViewHolderUnitTest {
         View customView = setUpCustomViewWithCommittedSideUiSpecs();
 
         int liveStartWidth = SIDE_UI_START_WIDTH + 50;
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                new SideUiSpecs(liveStartWidth, SIDE_UI_END_WIDTH),
-                UiUpdateRequest.getRequestForTesting(
-                        /* suppressAnimations= */ true, UpdateReason.RESIZE_LIVE));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        new SideUiSpecs(liveStartWidth, SIDE_UI_END_WIDTH),
+                        UiUpdateRequest.getRequestForTesting(
+                                /* suppressAnimations= */ true, UpdateReason.RESIZE_LIVE));
 
         // The view follows the rail by translation only, keeping its committed margins and width.
         assertEquals(
@@ -2152,14 +2157,16 @@ public class CompositorViewHolderUnitTest {
 
         int newStartWidth = SIDE_UI_START_WIDTH + 50;
         SideUiSpecs newSpecs = new SideUiSpecs(newStartWidth, SIDE_UI_END_WIDTH);
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                newSpecs,
-                UiUpdateRequest.getRequestForTesting(
-                        /* suppressAnimations= */ true, UpdateReason.RESIZE_LIVE));
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                newSpecs,
-                UiUpdateRequest.getRequestForTesting(
-                        /* suppressAnimations= */ true, UpdateReason.RESIZE_COMMITTED));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        newSpecs,
+                        UiUpdateRequest.getRequestForTesting(
+                                /* suppressAnimations= */ true, UpdateReason.RESIZE_LIVE));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        newSpecs,
+                        UiUpdateRequest.getRequestForTesting(
+                                /* suppressAnimations= */ true, UpdateReason.RESIZE_COMMITTED));
 
         // Committing drops the translation and applies the new margins.
         assertEquals("Unexpected translation.", 0f, customView.getTranslationX(), /* delta= */ 0f);
@@ -4321,15 +4328,20 @@ public class CompositorViewHolderUnitTest {
         when(mSideUiStateProvider.getExpectedSideUiSpecsForTab(mTab)).thenReturn(committedSpecs);
         mSideUiStateProviderSupplier.set(mSideUiStateProvider);
         runCurrentTasks();
-        mCompositorViewHolder.onSideUiSpecsChangeCompleted(
-                committedSpecs,
-                UiUpdateRequest.getRequestForTesting(/* suppressAnimations= */ true));
+        getSideUiObserver()
+                .onSideUiSpecsChangeCompleted(
+                        committedSpecs,
+                        UiUpdateRequest.getRequestForTesting(/* suppressAnimations= */ true));
 
         MarginLayoutParams layoutParams = (MarginLayoutParams) customView.getLayoutParams();
         assertEquals(SIDE_UI_START_WIDTH, layoutParams.leftMargin);
         assertEquals(SIDE_UI_END_WIDTH, layoutParams.rightMargin);
         assertEquals(0f, customView.getTranslationX(), /* delta= */ 0f);
         return customView;
+    }
+
+    private SideUiObserver getSideUiObserver() {
+        return mCompositorViewHolder.getAdjusterForSideUiForTesting().getSideUiObserverForTesting();
     }
 
     // Helpers for the keyboard and browser controls tests ---

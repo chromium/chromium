@@ -1501,10 +1501,9 @@ public class SettingsPageTest {
     /**
      * Resizes the settings container inside a {@link ChangeBounds} transition that targets the
      * settings view and all of its descendants, as the side UI does (see {@code
-     * CompositorViewHolder#onPreSideUiSpecsChange}). A plain relayout does not reproduce the bug:
-     * ChangeBounds resizes the views through {@code View#setLeftTopRightBottom} without a measure
-     * pass, which is what leaves the TextView scroll offset stale. Blocks until the transition has
-     * ended.
+     * CompositorAdjusterForSideUi}). A plain relayout does not reproduce the bug: ChangeBounds
+     * resizes the views through {@code View#setLeftTopRightBottom} without a measure pass, which is
+     * what leaves the TextView scroll offset stale. Blocks until the transition has ended.
      */
     private void resizeSettingsContainerWithChangeBounds(int width) {
         resizeSettingsContainerWithChangeBounds(width, () -> {});

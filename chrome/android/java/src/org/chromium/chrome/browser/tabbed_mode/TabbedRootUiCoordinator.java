@@ -3216,8 +3216,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         // Each SideUiContainer implementation that's registered with SideUiCoordinator should be
         // destroyed before SideUiCoordinator.
 
-        // The CompositorViewHolder itself is a SideUiObserver and queries its reference of the
-        // SideUiCoordinator. It's expected to be null by this point.
+        // CompositorViewHolder observes SideUiCoordinator through CompositorAdjusterForSideUi and
+        // removes its observer in shutDown(). It's expected to be null by this point.
         assert mCompositorViewHolderSupplier.get() == null;
 
         // TODO(crbug.com/489548570): Remove SidePanelDevFeature when it's not needed.

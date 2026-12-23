@@ -9,8 +9,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocus;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocusOnFirstFocusableDescendant;
 
-import static java.util.Collections.emptySet;
-
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
@@ -18,9 +16,6 @@ import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
-import android.transition.ChangeBounds;
-import android.transition.Transition;
-import android.util.ArrayMap;
 import android.util.AttributeSet;
 import android.util.Size;
 import android.view.DragEvent;
@@ -31,7 +26,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -74,17 +68,12 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabModelObserver;
 import org.chromium.chrome.browser.theme.ToolbarThemeColorProvider;
 import org.chromium.chrome.browser.toolbar.ControlContainer;
 import org.chromium.chrome.browser.ui.side_panel.AndroidSidePanelEnabledFn;
-import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.AnchorSide;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiSpecs;
-import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest;
-import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest.UpdateReason;
-import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.components.browser_ui.widget.TouchEventObserver;
 import org.chromium.components.browser_ui.widget.TouchEventProvider;
 import org.chromium.components.content_capture.OnscreenContentProvider;
-import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.content_public.browser.WebContents;
@@ -103,11 +92,7 @@ import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
 import org.chromium.ui.util.AccessibilityUtil;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
 
 /**
  * This class holds a {@link CompositorView}. This level of indirection is needed to benefit from
@@ -123,7 +108,6 @@ public class CompositorViewHolder extends FrameLayout
                 BrowserControlsStateProvider.Observer,
                 AccessibilityUtil.Observer,
                 TabObscuringHandler.Observer,
-                SideUiObserver,
                 ViewGroup.OnHierarchyChangeListener {
     /**
      * Initializer interface used to decouple initialization from the class that owns the
@@ -181,11 +165,6 @@ public class CompositorViewHolder extends FrameLayout
 
     private @Nullable TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
     private @Nullable BrowserControlsManager mBrowserControlsManager;
-
-    // State for SideUI.
-    private @Nullable OneshotSupplier<SideUiStateProvider> mSideUiStateProviderSupplier;
-    private @Nullable SideUiStateProvider mSideUiStateProvider;
-    private @Nullable Runnable mResetClipToPaddingRunnable;
 
     /** The toolbar control container. */
     private @Nullable ControlContainer mControlContainer;
@@ -300,6 +279,8 @@ public class CompositorViewHolder extends FrameLayout
     private final CompositorDragAndDropHandler mDragAndDropHandler;
 
     private final CompositorFullscreenTracker mFullscreenTracker;
+
+    private final CompositorAdjusterForSideUi mAdjusterForSideUi;
 
     private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
 
@@ -435,6 +416,12 @@ public class CompositorViewHolder extends FrameLayout
                         () -> mActivity,
                         mForegroundTabHolders,
                         /* listener= */ this::handleWindowInsetChanged);
+        mAdjusterForSideUi =
+                new CompositorAdjusterForSideUi(
+                        /* hostView= */ this,
+                        mForegroundTabHolders,
+                        () -> mLayoutManager,
+                        /* webContentsSizeUpdater= */ this::updateWebContentsSize);
         internalInit();
     }
 
@@ -761,9 +748,7 @@ public class CompositorViewHolder extends FrameLayout
         mCompositorView.shutDown();
         if (mLayoutManager != null) mLayoutManager.destroy();
         if (mOnscreenContentProvider != null) mOnscreenContentProvider.destroy();
-        if (mSideUiStateProvider != null) {
-            mSideUiStateProvider.removeObserver(this);
-        }
+        mAdjusterForSideUi.destroy();
         if (mTabModelSelectorTabModelObserver != null) {
             mTabModelSelectorTabModelObserver.destroy();
             mTabModelSelectorTabModelObserver = null;
@@ -1160,13 +1145,12 @@ public class CompositorViewHolder extends FrameLayout
                 AndroidSidePanelEnabledFn.isEnabled()
                         || VerticalTabUtils.isVerticalTabsEligible(mActivity);
         if (sideUiEnabled
-                && mSideUiStateProvider == null
-                && mSideUiStateProviderSupplier != null
+                && mAdjusterForSideUi.isWaitingForSideUiStateProvider()
                 && webContents.getWidth() > 0
                 && !webContents.isBeingCaptured()) {
             // During Activity recreation, reparented tabs are attached in
             // ChromeTabbedActivity.initializeState() before
-            // TabbedRootUiCoordinator.initializeSideUi() resolves mSideUiStateProviderSupplier
+            // TabbedRootUiCoordinator.initializeSideUi() resolves the SideUiStateProvider supplier
             // during ChromeTabbedActivity.finishNativeInitialization(). Defer resizing
             // already-sized WebContents until the provider is available so we don't transiently
             // expand to full window width and clamp scroll position.
@@ -1187,21 +1171,10 @@ public class CompositorViewHolder extends FrameLayout
 
         // The view size takes into account side-anchored UI whose width should be subtracted from
         // the view if they are visible, therefore shrinking the Blink-side view size.
-        int horizontalViewportInsets = 0;
-        int sideUiLeftMargin = 0;
-        if (sideUiEnabled && mSideUiStateProvider != null) {
-            SideUiSpecs sideUiSpecs = mSideUiStateProvider.getExpectedSideUiSpecsForTab(tab);
-            sideUiLeftMargin = sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
-            horizontalViewportInsets =
-                    sideUiLeftMargin + sideUiSpecs.getReservedWidth(AnchorSide.RIGHT);
-        }
-        if (ChromeFeatureList.sSkipDetachedTabResizeOnSizeChanged.isEnabled()) {
-            view.setContentOffsetXPix(sideUiLeftMargin);
-        } else {
-            // TODO(crbug.com/590252660): Handle every foreground tab here.
-            ContentView cv = getFirstForegroundTabHolder().getContentView();
-            if (cv != null) cv.setContentOffsetXPix(sideUiLeftMargin);
-        }
+        SideUiSpecs sideUiSpecs =
+                sideUiEnabled ? mAdjusterForSideUi.getExpectedSideUiSpecs(tab) : null;
+        mAdjusterForSideUi.setContentOffsetX(tab, sideUiSpecs);
+        int horizontalViewportInsets = CompositorAdjusterForSideUi.getReservedWidth(sideUiSpecs);
 
         // The view size takes into account of the browser controls whose height should be
         // subtracted from the view if they are visible, therefore shrink Blink-side view size.
@@ -1454,206 +1427,6 @@ public class CompositorViewHolder extends FrameLayout
         }
     }
 
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-    //                 Start of SideUiObserver Implementation                                    //
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-
-    @Override
-    public @Nullable Transition onPreSideUiSpecsChange(
-            SideUiSpecs sideUiSpecs, UiUpdateRequest request) {
-        // TODO(crbug.com/590252660): Animate the view of every foreground tab.
-        ForegroundTabHolder holder = getFirstForegroundTabHolder();
-        View trackedTabView = holder.getTrackedTabView();
-        Tab foregroundTab = holder.getTab();
-        if (mSideUiStateProvider == null || foregroundTab == null || trackedTabView == null) {
-            return null;
-        }
-
-        WebContents webContents = foregroundTab.getWebContents();
-        if (webContents == null) return null;
-
-        // TODO(crbug.com/515834044): Investigate adding a Transition to instead resize WebContents
-        //  in the middle of the Transition to make the transition a bit smoother.
-
-        // TODO(crbug.com/513304704): Add tests covering the Java View Transitions.
-        // Apply a ChangeBounds() to the view and all its descendants to make sure any changes are
-        // properly animated. If this isn't applied to all the descendant Views, the animation may
-        // not be triggered at all.
-        ChangeBounds changeBounds = new ChangeBounds();
-        Collection<View> descendants = new ArrayList<>();
-        changeBounds.addTarget(trackedTabView);
-        ViewUtils.getAllDescendants(trackedTabView, descendants, emptySet());
-        for (View view : descendants) {
-            changeBounds.addTarget(view);
-        }
-        return changeBounds;
-    }
-
-    @Override
-    public void onSideUiSpecsChangeStarted(SideUiSpecs sideUiSpecs, UiUpdateRequest request) {
-        if (request.mSuppressAnimations) return;
-        // Trigger changes to Java Views, but delay any direct changes to composited views until
-        // #onSideUiSpecsChangeCompleted().
-        repositionTabViewForSideUi(sideUiSpecs, /* isLiveResize= */ false);
-
-        // Padding will not be animated by the Transition as doing so would request a layout on
-        // every frame. Instead, padding is allowed to remain at its final state during a
-        // Transition. Disable clipToPadding to prevent clipping during the Transition. This will
-        // be reset on Transition end.
-        // TODO(crbug.com/521963994): Investigate alternatives, as this would still cause jank if a
-        //  native page relies on padding clipping.
-        disableClipToPaddingForVisibleTab();
-    }
-
-    @Override
-    public void onSideUiSpecsChangeCompleted(SideUiSpecs sideUiSpecs, UiUpdateRequest request) {
-        updateForSideUiSpecs(
-                sideUiSpecs, /* isLiveResize= */ request.mUpdateReason == UpdateReason.RESIZE_LIVE);
-        if (!request.mSuppressAnimations) {
-            resetClipToPadding();
-        }
-    }
-
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-    //                 End of SideUiObserver Implementation                                      //
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-
-    /**
-     * Resizes and repositions the content to account for the given {@link SideUiSpecs}.
-     *
-     * @param sideUiSpecs The {@link SideUiSpecs} to apply.
-     * @param isLiveResize Whether the update is part of a live resize drag.
-     */
-    private void updateForSideUiSpecs(SideUiSpecs sideUiSpecs, boolean isLiveResize) {
-        if (isLiveResize) {
-            // Translate the composited layer without resizing WebContents during a live drag,
-            // avoiding per-frame layout passes that cause jank.
-            applySideUiContentOffsetX(sideUiSpecs);
-        } else {
-            // Delay #updateWebContentsSize to the end of the task queue. Some side panel instances
-            // rapidly close and re-open the side panel, which can cause a flicker if the web
-            // contents are updated synchronously.
-            post(
-                    () -> {
-                        updateWebContentsSize();
-                        applySideUiContentOffsetX(sideUiSpecs);
-                    });
-        }
-
-        repositionTabViewForSideUi(sideUiSpecs, isLiveResize);
-        onViewportChanged();
-        // TODO(crbug.com/483748424): Update #getWindowViewport and #getVisibleViewport through
-        //  #onViewportChanged as well. This change is not trivial, since other items, such as
-        //  the tab strip, infer their bounds from the viewport. For SidePanel, however, we only
-        //  want to resize the WebContents, and not the tab strip. As such, we need to decouple
-        //  the viewport bounds from these items.
-    }
-
-    private void repositionTabViewForSideUi() {
-        // TODO(crbug.com/590252660): Reposition the view of every foreground tab.
-        Tab foregroundTab = getFirstForegroundTabHolder().getTab();
-        if (mSideUiStateProvider == null || foregroundTab == null) return;
-
-        repositionTabViewForSideUi(
-                mSideUiStateProvider.getExpectedSideUiSpecsForTab(foregroundTab),
-                /* isLiveResize= */ false);
-    }
-
-    /**
-     * Repositions the visible tab's custom view or native page to account for the given {@link
-     * SideUiSpecs}.
-     *
-     * @param sideUiSpecs The {@link SideUiSpecs} to apply.
-     * @param isLiveResize Whether the update is part of a live resize drag. If true, the view is
-     *     only translated, keeping its committed width, the same way the composited web contents
-     *     are only offset during a drag. This avoids a layout pass of the view on every drag frame.
-     *     The margins are applied once the resize is committed.
-     */
-    private void repositionTabViewForSideUi(SideUiSpecs sideUiSpecs, boolean isLiveResize) {
-        // TODO(crbug.com/590252660): Reposition the view of every foreground tab.
-        ForegroundTabHolder holder = getFirstForegroundTabHolder();
-        View trackedTabView = holder.getTrackedTabView();
-        Tab foregroundTab = holder.getTab();
-        if (mSideUiStateProvider == null || trackedTabView == null || foregroundTab == null) {
-            return;
-        }
-
-        // Only reposition custom views and native pages. Do not reposition ContentView.
-        if (!foregroundTab.isShowingCustomView() && !foregroundTab.isNativePage()) {
-            return;
-        }
-
-        MarginLayoutParams layoutParams = (MarginLayoutParams) trackedTabView.getLayoutParams();
-        // Layout parameters can be null if the view is not yet attached to the view hierarchy
-        // or fully initialized (e.g. during tab reparenting).
-        // TODO(b/496307238): verify if need to explicitly trigger repositionTabViewForSideUi again
-        // after layout params are set.
-        if (layoutParams == null) return;
-        @Px int leftReservedWidth = sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
-        if (isLiveResize) {
-            trackedTabView.setTranslationX(leftReservedWidth - layoutParams.leftMargin);
-            return;
-        }
-        // Drop any translation left over from a live resize drag.
-        trackedTabView.setTranslationX(0);
-        layoutParams.leftMargin = leftReservedWidth;
-        layoutParams.rightMargin = sideUiSpecs.getReservedWidth(AnchorSide.RIGHT);
-        trackedTabView.setLayoutParams(layoutParams);
-    }
-
-    /** Calls {@code #setClipToPadding(false)} for the visible tab's View subtree. */
-    private void disableClipToPaddingForVisibleTab() {
-        // TODO(crbug.com/590252660): Do this for the view of every foreground tab.
-        ForegroundTabHolder holder = getFirstForegroundTabHolder();
-        View trackedTabView = holder.getTrackedTabView();
-        if (trackedTabView == null) return;
-        resetClipToPadding();
-
-        // Skip for NTP as the scrollable MV tiles depend on padding clipping.
-        Tab foregroundTab = holder.getTab();
-        if (foregroundTab != null && UrlUtilities.isNtpUrl(foregroundTab.getUrl())) {
-            return;
-        }
-
-        Map<ViewGroup, Boolean> initialClipToPadding = new ArrayMap<>();
-        Collection<View> descendants = new ArrayList<>();
-
-        ViewUtils.getAllDescendants(trackedTabView, descendants, emptySet());
-        for (View view : descendants) {
-            if (view instanceof ViewGroup viewGroup) {
-                initialClipToPadding.put(viewGroup, viewGroup.getClipToPadding());
-                viewGroup.setClipToPadding(false);
-            }
-        }
-
-        mResetClipToPaddingRunnable =
-                () -> {
-                    for (Entry<ViewGroup, Boolean> entry : initialClipToPadding.entrySet()) {
-                        entry.getKey().setClipToPadding(entry.getValue());
-                    }
-                };
-    }
-
-    /** Runs then nulls the reset runnable from {@link #disableClipToPaddingForVisibleTab()}. */
-    private void resetClipToPadding() {
-        if (mResetClipToPaddingRunnable == null) return;
-
-        mResetClipToPaddingRunnable.run();
-        mResetClipToPaddingRunnable = null;
-    }
-
-    /**
-     * Shifts the composited web contents and its touch coordinate space to sit next to the Side UI
-     * on the left, without resizing the web contents.
-     */
-    private void applySideUiContentOffsetX(SideUiSpecs sideUiSpecs) {
-        @Px int leftSideUiWidth = sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
-        mLayoutManager.setContentOffsetX(leftSideUiWidth);
-        // TODO(crbug.com/590252660): Do this for the ContentView of every foreground tab.
-        ContentView contentView = getFirstForegroundTabHolder().getContentView();
-        if (contentView != null) contentView.setContentOffsetXPix(leftSideUiWidth);
-    }
-
     // View.OnHierarchyChangeListener implementation
 
     @Override
@@ -1770,11 +1543,7 @@ public class CompositorViewHolder extends FrameLayout
         outRect.bottom -= bottomControlsOffset;
 
         // Inset the horizontal bounds to exclude any width reserved by Side UI.
-        if (mSideUiStateProvider != null) {
-            SideUiSpecs sideUiSpecs = mSideUiStateProvider.getCurrentSideUiSpecs();
-            outRect.left += sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
-            outRect.right -= sideUiSpecs.getReservedWidth(AnchorSide.RIGHT);
-        }
+        mAdjusterForSideUi.insetViewport(outRect);
     }
 
     /**
@@ -1890,15 +1659,7 @@ public class CompositorViewHolder extends FrameLayout
      */
     public void setSideUiStateProviderSupplier(
             OneshotSupplier<SideUiStateProvider> sideUiStateProviderSupplier) {
-        mSideUiStateProviderSupplier = sideUiStateProviderSupplier;
-        mSideUiStateProviderSupplier.onAvailable(
-                (sideUiStateProvider) -> {
-                    mSideUiStateProvider = sideUiStateProvider;
-                    mSideUiStateProvider.addObserver(this);
-                    updateForSideUiSpecs(
-                            mSideUiStateProvider.getCurrentSideUiSpecs(),
-                            /* isLiveResize= */ false);
-                });
+        mAdjusterForSideUi.init(sideUiStateProviderSupplier);
     }
 
     /**
@@ -2015,7 +1776,7 @@ public class CompositorViewHolder extends FrameLayout
             // CompositorView always has index of 0.
             // TODO(crbug.com/40770763): Look into enforcing the z-order of the views.
             addView(trackedTabView, 1);
-            repositionTabViewForSideUi();
+            mAdjusterForSideUi.repositionTabView();
             // Claim focus for the new view unless the user is currently using the URL bar.
             if (mUrlBar == null || !mUrlBar.hasFocus()) trackedTabView.requestFocus();
             updateFocusability(/* focusable= */ false, /* blockDescendants= */ false);
@@ -2281,5 +2042,9 @@ public class CompositorViewHolder extends FrameLayout
 
     CompositorFullscreenTracker getFullscreenTrackerForTesting() {
         return mFullscreenTracker;
+    }
+
+    CompositorAdjusterForSideUi getAdjusterForSideUiForTesting() {
+        return mAdjusterForSideUi;
     }
 }
