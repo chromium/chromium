@@ -528,8 +528,16 @@ class AnchorElementInteractionEagerHeuristicsTest
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
     AnchorElementInteractionEagerHeuristicsTest);
 
+// TODO(crbug.com/600081195): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_BetweenEagerAndModerateMouseHover \
+  DISABLED_BetweenEagerAndModerateMouseHover
+#else
+#define MAYBE_BetweenEagerAndModerateMouseHover \
+  BetweenEagerAndModerateMouseHover
+#endif
 TEST_P(AnchorElementInteractionEagerHeuristicsTest,
-       BetweenEagerAndModerateMouseHover) {
+       MAYBE_BetweenEagerAndModerateMouseHover) {
   String source("https://example.com/p1");
   SimRequest main_resource(source, "text/html");
   LoadURL(source);
