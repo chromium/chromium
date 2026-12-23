@@ -43,6 +43,7 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
+#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
@@ -2892,6 +2893,41 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   EXPECT_EQ(1, counter.no_action_count());
   histogram_tester.ExpectUniqueSample("Tabs.TabSearch.CloseAction2",
                                       TabSearchCloseAction::kNoAction, 1);
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       GetProfileDataHandlesMissingTabAlertController) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  tabs::TabInterface* const tab =
+      browser1()->tab_strip_model()->GetTabAtIndex(0);
+  ASSERT_TRUE(tab);
+  ASSERT_TRUE(tab->GetTabFeatures());
+
+  // Simulate TabAlertController already being destroyed while the tab is still
+  // accessible (as happens during TabStripModel::RemoveTabFromIndexImpl()).
+  tab->GetTabFeatures()->SetTabAlertControllerForTesting(nullptr);
+  ASSERT_EQ(tabs::TabAlertController::From(tab), nullptr);
+
+  base::test::TestFuture<tab_search::mojom::ProfileDataPtr> future;
+  handler()->GetProfileData(future.GetCallback());
+  tab_search::mojom::ProfileDataPtr profile_data = future.Take();
+  ASSERT_TRUE(profile_data);
+
+  tab_search::mojom::Window* host_window = nullptr;
+  for (const auto& window : profile_data->windows) {
+    if (window->is_host_window) {
+      host_window = window.get();
+      break;
+    }
+  }
+  ASSERT_TRUE(host_window);
+  const int32_t expected_tab_id = tab->GetHandle().raw_value();
+  auto it = std::ranges::find_if(host_window->tabs,
+                                 [expected_tab_id](const auto& entry) {
+                                   return entry->tab_id == expected_tab_id;
+                                 });
+  ASSERT_NE(it, host_window->tabs.end());
+  EXPECT_TRUE((*it)->alert_states.empty());
 }
 
 }  // namespace

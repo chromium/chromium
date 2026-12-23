@@ -922,19 +922,24 @@ tab_search::mojom::TabPtr TabSearchPageHandler::GetTab(
           ? "0"
           : GetLastActiveElapsedText(last_active_time_ticks);
 
-  std::vector<tabs::TabAlert> alert_states =
-      tabs::TabAlertController::From(tab)->GetAllActiveAlerts();
-  // Currently, we only report media alert states.
-  std::ranges::copy_if(alert_states.begin(), alert_states.end(),
-                       std::back_inserter(tab_mojom_data->alert_states),
-                       [](tabs::TabAlert alert) {
-                         return alert == tabs::TabAlert::kMediaRecording ||
-                                alert == tabs::TabAlert::kAudioRecording ||
-                                alert == tabs::TabAlert::kVideoRecording ||
-                                alert == tabs::TabAlert::kAudioPlaying ||
-                                alert == tabs::TabAlert::kAudioMuting ||
-                                alert == tabs::TabAlert::kGlicAccessing;
-                       });
+  // TabAlertController may already be destroyed while TabUIHelper favicon
+  // notifications still fire during TabStripModel::RemoveTabFromIndexImpl().
+  if (tabs::TabAlertController* alert_controller =
+          tabs::TabAlertController::From(tab)) {
+    std::vector<tabs::TabAlert> alert_states =
+        alert_controller->GetAllActiveAlerts();
+    // Currently, we only report media alert states.
+    std::ranges::copy_if(alert_states.begin(), alert_states.end(),
+                         std::back_inserter(tab_mojom_data->alert_states),
+                         [](tabs::TabAlert alert) {
+                           return alert == tabs::TabAlert::kMediaRecording ||
+                                  alert == tabs::TabAlert::kAudioRecording ||
+                                  alert == tabs::TabAlert::kVideoRecording ||
+                                  alert == tabs::TabAlert::kAudioPlaying ||
+                                  alert == tabs::TabAlert::kAudioMuting ||
+                                  alert == tabs::TabAlert::kGlicAccessing;
+                         });
+  }
 
   return tab_mojom_data;
 }
