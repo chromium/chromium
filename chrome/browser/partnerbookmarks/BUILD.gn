@@ -113,17 +113,26 @@ robolectric_library("junit") {
 if (is_android) {
   source_set("unit_tests") {
     testonly = true
-    sources = [ "partner_bookmarks_shim_unittest.cc" ]
+    sources = [
+      "partner_bookmarks_reader_unittest.cc",
+      "partner_bookmarks_shim_unittest.cc",
+    ]
     deps = [
       ":android",
       ":android_impl",
       "//base",
+      "//base/test:test_support",
       "//chrome/browser/bookmarks",
+      "//chrome/browser/favicon",
       "//chrome/test:test_support",
       "//components/bookmarks/browser",
       "//components/bookmarks/test",
+      "//components/favicon/core/test:test_support",
+      "//components/favicon_base",
       "//content/test:test_support",
+      "//testing/gmock",
       "//testing/gtest",
+      "//url",
     ]
   }
 }

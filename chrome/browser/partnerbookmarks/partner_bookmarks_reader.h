@@ -11,6 +11,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/partnerbookmarks/jni_headers/PartnerBookmarksReader_shared_jni.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/favicon_base/favicon_types.h"
@@ -56,6 +57,8 @@ class PartnerBookmarksReader {
   CreatePartnerBookmarksRootForTesting();
 
  private:
+  friend class PartnerBookmarksReaderTest;
+
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.partnerbookmarks
@@ -134,6 +137,12 @@ class PartnerBookmarksReader {
   // JNI
   std::unique_ptr<bookmarks::BookmarkNode> wip_partner_bookmarks_root_;
   int64_t wip_next_available_id_;
+
+  // Cached on the UI thread during construction so background-thread callers
+  // (AddPartnerBookmark/GetFavicon) can safely copy a WeakPtr for UI-thread
+  // tasks without calling WeakPtrFactory::GetWeakPtr() off-thread.
+  base::WeakPtr<PartnerBookmarksReader> ui_weak_ptr_;
+  base::WeakPtrFactory<PartnerBookmarksReader> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_PARTNERBOOKMARKS_PARTNER_BOOKMARKS_READER_H_
