@@ -11,7 +11,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
-#include "chrome/browser/ui/webui/cr_components/history/history_util.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices_page_handler.h"
@@ -54,12 +53,12 @@ TabsFromOtherDevicesSidePanelUI::TabsFromOtherDevicesSidePanelUI(
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, chrome::kChromeUITabsFromOtherDevicesSidePanelHost);
 
-  HistoryUtil::PopulateCommonSourceForHistory(source, profile);
-
   // TODO(crbug.com/488242420): Remove the screenshot layout from the html/ts.
   source->AddBoolean("showScreenshots", false);
 
   static constexpr webui::LocalizedString kStrings[] = {
+      {"clearSearch", IDS_CLEAR_SEARCH},
+      {"noSearchResults", IDS_SEARCH_NO_RESULTS},
       {"noSyncedResults", IDS_HISTORY_NO_SYNCED_RESULTS},
       {"loading", IDS_HISTORY_LOADING},
       {"searchPrompt", IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_SEARCH_PROMPT},

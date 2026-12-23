@@ -244,8 +244,9 @@ IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
       ElementsAre(Pointee(Field(&TargetDevice::cache_guid, kTargetGuid))));
 }
 
-// Verifies that the action item, rendered header title, document title, and
-// search field labels use the expected localized strings.
+// Verifies that the action item, rendered header title, document title,
+// search field labels, and no-search-results message use the expected
+// localized strings.
 IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
                        LoadsLocalizedStrings) {
   content::WebContents* side_panel_contents =
@@ -293,4 +294,10 @@ IN_PROC_BROWSER_TEST_F(TabsFromOtherDevicesSidePanelBrowserTest,
                       "document.querySelector('tabs-from-other-devices-app')"
                       ".shadowRoot.querySelector('#search-input').clearLabel"),
       expected_clear_search);
+
+  EXPECT_EQ(content::EvalJs(
+                side_panel_contents,
+                "import('chrome://resources/js/load_time_data.js').then(m => "
+                "m.loadTimeData.getString('noSearchResults'))"),
+            l10n_util::GetStringUTF8(IDS_SEARCH_NO_RESULTS));
 }
