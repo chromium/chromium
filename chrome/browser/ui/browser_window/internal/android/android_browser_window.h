@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_UI_BROWSER_WINDOW_INTERNAL_ANDROID_ANDROID_BROWSER_WINDOW_H_
 #define CHROME_BROWSER_UI_BROWSER_WINDOW_INTERNAL_ANDROID_ANDROID_BROWSER_WINDOW_H_
 
-#include <jni.h>
-
 #include "base/callback_list.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/browser_window/internal/jni/AndroidBrowserWindow_shared_jni.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/sessions/core/session_id.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -18,10 +17,10 @@
 // Android implementation of |BrowserWindowInterface|.
 class AndroidBrowserWindow final : public BrowserWindowInterface {
  public:
-  AndroidBrowserWindow(JNIEnv* env,
-                       jni_zero::JavaRef<jobject> java_android_browser_window,
-                       const BrowserWindowInterface::Type type,
-                       Profile* profile);
+  AndroidBrowserWindow(
+      jni_zero::JavaRef<JAndroidBrowserWindow> java_android_browser_window,
+      const BrowserWindowInterface::Type type,
+      Profile* profile);
   AndroidBrowserWindow(const AndroidBrowserWindow&) = delete;
   AndroidBrowserWindow& operator=(const AndroidBrowserWindow&) = delete;
   ~AndroidBrowserWindow() override;
@@ -48,7 +47,8 @@ class AndroidBrowserWindow final : public BrowserWindowInterface {
           navigation_handle_callback) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_android_browser_window_;
+  jni_zero::ScopedJavaGlobalRef<JAndroidBrowserWindow>
+      java_android_browser_window_;
   ui::UnownedUserDataHost unowned_user_data_host_;
 
   const BrowserWindowInterface::Type type_;

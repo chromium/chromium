@@ -90,9 +90,8 @@ class ScopedTestBrowser {
 #if BUILDFLAG(IS_ANDROID)
     GlobalBrowserCollection::GetInstance()
         ->GetPlatformDelegate()
-        ->OnBrowserCreated(
-            nullptr, reinterpret_cast<int64_t>(
-                         static_cast<BrowserWindowInterface*>(&browser_)));
+        ->OnBrowserCreated(reinterpret_cast<int64_t>(
+            static_cast<BrowserWindowInterface*>(&browser_)));
 #else
     ON_CALL(browser_, RegisterBrowserDidClose)
         .WillByDefault(
@@ -111,9 +110,8 @@ class ScopedTestBrowser {
 #if BUILDFLAG(IS_ANDROID)
     GlobalBrowserCollection::GetInstance()
         ->GetPlatformDelegate()
-        ->OnBrowserClosed(nullptr,
-                          reinterpret_cast<int64_t>(
-                              static_cast<BrowserWindowInterface*>(&browser_)));
+        ->OnBrowserClosed(reinterpret_cast<int64_t>(
+            static_cast<BrowserWindowInterface*>(&browser_)));
 #else
     did_close_callbacks_.Notify(&browser_);
 #endif

@@ -288,11 +288,11 @@ TEST_F(BookmarksUiAndroidTest,
   auto* platform_delegate =
       GlobalBrowserCollection::GetInstance()->GetPlatformDelegate();
   platform_delegate->OnBrowserCreated(
-      nullptr, reinterpret_cast<int64_t>(&existing_window));
+      reinterpret_cast<int64_t>(&existing_window));
   base::ScopedClosureRunner unregister_browser(base::BindOnce(
       [](GlobalBrowserCollectionPlatformDelegate* delegate,
          BrowserWindowInterface* browser) {
-        delegate->OnBrowserClosed(nullptr, reinterpret_cast<int64_t>(browser));
+        delegate->OnBrowserClosed(reinterpret_cast<int64_t>(browser));
       },
       platform_delegate, &existing_window));
 

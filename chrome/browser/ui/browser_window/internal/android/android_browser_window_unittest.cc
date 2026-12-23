@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/browser_window/internal/android/android_browser_window.h"
 
-#include <jni.h>
-
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/browser_process.h"
@@ -37,9 +35,8 @@ class AndroidBrowserWindowUnitTest : public testing::Test {
   void SetUp() override {
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     SetProfileManager();
-    java_test_support_ =
-        Java_AndroidBrowserWindowNativeUnitTestSupport_Constructor(
-            AttachCurrentThread(), GetLastUsedProfile()->GetJavaObject());
+    java_test_support_ = AndroidBrowserWindowNativeUnitTestSupportJni::New(
+        AttachCurrentThread(), GetLastUsedProfile()->GetJavaObject());
   }
 
   void TearDown() override {
@@ -52,48 +49,43 @@ class AndroidBrowserWindowUnitTest : public testing::Test {
 
   AndroidBrowserWindow* InvokeJavaGetOrCreateNativePtr() const {
     return static_cast<AndroidBrowserWindow*>(
-        Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetOrCreateNativePtr(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetOrCreateNativePtr(AttachCurrentThread()));
   }
 
   AndroidBrowserWindow* InvokeJavaGetNativePtr() const {
     return static_cast<AndroidBrowserWindow*>(
-        Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetNativePtr(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetNativePtr(AttachCurrentThread()));
   }
 
   BrowserWindowInterface* InvokeJavaGetOrCreateLegacyNativePtr() const {
     return reinterpret_cast<BrowserWindowInterface*>(
-        Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetOrCreateLegacyNativePtr(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetOrCreateLegacyNativePtr(
+            AttachCurrentThread()));
   }
 
   BrowserWindowInterface* InvokeJavaGetLegacyNativePtr() const {
     return reinterpret_cast<BrowserWindowInterface*>(
-        Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetLegacyNativePtr(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetLegacyNativePtr(AttachCurrentThread()));
   }
 
   AndroidBaseWindow* InvokeJavaGetOrCreateNativeBaseWindowPtr() const {
     return reinterpret_cast<AndroidBaseWindow*>(
-        Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetOrCreateNativeBaseWindowPtr(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetOrCreateNativeBaseWindowPtr(
+            AttachCurrentThread()));
   }
 
   AndroidBaseWindow* InvokeJavaGetNativeBaseWindowPtrForTesting() const {
     return reinterpret_cast<AndroidBaseWindow*>(
-        Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetNativeBaseWindowPtrForTesting(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetNativeBaseWindowPtrForTesting(
+            AttachCurrentThread()));
   }
 
   bool InvokeJavaIsDeleteScheduled() const {
-    return Java_AndroidBrowserWindowNativeUnitTestSupport_invokeIsDeleteScheduled(
-        AttachCurrentThread(), java_test_support_);
+    return java_test_support_->invokeIsDeleteScheduled(AttachCurrentThread());
   }
 
   void InvokeJavaResetAndDestroy() {
-    Java_AndroidBrowserWindowNativeUnitTestSupport_invokeResetAndDestroy(
-        AttachCurrentThread(), java_test_support_);
+    java_test_support_->invokeResetAndDestroy(AttachCurrentThread());
   }
 
  protected:
@@ -121,7 +113,8 @@ class AndroidBrowserWindowUnitTest : public testing::Test {
   // Necessary to use Profile and FakeProfileManager. See
   // docs/threading_and_tasks_testing.md.
   content::BrowserTaskEnvironment task_environment_;
-  ScopedJavaGlobalRef<jobject> java_test_support_;
+  ScopedJavaGlobalRef<JAndroidBrowserWindowNativeUnitTestSupport>
+      java_test_support_;
 };
 
 TEST_F(AndroidBrowserWindowUnitTest,
@@ -215,19 +208,17 @@ TEST_F(AndroidBrowserWindowUnitTest, GetSessionIDReturnsUniqueID) {
   //
   // For clarity, we don't use the test fixture's java_test_support_ field.
   Profile* profile = GetLastUsedProfile();
-  ScopedJavaLocalRef<jobject> java_test_support1 =
-      Java_AndroidBrowserWindowNativeUnitTestSupport_Constructor(
+  ScopedJavaLocalRef<JAndroidBrowserWindowNativeUnitTestSupport>
+      java_test_support1 = AndroidBrowserWindowNativeUnitTestSupportJni::New(
           AttachCurrentThread(), profile->GetJavaObject());
-  ScopedJavaLocalRef<jobject> java_test_support2 =
-      Java_AndroidBrowserWindowNativeUnitTestSupport_Constructor(
+  ScopedJavaLocalRef<JAndroidBrowserWindowNativeUnitTestSupport>
+      java_test_support2 = AndroidBrowserWindowNativeUnitTestSupportJni::New(
           AttachCurrentThread(), profile->GetJavaObject());
 
   BrowserWindowInterface* android_browser_window1 =
-      Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetOrCreateNativePtr(
-          AttachCurrentThread(), java_test_support1);
+      java_test_support1->invokeGetOrCreateNativePtr(AttachCurrentThread());
   BrowserWindowInterface* android_browser_window2 =
-      Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetOrCreateNativePtr(
-          AttachCurrentThread(), java_test_support2);
+      java_test_support2->invokeGetOrCreateNativePtr(AttachCurrentThread());
 
   const SessionID& session_id1 = android_browser_window1->GetSessionID();
   const SessionID& session_id2 = android_browser_window2->GetSessionID();
@@ -235,30 +226,26 @@ TEST_F(AndroidBrowserWindowUnitTest, GetSessionIDReturnsUniqueID) {
   EXPECT_NE(session_id1, session_id2);
 
   // Clean up.
-  Java_AndroidBrowserWindowNativeUnitTestSupport_invokeResetAndDestroy(
-      AttachCurrentThread(), java_test_support1);
-  Java_AndroidBrowserWindowNativeUnitTestSupport_invokeResetAndDestroy(
-      AttachCurrentThread(), java_test_support2);
+  java_test_support1->invokeResetAndDestroy(AttachCurrentThread());
+  java_test_support2->invokeResetAndDestroy(AttachCurrentThread());
 }
 
 TEST_F(AndroidBrowserWindowUnitTest, GetTypeReturnsBrowserWindowInterfaceType) {
   // Arrange.
   Profile* profile = GetLastUsedProfile();
-  ScopedJavaLocalRef<jobject> java_test_support =
-      Java_AndroidBrowserWindowNativeUnitTestSupport_Constructor(
+  ScopedJavaLocalRef<JAndroidBrowserWindowNativeUnitTestSupport>
+      java_test_support = AndroidBrowserWindowNativeUnitTestSupportJni::New(
           AttachCurrentThread(), BrowserWindowInterface::TYPE_POPUP,
           profile->GetJavaObject());
   BrowserWindowInterface* android_browser_window =
-      Java_AndroidBrowserWindowNativeUnitTestSupport_invokeGetOrCreateNativePtr(
-          AttachCurrentThread(), java_test_support);
+      java_test_support->invokeGetOrCreateNativePtr(AttachCurrentThread());
 
   // Assert.
   EXPECT_EQ(BrowserWindowInterface::TYPE_POPUP,
             android_browser_window->GetType());
 
   // Clean up.
-  Java_AndroidBrowserWindowNativeUnitTestSupport_invokeResetAndDestroy(
-      AttachCurrentThread(), java_test_support);
+  java_test_support->invokeResetAndDestroy(AttachCurrentThread());
 }
 
 TEST_F(AndroidBrowserWindowUnitTest, GetProfileReturnsCorrectProfile) {

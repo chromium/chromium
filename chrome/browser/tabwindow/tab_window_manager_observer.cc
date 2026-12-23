@@ -12,16 +12,11 @@ namespace tab_window {
 TabWindowManagerObserver::TabWindowManagerObserver() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      Java_TabWindowManagerObserver_create(env, jni_zero::MakeRaw(this)));
+      TabWindowManagerObserverJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 TabWindowManagerObserver::~TabWindowManagerObserver() {
-  Java_TabWindowManagerObserver_destroy(jni_zero::AttachCurrentThread(),
-                                        java_obj_);
-}
-
-void TabWindowManagerObserver::OnTabStateInitialized(JNIEnv* env) {
-  OnTabStateInitialized();
+  java_obj_->destroy(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace tab_window

@@ -151,8 +151,9 @@ if (is_android) {
       "android/tab_group_sync_delegate_android.h",
     ]
 
+    public_deps = [ ":delegate_jni_headers" ]
+
     deps = [
-      ":delegate_jni_headers",
       "//base",
       "//chrome/browser/profiles:profile",
       "//components/saved_tab_groups/delegate",

@@ -15,7 +15,6 @@ source_set("tab_model") {
     "tab_model_list.h",
     "tab_model_list_observer.h",
     "tab_model_observer.h",
-    "tab_model_observer_jni_bridge.h",
   ]
   public_deps = [
     "//base",
@@ -48,6 +47,7 @@ source_set("impl") {
     "tab_model_list.cc",
     "tab_model_observer.cc",
     "tab_model_observer_jni_bridge.cc",
+    "tab_model_observer_jni_bridge.h",
   ]
 
   deps = [

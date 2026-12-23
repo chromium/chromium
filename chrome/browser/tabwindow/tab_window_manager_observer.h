@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_TABWINDOW_TAB_WINDOW_MANAGER_OBSERVER_H_
 
 #include "base/observer_list_types.h"
+#include "chrome/android/chrome_jni_headers/TabWindowManagerObserver_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace tab_window {
@@ -20,14 +21,11 @@ class TabWindowManagerObserver {
   TabWindowManagerObserver(const TabWindowManagerObserver&) = delete;
   TabWindowManagerObserver& operator=(const TabWindowManagerObserver&) = delete;
 
-  // Methods called from Java via JNI.
-  void OnTabStateInitialized(JNIEnv* env);
-
-  // TabWindowManager.Observer methods.
+  // TabWindowManager.Observer methods (also called from Java via JNI).
   virtual void OnTabStateInitialized() = 0;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTabWindowManagerObserver> java_obj_;
 };
 
 }  // namespace tab_window

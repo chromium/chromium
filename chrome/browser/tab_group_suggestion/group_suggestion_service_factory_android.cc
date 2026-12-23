@@ -10,9 +10,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/tab_group_suggestion/jni_headers/GroupSuggestionsServiceFactory_jni.h"
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_GroupSuggestionsServiceFactory_GetForProfile(JNIEnv* env,
-                                                 Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JGroupSuggestionsService>
+JNI_GroupSuggestionsServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M162);
   visited_url_ranking::GroupSuggestionsService* service =
       visited_url_ranking::GroupSuggestionsServiceFactory::GetForProfile(

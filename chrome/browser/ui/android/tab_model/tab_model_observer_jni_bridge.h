@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_TAB_MODEL_TAB_MODEL_OBSERVER_JNI_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_TAB_MODEL_TAB_MODEL_OBSERVER_JNI_BRIDGE_H_
 
-#include <jni.h>
-
 #include <vector>
 
 #include "base/memory/raw_ref.h"
 #include "base/observer_list.h"
+#include "chrome/android/chrome_jni_headers/TabModelObserverJniBridge_shared_jni.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_observer.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -120,7 +119,7 @@ class TabModelObserverJniBridge {
 
  private:
   // This object's Java counterpart. This objects controls its lifetime.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JTabModelObserverJniBridge> java_object_;
 
   // TabModelObservers attached to this bridge.
   base::ObserverList<TabModelObserver>::Unchecked model_observers_;

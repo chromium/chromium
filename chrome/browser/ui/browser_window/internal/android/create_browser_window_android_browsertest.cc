@@ -411,7 +411,7 @@ IN_PROC_BROWSER_TEST_F(
     CreateBrowserWindowAndroidBrowserTest,
     CreateBrowserWindowAsync_PopupWithWebContents_CreationFails_DoesNotDoubleFree) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PopupCreatorImpl_setTryStartActivityResultForTesting(env, false);
+  PopupCreatorImplJni::setTryStartActivityResultForTesting(env, false);
 
   auto type = BrowserWindowInterface::Type::TYPE_POPUP;
   Profile* profile = GetProfile();
@@ -434,7 +434,7 @@ IN_PROC_BROWSER_TEST_F(
     CreateBrowserWindowAndroidBrowserTest,
     CreateBrowserWindowSync_PopupWithWebContents_CreationFails_DoesNotDoubleFree) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PopupCreatorImpl_setTryStartActivityResultForTesting(env, false);
+  PopupCreatorImplJni::setTryStartActivityResultForTesting(env, false);
 
   auto type = BrowserWindowInterface::Type::TYPE_POPUP;
   Profile* profile = GetProfile();

@@ -1179,7 +1179,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolTest,
   ASSERT_TRUE(browser_window);
   GlobalBrowserCollection::GetInstance()
       ->GetPlatformDelegate()
-      ->OnBrowserActivated(nullptr, reinterpret_cast<int64_t>(browser_window));
+      ->OnBrowserActivated(reinterpret_cast<int64_t>(browser_window));
 
   ExpectOkResult(result);
   ASSERT_TRUE(mock_login_service().last_credential_used().has_value());

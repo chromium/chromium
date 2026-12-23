@@ -72,13 +72,11 @@ class ScopedTabListRegistration {
     auto* platform_delegate =
         GlobalBrowserCollection::GetInstance()->GetPlatformDelegate();
     platform_delegate->OnBrowserCreated(
-        nullptr,
         static_cast<int64_t>(reinterpret_cast<uintptr_t>(&browser_window_)));
     unregister_runner_ = base::ScopedClosureRunner(base::BindOnce(
         [](GlobalBrowserCollectionPlatformDelegate* delegate,
            BrowserWindowInterface* browser) {
           delegate->OnBrowserClosed(
-              nullptr,
               static_cast<int64_t>(reinterpret_cast<uintptr_t>(browser)));
         },
         platform_delegate, &browser_window_));

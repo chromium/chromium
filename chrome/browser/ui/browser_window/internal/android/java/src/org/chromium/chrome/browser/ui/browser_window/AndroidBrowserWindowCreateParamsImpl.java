@@ -83,7 +83,7 @@ final class AndroidBrowserWindowCreateParamsImpl implements AndroidBrowserWindow
 
     @CalledByNative
     @VisibleForTesting
-    static AndroidBrowserWindowCreateParamsImpl create(
+    static AndroidBrowserWindowCreateParams create(
             @BrowserWindowType int windowType,
             Profile profile,
             int leftBound,

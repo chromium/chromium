@@ -20,17 +20,17 @@ namespace tab_groups {
 
 TabGroupSyncDelegateAndroid::TabGroupSyncDelegateAndroid(
     Profile* profile,
-    jni_zero::ScopedJavaLocalRef<jobject> j_delegate_deps) {
+    jni_zero::JavaRef<JTabGroupSyncDelegate_Deps> j_delegate_deps) {
   CHECK(profile);
   CHECK(!profile->IsOffTheRecord());
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      env, Java_TabGroupSyncDelegate_create(env, profile, j_delegate_deps));
+      env, TabGroupSyncDelegateJni::create(env, profile, j_delegate_deps));
 }
 
 TabGroupSyncDelegateAndroid::~TabGroupSyncDelegateAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TabGroupSyncDelegate_destroy(env, java_obj_);
+  java_obj_->destroy(env);
 }
 
 std::optional<LocalTabGroupID>
@@ -72,16 +72,14 @@ std::vector<LocalTabID> TabGroupSyncDelegateAndroid::GetLocalTabIdsForTabGroup(
 
 std::set<LocalTabID> TabGroupSyncDelegateAndroid::GetSelectedTabs() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<int32_t> selected_tabs =
-      Java_TabGroupSyncDelegate_getSelectedTabs(env, java_obj_);
+  std::vector<int32_t> selected_tabs = java_obj_->getSelectedTabs(env);
   return std::set<LocalTabID>(selected_tabs.begin(), selected_tabs.end());
 }
 
 std::u16string TabGroupSyncDelegateAndroid::GetTabTitle(
     const LocalTabID& local_tab_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TabGroupSyncDelegate_getTabTitle(env, java_obj_,
-                                               ToJavaTabId(local_tab_id));
+  return java_obj_->getTabTitle(env, ToJavaTabId(local_tab_id));
 }
 
 std::unique_ptr<SavedTabGroup>

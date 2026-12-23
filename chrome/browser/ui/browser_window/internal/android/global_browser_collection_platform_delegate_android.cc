@@ -4,26 +4,36 @@
 
 #include "chrome/browser/ui/browser_window/public/global_browser_collection_platform_delegate.h"
 
+#include <jni.h>
+
+#include <memory>
+
 #include "chrome/browser/ui/browser_window/internal/jni/GlobalBrowserCollectionPlatformDelegate_jni.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+struct GlobalBrowserCollectionPlatformDelegate::Impl {
+  jni_zero::ScopedJavaGlobalRef<JGlobalBrowserCollectionPlatformDelegate>
+      j_delegate;
+};
 
 GlobalBrowserCollectionPlatformDelegate::
     GlobalBrowserCollectionPlatformDelegate(GlobalBrowserCollection& parent)
-    : parent_(parent) {
+    : impl_(std::make_unique<Impl>()), parent_(parent) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  j_delegate_.Reset(Java_GlobalBrowserCollectionPlatformDelegate_create(
-      env, reinterpret_cast<int64_t>(this)));
+  impl_->j_delegate.Reset(env,
+                          GlobalBrowserCollectionPlatformDelegateJni::create(
+                              env, reinterpret_cast<int64_t>(this)));
 }
 
 GlobalBrowserCollectionPlatformDelegate::
     ~GlobalBrowserCollectionPlatformDelegate() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GlobalBrowserCollectionPlatformDelegate_destroy(env, j_delegate_);
+  impl_->j_delegate->destroy(env);
 }
 
 void GlobalBrowserCollectionPlatformDelegate::OnBrowserCreated(
-    JNIEnv* env,
     int64_t j_browser_window_ptr) {
   BrowserWindowInterface* browser_window =
       reinterpret_cast<BrowserWindowInterface*>(j_browser_window_ptr);
@@ -31,7 +41,6 @@ void GlobalBrowserCollectionPlatformDelegate::OnBrowserCreated(
 }
 
 void GlobalBrowserCollectionPlatformDelegate::OnBrowserClosed(
-    JNIEnv* env,
     int64_t j_browser_window_ptr) {
   BrowserWindowInterface* browser_window =
       reinterpret_cast<BrowserWindowInterface*>(j_browser_window_ptr);
@@ -39,7 +48,6 @@ void GlobalBrowserCollectionPlatformDelegate::OnBrowserClosed(
 }
 
 void GlobalBrowserCollectionPlatformDelegate::OnBrowserActivated(
-    JNIEnv* env,
     int64_t j_browser_window_ptr) {
   BrowserWindowInterface* browser_window =
       reinterpret_cast<BrowserWindowInterface*>(j_browser_window_ptr);
@@ -47,7 +55,6 @@ void GlobalBrowserCollectionPlatformDelegate::OnBrowserActivated(
 }
 
 void GlobalBrowserCollectionPlatformDelegate::OnBrowserDeactivated(
-    JNIEnv* env,
     int64_t j_browser_window_ptr) {
   BrowserWindowInterface* browser_window =
       reinterpret_cast<BrowserWindowInterface*>(j_browser_window_ptr);

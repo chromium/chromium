@@ -48,8 +48,8 @@ source_set("internal") {
       "android/create_browser_window_android.cc",
       "android/global_browser_collection_platform_delegate_android.cc",
     ]
+    public_deps = [ ":jni" ]
     deps += [
-      ":jni",
       "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/devtools",
       "//chrome/browser/prefs",

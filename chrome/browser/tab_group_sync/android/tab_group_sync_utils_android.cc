@@ -101,7 +101,6 @@ static bool JNI_TabGroupSyncUtils_IsUrlInTabRedirectChain(
 }
 
 static bool JNI_TabGroupSyncUtils_IsSaveableNavigation(
-    JNIEnv* env,
     bool is_extension_navigation_allowed,
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle) {

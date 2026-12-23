@@ -4,7 +4,7 @@
 
 #include "chrome/browser/ui/browser_window/internal/android/android_browser_window.h"
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 
@@ -37,13 +37,12 @@ using jni_zero::JavaRef;
 
 // Implements Java |AndroidBrowserWindow.Natives#create|.
 static jni_zero::JniUniquePtr<BrowserWindowInterface>
-JNI_AndroidBrowserWindow_Create(JNIEnv* env,
-                                JavaRef<jobject> caller,
+JNI_AndroidBrowserWindow_Create(JavaRef<JAndroidBrowserWindow> caller,
                                 int32_t browser_window_type,
                                 Profile* profile) {
   std::unique_ptr<BrowserWindowInterface> browser_window =
       std::make_unique<AndroidBrowserWindow>(
-          env, caller,
+          caller,
           static_cast<BrowserWindowInterface::Type>(browser_window_type),
           profile);
   return jni_zero::MakeUnique(std::move(browser_window));
@@ -51,28 +50,24 @@ JNI_AndroidBrowserWindow_Create(JNIEnv* env,
 
 // Implements Java |AndroidBrowserWindow.Natives#getLegacyNativePtr|.
 static int64_t JNI_AndroidBrowserWindow_GetLegacyNativePtr(
-    JNIEnv* env,
     BrowserWindowInterface* browser_window) {
   return reinterpret_cast<intptr_t>(browser_window);
 }
 
 // Implements Java |AndroidBrowserWindow.Natives#getSessionIdForTesting|.
 static int32_t JNI_AndroidBrowserWindow_GetSessionIdForTesting(
-    JNIEnv* env,
     BrowserWindowInterface* browser_window) {
   return browser_window->GetSessionID().id();
 }
 
 AndroidBrowserWindow::AndroidBrowserWindow(
-    JNIEnv* env,
-    JavaRef<jobject> java_android_browser_window,
+    JavaRef<JAndroidBrowserWindow> java_android_browser_window,
     const BrowserWindowInterface::Type type,
     Profile* profile)
-    : type_(type),
+    : java_android_browser_window_(java_android_browser_window),
+      type_(type),
       profile_(CHECK_DEREF(profile)),
-      session_id_(SessionID::NewUnique()) {
-  java_android_browser_window_.Reset(env, java_android_browser_window);
-}
+      session_id_(SessionID::NewUnique()) {}
 
 AndroidBrowserWindow::~AndroidBrowserWindow() {
   browser_did_close_callback_list_.Notify(this);
@@ -89,14 +84,14 @@ const ui::UnownedUserDataHost& AndroidBrowserWindow::GetUnownedUserDataHost()
 
 ui::BaseWindow* AndroidBrowserWindow::GetWindow() {
   return reinterpret_cast<ui::BaseWindow*>(
-      Java_AndroidBrowserWindow_getOrCreateNativeBaseWindowPtr(
-          AttachCurrentThread(), java_android_browser_window_));
+      java_android_browser_window_->getOrCreateNativeBaseWindowPtr(
+          AttachCurrentThread()));
 }
 
 const ui::BaseWindow* AndroidBrowserWindow::GetWindow() const {
   return reinterpret_cast<ui::BaseWindow*>(
-      Java_AndroidBrowserWindow_getOrCreateNativeBaseWindowPtr(
-          AttachCurrentThread(), java_android_browser_window_));
+      java_android_browser_window_->getOrCreateNativeBaseWindowPtr(
+          AttachCurrentThread()));
 }
 
 Profile* AndroidBrowserWindow::GetProfile() {
@@ -113,8 +108,7 @@ const SessionID& AndroidBrowserWindow::GetSessionID() const {
 }
 
 bool AndroidBrowserWindow::IsDeleteScheduled() const {
-  return Java_AndroidBrowserWindow_isDeleteScheduled(
-      AttachCurrentThread(), java_android_browser_window_);
+  return java_android_browser_window_->isDeleteScheduled(AttachCurrentThread());
 }
 
 base::CallbackListSubscription AndroidBrowserWindow::RegisterBrowserDidClose(

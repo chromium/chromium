@@ -11,8 +11,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/tab_group_sync/factory_jni_headers/TabGroupSyncServiceFactory_jni.h"
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_TabGroupSyncServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JTabGroupSyncService>
+JNI_TabGroupSyncServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile);
   tab_groups::TabGroupSyncService* service =
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);

@@ -638,10 +638,10 @@ JNI_WebContentsState_AppendPendingNavigation(
       std::move(initiator_origin));
 }
 
-static ScopedJavaLocalRef<jobject> JNI_WebContentsState_GetMetadata(
-    JNIEnv* env,
-    JavaRef<JByteBuffer> state,
-    int32_t saved_state_version) {
+static ScopedJavaLocalRef<JWebContentsState_WebContentsStateMetadata>
+JNI_WebContentsState_GetMetadata(JNIEnv* env,
+                                 JavaRef<JByteBuffer> state,
+                                 int32_t saved_state_version) {
   base::span<const uint8_t> span =
       base::android::JavaByteBufferToSpan(env, state);
 
@@ -655,8 +655,8 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsState_GetMetadata(
     return nullptr;
   }
 
-  return Java_WebContentsState_createMetadata(env, title, virtual_url,
-                                              is_off_the_record);
+  return WebContentsStateJni::createMetadata(env, title, virtual_url,
+                                             is_off_the_record);
 }
 
 DEFINE_JNI(WebContentsState)

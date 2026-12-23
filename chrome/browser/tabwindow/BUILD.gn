@@ -41,9 +41,10 @@ static_library("tabwindow") {
     "tab_window_manager_observer.h",
   ]
 
+  public_deps = [ "//chrome/android:chrome_jni_headers" ]
+
   deps = [
     "//base",
-    "//chrome/android:chrome_jni_headers",
     "//chrome/browser/ui/android/tab_model",
   ]
 }

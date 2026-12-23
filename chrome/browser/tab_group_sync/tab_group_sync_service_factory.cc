@@ -115,7 +115,7 @@ TabGroupSyncServiceFactory::BuildServiceInstanceForBrowserContext(
   std::unique_ptr<TabGroupSyncDelegate> delegate;
 #if BUILDFLAG(IS_ANDROID)
   if (IsTabGroupSyncDelegateAndroidEnabled()) {
-    auto j_delegate_deps = Java_TabGroupSyncDepsProvider_createDeps(
+    auto j_delegate_deps = TabGroupSyncDepsProviderJni::createDeps(
         jni_zero::AttachCurrentThread());
     delegate =
         std::make_unique<TabGroupSyncDelegateAndroid>(profile, j_delegate_deps);

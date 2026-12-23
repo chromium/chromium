@@ -83,7 +83,6 @@
 #include "base/android/device_info.h"
 #include "chrome/browser/glic/experimental_triggering/glic_background_opt_in_notifier_android.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace glic {
@@ -5934,18 +5933,17 @@ TEST_F(GlicExperimentalTriggeringCoordinatorBackgroundOptInTest,
   // Post-native startup finishes creating the browser window and active tab
   // without firing another ActivityState.RESUMED transition.
   coordinator_->set_is_chrome_in_background(false);
-  JNIEnv* env = jni_zero::AttachCurrentThread();
   const int64_t browser_ptr = reinterpret_cast<int64_t>(&mock_browser_window_);
   GlobalBrowserCollection::GetInstance()
       ->GetPlatformDelegate()
-      ->OnBrowserCreated(env, browser_ptr);
+      ->OnBrowserCreated(browser_ptr);
   base::ScopedClosureRunner close_browser(base::BindOnce(
-      [](JNIEnv* env, int64_t browser_ptr) {
+      [](int64_t browser_ptr) {
         GlobalBrowserCollection::GetInstance()
             ->GetPlatformDelegate()
-            ->OnBrowserClosed(env, browser_ptr);
+            ->OnBrowserClosed(browser_ptr);
       },
-      env, browser_ptr));
+      browser_ptr));
 
   auto result = update_future.Take();
   EXPECT_FALSE(is_background_opt_in_notification_showing());

@@ -22,56 +22,49 @@ using jni_zero::ScopedJavaLocalRef;
 }  // namespace
 
 // Implements Java |AndroidBaseWindow.Natives#create|.
-static int64_t JNI_AndroidBaseWindow_Create(JNIEnv* env,
-                                            JavaRef<jobject> caller) {
-  return reinterpret_cast<intptr_t>(new AndroidBaseWindow(env, caller));
+static int64_t JNI_AndroidBaseWindow_Create(
+    JavaRef<JAndroidBaseWindow> caller) {
+  return reinterpret_cast<intptr_t>(new AndroidBaseWindow(caller));
 }
 
 AndroidBaseWindow::AndroidBaseWindow(
-    JNIEnv* env,
-    JavaRef<jobject> java_android_base_window) {
-  java_android_base_window_.Reset(env, java_android_base_window);
-}
+    JavaRef<JAndroidBaseWindow> java_android_base_window)
+    : java_android_base_window_(java_android_base_window) {}
 
 AndroidBaseWindow::~AndroidBaseWindow() {
-  Java_AndroidBaseWindow_clearNativePtr(AttachCurrentThread(),
-                                        java_android_base_window_);
+  java_android_base_window_->clearNativePtr(AttachCurrentThread());
 }
 
-void AndroidBaseWindow::Destroy(JNIEnv* env) {
+void AndroidBaseWindow::Destroy() {
   delete this;
 }
 
 bool AndroidBaseWindow::IsActive() const {
-  return Java_AndroidBaseWindow_isActive(AttachCurrentThread(),
-                                         java_android_base_window_);
+  return java_android_base_window_->isActive(AttachCurrentThread());
 }
 
 bool AndroidBaseWindow::IsMaximized() const {
-  return Java_AndroidBaseWindow_isMaximized(AttachCurrentThread(),
-                                            java_android_base_window_);
+  return java_android_base_window_->isMaximized(AttachCurrentThread());
 }
 
 bool AndroidBaseWindow::IsMinimized() const {
-  return Java_AndroidBaseWindow_isMinimized(AttachCurrentThread(),
-                                            java_android_base_window_);
+  return java_android_base_window_->isMinimized(AttachCurrentThread());
 }
 
 bool AndroidBaseWindow::IsFullscreen() const {
-  return Java_AndroidBaseWindow_isFullscreen(AttachCurrentThread(),
-                                             java_android_base_window_);
+  return java_android_base_window_->isFullscreen(AttachCurrentThread());
 }
 
 gfx::NativeWindow AndroidBaseWindow::GetNativeWindow() const {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JWindowAndroid> j_window_android =
-      Java_AndroidBaseWindow_getWindowAndroid(env, java_android_base_window_);
+      java_android_base_window_->getWindowAndroid(env);
   return ui::WindowAndroid::FromJavaWindowAndroid(j_window_android);
 }
 
 gfx::Rect AndroidBaseWindow::GetRestoredBounds() const {
-  std::vector<int> sizes = Java_AndroidBaseWindow_getRestoredBounds(
-      AttachCurrentThread(), java_android_base_window_);
+  std::vector<int> sizes =
+      java_android_base_window_->getRestoredBounds(AttachCurrentThread());
   gfx::Rect bounds = gfx::Rect(
       /*x=*/sizes[0], /*y=*/sizes[1], /*width=*/sizes[2], /*height=*/sizes[3]);
   return bounds;
@@ -82,15 +75,15 @@ ui::mojom::WindowShowState AndroidBaseWindow::GetRestoredState() const {
 }
 
 gfx::Rect AndroidBaseWindow::GetBounds() const {
-  std::vector<int> sizes = Java_AndroidBaseWindow_getBounds(
-      AttachCurrentThread(), java_android_base_window_);
+  std::vector<int> sizes =
+      java_android_base_window_->getBounds(AttachCurrentThread());
   gfx::Rect bounds = gfx::Rect(
       /*x=*/sizes[0], /*y=*/sizes[1], /*width=*/sizes[2], /*height=*/sizes[3]);
   return bounds;
 }
 
 void AndroidBaseWindow::Show() {
-  Java_AndroidBaseWindow_show(AttachCurrentThread(), java_android_base_window_);
+  java_android_base_window_->show(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::Hide() {
@@ -98,57 +91,48 @@ void AndroidBaseWindow::Hide() {
 }
 
 bool AndroidBaseWindow::IsVisible() const {
-  return Java_AndroidBaseWindow_isVisible(AttachCurrentThread(),
-                                          java_android_base_window_);
+  return java_android_base_window_->isVisible(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::ShowInactive() {
-  Java_AndroidBaseWindow_showInactive(AttachCurrentThread(),
-                                      java_android_base_window_);
+  java_android_base_window_->showInactive(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::Close() {
-  Java_AndroidBaseWindow_close(AttachCurrentThread(),
-                               java_android_base_window_);
+  java_android_base_window_->close(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::Activate() {
-  Java_AndroidBaseWindow_activate(AttachCurrentThread(),
-                                  java_android_base_window_);
+  java_android_base_window_->activate(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::Deactivate() {
-  Java_AndroidBaseWindow_deactivate(AttachCurrentThread(),
-                                    java_android_base_window_);
+  java_android_base_window_->deactivate(AttachCurrentThread());
 }
 
 bool AndroidBaseWindow::CanResize(
     ui::WindowResizePrecheckResult& result) const {
   result = static_cast<ui::WindowResizePrecheckResult>(
-      Java_AndroidBaseWindow_canResize(AttachCurrentThread(),
-                                       java_android_base_window_));
+      java_android_base_window_->canResize(AttachCurrentThread()));
   return result == ui::WindowResizePrecheckResult::kOk;
 }
 
 void AndroidBaseWindow::Maximize() {
-  Java_AndroidBaseWindow_maximize(AttachCurrentThread(),
-                                  java_android_base_window_);
+  java_android_base_window_->maximize(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::Minimize() {
-  Java_AndroidBaseWindow_minimize(AttachCurrentThread(),
-                                  java_android_base_window_);
+  java_android_base_window_->minimize(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::Restore() {
-  Java_AndroidBaseWindow_restore(AttachCurrentThread(),
-                                 java_android_base_window_);
+  java_android_base_window_->restore(AttachCurrentThread());
 }
 
 void AndroidBaseWindow::SetBounds(const gfx::Rect& bounds) {
-  Java_AndroidBaseWindow_setBounds(AttachCurrentThread(),
-                                   java_android_base_window_, bounds.x(),
-                                   bounds.y(), bounds.right(), bounds.bottom());
+  java_android_base_window_->setBounds(AttachCurrentThread(), bounds.x(),
+                                       bounds.y(), bounds.right(),
+                                       bounds.bottom());
 }
 
 void AndroidBaseWindow::FlashFrame(bool flash) {

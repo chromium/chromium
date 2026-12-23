@@ -8,9 +8,9 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include <jni.h>
+#include <stdint.h>
 
-#include "third_party/jni_zero/jni_zero.h"
+#include <memory>
 #else
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -38,10 +38,10 @@ class GlobalBrowserCollectionPlatformDelegate final
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
-  void OnBrowserCreated(JNIEnv* env, int64_t j_browser_window_ptr);
-  void OnBrowserClosed(JNIEnv* env, int64_t j_browser_window_ptr);
-  void OnBrowserActivated(JNIEnv* env, int64_t j_browser_window_ptr);
-  void OnBrowserDeactivated(JNIEnv* env, int64_t j_browser_window_ptr);
+  void OnBrowserCreated(int64_t j_browser_window_ptr);
+  void OnBrowserClosed(int64_t j_browser_window_ptr);
+  void OnBrowserActivated(int64_t j_browser_window_ptr);
+  void OnBrowserDeactivated(int64_t j_browser_window_ptr);
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:
@@ -52,7 +52,10 @@ class GlobalBrowserCollectionPlatformDelegate final
   void OnBrowserActivated(BrowserWindowInterface* browser) override;
   void OnBrowserDeactivated(BrowserWindowInterface* browser) override;
 #else
-  jni_zero::ScopedJavaGlobalRef<jobject> j_delegate_;
+  // Hidden behind a pimpl so this public header does not depend on
+  // `internal/jni` for the typed Java delegate mirror.
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   raw_ref<GlobalBrowserCollection> parent_;

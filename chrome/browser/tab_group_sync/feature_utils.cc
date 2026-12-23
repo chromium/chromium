@@ -19,8 +19,7 @@ namespace tab_groups {
 
 #if BUILDFLAG(IS_ANDROID)
 // static
-static bool JNI_TabGroupSyncFeatures_IsTabGroupSyncEnabled(JNIEnv* env,
-                                                           Profile* profile) {
+static bool JNI_TabGroupSyncFeatures_IsTabGroupSyncEnabled(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M162);
   return IsTabGroupSyncEnabled(profile->GetPrefs());
 }

@@ -204,7 +204,6 @@
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection_platform_delegate.h"
-#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if defined(ADDRESS_SANITIZER) || defined(THREAD_SANITIZER) || \
@@ -5728,12 +5727,11 @@ class GlicApiTestWithGlicVoice : public GlicApiTest {
   void SetBrowserWindowActive(BrowserWindowInterface* browser, bool active) {
     GlobalBrowserCollectionPlatformDelegate* delegate =
         GlobalBrowserCollection::GetInstance()->GetPlatformDelegate();
-    JNIEnv* env = jni_zero::AttachCurrentThread();
     int64_t browser_ptr = reinterpret_cast<int64_t>(browser);
     if (active) {
-      delegate->OnBrowserActivated(env, browser_ptr);
+      delegate->OnBrowserActivated(browser_ptr);
     } else {
-      delegate->OnBrowserDeactivated(env, browser_ptr);
+      delegate->OnBrowserDeactivated(browser_ptr);
     }
   }
 

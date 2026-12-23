@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/browser_window/internal/android/android_base_window.h"
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/browser_window/test/native_unit_test_support_jni/AndroidBaseWindowNativeUnitTestSupport_jni.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -28,40 +26,38 @@ class AndroidBaseWindowUnitTest : public testing::Test {
 
   AndroidBaseWindow* InvokeJavaGetOrCreateNativePtr() const {
     return reinterpret_cast<AndroidBaseWindow*>(
-        Java_AndroidBaseWindowNativeUnitTestSupport_invokeGetOrCreateNativePtr(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetOrCreateNativePtr(AttachCurrentThread()));
   }
 
   AndroidBaseWindow* InvokeJavaGetNativePtrForTesting() const {
     return reinterpret_cast<AndroidBaseWindow*>(
-        Java_AndroidBaseWindowNativeUnitTestSupport_invokeGetNativePtrForTesting(
-            AttachCurrentThread(), java_test_support_));
+        java_test_support_->invokeGetNativePtrForTesting(
+            AttachCurrentThread()));
   }
 
   void InvokeJavaDestroy() const {
-    Java_AndroidBaseWindowNativeUnitTestSupport_invokeDestroy(
-        AttachCurrentThread(), java_test_support_);
+    java_test_support_->invokeDestroy(AttachCurrentThread());
   }
 
   void InvokeJavaSetFakeBounds(int left, int top, int right, int bottom) const {
-    Java_AndroidBaseWindowNativeUnitTestSupport_setFakeBounds(
-        AttachCurrentThread(), java_test_support_, left, top, right, bottom);
+    java_test_support_->setFakeBounds(AttachCurrentThread(), left, top, right,
+                                      bottom);
   }
 
   void InvokeJavaVerifyBoundsToSet(const gfx::Rect& bounds_to_set) const {
-    Java_AndroidBaseWindowNativeUnitTestSupport_verifyBoundsToSet(
-        AttachCurrentThread(), java_test_support_, bounds_to_set.x(),
-        bounds_to_set.y(), bounds_to_set.right(), bounds_to_set.bottom());
+    java_test_support_->verifyBoundsToSet(
+        AttachCurrentThread(), bounds_to_set.x(), bounds_to_set.y(),
+        bounds_to_set.right(), bounds_to_set.bottom());
   }
 
  protected:
   void SetUpJavaSupport() {
     java_test_support_ =
-        Java_AndroidBaseWindowNativeUnitTestSupport_Constructor(
-            AttachCurrentThread());
+        AndroidBaseWindowNativeUnitTestSupportJni::New(AttachCurrentThread());
   }
 
-  ScopedJavaGlobalRef<jobject> java_test_support_;
+  ScopedJavaGlobalRef<JAndroidBaseWindowNativeUnitTestSupport>
+      java_test_support_;
 };
 
 TEST_F(AndroidBaseWindowUnitTest,

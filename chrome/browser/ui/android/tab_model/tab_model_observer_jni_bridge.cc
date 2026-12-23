@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/tab_model/tab_model_observer_jni_bridge.h"
 
+#include <jni.h>
+
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -30,13 +32,13 @@ TabModelObserverJniBridge::TabModelObserverJniBridge(TabModel& tab_model)
   // Create the Java object. This immediately adds it as an observer on the
   // corresponding TabModel.
   JNIEnv* env = AttachCurrentThread();
-  java_object_.Reset(Java_TabModelObserverJniBridge_create(
+  java_object_.Reset(TabModelObserverJniBridgeJni::create(
       env, jni_zero::MakeRaw(this), tab_model.GetJavaObject()));
 }
 
 TabModelObserverJniBridge::~TabModelObserverJniBridge() {
   JNIEnv* env = AttachCurrentThread();
-  Java_TabModelObserverJniBridge_detachFromTabModel(env, java_object_);
+  java_object_->detachFromTabModel(env);
 }
 
 void TabModelObserverJniBridge::DidSelectTab(TabAndroid* tab, int type) {

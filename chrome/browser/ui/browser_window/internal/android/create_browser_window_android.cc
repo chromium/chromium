@@ -34,15 +34,15 @@ BrowserWindowInterface* CreateBrowserWindow(
   // destroying it on window creation failure.
   content::WebContents* raw_web_contents = create_params.web_contents.release();
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_create_params =
-      Java_AndroidBrowserWindowCreateParamsImpl_create(
+  jni_zero::ScopedJavaLocalRef<JAndroidBrowserWindowCreateParams>
+      j_create_params = AndroidBrowserWindowCreateParamsImplJni::create(
           env, static_cast<int>(create_params.type),
           create_params.profile->GetJavaObject(), bounds.x(), bounds.y(),
           bounds.right(), bounds.bottom(),
           static_cast<int>(create_params.initial_show_state), raw_web_contents);
 
-  return Java_BrowserWindowCreatorBridge_createBrowserWindow(env,
-                                                             j_create_params);
+  return BrowserWindowCreatorBridgeJni::createBrowserWindow(env,
+                                                            j_create_params);
 }
 
 void CreateBrowserWindow(
@@ -62,8 +62,8 @@ void CreateBrowserWindow(
   // destroying it on window creation failure.
   content::WebContents* raw_web_contents = create_params.web_contents.release();
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_create_params =
-      Java_AndroidBrowserWindowCreateParamsImpl_create(
+  jni_zero::ScopedJavaLocalRef<JAndroidBrowserWindowCreateParams>
+      j_create_params = AndroidBrowserWindowCreateParamsImplJni::create(
           env, static_cast<int>(create_params.type),
           create_params.profile->GetJavaObject(), bounds.x(), bounds.y(),
           bounds.right(), bounds.bottom(),
@@ -87,7 +87,7 @@ void CreateBrowserWindow(
       },
       std::move(callback));
 
-  Java_BrowserWindowCreatorBridge_createBrowserWindowAsync(
+  BrowserWindowCreatorBridgeJni::createBrowserWindowAsync(
       env, j_create_params,
       base::android::ToJniCallback<JLong>(std::move(jlong_callback)));
 }

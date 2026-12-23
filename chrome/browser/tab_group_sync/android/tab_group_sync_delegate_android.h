@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/uuid.h"
+#include "chrome/browser/tab_group_sync/delegate_jni_headers/TabGroupSyncDelegate_shared_jni.h"
 #include "components/saved_tab_groups/delegate/tab_group_sync_delegate.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/types.h"
@@ -24,7 +25,7 @@ class TabGroupSyncDelegateAndroid : public TabGroupSyncDelegate {
   // `profile` must be non-null and not off-the-record.
   TabGroupSyncDelegateAndroid(
       Profile* profile,
-      jni_zero::ScopedJavaLocalRef<jobject> j_delegate_deps);
+      jni_zero::JavaRef<JTabGroupSyncDelegate_Deps> j_delegate_deps);
   ~TabGroupSyncDelegateAndroid() override;
 
   // TabGroupSyncDelegate implementation.
@@ -49,7 +50,7 @@ class TabGroupSyncDelegateAndroid : public TabGroupSyncDelegate {
  private:
   // A reference to the Java counterpart of this class. See
   // TabGroupSyncServiceDelegate.java.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTabGroupSyncDelegate> java_obj_;
 };
 
 }  // namespace tab_groups
