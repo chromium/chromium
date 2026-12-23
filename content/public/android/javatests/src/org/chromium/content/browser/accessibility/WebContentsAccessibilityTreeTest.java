@@ -425,8 +425,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_ariaCode() {
         performAriaTest("aria-code.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_ariaCode_newClass() {
+        performAriaTest("aria-code.html", "aria-code-new-class-feature");
     }
 
     @Test
@@ -2539,8 +2553,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_code() {
         performHtmlTest("code.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_code_newClass() {
+        performHtmlTest("code.html", "code-new-class-feature");
     }
 
     @Test

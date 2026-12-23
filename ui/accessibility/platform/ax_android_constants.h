@@ -19,6 +19,7 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXBannerClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXButtonClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXCheckBoxClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXCheckedTextViewClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXCodeClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXCommentClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXComplementaryClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXCompoundButtonClassname[];

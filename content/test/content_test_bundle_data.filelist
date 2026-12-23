@@ -1444,6 +1444,8 @@ data/accessibility/aria/aria-code-expected-blink.txt
 data/accessibility/aria/aria-code-expected-mac.txt
 data/accessibility/aria/aria-code-expected-uia-win.txt
 data/accessibility/aria/aria-code-expected-win.txt
+data/accessibility/aria/aria-code-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-code-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-code.html
 data/accessibility/aria/aria-col-attr-expected-android-assist-data.txt
 data/accessibility/aria/aria-col-attr-expected-android-external.txt
@@ -4649,6 +4651,8 @@ data/accessibility/html/code-expected-fuchsia.txt
 data/accessibility/html/code-expected-mac.txt
 data/accessibility/html/code-expected-uia-win.txt
 data/accessibility/html/code-expected-win.txt
+data/accessibility/html/code-new-class-feature-expected-android-external.txt
+data/accessibility/html/code-new-class-feature-expected-android.txt
 data/accessibility/html/code.html
 data/accessibility/html/col-expected-android-assist-data.txt
 data/accessibility/html/col-expected-android-external.txt

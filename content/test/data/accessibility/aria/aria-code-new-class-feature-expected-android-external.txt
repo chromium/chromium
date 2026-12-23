@@ -1,0 +1,5 @@
+WebView focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="rootWebArea"]
+++Code text:"role" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="code"]
+++Code text:"element (no name)" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="code"]
+++TextView text:" " actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="staticText"]
+++Code text:"element (with name)" supplementalDescription:"include me" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="code"]
