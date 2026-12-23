@@ -3197,10 +3197,8 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
   EXPECT_LE(NSMaxY(layout_max.title_rect), NSMinY(layout_max.sharing_rect));
 }
 
-// TODO(crbug.com/599848038): Failing on Mac.
-TEST_F(
-    PrivacyOverlayMacTextScaleTest,
-    DISABLED_ClampsDisconnectButtonWidthOnNarrowDisplayPreservingAccessibilityLabel) {
+TEST_F(PrivacyOverlayMacTextScaleTest,
+       ClampsDisconnectButtonWidthOnNarrowDisplayPreservingAccessibilityLabel) {
   [test_defaults_ setObject:@{
     @"global" : @"AX5",
   }
@@ -3232,6 +3230,23 @@ TEST_F(
       [button.cell cellSizeForBounds:NSMakeRect(0.0, 0.0, NSWidth(button.frame),
                                                 CGFLOAT_MAX)];
   EXPECT_LE(required_wrapped_size.height, NSHeight(button.frame));
+  NSMutableParagraphStyle* wrap_style = [[NSMutableParagraphStyle alloc] init];
+  wrap_style.lineBreakMode = NSLineBreakByWordWrapping;
+  const NSRect title_rect = [button.cell titleRectForBounds:button.bounds];
+  const CGFloat available_text_width =
+      NSWidth(title_rect) > 0.0
+          ? std::min(NSWidth(title_rect), NSWidth(button.frame))
+          : NSWidth(button.frame);
+  const NSRect wrapped_text_rect = [button.title
+      boundingRectWithSize:NSMakeSize(available_text_width, CGFLOAT_MAX)
+                   options:NSStringDrawingUsesLineFragmentOrigin |
+                           NSStringDrawingUsesFontLeading
+                attributes:@{
+                  NSFontAttributeName : button.font,
+                  NSParagraphStyleAttributeName : wrap_style,
+                }
+                   context:nil];
+  EXPECT_LE(std::ceil(NSHeight(wrapped_text_rect)), NSHeight(button.frame));
   EXPECT_EQ(button.lineBreakMode, NSLineBreakByWordWrapping);
   EXPECT_FALSE(button.usesSingleLineMode);
   EXPECT_TRUE(button.cell.wraps);
@@ -3291,9 +3306,8 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
   EXPECT_FALSE(button.cell.wraps);
 }
 
-// TODO(crbug.com/599848038): Failing on Mac.
 TEST_F(PrivacyOverlayMacTextScaleTest,
-       DISABLED_ClampsWrappedDisconnectButtonHeightToShortDisplay) {
+       ClampsWrappedDisconnectButtonHeightToShortDisplay) {
   [test_defaults_ setObject:@{
     @"global" : @"AX5",
   }

@@ -1210,6 +1210,43 @@ bool IsFrameAtOrigin(NSRect frame, int expected_x, int expected_y) {
         cellSizeForBounds:NSMakeRect(0.0, 0.0, clampedButtonWidth,
                                      CGFLOAT_MAX)];
     buttonHeight = std::max(buttonHeight, std::ceil(wrappedSize.height));
+
+    // On macOS 13-15, `-[NSButtonCell cellSizeForBounds:]` returns single-line
+    // height for `NSBezelStyleFlexiblePush` even when wrapping is enabled.
+    // Measure the wrapped title text directly and add the button's bezel
+    // padding derived from `titleRectForBounds:` and `_naturalButtonSize`.
+    if (currentTitle.length > 0 && _disconnectButton.font) {
+      NSMutableParagraphStyle* paragraphStyle =
+          [[NSMutableParagraphStyle alloc] init];
+      paragraphStyle.lineBreakMode = NSLineBreakByWordWrapping;
+      paragraphStyle.alignment = NSTextAlignmentCenter;
+      NSDictionary<NSAttributedStringKey, id>* titleAttrs = @{
+        NSFontAttributeName : _disconnectButton.font,
+        NSParagraphStyleAttributeName : paragraphStyle,
+      };
+      const NSSize singleLineTextSize =
+          [currentTitle sizeWithAttributes:titleAttrs];
+      const NSRect titleRect = [_disconnectButton.cell
+          titleRectForBounds:NSMakeRect(0.0, 0.0, clampedButtonWidth, 10000.0)];
+      const CGFloat titleRectHorizontalInset =
+          NSWidth(titleRect) > 0.0
+              ? std::max<CGFloat>(0.0, clampedButtonWidth - NSWidth(titleRect))
+              : 0.0;
+      const CGFloat horizontalBezelPadding =
+          std::max(titleRectHorizontalInset,
+                   std::max<CGFloat>(0.0, std::ceil(_naturalButtonSize.width -
+                                                    singleLineTextSize.width)));
+      const CGFloat verticalBezelPadding = std::max<CGFloat>(
+          0.0,
+          std::ceil(_naturalButtonSize.height - singleLineTextSize.height));
+      const CGFloat availableTextWidth =
+          std::max<CGFloat>(1.0, clampedButtonWidth - horizontalBezelPadding);
+      const CGFloat wrappedTextHeight =
+          MeasureWrappedTextHeight(currentTitle, availableTextWidth, titleAttrs,
+                                   std::ceil(singleLineTextSize.height));
+      buttonHeight =
+          std::max(buttonHeight, wrappedTextHeight + verticalBezelPadding);
+    }
   }
 
   CGFloat windowHeight = buttonHeight + kButtonMargin * 2.0;
