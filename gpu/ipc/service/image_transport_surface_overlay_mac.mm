@@ -12,7 +12,9 @@
 #include <utility>
 #include <variant>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_macros.h"
@@ -31,6 +33,12 @@
 #include "ui/gfx/overlay_plane_data.h"
 #include "ui/gfx/switches.h"
 #include "ui/gl/ca_renderer_layer_params.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "base/location.h"
+#include "base/task/delay_policy.h"
+#include "base/timer/timer.h"
+#endif
 
 #if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)
 #include "gpu/ipc/common/ios/be_layer_hierarchy_transport.h"
@@ -60,6 +68,24 @@ BASE_FEATURE(kAVFoundationOverlays,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 #if BUILDFLAG(IS_MAC)
+// VSync-aligned scrolling presentation is only used with CVDisplayLink and
+// disabled for CADisplayLink.
+bool SupportsVSyncAlignedScrolling(bool has_post_vsync_latch_window) {
+  return !has_post_vsync_latch_window &&
+         base::FeatureList::IsEnabled(
+             features::kVSyncAlignedPresentationForScrolling);
+}
+
+// Delays CoreAnimation commits within a short post-VSync window to avoid
+// racing with CoreAnimation's presentation latch, and limits commits to at
+// most one per VSync interval. This is only for CADisplayLink.
+BASE_FEATURE(kCADisplayLinkDelayedCommit, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool SupportsDelayedCommit(bool has_post_vsync_latch_window) {
+  return has_post_vsync_latch_window &&
+         base::FeatureList::IsEnabled(kCADisplayLinkDelayedCommit);
+}
+
 // Record the delay from the system CVDisplayLink or CADisplaylink source to
 // CrGpuMain OnVSyncPresentation().
 void RecordVSyncCallbackDelay(base::TimeDelta delay) {
@@ -157,6 +183,8 @@ ImageTransportSurfaceOverlayMacEGL::ImageTransportSurfaceOverlayMacEGL(
     : ca_layer_tree_coordinator_(std::move(ca_layer_tree_coordinator)),
 #if BUILDFLAG(IS_MAC)
       vsync_callback_mac_(std::move(vsync_callback_mac)),
+      supports_vsync_aligned_scrolling_(
+          SupportsVSyncAlignedScrolling(/*has_post_vsync_latch_window=*/false)),
 #endif
       weak_ptr_factory_(this) {
 }
@@ -212,7 +240,7 @@ void ImageTransportSurfaceOverlayMacEGL::Present(
   // queued (`NumPendingSwaps() > 1`, since `Present()` above just added the
   // current frame).
   const bool delay_presentation_until_next_vsync =
-      features::IsVSyncAlignedForScrolling() &&
+      supports_vsync_aligned_scrolling_ &&
       (data.is_handling_interaction ||
        ca_layer_tree_coordinator_->NumPendingSwaps() > 1);
 
@@ -223,12 +251,19 @@ void ImageTransportSurfaceOverlayMacEGL::Present(
       return;
     }
   }
-#endif
 
+  CommitOrDelayPresentedFrameToCA();
+#else
   CommitPresentedFrameToCA();
+#endif
 }
 
 void ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA() {
+#if BUILDFLAG(IS_MAC)
+  delayed_commit_timer_.Stop();
+#endif
+  DCHECK_GT(ca_layer_tree_coordinator_->NumPendingSwaps(), 0);
+
   // Do a GL fence for flush to apply back-pressure before drawing.
   const base::TimeTicks start_time = base::TimeTicks::Now();
   ca_layer_tree_coordinator_->ApplyBackpressure();
@@ -251,6 +286,9 @@ void ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA() {
     ca_layer_tree_coordinator_->CommitPresentedFrameToCA(
         frame_interval, display_time, display_link_mac);
   }
+#if BUILDFLAG(IS_MAC)
+  last_commit_time_ = base::TimeTicks::Now();
+#endif
 }
 
 bool ImageTransportSurfaceOverlayMacEGL::ScheduleCALayer(
@@ -295,22 +333,31 @@ void ImageTransportSurfaceOverlayMacEGL::SetVSyncDisplayID(int64_t display_id,
   }
 
   vsync_callback_mac_ = nullptr;
+  delayed_commit_timer_.Stop();
 
-  // Commit all pending frames before switching to the new monitor.
+  // Commit all pending frames synchronously before switching to the new
+  // monitor.
   while (ca_layer_tree_coordinator_->NumPendingSwaps()) {
-    vsync_callback_mac_keep_alive_counter_ =
-        std::max(vsync_callback_mac_keep_alive_counter_, 1);
-    OnVSyncPresentation(ui::VSyncParamsMac());
+    CommitPresentedFrameToCA();
   }
 
   // Reset parameters set by the previous DisplayLink.
+  vsync_callback_mac_keep_alive_counter_ = kMaxKeepAliveCounter;
   frame_interval_ = base::TimeDelta();
   current_display_time_ = base::TimeTicks();
   next_display_time_ = base::TimeTicks();
+  vsync_callback_time_ = base::TimeTicks();
+  last_commit_time_ = base::TimeTicks();
 
   display_link_mac_ = ui::DisplayLinkMac::GetForDisplay(display_id);
 
   display_id_ = display_id;
+
+  const bool has_post_vsync_latch_window =
+      display_link_mac_ && display_link_mac_->HasPostVSyncLatchWindow();
+  supports_vsync_aligned_scrolling_ =
+      SupportsVSyncAlignedScrolling(has_post_vsync_latch_window);
+  supports_delayed_commit_ = SupportsDelayedCommit(has_post_vsync_latch_window);
 }
 
 base::TimeTicks ImageTransportSurfaceOverlayMacEGL::GetDisplaytime(
@@ -332,6 +379,7 @@ void ImageTransportSurfaceOverlayMacEGL::OnVSyncPresentation(
   base::TimeDelta callback_timebase_to_display;
   if (params.callback_times_valid) {
     callback_delay = base::TimeTicks::Now() - params.callback_timebase;
+    vsync_callback_time_ = params.callback_timebase;
     if (params.display_times_valid) {
       callback_timebase_to_display =
           params.display_timebase - params.callback_timebase;
@@ -354,13 +402,79 @@ void ImageTransportSurfaceOverlayMacEGL::OnVSyncPresentation(
   }
 
   if (ca_layer_tree_coordinator_->NumPendingSwaps()) {
-    CommitPresentedFrameToCA();
+    CommitOrDelayPresentedFrameToCA();
   }
 
   vsync_callback_mac_keep_alive_counter_--;
 
-  if (vsync_callback_mac_keep_alive_counter_ == 0) {
+  if (vsync_callback_mac_keep_alive_counter_ <= 0) {
+    // Keep the cached VSync timing parameters for the next frame even after
+    // stopping callbacks. They may become stale if the display refresh rate
+    // changes while idle, but clearing them would leave the next frame
+    // without timing parameters for presentation feedback.
     vsync_callback_mac_ = nullptr;
+    vsync_callback_time_ = base::TimeTicks();
+  }
+}
+
+void ImageTransportSurfaceOverlayMacEGL::CommitOrDelayPresentedFrameToCA() {
+  if (!supports_delayed_commit_) {
+    CommitPresentedFrameToCA();
+    return;
+  }
+
+  // A delayed commit is already scheduled for the current VSync interval.
+  if (delayed_commit_timer_.IsRunning()) {
+    return;
+  }
+
+  // Commit immediately on the first frame or when VSync callbacks or timing
+  // parameters are unavailable.
+  if (!vsync_callback_mac_ || vsync_callback_time_.is_null() ||
+      last_commit_time_.is_null() || !frame_interval_.is_positive()) {
+    CommitPresentedFrameToCA();
+    return;
+  }
+
+  // Empirically chosen via local visual testing. Keep this window as small as
+  // possible so DisplayScheduler stays in BeginFrameDeadlineMode::kImmediate.
+  constexpr base::TimeDelta kPostVSyncLatchWindow = base::Microseconds(2000);
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  base::TimeTicks latest_vsync_time = vsync_callback_time_;
+  // Extrapolate the most recent VSync tick at or before `now` in case VSync
+  // callback delivery to CrGpuMain fell behind by one or more intervals.
+  if (now >= (vsync_callback_time_ + frame_interval_)) {
+    const base::TimeTicks next_vsync_time =
+        now.SnappedToNextTick(vsync_callback_time_, frame_interval_);
+    latest_vsync_time =
+        (next_vsync_time == now) ? now : (next_vsync_time - frame_interval_);
+  }
+
+  // Allow at most one commit per VSync interval. If a frame was already
+  // committed in this interval, leave this frame queued until the next
+  // OnVSyncPresentation() callback.
+  if (latest_vsync_time <= last_commit_time_) {
+    return;
+  }
+
+  // TODO(crbug.com/591709670): Commit immediately when the previous commit is
+  // more than one interval ago (`last_commit_time_ < latest_vsync_time -
+  // frame_interval_`), accounting for divided refresh rates in
+  // BeginFrameSource.
+
+  const base::TimeTicks safe_commit_time =
+      latest_vsync_time + kPostVSyncLatchWindow;
+  if (now >= safe_commit_time) {
+    CommitPresentedFrameToCA();
+  } else {
+    // Submitting within `kPostVSyncLatchWindow` after a VSync tick can race
+    // with CoreAnimation's presentation latch. Delay the commit until
+    // `safe_commit_time` so the frame reliably presents on the next VSync.
+    delayed_commit_timer_.Start(
+        FROM_HERE, safe_commit_time, this,
+        &ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA,
+        base::subtle::DelayPolicy::kPrecise);
   }
 }
 #endif

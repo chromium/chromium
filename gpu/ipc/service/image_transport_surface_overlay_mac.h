@@ -19,6 +19,7 @@
 // Put ui/display/mac/display_link_mac.h after ui/gl/gl_xxx.h. There is a
 // conflict between macOS sdk gltypes.h and third_party/mesa_headers/GL/glext.h.
 #if BUILDFLAG(IS_MAC)
+#include "base/timer/timer.h"
 #include "ui/display/mac/display_link_mac.h"
 #include "ui/display/types/display_constants.h"
 #endif
@@ -33,7 +34,7 @@
 namespace ui {
 class CALayerTreeCoordinator;
 struct CARendererLayerParams;
-}
+}  // namespace ui
 
 namespace gpu {
 
@@ -87,6 +88,12 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
   std::unique_ptr<ui::CALayerTreeCoordinator> ca_layer_tree_coordinator_;
 
 #if BUILDFLAG(IS_MAC)
+  // Commits the oldest pending frame to CoreAnimation, or defers it to avoid
+  // CADisplayLink judder. Defers until the next OnVSyncPresentation() if a
+  // frame was already committed in the current VSync interval, or delays via
+  // `delayed_commit_timer_` if committing within the post-VSync latch window.
+  void CommitOrDelayPresentedFrameToCA();
+
   // The expected display time from the active DisplayLink for the frame being
   // committed.
   base::TimeTicks GetDisplaytime(base::TimeTicks latch_time) const;
@@ -103,14 +110,28 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
   // Ensure vsync_callback_mac_ is still alive in the case of frame rate
   // throttling such as 30 fps video playback.
   // With a reduced frame rate from 60 fps to 30 fps, we skip every other
-  // VSyncCallback. To prevent VSyncCallback from being turning on and off, this
+  // VSyncCallback. To prevent VSyncCallback from being turned on and off, this
   // keep_alive_counter is added.
-  constexpr static int kMaxKeepAliveCounter = 8;
+  constexpr static int kMaxKeepAliveCounter = 16;
 
-  // Parameters from CVDisplayLinkCallback
+  // Timing parameters from the active DisplayLink callback.
   base::TimeTicks current_display_time_;
   base::TimeTicks next_display_time_;
+  base::TimeTicks vsync_callback_time_;
   base::TimeDelta frame_interval_;
+
+  // Timestamp recorded after the most recent CommitPresentedFrameToCA().
+  base::TimeTicks last_commit_time_;
+
+  // True when delayed commit is enabled for CADisplayLink.
+  bool supports_delayed_commit_ = false;
+  // Schedules a deferred CommitPresentedFrameToCA() past the post-VSync latch
+  // window.
+  base::DeadlineTimer delayed_commit_timer_;
+
+  // True when scrolling frames wait for the next VSync callback before
+  // committing (used with CVDisplayLink; disabled for CADisplayLink).
+  bool supports_vsync_aligned_scrolling_ = false;
 #endif
 
 #if BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)

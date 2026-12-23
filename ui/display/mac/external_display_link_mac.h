@@ -27,6 +27,8 @@ class ExternalDisplayLinkMac : public DisplayLinkMac {
       CGDirectDisplayID display_id);
 
   // DisplayLinkMac implementation
+  bool HasPostVSyncLatchWindow() const override;
+
   base::TimeTicks ComputeDisplayTime(
       base::TimeTicks latch_time,
       base::TimeTicks current_display_time,

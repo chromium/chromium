@@ -626,13 +626,6 @@ NumCooldownFramesForAckOnSurfaceActivationDuringInteraction() {
       kNumCooldownFramesForAckOnSurfaceActivationDuringInteraction.Get());
 }
 
-#if BUILDFLAG(IS_MAC)
-bool IsVSyncAlignedForScrolling() {
-  return base::FeatureList::IsEnabled(
-      features::kVSyncAlignedPresentationForScrolling);
-}
-#endif
-
 #if BUILDFLAG(IS_CHROMEOS)
 bool IsCrosContentAdjustedRefreshRateEnabled() {
   return base::FeatureList::IsEnabled(kCrosContentAdjustedRefreshRate);

@@ -104,6 +104,8 @@ class DISPLAY_EXPORT CADisplayLinkMac : public DisplayLinkMac {
                                               base::TimeDelta frame_interval);
 
   // DisplayLinkMac implementation
+  bool HasPostVSyncLatchWindow() const override;
+
   base::TimeTicks ComputeDisplayTime(
       base::TimeTicks latch_time,
       base::TimeTicks current_display_time,

@@ -259,6 +259,7 @@ TEST_P(DisplayLinkMacTest, ComputeDisplayTime) {
     scoped_refptr<DisplayLinkMac> display_link =
         DisplayLinkMac::GetForDisplay(display_id);
     ASSERT_TRUE(display_link);
+    EXPECT_FALSE(display_link->HasPostVSyncLatchWindow());
 
     // CVDisplayLink: current_display_time is ~0.5x interval ahead of callback
     // and next_display_time is ~1.5x interval ahead.
@@ -318,6 +319,7 @@ TEST_P(DisplayLinkMacTest, ComputeDisplayTime) {
     if (!display_link) {
       GTEST_SKIP() << "CADisplayLink is unavailable on this display";
     }
+    EXPECT_TRUE(display_link->HasPostVSyncLatchWindow());
 
     // CADisplayLink: next_display_time is ~1x interval ahead of callback.
     const base::TimeTicks current_display = kBaseTime;
@@ -428,6 +430,7 @@ class StubDisplayLinkMac : public DisplayLinkMac {
 TEST(DisplayLinkMacComputeDisplayTimeTest, BaseClassReturnsLatchTime) {
   scoped_refptr<DisplayLinkMac> display_link =
       base::MakeRefCounted<StubDisplayLinkMac>();
+  EXPECT_FALSE(display_link->HasPostVSyncLatchWindow());
   const base::TimeTicks latch_time = base::TimeTicks() + base::Milliseconds(50);
   const base::TimeTicks current_display =
       base::TimeTicks() + base::Milliseconds(60);

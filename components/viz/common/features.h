@@ -235,7 +235,6 @@ VIZ_COMMON_EXPORT bool IsMixedFixedIntervalMatcherEnabled();
 VIZ_COMMON_EXPORT bool ShouldWebRtcLogCapturePipeline();
 VIZ_COMMON_EXPORT int MaxOverlaysConsidered();
 VIZ_COMMON_EXPORT bool ShouldOnBeginFrameThrottleVideo();
-VIZ_COMMON_EXPORT bool IsVSyncAlignedForScrolling();
 VIZ_COMMON_EXPORT std::optional<uint64_t>
 NumCooldownFramesForAckOnSurfaceActivationDuringInteraction();
 VIZ_COMMON_EXPORT extern const base::FeatureParam<int>

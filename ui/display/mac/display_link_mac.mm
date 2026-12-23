@@ -49,6 +49,10 @@ bool DisplayLinkMac::SupportsCADisplayLinkInGPU() {
   return base::mac::MacOSMajorVersion() >= min_version;
 }
 
+bool DisplayLinkMac::HasPostVSyncLatchWindow() const {
+  return false;
+}
+
 base::TimeTicks DisplayLinkMac::ComputeDisplayTime(
     base::TimeTicks latch_time,
     base::TimeTicks current_display_time,

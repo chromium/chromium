@@ -333,6 +333,10 @@ base::TimeTicks CADisplayLinkMac::GetCurrentTime() const {
   return base::TimeTicks() + base::Seconds(CACurrentMediaTime());
 }
 
+bool CADisplayLinkMac::HasPostVSyncLatchWindow() const {
+  return true;
+}
+
 // static
 base::TimeTicks CADisplayLinkMac::ComputeCADisplayTime(
     base::TimeTicks latch_time,

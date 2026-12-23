@@ -108,6 +108,12 @@ class DISPLAY_EXPORT DisplayLinkMac : public base::RefCounted<DisplayLinkMac> {
   static bool SupportsDisplayLinkMacInBrowser();
   static bool SupportsCADisplayLinkInGPU();
 
+  // Returns true if callbacks fire at the VSync boundary, creating a short
+  // post-VSync latch window where immediate commits may race with
+  // CoreAnimation's presentation latch (true for CADisplayLink-backed
+  // implementations, including ExternalDisplayLinkMac).
+  virtual bool HasPostVSyncLatchWindow() const;
+
   // Experimentally for CVDisplayLink, frames committed within 1.5 ms of
   // `current_display_time` may miss the latch deadline and be deferred to the
   // following tick.

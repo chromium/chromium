@@ -134,6 +134,10 @@ base::TimeTicks ExternalDisplayLinkMac::GetCurrentTime() const {
   return base::TimeTicks::Now();
 }
 
+bool ExternalDisplayLinkMac::HasPostVSyncLatchWindow() const {
+  return true;
+}
+
 base::TimeTicks ExternalDisplayLinkMac::ComputeDisplayTime(
     base::TimeTicks latch_time,
     base::TimeTicks current_display_time,
