@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.ui.enterprise_signals_disclaimer;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -279,5 +280,46 @@ public class EnterpriseSignalsDisclaimerMediatorUnitTest {
         model.get(EnterpriseSignalsDisclaimerProperties.ON_CANCEL_CLICKED).onClick(null);
 
         verify(mDelegate, never()).onDecline();
+    }
+
+    @Test
+    public void onAcceptButtonClicked_afterDestroy_isIgnored() {
+        EnterpriseSignalsDisclaimerMediator mediator =
+                createMediatorForAccount(TestAccounts.MANAGED_ACCOUNT);
+        PropertyModel model = mediator.getModel();
+
+        mediator.destroy();
+        model.get(EnterpriseSignalsDisclaimerProperties.ON_ACCEPT_CLICKED).onClick(null);
+
+        verify(mDelegate, never()).onAccept();
+    }
+
+    @Test
+    public void onCancelButtonClicked_afterDestroy_isIgnored() {
+        EnterpriseSignalsDisclaimerMediator mediator =
+                createMediatorForAccount(TestAccounts.MANAGED_ACCOUNT);
+        PropertyModel model = mediator.getModel();
+
+        mediator.destroy();
+        model.get(EnterpriseSignalsDisclaimerProperties.ON_CANCEL_CLICKED).onClick(null);
+
+        verify(mDelegate, never()).onDecline();
+    }
+
+    @Test
+    public void learnMoreLink_afterDestroy_isIgnored() {
+        EnterpriseSignalsDisclaimerMediator mediator =
+                createMediatorForAccount(TestAccounts.MANAGED_ACCOUNT);
+        PropertyModel model = mediator.getModel();
+        Spanned description =
+                (Spanned) model.get(EnterpriseSignalsDisclaimerProperties.DESCRIPTION);
+        ChromeClickableSpan[] spans =
+                description.getSpans(0, description.length(), ChromeClickableSpan.class);
+        Assert.assertEquals(1, spans.length);
+
+        mediator.destroy();
+        spans[0].onClick(null);
+
+        verify(mDelegate, never()).showInfoPage(any());
     }
 }

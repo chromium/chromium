@@ -55,6 +55,7 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
     private final CoreAccountId mAccountId;
     private final Delegate mDelegate;
     private boolean mIsDecisionHandled;
+    private boolean mIsDestroyed;
 
     /**
      * @param context The Android {@link Context}.
@@ -188,14 +189,14 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
 
     /** Dismisses the dialog and marks the device signals collection consent as granted. */
     private void onAcceptButtonClicked() {
-        if (mIsDecisionHandled || isLoading()) return;
+        if (mIsDestroyed || mIsDecisionHandled || isLoading()) return;
         mIsDecisionHandled = true;
         mDelegate.onAccept();
     }
 
     /** Called when the user explicitly clicks the Cancel button in the UI. */
     private void onCancelButtonClicked() {
-        if (mIsDecisionHandled || isLoading()) return;
+        if (mIsDestroyed || mIsDecisionHandled || isLoading()) return;
         mIsDecisionHandled = true;
         mDelegate.onDecline();
     }
@@ -209,13 +210,23 @@ class EnterpriseSignalsDisclaimerMediator implements ProfileDataCache.Observer {
         }
     }
 
+    /**
+     * Cleans up resources. Button and link clicks are ignored from this point on, because the
+     * embedder may keep the view attached for longer, e.g. while animating it out.
+     */
     void destroy() {
+        mIsDestroyed = true;
         mProfileDataCache.removeObserver(this);
     }
 
     private CharSequence getTextWithLearnMoreLink(Context context, @StringRes int stringId) {
         final ChromeClickableSpan learnMoreSpan =
-                new ChromeClickableSpan(context, v -> mDelegate.showInfoPage(LEARN_MORE_LINK));
+                new ChromeClickableSpan(
+                        context,
+                        v -> {
+                            if (mIsDestroyed) return;
+                            mDelegate.showInfoPage(LEARN_MORE_LINK);
+                        });
         return SpanApplier.applySpans(
                 context.getString(stringId), new SpanInfo("<LINK>", "</LINK>", learnMoreSpan));
     }
