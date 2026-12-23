@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GAP_MAIN_GAP_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GAP_MAIN_GAP_H_
 
+#include <stdint.h>
+
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/layout/gap/cross_gap.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_utils.h"
@@ -16,7 +18,7 @@ namespace blink {
 // * `kStart`: The gap is at the start of the spanner.
 // * `kEnd`: The gap is at the end of the spanner.
 // * `kNone`: The gap is not associated with a spanner.
-enum class SpannerMainGapType { kStart, kEnd, kNone };
+enum class SpannerMainGapType : uint8_t { kStart, kEnd, kNone };
 
 // Represents the gap in the primary axis. For example, in a row-based flex
 // container the MainGaps represent the gaps between flex lines, while the

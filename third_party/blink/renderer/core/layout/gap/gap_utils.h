@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GAP_GAP_UTILS_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GAP_GAP_UTILS_H_
 
+#include <stdint.h>
+
 #include <optional>
 
 #include "third_party/blink/renderer/core/core_export.h"
@@ -36,17 +38,17 @@ using CellEndLines = Vector<wtf_size_t>;
 //   kBlocked    – the gap segment is crossed by a spanning item.
 class CORE_EXPORT GapSegmentState {
  public:
-  enum GapSegmentStateId : unsigned {
+  enum GapSegmentStateId : uint8_t {
     kNone = 0,
     kEmptyBefore = 1 << 0,
     kEmptyAfter = 1 << 1,
     kBlocked = 1 << 2,
   };
 
-  static const wtf_size_t kEmptyBoth = kEmptyAfter | kEmptyBefore;
+  static constexpr uint8_t kEmptyBoth = kEmptyAfter | kEmptyBefore;
 
   GapSegmentState() : status_(kEmptyBoth) {}
-  explicit GapSegmentState(wtf_size_t status) : status_(status) {}
+  explicit GapSegmentState(uint8_t status) : status_(status) {}
 
   inline bool HasGapStatus(GapSegmentStateId status) const {
     return (status_ & status) != 0;
@@ -70,7 +72,7 @@ class CORE_EXPORT GapSegmentState {
   }
   String ToString() const;
 
-  wtf_size_t status_;
+  uint8_t status_;
 };
 
 // Represents a contiguous range of gap segments sharing the same

@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GAP_GAP_INTERSECTION_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_GAP_GAP_INTERSECTION_H_
 
+#include <stdint.h>
+
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_utils.h"
 #include "third_party/blink/renderer/platform/geometry/layout_unit.h"
@@ -20,7 +22,7 @@ namespace blink {
 //
 // "kWindowOpen" marks where an overlap window begins and "kWindowClose" marks
 // where it ends along the main axis.
-enum class OverlapWindowState {
+enum class OverlapWindowState : uint8_t {
   kNone,         // Not part of an overlap window.
   kWindowOpen,   // Start of an overlap window.
   kWindowClose,  // End of an overlap window.
