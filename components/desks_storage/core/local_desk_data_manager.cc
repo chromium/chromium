@@ -617,13 +617,11 @@ LocalDeskDataManager::DeleteAllEntriesTask(
         FROM_HERE, base::BlockingType::MAY_BLOCK);
     bool delete_success = base::DeleteFile(
         GetFullyQualifiedPath(local_saved_desk_path, (*it)->uuid()));
-    // On a successful file delete, we perform a move and delete on the vector
-    // by moving the last entry in the vector to the beginning and delete the
-    // last entry. On a failed file delete, we increment the iterator up by one
+    // On a successful file delete, erase the current entry and let erase()
+    // advance the iterator. On a failed file delete, increment the iterator
     // to keep the entry for a rollback.
     if (delete_success) {
-      *it = std::move(entries.back());
-      entries.pop_back();
+      it = entries.erase(it);
     } else {
       LOG(WARNING) << "Unable to delete entry: File not successfully deleted.";
       overall_delete_successes = DeleteEntryStatus::kFailure;
