@@ -30,15 +30,17 @@ bool ParentLayoutUpgrade::ShouldUpgrade() {
 }
 
 bool ElementLayoutUpgrade::ShouldUpgrade() {
-  if (!element_.isConnected()) {
-    return false;
-  }
   // We do not allow any elements to remain in a skipped state after a style
   // update, therefore we always upgrade whenever we've skipped something, even
-  // if the current ancestors chain does not depend on layout.
+  // if `element_` is disconnected or its ancestors chain does not depend on
+  // layout.
   StyleEngine& style_engine = element_.GetDocument().GetStyleEngine();
   if (style_engine.SkippedContainerRecalc()) {
     return true;
+  }
+
+  if (!element_.isConnected()) {
+    return false;
   }
 
   bool maybe_affected_by_layout =
