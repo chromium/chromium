@@ -137,6 +137,7 @@ source_set("impl") {
     "//components/favicon_base",
     "//components/password_manager/core/browser/features:password_features",
     "//components/password_manager/core/common/remote_actor",
+    "//components/signin/public/base:signin_buildflags",
     "//components/tabs:public",
   ]
 

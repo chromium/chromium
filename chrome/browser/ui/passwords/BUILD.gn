@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/signin/features.gni")
+
 source_set("passwords") {
   sources = [
     "account_avatar_fetcher.h",
@@ -51,6 +53,7 @@ source_set("passwords") {
       "//components/password_manager/core/browser/ui",
       "//components/password_manager/core/common",
       "//components/password_manager/core/common/remote_actor",
+      "//components/signin/public/base:signin_buildflags",
       "//components/zoom",
       "//skia",
       "//ui/base/unowned_user_data",
@@ -175,9 +178,15 @@ source_set("impl") {
       "//components/constrained_window",
       "//components/desktop_to_mobile_promos",
       "//components/password_manager/core/browser/features:password_features",
+      "//components/password_manager/core/browser/features:utils",
+      "//components/signin/public/base:signin_buildflags",
       "//components/tabs:public",
       "//components/trusted_vault",
     ]
+  }
+
+  if (enable_dice_support) {
+    deps += [ "//chrome/browser/ui/signin:cross_device_signin_qr_promo_bubble_controller" ]
   }
 
   if (is_win || is_mac || is_linux || is_chromeos) {
@@ -379,26 +388,44 @@ if (!is_android) {
       "//chrome/browser/password_manager:test_support",
       "//chrome/browser/password_manager:test_support_ui",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/signin",
+      "//chrome/browser/signin:test_support",
       "//chrome/browser/ssl:cert_verifier_test_support",
+      "//chrome/browser/sync",
+      "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/actions:actions_headers",
+      "//chrome/browser/ui/autofill",
+      "//chrome/browser/ui/autofill:bubble_controller_base",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/hats:test_support",
       "//chrome/browser/ui/navigator",
       "//chrome/browser/ui/passwords:test_support",
+      "//chrome/browser/ui/signin",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/page_action:page_action_test_support",
       "//chrome/browser/ui/views/passwords",
+      "//chrome/browser/ui/views/passwords:password_bubble_view_base",
       "//chrome/common",
       "//chrome/test:test_support",
       "//components/affiliations/core/browser:affiliations",
       "//components/affiliations/core/browser:test_support",
       "//components/keyed_service/content",
       "//components/password_manager/content/browser",
+      "//components/password_manager/core/browser",
       "//components/password_manager/core/browser/features:password_features",
+      "//components/password_manager/core/browser/password_store:test_support",
       "//components/password_manager/core/browser/well_known_change_password",
       "//components/password_manager/core/common:features",
+      "//components/prefs",
+      "//components/signin/public/base",
+      "//components/signin/public/base:signin_buildflags",
+      "//components/signin/public/identity_manager:test_support",
       "//components/sync:test_support",
+      "//components/sync/base",
+      "//components/sync/service",
       "//components/tabs:public",
       "//components/ukm:test_support",
       "//content/test:test_support",
@@ -413,6 +440,7 @@ if (!is_android) {
       "//ui/accessibility",
       "//ui/accessibility:ax_base",
       "//ui/accessibility:ax_enums_mojo_shared",
+      "//ui/actions",
       "//ui/base",
       "//ui/events",
       "//ui/events:test_support",

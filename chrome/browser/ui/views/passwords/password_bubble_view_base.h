@@ -52,6 +52,13 @@ class PasswordBubbleViewBase : public LocationBarBubbleDelegateView {
   // Closes the existing bubble.
   static void CloseCurrentBubble();
 
+  // Releases `kActionShowPasswordsBubbleOrPage`'s showing-bubble state
+  // synchronously when `web_contents`'s password bubble is about to be replaced
+  // by another bubble anchored to the same action item, and prevents async
+  // `~PasswordBubbleViewBase()` from clobbering the replacement bubble's state.
+  static void ReleaseActionItemForReplacementBubble(
+      const content::WebContents* web_contents);
+
   // Makes the bubble the foreground window.
   static void ActivateBubble();
 
@@ -90,6 +97,7 @@ class PasswordBubbleViewBase : public LocationBarBubbleDelegateView {
   void Init() override;
 
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
+  bool handed_off_action_item_to_replacement_bubble_ = false;
 
   // Singleton instance of the Password bubble.The instance is owned by the
   // Bubble and will be deleted when the bubble closes.

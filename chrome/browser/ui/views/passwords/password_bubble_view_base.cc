@@ -37,9 +37,14 @@
 #include "chrome/browser/ui/views/webauthn/passkey_updated_confirmation_view.h"
 #include "chrome/browser/ui/views/webauthn/passkey_upgrade_bubble_view.h"
 #include "components/password_manager/core/common/password_manager_ui.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#endif
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/passwords/password_relaunch_chrome_view.h"
@@ -63,6 +68,15 @@ void PasswordBubbleViewBase::ShowBubble(content::WebContents* web_contents,
     return;
   }
   CHECK(!g_manage_passwords_bubble_, base::NotFatalUntil::M162);
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Close any non-`BubbleManager` cross-device sign-in QR bubble in this
+  // browser window (such as avatar-anchored or bookmark-save bubbles) and flush
+  // any deferred `kLostFocus` anchor cleanup before opening a password bubble
+  // so they cannot overlap and a closing QR bubble does not clobber
+  // `kActionShowPasswordsBubbleOrPage`.
+  CloseCrossDeviceSigninQrBubble(browser);
+#endif
 
   auto* button_provider = ToolbarButtonProvider::From(browser);
   if (!button_provider) {
@@ -217,6 +231,27 @@ void PasswordBubbleViewBase::CloseCurrentBubble() {
 }
 
 // static
+void PasswordBubbleViewBase::ReleaseActionItemForReplacementBubble(
+    const content::WebContents* web_contents) {
+  if (!g_manage_passwords_bubble_ ||
+      g_manage_passwords_bubble_->GetWebContents() != web_contents) {
+    return;
+  }
+  g_manage_passwords_bubble_->handed_off_action_item_to_replacement_bubble_ =
+      true;
+  if (g_manage_passwords_bubble_->browser_ &&
+      BrowserActions::From(g_manage_passwords_bubble_->browser_)
+          ->root_action_item()) {
+    if (auto* passwords_action_item = actions::ActionManager::Get().FindAction(
+            kActionShowPasswordsBubbleOrPage,
+            BrowserActions::From(g_manage_passwords_bubble_->browser_)
+                ->root_action_item())) {
+      passwords_action_item->SetIsShowingBubble(false);
+    }
+  }
+}
+
+// static
 void PasswordBubbleViewBase::ActivateBubble() {
   CHECK(g_manage_passwords_bubble_, base::NotFatalUntil::M162);
   CHECK(g_manage_passwords_bubble_->GetWidget()->IsVisible(),
@@ -255,7 +290,7 @@ PasswordBubbleViewBase::~PasswordBubbleViewBase() {
   // It is possible in tests for `browser_` not to exist, and for a replacement
   // bubble to already be open on `browser_` before async widget destruction of
   // the previous bubble finishes.
-  if (browser_ &&
+  if (browser_ && !handed_off_action_item_to_replacement_bubble_ &&
       (!g_manage_passwords_bubble_ ||
        g_manage_passwords_bubble_->browser_ != browser_) &&
       BrowserActions::From(browser_)->root_action_item()) {

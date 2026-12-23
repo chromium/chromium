@@ -127,7 +127,7 @@ class PasswordsModelDelegateMock : public PasswordsModelDelegate {
               OnAddUsernameSaveClicked,
               (const std::u16string&, const password_manager::PasswordForm&),
               (override));
-  MOCK_METHOD(void, MaybeShowIOSPasswordPromo, (), (override));
+  MOCK_METHOD(void, MaybeShowCrossDevicePasswordPromo, (), (override));
   MOCK_METHOD(void, RelaunchChrome, (), (override));
   MOCK_METHOD(PasswordsLeakDialogDelegate*,
               GetPasswordsLeakDialogDelegate,

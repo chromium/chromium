@@ -101,6 +101,7 @@
 #include "components/password_manager/core/common/password_manager_features.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/password_manager/core/common/password_manager_ui.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -115,6 +116,14 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+
+// Post-save sign-in promos do not apply on ChromeOS, and the cross-device QR
+// promo is currently DICE-only.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#include "chrome/browser/ui/signin/promos/cross_device_signin_qr_promo_bubble_controller.h"
+#include "components/password_manager/core/browser/features/password_manager_features_util.h"
+#endif
 
 #if BUILDFLAG(IS_WIN)
 #include "chrome/browser/password_manager/password_manager_util_win.h"
@@ -277,6 +286,16 @@ bool ShouldBeSuppressedDueToFullscreen(content::WebContents* web_contents) {
   return fullscreen_controller->GetFullscreenState(fullscreen_tab)
              .target_mode == content::FullscreenMode::kContent;
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Returns whether `web_contents` is the active tab of `browser`. The
+// cross-device sign-in QR promo is anchored to that tab's omnibox.
+bool IsActiveTab(BrowserWindowInterface* browser,
+                 content::WebContents* web_contents) {
+  tabs::TabInterface* const active_tab = browser->GetActiveTabInterface();
+  return active_tab && active_tab->GetContents() == web_contents;
+}
+#endif
 
 }  // namespace
 
@@ -1116,10 +1135,12 @@ void ManagePasswordsUIController::SavePassword(
   }
   UpdatePasswordFormUsernameAndPassword(username, password,
                                         passwords_data_.form_manager());
-  SavePendingPassword();
+  // The bubble then calls `MaybeShowCrossDevicePasswordPromo()`.
+  SavePendingPassword(/*may_show_cross_device_signin_promo=*/true);
 }
 
-void ManagePasswordsUIController::SavePendingPassword() {
+void ManagePasswordsUIController::SavePendingPassword(
+    bool may_show_cross_device_signin_promo) {
   if (auto* sentiment_service =
           TrustSafetySentimentServiceFactory::GetForProfile(
               Profile::FromBrowserContext(
@@ -1136,6 +1157,15 @@ void ManagePasswordsUIController::SavePendingPassword() {
             kTriggeredManualFallbackForSaving);
   }
   save_fallback_timer_.Stop();
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  last_saved_to_account_or_sync_ =
+      may_show_cross_device_signin_promo &&
+      (GetPasswordFeatureManager()->ComputePasswordAccountStorageUsageLevel() ==
+           password_manager::features_util::PasswordAccountStorageUsageLevel::
+               kSyncing ||
+       IsStoreUsedForSavingPendingCredentials(
+           passwords_data_.client()->GetAccountPasswordStore()));
+#endif
   passwords_data_.form_manager()->Save();
 
   // If we just saved a password to the account store, notify the IPH tracker
@@ -1168,8 +1198,17 @@ void ManagePasswordsUIController::SavePendingPassword() {
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
           web_contents());
-  // Do not trigger the IPH if the sign in promo will be shown.
-  if (browser &&
+  bool will_show_cross_device_promo = false;
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  will_show_cross_device_promo =
+      may_show_cross_device_signin_promo && browser &&
+      last_saved_to_account_or_sync_ && IsActiveTab(browser, web_contents()) &&
+      CanShowCrossDeviceSigninQrPromo(
+          CrossDeviceSigninPromoEntryPoint::kPasswordSave,
+          browser->GetProfile(), /*record_metrics=*/false);
+#endif
+  // Do not trigger the IPH if a sign-in or cross-device promo will be shown.
+  if (browser && !will_show_cross_device_promo &&
       !signin::ShouldShowPasswordSignInPromo(*browser->GetProfile())) {
     // Only one of these promos will be able to show. Try the more specific one
     // first.
@@ -1340,7 +1379,7 @@ void ManagePasswordsUIController::AuthenticateUserWithMessage(
 #endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
 }
 
-void ManagePasswordsUIController::MaybeShowIOSPasswordPromo() {
+void ManagePasswordsUIController::MaybeShowCrossDevicePasswordPromo() {
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
           web_contents());
@@ -1348,15 +1387,39 @@ void ManagePasswordsUIController::MaybeShowIOSPasswordPromo() {
     return;
   }
 
+  bool suppress_legacy_ios_qr_promo = false;
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (std::exchange(last_saved_to_account_or_sync_, false)) {
+    if (auto* promo_controller =
+            CrossDeviceSigninQrPromoBubbleController::FromWebContents(
+                web_contents());
+        promo_controller &&
+        promo_controller->MaybeShow(
+            CrossDeviceSigninPromoEntryPoint::kPasswordSave,
+            base::BindOnce(&ManagePasswordsUIController::
+                               PrepareForCrossDeviceSigninQrPromo,
+                           weak_ptr_factory_.GetWeakPtr()),
+            /*replaced_bubble=*/this)) {
+      return;
+    }
+  }
+  if (IsCrossDeviceSigninPromoBubbleOpen(browser->GetProfile())) {
+    return;
+  }
+  suppress_legacy_ios_qr_promo = IsCrossDeviceSigninPromoEntryPointEnabled(
+      CrossDeviceSigninPromoEntryPoint::kPasswordSave);
+#endif
+
   if (MobilePromoOnDesktopTypeEnabled(
           MobilePromoOnDesktopPromoType::kAutofillPromo)) {
     IOSPromoTriggerService* service =
         IOSPromoTriggerServiceFactory::GetForProfile(browser->GetProfile());
-    if (service) {
+    if (service && (!suppress_legacy_ios_qr_promo ||
+                    service->GetIOSDeviceToRemind() != nullptr)) {
       service->NotifyPromoShouldBeShown(
           desktop_to_mobile_promos::PromoType::kPassword);
     }
-  } else {
+  } else if (!suppress_legacy_ios_qr_promo) {
     ios_promos_utils::VerifyIOSPromoEligibility(
         desktop_to_mobile_promos::PromoType::kPassword, browser);
   }
@@ -1565,6 +1628,18 @@ void ManagePasswordsUIController::PrimaryPageChanged(content::Page& page) {
   }
 
   // Otherwise, reset the password manager.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Close this tab's post-save cross-device QR bubble when resetting an active
+  // passwords state hides its omnibox anchor icon, without dismissing another
+  // surface's QR promo when passwords UI is already inactive.
+  if (passwords_data_.state() != password_manager::ui::INACTIVE_STATE) {
+    if (auto* promo_controller =
+            CrossDeviceSigninQrPromoBubbleController::FromWebContents(
+                web_contents())) {
+      promo_controller->HideBubble(/*initiated_by_bubble_manager=*/false);
+    }
+  }
+#endif
   ResetAutoSaveAfterErrorResolution(
       SaveWithTrustedVaultErrorOutcome::kErrorResolutionAbandoned);
   DestroyPopups();
@@ -1690,6 +1765,9 @@ void ManagePasswordsUIController::Cleanup() {
   dialog_controller_.reset();
   auto_signin_toast_delegate_.reset();
   HideBubble(/*initiated_by_bubble_manager=*/false);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  last_saved_to_account_or_sync_ = false;
+#endif
   Observe(nullptr);
 }
 
@@ -1697,12 +1775,21 @@ void ManagePasswordsUIController::OnTriggerPostSaveCompromisedBubble(
     password_manager::PostSaveCompromisedHelper::BubbleType type,
     size_t count_compromised_passwords_) {
   using password_manager::PostSaveCompromisedHelper;
-  // If the controller changed the state in the mean time or the Sign-in promo
-  // is still open, don't show anything.
+  // If the controller changed the state in the mean time or a post-save
+  // sign-in / cross-device QR promo opened by this tab is open, don't show
+  // anything.
   if (passwords_data_.state() != password_manager::ui::MANAGE_STATE ||
       bubble_status_ != BubbleStatus::NOT_SHOWN) {
     return;
   }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (const auto* promo_controller =
+          CrossDeviceSigninQrPromoBubbleController::FromWebContents(
+              web_contents());
+      promo_controller && promo_controller->IsShowingBubble()) {
+    return;
+  }
+#endif
   password_manager::ui::State state;
   switch (type) {
     case PostSaveCompromisedHelper::BubbleType::kNoBubble:
@@ -1719,6 +1806,25 @@ void ManagePasswordsUIController::OnTriggerPostSaveCompromisedBubble(
   bubble_status_ = BubbleStatus::SHOULD_POP_UP;
   UpdateBubbleAndIconVisibility();
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+void ManagePasswordsUIController::PrepareForCrossDeviceSigninQrPromo() {
+  // `bubble_status_` intentionally stays `SHOWN_PENDING_ICON_UPDATE`
+  // (`IsShowingBubble() == true`) until `OnBubbleHidden()` runs so closing
+  // `PasswordSaveUpdateView` refreshes the omnibox icon for `MANAGE_STATE`.
+  // This does not block the replacement QR promo because
+  // `OnBubbleHiddenByController()` already clears `BubbleManager`'s active
+  // bubble controller.
+  if (IsShowingBubble()) {
+    if (auto* manager =
+            autofill::BubbleManager::GetForWebContents(web_contents())) {
+      manager->OnBubbleHiddenByController(*this,
+                                          /*show_next_bubble=*/false);
+    }
+  }
+  PasswordBubbleViewBase::ReleaseActionItemForReplacementBubble(web_contents());
+}
+#endif
 
 void ManagePasswordsUIController::OnMovePasswordToAccountStoreComplete(
     std::list<std::unique_ptr<MovePasswordToAccountStoreHelper>>::iterator
