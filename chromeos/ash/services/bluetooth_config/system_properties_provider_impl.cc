@@ -41,6 +41,21 @@ void SystemPropertiesProviderImpl::OnSessionStateChanged() {
   NotifyPropertiesChanged();
 }
 
+void SystemPropertiesProviderImpl::OnActiveSessionSwitched(
+    const session_manager::Session& session) {
+  TRACE_EVENT0("login",
+               "SystemPropertiesProviderImpl::OnActiveSessionSwitched");
+  // `ComputeModificationState()` only depends on the active session once a
+  // session has started and the screen is unlocked (including `LOGIN_SECONDARY`
+  // when adding a secondary user).
+  auto* session_manager = session_manager::SessionManager::Get();
+  if (!session_manager->IsSessionStarted() ||
+      session_manager->IsScreenLocked()) {
+    return;
+  }
+  NotifyPropertiesChanged();
+}
+
 void SystemPropertiesProviderImpl::OnPairedDevicesListChanged() {
   NotifyPropertiesChanged();
 }

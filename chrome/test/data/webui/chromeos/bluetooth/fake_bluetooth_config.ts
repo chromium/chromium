@@ -79,7 +79,7 @@ export class FakeBluetoothConfig implements CrosBluetoothConfigInterface {
   constructor() {
     this.systemProperties = {
       systemState: BluetoothSystemState.kDisabled,
-      modificationState: BluetoothModificationState.kCannotModifyBluetooth,
+      modificationState: BluetoothModificationState.kCanModifyBluetooth,
       pairedDevices: [],
     };
   }

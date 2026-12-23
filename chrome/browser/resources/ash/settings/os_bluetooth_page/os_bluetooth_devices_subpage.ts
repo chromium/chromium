@@ -19,7 +19,7 @@ import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js
 import {WebUiListenerMixin} from 'chrome://resources/ash/common/cr_elements/web_ui_listener_mixin.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {BluetoothSystemProperties, PairedBluetoothDeviceProperties} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothModificationState, BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {DeepLinkingMixin} from '../common/deep_linking_mixin.js';
@@ -226,10 +226,13 @@ export class SettingsBluetoothDevicesSubpageElement extends
   }
 
   private isToggleDisabled_(): boolean {
-    // TODO(crbug.com/1010321): Add check for modification state when variable
-    // is available.
+    if (!this.systemProperties) {
+      return false;
+    }
     return this.systemProperties.systemState ===
-        BluetoothSystemState.kUnavailable;
+        BluetoothSystemState.kUnavailable ||
+        this.systemProperties.modificationState !==
+        BluetoothModificationState.kCanModifyBluetooth;
   }
 
   private getOnOffString_(

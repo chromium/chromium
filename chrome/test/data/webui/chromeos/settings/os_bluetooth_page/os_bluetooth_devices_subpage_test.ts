@@ -12,7 +12,7 @@ import {setHidPreservingControllerForTesting} from 'chrome://resources/ash/commo
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {BluetoothSystemProperties, SystemPropertiesObserverInterface} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothModificationState, BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertFalse, assertGT, assertNotEquals, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createDefaultBluetoothDevice, FakeBluetoothConfig} from 'chrome://webui-test/chromeos/bluetooth/fake_bluetooth_config.js';
@@ -220,6 +220,43 @@ suite('<os-settings-bluetooth-devices-subpage>', () => {
     await flushTasks();
     assertToggleEnabledState(/*enabled=*/ false);
     assertTrue(enableBluetoothToggle.disabled);
+  });
+
+  test('Toggle button disabled when Bluetooth cannot be modified', async () => {
+    bluetoothConfig.setSystemState(BluetoothSystemState.kEnabled);
+    await init();
+
+    const enableBluetoothToggle =
+        bluetoothDevicesSubpage.shadowRoot!.querySelector<CrToggleElement>(
+            '#enableBluetoothToggle');
+    assertTrue(!!enableBluetoothToggle);
+    assertTrue(enableBluetoothToggle.checked);
+    assertFalse(enableBluetoothToggle.disabled);
+
+    // Switching to a secondary user (or locking the screen) marks Bluetooth
+    // unmodifiable and disables the toggle.
+    bluetoothConfig.setModificationState(
+        BluetoothModificationState.kCannotModifyBluetooth);
+    await flushTasks();
+    assertTrue(enableBluetoothToggle.disabled);
+    assertTrue(enableBluetoothToggle.checked);
+
+    enableBluetoothToggle.click();
+    await flushTasks();
+    assertEquals(
+        BluetoothSystemState.kEnabled,
+        bluetoothDevicesSubpage.systemProperties.systemState);
+    assertTrue(enableBluetoothToggle.checked);
+
+    // Switching back to the primary user re-enables the toggle.
+    bluetoothConfig.setModificationState(
+        BluetoothModificationState.kCanModifyBluetooth);
+    await flushTasks();
+    assertFalse(enableBluetoothToggle.disabled);
+
+    enableBluetoothToggle.click();
+    await flushTasks();
+    assertFalse(enableBluetoothToggle.checked);
   });
 
   test('Bluetooth toggle affects Fast Pair toggle', async () => {

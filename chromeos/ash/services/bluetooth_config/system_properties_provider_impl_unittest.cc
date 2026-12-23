@@ -99,9 +99,18 @@ class SystemPropertiesProviderImplTest : public testing::Test {
     provider_->FlushForTesting();
   }
 
+  // Switches the active session and transitions `SessionState` to `ACTIVE`
+  // (used after `SetSessionState(LOCKED)` to simulate unlock).
   void SwitchActiveUser(const AccountId& account_id) {
     session_manager::SessionManager::Get()->SwitchActiveSession(account_id);
     SetSessionState(session_manager::SessionState::ACTIVE);
+  }
+
+  // Switches the active session without modifying `SessionState` (simulates an
+  // in-session user switch while `SessionState` remains `ACTIVE`).
+  void SwitchActiveUserWithoutLocking(const AccountId& account_id) {
+    session_manager::SessionManager::Get()->SwitchActiveSession(account_id);
+    provider_->FlushForTesting();
   }
 
   void SetSessionState(session_manager::SessionState session_state) {
@@ -221,6 +230,46 @@ TEST_F(SystemPropertiesProviderImplTest, ModificationStateChanges) {
   ASSERT_EQ(8u, observer->received_properties_list().size());
   EXPECT_EQ(mojom::BluetoothModificationState::kCanModifyBluetooth,
             observer->received_properties_list()[7]->modification_state);
+}
+
+TEST_F(SystemPropertiesProviderImplTest,
+       ModificationStateChangesOnActiveSessionSwitch) {
+  std::unique_ptr<FakeSystemPropertiesObserver> observer = Observe();
+  LogIn(kUser1AccountId);
+  LogIn(kUser2AccountId);
+  ASSERT_EQ(mojom::BluetoothModificationState::kCanModifyBluetooth,
+            observer->received_properties_list().back()->modification_state);
+
+  // Switch directly from the primary user to the secondary user without
+  // locking. `SessionState` stays `ACTIVE`, so observers must be notified via
+  // `OnActiveSessionSwitched()`.
+  size_t count = observer->received_properties_list().size();
+  SwitchActiveUserWithoutLocking(kUser2AccountId);
+  ASSERT_EQ(count + 1, observer->received_properties_list().size());
+  EXPECT_EQ(mojom::BluetoothModificationState::kCannotModifyBluetooth,
+            observer->received_properties_list().back()->modification_state);
+
+  // Switch back to the primary user without locking.
+  SwitchActiveUserWithoutLocking(kUser1AccountId);
+  ASSERT_EQ(count + 2, observer->received_properties_list().size());
+  EXPECT_EQ(mojom::BluetoothModificationState::kCanModifyBluetooth,
+            observer->received_properties_list().back()->modification_state);
+
+  // Switching the active user while `LOGIN_SECONDARY` is showing (adding a
+  // secondary user before `ACTIVE` is restored) must still notify observers.
+  SetSessionState(session_manager::SessionState::LOGIN_SECONDARY);
+  count = observer->received_properties_list().size();
+  SwitchActiveUserWithoutLocking(kUser2AccountId);
+  ASSERT_EQ(count + 1, observer->received_properties_list().size());
+  EXPECT_EQ(mojom::BluetoothModificationState::kCannotModifyBluetooth,
+            observer->received_properties_list().back()->modification_state);
+
+  // Switching the active session while locked must not emit an extra
+  // notification because `ComputeModificationState()` stays unmodifiable.
+  SetSessionState(session_manager::SessionState::LOCKED);
+  count = observer->received_properties_list().size();
+  SwitchActiveUserWithoutLocking(kUser1AccountId);
+  EXPECT_EQ(count, observer->received_properties_list().size());
 }
 
 TEST_F(SystemPropertiesProviderImplTest, DisconnectToStopObserving) {

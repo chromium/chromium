@@ -19,7 +19,7 @@ import {getInstance as getAnnouncerInstance} from 'chrome://resources/ash/common
 import {I18nMixin} from 'chrome://resources/ash/common/cr_elements/i18n_mixin.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {BluetoothSystemProperties, PairedBluetoothDeviceProperties} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothModificationState, BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {RouteOriginMixin} from '../common/route_origin_mixin.js';
@@ -135,14 +135,21 @@ export class SettingsBluetoothSummaryElement extends
                                     this.i18n('bluetoothDisabledA11YLabel'));
   }
 
+  private isBluetoothUnavailable_(): boolean {
+    if (!this.systemProperties) {
+      return false;
+    }
+    return this.systemProperties.systemState ===
+        BluetoothSystemState.kUnavailable;
+  }
+
   private isToggleDisabled_(): boolean {
     if (!this.systemProperties) {
       return false;
     }
-    // TODO(crbug.com/1010321): Add check for modification state when variable
-    // is available.
-    return this.systemProperties.systemState ===
-        BluetoothSystemState.kUnavailable;
+    return this.isBluetoothUnavailable_() ||
+        this.systemProperties.modificationState !==
+        BluetoothModificationState.kCanModifyBluetooth;
   }
 
   private getSecondaryLabel_(labelType: LabelType): string {
@@ -211,7 +218,7 @@ export class SettingsBluetoothSummaryElement extends
   }
 
   private shouldShowSubpageArrow_(): boolean {
-    if (this.isToggleDisabled_()) {
+    if (this.isBluetoothUnavailable_()) {
       return false;
     }
 
@@ -228,13 +235,15 @@ export class SettingsBluetoothSummaryElement extends
   }
 
   private onWrapperClick_(): void {
-    if (this.isToggleDisabled_()) {
+    if (this.isBluetoothUnavailable_()) {
       return;
     }
 
     if (this.systemProperties.systemState === BluetoothSystemState.kDisabled ||
         this.systemProperties.systemState === BluetoothSystemState.kDisabling) {
-      this.updateBluetoothState_(true);
+      if (!this.isToggleDisabled_()) {
+        this.updateBluetoothState_(true);
+      }
       return;
     }
     this.navigateToBluetoothDevicesSubpage_();

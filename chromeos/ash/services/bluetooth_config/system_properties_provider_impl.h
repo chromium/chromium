@@ -40,6 +40,8 @@ class SystemPropertiesProviderImpl
 
   // SessionManagerObserver:
   void OnSessionStateChanged() override;
+  void OnActiveSessionSwitched(
+      const session_manager::Session& session) override;
 
   // DeviceCache::Observer:
   void OnPairedDevicesListChanged() override;

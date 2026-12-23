@@ -11,7 +11,7 @@ import {setBluetoothConfigForTesting} from 'chrome://resources/ash/common/blueto
 import {setHidPreservingControllerForTesting} from 'chrome://resources/ash/common/bluetooth/hid_preserving_bluetooth_state_controller.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {BluetoothSystemProperties, SystemPropertiesObserverInterface} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
-import {BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
+import {BluetoothModificationState, BluetoothSystemState, DeviceConnectionState} from 'chrome://resources/mojo/chromeos/ash/services/bluetooth_config/public/mojom/cros_bluetooth_config.mojom-webui.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {assertEquals, assertFalse, assertNotEquals, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createDefaultBluetoothDevice, FakeBluetoothConfig} from 'chrome://webui-test/chromeos/bluetooth/fake_bluetooth_config.js';
@@ -239,6 +239,57 @@ suite('<os-settings-bluetooth-summary>', () => {
     await flushTasks();
     assertTrue(enableBluetoothToggle.disabled);
     assertFalse(enableBluetoothToggle.checked);
+  });
+
+  test('Toggle button disabled when Bluetooth cannot be modified', async () => {
+    await init();
+    bluetoothConfig.setSystemState(BluetoothSystemState.kEnabled);
+    await flushTasks();
+
+    const enableBluetoothToggle =
+        bluetoothSummary.shadowRoot!.querySelector<CrToggleElement>(
+            '#enableBluetoothToggle');
+    const linkWrapper = bluetoothSummary.shadowRoot!.querySelector<HTMLElement>(
+        '.link-wrapper');
+    assertTrue(!!enableBluetoothToggle);
+    assertTrue(!!linkWrapper);
+    assertTrue(enableBluetoothToggle.checked);
+    assertFalse(enableBluetoothToggle.disabled);
+
+    bluetoothConfig.setModificationState(
+        BluetoothModificationState.kCannotModifyBluetooth);
+    await flushTasks();
+    assertTrue(enableBluetoothToggle.disabled);
+    // Navigation remains available while Bluetooth is enabled but unmodifiable.
+    assertTrue(
+        !!bluetoothSummary.shadowRoot!.querySelector('#arrowIconButton'));
+
+    enableBluetoothToggle.click();
+    await flushTasks();
+    assertEquals(
+        BluetoothSystemState.kEnabled,
+        bluetoothSummary.systemProperties.systemState);
+
+    // Clicking the summary row while Bluetooth is disabled must not power it on
+    // when Bluetooth cannot be modified.
+    bluetoothConfig.setSystemState(BluetoothSystemState.kDisabled);
+    await flushTasks();
+    linkWrapper.click();
+    await flushTasks();
+    assertEquals(
+        BluetoothSystemState.kDisabled,
+        bluetoothSummary.systemProperties.systemState);
+
+    bluetoothConfig.setModificationState(
+        BluetoothModificationState.kCanModifyBluetooth);
+    await flushTasks();
+    assertFalse(enableBluetoothToggle.disabled);
+
+    linkWrapper.click();
+    await flushTasks();
+    assertEquals(
+        BluetoothSystemState.kEnabling,
+        bluetoothSummary.systemProperties.systemState);
   });
 
   test('UI states test', async () => {
