@@ -36,6 +36,7 @@
 #include "components/embedder_support/switches.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -44,6 +45,7 @@
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/api/test/test_api.h"
 #include "extensions/browser/browsertest_util.h"
@@ -190,6 +192,14 @@ class MessagingApiTest : public ExtensionApiTest {
     ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
 
     ResultCatcher catcher;
+    content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+    // Wait for hit-test data and a post-ready main-thread frame commit so
+    // neither Viz hit-testing nor renderer-side paint-holding (deferred
+    // commits before FCP on HTTP pages) drops the simulated click.
+    content::WaitForHitTestData(main_frame);
+    content::MainThreadFrameObserver frame_observer(
+        main_frame->GetRenderWidgetHost());
+    frame_observer.Wait();
     content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents);
     content::SimulateMouseClick(web_contents, 0,
                                 blink::WebMouseEvent::Button::kLeft);
