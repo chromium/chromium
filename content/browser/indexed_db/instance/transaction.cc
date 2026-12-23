@@ -594,8 +594,8 @@ Status Transaction::DoPut(int64_t object_store_id,
     TRACE_EVENT1("IndexedDB", "Database::PutOperation.UpdateIndexes", "txn.id",
                  id());
     for (const auto& writer : index_writers) {
-      writer->WriteIndexKeys(*new_record, BackingStoreTransaction(),
-                             object_store_id);
+      IDB_RETURN_IF_ERROR(writer->WriteIndexKeys(
+          *new_record, BackingStoreTransaction(), object_store_id));
     }
   }
 

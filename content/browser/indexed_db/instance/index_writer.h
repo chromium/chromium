@@ -42,9 +42,10 @@ class IndexWriter {
       int64_t index_id,
       const blink::IndexedDBKey& primary_key) const;
 
-  Status WriteIndexKeys(const BackingStore::RecordIdentifier& record,
-                        BackingStore::Transaction* transaction,
-                        int64_t object_store_id) const;
+  [[nodiscard]] Status WriteIndexKeys(
+      const BackingStore::RecordIdentifier& record,
+      BackingStore::Transaction* transaction,
+      int64_t object_store_id) const;
 
   IndexWriter(const IndexWriter&) = delete;
   IndexWriter& operator=(const IndexWriter&) = delete;
