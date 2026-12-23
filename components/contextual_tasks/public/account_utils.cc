@@ -134,4 +134,22 @@ bool IsSignedInToBrowserWithValidCredentials(
       primary_account);
 }
 
+bool IsSignedInToBrowserAndWeb(signin::IdentityManager* identity_manager) {
+  if (!IsSignedInToBrowserWithValidCredentials(identity_manager)) {
+    return false;
+  }
+
+  const CoreAccountInfo primary_account =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  const signin::AccountsInCookieJarInfo accounts_in_cookie_jar =
+      identity_manager->GetAccountsInCookieJar();
+  for (const gaia::ListedAccount& account :
+       accounts_in_cookie_jar.GetValidSignedInAccounts()) {
+    if (account.gaia_id == primary_account.gaia) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace contextual_tasks

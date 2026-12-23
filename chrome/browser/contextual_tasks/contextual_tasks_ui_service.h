@@ -448,6 +448,11 @@ class ContextualTasksUiService : public KeyedService {
   // Return whether the cookie jar contains the primary account.
   virtual bool CookieJarContainsPrimaryAccount();
 
+  // Return whether the primary account is signed into the browser with valid
+  // credentials and is signed in on the web. See
+  // `contextual_tasks::IsSignedInToBrowserAndWeb()`.
+  virtual bool IsSignedInToBrowserAndWeb();
+
   // Returns the eligibility manager.
   virtual ContextualTasksEligibilityManager* GetEligibilityManager() const;
 

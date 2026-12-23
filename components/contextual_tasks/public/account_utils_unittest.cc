@@ -347,4 +347,67 @@ TEST_F(AccountUtilsTest,
       identity_test_environment_.identity_manager()));
 }
 
+TEST_F(AccountUtilsTest, IsSignedInToBrowserAndWeb_NullIdentityManager) {
+  EXPECT_FALSE(IsSignedInToBrowserAndWeb(nullptr));
+}
+
+TEST_F(AccountUtilsTest, IsSignedInToBrowserAndWeb_NotSignedInToBrowser) {
+  // Web-only sign-in: the account is in the cookie jar but is not the primary
+  // account of the browser.
+  AccountInfo account =
+      identity_test_environment_.MakeAccountAvailable("user@example.com");
+  identity_test_environment_.SetCookieAccounts(
+      {{std::string(account.GetEmail()), account.GetGaiaId()}});
+  EXPECT_FALSE(
+      IsSignedInToBrowserAndWeb(identity_test_environment_.identity_manager()));
+}
+
+TEST_F(AccountUtilsTest, IsSignedInToBrowserAndWeb_NotInCookieJar) {
+  identity_test_environment_.MakePrimaryAccountAvailable(
+      "primary@example.com", signin::ConsentLevel::kSignin);
+  identity_test_environment_.SetCookieAccounts(
+      {{"other@example.com", GaiaId("other_gaia")}});
+  EXPECT_FALSE(
+      IsSignedInToBrowserAndWeb(identity_test_environment_.identity_manager()));
+}
+
+TEST_F(AccountUtilsTest, IsSignedInToBrowserAndWeb_SignedInToBrowserAndWeb) {
+  AccountInfo primary_account =
+      identity_test_environment_.MakePrimaryAccountAvailable(
+          "primary@example.com", signin::ConsentLevel::kSignin);
+  identity_test_environment_.SetCookieAccounts(
+      {{"other@example.com", GaiaId("other_gaia")},
+       {std::string(primary_account.GetEmail()), primary_account.GetGaiaId()}});
+  EXPECT_TRUE(
+      IsSignedInToBrowserAndWeb(identity_test_environment_.identity_manager()));
+}
+
+TEST_F(AccountUtilsTest, IsSignedInToBrowserAndWeb_SignedOutOnWeb) {
+  // After a web sign-out, Gaia keeps the account in the cookie jar but marks
+  // it as signed out.
+  AccountInfo primary_account =
+      identity_test_environment_.MakePrimaryAccountAvailable(
+          "primary@example.com", signin::ConsentLevel::kSignin);
+  identity_test_environment_.SetCookieAccounts(
+      {{std::string(primary_account.GetEmail()), primary_account.GetGaiaId(),
+        /*signed_out=*/true}});
+  EXPECT_FALSE(
+      IsSignedInToBrowserAndWeb(identity_test_environment_.identity_manager()));
+}
+
+TEST_F(AccountUtilsTest, IsSignedInToBrowserAndWeb_PersistentAuthError) {
+  AccountInfo primary_account =
+      identity_test_environment_.MakePrimaryAccountAvailable(
+          "primary@example.com", signin::ConsentLevel::kSignin);
+  identity_test_environment_.SetCookieAccounts(
+      {{std::string(primary_account.GetEmail()), primary_account.GetGaiaId()}});
+  identity_test_environment_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary_account.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_FALSE(
+      IsSignedInToBrowserAndWeb(identity_test_environment_.identity_manager()));
+}
+
 }  // namespace contextual_tasks

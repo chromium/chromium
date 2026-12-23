@@ -124,6 +124,10 @@ bool TestContextualTasksUiService::CookieJarContainsPrimaryAccount() {
   return is_signed_in_;
 }
 
+bool TestContextualTasksUiService::IsSignedInToBrowserAndWeb() {
+  return is_signed_in_;
+}
+
 bool TestContextualTasksUiService::IsUrlForPrimaryAccount(const GURL& url) {
   return is_signed_in_;
 }

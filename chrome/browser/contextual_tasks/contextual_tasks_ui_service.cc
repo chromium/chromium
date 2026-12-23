@@ -3553,6 +3553,10 @@ bool ContextualTasksUiService::CookieJarContainsPrimaryAccount() {
   return contextual_tasks::CookieJarContainsPrimaryAccount(identity_manager_);
 }
 
+bool ContextualTasksUiService::IsSignedInToBrowserAndWeb() {
+  return contextual_tasks::IsSignedInToBrowserAndWeb(identity_manager_);
+}
+
 ContextualTasksEligibilityManager*
 ContextualTasksUiService::GetEligibilityManager() const {
   return eligibility_manager_.get();

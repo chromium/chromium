@@ -14,6 +14,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
@@ -32,6 +33,7 @@
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_page.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
@@ -70,6 +72,7 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/list_accounts_test_utils.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -87,6 +90,7 @@
 #include "google_apis/gaia/gaia_auth_test_util.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/url_util.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_options.h"
@@ -6164,6 +6168,56 @@ TEST_F(ContextualTasksUiTest,
       ContextualTasksUIBase::GetContextualTasksLoadTimeData(profile_).FindBool(
           "isSignedIn"),
       true);
+}
+
+// The legacy zero state greets the user by the Chrome profile's GAIA name.
+// That name sticks around after the user signs out of Google on the web
+// (Chrome may keep the primary account signed in, possibly in a paused state),
+// so the greeting must follow the web sign-in state instead, or a panel rebuilt
+// after a web sign-out would still greet the signed-out user by name.
+TEST_F(ContextualTasksUiTest,
+       GetContextualTasksLoadTimeData_ZeroStateGreetingFollowsWebSignIn) {
+  ProfileAttributesEntry* entry =
+      testing_profile_manager_->profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile_->GetPath());
+  ASSERT_NE(entry, nullptr);
+  entry->SetGAIAGivenName(u"Josh");
+
+  // Signed in to Chrome, and the primary account is signed in on the web.
+  AccountInfo account_info = identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  identity_test_env()->SetCookieAccounts(
+      {{std::string(account_info.GetEmail()), account_info.GetGaiaId()}});
+  base::DictValue dict =
+      ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+  ASSERT_NE(dict.FindString("friendlyZeroStateGaiaName"), nullptr);
+  EXPECT_EQ(*dict.FindString("friendlyZeroStateGaiaName"), "Josh");
+
+  // The user signed out of Google on the web: Gaia lists the account in the
+  // cookie jar as signed out, while the Chrome profile keeps its GAIA name.
+  identity_test_env()->SetCookieAccounts(
+      {{std::string(account_info.GetEmail()), account_info.GetGaiaId(),
+        /*signed_out=*/true}});
+  dict = ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+  ASSERT_NE(dict.FindString("friendlyZeroStateGaiaName"), nullptr);
+  EXPECT_TRUE(dict.FindString("friendlyZeroStateGaiaName")->empty());
+  ASSERT_NE(dict.FindString("friendlyZeroStateTitle"), nullptr);
+  EXPECT_EQ(*dict.FindString("friendlyZeroStateTitle"),
+            l10n_util::GetStringUTF8(
+                IDS_AI_MODE_FRIENDLY_ZERO_STATE_TITLE_WITHOUT_NAME));
+
+  // The primary account's credentials were invalidated (sign-in paused), even
+  // though the cookie jar still lists it as signed in.
+  identity_test_env()->SetCookieAccounts(
+      {{std::string(account_info.GetEmail()), account_info.GetGaiaId()}});
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account_info.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_CLIENT));
+  dict = ContextualTasksUI::GetContextualTasksLoadTimeData(profile_);
+  ASSERT_NE(dict.FindString("friendlyZeroStateGaiaName"), nullptr);
+  EXPECT_TRUE(dict.FindString("friendlyZeroStateGaiaName")->empty());
 }
 
 TEST_F(ContextualTasksUiTest, TrackedElementsRegistered_PostRearchitecture) {

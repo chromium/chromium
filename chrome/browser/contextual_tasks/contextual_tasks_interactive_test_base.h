@@ -86,6 +86,7 @@ class TestContextualTasksUiService : public ContextualTasksUiService {
 
   bool IsSignedInToBrowserWithValidCredentials() override;
   bool CookieJarContainsPrimaryAccount() override;
+  bool IsSignedInToBrowserAndWeb() override;
   bool IsUrlForPrimaryAccount(const GURL& url) override;
   void SetSignedIn(bool is_signed_in);
   void GetAccessToken(

@@ -51,6 +51,13 @@ bool CookieJarContainsPrimaryAccount(signin::IdentityManager* identity_manager);
 bool IsSignedInToBrowserWithValidCredentials(
     signin::IdentityManager* identity_manager);
 
+// Returns true if the primary account is signed in to the browser with valid
+// credentials (see `IsSignedInToBrowserWithValidCredentials()`) and is signed
+// in on the web, i.e. the cookie jar lists it as a valid, signed-in account.
+// After a web sign-out, Gaia keeps the account listed in the cookie jar as
+// signed out, which does not count.
+bool IsSignedInToBrowserAndWeb(signin::IdentityManager* identity_manager);
+
 }  // namespace contextual_tasks
 
 #endif  // COMPONENTS_CONTEXTUAL_TASKS_PUBLIC_ACCOUNT_UTILS_H_
