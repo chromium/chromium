@@ -25,6 +25,8 @@ class CountryNamesForLocale final {
 
   ~CountryNamesForLocale();
 
+  const base::i18n::LanguageTag& locale() const { return locale_; }
+
   // Returns the country code corresponding to the `country_name` localized to
   // `locale_`. Returns an empty string if no matching country code can be
   // found.
@@ -46,6 +48,15 @@ class CountryNamesForLocale final {
   // corresponding to the target localized country name.
   std::map<std::string, std::string> localized_names_;
 };
+
+// Returns the 2-letter ISO 3166-1 alpha-2 country code matching `country_name`
+// localized to `locale`, or an empty string if no match is found. Scans country
+// names on demand without allocating a persistent lookup table, and skips raw
+// 2-letter ISO code fallbacks (already covered by `CountryNames`). Matching
+// `l10n_util::GetDisplayNameForCountry()`, unbundled locales on non-iOS fall
+// back to the default ICU locale.
+std::string FindCountryCodeForLocale(std::u16string_view country_name,
+                                     const base::i18n::LanguageTag& locale);
 
 }  // namespace autofill
 #endif  // COMPONENTS_AUTOFILL_CORE_BROWSER_GEO_COUNTRY_NAMES_FOR_LOCALE_H_

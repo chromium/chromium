@@ -4,12 +4,16 @@
 
 #include "components/autofill/core/browser/geo/country_names.h"
 
+#include <array>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/i18n/language_tag.h"
 #include "base/strings/utf_string_conversions.h"
+#include "components/autofill/core/browser/geo/country_data.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/icu/source/common/unicode/locid.h"
 
 using base::ASCIIToUTF16;
 
@@ -112,6 +116,65 @@ TEST(CountryNamesTest, EmptyCountryNameHasEmptyCountryCode) {
       TestCountryNames(base::i18n::GetKnownLanguageTag("en"))
           .GetCountryCode(std::u16string());
   EXPECT_TRUE(country_code.empty()) << country_code;
+}
+
+// Verifies that ISO 3166-1 alpha-3 codes map to their alpha-2 country codes
+// case-insensitively across all supported countries with an ICU alpha-3 code.
+TEST(CountryNamesTest, GetCountryCode_Iso3CountryCodes) {
+  TestCountryNames en_us_names(base::i18n::GetKnownLanguageTag("en-US"));
+  EXPECT_EQ(en_us_names.GetCountryCode(u"DEU"), "DE");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"deu"), "DE");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"POL"), "PL");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"FRA"), "FR");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"GBR"), "GB");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"JPN"), "JP");
+
+  for (const FixedCountryCode& country_code :
+       CountryDataMap::GetInstance()->country_codes()) {
+    const std::string iso3_code =
+        icu::Locale(nullptr, std::string(country_code).c_str())
+            .getISO3Country();
+    if (!iso3_code.empty()) {
+      EXPECT_EQ(en_us_names.GetCountryCode(ASCIIToUTF16(iso3_code)),
+                std::string_view(country_code));
+    }
+  }
+}
+
+// Verifies that `GetCountryCodeWithFallbackLocales()` falls back to scanning
+// `fallback_locales` in order when the country name is not recognized by
+// `GetCountryCode()`.
+TEST(CountryNamesTest, GetCountryCodeWithFallbackLocales) {
+  TestCountryNames en_us_names(base::i18n::GetKnownLanguageTag("en-US"));
+
+  // Not recognized in en-US or native names alone.
+  EXPECT_EQ(en_us_names.GetCountryCode(u"Vereinigte Staaten"), "");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"Polen"), "");
+  EXPECT_EQ(en_us_names.GetCountryCode(u"Niemcy"), "");
+
+  const std::array<base::i18n::LanguageTag, 3> locales = {
+      base::i18n::GetKnownLanguageTag("und"),
+      base::i18n::GetKnownLanguageTag("de"),
+      base::i18n::GetKnownLanguageTag("pl"),
+  };
+
+  // Resolved via German and Polish fallback locales.
+  EXPECT_EQ(en_us_names.GetCountryCodeWithFallbackLocales(u"Vereinigte Staaten",
+                                                          locales),
+            "US");
+  EXPECT_EQ(en_us_names.GetCountryCodeWithFallbackLocales(u"Polen", locales),
+            "PL");
+  EXPECT_EQ(en_us_names.GetCountryCodeWithFallbackLocales(u"Niemcy", locales),
+            "DE");
+  // Common codes, native names, and English continue to work.
+  EXPECT_EQ(en_us_names.GetCountryCodeWithFallbackLocales(u"DEU", locales),
+            "DE");
+  EXPECT_EQ(
+      en_us_names.GetCountryCodeWithFallbackLocales(u"United States", locales),
+      "US");
+  // Unrecognized names return empty.
+  EXPECT_EQ(en_us_names.GetCountryCodeWithFallbackLocales(u"Atlantis", locales),
+            "");
 }
 
 }  // namespace

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/containers/map_util.h"
+#include "base/containers/span.h"
 #include "base/i18n/case_conversion.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/i18n/language_tag.h"
@@ -101,6 +102,31 @@ const std::string& CountryNames::GetCountryCode(
 
   // Finally, check country names localized to US English, unless done already.
   return country_names_for_default_locale_.GetCountryCode(country);
+}
+
+std::string CountryNames::GetCountryCodeWithFallbackLocales(
+    std::u16string_view country_name,
+    base::span<const base::i18n::LanguageTag> fallback_locales) const {
+  if (const std::string& result = GetCountryCode(country_name);
+      !result.empty()) {
+    return result;
+  }
+
+  for (const base::i18n::LanguageTag& locale : fallback_locales) {
+    // Skip locales already covered by `GetCountryCode()`.
+    if (locale == country_names_for_application_locale_.locale() ||
+        locale == kDefaultLocale ||
+        locale == base::i18n::GetKnownLanguageTag("en")) {
+      continue;
+    }
+    if (std::string country_code =
+            FindCountryCodeForLocale(country_name, locale);
+        !country_code.empty()) {
+      return country_code;
+    }
+  }
+
+  return std::string();
 }
 
 }  // namespace autofill

@@ -17,7 +17,9 @@
 #include "base/check_op.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
+#include "base/i18n/icu4c_tag_converter.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/string_compare.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "components/autofill/core/browser/geo/country_data.h"
@@ -130,6 +132,48 @@ const std::string& CountryNamesForLocale::GetCountryCode(
   }
 
   return base::EmptyString();
+}
+
+std::string FindCountryCodeForLocale(std::u16string_view country_name,
+                                     const base::i18n::LanguageTag& locale) {
+  // Reject "und" as well as tags with an undetermined language such as
+  // "und-BR".
+  if (country_name.empty() || country_name.size() > kMaxStringLength ||
+      locale.language_subtag() == "und") {
+    return std::string();
+  }
+
+  const icu::Locale icu_locale =
+      base::i18n::IcuLocaleConverter::GetInstance().FromLanguageTag(locale);
+  if (icu_locale.isBogus()) {
+    return std::string();
+  }
+
+  const std::unique_ptr<icu::Collator> collator = CreateCollator(icu_locale);
+  if (!collator) {
+    return std::string();
+  }
+
+  for (const FixedCountryCode& country_code :
+       CountryDataMap::GetInstance()->country_codes()) {
+    const std::u16string localized_name = l10n_util::GetDisplayNameForCountry(
+        std::string_view(country_code), locale);
+    // `l10n_util::GetDisplayNameForCountry()` may return an empty string or
+    // fall back to the raw 2-letter ISO code when a name is missing. Skip those
+    // because `UCOL_SHIFTED` ignores whitespace and punctuation (e.g., "N/A"
+    // would match "NA", and "---" would match "").
+    if (localized_name.empty() ||
+        base::EqualsCaseInsensitiveASCII(localized_name,
+                                         std::string_view(country_code))) {
+      continue;
+    }
+    if (base::i18n::CompareString16WithCollator(*collator, country_name,
+                                                localized_name) == UCOL_EQUAL) {
+      return std::string(country_code);
+    }
+  }
+
+  return std::string();
 }
 
 }  // namespace autofill

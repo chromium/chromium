@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/containers/span.h"
 #include "base/no_destructor.h"
 #include "components/autofill/core/browser/geo/country_names_for_locale.h"
 
@@ -32,6 +33,15 @@ class CountryNames {
   // Returns the country code corresponding to the `country_name` queried for
   // the application and default locale.
   const std::string& GetCountryCode(std::u16string_view country_name) const;
+
+  // Like `GetCountryCode()`, but if no match is found, falls back to scanning
+  // `fallback_locales` in order. Unlike `GetCountryCode()`'s cached lookup,
+  // misses perform an uncached O(fallback_locales.size() * countries) scan, so
+  // avoid calling this in tight loops (e.g., per `<select>` option). Callers
+  // should pass deduplicated locales.
+  std::string GetCountryCodeWithFallbackLocales(
+      std::u16string_view country_name,
+      base::span<const base::i18n::LanguageTag> fallback_locales) const;
 
  protected:
   // Create CountryNames for `locale`. Protected for testing.
