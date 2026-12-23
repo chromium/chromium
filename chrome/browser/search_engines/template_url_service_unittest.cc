@@ -3645,6 +3645,71 @@ TEST_P(TemplateURLServiceEnterpriseSearchForSiteSearch,
 }
 
 TEST_P(TemplateURLServiceEnterpriseSearchForSiteSearch,
+       UpdateProviderFaviconsIgnoresNonHttpUrl) {
+  constexpr char kKeyword[] = "enterprise_search";
+  constexpr char kKeywordWithAt[] = "@enterprise_search";
+  const GURL kDataFaviconUrl(
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC"
+      "AAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+
+  test_util()->ResetModel(/*verify_load=*/true);
+
+  EnterpriseSearchManager::OwnedTemplateURLDataVector
+      initial_enterprise_search_engines;
+  initial_enterprise_search_engines.push_back(
+      CreateEnterpriseSearchEntry(kKeyword, /*featured_by_policy=*/false));
+  initial_enterprise_search_engines.push_back(
+      CreateEnterpriseSearchEntry(kKeywordWithAt, /*featured_by_policy=*/true));
+
+  SetManagedSearchSettingsPreference(initial_enterprise_search_engines,
+                                     test_util()->profile());
+
+  model()->UpdateProviderFavicons(
+      GURL("https://enterprise_search.com/q=searchTerm"), kDataFaviconUrl);
+
+  for (auto& engine : initial_enterprise_search_engines) {
+    const TemplateURL* actual_turl =
+        model()->GetTemplateURLForKeyword(engine->keyword());
+    ASSERT_TRUE(actual_turl);
+    ExpectSimilar(engine.get(), &actual_turl->data());
+  }
+}
+
+TEST_P(TemplateURLServiceEnterpriseSearchForSiteSearch,
+       PolicyMergeResetsNonHttpFaviconUrl) {
+  constexpr char kKeyword[] = "enterprise_search";
+  const GURL kDataFaviconUrl(
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC"
+      "AAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+
+  test_util()->ResetModel(/*verify_load=*/true);
+
+  EnterpriseSearchManager::OwnedTemplateURLDataVector engines_with_data_favicon;
+  auto engine_with_data =
+      CreateEnterpriseSearchEntry(kKeyword, /*featured_by_policy=*/false);
+  engine_with_data->favicon_url = kDataFaviconUrl;
+  engines_with_data_favicon.push_back(std::move(engine_with_data));
+  SetManagedSearchSettingsPreference(engines_with_data_favicon,
+                                     test_util()->profile());
+  ASSERT_TRUE(model()->GetTemplateURLForKeyword(u"enterprise_search"));
+  EXPECT_EQ(
+      kDataFaviconUrl,
+      model()->GetTemplateURLForKeyword(u"enterprise_search")->favicon_url());
+
+  EnterpriseSearchManager::OwnedTemplateURLDataVector
+      initial_enterprise_search_engines;
+  initial_enterprise_search_engines.push_back(
+      CreateEnterpriseSearchEntry(kKeyword, /*featured_by_policy=*/false));
+  SetManagedSearchSettingsPreference(initial_enterprise_search_engines,
+                                     test_util()->profile());
+  const TemplateURL* merged_turl =
+      model()->GetTemplateURLForKeyword(u"enterprise_search");
+  ASSERT_TRUE(merged_turl);
+  EXPECT_EQ(GURL("https://enterprise_search.com/favicon.ico"),
+            merged_turl->favicon_url());
+}
+
+TEST_P(TemplateURLServiceEnterpriseSearchForSiteSearch,
        UpdatesIsActiveWhenEnforcedByPolicy) {
   constexpr char kKeyword1[] = "enterprise_search_1";
   constexpr char kKeyword1WithAt[] = "@enterprise_search_1";

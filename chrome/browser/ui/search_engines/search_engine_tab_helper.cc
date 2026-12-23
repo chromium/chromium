@@ -328,14 +328,15 @@ void SearchEngineTabHelper::GenerateKeywordIfNecessary(
   CHECK(controller.GetLastCommittedEntry(), base::NotFatalUntil::M162);
   const GURL& current_favicon =
       controller.GetLastCommittedEntry()->GetFavicon().url;
-  // If the favicon url isn't valid, it means there really isn't a favicon, or
-  // the favicon url wasn't obtained before the load started. This assumes the
-  // latter.
+  // If the favicon url isn't a valid HTTP(S) url, either there isn't a usable
+  // favicon or the favicon url wasn't obtained before the load started. This
+  // assumes the latter.
   // TODO(sky): Need a way to set the favicon that doesn't involve generating
   // its url.
-  if (current_favicon.is_valid()) {
+  if (current_favicon.is_valid() && current_favicon.SchemeIsHTTPOrHTTPS()) {
     data.favicon_url = current_favicon;
-  } else if (handle->GetReferrer().url.is_valid()) {
+  } else if (handle->GetReferrer().url.is_valid() &&
+             handle->GetReferrer().url.SchemeIsHTTPOrHTTPS()) {
     data.favicon_url =
         TemplateURL::GenerateFaviconURL(handle->GetReferrer().url);
   }

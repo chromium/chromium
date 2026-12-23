@@ -925,10 +925,14 @@ struct AutocompleteMatch {
   // The dominant color can be used to paint an image placeholder while fetching
   // the image. The value is a hex string (for example, "#424242").
   std::string image_dominant_color;
+  // Only trusted sources (e.g., browser-encoded images or Google Suggest
+  // responses) may supply `data:` URIs, as they are rendered directly in WebUI
+  // without passing through SanitizedImageSource.
   GURL image_url;
 
   // Optional icon URL. Providers may set this to override the default icon for
-  // the match.
+  // the match. Only trusted sources may supply `data:` URIs, as they are
+  // rendered directly in WebUI without passing through SanitizedImageSource.
   GURL icon_url;
 
   // Used for document suggestions to show the mime-corresponding icons.

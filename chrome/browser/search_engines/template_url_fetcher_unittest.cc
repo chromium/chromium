@@ -95,11 +95,13 @@ class TemplateURLFetcherTest : public testing::Test {
   // Schedules the download of the url.
   void StartDownload(const std::u16string& keyword,
                      const std::string& osdd_file_name,
-                     bool check_that_file_exists);
+                     bool check_that_file_exists,
+                     const GURL& favicon_url = GURL());
   void StartDownload(const std::u16string& keyword,
                      const std::string& osdd_file_name,
                      const url::Origin& initiator,
-                     bool check_that_file_exists);
+                     bool check_that_file_exists,
+                     const GURL& favicon_url = GURL());
 
   // Handles an incoming request.
   bool HandleRequest(content::URLLoaderInterceptor::RequestParams* params) {
@@ -158,15 +160,17 @@ void TemplateURLFetcherTest::RequestCompletedCallback() {
 
 void TemplateURLFetcherTest::StartDownload(const std::u16string& keyword,
                                            const std::string& osdd_file_name,
-                                           bool check_that_file_exists) {
+                                           bool check_that_file_exists,
+                                           const GURL& favicon_url) {
   StartDownload(keyword, osdd_file_name, url::Origin::Create(GURL()),
-                check_that_file_exists);
+                check_that_file_exists, favicon_url);
 }
 
 void TemplateURLFetcherTest::StartDownload(const std::u16string& keyword,
                                            const std::string& osdd_file_name,
                                            const url::Origin& initiator,
-                                           bool check_that_file_exists) {
+                                           bool check_that_file_exists,
+                                           const GURL& favicon_url) {
   if (check_that_file_exists) {
     base::FilePath osdd_full_path;
     ASSERT_TRUE(GetTestFilePath(osdd_file_name, &osdd_full_path));
@@ -176,7 +180,6 @@ void TemplateURLFetcherTest::StartDownload(const std::u16string& keyword,
 
   // Start the fetch.
   GURL osdd_url("http://some.url/" + osdd_file_name);
-  GURL favicon_url;
 
   TestingProfile* profile = test_util_.profile();
   template_url_fetcher_->ScheduleDownload(
@@ -349,6 +352,45 @@ TEST_F(TemplateURLFetcherTest, UnicodeTest) {
   const TemplateURL* t_url =
       test_util()->model()->GetTemplateURLForKeyword(keyword);
   EXPECT_EQ(u"тест", t_url->short_name());
+}
+
+TEST_F(TemplateURLFetcherTest, FaviconUrlHttpAllowed) {
+  test_util()->ChangeModelToLoadState();
+
+  const std::u16string http_keyword(u"test_http");
+  const GURL http_favicon("http://example.com/favicon.ico");
+  StartDownload(http_keyword, "simple_open_search.xml", true, http_favicon);
+  WaitForDownloadToFinish();
+  const TemplateURL* http_turl =
+      test_util()->model()->GetTemplateURLForKeyword(http_keyword);
+  ASSERT_TRUE(http_turl);
+  EXPECT_EQ(http_favicon, http_turl->favicon_url());
+}
+
+TEST_F(TemplateURLFetcherTest, FaviconUrlHttpsAllowed) {
+  test_util()->ChangeModelToLoadState();
+
+  const std::u16string https_keyword(u"test_https");
+  const GURL https_favicon("https://example.com/favicon.ico");
+  StartDownload(https_keyword, "simple_open_search.xml", true, https_favicon);
+  WaitForDownloadToFinish();
+  const TemplateURL* https_turl =
+      test_util()->model()->GetTemplateURLForKeyword(https_keyword);
+  ASSERT_TRUE(https_turl);
+  EXPECT_EQ(https_favicon, https_turl->favicon_url());
+}
+
+TEST_F(TemplateURLFetcherTest, FaviconUrlNonHttpIgnored) {
+  test_util()->ChangeModelToLoadState();
+
+  const std::u16string data_keyword(u"test_data");
+  const GURL data_favicon("data:image/png;base64,iVBORw0KGgo=");
+  StartDownload(data_keyword, "simple_open_search.xml", true, data_favicon);
+  WaitForDownloadToFinish();
+  const TemplateURL* data_turl =
+      test_util()->model()->GetTemplateURLForKeyword(data_keyword);
+  ASSERT_TRUE(data_turl);
+  EXPECT_TRUE(data_turl->favicon_url().is_empty());
 }
 
 }  // namespace

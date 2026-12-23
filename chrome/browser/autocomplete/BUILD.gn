@@ -340,7 +340,10 @@ source_set("unit_tests") {
   }
 
   if (enable_extensions_core) {
-    sources += [ "keyword_extensions_delegate_impl_unittest.cc" ]
+    sources += [
+      "keyword_extensions_delegate_impl_unittest.cc",
+      "unscoped_extension_provider_delegate_impl_unittest.cc",
+    ]
     deps += [
       "//extensions:test_support",
       "//extensions/browser",

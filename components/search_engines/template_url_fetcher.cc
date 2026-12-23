@@ -224,8 +224,10 @@ void TemplateURLFetcher::RequestDelegate::AddSearchProvider() {
   data.originating_url = osdd_url_;
 
   // The page may have specified a URL to use for favicons, if not, set it.
-  if (!data.favicon_url.is_valid())
+  if (!data.favicon_url.is_valid() && favicon_url_.is_valid() &&
+      favicon_url_.SchemeIsHTTPOrHTTPS()) {
     data.favicon_url = favicon_url_;
+  }
 
   // Mark the keyword as replaceable so it can be removed if necessary.
   // Add() will automatically remove conflicting keyword replaceable engines.

@@ -197,8 +197,10 @@ bool ShouldMergeEnterpriseSearchEnginesActiveStatus(
          existing_data.is_active != new_values.is_active();
 }
 
-// Checks if `new_values` has updated versions of `existing_turl`. Only fields
-// set by the search engine policies are checked.
+// Checks if `new_values` updates any policy-controlled field of
+// `existing_turl`. For `favicon_url`, `kSearchAggregator` always merges
+// policy updates, while `kSiteSearch` (which only seeds a default favicon and
+// updates it via browsing) only merges to replace a non-HTTP(S) URL.
 bool ShouldMergeEnterpriseSearchEngines(const TemplateURL& existing_turl,
                                         const TemplateURL& new_values) {
   CHECK_EQ(existing_turl.keyword(), new_values.keyword());
@@ -210,6 +212,11 @@ bool ShouldMergeEnterpriseSearchEngines(const TemplateURL& existing_turl,
              new_values.featured_by_policy() ||
          (existing_turl.policy_origin() ==
               TemplateURLData::PolicyOrigin::kSearchAggregator &&
+          existing_turl.favicon_url() != new_values.favicon_url()) ||
+         (existing_turl.policy_origin() ==
+              TemplateURLData::PolicyOrigin::kSiteSearch &&
+          !(existing_turl.favicon_url().is_valid() &&
+            existing_turl.favicon_url().SchemeIsHTTPOrHTTPS()) &&
           existing_turl.favicon_url() != new_values.favicon_url()) ||
          existing_turl.enforced_by_policy() !=
              new_values.enforced_by_policy() ||
@@ -233,7 +240,9 @@ TemplateURLData MergeEnterpriseSearchEngines(TemplateURLData existing_data,
           TemplateURLData::PolicyOrigin::kSearchAggregator ||
       (existing_data.policy_origin ==
            TemplateURLData::PolicyOrigin::kSiteSearch &&
-       existing_data.url() != new_values.url())) {
+       (existing_data.url() != new_values.url() ||
+        !(existing_data.favicon_url.is_valid() &&
+          existing_data.favicon_url.SchemeIsHTTPOrHTTPS())))) {
     merged_data.favicon_url = new_values.favicon_url();
   }
   merged_data.enforced_by_policy = new_values.enforced_by_policy();
@@ -1276,6 +1285,10 @@ void TemplateURLService::UpdateProviderFavicons(
     const GURL& favicon_url) {
   DCHECK(loaded_);
   DCHECK(potential_search_url.is_valid());
+
+  if (!favicon_url.is_valid() || !favicon_url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
 
   const TemplateURLSet* urls_for_host =
       provider_map_->GetURLsForHost(potential_search_url.GetHost());

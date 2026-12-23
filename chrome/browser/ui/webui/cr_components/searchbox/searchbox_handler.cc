@@ -1135,10 +1135,11 @@ SearchboxHandler::CreateAutocompleteMatch(
     }
   } else if (AutocompleteMatch::IsFeaturedEnterpriseSearchType(match.type) &&
              keyword_turl) {
-    GURL favicon_url = keyword_turl->favicon_url();
-    if (favicon_url.is_valid()) {
-      mojom_match->icon_url = favicon_url;
-    }
+    const GURL& favicon_url = keyword_turl->favicon_url();
+    mojom_match->icon_url =
+        favicon_url.is_valid() && favicon_url.SchemeIsHTTPOrHTTPS()
+            ? favicon_url
+            : GURL();
   }
   mojom_match->fill_into_edit = match.fill_into_edit;
   mojom_match->inline_autocompletion = match.inline_autocompletion;

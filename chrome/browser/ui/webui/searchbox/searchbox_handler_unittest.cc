@@ -2279,6 +2279,68 @@ TEST_F(WebuiOmniboxHandlerTest,
             searchbox_internal::kReplyRotated180IconResourceName);
 }
 
+TEST_F(WebuiOmniboxHandlerTest,
+       CreateAutocompleteMatch_FeaturedEnterpriseSearchIconUrl) {
+  bookmarks::BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmark_model->LoadEmptyForTest();
+  TemplateURLService* turl_service =
+      omnibox_controller_->client()->GetTemplateURLService();
+  ASSERT_TRUE(turl_service);
+
+  // Featured enterprise search engine with a valid HTTPS favicon URL populates
+  // `mojom_match->icon_url`.
+  {
+    TemplateURLData data;
+    data.SetShortName(u"Wiki");
+    data.SetKeyword(u"@wiki");
+    data.SetURL("https://wiki.example.com/search?q={searchTerms}");
+    data.favicon_url = GURL("https://wiki.example.com/favicon.ico");
+    data.featured_by_policy = true;
+    data.policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+    turl_service->Add(std::make_unique<TemplateURL>(data));
+
+    AutocompleteMatch match;
+    match.type = omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch;
+    match.destination_url = GURL("https://wiki.example.com");
+    match.keyword = u"@wiki";
+
+    auto mojom_match = handler_->CreateAutocompleteMatch(
+        match, bookmark_model, omnibox::GroupConfigMap(), turl_service);
+    ASSERT_TRUE(mojom_match.has_value());
+    EXPECT_EQ(mojom_match.value()->icon_url,
+              GURL("https://wiki.example.com/favicon.ico"));
+  }
+
+  // Featured enterprise search engine with a non-HTTP/HTTPS favicon URL (such
+  // as a data: URI) clears any pre-populated `match.icon_url` rather than
+  // forwarding it (e.g., as set by FeaturedSearchProvider for search
+  // aggregators).
+  {
+    TemplateURLData data;
+    data.SetShortName(u"Docs");
+    data.SetKeyword(u"@docs");
+    data.SetURL("https://docs.example.com/search?q={searchTerms}");
+    data.favicon_url = GURL(
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+        "AAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+    data.featured_by_policy = true;
+    data.policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+    turl_service->Add(std::make_unique<TemplateURL>(data));
+
+    AutocompleteMatch match;
+    match.type = omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch;
+    match.destination_url = GURL("https://docs.example.com");
+    match.keyword = u"@docs";
+    match.icon_url = data.favicon_url;
+
+    auto mojom_match = handler_->CreateAutocompleteMatch(
+        match, bookmark_model, omnibox::GroupConfigMap(), turl_service);
+    ASSERT_TRUE(mojom_match.has_value());
+    EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+  }
+}
+
 TEST_F(
     WebuiOmniboxHandlerTest,
     CreateAutocompleteMatch_ContextualSearchIconOverride_AskGSwapSuggestionIconEnabled) {

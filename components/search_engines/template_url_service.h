@@ -396,8 +396,9 @@ class TemplateURLService final : public WebDataServiceConsumer,
   bool ResetPlayAPISearchEngine(const TemplateURLData& new_play_api_turl_data);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-  // Updates any search providers matching |potential_search_url| with the new
-  // favicon location |favicon_url|.
+  // Updates any search providers matching `potential_search_url` with the new
+  // favicon location `favicon_url`. Does nothing if `favicon_url` does not have
+  // an HTTP or HTTPS scheme.
   void UpdateProviderFavicons(const GURL& potential_search_url,
                               const GURL& favicon_url);
 
