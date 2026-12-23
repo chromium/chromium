@@ -92,6 +92,7 @@
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "components/zoom/zoom_controller.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -722,15 +723,20 @@ IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, Safety_Hub_shown_notification) {
   safety_hub_test_util::GenerateSafetyHubMenuNotification(
       browser()->GetProfile());
   app_menu_test_accessor().ShowMenu(views::MenuRunner::SHOULD_SHOW_MNEMONICS);
-  // Set the elapsed timer of the menu to start 10 seconds ago.
+  // Set the elapsed timer of the menu to start 10 seconds ago. The override
+  // applies process-wide, so only backdate the clock on the UI thread: other
+  // threads (e.g. the IO thread's ThreadController) DCHECK if time goes
+  // backwards.
   {
     base::subtle::ScopedTimeClockOverrides override(
         /*time_override=*/
         nullptr,
         /*time_ticks_override=*/
         []() {
-          return base::subtle::TimeTicksNowIgnoringOverride() -
-                 base::Seconds(10);
+          base::TimeTicks now = base::subtle::TimeTicksNowIgnoringOverride();
+          return content::BrowserThread::CurrentlyOn(content::BrowserThread::UI)
+                     ? now - base::Seconds(10)
+                     : now;
         },
         /*thread_ticks_override=*/nullptr);
     app_menu_test_accessor().SetMenuTimerForTesting(base::ElapsedTimer());
