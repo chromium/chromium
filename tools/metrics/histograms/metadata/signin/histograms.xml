@@ -1020,7 +1020,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     units="days" expires_after="2027-12-01">
   <owner>pmeuleman@chromium.org</owner>
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Days elapsed from the initial Smart Account Switching switch until the first
     switch-back per switch cycle (Desktop only). Recorded once on the initial
@@ -1037,7 +1037,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     units="days" expires_after="2027-11-26">
   <owner>pmeuleman@chromium.org</owner>
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Days since the initial Smart Account Switching switch (Desktop platforms
     with DICE support only, i.e. Windows, macOS, and Linux), recorded on browser
@@ -1056,7 +1056,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     enum="AccountSwitchingTag" expires_after="2027-11-26">
   <owner>pmeuleman@chromium.org</owner>
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Smart Account Switching tag of the primary account, recorded on Desktop when
     a loaded tagged profile is deleted (including non-user-initiated deletions).
@@ -1068,7 +1068,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     enum="AccountSwitchingTag" expires_after="2027-11-26">
   <owner>pmeuleman@chromium.org</owner>
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Smart Account Switching tag of the primary account, recorded on Desktop when
     a user opens an existing tagged profile from the Profile Picker. Incognito
@@ -1080,7 +1080,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     enum="AccountSwitchingSwitchBackConfirmationDialogEvent"
     expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records lifecycle and outcome events for the Desktop Smart Account Switching
     browser-modal switch-back confirmation dialog opened from the Profile Menu
@@ -1096,7 +1096,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitching.SwitchBack.Count" units="count"
     expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the 1-based cumulative number of completed switch-backs within the
     active 7-day Desktop Smart Account Switching switch-back window, including
@@ -1112,7 +1112,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitching.SwitchBack.Event"
     enum="AccountSwitchingSwitchBackEvent" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records impressions and switch outcomes for the 7-day Desktop Smart Account
     Switching Profile Menu switch-back row (in-profile switch arm; Windows,
@@ -1128,7 +1128,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.BubbleDismissReason"
     enum="AccountSwitchingPromoBubbleDismissReason" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records why a displayed Desktop Smart Account Switching prompt bubble closed
     without the user clicking accept or decline (Windows, macOS, and Linux).
@@ -1141,7 +1141,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.ConfirmationBubble.Event"
     enum="AccountSwitchingConfirmationBubbleEvent" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records lifecycle and outcome events for the Desktop Smart Account Switching
     post-switch confirmation bubble (Windows, macOS, and Linux). Shown is
@@ -1169,7 +1169,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.FRE.Event"
     enum="SigninInterceptFREDialogEvent" expires_after="2027-06-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records lifecycle events that occur during the post-creation first run
     experience dialog launched after accepting the Desktop Smart Account
@@ -1181,7 +1181,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.Result"
     enum="AccountSwitchingPromoResult" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of attempting to present the Desktop Smart Account
     Switching prompt bubble after a profile is found eligible on cold startup
@@ -1194,7 +1194,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.ShouldShowResult"
     enum="AccountSwitchingPromoShouldShowResult" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether the Desktop Smart Account Switching promo is eligible on
     cold startup, or the first blocking reason (Windows, macOS, and Linux).
@@ -1208,7 +1208,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.ShownCount" units="count"
     expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the 1-based cumulative number of times the Desktop Smart Account
     Switching prompt bubble has been shown in the profile, including the current
@@ -1244,7 +1244,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountSwitchingPromo.SwitchSucceeded"
     enum="BooleanSuccess" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether an account switch started by accepting the Desktop Smart
     Account Switching prompt bubble succeeded (Windows, macOS, and Linux).
@@ -1260,7 +1260,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     name="Signin.AccountSwitchingPromo.{AccountSwitchingPromoAction}AtShownCount"
     units="count" expires_after="2027-12-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the 1-based cumulative number of times the Desktop Smart Account
     Switching prompt bubble has been shown in the profile (including the current
@@ -1662,7 +1662,7 @@ prefs when the profile is loaded.  -->
     units="ShowCount" expires_after="2027-06-13">
   <owner>anthie@google.com</owner>
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the count of the {AvatarPillPromoType} was shown when the user has
     intereacted with it. Recorded when that interaction was made.
@@ -2455,7 +2455,7 @@ prefs when the profile is loaded.  -->
     name="Signin.CrossDeviceSigninPromo.DismissedAtShownCount.{CrossDeviceSigninPromoEntryPoint}"
     units="count" expires_after="2027-06-26">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the shown count of the cross-device sign-in promo when it was
     dismissed by the user. Recorded for {CrossDeviceSigninPromoEntryPoint}.
@@ -2467,7 +2467,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.CrossDeviceSigninPromo.OpenedQrCodeBubble"
     enum="CrossDeviceSigninPromoEntryPoint" expires_after="2027-06-26">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records that the cross-device sign-in QR Code bubble was opened, categorized
     by the entry point it was opened from.
@@ -2479,7 +2479,7 @@ prefs when the profile is loaded.  -->
     enum="CrossDeviceSigninPromoShouldShowResult" expires_after="2027-06-26">
   <owner>rsult@google.com</owner>
   <owner>pmeuleman@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the decision (allow to show or block reason) for showing the
     cross-device sign-in promo. Recorded for {CrossDeviceSigninPromoEntryPoint}.
@@ -2493,7 +2493,7 @@ prefs when the profile is loaded.  -->
     name="Signin.CrossDeviceSigninPromo.ShownCount.{CrossDeviceSigninPromoEntryPoint}"
     units="count" expires_after="2027-06-26">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the new shown count of the cross-device sign-in promo after it is
     shown. Recorded for {CrossDeviceSigninPromoEntryPoint}.
@@ -2559,7 +2559,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Dice.InvalidPrimaryConnectedInUnsignedProfile"
     enum="Boolean" expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether Gaia sends primary_is_connected=true in the linked accounts
     metadata when the profile has no primary account (unsigned profile). Emitted
@@ -2570,7 +2570,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Dice.LinkedAccounts.Latency.InitiatorTokenFetch"
     units="ms" expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the latency to fetch the OAuth2 refresh token for the initiator
     account during a multi-account DICE Linked Accounts sign-in session. Emitted
@@ -2581,7 +2581,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Dice.LinkedAccounts.Latency.InterceptionDeferral"
     units="ms" expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the wall-clock duration the user spent waiting after accepting an
     interception prompt (profile creation or profile switch) for background
@@ -2596,7 +2596,7 @@ prefs when the profile is loaded.  -->
     name="Signin.Dice.LinkedAccounts.Latency.NewProfileOAuthMultiLogin{AccountCount}"
     units="ms" expires_after="2027-02-07">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the time taken by OAuthMultiLogin in the new profile to populate web
     cookies for all moved accounts in multi-account DICE Linked Accounts
@@ -2611,7 +2611,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Dice.LinkedAccounts.Latency.TotalSessionDuration"
     units="ms" expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the total wall-clock duration of a multi-account DICE Linked
     Accounts sign-in session, measured from header processing start until all
@@ -2622,7 +2622,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Dice.LinkedAccounts.MultiAccountCount" units="accounts"
     expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the number of accounts in a multi-account DICE Linked Accounts
     signin response. Recorded once per DICE signin response with more than one
@@ -2637,7 +2637,7 @@ prefs when the profile is loaded.  -->
     enum="DiceLinkedAccountsNewProfileOAuthMultiLoginResult"
     expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of OAuthMultiLogin in the new profile, which populates
     web cookies for all moved accounts in multi-account DICE Linked Accounts
@@ -2653,7 +2653,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Dice.LinkedAccounts.SessionResult{FetchMode}"
     enum="DiceLinkedAccountsSessionResult" expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the final outcome of the token fetches of a multi-account DICE
     Linked Accounts sign-in session ({FetchMode}). Recorded once per session,
@@ -2704,7 +2704,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.DiceLinkedAccountsMetaHeaderStatus"
     enum="DiceLinkedAccountsMetaHeaderStatus" expires_after="2027-04-01">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the parsing status of the
     X-Chrome-ID-Consistency-Linked-Accounts-Meta header during a DICE web
@@ -2736,7 +2736,7 @@ prefs when the profile is loaded.  -->
     enum="Boolean" expires_after="2027-06-30">
   <owner>anthie@google.com</owner>
   <owner>droger@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether a valid Dice {DiceAction} response header was received for
     an outermost main frame request (including subresource requests initiated by
@@ -2778,7 +2778,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.EnableSyncHeader.AccountMatchesPrimaryAccount"
     enum="Boolean" expires_after="2027-09-30">
   <owner>msalama@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether the account of a Gaia ENABLE_SYNC header matches the primary
     account, when the header completes the Chrome sign-in. This is false when a
@@ -3034,7 +3034,7 @@ prefs when the profile is loaded.  -->
     name="Signin.GoogleWebAccountAlignment.ActiveDays.{WebUsageAccountType}.Last28Days{ProfileIndex}"
     units="days" expires_after="2027-12-01">
   <owner>tschumann@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the number of distinct UTC days (0 to 28) over the rolling 28-day
     window with observed Google web activity for {WebUsageAccountType}, used to
@@ -3079,7 +3079,7 @@ prefs when the profile is loaded.  -->
     name="Signin.GoogleWebAccountAlignment.MostActiveAccount{Cohort}.Last28Days{ProfileIndex}"
     enum="GoogleWebMostActiveAccount" expires_after="2027-12-01">
   <owner>tschumann@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records which signed-in Google account had the most active UTC days on
     visible Google domain HTTPS URLs over the rolling 28-day window (with ties
@@ -3165,7 +3165,7 @@ prefs when the profile is loaded.  -->
     name="Signin.HistorySyncOptin.SyncStartupAwaitTime.{SyncStartupEvent}"
     units="ms" expires_after="2027-03-07">
   <owner>anthie@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the time spent until {SyncStartupEvent}. It is recorded when the
     sync service reaches a transport state past the initialization or when we
@@ -3294,7 +3294,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.AccountPreview.ResponseTime" units="ms"
     expires_after="2027-06-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the duration between requesting account preview preferences for an
     intercepted account and receiving the preference response (or reaching the
@@ -3305,7 +3305,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.AccountPreview.TimedOut"
     enum="BooleanTimedOut" expires_after="2027-06-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether requesting account preview preferences for an intercepted
     account timed out before receiving the preference response. Recorded before
@@ -3335,7 +3335,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.ChromeSignin.BubbleIneligibleBeforeShow"
     enum="Boolean" expires_after="2027-06-01">
   <owner>anthie@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records whether the Chrome Signin interception bubble was no longer eligible
     at the time it was about to be shown. If true, the bubble is not shown and
@@ -3348,7 +3348,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.ChromeSignin.DismissesBefore{Action}"
     units="attempts" expires_after="2027-05-09">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the number of times the user dismisses the Chrome Signin Intercept
     Bubble before {Action} it. The value is recorded when the user is {Action}
@@ -3388,7 +3388,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.DestinationUrlResolution"
     enum="SigninInterceptDestinationUrlResolution" expires_after="2027-09-30">
   <owner>ydago@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the destination URL resolution outcome each time an intercepted tab
     is moved to the destination profile (new or existing) while the tab is still
@@ -3415,7 +3415,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.FRE.Event"
     enum="SigninInterceptFREDialogEvent" expires_after="2027-05-23">
   <owner>alexilin@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Warning: this histogram was expired from 2026-04-12 to 2026-08-26; data may
     be missing.
@@ -3461,7 +3461,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Intercept.{ChromeSigninType}.ResponseTime{Result}"
     units="ms" expires_after="2027-05-09">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the time between the display of the {ChromeSigninType} bubble and
     the user {Result} response by interacting with the bubble UI.
@@ -3482,7 +3482,7 @@ prefs when the profile is loaded.  -->
     enum="SigninInterceptResult" expires_after="2027-06-13">
   <owner>rsult@google.com</owner>
   <owner>droger@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of the signin interception bubble. Recorded when the
     bubble is closed, either after the user did an explicit action through the
@@ -3508,7 +3508,7 @@ prefs when the profile is loaded.  -->
     name="Signin.InterceptResult.{InterceptType}.{Duration}Delay{Personalized}"
     enum="SigninInterceptResult" expires_after="2027-06-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of the {InterceptType} signin interception bubble,
     sliced by the {Duration} delay spent fetching account preview preferences
@@ -3545,7 +3545,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.InterceptResult.{InterceptType}.{Personalized}"
     enum="SigninInterceptResult" expires_after="2027-06-01">
   <owner>rsult@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of the {InterceptType} signin interception bubble,
     sliced by whether the bubble subtitle was {Personalized}. Recorded when the
@@ -3568,7 +3568,7 @@ prefs when the profile is loaded.  -->
     enum="SigninInterceptResult" expires_after="2027-06-13">
   <owner>alexilin@chromium.org</owner>
   <owner>droger@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of the signin interception bubble. Recorded when the
     bubble is closed, either after the user did an explicit action through the
@@ -4069,7 +4069,7 @@ the browser and content area. -->
 <histogram name="Signin.ManagedUserProfileCreationConflict" enum="BooleanHit"
     expires_after="2027-01-03">
   <owner>anthie@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Recorded when during a flow that requires the creation of a managed profile
     via the managed disclaimer service, we detect that another managed profile
@@ -4447,7 +4447,7 @@ Signin.OAuthMultiloginResponseStatus2{PartitionSuffix} one for a long enough tim
 <histogram name="Signin.Reauth.ProceedToChallengeResult2"
     enum="ReauthProceedToChallengeResult" expires_after="2027-05-30">
   <owner>ddac@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the outcome of checking the cookie jar to determine whether a DICE
     re-authentication tab can use `/AccountChooser` with `ptc=1` to skip the
@@ -4804,7 +4804,7 @@ OAuth Multilogin call. -->
 <histogram name="Signin.ShowCountAtSignin.{PromoType}" units="count"
     expires_after="2027-06-13">
   <owner>kbajkiewicz@google.com</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     This histogram records the count at which the {PromoType} when the user
     signs in through it.
@@ -5173,7 +5173,7 @@ OAuth Multilogin call. -->
     expires_after="2027-05-23">
   <owner>rsult@google.com</owner>
   <owner>droger@chromium.org</owner>
-  <owner>chrome-signin-desktop-team@google.com</owner>
+  <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records that the option to re-authenticate to the Signed in account in
     Chrome was offered to the user while in Sign-in Pending state and logs the
