@@ -37,7 +37,6 @@ class PageSwitcher : public views::View,
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
   void Layout(PassKey) override;
-  void OnThemeChanged() override;
 
  private:
   // Button pressed callback.

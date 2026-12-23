@@ -176,16 +176,6 @@ void PageSwitcher::Layout(PassKey) {
   buttons_->SetBoundsRect(rect);
 }
 
-void PageSwitcher::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  if (!buttons_)
-    return;
-  for (views::View* child : buttons_->children()) {
-    if (child->GetVisible())
-      child->SchedulePaint();
-  }
-}
-
 void PageSwitcher::HandlePageSwitch(const ui::Event& event) {
   if (!model_)
     return;
