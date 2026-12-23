@@ -327,13 +327,7 @@ BASE_FEATURE(kEnableAccountPreviewEntityPreviews,
 // ChromeOS does not create `AccountPreviewDataService`, so this flag has no
 // effect there and needs no ChromeOS guard when removed.
 BASE_FEATURE(kEnableAccountPreviewPreferredAccount,
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_LINUX)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(size_t,
                    kPasswordsQ1Threshold,
                    &kEnableAccountPreviewPreferredAccount,

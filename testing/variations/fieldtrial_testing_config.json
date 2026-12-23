@@ -8891,21 +8891,6 @@
             ]
         }
     ],
-    "EnableAccountPreviewPreferredAccountIOS": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "EnableAccountPreviewPreferredAccount"
-                    ]
-                }
-            ]
-        }
-    ],
     "EnableAccountPreviewPreferredAccountIntercept": [
         {
             "platforms": [
