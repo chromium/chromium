@@ -37,11 +37,13 @@ build_webui_tests("build") {
     "cr_menu_selector_focus_test.ts",
     "cr_page_selector_test.ts",
     "cr_progress_test.ts",
+    "cr_radio_button_mixin_lit_test.ts",
     "cr_radio_button_test.ts",
     "cr_radio_group_test.ts",
     "cr_ripple_mixin_test.ts",
     "cr_ripple_test.ts",
     "cr_scrollable_test.ts",
+    "cr_search_field_mixin_lit_test.ts",
     "cr_search_field_test.ts",
     "cr_selectable_mixin_test.ts",
     "cr_slider_test.ts",
@@ -61,6 +63,7 @@ build_webui_tests("build") {
     "deduping_mixin_test.ts",
     "i18n_html_test.ts",
     "i18n_mixin_lit_test.ts",
+    "mouse_hoverable_mixin_lit_test.ts",
     "web_ui_listener_mixin_lit_test.ts",
   ]
 
@@ -95,13 +98,10 @@ build_webui_tests("build") {
   check_unit_tests_deps = [ "//ui/webui/resources/cr_elements:build_ts" ]
 
   # TODO(crbug.com/599478702): Add dedicated unit tests for the remaining
-  # elements and mixins below and remove them from this list.
+  # elements below and remove them from this list.
   check_unit_tests_excluded_files = [
-    "cr_radio_button/cr_radio_button_mixin_lit.ts",
-    "cr_search_field/cr_search_field_mixin_lit.ts",
     "cr_tab_box/cr_tab_box.ts",
     "cr_tree/cr_tree_item.ts",
-    "mouse_hoverable_mixin_lit.ts",
     "policy/cr_tooltip_icon.ts",
   ]
   if (!is_android || is_desktop_android) {

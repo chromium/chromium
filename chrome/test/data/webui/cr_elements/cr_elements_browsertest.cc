@@ -149,12 +149,21 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrRadioButton) {
   RunTest("cr_elements/cr_radio_button_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrRadioButtonMixinLit) {
+  RunTest("cr_elements/cr_radio_button_mixin_lit_test.js",
+          "runMochaSuite('CrRadioButtonMixinLitTest')");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrRadioGroup) {
   RunTest("cr_elements/cr_radio_group_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSearchField) {
   RunTest("cr_elements/cr_search_field_test.js", "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSearchFieldMixinLit) {
+  RunTest("cr_elements/cr_search_field_mixin_lit_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrSelectableMixin) {
@@ -179,6 +188,10 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrProgress) {
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrToolbar) {
   RunTest("cr_elements/cr_toolbar_test.js", "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(CrElementsTest, MouseHoverableMixinLit) {
+  RunTest("cr_elements/mouse_hoverable_mixin_lit_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(CrElementsTest, WebUiListenerMixinLit) {

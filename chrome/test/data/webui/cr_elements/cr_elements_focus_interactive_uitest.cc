@@ -52,6 +52,11 @@ IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrMenuSelector) {
   RunTest("cr_elements/cr_menu_selector_focus_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrRadioButtonMixinLit) {
+  RunTest("cr_elements/cr_radio_button_mixin_lit_test.js",
+          "runMochaSuite('CrRadioButtonMixinLitFocusTest')");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrToolbar) {
   RunTest("cr_elements/cr_toolbar_focus_test.js", "mocha.run()");
 }
