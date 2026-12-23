@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/core/script_tools/model_context.h"
 
+#include <type_traits>
+#include <variant>
+
 #include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
@@ -24,6 +27,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_model_context_tool.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_natural_language_properties.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_annotations.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_execute_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_execute_callback_options.h"
@@ -100,6 +104,12 @@ const char kTargetFrameNotAccessibleErrorMessage[] =
 const char kNotFoundErrorMessage[] =
     "The requested tool was not found or is not accessible.";
 const char kDataErrorMessage[] = "Failed to parse tool input arguments.";
+const char kDataCloneErrorMessage[] =
+    "The tool's document could not deserialize the input.";
+const char kLockedToAgentClusterErrorMessage[] =
+    "Values that can't leave an agent cluster, like a SharedArrayBuffer or a "
+    "WebAssembly.Module, can't be passed between a tool and its caller yet. "
+    "See crbug.com/599870740.";
 const char kOperationErrorMessage[] = "Tool execution failed.";
 const char kAbortErrorMessage[] = "Tool execution aborted.";
 
@@ -378,7 +388,10 @@ bool ClearErrorStacks(ScriptState* script_state, v8::Local<v8::Value> value) {
 // Structured-serializes `reason`, a tool's rejection reason, without the
 // `stack` of any Error in it, so that it can be cloned into the
 // `Tool::execute()` caller's realm as `ToolExecutionError.cause`. Returns null
-// if `reason` is not serializable.
+// if `reason` is not serializable or is locked to this agent cluster (values
+// like SharedArrayBuffer or WebAssembly.Module can't cross the browser process
+// in a `CloneableMessage`; see `ReactWithStructuredResult()` and
+// crbug.com/599870740).
 //
 // Like `ToolRejectionMessage()`, serializing `reason` runs script (e.g.,
 // getters on it), but only in the tool's own realm. The caller's realm only
@@ -401,7 +414,8 @@ scoped_refptr<SerializedScriptValue> SerializeToolRejectionReason(
       SerializedScriptValue::Serialize(
           isolate, reason, SerializedScriptValue::SerializeOptions(),
           PassThroughException(isolate));
-  if (try_catch.HasCaught()) {
+  if (try_catch.HasCaught() || !serialized ||
+      serialized->IsLockedToAgentCluster()) {
     return nullptr;
   }
   // Only objects can hold Errors.
@@ -464,6 +478,107 @@ void ResolveWithToolResult(ScriptPromiseResolver<IDLAny>* resolver,
   resolver->Resolve(value);
 }
 
+// Wraps `value`, structured-serialized in `context`, for another document, like
+// `BroadcastChannel::PostMessageInternal()` does.
+// TODO(crbug.com/590603017): Share this with MessagePort, BroadcastChannel, and
+// ServiceWorker(Client), e.g. as a BlinkCloneableMessage factory.
+BlinkCloneableMessage ToCloneableMessage(
+    scoped_refptr<SerializedScriptValue> value,
+    const ExecutionContext& context) {
+  BlinkCloneableMessage message;
+  message.message = std::move(value);
+  message.sender_origin = context.GetSecurityOrigin()->IsolatedCopy();
+  message.sender_agent_cluster_id = context.GetAgentClusterID();
+  message.locked_to_sender_agent_cluster =
+      message.message->IsLockedToAgentCluster();
+  return message;
+}
+
+// Deserializes `message`, which another document sent, in `script_state`'s
+// realm. Returns an empty value if `message` can't be deserialized there:
+//  - it holds values that only a same-origin document may receive (e.g., a
+//    FileSystemHandle) and the sender is cross-origin;
+//  - it is locked to the sender's agent cluster (e.g., contains a
+//    SharedArrayBuffer) and this is a different one; or
+//  - it contains a platform object whose interface isn't exposed here.
+// These are the checks that `MessagePort::CreateMessageEvent()` makes before
+// it dispatches a "message" rather than a "messageerror" event. As there,
+// `sender_origin` comes from the sender's renderer; the browser independently
+// refuses to redeem a FileSystemHandle's transfer token for another origin.
+v8::Local<v8::Value> DeserializeCloneableMessage(
+    ScriptState* script_state,
+    const BlinkCloneableMessage& message) {
+  ExecutionContext* context = ExecutionContext::From(script_state);
+  if (message.message->IsOriginCheckRequired() &&
+      (!message.sender_origin || !message.sender_origin->IsSameOriginWith(
+                                     context->GetSecurityOrigin()))) {
+    return v8::Local<v8::Value>();
+  }
+  if (message.locked_to_sender_agent_cluster &&
+      !context->IsSameAgentCluster(message.sender_agent_cluster_id)) {
+    return v8::Local<v8::Value>();
+  }
+  if (!message.message->CanDeserializeIn(context)) {
+    return v8::Local<v8::Value>();
+  }
+  // `Deserialize()` returns null, not an empty handle, for malformed data,
+  // which only a compromised renderer sends.
+  v8::Local<v8::Value> value =
+      message.message->Deserialize(script_state->GetIsolate());
+  if (message.message->HasDeserializationError()) {
+    return v8::Local<v8::Value>();
+  }
+  return value;
+}
+
+// Adapts `callback` to an execution whose result is always JSON: one of a tool
+// with natural language properties.
+ToolExecutedWithPayloadCallback ToJSONResultCallback(
+    ScriptToolExecutedCallback callback) {
+  return blink::BindOnce(
+      [](ScriptToolExecutedCallback callback,
+         base::expected<ToolPayload, ScriptToolError> result) {
+        if (!result.has_value()) {
+          std::move(callback).Run(base::unexpected(std::move(result).error()));
+          return;
+        }
+        // Only tools without natural language properties have structured
+        // results.
+        std::move(callback).Run(std::get<String>(std::move(result).value()));
+      },
+      std::move(callback));
+}
+
+// Converts a tool's result for `blink.mojom.ScriptToolData`. A null JSON
+// result, from a declarative tool whose form submission navigated, becomes a
+// null `ScriptToolData`.
+mojom::blink::ScriptToolDataPtr ToScriptToolData(ToolPayload result) {
+  if (String* json = std::get_if<String>(&result)) {
+    return json->IsNull() ? nullptr
+                          : mojom::blink::ScriptToolData::NewJson(*json);
+  }
+  return mojom::blink::ScriptToolData::NewStructured(
+      std::get<BlinkCloneableMessage>(std::move(result)));
+}
+
+// A `Tool.execute()` promise for a tool without natural language properties
+// resolves with a structured clone of the tool's result, created in the
+// promise's realm. (`executeTool()` only sends JSON, so it never gets one.)
+void ResolveWithToolResult(ScriptPromiseResolver<IDLAny>* resolver,
+                           const BlinkCloneableMessage& result) {
+  ScriptState* script_state = resolver->GetScriptState();
+  ScriptState::Scope scope(script_state);
+  v8::Local<v8::Value> value =
+      DeserializeCloneableMessage(script_state, result);
+  if (value.IsEmpty()) {
+    resolver->RejectWithDOMException(
+        DOMExceptionCode::kDataCloneError,
+        "The tool's result could not be deserialized in this realm.");
+    return;
+  }
+  resolver->Resolve(value);
+}
+
 }  // namespace
 
 class ModelContext::ToolUnregisterAbortAlgorithm final
@@ -506,13 +621,17 @@ class ModelContext::ToolUnregisterAbortAlgorithm final
 class ModelContext::ToolFunctionFinishedCallback
     : public ThenCallable<IDLAny, ToolFunctionFinishedCallback> {
  public:
+  // `structured_result` is true if the execution's input was a structured
+  // clone, in which case its result is one too.
   explicit ToolFunctionFinishedCallback(
       ModelContext* model_context,
       const ToolInvocationToken& invocation_id,
-      bool success)
+      bool success,
+      bool structured_result)
       : model_context_(model_context),
         invocation_id_(invocation_id),
-        success_(success) {}
+        success_(success),
+        structured_result_(structured_result) {}
   ~ToolFunctionFinishedCallback() override = default;
 
   void React(ScriptState* script_state, ScriptValue value) {
@@ -520,24 +639,11 @@ class ModelContext::ToolFunctionFinishedCallback
       HandleFailure(script_state, value, /*is_tool_rejection=*/true);
       return;
     }
-    String result;
-    {
-      // Serializing to JSON runs script, and fails for values that JSON can't
-      // represent. See `SerializeToolResultToJSON()`. That script can also
-      // detach this document, which `HandleFailure()` and `OnToolExecuted()`
-      // tolerate: the browser then ignores the reply.
-      v8::TryCatch try_catch(script_state->GetIsolate());
-      result = SerializeToolResultToJSON(script_state, value.V8Value());
-      if (result.IsNull()) {
-        CHECK(try_catch.HasCaught());
-        HandleFailure(
-            script_state,
-            ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
-            /*is_tool_rejection=*/false);
-        return;
-      }
+    if (structured_result_) {
+      ReactWithStructuredResult(script_state, value);
+    } else {
+      ReactWithJSONResult(script_state, value);
     }
-    model_context_->OnToolExecuted(invocation_id_, result);
   }
 
   void Trace(Visitor* visitor) const override {
@@ -546,9 +652,72 @@ class ModelContext::ToolFunctionFinishedCallback
   }
 
  private:
+  // Reports `value`, which the tool's execution fulfilled with, as JSON, which
+  // every consumer of a tool with natural language properties gets.
+  void ReactWithJSONResult(ScriptState* script_state, ScriptValue value) {
+    // Serializing to JSON runs script, and fails for values that JSON can't
+    // represent. See `SerializeToolResultToJSON()`. That script can also
+    // detach this document, which `HandleFailure()` and `OnToolExecuted()`
+    // tolerate: the browser then ignores the reply.
+    v8::TryCatch try_catch(script_state->GetIsolate());
+    String result = SerializeToolResultToJSON(script_state, value.V8Value());
+    if (result.IsNull()) {
+      CHECK(try_catch.HasCaught());
+      HandleFailure(
+          script_state,
+          ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
+          /*is_tool_rejection=*/false);
+      return;
+    }
+    model_context_->OnToolExecuted(invocation_id_, result);
+  }
+
+  // Reports `value`, which the tool's execution fulfilled with, as a structured
+  // clone, which `Tool.execute()` deserializes in the caller's realm.
+  void ReactWithStructuredResult(ScriptState* script_state, ScriptValue value) {
+    v8::Isolate* isolate = script_state->GetIsolate();
+    v8::TryCatch try_catch(isolate);
+    // Serializing runs script (e.g., getters), and fails for values that can't
+    // be cloned, like functions and DOM nodes.
+    scoped_refptr<SerializedScriptValue> serialized =
+        SerializedScriptValue::Serialize(
+            isolate, value.V8Value(), SerializedScriptValue::SerializeOptions(),
+            PassThroughException(isolate));
+    if (try_catch.HasCaught()) {
+      HandleFailure(script_state, ScriptValue(isolate, try_catch.Exception()),
+                    /*is_tool_rejection=*/false);
+      return;
+    }
+    // That script can also have detached this document, whose reply the
+    // browser then ignores (it settles the call with an "AbortError").
+    ExecutionContext* context = model_context_->GetExecutionContext();
+    if (!context) {
+      return;
+    }
+    // Values that can't leave an agent cluster, like a SharedArrayBuffer or a
+    // WebAssembly.Module, can't cross the browser process either: a
+    // `CloneableMessage` doesn't carry them, so the caller would deserialize
+    // `null`. Fail here instead, where the tool's author can see why. The spec
+    // lets a tool in the caller's agent cluster receive them, as
+    // `postMessage()` does; this is a limitation of routing every call through
+    // the browser.
+    // TODO(crbug.com/599870740): Deliver them within an agent cluster.
+    if (serialized->IsLockedToAgentCluster()) {
+      HandleFailure(
+          script_state,
+          ScriptValue(isolate, V8ThrowDOMException::CreateOrEmpty(
+                                   isolate, DOMExceptionCode::kDataCloneError,
+                                   kLockedToAgentClusterErrorMessage)),
+          /*is_tool_rejection=*/false);
+      return;
+    }
+    model_context_->OnToolExecuted(
+        invocation_id_, ToCloneableMessage(std::move(serialized), *context));
+  }
+
   // `is_tool_rejection` is true when `value` is the reason the tool's
   // `execute()` callback rejected with, as opposed to an exception thrown while
-  // converting its fulfillment value to a result string.
+  // serializing its fulfillment value.
   void HandleFailure(ScriptState* script_state,
                      ScriptValue value,
                      bool is_tool_rejection) {
@@ -600,6 +769,7 @@ class ModelContext::ToolFunctionFinishedCallback
   Member<ModelContext> model_context_;
   const ToolInvocationToken invocation_id_;
   const bool success_;
+  const bool structured_result_;
 };
 
 class ModelContext::PendingWaitForToolsPromise final
@@ -1015,7 +1185,7 @@ bool ModelContext::StopWaitingOnPromise(PendingWaitForToolsPromise* pending) {
   return true;
 }
 
-void ModelContext::OnToolFailed(ScriptToolExecutedCallback callback,
+void ModelContext::OnToolFailed(ToolExecutedWithPayloadCallback callback,
                                 const ToolInvocationToken& invocation_id,
                                 ScriptToolError&& error,
                                 bool is_natural_language_tool) {
@@ -1054,9 +1224,8 @@ bool ModelContext::ExecuteNaturalLanguageTool(
                 : nullptr;
   return ExecuteToolInternal(
       invocation_id, tool_id, input_arguments,
-      /*is_natural_language_tool=*/true,
-      blink::BindOnce(std::move(callback),
-                      std::move(natural_language_properties)));
+      ToJSONResultCallback(blink::BindOnce(
+          std::move(callback), std::move(natural_language_properties))));
 }
 
 bool ModelContext::ExecuteNaturalLanguageToolByName(
@@ -1071,21 +1240,26 @@ bool ModelContext::ExecuteNaturalLanguageToolByName(
   }
   probe::WebMCPToolExecuted(document_, name, /*tool_id=*/std::nullopt,
                             input_arguments, invocation_id);
-  OnToolFailed(blink::BindOnce(std::move(callback),
-                               mojom::blink::NaturalLanguagePropertiesPtr()),
-               invocation_id,
-               ScriptToolError(ScriptToolErrorCode::kInvalidToolName,
-                               StrCat({"Tool not found: ", name})),
-               /*is_natural_language_tool=*/true);
+  OnToolFailed(
+      ToJSONResultCallback(blink::BindOnce(
+          std::move(callback), mojom::blink::NaturalLanguagePropertiesPtr())),
+      invocation_id,
+      ScriptToolError(ScriptToolErrorCode::kInvalidToolName,
+                      StrCat({"Tool not found: ", name})),
+      /*is_natural_language_tool=*/true);
   return false;
 }
 
 bool ModelContext::ExecuteToolInternal(
     ToolInvocationToken invocation_id,
     const ScriptToolToken& tool_id,
-    const String& input_arguments,
-    bool is_natural_language_tool,
-    ScriptToolExecutedCallback tool_executed_cb) {
+    ToolPayload input,
+    ToolExecutedWithPayloadCallback tool_executed_cb) {
+  // Tools with natural language properties take JSON, and only they are
+  // reported to DevTools.
+  const bool is_natural_language_tool = std::holds_alternative<String>(input);
+  const String input_arguments =
+      is_natural_language_tool ? std::get<String>(input) : String();
   CHECK(document_->GetFrame());
   // Creating the AbortController via the main world's ScriptState is safe even
   // when tool callbacks execute in an isolated world, since DOM objects belong
@@ -1130,9 +1304,8 @@ bool ModelContext::ExecuteToolInternal(
   if (V8ToolExecuteCallback* v8_tool_function =
           it->value->GetV8ToolExecuteCallback()) {
     if (!ExecuteV8Tool(v8_tool_function, invocation_id, tool_id, name,
-                       input_arguments, abort_controller,
-                       /*is_resumed=*/false, is_natural_language_tool,
-                       std::move(tool_executed_cb))) {
+                       std::move(input), abort_controller,
+                       /*is_resumed=*/false, std::move(tool_executed_cb))) {
       return false;
     }
   } else {
@@ -1275,7 +1448,7 @@ void ModelContext::ExecuteDeclarativeTool(
     const ScriptToolToken& tool_id,
     const String& input_arguments,
     AbortController* abort_controller,
-    ScriptToolExecutedCallback tool_executed_cb) {
+    ToolExecutedWithPayloadCallback tool_executed_cb) {
   CHECK(abort_controller);
 
   std::optional<scheduler::TaskAttributionTracker::TaskScope> task_scope;
@@ -1316,40 +1489,61 @@ void ModelContext::ExecuteDeclarativeTool(
             PendingExecution* pending_execution =
                 model_context->pending_executions_.Take(invocation_id);
             if (pending_execution) {
-              std::move(pending_execution->callback).Run(result);
+              std::move(pending_execution->callback)
+                  .Run(base::expected<ToolPayload, ScriptToolError>(
+                      std::move(result)));
             }
           },
           WrapWeakPersistent(document_.Get()), invocation_id));
 }
 
-// This overload is used for JS-provided tool functions. It converts the input
-// argument string to a JSON object, calls the function, receives a Promise,
-// waits for the promise to resolve, JSON-stringifies the result, and passes
-// it to OnToolExecuted().
-bool ModelContext::ExecuteV8Tool(V8ToolExecuteCallback* tool_function,
-                                 ToolInvocationToken invocation_id,
-                                 std::optional<ScriptToolToken> tool_id,
-                                 const String& name,
-                                 const String& input_arguments,
-                                 AbortController* abort_controller,
-                                 bool is_resumed,
-                                 bool is_natural_language_tool,
-                                 ScriptToolExecutedCallback tool_executed_cb) {
+// This overload is used for JS-provided tool functions. It converts `input` to
+// an object, calls the function, receives a Promise, waits for the promise to
+// resolve, serializes the result the same way that `input` was (as JSON, or as
+// a structured clone), and passes it to OnToolExecuted().
+bool ModelContext::ExecuteV8Tool(
+    V8ToolExecuteCallback* tool_function,
+    ToolInvocationToken invocation_id,
+    std::optional<ScriptToolToken> tool_id,
+    const String& name,
+    ToolPayload input,
+    AbortController* abort_controller,
+    bool is_resumed,
+    ToolExecutedWithPayloadCallback tool_executed_cb) {
   UseCounter::Count(document_, WebFeature::kModelContextExecuteImperativeTool);
   CHECK(abort_controller);
+  const bool is_natural_language_tool = std::holds_alternative<String>(input);
 
   ScriptState* script_state = tool_function->CallbackRelevantScriptState();
   ScriptState::Scope scope(script_state);
-  v8::TryCatch try_catch(script_state->GetIsolate());
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::TryCatch try_catch(isolate);
 
-  auto script_object = JSONStringToScriptObject(script_state, input_arguments);
+  const bool structured = !is_natural_language_tool;
+  ScriptObject script_object;
+  if (structured) {
+    // `Tool.execute()` only sends objects, so a deserialized value that isn't
+    // one can only come from a misbehaving renderer.
+    v8::Local<v8::Value> value = DeserializeCloneableMessage(
+        script_state, std::get<BlinkCloneableMessage>(input));
+    if (!value.IsEmpty() && value->IsObject()) {
+      script_object = ScriptObject(isolate, value);
+    }
+  } else {
+    script_object =
+        JSONStringToScriptObject(script_state, std::get<String>(input));
+  }
   ScriptValue script_value = script_object;
 
   if (try_catch.HasCaught() || script_value.IsEmpty()) {
-    OnToolFailed(std::move(tool_executed_cb), invocation_id,
-                 ScriptToolError(ScriptToolErrorCode::kInvalidInputArguments,
-                                 "Failed to parse input arguments"),
-                 is_natural_language_tool);
+    // For structured input, the browser reports this to the caller as a
+    // "DataCloneError" (see `ExecuteRemoteScriptToolError`).
+    OnToolFailed(
+        std::move(tool_executed_cb), invocation_id,
+        ScriptToolError(ScriptToolErrorCode::kInvalidInputArguments,
+                        structured ? "Failed to deserialize input arguments"
+                                   : "Failed to parse input arguments"),
+        is_natural_language_tool);
     return false;
   }
 
@@ -1393,9 +1587,9 @@ bool ModelContext::ExecuteV8Tool(V8ToolExecuteCallback* tool_function,
 
   result.Then(script_state,
               MakeGarbageCollected<ToolFunctionFinishedCallback>(
-                  this, invocation_id, true),
+                  this, invocation_id, true, structured),
               MakeGarbageCollected<ToolFunctionFinishedCallback>(
-                  this, invocation_id, false));
+                  this, invocation_id, false, structured));
   return true;
 }
 
@@ -1449,7 +1643,7 @@ bool ModelContext::RegisterDeclarativeTool(
 
 void ModelContext::OnToolExecuted(
     const ToolInvocationToken& invocation_id,
-    base::expected<String, std::pair<ScriptValue, ScriptState*>> result,
+    base::expected<ToolPayload, std::pair<ScriptValue, ScriptState*>> result,
     std::optional<ToolRejection> rejection) {
   PendingExecution* pending_execution = pending_executions_.Take(invocation_id);
   if (!pending_execution) {
@@ -1463,9 +1657,11 @@ void ModelContext::OnToolExecuted(
   if (result.has_value()) {
     CHECK(!rejection);
     if (pending_execution->is_natural_language_tool) {
-      probe::WebMCPToolResponded(document_, result.value(), invocation_id);
+      // Tools with natural language properties have JSON results.
+      probe::WebMCPToolResponded(document_, std::get<String>(result.value()),
+                                 invocation_id);
     }
-    std::move(pending_execution->callback).Run(result.value());
+    std::move(pending_execution->callback).Run(std::move(result).value());
   } else {
     ScriptToolError error(ScriptToolErrorCode::kToolInvocationFailed);
     error.rejection = std::move(rejection);
@@ -1535,19 +1731,22 @@ void ModelContext::NotifyObservedScriptToolsChanged(
 
 void ModelContext::ExecuteScriptTool(const ToolInvocationToken& invocation_id,
                                      const ScriptToolToken& tool_id,
-                                     const String& input_arguments,
+                                     mojom::blink::ScriptToolDataPtr input,
                                      ExecuteScriptToolCallback callback) {
-  // TODO(crbug.com/590603017): The browser knows whether the tool has natural
-  // language properties when it routes the call. Pass that in the IPC when
-  // adding support for tool execution of non natural language tools.
+  // The browser only routes JSON input to tools with natural language
+  // properties, and structured input to other tools.
+  ToolPayload payload = input->is_json()
+                            ? ToolPayload(input->get_json())
+                            : ToolPayload(std::move(input->get_structured()));
   ExecuteToolInternal(
-      invocation_id, tool_id, input_arguments,
-      /*is_natural_language_tool=*/true,
+      invocation_id, tool_id, std::move(payload),
       blink::BindOnce(
           [](ExecuteScriptToolCallback callback,
-             base::expected<String, ScriptToolError> result) {
+             base::expected<ToolPayload, ScriptToolError> result) {
             if (result.has_value()) {
-              std::move(callback).Run(result.value(), std::nullopt, nullptr);
+              std::move(callback).Run(
+                  ToScriptToolData(std::move(result).value()), std::nullopt,
+                  nullptr);
               return;
             }
             mojom::blink::ScriptToolRejectionPtr rejection;
@@ -1562,17 +1761,14 @@ void ModelContext::ExecuteScriptTool(const ToolInvocationToken& invocation_id,
                 reason.sender_origin = tool_rejection.sender_origin;
                 reason.sender_agent_cluster_id =
                     tool_rejection.sender_agent_cluster_id;
-                // True if `reason` holds values that can't leave this agent
-                // cluster, like a SharedArrayBuffer. The caller's document
-                // then only deserializes it if it's in the same agent
-                // cluster, which a cross-origin caller might not be; see
-                // `OnExecuteScriptToolCompleted()`.
+                // Currently false while `SerializeToolRejectionReason()`
+                // rejects agent-cluster-locked values (crbug.com/599870740).
                 reason.locked_to_sender_agent_cluster =
                     reason.message->IsLockedToAgentCluster();
                 rejection->reason = std::move(reason);
               }
             }
-            std::move(callback).Run(String(), result.error().code,
+            std::move(callback).Run(nullptr, result.error().code,
                                     std::move(rejection));
           },
           std::move(callback)));
@@ -1628,8 +1824,7 @@ void ModelContext::RunResumedScriptTool(
   ExecuteV8Tool(v8_tool_function, invocation_id,
                 /*tool_id=*/std::nullopt, tool_name, input_arguments,
                 abort_controller, /*is_resumed=*/true,
-                /*is_natural_language_tool=*/true,
-                blink::BindOnce(
+                ToJSONResultCallback(blink::BindOnce(
                     [](ResumeScriptToolCallback callback,
                        base::expected<String, ScriptToolError> result) {
                       if (result.has_value()) {
@@ -1643,7 +1838,7 @@ void ModelContext::RunResumedScriptTool(
                         std::move(callback).Run(String(), result.error().code);
                       }
                     },
-                    std::move(callback)));
+                    std::move(callback))));
 
   DispatchToolActivatedEvent(tool_name);
 }
@@ -1807,13 +2002,62 @@ ScriptPromise<IDLResolvedType> ModelContext::ExecuteRemoteTool(
   if (input_object.IsEmpty()) {
     input_object = ScriptObject(isolate, v8::Object::New(isolate));
   }
-  String input_arguments =
-      ValidateAndStringifyValue(script_state, PassThroughException(isolate),
-                                input_object, "input object");
-  if (!input_arguments) {
-    // Exception already thrown by ValidateAndStringifyValue.
-    return EmptyPromise();
+  // `Tool.execute()` structured-clones the input of tools without natural
+  // language properties, like `postMessage()` does. Everything else is JSON.
+  const bool structured = std::is_same_v<IDLResolvedType, IDLAny> &&
+                          !tool->HasNaturalLanguageProperties();
+  if constexpr (!std::is_same_v<IDLResolvedType, IDLAny>) {
+    // `executeTool()` only sends JSON, which tools without natural language
+    // properties don't take. The browser enforces this too, for compromised
+    // renderers.
+    if (!tool->HasNaturalLanguageProperties()) {
+      return ScriptPromise<IDLResolvedType>::RejectWithDOMException(
+          script_state,
+          MakeGarbageCollected<DOMException>(
+              DOMExceptionCode::kInvalidStateError,
+              "executeTool() can't execute a tool without natural language "
+              "properties. Use Tool.execute() instead."));
+    }
   }
+  scoped_refptr<SerializedScriptValue> serialized_input;
+  String input_arguments;
+  if (structured) {
+    serialized_input = SerializedScriptValue::Serialize(
+        isolate, input_object.V8Object(),
+        SerializedScriptValue::SerializeOptions(),
+        PassThroughException(isolate));
+    if (!serialized_input) {
+      // Exception already thrown by `SerializedScriptValue::Serialize()`.
+      return EmptyPromise();
+    }
+    // See `ReactWithStructuredResult()`; TODO(crbug.com/599870740).
+    if (serialized_input->IsLockedToAgentCluster()) {
+      V8ThrowDOMException::Throw(isolate, DOMExceptionCode::kDataCloneError,
+                                 kLockedToAgentClusterErrorMessage);
+      return EmptyPromise();
+    }
+  } else {
+    input_arguments =
+        ValidateAndStringifyValue(script_state, PassThroughException(isolate),
+                                  input_object, "input object");
+    if (!input_arguments) {
+      // Exception already thrown by `ValidateAndStringifyValue()`.
+      return EmptyPromise();
+    }
+  }
+  // Serializing the input runs script (e.g., getters and `toJSON()`), which
+  // can detach this document.
+  if (!document_->IsActive()) {
+    return ScriptPromise<IDLResolvedType>::RejectWithDOMException(
+        script_state,
+        MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
+                                           kInactiveDocumentErrorMessage));
+  }
+  mojom::blink::ScriptToolDataPtr input =
+      structured
+          ? mojom::blink::ScriptToolData::NewStructured(ToCloneableMessage(
+                std::move(serialized_input), *GetExecutionContext()))
+          : mojom::blink::ScriptToolData::NewJson(input_arguments);
 
   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLResolvedType>>(
       script_state);
@@ -1865,7 +2109,7 @@ ScriptPromise<IDLResolvedType> ModelContext::ExecuteRemoteTool(
 
   model_context_host_remote_->ExecuteRemoteScriptTool(
       invocation_id, tool->ToolId(), frame_token, tool->GetSecurityOrigin(),
-      input_arguments,
+      std::move(input),
       blink::BindOnce(
           &ModelContext::OnExecuteScriptToolCompleted<IDLResolvedType>,
           WrapWeakPersistent(this), WrapPersistent(resolver),
@@ -1877,7 +2121,7 @@ template <ToolExecutionResultIDLType IDLResolvedType>
 void ModelContext::OnExecuteScriptToolCompleted(
     ScriptPromiseResolver<IDLResolvedType>* resolver,
     std::unique_ptr<ScopedAbortState> abort_state,
-    const String& result,
+    mojom::blink::ScriptToolDataPtr result,
     std::optional<mojom::blink::ExecuteRemoteScriptToolError> error,
     mojom::blink::ScriptToolRejectionPtr rejection) {
   // For the execution result to have been received from the browser process
@@ -1887,7 +2131,16 @@ void ModelContext::OnExecuteScriptToolCompleted(
         resolver->GetScriptState()->ContextIsValid());
 
   if (!error.has_value()) {
-    ResolveWithToolResult(resolver, result);
+    // The browser only forwards a result in the same encoding as the input,
+    // and `executeTool()` only sends JSON, so only a `Tool.execute()` promise
+    // can get a structured result.
+    if constexpr (std::is_same_v<IDLResolvedType, IDLAny>) {
+      if (result && result->is_structured()) {
+        ResolveWithToolResult(resolver, result->get_structured());
+        return;
+      }
+    }
+    ResolveWithToolResult(resolver, result ? result->get_json() : String());
     return;
   }
 
@@ -1903,6 +2156,10 @@ void ModelContext::OnExecuteScriptToolCompleted(
     case mojom::blink::ExecuteRemoteScriptToolError::kDataError:
       resolver->RejectWithDOMException(DOMExceptionCode::kDataError,
                                        kDataErrorMessage);
+      break;
+    case mojom::blink::ExecuteRemoteScriptToolError::kDataCloneError:
+      resolver->RejectWithDOMException(DOMExceptionCode::kDataCloneError,
+                                       kDataCloneErrorMessage);
       break;
     case mojom::blink::ExecuteRemoteScriptToolError::kOperationError:
       resolver->RejectWithDOMException(DOMExceptionCode::kOperationError,
@@ -1943,18 +2200,11 @@ void ModelContext::OnExecuteScriptToolCompleted(
       // token for another origin.
       ScriptValue cause;
       if (rejection->reason) {
-        const BlinkCloneableMessage& reason = *rejection->reason;
-        ExecutionContext* context = GetExecutionContext();
-        const bool origin_allowed =
-            !reason.message->IsOriginCheckRequired() ||
-            (reason.sender_origin && reason.sender_origin->IsSameOriginWith(
-                                         context->GetSecurityOrigin()));
-        if (origin_allowed &&
-            (!reason.locked_to_sender_agent_cluster ||
-             context->IsSameAgentCluster(reason.sender_agent_cluster_id)) &&
-            reason.message->CanDeserializeIn(context)) {
-          // Deserializing runs no script, so this document is still active.
-          cause = ScriptValue(isolate, reason.message->Deserialize(isolate));
+        // Deserializing runs no script, so this document is still active.
+        v8::Local<v8::Value> value =
+            DeserializeCloneableMessage(script_state, *rejection->reason);
+        if (!value.IsEmpty()) {
+          cause = ScriptValue(isolate, value);
         }
       }
       resolver->Reject(ToolExecutionError::Create(isolate, rejection->message,
@@ -2010,6 +2260,17 @@ ScriptPromise<IDLString> ModelContext::RequestContinuationToken(
             DOMExceptionCode::kInvalidStateError,
             "Cannot request a continuation token from a resumed tool "
             "continuation."));
+  }
+  // A continuation replays the execution's input, which only works for JSON,
+  // so only tools with natural language properties get tokens. The browser
+  // enforces this too, for compromised renderers.
+  if (!it->value->is_natural_language_tool) {
+    return ScriptPromise<IDLString>::RejectWithDOMException(
+        script_state,
+        MakeGarbageCollected<DOMException>(
+            DOMExceptionCode::kInvalidStateError,
+            "Cannot request a continuation token for a tool without natural "
+            "language properties."));
   }
   if (did_request_token) {
     return ScriptPromise<IDLString>::RejectWithDOMException(

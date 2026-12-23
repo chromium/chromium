@@ -618,6 +618,8 @@ Called by update_bad_message_reasons.py.-->
   <int value="423" label="RFHI_WEBMCP_OBSERVED_FRAME_TOKEN_IN_OTHER_GROUP"/>
   <int value="424" label="RFHI_WEBMCP_INVALID_TOOL_REJECTION"/>
   <int value="425" label="PWM_USE_WITHOUT_FEATURE"/>
+  <int value="426" label="RFHI_WEBMCP_INVALID_TOOL_RESULT"/>
+  <int value="427" label="RFHI_WEBMCP_INVALID_TOOL_INPUT"/>
 </enum>
 
 <enum name="BadMessageReasonExtensions">

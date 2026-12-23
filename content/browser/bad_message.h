@@ -453,6 +453,8 @@ enum BadMessageReason {
   RFHI_WEBMCP_OBSERVED_FRAME_TOKEN_IN_OTHER_GROUP = 423,
   RFHI_WEBMCP_INVALID_TOOL_REJECTION = 424,
   PWM_USE_WITHOUT_FEATURE = 425,
+  RFHI_WEBMCP_INVALID_TOOL_RESULT = 426,
+  RFHI_WEBMCP_INVALID_TOOL_INPUT = 427,
 
   // Please add new elements here. The naming convention is abbreviated class
   // name (e.g. RenderFrameHost becomes RFH) plus a unique description of the

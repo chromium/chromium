@@ -77,6 +77,9 @@ class CORE_EXPORT Tool final : public ScriptWrappable,
   const scoped_refptr<const SecurityOrigin>& GetSecurityOrigin() const {
     return origin_;
   }
+  bool HasNaturalLanguageProperties() const {
+    return !!script_tool_->natural_language_properties;
+  }
 
   // Web-exposed attributes. See `tool.idl`.
   const String& name() const;

@@ -14,10 +14,12 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -25,6 +27,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/model_context.mojom-blink.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink.h"
+#include "third_party/blink/public/mojom/file_system_access/file_system_access_transfer_token.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_script_source.h"
@@ -44,6 +47,7 @@
 #include "third_party/blink/renderer/core/script_tools/script_tool_types.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
@@ -132,6 +136,17 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
     model_context_.Bind(std::move(model_context));
   }
 
+  // Returns the id of the registered tool named `name`, which, unlike
+  // `ToolIdFor()`, finds tools without natural language properties too.
+  ScriptToolToken RegisteredToolId(const String& name) const {
+    for (const auto& [tool_id, tool_name] : tool_names_by_id_) {
+      if (tool_name == name) {
+        return tool_id;
+      }
+    }
+    NOTREACHED() << "No registered tool named " << name;
+  }
+
   void RegisterScriptTool(
       mojom::blink::ScriptToolPtr tool,
       const Vector<scoped_refptr<const SecurityOrigin>>& exposed_origins,
@@ -175,14 +190,18 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
       const ::blink::FrameToken& tool_owner_frame_token,
       const ::scoped_refptr<const ::blink::SecurityOrigin>&
           expected_target_origin,
-      const ::blink::String& input_arguments,
+      mojom::blink::ScriptToolDataPtr input,
       ExecuteRemoteScriptToolCallback callback) override {
     if (remote_result_) {
-      std::move(callback).Run(*remote_result_, std::nullopt, nullptr);
+      std::move(callback).Run(
+          remote_result_->IsNull()
+              ? nullptr
+              : mojom::blink::ScriptToolData::NewJson(*remote_result_),
+          std::nullopt, nullptr);
       return;
     }
     std::move(callback).Run(
-        String(), mojom::blink::ExecuteRemoteScriptToolError::kNotFoundError,
+        nullptr, mojom::blink::ExecuteRemoteScriptToolError::kNotFoundError,
         nullptr);
   }
   void CancelRemoteScriptTool(
@@ -762,6 +781,249 @@ TEST_F(ModelContextTest, ExecuteTool_UnparseableInput) {
   EXPECT_EQ(result.value(), R"("executed")");
   EXPECT_EQ(EvalJsInteger("window.inputs.length"), 1);
   EXPECT_EQ(EvalJsString("window.activations.join()"), "tool");
+}
+
+// A tool without natural language properties takes structured input, which
+// `Tool.execute()` only sends for objects. Structured input that isn't an
+// object, which only a misbehaving caller renderer could send (it reaches the
+// tool via the browser), fails like unparsable JSON, without running the tool.
+// An object runs the tool, whose result is structured too.
+TEST_F(ModelContextTest, ExecuteScriptTool_StructuredInput) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>
+    <script>
+    window.inputs = [];
+    window.toolManager.registerTool({
+      name: "tool",
+      execute: input => {
+        window.inputs.push(input);
+        return new Map([["doubled", input.value * 2]]);
+      },
+    });
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  v8::Isolate* isolate = Window().GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+  const ScriptToolToken tool_id =
+      mock_model_context_host_.RegisteredToolId("tool");
+
+  // Executes the tool with the structured clone of what `script` evaluates to,
+  // as `Tool.execute()` sends it, and returns the reply.
+  auto execute_tool = [&](const char* script) {
+    BlinkCloneableMessage message;
+    message.message = SerializedScriptValue::Serialize(
+        isolate,
+        MainFrame().ExecuteScriptAndReturnValue(
+            WebScriptSource(WebString::FromUtf8(script))),
+        SerializedScriptValue::SerializeOptions(), ASSERT_NO_EXCEPTION);
+    message.sender_origin = Window().GetSecurityOrigin()->IsolatedCopy();
+    message.sender_agent_cluster_id = Window().GetAgentClusterID();
+    base::test::TestFuture<mojom::blink::ScriptToolDataPtr,
+                           std::optional<ScriptToolErrorCode>,
+                           mojom::blink::ScriptToolRejectionPtr>
+        future;
+    mock_model_context_host_.model_context().ExecuteScriptTool(
+        ToolInvocationToken(), tool_id,
+        mojom::blink::ScriptToolData::NewStructured(std::move(message)),
+        future.GetCallback());
+    // Deliver the call, then run the reactions to the promise that the tool
+    // returned.
+    test::RunPendingTasks();
+    GetDocument().GetAgent().event_loop()->PerformMicrotaskCheckpoint();
+    return future.Take();
+  };
+
+  for (const char* input : {"5", "null", "'a string'"}) {
+    SCOPED_TRACE(input);
+    auto [result, error, rejection] = execute_tool(input);
+    EXPECT_FALSE(result);
+    EXPECT_EQ(error, ScriptToolErrorCode::kInvalidInputArguments);
+  }
+  EXPECT_EQ(EvalJsInteger("window.inputs.length"), 0);
+
+  auto [result, error, rejection] = execute_tool("({value: 21})");
+  EXPECT_FALSE(error);
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_structured());
+  v8::Local<v8::Value> value =
+      result->get_structured().message->Deserialize(isolate);
+  ASSERT_TRUE(value->IsMap());
+  v8::Local<v8::Value> doubled;
+  ASSERT_TRUE(
+      value.As<v8::Map>()
+          ->Get(script_state->GetContext(), V8AtomicString(isolate, "doubled"))
+          .ToLocal(&doubled));
+  ASSERT_TRUE(doubled->IsNumber());
+  EXPECT_EQ(doubled.As<v8::Number>()->Value(), 42);
+  EXPECT_EQ(EvalJsInteger("window.inputs.length"), 1);
+}
+
+// Structured input that the tool's realm refuses to deserialize fails the call
+// without running the tool: input that only a same-origin caller may send
+// (e.g., a FileSystemHandle) from another origin, input locked to another
+// agent cluster, and malformed input, which only a misbehaving caller renderer
+// sends. The cross-origin case is also
+// covered end to end by
+// external/wpt/webmcp/tool-source/tool-execute-structured.
+TEST_F(ModelContextTest, ExecuteScriptTool_StructuredInputNotDeserializable) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>
+    <script>
+    window.inputs = [];
+    window.toolManager.registerTool({
+      name: "tool",
+      execute: input => { window.inputs.push(input); },
+    });
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  v8::Isolate* isolate = Window().GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+  const ScriptToolToken tool_id =
+      mock_model_context_host_.RegisteredToolId("tool");
+
+  auto execute_tool = [&](BlinkCloneableMessage message) {
+    base::test::TestFuture<mojom::blink::ScriptToolDataPtr,
+                           std::optional<ScriptToolErrorCode>,
+                           mojom::blink::ScriptToolRejectionPtr>
+        future;
+    mock_model_context_host_.model_context().ExecuteScriptTool(
+        ToolInvocationToken(), tool_id,
+        mojom::blink::ScriptToolData::NewStructured(std::move(message)),
+        future.GetCallback());
+    test::RunPendingTasks();
+    GetDocument().GetAgent().event_loop()->PerformMicrotaskCheckpoint();
+    return future.Take();
+  };
+  auto serialize_object = [&]() {
+    return SerializedScriptValue::Serialize(
+        isolate, v8::Object::New(isolate),
+        SerializedScriptValue::SerializeOptions(), ASSERT_NO_EXCEPTION);
+  };
+  auto make_token = []() {
+    mojo::PendingRemote<mojom::blink::FileSystemAccessTransferToken> token;
+    token.InitWithNewPipeAndPassReceiver().reset();
+    return token;
+  };
+
+  {
+    // A value that requires an origin check (it carries a FileSystemHandle's
+    // transfer token; the token itself is never redeemed) from another origin.
+    BlinkCloneableMessage message;
+    message.message = serialize_object();
+    message.message->FileSystemAccessTokens().push_back(make_token());
+    message.sender_origin =
+        SecurityOrigin::CreateFromString("https://other.example");
+    message.sender_agent_cluster_id = Window().GetAgentClusterID();
+    auto [result, error, rejection] = execute_tool(std::move(message));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(error, ScriptToolErrorCode::kInvalidInputArguments);
+  }
+  {
+    // The same, without a sender origin at all.
+    BlinkCloneableMessage message;
+    message.message = serialize_object();
+    message.message->FileSystemAccessTokens().push_back(make_token());
+    message.sender_agent_cluster_id = Window().GetAgentClusterID();
+    auto [result, error, rejection] = execute_tool(std::move(message));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(error, ScriptToolErrorCode::kInvalidInputArguments);
+  }
+  {
+    // Locked to a different agent cluster (for example, from a compromised
+    // peer renderer, or once crbug.com/599870740 allows locked values).
+    BlinkCloneableMessage message;
+    message.message = serialize_object();
+    message.sender_origin = Window().GetSecurityOrigin()->IsolatedCopy();
+    message.sender_agent_cluster_id = base::UnguessableToken::Create();
+    message.locked_to_sender_agent_cluster = true;
+    auto [result, error, rejection] = execute_tool(std::move(message));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(error, ScriptToolErrorCode::kInvalidInputArguments);
+  }
+  {
+    // Truncated wire data, which `Deserialize()` reports as an error rather
+    // than by throwing.
+    scoped_refptr<SerializedScriptValue> whole = serialize_object();
+    base::span<const uint8_t> wire = whole->GetWireData();
+    BlinkCloneableMessage message;
+    message.message =
+        SerializedScriptValue::Create(wire.first(wire.size() / 2));
+    message.sender_origin = Window().GetSecurityOrigin()->IsolatedCopy();
+    message.sender_agent_cluster_id = Window().GetAgentClusterID();
+    auto [result, error, rejection] = execute_tool(std::move(message));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(error, ScriptToolErrorCode::kInvalidInputArguments);
+  }
+  EXPECT_EQ(EvalJsInteger("window.inputs.length"), 0);
+}
+
+// A tool rejecting with an agent-cluster-locked value omits `rejection->reason`
+// rather than sending a `CloneableMessage` that can't cross the browser
+// process (crbug.com/599870740).
+TEST_F(ModelContextTest, ExecuteScriptTool_LockedRejectionReasonOmitted) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>
+    <script>
+    window.toolManager.registerTool({
+      name: "tool",
+      execute: () => Promise.reject({
+        message: "boom",
+        module: new WebAssembly.Module(
+            new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])),
+      }),
+    });
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  v8::Isolate* isolate = Window().GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(script_state);
+  const ScriptToolToken tool_id =
+      mock_model_context_host_.RegisteredToolId("tool");
+
+  BlinkCloneableMessage input;
+  input.message = SerializedScriptValue::Serialize(
+      isolate, v8::Object::New(isolate),
+      SerializedScriptValue::SerializeOptions(), ASSERT_NO_EXCEPTION);
+  input.sender_origin = Window().GetSecurityOrigin()->IsolatedCopy();
+  input.sender_agent_cluster_id = Window().GetAgentClusterID();
+
+  base::test::TestFuture<mojom::blink::ScriptToolDataPtr,
+                         std::optional<ScriptToolErrorCode>,
+                         mojom::blink::ScriptToolRejectionPtr>
+      future;
+  mock_model_context_host_.model_context().ExecuteScriptTool(
+      ToolInvocationToken(), tool_id,
+      mojom::blink::ScriptToolData::NewStructured(std::move(input)),
+      future.GetCallback());
+  test::RunPendingTasks();
+  GetDocument().GetAgent().event_loop()->PerformMicrotaskCheckpoint();
+
+  auto [result, error, rejection] = future.Take();
+  EXPECT_FALSE(result);
+  EXPECT_EQ(error, ScriptToolErrorCode::kToolInvocationFailed);
+  ASSERT_TRUE(rejection);
+  EXPECT_EQ(rejection->message, "boom");
+  EXPECT_FALSE(rejection->reason.has_value());
 }
 
 TEST_F(ModelContextTest, CancelTool) {
@@ -1687,6 +1949,12 @@ class ModelContextToolResultTest : public ModelContextTest {
     exposed_tool->tool = mojom::blink::ScriptTool::New();
     exposed_tool->tool->tool_id = ScriptToolToken();
     exposed_tool->tool->name = "remote_tool";
+    // The mock browser completes the execution with a JSON result, which only
+    // tools with natural language properties send.
+    exposed_tool->tool->natural_language_properties =
+        mojom::blink::NaturalLanguageProperties::New();
+    exposed_tool->tool->natural_language_properties->description =
+        "Remote tool";
     exposed_tool->tool_owner_frame_token =
         GetDocument().GetFrame()->GetFrameToken();
     exposed_tool->origin =

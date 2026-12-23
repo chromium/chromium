@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: a tool without natural language properties can't request a continuation token</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/webmcp/tool-source/resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+// Continuations are Chromium-specific, so this isn't in external/wpt. A
+// continuation replays the execution's input, which only works for JSON, so a
+// tool without natural language properties, whose input is a structured clone
+// (see /webmcp/tool-source/tool-execute-structured.tentative.https.html), can't
+// get a token.
+promise_test(async t => {
+  const recorder = new ToolSourceRecorder(t, window);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  let tokenError;
+  await window.toolManager.registerTool({
+    name: 'structured_tool',
+    async execute(input, {invocation}) {
+      try {
+        await invocation.requestToken();
+      } catch (e) {
+        tokenError = e;
+      }
+      return 'done';
+    },
+  }, {signal: controller.signal});
+
+  let tool;
+  while (!tool) {
+    tool = (await recorder.nextUpdate()).find(t => t.name === 'structured_tool');
+  }
+  assert_equals(await tool.execute({}), 'done');
+  assert_throws_dom('InvalidStateError', () => { throw tokenError; });
+}, 'requestToken() rejects with an InvalidStateError in a tool without ' +
+   'natural language properties');
+</script>
+</body>

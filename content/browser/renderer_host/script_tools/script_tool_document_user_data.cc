@@ -41,13 +41,30 @@ bool IsScriptToolOwnerRequestedByOrigin(
   return std::ranges::contains(from_origins, tool_owner_origin);
 }
 
+// Tools with natural language properties take JSON input, and other tools take
+// structured input; see `blink.mojom.ScriptToolData`. A tool's kind is fixed
+// for its `tool_id`, and the renderer learns it from `GetScriptTools()` and
+// picks the encoding from it (`Tool#execute()` clones the input of tools
+// without natural language properties; `executeTool()`, which only sends JSON,
+// rejects those tools up front), so a mismatch can only come from a
+// misbehaving renderer.
+bool ToolTakesStructuredInput(const blink::mojom::ScriptTool& tool) {
+  return !tool.natural_language_properties;
+}
+
+// `has_structured_input` is whether the tool got structured input rather than
+// JSON (see `blink.mojom.ScriptToolData`), which it rejects with
+// `kInvalidInputArguments` when it can't be deserialized in the tool's realm.
 blink::mojom::ExecuteRemoteScriptToolError ToExecuteRemoteScriptToolError(
-    blink::mojom::ScriptToolErrorCode code) {
+    blink::mojom::ScriptToolErrorCode code,
+    bool has_structured_input) {
   switch (code) {
     case blink::mojom::ScriptToolErrorCode::kInvalidToolName:
       return blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError;
     case blink::mojom::ScriptToolErrorCode::kInvalidInputArguments:
-      return blink::mojom::ExecuteRemoteScriptToolError::kDataError;
+      return has_structured_input
+                 ? blink::mojom::ExecuteRemoteScriptToolError::kDataCloneError
+                 : blink::mojom::ExecuteRemoteScriptToolError::kDataError;
     case blink::mojom::ScriptToolErrorCode::kMissingRequiredSubmitButton:
     case blink::mojom::ScriptToolErrorCode::kToolInvocationFailed:
       return blink::mojom::ExecuteRemoteScriptToolError::kOperationError;
@@ -303,15 +320,14 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
     const blink::ScriptToolToken& tool_id,
     const blink::FrameToken& tool_owner_frame_token,
     const url::Origin& expected_target_origin,
-    const std::string& input_arguments,
+    blink::mojom::ScriptToolDataPtr input,
     ExecuteRemoteScriptToolCallback callback) {
   if (!IsWebMCPEnabled(render_frame_host())) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
         nullptr);
     return;
   }
@@ -326,8 +342,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
         render_frame_host().GetProcess(),
         bad_message::RFHI_WEBMCP_INVALID_INVOCATION_ID);
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
         nullptr);
     return;
   }
@@ -350,8 +365,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
         render_frame_host().GetProcess(),
         bad_message::RFHI_WEBMCP_INVALID_TOOL_CONTINUATION);
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
         nullptr);
     return;
   }
@@ -378,8 +392,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   RenderFrameHost* main_frame = render_frame_host().GetMainFrame();
   if (!target_rfh || main_frame != target_rfh->GetMainFrame()) {
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
         nullptr);
     return;
   }
@@ -391,8 +404,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   if (!target_rfh->GetLastCommittedOrigin().IsSameOriginWith(
           expected_target_origin)) {
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError,
+        nullptr);
     return;
   }
 
@@ -408,8 +421,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   // that exists, but does not have `target_data`.
   if (!target_data) {
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError,
+        nullptr);
     return;
   }
 
@@ -424,17 +437,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   // by the time the call to invoke it here).
   if (it == tools.end()) {
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
-    return;
-  }
-
-  // Executing a tool without natural language properties isn't supported yet.
-  // TODO(dom): Add tool execution for these tools.
-  if (!it->tool->natural_language_properties) {
-    std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError,
         nullptr);
     return;
   }
@@ -447,8 +450,22 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
           it->exposed_origins,
           /*accessing_origin=*/render_frame_host().GetLastCommittedOrigin())) {
     std::move(callback).Run(
-        std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError,
+        nullptr);
+    return;
+  }
+
+  // See `ToolTakesStructuredInput()`: only a misbehaving renderer sends a tool
+  // the encoding it doesn't take.
+  const bool has_structured_input = input->is_structured();
+  if (has_structured_input != ToolTakesStructuredInput(*it->tool)) {
+    // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
+    bad_message::ReceivedBadMessage(
+        render_frame_host().GetProcess(),
+        bad_message::RFHI_WEBMCP_INVALID_TOOL_INPUT);
+    std::move(callback).Run(
+        nullptr, blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr);
     return;
   }
 
@@ -462,17 +479,19 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   execution.target_token = target_rfh->GetDocumentToken();
   execution.target_document = target_rfh->GetWeakDocumentPtr();
   execution.tool_name = it->tool->name;
-  execution.input_arguments = input_arguments;
+  if (!has_structured_input) {
+    execution.json_input_arguments = input->get_json();
+  }
   execution.callback = std::move(callback);
   page_data->AddPendingScriptToolExecution(invocation_id, std::move(execution));
 
   target_data->model_context_remote_->ExecuteScriptTool(
-      invocation_id, tool_id, input_arguments,
+      invocation_id, tool_id, std::move(input),
       base::BindOnce(
           [](base::WeakPtr<ScriptToolPageUserData> page_data,
              WeakDocumentPtr target_document,
              blink::ToolInvocationToken invocation_id,
-             const std::optional<std::string>& result,
+             bool has_structured_input, blink::mojom::ScriptToolDataPtr result,
              std::optional<blink::mojom::ScriptToolErrorCode> error_code,
              blink::mojom::ScriptToolRejectionPtr rejection) {
             // The target renderer only sends a rejection when the tool's
@@ -494,6 +513,26 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
               // `CancelPendingScriptToolExecutionsForDocument()`).
               return;
             }
+            // The target renderer sends a result in the same encoding as the
+            // input it got (see `blink.mojom.ScriptToolData`), so a result in
+            // the other encoding is a bad message too. So is a null result
+            // without an error for structured input: that only means that a
+            // declarative tool's form submission navigated, and declarative
+            // tools take JSON.
+            if ((result && result->is_structured() != has_structured_input) ||
+                (has_structured_input && !result && !error_code)) {
+              if (RenderFrameHost* target_rfh =
+                      target_document.AsRenderFrameHostIfValid()) {
+                // TODO(crbug.com/573662751): Migrate to
+                // mojo::ReportBadMessage.
+                bad_message::ReceivedBadMessage(
+                    target_rfh->GetProcess(),
+                    bad_message::RFHI_WEBMCP_INVALID_TOOL_RESULT);
+              }
+              // As above, terminating the target's renderer settles this call
+              // with an "AbortError".
+              return;
+            }
             if (!page_data) {
               return;
             }
@@ -502,13 +541,14 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
               error = blink::mojom::ExecuteRemoteScriptToolError::
                   kToolExecutionError;
             } else if (error_code) {
-              error = ToExecuteRemoteScriptToolError(*error_code);
+              error = ToExecuteRemoteScriptToolError(*error_code,
+                                                     has_structured_input);
             }
             page_data->CompletePendingScriptToolExecution(
-                invocation_id, result, error, std::move(rejection));
+                invocation_id, std::move(result), error, std::move(rejection));
           },
           page_data->GetWeakPtr(), target_rfh->GetWeakDocumentPtr(),
-          invocation_id));
+          invocation_id, has_structured_input));
 }
 
 void ScriptToolDocumentUserData::CancelRemoteScriptTool(

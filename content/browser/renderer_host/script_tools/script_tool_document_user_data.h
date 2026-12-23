@@ -59,7 +59,7 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
       const blink::ScriptToolToken& tool_id,
       const blink::FrameToken& tool_owner_frame_token,
       const url::Origin& expected_target_origin,
-      const std::string& input_arguments,
+      blink::mojom::ScriptToolDataPtr input,
       ExecuteRemoteScriptToolCallback callback) override;
   void CancelRemoteScriptTool(
       const blink::ToolInvocationToken& invocation_id) override;

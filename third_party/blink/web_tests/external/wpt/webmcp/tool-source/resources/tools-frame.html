@@ -8,14 +8,38 @@
 // parent about the `toolactivated` and `toolcancel` events fired at
 // `window.toolManager`.
 //
-// A tool returns its name and the JSON of its input, except that tools whose
-// name starts with "pending" never settle, and tools whose name starts with
-// "return" return their input's `value`.
+// What a tool does depends on its name:
+//  - "pending*": never settles.
+//  - "return*": returns its input's `value`.
+//  - "structured*": has no natural language properties, so `Tool.execute()`
+//    structured-clones its input and result; returns its input.
+//  - "structured_file_handle": as above, but returns a FileSystemFileHandle of
+//    this origin, which only clones to a same-origin caller.
+//  - "structured_wasm_module": as above, but returns a WebAssembly.Module,
+//    which only clones within this agent cluster.
+//  - anything else: returns its name and the JSON of its input.
 const controllers = new Map();
 
 async function registerTool(name, exposedTo) {
   const controller = new AbortController();
   controllers.set(name, controller);
+  if (name.startsWith('structured')) {
+    const execute = name === 'structured_file_handle'
+        ? async () => {
+            const root = await navigator.storage.getDirectory();
+            const handle = await root.getFileHandle('result.txt', {create: true});
+            // The handle stays cloneable after the file is removed.
+            await root.removeEntry('result.txt');
+            return {handle};
+          }
+        : name === 'structured_wasm_module'
+        ? () => ({module: new WebAssembly.Module(new Uint8Array(
+              [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]))})
+        : input => input;
+    await window.toolManager.registerTool({name, execute},
+                                          {exposedTo, signal: controller.signal});
+    return;
+  }
   await window.toolManager.registerTool({
     name,
     execute: input => {

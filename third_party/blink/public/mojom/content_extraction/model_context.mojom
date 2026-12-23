@@ -35,6 +35,15 @@ struct ScriptToolRejection {
   CloneableMessage? reason;
 };
 
+// A tool's input, or its result. Tools with natural language properties, which
+// agents and DevTools can execute, exchange JSON. Imperative tools without
+// natural language properties, which only `Tool.execute()` can execute,
+// exchange structured clones, the same way `postMessage()` payloads are sent.
+union ScriptToolData {
+  string json;
+  CloneableMessage structured;
+};
+
 // Interface implemented by `content::ScriptToolDocumentUserData` (1:1 with Document),
 // for the renderer to request actions from the browser related to WebMCP. See
 // https://github.com/webmachinelearning/webmcp.
@@ -73,12 +82,18 @@ interface ModelContextHost {
   // If tool execution fails, `error` is set to a `ExecuteRemoteScriptToolError`
   // corresponding to the `DOMException` that will be exposed to the caller.
   // `rejection` is non-null if and only if `error` is `kToolExecutionError`.
+  //
+  // `input` must be JSON if the tool has natural language properties, and
+  // structured otherwise; see `ScriptToolData`. The browser only enforces that
+  // the encoding matches the tool's kind; it doesn't parse the JSON. `result`
+  // uses the same encoding as `input`, and is null on failure, or if a
+  // declarative tool's form submission navigated.
   ExecuteRemoteScriptTool(blink.mojom.ToolInvocationToken invocation_id,
                           blink.mojom.ScriptToolToken tool_id,
                           blink.mojom.FrameToken tool_owner_frame_token,
                           url.mojom.Origin expected_target_origin,
-                          string input_arguments)
-      => (string? result,
+                          ScriptToolData input)
+      => (ScriptToolData? result,
           ExecuteRemoteScriptToolError? error,
           ScriptToolRejection? rejection);
 
@@ -134,8 +149,8 @@ interface ModelContext {
 
   // Executes the ScriptTool identified by `tool_id`, hosted in this Document.
   // This invokes JavaScript and obtains a Promise representing the tool result.
-  // The tool result is always a string for now; but see
-  // https://crbug.com/508306795 which tracks the task of changing this.
+  // `input` is JSON if and only if the tool has natural language properties
+  // (see `ScriptToolData`), and `result` uses the same encoding.
   //
   // Resolution of the JavaScript Promise results in the callback being called
   // with the result and a null error_code, while failure passes a null result
@@ -143,8 +158,8 @@ interface ModelContext {
   // is `kToolInvocationFailed` because the tool's `execute()` callback
   // rejected (as opposed to, e.g., returning an unserializable result).
   ExecuteScriptTool(blink.mojom.ToolInvocationToken invocation_id,
-                    blink.mojom.ScriptToolToken tool_id, string input_arguments)
-      => (string? result,
+                    blink.mojom.ScriptToolToken tool_id, ScriptToolData input)
+      => (ScriptToolData? result,
           ScriptToolErrorCode? error_code,
           ScriptToolRejection? rejection);
 

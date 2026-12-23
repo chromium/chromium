@@ -111,6 +111,10 @@ enum ExecuteRemoteScriptToolError {
   // The tool's `execute()` callback rejected. Accompanied by a
   // `ScriptToolRejection` (see `model_context.mojom`).
   kToolExecutionError,
+  // The tool's document could not deserialize the structured input (see
+  // `ScriptToolData`), e.g., because it holds values that only a same-origin
+  // document may receive.
+  kDataCloneError,
 };
 
 // The `ModelContextHost` and `ModelContext` interfaces that exchange these

@@ -66,8 +66,8 @@ Adding {
 Invoking a hidden tool from DevTools...
 invokeTool error message: Tool not found
 Executing hidden tools from the page...
-Target frame is not accessible.
-Target frame is not accessible.
+{}
+This tool always fails
 Executing a visible tool from the page...
 Invoked new_visible_tool
 Responded Completed

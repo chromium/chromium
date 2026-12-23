@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] execute() passes a WebAssembly.Module to a tool in the same agent cluster
+  promise_test: Unhandled rejection with value: object "DataCloneError: Failed to execute 'execute' on 'Tool': Values that can't leave an agent cluster, like a SharedArrayBuffer or a WebAssembly.Module, can't be passed between a tool and its caller yet. See crbug.com/599870740."
+[FAIL] execute() resolves with a WebAssembly.Module from a tool in the same agent cluster
+  promise_test: Unhandled rejection with value: object "OperationError: Tool execution failed."
+[FAIL] execute() rejects with a DataCloneError when a cross-site tool returns a WebAssembly.Module
+  promise_rejects_dom: the caller can't deserialize the result function "function() { throw e; }" threw object "OperationError: Tool execution failed." that is not a DOMException DataCloneError: property "code" is equal to 0, expected 25
+Harness: the test ran to completion.
+
