@@ -71,6 +71,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Custom TestRule for integration tests for payments.
@@ -903,44 +904,34 @@ import java.util.concurrent.atomic.AtomicReference;
 
     /** Will fail if the OptionRow at |index| is not selected in Contact Details. */
     /* package */ void expectContactDetailsRowIsSelected(final int index) {
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    boolean isSelected =
-                            ((OptionSection) mUi.getContactDetailsSectionForTest())
-                                    .getOptionRowAtIndex(index)
-                                    .isChecked();
-                    Criteria.checkThat(
-                            "Contact Details row at " + index + " was not selected.",
-                            isSelected,
-                            Matchers.is(true));
-                });
+        expectOptionRowIsSelected(
+                () -> (OptionSection) mUi.getContactDetailsSectionForTest(),
+                index,
+                "Contact Details");
     }
 
     /** Will fail if the OptionRow at |index| is not selected in Shipping Address section. */
     /* package */ void expectShippingAddressRowIsSelected(final int index) {
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    boolean isSelected =
-                            ((OptionSection) mUi.getShippingAddressSectionForTest())
-                                    .getOptionRowAtIndex(index)
-                                    .isChecked();
-                    Criteria.checkThat(
-                            "Shipping Address row at " + index + " was not selected.",
-                            isSelected,
-                            Matchers.is(true));
-                });
+        expectOptionRowIsSelected(
+                () -> mUi.getShippingAddressSectionForTest(), index, "Shipping Address");
     }
 
     /** Will fail if the OptionRow at |index| is not selected in PaymentMethod section. */
     /* package */ void expectPaymentMethodRowIsSelected(final int index) {
-        CriteriaHelper.pollInstrumentationThread(
+        expectOptionRowIsSelected(
+                () -> (OptionSection) mUi.getPaymentMethodSectionForTest(),
+                index,
+                "Payment Method");
+    }
+
+    private static void expectOptionRowIsSelected(
+            Supplier<OptionSection> sectionSupplier, final int index, final String sectionName) {
+        CriteriaHelper.pollUiThread(
                 () -> {
                     boolean isSelected =
-                            ((OptionSection) mUi.getPaymentMethodSectionForTest())
-                                    .getOptionRowAtIndex(index)
-                                    .isChecked();
+                            sectionSupplier.get().getOptionRowAtIndex(index).isChecked();
                     Criteria.checkThat(
-                            "Payment Method row at " + index + " was not selected.",
+                            sectionName + " row at " + index + " was not selected.",
                             isSelected,
                             Matchers.is(true));
                 });

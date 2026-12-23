@@ -321,7 +321,7 @@ public class PaymentRequestRetryTest {
         mPaymentRequestTestRule.clickInContactInfoAndWait(
                 R.id.payments_section, mPaymentRequestTestRule.getReadyForInput());
         mPaymentRequestTestRule.clickOnContactInfoSuggestionOptionAndWait(
-                1, mPaymentRequestTestRule.getReadyToPay());
+                1, mPaymentRequestTestRule.getSelectionChecked());
         mPaymentRequestTestRule.expectContactDetailsRowIsSelected(1);
 
         // Click 'Pay'; This logic should be executed successfully.
