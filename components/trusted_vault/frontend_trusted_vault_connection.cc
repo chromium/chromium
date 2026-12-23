@@ -5,12 +5,19 @@
 #include "components/trusted_vault/frontend_trusted_vault_connection.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/check.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "components/trusted_vault/command_line_switches.h"
+#include "components/trusted_vault/recovery_key_store_connection.h"
+#include "components/trusted_vault/recovery_key_store_connection_impl.h"
 #include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
 #include "components/trusted_vault/trusted_vault_access_token_fetcher_frontend.h"
+#include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_connection_impl.h"
+#include "components/trusted_vault/vault_service_client_impl.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
 
@@ -18,8 +25,8 @@ namespace trusted_vault {
 
 namespace {
 
-// Exposes a `TrustedVaultAccessTokenFetcherImpl` while keeping ownership of
-// it and its `TrustedVaultAccessTokenFetcherFrontend`.
+// Exposes a `TrustedVaultAccessTokenFetcher` backed directly by an owned
+// `TrustedVaultAccessTokenFetcherFrontend` on the UI thread.
 class AccessTokenFetcherWrapper : public TrustedVaultAccessTokenFetcher {
  public:
   explicit AccessTokenFetcherWrapper(signin::IdentityManager* identity_manager)
@@ -55,6 +62,19 @@ std::unique_ptr<TrustedVaultConnection> NewFrontendTrustedVaultConnection(
       url_loader_factory->Clone(),
       std::make_unique<AccessTokenFetcherWrapper>(identity_manager),
       allow_silent_security_domain_creation);
+}
+
+std::unique_ptr<RecoveryKeyStoreConnection>
+NewFrontendRecoveryKeyStoreConnection(
+    signin::IdentityManager* identity_manager,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
+  CHECK(identity_manager);
+  CHECK(url_loader_factory);
+  return std::make_unique<RecoveryKeyStoreConnectionImpl>(
+      url_loader_factory->Clone(),
+      std::make_unique<VaultServiceClientImpl>(
+          url_loader_factory->Clone(),
+          std::make_unique<AccessTokenFetcherWrapper>(identity_manager)));
 }
 
 }  // namespace trusted_vault

@@ -29,12 +29,10 @@
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/recovery_key_store_certificate.h"
 #include "components/trusted_vault/recovery_key_store_connection.h"
-#include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_request.h"
 #include "components/trusted_vault/vault_service_client.h"
-#include "components/trusted_vault/vault_service_client_impl.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -253,20 +251,6 @@ class FetchRecoveryKeyStoreCertificatesRequest
   std::string sig_xml_;
 };
 
-// Temporarily materializes a `SharedURLLoaderFactory` on the caller's sequence
-// solely to `Clone()` two unbound `PendingSharedURLLoaderFactory` handles (for
-// certificate fetches and `VaultServiceClientImpl`), both of which still bind
-// lazily on the backend sequence when requests are issued.
-// TODO(crbug.com/465649495): Remove once callers pass `VaultServiceClient`
-// directly.
-scoped_refptr<network::SharedURLLoaderFactory> CreateSharedURLLoaderFactory(
-    std::unique_ptr<network::PendingSharedURLLoaderFactory>
-        pending_url_loader_factory) {
-  CHECK(pending_url_loader_factory);
-  return network::SharedURLLoaderFactory::Create(
-      std::move(pending_url_loader_factory));
-}
-
 }  // namespace
 
 RecoveryKeyStoreEntry::RecoveryKeyStoreEntry() = default;
@@ -286,22 +270,6 @@ RecoveryKeyStoreConnectionImpl::RecoveryKeyStoreConnectionImpl(
   CHECK(pending_url_loader_factory_);
   CHECK(vault_service_client_);
 }
-
-RecoveryKeyStoreConnectionImpl::RecoveryKeyStoreConnectionImpl(
-    std::unique_ptr<network::PendingSharedURLLoaderFactory>
-        pending_url_loader_factory,
-    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
-    : RecoveryKeyStoreConnectionImpl(
-          CreateSharedURLLoaderFactory(std::move(pending_url_loader_factory)),
-          std::move(access_token_fetcher)) {}
-
-RecoveryKeyStoreConnectionImpl::RecoveryKeyStoreConnectionImpl(
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
-    : RecoveryKeyStoreConnectionImpl(url_loader_factory->Clone(),
-                                     std::make_unique<VaultServiceClientImpl>(
-                                         url_loader_factory->Clone(),
-                                         std::move(access_token_fetcher))) {}
 
 RecoveryKeyStoreConnectionImpl::~RecoveryKeyStoreConnectionImpl() = default;
 

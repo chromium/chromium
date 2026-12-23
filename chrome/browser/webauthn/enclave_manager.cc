@@ -78,10 +78,7 @@
 #include "components/trusted_vault/frontend_trusted_vault_connection.h"
 #include "components/trusted_vault/proto/recovery_key_store.pb.h"
 #include "components/trusted_vault/recovery_key_store_connection.h"
-#include "components/trusted_vault/recovery_key_store_connection_impl.h"
 #include "components/trusted_vault/securebox.h"
-#include "components/trusted_vault/trusted_vault_access_token_fetcher_frontend.h"
-#include "components/trusted_vault/trusted_vault_access_token_fetcher_impl.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "components/unexportable_keys/ref_counted_unexportable_key.h"
@@ -3206,15 +3203,10 @@ EnclaveManager::EnclaveManager(
           identity_manager,
           url_loader_factory_,
           AllowSilentSecurityDomainCreation())),
-      trusted_vault_access_token_fetcher_frontend_(
-          std::make_unique<
-              trusted_vault::TrustedVaultAccessTokenFetcherFrontend>(
-              identity_manager_)),
-      recovery_key_store_conn_(std::make_unique<
-                               trusted_vault::RecoveryKeyStoreConnectionImpl>(
-          url_loader_factory_->Clone(),
-          std::make_unique<trusted_vault::TrustedVaultAccessTokenFetcherImpl>(
-              trusted_vault_access_token_fetcher_frontend_->GetWeakPtr()))),
+      recovery_key_store_conn_(
+          trusted_vault::NewFrontendRecoveryKeyStoreConnection(
+              identity_manager,
+              url_loader_factory_)),
       identity_observer_(
           std::make_unique<IdentityObserver>(identity_manager_, this)) {
   // Automatically load the enclave state shortly after startup so that any

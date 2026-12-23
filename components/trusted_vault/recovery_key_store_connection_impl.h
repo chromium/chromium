@@ -23,7 +23,6 @@ class SharedURLLoaderFactory;
 
 namespace trusted_vault {
 
-class TrustedVaultAccessTokenFetcher;
 class VaultServiceClient;
 
 // Production implementation of `RecoveryKeyStoreConnection`. Delegates Vault
@@ -35,12 +34,6 @@ class RecoveryKeyStoreConnectionImpl : public RecoveryKeyStoreConnection {
       std::unique_ptr<network::PendingSharedURLLoaderFactory>
           pending_url_loader_factory,
       std::unique_ptr<VaultServiceClient> vault_service_client);
-  // TODO(crbug.com/465649495): Remove this transitional overload once callers
-  // and unit tests pass `VaultServiceClient` directly.
-  RecoveryKeyStoreConnectionImpl(
-      std::unique_ptr<network::PendingSharedURLLoaderFactory>
-          pending_url_loader_factory,
-      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher);
   RecoveryKeyStoreConnectionImpl(const RecoveryKeyStoreConnectionImpl&) =
       delete;
   RecoveryKeyStoreConnectionImpl& operator=(
@@ -60,10 +53,6 @@ class RecoveryKeyStoreConnectionImpl : public RecoveryKeyStoreConnection {
       FetchRecoveryKeyStoreCertificatesCallback callback) override;
 
  private:
-  RecoveryKeyStoreConnectionImpl(
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher);
-
   scoped_refptr<network::SharedURLLoaderFactory> URLLoaderFactory();
 
   std::unique_ptr<network::PendingSharedURLLoaderFactory>

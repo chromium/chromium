@@ -82,7 +82,6 @@ class EnclaveLocalState_WrappedPIN;
 namespace trusted_vault {
 struct GpmPinMetadata;
 class RecoveryKeyStoreConnection;
-class TrustedVaultAccessTokenFetcherFrontend;
 
 #if BUILDFLAG(IS_MAC)
 class ICloudRecoveryKey;
@@ -657,8 +656,6 @@ class EnclaveManager : public EnclaveManagerInterface {
   const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   const std::unique_ptr<trusted_vault::TrustedVaultConnection>
       trusted_vault_conn_;
-  const std::unique_ptr<trusted_vault::TrustedVaultAccessTokenFetcherFrontend>
-      trusted_vault_access_token_fetcher_frontend_;
   const std::unique_ptr<trusted_vault::RecoveryKeyStoreConnection>
       recovery_key_store_conn_;
 
