@@ -8,12 +8,16 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
+#include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/timerfd.h>
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <utility>
@@ -22,10 +26,15 @@
 #include "base/android/yield_to_looper_checker.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
+#include "base/files/scoped_file.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/message_loop/io_watcher.h"
 #include "base/message_loop/message_pump_wakeup_counter.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/posix/eintr_wrapper.h"
 #include "base/run_loop.h"
 #include "base/task/task_features.h"
 #include "base/threading/platform_thread.h"
@@ -99,11 +108,20 @@ constexpr uint64_t kTryNativeWorkBeforeIdleBit = uint64_t(1) << 32;
 // FdWatch.
 class IOWatcherImpl : public IOWatcher {
  public:
-  explicit IOWatcherImpl(ALooper* looper) : looper_(looper) {}
+  explicit IOWatcherImpl(ALooper* looper)
+      : looper_(looper), epoll_fd_(epoll_create1(EPOLL_CLOEXEC)) {
+    PCHECK(epoll_fd_.is_valid());
+    CHECK_EQ(ALooper_addFd(looper_, epoll_fd_.get(), 0, ALOOPER_EVENT_INPUT,
+                           &OnEpollEvent, this),
+             1);
+  }
 
   ~IOWatcherImpl() override {
+    // Unregister from `looper_` before `epoll_fd_` closes during member
+    // destruction; `watched_fds_` entries are detached below so member
+    // destruction performs no `epoll_ctl()` calls.
+    ALooper_removeFd(looper_, epoll_fd_.get());
     for (auto& [fd, watches] : watched_fds_) {
-      ALooper_removeFd(looper_, fd);
       if (auto read_watch = std::exchange(watches.read_watch, nullptr)) {
         read_watch->Detach();
       }
@@ -128,7 +146,10 @@ class IOWatcherImpl : public IOWatcher {
                 "fd", fd, "persistent",
                 duration == FdWatchDuration::kPersistent, "write_mode",
                 is_write, "read_mode", is_read);
-    auto& watches = watched_fds_[fd];
+    CHECK_GE(fd, 0);
+    auto [it, inserted] = watched_fds_.try_emplace(fd);
+    WatchPair& watches = it->second;
+    watches.watch_id = ++next_watch_id_;
     auto watch = std::make_unique<FdWatchImpl>(*this, fd, duration, watcher);
     if (is_write) {
       // Detaches the previous FdWatch if there's an attempt to watch the same
@@ -149,9 +170,7 @@ class IOWatcherImpl : public IOWatcher {
       watches.read_watch = watch.get();
     }
 
-    const int events = (watches.read_watch ? ALOOPER_EVENT_INPUT : 0) |
-                       (watches.write_watch ? ALOOPER_EVENT_OUTPUT : 0);
-    ALooper_addFd(looper_, fd, 0, events, &OnFdIoEvent, this);
+    UpdateEpollEvents(fd, watches, inserted);
     return watch;
   }
 
@@ -168,20 +187,16 @@ class IOWatcherImpl : public IOWatcher {
           fd_watcher_(fd_watcher),
           io_watcher_(&io_watcher) {}
 
-    ~FdWatchImpl() override {
-      Stop();
-      if (destruction_flag_) {
-        *destruction_flag_ = true;
-      }
-    }
+    ~FdWatchImpl() override { Stop(); }
 
-    void set_destruction_flag(bool* flag) { destruction_flag_ = flag; }
     int fd() const { return fd_; }
     FdWatcher& fd_watcher() const { return *fd_watcher_; }
 
     bool is_persistent() const {
       return duration_ == FdWatchDuration::kPersistent;
     }
+
+    bool is_active() const { return io_watcher_ != nullptr; }
 
     void Detach() { io_watcher_ = nullptr; }
 
@@ -191,50 +206,56 @@ class IOWatcherImpl : public IOWatcher {
       }
     }
 
+    WeakPtr<FdWatchImpl> GetWeakPtr() { return weak_ptr_factory_.GetWeakPtr(); }
+
    private:
     const int fd_;
     const FdWatchDuration duration_;
     raw_ref<FdWatcher> fd_watcher_;
     raw_ptr<IOWatcherImpl> io_watcher_;
-
-    // If non-null during destruction, the pointee is set to true. Used to
-    // detect reentrant destruction during dispatch.
-    raw_ptr<bool> destruction_flag_ = nullptr;
+    WeakPtrFactory<FdWatchImpl> weak_ptr_factory_{this};
   };
 
-  enum class EventResult {
-    kStopWatching,
-    kKeepWatching,
-  };
+  static NO_INSTRUMENT_STACK_ALIGN int OnEpollEvent(int fd,
+                                                    int events,
+                                                    void* data) {
+    static_cast<IOWatcherImpl*>(data)->DispatchReadyEvents();
+    return 1;
+  }
 
-  static NO_INSTRUMENT_STACK_ALIGN int OnFdIoEvent(int fd,
-                                                   int events,
-                                                   void* data) {
-    switch (static_cast<IOWatcherImpl*>(data)->HandleEvent(fd, events)) {
-      case EventResult::kStopWatching:
-        return 0;
-      case EventResult::kKeepWatching:
-        return 1;
+  void DispatchReadyEvents() {
+    if (watched_fds_.empty()) {
+      return;
+    }
+    std::array<epoll_event, 16> events;
+    const int rv = HANDLE_EINTR(epoll_wait(epoll_fd_.get(), events.data(),
+                                           checked_cast<int>(events.size()),
+                                           /*timeout=*/0));
+    if (rv <= 0) {
+      DPCHECK(rv == 0);
+      return;
+    }
+    for (const epoll_event& event :
+         span(events).first(checked_cast<size_t>(rv))) {
+      const int fd = checked_cast<int>(static_cast<uint32_t>(event.data.u64));
+      const uint32_t watch_id = static_cast<uint32_t>(event.data.u64 >> 32);
+      HandleEvent(fd, watch_id, event.events);
     }
   }
 
-  EventResult HandleEvent(int fd, int events) {
-    // NOTE: It is possible for Looper to dispatch one last event for `fd`
-    // *after* we have removed the FD from the Looper - for example if multiple
-    // FDs wake the thread at the same time, and a handler for another FD runs
-    // first and removes the watch for `fd`; this callback will have already
-    // been queued for `fd` and will still run. As such, we must gracefully
-    // tolerate receiving a callback for an FD that is no longer watched.
+  void HandleEvent(int fd, uint32_t watch_id, uint32_t events) {
+    // NOTE: It is possible for an already-fetched `epoll_wait` batch to
+    // contain an event for `fd` even after another handler in the same batch
+    // removed or replaced its watch; checking `watch_id` filters out stale
+    // events before dispatching.
     auto it = watched_fds_.find(fd);
-    if (it == watched_fds_.end()) {
-      return EventResult::kStopWatching;
+    if (it == watched_fds_.end() || it->second.watch_id != watch_id) {
+      return;
     }
 
     auto& watches = it->second;
-    const bool is_readable =
-        events & (ALOOPER_EVENT_INPUT | ALOOPER_EVENT_HANGUP);
-    const bool is_writable =
-        events & (ALOOPER_EVENT_OUTPUT | ALOOPER_EVENT_HANGUP);
+    const bool is_readable = events & (EPOLLIN | EPOLLHUP | EPOLLERR);
+    const bool is_writable = events & (EPOLLOUT | EPOLLHUP | EPOLLERR);
     auto* read_watch = watches.read_watch.get();
     auto* write_watch = watches.write_watch.get();
 
@@ -242,69 +263,38 @@ class IOWatcherImpl : public IOWatcher {
       MessagePumpWakeupCounter::GetForCurrentThread().RecordWakeup();
     }
 
-    // Any event dispatch can stop any number of watches, so we're careful to
-    // set up destruction observation before dispatching anything.
-    bool read_watch_destroyed = false;
-    // Don't use this variable directly, see write_watch_destroyed function
-    // below.
-    bool write_watch_destroyed_helper = false;
-    bool fd_removed = false;
-    if (read_watch) {
-      read_watch->set_destruction_flag(&read_watch_destroyed);
-    }
-    if (write_watch && read_watch != write_watch) {
-      write_watch->set_destruction_flag(&write_watch_destroyed_helper);
-    }
-    auto write_watch_destroyed = [&]() {
-      // Following the rule in the 'if' above, if the objects are the same,
-      // then the observer boolean is read_watch_destroyed for the write_watch
-      if (read_watch == write_watch) {
-        return read_watch_destroyed;
-      }
-      return write_watch_destroyed_helper;
-    };
-    watches.removed_flag = &fd_removed;
-
-    bool did_observe_one_shot_read = false;
     if (read_watch && is_readable) {
       DCHECK_EQ(read_watch->fd(), fd);
-      did_observe_one_shot_read = !read_watch->is_persistent();
-      read_watch->fd_watcher().OnFdReadable(fd);
-      if (!read_watch_destroyed && did_observe_one_shot_read) {
+      if (!read_watch->is_persistent()) {
         read_watch->Stop();
+        // A shared one-shot watch is consumed by `OnFdReadable`.
+        if (read_watch == write_watch) {
+          write_watch = nullptr;
+        }
+      }
+      // Capture `weak_write` before calling `OnFdReadable` (iff we need it
+      // after) as `write_watch` may be destroyed by the call.
+      WeakPtr<FdWatchImpl> weak_write = (write_watch && is_writable)
+                                            ? write_watch->GetWeakPtr()
+                                            : WeakPtr<FdWatchImpl>();
+
+      read_watch->fd_watcher().OnFdReadable(fd);
+
+      // Skip `OnFdWritable` if `write_watch` was destroyed or replaced during
+      // `OnFdReadable`.
+      if (write_watch && is_writable &&
+          (!weak_write || !weak_write->is_active())) {
+        write_watch = nullptr;
       }
     }
 
-    // If the read and write watches are the same object, it may have been  a
-    // one-shot watch already consumed by a read above, so we inhibit the
-    // write dispatch.
-    if (read_watch == write_watch && did_observe_one_shot_read) {
-      write_watch = nullptr;
-    }
-
-    if (write_watch && is_writable && !write_watch_destroyed()) {
+    if (write_watch && is_writable) {
       DCHECK_EQ(write_watch->fd(), fd);
-      DCHECK(!(read_watch == write_watch && read_watch_destroyed));
-      const bool is_persistent = write_watch->is_persistent();
-      write_watch->fd_watcher().OnFdWritable(fd);
-      if (!write_watch_destroyed() && !is_persistent) {
+      if (!write_watch->is_persistent()) {
         write_watch->Stop();
       }
+      write_watch->fd_watcher().OnFdWritable(fd);
     }
-
-    if (read_watch && !read_watch_destroyed) {
-      read_watch->set_destruction_flag(nullptr);
-    }
-    if (write_watch && !write_watch_destroyed()) {
-      write_watch->set_destruction_flag(nullptr);
-    }
-
-    if (fd_removed) {
-      return EventResult::kStopWatching;
-    }
-
-    watches.removed_flag = nullptr;
-    return EventResult::kKeepWatching;
   }
 
   void StopWatching(FdWatchImpl& watch) {
@@ -322,36 +312,59 @@ class IOWatcherImpl : public IOWatcher {
       watches.write_watch = nullptr;
     }
 
-    const int remaining_events =
-        (watches.read_watch ? ALOOPER_EVENT_INPUT : 0) |
-        (watches.write_watch ? ALOOPER_EVENT_OUTPUT : 0);
+    const uint32_t remaining_events = GetEpollEvents(watches);
     if (remaining_events) {
-      ALooper_addFd(looper_, fd, 0, remaining_events, &OnFdIoEvent, this);
+      epoll_event event =
+          MakeEpollEvent(fd, remaining_events, watches.watch_id);
+      const int rv = epoll_ctl(epoll_fd_.get(), EPOLL_CTL_MOD, fd, &event);
+      DPCHECK(rv == 0);
       return;
     }
 
-    ALooper_removeFd(looper_, fd);
-    if (watches.removed_flag) {
-      *watches.removed_flag = true;
-    }
+    const int rv = epoll_ctl(epoll_fd_.get(), EPOLL_CTL_DEL, fd, nullptr);
+    DPCHECK(rv == 0);
     watched_fds_.erase(it);
   }
 
- private:
+  struct WatchPair {
+    raw_ptr<FdWatchImpl> read_watch = nullptr;
+    raw_ptr<FdWatchImpl> write_watch = nullptr;
+
+    // Uniquely identifies this WatchPair across epoll batch dispatches.
+    uint32_t watch_id = 0;
+  };
+
+  static uint32_t GetEpollEvents(const WatchPair& watches) {
+    return (watches.read_watch ? EPOLLIN : 0u) |
+           (watches.write_watch ? EPOLLOUT : 0u);
+  }
+
+  static epoll_event MakeEpollEvent(int fd,
+                                    uint32_t events,
+                                    uint32_t watch_id) {
+    return epoll_event{
+        .events = events,
+        .data = {.u64 =
+                     (uint64_t{watch_id} << 32) | checked_cast<uint32_t>(fd)},
+    };
+  }
+
+  void UpdateEpollEvents(int fd, const WatchPair& watches, bool is_new) {
+    epoll_event event =
+        MakeEpollEvent(fd, GetEpollEvents(watches), watches.watch_id);
+    const int rv = epoll_ctl(
+        epoll_fd_.get(), is_new ? EPOLL_CTL_ADD : EPOLL_CTL_MOD, fd, &event);
+    DPCHECK(rv == 0);
+  }
+
   const raw_ptr<ALooper> looper_;
+  ScopedFD epoll_fd_;
+  uint32_t next_watch_id_ = 0;
 
   // The set of active FdWatches. Note that each FD may have up to two active
   // watches only - one for read and one for write. No two FdWatches can watch
   // the same FD for the same signal. `read_watch` and `write_watch` may point
   // to the same object.
-  struct WatchPair {
-    raw_ptr<FdWatchImpl> read_watch = nullptr;
-    raw_ptr<FdWatchImpl> write_watch = nullptr;
-
-    // If non-null when this WatchPair is removed, the pointee is set to true.
-    // Used to track reentrant map mutations during dispatch.
-    raw_ptr<bool> removed_flag = nullptr;
-  };
   std::map<int, WatchPair> watched_fds_;
 };
 

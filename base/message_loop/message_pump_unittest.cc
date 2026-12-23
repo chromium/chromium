@@ -36,8 +36,19 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <cstdint>
+
 #include "base/android/input_hint_checker.h"
 #include "base/android/yield_to_looper_checker.h"
+#include "base/check_op.h"
+#include "base/files/scoped_file.h"
+#include "base/functional/callback.h"
+#include "base/message_loop/io_watcher.h"
+#include "base/posix/eintr_wrapper.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_support_android.h"
 #endif
@@ -412,6 +423,43 @@ void QueueCancelledReadCompletion(HANDLE pipe_handle, OVERLAPPED& overlapped) {
   EXPECT_FALSE(::GetOverlappedResult(pipe_handle, &overlapped, &transferred,
                                      /*bWait=*/TRUE));
   EXPECT_EQ(static_cast<DWORD>(ERROR_OPERATION_ABORTED), ::GetLastError());
+}
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+class TestFdWatcher : public IOWatcher::FdWatcher {
+ public:
+  explicit TestFdWatcher(bool drain_on_read,
+                         RepeatingClosure on_read = RepeatingClosure())
+      : drain_on_read_(drain_on_read), on_read_(std::move(on_read)) {}
+
+  void OnFdReadable(int fd) override {
+    ++read_count_;
+    if (drain_on_read_) {
+      char buf[64];
+      while (HANDLE_EINTR(read(fd, buf, sizeof(buf))) > 0) {
+      }
+    }
+    if (on_read_) {
+      on_read_.Run();
+    }
+  }
+
+  void OnFdWritable(int fd) override {}
+  int read_count() const { return read_count_; }
+
+ private:
+  const bool drain_on_read_;
+  RepeatingClosure on_read_;
+  int read_count_ = 0;
+};
+
+std::pair<ScopedFD, ScopedFD> CreateNonBlockingSocketPair() {
+  int fds[2];
+  CHECK_EQ(socketpair(AF_UNIX, SOCK_STREAM, 0, fds), 0);
+  PCHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+  PCHECK(fcntl(fds[1], F_SETFL, O_NONBLOCK) == 0);
+  return {ScopedFD(fds[0]), ScopedFD(fds[1])};
 }
 #endif
 
@@ -1617,6 +1665,81 @@ TEST_P(MessagePumpTest, PeriodicYieldToLooper) {
   uint32_t work_loop_entered = (pump_type == MessagePumpType::UI) ? 2 : 0;
   EXPECT_EQ(initial_work_enters + work_loop_entered,
             GetAndroidNonDelayedWorkEnterCount());
+}
+
+TEST_P(MessagePumpTest, IOWatcherHandlesReentrantCancelAndReplace) {
+  if (GetParam() != MessagePumpType::UI) {
+    GTEST_SKIP();
+  }
+
+  auto [read_fd1, write_fd1] = CreateNonBlockingSocketPair();
+  auto [read_fd2, write_fd2] = CreateNonBlockingSocketPair();
+  auto [read_fd3, write_fd3] = CreateNonBlockingSocketPair();
+  auto [read_fd4, write_fd4] = CreateNonBlockingSocketPair();
+
+  // Declare each watcher before its `FdWatch` so `FdWatchImpl::fd_watcher_`
+  // never dangles on teardown, and declare `watch2` and `watch3` before
+  // `watcher1` so `watcher1`'s callback captures stay valid while `watcher1` is
+  // alive.
+  TestFdWatcher watcher2(/*drain_on_read=*/true);
+  TestFdWatcher watcher3(/*drain_on_read=*/true);
+  TestFdWatcher replacement_watcher3(/*drain_on_read=*/true);
+  std::unique_ptr<IOWatcher::FdWatch> watch2;
+  std::unique_ptr<IOWatcher::FdWatch> watch3;
+  // `watcher1` cancels `watch2`, drains `read_fd3`, and replaces `watch3` in
+  // place (bumping `watch_id`) without quitting; `watcher4` quits via
+  // `ALooper`.
+  TestFdWatcher watcher1(
+      /*drain_on_read=*/true, BindLambdaForTesting([&] {
+        watch2.reset();
+        char buf[64];
+        while (HANDLE_EINTR(read(read_fd3.get(), buf, sizeof(buf))) > 0) {
+        }
+        watch3 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+            read_fd3.get(), IOWatcher::FdWatchDuration::kPersistent,
+            IOWatcher::FdWatchMode::kRead, replacement_watcher3);
+      }));
+  TestFdWatcher watcher4(/*drain_on_read=*/true,
+                         BindLambdaForTesting([&] { message_pump_->Quit(); }));
+
+  auto watch1 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd1.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher1);
+  watch2 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd2.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher2);
+  watch3 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd3.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher3);
+  auto watch4 = message_pump_->GetIOWatcher()->WatchFileDescriptor(
+      read_fd4.get(), IOWatcher::FdWatchDuration::kPersistent,
+      IOWatcher::FdWatchMode::kRead, watcher4);
+
+  testing::InSequence sequence;
+  testing::StrictMock<MockMessagePumpDelegate> delegate(GetParam());
+  EXPECT_CALL(delegate, DoWork).WillOnce([&] {
+    constexpr char kByte = 'x';
+    for (int fd :
+         {write_fd1.get(), write_fd2.get(), write_fd3.get(), write_fd4.get()}) {
+      EXPECT_EQ(HANDLE_EINTR(write(fd, &kByte, 1)), 1);
+    }
+    return MessagePump::Delegate::NextWorkInfo{.delayed_run_time =
+                                                   TimeTicks::Max()};
+  });
+  EXPECT_CALL(delegate, DoIdleWork()).Times(1);
+
+  message_pump_->Run(&delegate);
+  // `watcher1` ran first and mutated the other watches in the same `epoll_wait`
+  // batch.
+  EXPECT_EQ(watcher1.read_count(), 1);
+  // `watch2` was cancelled by `watcher1` before its queued event dispatched.
+  EXPECT_EQ(watcher2.read_count(), 0);
+  // `watch3` was replaced in place by `watcher1`, so its stale `watch_id` is
+  // ignored and `replacement_watcher3` sees an already-drained `read_fd3`.
+  EXPECT_EQ(watcher3.read_count(), 0);
+  EXPECT_EQ(replacement_watcher3.read_count(), 0);
+  // `watcher4` remained active and ran later in the batch to quit the pump.
+  EXPECT_EQ(watcher4.read_count(), 1);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
