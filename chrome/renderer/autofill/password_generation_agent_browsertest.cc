@@ -1739,5 +1739,52 @@ TEST_F(PasswordGenerationAgentTest,
   SimulateUserTypingAsciiCharacter('a', /*flush_message_loop=*/true);
 }
 
+TEST_F(PasswordGenerationAgentTest, SensitiveValueFilledOnGeneration) {
+  LoadHTMLWithUserGesture(kAccountCreationFormHTML);
+  SetFoundFormEligibleForGeneration(password_generation_,
+                                    GetMainFrame()->GetDocument(),
+                                    /*new_password_id=*/"first_password",
+                                    /*confirm_password_id=*/"second_password");
+  ExpectAutomaticGenerationAvailable("first_password", kAvailable);
+
+  WebInputElement first_password = GetInputElementById("first_password");
+  WebInputElement second_password = GetInputElementById("second_password");
+  const std::u16string password = u"random_password";
+
+  // Previewing a generated password must not mark fields sensitive.
+  password_generation_->PreviewGenerationSuggestion(password);
+  EXPECT_FALSE(first_password.SensitiveValueFilled());
+  EXPECT_FALSE(second_password.SensitiveValueFilled());
+
+  // Accepting a generated password marks both password and confirmation fields
+  // sensitive.
+  base::RunLoop run_loop;
+  EXPECT_CALL(fake_pw_client_, PresaveGeneratedPassword(_, Eq(password)))
+      .WillOnce([&run_loop] { run_loop.Quit(); });
+  password_generation_->GeneratedPasswordAccepted(password);
+  run_loop.Run();
+  EXPECT_TRUE(first_password.SensitiveValueFilled());
+  EXPECT_TRUE(second_password.SensitiveValueFilled());
+
+  // Editing the generated password mirrors it to the confirmation field while
+  // keeping both fields sensitive.
+  EXPECT_CALL(fake_pw_client_,
+              PresaveGeneratedPassword(_, Eq(password + u"x")));
+  SimulateUserTypingAsciiCharacter('x', /*flush_message_loop=*/true);
+  EXPECT_EQ(second_password.Value().Utf16(), password + u"x");
+  EXPECT_TRUE(first_password.SensitiveValueFilled());
+  EXPECT_TRUE(second_password.SensitiveValueFilled());
+
+  // Deleting the generated password clears the confirmation field and its
+  // sensitive flag.
+  first_password.SetValue(WebString());
+  ExpectGenerationElementLostFocus("username");
+  EXPECT_CALL(fake_pw_client_, PasswordNoLongerGenerated(_));
+  SimulateUserTypingAsciiCharacter('b', /*flush_message_loop=*/true);
+  EXPECT_FALSE(first_password.SensitiveValueFilled());
+  EXPECT_TRUE(second_password.Value().IsEmpty());
+  EXPECT_FALSE(second_password.SensitiveValueFilled());
+}
+
 }  // namespace
 }  // namespace autofill

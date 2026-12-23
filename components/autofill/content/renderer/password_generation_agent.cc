@@ -34,6 +34,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-shared.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
+#include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_form_element.h"
@@ -108,7 +109,8 @@ void CopyElementValueToOtherInputElements(
   form_cache.Invalidate();
   for (blink::WebInputElement& e : elements) {
     if (element != e) {
-      e.SetAutofillValue(element.Value());
+      e.SetAutofillValue(element.Value(), blink::WebAutofillState::kAutofilled,
+                         blink::IsSensitiveAutofillValue(true));
     }
     e.SetAutofillState(blink::WebAutofillState::kAutofilled);
   }
@@ -455,7 +457,9 @@ void PasswordGenerationAgent::GeneratedPasswordAccepted(
        item->GetPasswordElements(GetDocument())) {
     base::AutoReset<bool> auto_reset_update_confirmation_password(
         &item->updating_other_password_fields, true);
-    password_element.SetAutofillValue(blink::WebString::FromUtf16(password));
+    password_element.SetAutofillValue(blink::WebString::FromUtf16(password),
+                                      blink::WebAutofillState::kAutofilled,
+                                      blink::IsSensitiveAutofillValue(true));
     // crbug.com/1467893: JS can clear the generated password. In this case
     // consider filling unsuccessful and don't presave the password.
     if (password_element.Value().IsEmpty()) {

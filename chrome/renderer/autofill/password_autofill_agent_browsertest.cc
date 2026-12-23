@@ -5631,6 +5631,64 @@ TEST_F(PasswordAutofillAgentTest, FillChangePasswordFormWithTextFields) {
             new_password.FormControlTypeForAutofill());
   EXPECT_EQ(blink::mojom::FormControlType::kInputPassword,
             confirmation_password.FormControlTypeForAutofill());
+  EXPECT_TRUE(password.SensitiveValueFilled());
+  EXPECT_TRUE(new_password.SensitiveValueFilled());
+  EXPECT_TRUE(confirmation_password.SensitiveValueFilled());
+}
+
+// Tests that PasswordAutofillAgent marks filled passwords as sensitive while
+// leaving usernames and previews non-sensitive.
+TEST_F(PasswordAutofillAgentTest, SensitiveValueFilled) {
+  // Deferred page-load fill commits through PasswordValueGatekeeper on user
+  // gesture: only the password becomes sensitive.
+  SimulateOnFillPasswordForm(fill_data_);
+  EXPECT_FALSE(username_element_.SensitiveValueFilled());
+  EXPECT_FALSE(password_element_.SensitiveValueFilled());
+
+  password_autofill_agent_->UserGestureObserved();
+  EXPECT_FALSE(username_element_.SensitiveValueFilled());
+  EXPECT_TRUE(password_element_.SensitiveValueFilled());
+
+  // Previewing does not mark a field as holding a sensitive filled value.
+  WebInputElement random_element = GetInputElementByID("random_field");
+  password_autofill_agent_->PreviewField(
+      form_util::GetFieldRendererId(random_element), kAlicePassword16);
+  EXPECT_FALSE(random_element.SensitiveValueFilled());
+
+  // Explicit FillPasswordSuggestion marks password sensitive, not username.
+  LoadHTML(kFormHTML);
+  UpdateUsernameAndPasswordElements();
+  fill_data_.wait_for_username = true;
+  SimulateOnFillPasswordForm(fill_data_);
+  ASSERT_TRUE(SimulateElementClick(kUsernameName));
+  password_autofill_agent_->FillPasswordSuggestion(
+      kAliceUsername16, kAlicePassword16, base::DoNothing());
+  EXPECT_FALSE(username_element_.SensitiveValueFilled());
+  EXPECT_TRUE(password_element_.SensitiveValueFilled());
+}
+
+// Tests that re-registering the same field in PasswordValueGatekeeper before a
+// user gesture (e.g., after server predictions reclassify a field between
+// username and password) updates its sensitivity flag in place rather than
+// committing with the stale first registration.
+TEST_F(PasswordAutofillAgentTest, GatekeeperReregisterUpdatesSensitivity) {
+  // Initial fill registers username_element_ as non-sensitive and
+  // password_element_ as sensitive, both gated until user gesture.
+  SimulateOnFillPasswordForm(fill_data_);
+  EXPECT_FALSE(username_element_.SensitiveValueFilled());
+  EXPECT_FALSE(password_element_.SensitiveValueFilled());
+
+  // Re-fill before user gesture with username and password roles swapped.
+  PasswordFormFillData reclassified_fill_data = fill_data_;
+  std::swap(reclassified_fill_data.username_element_renderer_id,
+            reclassified_fill_data.password_element_renderer_id);
+  SimulateOnFillPasswordForm(reclassified_fill_data);
+
+  password_autofill_agent_->UserGestureObserved();
+  EXPECT_EQ(kAlicePassword16, username_element_.Value().Utf16());
+  EXPECT_TRUE(username_element_.SensitiveValueFilled());
+  EXPECT_EQ(kAliceUsername16, password_element_.Value().Utf16());
+  EXPECT_FALSE(password_element_.SensitiveValueFilled());
 }
 
 // Tests that `FillChangePasswordForm` invokes callback with std::nullopt when

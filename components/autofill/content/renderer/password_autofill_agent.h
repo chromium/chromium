@@ -34,6 +34,7 @@
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
+#include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_input_element.h"
 
@@ -405,7 +406,8 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
 
     // Call this for every autofilled username and password field, so that
     // the gatekeeper protects the value accordingly.
-    void RegisterElement(blink::WebInputElement element);
+    void RegisterElement(blink::WebInputElement element,
+                         blink::IsSensitiveAutofillValue is_sensitive);
 
     // Call this to notify the gatekeeper that the user interacted with the
     // page.
@@ -415,11 +417,18 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
     void Reset();
 
    private:
+    struct RegisteredElement {
+      FieldRendererId id;
+      blink::IsSensitiveAutofillValue is_sensitive =
+          blink::IsSensitiveAutofillValue(false);
+    };
+
     // Make the value of `element` accessible to JavaScript code.
-    void ShowValue(blink::WebInputElement element);
+    void ShowValue(blink::WebInputElement element,
+                   blink::IsSensitiveAutofillValue is_sensitive);
 
     bool was_user_gesture_seen_;
-    std::vector<FieldRendererId> element_ids_;
+    std::vector<RegisteredElement> elements_;
   };
 
   // The RenderFrame* is nullptr while the PasswordAutofillAgent is pending
@@ -507,10 +516,12 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
 
   // Checks that a given input field is valid before filling the given `input`
   // with the given `credential` and marking the field as auto-filled.
-  // `field_properties` will be set for a filled field.
+  // `field_properties` will be set for a filled field. If `is_sensitive` is
+  // true, marks `input` as holding sensitive browser-filled data.
   void DoFillField(blink::WebInputElement input,
                    const std::u16string& credential,
-                   FieldPropertiesMask field_properties);
+                   FieldPropertiesMask field_properties,
+                   blink::IsSensitiveAutofillValue is_sensitive);
 
   // Given `username_element` and `password_element`, previews `username` and
   // `password` respectively into them.
@@ -593,7 +604,8 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
   // `field_data_manager_`, `autofilled_elements_cache_`. `field` should be
   // non-null.
   void FillFieldAutomatically(const std::u16string& value,
-                              blink::WebInputElement field);
+                              blink::WebInputElement field,
+                              blink::IsSensitiveAutofillValue is_sensitive);
 
   void SetLastUpdatedFormAndField(const blink::WebFormElement& form,
                                   const blink::WebFormControlElement& input);

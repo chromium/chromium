@@ -70,6 +70,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/web/web_autofill_client.h"
+#include "third_party/blink/public/web/web_autofill_state.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
@@ -731,12 +732,19 @@ PasswordAutofillAgent::PasswordValueGatekeeper::~PasswordValueGatekeeper() =
     default;
 
 void PasswordAutofillAgent::PasswordValueGatekeeper::RegisterElement(
-    WebInputElement element) {
+    WebInputElement element,
+    blink::IsSensitiveAutofillValue is_sensitive) {
   CHECK(element);
   if (was_user_gesture_seen_) {
-    ShowValue(element);
+    ShowValue(element, is_sensitive);
   } else {
-    element_ids_.push_back(GetFieldRendererId(element));
+    const FieldRendererId id = GetFieldRendererId(element);
+    if (auto it = std::ranges::find(elements_, id, &RegisteredElement::id);
+        it != elements_.end()) {
+      it->is_sensitive = is_sensitive;
+    } else {
+      elements_.push_back({.id = id, .is_sensitive = is_sensitive});
+    }
   }
 }
 
@@ -746,24 +754,25 @@ void PasswordAutofillAgent::PasswordValueGatekeeper::OnUserGesture(
     return;
   }
   was_user_gesture_seen_ = true;
-  // Exchange `element_ids_` because ShowValue() triggers DOM events that may
-  // mutate `element_ids_`.
-  for (FieldRendererId element : std::exchange(element_ids_, {})) {
+  // Exchange `elements_` because ShowValue() triggers DOM events that may
+  // mutate `elements_`.
+  for (const RegisteredElement& entry : std::exchange(elements_, {})) {
     if (WebInputElement input_element =
-            GetFormControlByRendererId(document, element)
+            GetFormControlByRendererId(document, entry.id)
                 .DynamicTo<WebInputElement>()) {
-      ShowValue(input_element);
+      ShowValue(input_element, entry.is_sensitive);
     }
   }
 }
 
 void PasswordAutofillAgent::PasswordValueGatekeeper::Reset() {
   was_user_gesture_seen_ = false;
-  element_ids_.clear();
+  elements_.clear();
 }
 
 void PasswordAutofillAgent::PasswordValueGatekeeper::ShowValue(
-    WebInputElement element) {
+    WebInputElement element,
+    blink::IsSensitiveAutofillValue is_sensitive) {
   if (!element || element.SuggestedValue().IsEmpty() ||
       element.GetAutofillState() != WebAutofillState::kAutofilled) {
     // If the element does not have WebAutofillState::kAutofilled, the suggested
@@ -771,7 +780,8 @@ void PasswordAutofillAgent::PasswordValueGatekeeper::ShowValue(
     // a username or password that has been made inaccessible to JavaScript.
     return;
   }
-  element.SetAutofillValue(element.SuggestedValue());
+  element.SetAutofillValue(element.SuggestedValue(),
+                           WebAutofillState::kAutofilled, is_sensitive);
   // WARNING: SetAutofillValue can trigger JS that detaches the frame.
   // Do not add code here that assumes the frame is still valid without
   // checking.
@@ -932,7 +942,8 @@ bool PasswordAutofillAgent::FillUsernameAndPasswordElements(
   if (IsUsernameAmendable(username_element, is_password_field_focused) &&
       !(username.empty() && is_password_field_focused) &&
       username_element.Value().Utf16() != username) {
-    DoFillField(username_element, username, GetFieldFlags(suggestion_source));
+    DoFillField(username_element, username, GetFieldFlags(suggestion_source),
+                blink::IsSensitiveAutofillValue(false));
   }
   if (password_element && IsElementEditable(password_element)) {
     FillPasswordFieldAndSave(password_element, password, suggestion_source);
@@ -968,7 +979,8 @@ void PasswordAutofillAgent::FillIntoFocusedField(
   }
   if (!is_password) {
     DoFillField(focused_input, credential,
-                FieldPropertiesFlags::kAutofilledOnUserTrigger);
+                FieldPropertiesFlags::kAutofilledOnUserTrigger,
+                blink::IsSensitiveAutofillValue(false));
   }
   if (focused_input.FormControlTypeForAutofill() != kInputPassword) {
     return;
@@ -1003,7 +1015,8 @@ void PasswordAutofillAgent::FillField(
     // Early return for non-input fields such as textarea.
     return;
   }
-  DoFillField(input_element, value, field_properties);
+  DoFillField(input_element, value, field_properties,
+              blink::IsSensitiveAutofillValue(false));
   if (base::FeatureList::IsEnabled(
           password_manager::features::kActorLoginTreatFillingAsUserInput)) {
     InformBrowserAboutUserInput(input_element.GetOwningFormForAutofill(),
@@ -1039,7 +1052,8 @@ void PasswordAutofillAgent::FillChangePasswordForm(
     // otherwise not be redacted.
     input_element.MaybeSetHasBeenPasswordField();
     DoFillField(input_element, task.second,
-                FieldPropertiesFlags::kAutofilledChangePasswordFormOnPageLoad);
+                FieldPropertiesFlags::kAutofilledChangePasswordFormOnPageLoad,
+                blink::IsSensitiveAutofillValue(true));
     last_element = input_element;
   }
 
@@ -1071,11 +1085,14 @@ void PasswordAutofillAgent::DoPreviewField(WebInputElement input,
   input.SetSuggestedValue(WebString::FromUtf16(credential));
 }
 
-void PasswordAutofillAgent::DoFillField(WebInputElement input,
-                                        const std::u16string& credential,
-                                        FieldPropertiesMask field_properties) {
+void PasswordAutofillAgent::DoFillField(
+    WebInputElement input,
+    const std::u16string& credential,
+    FieldPropertiesMask field_properties,
+    blink::IsSensitiveAutofillValue is_sensitive) {
   CHECK(input);
-  input.SetAutofillValue(WebString::FromUtf16(credential));
+  input.SetAutofillValue(WebString::FromUtf16(credential),
+                         WebAutofillState::kAutofilled, is_sensitive);
   // No need to process changes if the frame has detached upon filling
   // completion.
   if (!unsafe_render_frame()) {
@@ -1099,7 +1116,8 @@ void PasswordAutofillAgent::FillPasswordFieldAndSave(
     const std::u16string& credential,
     AutofillSuggestionTriggerSource suggestion_source) {
   CHECK(password_input.FormControlTypeForAutofill() == kInputPassword);
-  DoFillField(password_input, credential, GetFieldFlags(suggestion_source));
+  DoFillField(password_input, credential, GetFieldFlags(suggestion_source),
+              blink::IsSensitiveAutofillValue(true));
   InformBrowserAboutUserInput(password_input.GetOwningFormForAutofill(),
                               password_input, /*form_cache=*/{});
 }
@@ -2091,14 +2109,16 @@ bool PasswordAutofillAgent::FillCredentialsAutomatically(
         (username_element.Value().IsEmpty() ||
          username_element.GetAutofillState() != WebAutofillState::kNotFilled ||
          prefilled_placeholder_username)) {
-      FillFieldAutomatically(username, username_element);
+      FillFieldAutomatically(username, username_element,
+                             blink::IsSensitiveAutofillValue(false));
     }
     if (logger)
       logger->LogElementName(Logger::STRING_USERNAME_FILLED, username_element);
   }
 
   if (!is_single_username_fill) {
-    FillFieldAutomatically(password, password_element);
+    FillFieldAutomatically(password, password_element,
+                           blink::IsSensitiveAutofillValue(true));
     if (logger)
       logger->LogElementName(Logger::STRING_PASSWORD_FILLED, password_element);
   }
@@ -2374,8 +2394,10 @@ void PasswordAutofillAgent::TryFixAutofilledForm(
   }
 }
 
-void PasswordAutofillAgent::FillFieldAutomatically(const std::u16string& value,
-                                                   WebInputElement field) {
+void PasswordAutofillAgent::FillFieldAutomatically(
+    const std::u16string& value,
+    WebInputElement field,
+    blink::IsSensitiveAutofillValue is_sensitive) {
   CHECK(field);
   // Do not autofill on load fields that have any user typed input.
   const FieldRendererId field_id = form_util::GetFieldRendererId(field);
@@ -2390,7 +2412,7 @@ void PasswordAutofillAgent::FillFieldAutomatically(const std::u16string& value,
   // Wait to fill until a user gesture occurs. This is to make sure that we do
   // not fill in the DOM with a password until we believe the user is
   // intentionally interacting with the page.
-  gatekeeper_.RegisterElement(field);
+  gatekeeper_.RegisterElement(field, is_sensitive);
   field_data_manager().UpdateFieldDataMap(
       field_id, value, FieldPropertiesFlags::kAutofilledOnPageLoad);
   autofilled_elements_cache_.emplace(field_id, WebString::FromUtf16(value));
