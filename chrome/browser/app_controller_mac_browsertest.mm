@@ -25,7 +25,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -110,6 +109,7 @@
 #include "ui/events/base_event_utils.h"
 #import "ui/events/test/cocoa_test_event_utils.h"
 #include "ui/views/test/dialog_test.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
 
@@ -506,15 +506,10 @@ class AppControllerProfilePickerBrowserTest : public InProcessBrowserTest {
     ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
         ProfilePicker::EntryPoint::kProfileMenuManageProfiles));
 
-    int counter = 5;
-    while (!ProfilePicker::IsActive() && counter--) {
-      base::TimeDelta delay = base::Seconds(1);
-      base::RunLoop run_loop;
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-          FROM_HERE, run_loop.QuitClosure(), delay);
-      run_loop.Run();
-    }
-    EXPECT_TRUE(ProfilePicker::IsActive());
+    EXPECT_TRUE(base::test::RunUntil([] {
+      views::View* view = ProfilePicker::GetViewForTesting();
+      return view && view->GetWidget() && view->GetWidget()->IsVisible();
+    }));
 
     // The ProfilePicker is the new window in the list.
     for (NSWindow* window in [NSApp windows]) {

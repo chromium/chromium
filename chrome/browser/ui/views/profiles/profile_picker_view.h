@@ -8,7 +8,6 @@
 #include <variant>
 
 #include "base/functional/callback_forward.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -119,8 +118,6 @@ class ProfilePickerView
   // views::WidgetDelegateView:
   void OnWidgetMove() override;
   void WindowClosing() override;
-  views::ClientView* CreateClientView(views::Widget* widget) override;
-  views::View* GetContentsView() override;
   void Layout(PassKey) override;
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
   std::u16string GetAccessibleWindowTitle() const override;
@@ -169,8 +166,6 @@ class ProfilePickerView
 
  private:
   friend class ProfilePicker;
-  FRIEND_TEST_ALL_PREFIXES(ProfilePickerCreationFlowBrowserTest,
-                           CreateForceSignedInProfile);
 
   class NavigationFinishedObserver : public content::WebContentsObserver {
    public:
@@ -245,7 +240,7 @@ class ProfilePickerView
   State state_ = State::kNotStarted;
 
   // During destruction, `params_` should stay alive longer than
-  // `signed_in_flow_` (below) as the flow may want to trigger a callback owned
+  // `flow_controller_` (below) as the flow may want to trigger a callback owned
   // by `params_`.
   ProfilePicker::Params params_;
 

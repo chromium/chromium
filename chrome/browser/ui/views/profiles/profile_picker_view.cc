@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/profiles/profile_picker_view.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "base/check_deref.h"
 #include "base/debug/dump_without_crashing.h"
@@ -16,6 +17,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/no_destructor.h"
 #include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
@@ -102,7 +104,11 @@
 namespace {
 
 ProfilePickerView* g_profile_picker_view = nullptr;
-base::OnceClosure* g_profile_picker_opened_callback_for_testing = nullptr;
+
+base::OnceClosure& GetProfilePickerOpenedCallbackForTesting() {
+  static base::NoDestructor<base::OnceClosure> callback;
+  return *callback;
+}
 
 constexpr int kWindowTitleId = IDS_PRODUCT_NAME;
 
@@ -117,10 +123,8 @@ constexpr int kSupportedAcceleratorCommands[] = {
     IDC_CLOSE_TAB,       IDC_CLOSE_WINDOW, IDC_EXIT,  IDC_FULLSCREEN,
     IDC_MINIMIZE_WINDOW, IDC_BACK,         IDC_RELOAD};
 
-// Returns whether the current flow is part of the classic profile picker flow.
-// Checking this should become eventually unnecessary as flows move away from
-// using static calls and global variables, and keep calls to native contained
-// within their own steps. See crbug.com/40237338.
+// Returns whether `params` uses the classic `ProfilePickerFlowController`
+// (as opposed to First Run, Glic, or Omnibox Everywhere flows).
 bool IsClassicProfilePickerFlow(const ProfilePicker::Params& params) {
   switch (params.entry_point()) {
     case ProfilePicker::EntryPoint::kAppMenuProfileSubMenuAddNewProfile:
@@ -199,11 +203,6 @@ void ProfilePicker::Show(Params&& params) {
 }
 
 // static
-base::FilePath ProfilePicker::GetPickerProfilePath() {
-  return ProfileManager::GetSystemProfilePath();
-}
-
-// static
 void ProfilePicker::Hide() {
   if (g_profile_picker_view) {
     g_profile_picker_view->Clear();
@@ -222,19 +221,6 @@ bool ProfilePicker::IsFirstRunOpen() {
              ProfilePicker::EntryPoint::kFirstRun;
 }
 
-bool ProfilePicker::IsActive() {
-  if (!IsOpen()) {
-    return false;
-  }
-
-#if BUILDFLAG(IS_MAC)
-  return g_profile_picker_view->GetWidget() &&
-         g_profile_picker_view->GetWidget()->IsVisible();
-#else
-  return g_profile_picker_view->GetWidget()->IsActive();
-#endif
-}
-
 // static
 views::WebView* ProfilePicker::GetWebViewForTesting() {
   if (!g_profile_picker_view) {
@@ -251,11 +237,11 @@ views::View* ProfilePicker::GetViewForTesting() {
 // static
 void ProfilePicker::AddOnProfilePickerOpenedCallbackForTesting(
     base::OnceClosure callback) {
-  CHECK(!g_profile_picker_opened_callback_for_testing,
-        base::NotFatalUntil::M162);
+  base::OnceClosure& opened_callback =
+      GetProfilePickerOpenedCallbackForTesting();  // IN-TEST
+  CHECK(!opened_callback, base::NotFatalUntil::M162);
   CHECK(!callback.is_null(), base::NotFatalUntil::M162);
-  g_profile_picker_opened_callback_for_testing =
-      new base::OnceClosure(std::move(callback));
+  opened_callback = std::move(callback);
 }
 
 // ProfilePickerView::NavigationFinishedObserver ------------------------------
@@ -648,10 +634,9 @@ void ProfilePickerView::FinishInit() {
     prefs->SetBoolean(prefs::kBrowserProfilePickerShown, true);
   }
 
-  if (g_profile_picker_opened_callback_for_testing) {
-    std::move(*g_profile_picker_opened_callback_for_testing).Run();
-    delete g_profile_picker_opened_callback_for_testing;
-    g_profile_picker_opened_callback_for_testing = nullptr;
+  if (base::OnceClosure& opened_callback =
+          GetProfilePickerOpenedCallbackForTesting()) {
+    std::exchange(opened_callback, {}).Run();
   }
 }
 
@@ -726,14 +711,6 @@ void ProfilePickerView::WindowClosing() {
   if (state_ == kClosing && restart_on_window_closing_) {
     std::move(restart_on_window_closing_).Run();
   }
-}
-
-views::ClientView* ProfilePickerView::CreateClientView(views::Widget* widget) {
-  return new views::ClientView(widget, TransferOwnershipOfContentsView());
-}
-
-views::View* ProfilePickerView::GetContentsView() {
-  return this;
 }
 
 std::u16string ProfilePickerView::GetAccessibleWindowTitle() const {

@@ -10,8 +10,6 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_forward.h"
-#include "base/time/time.h"
 #include "build/buildflag.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -172,7 +170,7 @@ class ProfilePicker {
     static Params ForFirstRun(const base::FilePath& profile_path,
                               FirstRunExitedCallback first_run_exited_callback);
 
-    // Builds parameter with the `kForGlicManager` entry point.
+    // Builds parameter with the `kGlicManager` entry point.
     //
     // `picked_profile_callback` will be called when a Profile is selected
     // (returning the loaded profile) or when the picker is closed (returning a
@@ -231,8 +229,8 @@ class ProfilePicker {
   ProfilePicker& operator=(const ProfilePicker&) = delete;
 
   // Shows the Profile picker for the given `Params` or re-activates an existing
-  // one (see `Params::ForAccountSelecAvailableAccount()` for details on
-  // re-activation). When reactivated, the displayed page is not updated.
+  // one if `Params::CanReusePickerWindow()` allows it (otherwise closes and
+  // reopens the picker). When reactivated, the displayed page is not updated.
   static void Show(Params&& params);
 
   // Helper struct to allow passing different profile information for sign in:
@@ -264,9 +262,6 @@ class ProfilePicker {
   // Run Experience.
   static bool IsFirstRunOpen();
 
-  // Returns whether the Profile picker is showing and active.
-  static bool IsActive();
-
   // Returns the global profile picker view for testing.
   static views::View* GetViewForTesting();
 
@@ -276,9 +271,6 @@ class ProfilePicker {
   // Add a callback that will be called the next time the picker is opened.
   static void AddOnProfilePickerOpenedCallbackForTesting(
       base::OnceClosure callback);
-
-  // Overrides the timeout delay for waiting for extended account info.
-  static void SetExtendedAccountInfoTimeoutForTesting(base::TimeDelta timeout);
 
   // Returns a pref value indicating whether the profile picker has ever been
   // shown to the user.

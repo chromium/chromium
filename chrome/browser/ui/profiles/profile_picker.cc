@@ -171,6 +171,11 @@ ProfilePicker::Params::Params(EntryPoint entry_point,
     : entry_point_(entry_point), profile_path_(profile_path) {}
 
 // static
+base::FilePath ProfilePicker::GetPickerProfilePath() {
+  return ProfileManager::GetSystemProfilePath();
+}
+
+// static
 bool ProfilePicker::Shown() {
   PrefService* prefs = g_browser_process->local_state();
   CHECK(prefs, base::NotFatalUntil::M162);
