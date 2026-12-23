@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/notreached.h"
@@ -2346,7 +2347,35 @@ void MaybeRegisterChromeFeaturePromos(
                          "Triggered when Price Tracking alerts are enabled.")));
   }
 
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+  // kIPHiOSSafetyPromoDesktopFeature
+  if (MobilePromoOnDesktopTypeEnabled(MobilePromoOnDesktopPromoType::kSafety)) {
+    registry.RegisterFeature(std::move(
+        FeaturePromoSpecification::CreateForCustomUi(
+            feature_engagement::kIPHiOSSafetyPromoDesktopFeature,
+            kToolbarAvatarButtonElementId,
+            user_education::CreateCustomHelpBubbleViewFactoryCallback(
+                base::BindRepeating(
+                    &IOSPromoBubbleView::Create,
+                    desktop_to_mobile_promos::PromoType::kSafety)),
+            // "Learn more" opens the URL in `IOSPromoBubbleView` and emits
+            // `UserAction::kAction`, which requires a non-null custom action
+            // callback.
+            base::DoNothing())
+            .SetAdditionalConditions(
+                std::move(AdditionalConditions().AddAdditionalCondition(
+                    AdditionalCondition{
+                        feature_engagement::events::
+                            kIOSSafetyPromoDesktopConditionsMet,
+                        AdditionalConditions::Constraint::kAtLeast, 1,
+                        /*in_days=*/28})))
+            .SetMetadata(
+                162, "bmcclure@google.com",
+                "Triggered when Chrome safety features are interacted with.")
+            .SetBubbleArrow(HelpBubbleArrow::kNone)));
+  }
+
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_COMPOSE)
   // kIPHComposeMSBBSettingsFeature:

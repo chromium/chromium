@@ -73,6 +73,10 @@ extern const char kGlicOnboardingCompleted[];
 // The user invoked Dictation on a field, starting a session.
 extern const char kDictationInvoked[];
 
+// A qualifying safety-related action occurred for the Desktop-to-iOS Safety
+// promo.
+extern const char kIOSSafetyPromoDesktopConditionsMet[];
+
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
 
