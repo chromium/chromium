@@ -31,7 +31,6 @@
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace tabs {
 
@@ -187,11 +186,6 @@ class TabStateStorageService : public KeyedService,
 #if defined(NDEBUG)
   void PrintAll();
 #endif
-
-  // Returns a Java object of the type TabStateStorageService. This is
-  // implemented in tab_state_storage_service_android.cc
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
-      TabStateStorageService* tab_state_storage_service);
 
  private:
   using UpdateOperation =

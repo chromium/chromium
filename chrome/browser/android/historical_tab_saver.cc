@@ -56,10 +56,10 @@ int32_t ToJavaSessionId(std::optional<SessionID> id) {
 }
 
 std::vector<WebContentsStateByteBuffer> AllTabsWebContentsStateByteBuffer(
-    const std::vector<ScopedJavaLocalRef<jobject>>& byte_buffers,
+    const std::vector<ScopedJavaLocalRef<JByteBuffer>>& byte_buffers,
     const std::vector<int32_t>& saved_state_versions) {
   return base::ToVector(std::views::zip_transform(
-      [](const ScopedJavaLocalRef<jobject>& buffer, int32_t version) {
+      [](const ScopedJavaLocalRef<JByteBuffer>& buffer, int32_t version) {
         return WebContentsStateByteBuffer(buffer, version);
       },
       byte_buffers, saved_state_versions));
@@ -323,12 +323,12 @@ std::optional<SessionID> CreateHistoricalTabForTesting(
 static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalTab(
     TabAndroid* tab_android,
     int32_t index,
-    JavaRef<jobject> state,
+    JavaRef<JByteBuffer> state,
     int32_t saved_state_version) {
   TRACE_EVENT("browser", "HistoricalTabSaver::CreateHistoricalTab");
   base::ElapsedTimer timer;
   WebContentsStateByteBuffer web_contents_state =
-      WebContentsStateByteBuffer(ScopedJavaLocalRef<jobject>(state),
+      WebContentsStateByteBuffer(ScopedJavaLocalRef<JByteBuffer>(state),
                                  static_cast<int>(saved_state_version));
   int32_t session_id = ToJavaSessionId(CreateHistoricalTab(
       tab_android, static_cast<int>(index), std::move(web_contents_state)));
@@ -344,7 +344,7 @@ static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalGroup(
     const std::u16string& title,
     int32_t jcolor,
     const std::vector<TabAndroid*>& tabs_android,
-    const std::vector<ScopedJavaLocalRef<jobject>>& byte_buffers,
+    const std::vector<ScopedJavaLocalRef<JByteBuffer>>& byte_buffers,
     const std::vector<int32_t>& saved_state_versions) {
   TRACE_EVENT("browser", "HistoricalTabSaver::CreateHistoricalGroup");
   base::ElapsedTimer timer;
@@ -374,7 +374,7 @@ static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalBulkClosure(
     const std::vector<std::optional<tab_groups::TabGroupId>>&
         per_tab_optional_tab_group_ids,
     const std::vector<TabAndroid*>& tabs,
-    const std::vector<ScopedJavaLocalRef<jobject>>& byte_buffers,
+    const std::vector<ScopedJavaLocalRef<JByteBuffer>>& byte_buffers,
     const std::vector<int32_t>& saved_state_versions) {
   TRACE_EVENT("browser", "HistoricalTabSaver::CreateHistoricalBulkClosure");
   base::ElapsedTimer timer;

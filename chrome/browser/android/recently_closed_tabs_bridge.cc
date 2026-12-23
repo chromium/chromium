@@ -55,7 +55,7 @@ bool TabEntryWithIdExists(const sessions::TabRestoreService::Entries& entries,
   return false;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaRecentlyClosedTab(
+jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab> CreateJavaRecentlyClosedTab(
     JNIEnv* env,
     const sessions::tab_restore::Tab& tab) {
   if (tab.navigations.empty() || tab.current_navigation_index < 0 ||
@@ -65,7 +65,7 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaRecentlyClosedTab(
   }
   const sessions::SerializedNavigationEntry& current_navigation =
       tab.navigations.at(tab.current_navigation_index);
-  return Java_RecentlyClosedTab_Constructor(
+  return RecentlyClosedTabJni::New(
       env, tab.id.id(), tab.timestamp.InMillisecondsSinceUnixEpoch(),
       current_navigation.title(), current_navigation.virtual_url(), tab.group);
 }
@@ -90,12 +90,12 @@ std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> PrepareTabs(
 // Add a tab entry to the main entries list.
 void AddTabToEntries(JNIEnv* env,
                      const sessions::tab_restore::Tab& tab,
-                     JavaRef<jobject> jentries) {
+                     JavaRef<JList<JRecentlyClosedEntry>> jentries) {
   auto jtab = CreateJavaRecentlyClosedTab(env, tab);
   if (!jtab) {
     return;
   }
-  Java_RecentlyClosedBridge_addTabToEntries(env, jentries, jtab);
+  RecentlyClosedBridgeJni::addTabToEntries(env, jentries, jtab);
 }
 
 void AddGroupToEntries(
@@ -103,11 +103,11 @@ void AddGroupToEntries(
     TabIterator& it,
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     const sessions::tab_restore::Group& group,
-    JavaRef<jobject> jentries) {
+    JavaRef<JList<JRecentlyClosedEntry>> jentries) {
   std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> tabs =
       PrepareTabs(env, it, current_entry, group.tabs.size());
 
-  Java_RecentlyClosedBridge_addGroupToEntries(
+  RecentlyClosedBridgeJni::addGroupToEntries(
       env, jentries, group.id.id(),
       group.timestamp.InMillisecondsSinceUnixEpoch(), group.visual_data.title(),
       static_cast<int>(group.visual_data.color()), tabs);
@@ -118,7 +118,7 @@ void AddBulkEventToEntries(
     TabIterator& it,
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     const sessions::tab_restore::Window& window,
-    JavaRef<jobject> jentries) {
+    JavaRef<JList<JRecentlyClosedEntry>> jentries) {
   std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> tabs =
       PrepareTabs(env, it, current_entry, window.tabs.size());
 
@@ -133,7 +133,7 @@ void AddBulkEventToEntries(
     group_titles.push_back(&tab_group.second->visual_data.title());
   }
 
-  Java_RecentlyClosedBridge_addBulkEventToEntries(
+  RecentlyClosedBridgeJni::addBulkEventToEntries(
       env, jentries, window.id.id(),
       window.timestamp.InMillisecondsSinceUnixEpoch(), group_ids, group_titles,
       tabs);
@@ -142,7 +142,7 @@ void AddBulkEventToEntries(
 // Add `entries` to `jentries`.
 void AddEntriesToList(JNIEnv* env,
                       const sessions::TabRestoreService::Entries& entries,
-                      JavaRef<jobject> jentries,
+                      JavaRef<JList<JRecentlyClosedEntry>> jentries,
                       int max_entry_count) {
   int added_count = 0;
   for (auto it = TabIterator::begin(entries);
@@ -287,7 +287,7 @@ void TabIterator::SetupInnerTabList() {
 }
 
 RecentlyClosedTabsBridge::RecentlyClosedTabsBridge(
-    ScopedJavaGlobalRef<jobject> jbridge,
+    ScopedJavaGlobalRef<JRecentlyClosedBridge> jbridge,
     Profile* profile)
     : bridge_(std::move(jbridge)),
       profile_(profile),
@@ -297,7 +297,7 @@ RecentlyClosedTabsBridge::~RecentlyClosedTabsBridge() = default;
 
 bool RecentlyClosedTabsBridge::GetRecentlyClosedEntries(
     JNIEnv* env,
-    JavaRef<jobject> jentries_list,
+    JavaRef<JList<JRecentlyClosedEntry>> jentries_list,
     int32_t max_entry_count) {
   EnsureTabRestoreService();
   if (!tab_restore_service_) {
@@ -350,7 +350,6 @@ bool RecentlyClosedTabsBridge::OpenRecentlyClosedEntry(
 }
 
 std::vector<int32_t> RecentlyClosedTabsBridge::RestoreForUndo(
-    JNIEnv* env,
     TabModel* model,
     int32_t entry_id,
     const std::vector<int32_t>& tab_ids,
@@ -425,7 +424,7 @@ void RecentlyClosedTabsBridge::TabRestoreServiceChanged(
     sessions::TabRestoreService* service) {
   // Skip for unit tests.
   if (!bridge_.is_null()) {
-    Java_RecentlyClosedBridge_onUpdated(AttachCurrentThread(), bridge_);
+    bridge_->onUpdated(AttachCurrentThread());
   }
 }
 
@@ -469,17 +468,17 @@ void RecentlyClosedTabsBridge::RestoreAndroidTabGroups(
     const std::map<tab_groups::TabGroupId,
                    AndroidLiveTabContextRestoreWrapper::TabGroup>& groups) {
   for (const auto& group : groups) {
-    Java_RecentlyClosedBridge_restoreTabGroup(
-        env, bridge_, model, group.second.visual_data.title(),
-        static_cast<int>(group.second.visual_data.color()),
-        group.second.tab_ids);
+    bridge_->restoreTabGroup(env, model, group.second.visual_data.title(),
+                             static_cast<int>(group.second.visual_data.color()),
+                             group.second.tab_ids);
   }
 }
 
 static jni_zero::JniUniquePtr<RecentlyClosedTabsBridge>
-JNI_RecentlyClosedBridge_Init(JavaRef<jobject> jbridge, Profile* profile) {
+JNI_RecentlyClosedBridge_Init(JavaRef<JRecentlyClosedBridge> jbridge,
+                              Profile* profile) {
   return jni_zero::MakeUnique<RecentlyClosedTabsBridge>(
-      ScopedJavaGlobalRef<jobject>(jbridge), profile);
+      ScopedJavaGlobalRef<JRecentlyClosedBridge>(jbridge), profile);
 }
 
 }  // namespace recent_tabs

@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
+#include "chrome/browser/recent_tabs/jni_headers/RecentlyClosedBridge_shared_jni.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context_wrapper.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
@@ -69,16 +70,18 @@ class TabIterator {
 // Provides the list of recently closed tabs to Java.
 class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
  public:
-  RecentlyClosedTabsBridge(jni_zero::ScopedJavaGlobalRef<jobject> jbridge,
-                           Profile* profile);
+  RecentlyClosedTabsBridge(
+      jni_zero::ScopedJavaGlobalRef<JRecentlyClosedBridge> jbridge,
+      Profile* profile);
 
   RecentlyClosedTabsBridge(const RecentlyClosedTabsBridge&) = delete;
   RecentlyClosedTabsBridge& operator=(const RecentlyClosedTabsBridge&) = delete;
   ~RecentlyClosedTabsBridge() override;
 
-  bool GetRecentlyClosedEntries(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> jentries,
-                                int32_t max_entry_count);
+  bool GetRecentlyClosedEntries(
+      JNIEnv* env,
+      jni_zero::JavaRef<JList<JRecentlyClosedEntry>> jentries,
+      int32_t max_entry_count);
   bool OpenRecentlyClosedTab(TabModel* model,
                              int32_t tab_session_id,
                              int32_t j_disposition);
@@ -89,8 +92,7 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
   // Returns the new tab id per placement index (-1 if not restored), or an
   // empty vector if the entry does not exist, there is no service, or `model`
   // is null or belongs to a different profile.
-  std::vector<int32_t> RestoreForUndo(JNIEnv* env,
-                                      TabModel* model,
+  std::vector<int32_t> RestoreForUndo(TabModel* model,
                                       int32_t entry_id,
                                       const std::vector<int32_t>& tab_ids,
                                       const std::vector<int32_t>& indices,
@@ -123,7 +125,7 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
                      AndroidLiveTabContextRestoreWrapper::TabGroup>& groups);
 
   // The Java RecentlyClosedBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> bridge_;
+  jni_zero::ScopedJavaGlobalRef<JRecentlyClosedBridge> bridge_;
 
   // The profile whose recently closed tabs are being monitored.
   raw_ptr<Profile> profile_;

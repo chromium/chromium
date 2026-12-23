@@ -123,6 +123,11 @@ BrowserWindowInterface* FindBrowserWindowInterface(SessionID window_id) {
   return GlobalBrowserCollection::GetInstance()->FindBrowserWithID(window_id);
 }
 
+ScopedJavaLocalRef<JTabImpl> GetJavaTabImpl(JNIEnv* env,
+                                            const TabAndroid* tab) {
+  return TabImplJni::getJavaObject(env, reinterpret_cast<intptr_t>(tab));
+}
+
 }  // namespace
 
 // static
@@ -172,7 +177,9 @@ TabAndroid* TabAndroid::FromTabHandle(tabs::TabHandle handle) {
 
 // static
 TabAndroid* TabAndroid::GetNativeTab(JNIEnv* env, JavaRef<JTab> obj) {
-  return reinterpret_cast<TabAndroid*>(Java_TabImpl_getNativePtr(env, obj));
+  // `TabAndroid` is always backed by a `TabImpl`; `tab_android.h` takes `JTab`
+  // to avoid exposing `chrome_jni_headers`.
+  return reinterpret_cast<TabAndroid*>(obj.As<JTabImpl>()->getNativePtr(env));
 }
 
 TabAndroid::TabAndroid(JNIEnv* env,
@@ -182,7 +189,8 @@ TabAndroid::TabAndroid(JNIEnv* env,
     : tab_id_(tab_id),
       session_window_id_(SessionID::InvalidValue()),
       profile_(profile->GetWeakPtr()) {
-  Java_TabImpl_setNativePtr(env, obj, reinterpret_cast<intptr_t>(this));
+  // `TabAndroid` is always backed by a `TabImpl`.
+  obj.As<JTabImpl>()->setNativePtr(env, reinterpret_cast<intptr_t>(this));
 }
 
 TabAndroid::~TabAndroid() {
@@ -192,9 +200,9 @@ TabAndroid::~TabAndroid() {
   if (content_layer_) {
     content_layer_->RemoveAllChildren();
   }
-  jni_zero::ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  jni_zero::ScopedJavaLocalRef<JTabImpl> obj = GetJavaTabImpl(env, this);
   if (obj) {
-    Java_TabImpl_clearNativePtr(env, obj);
+    obj->clearNativePtr(env);
   }
 }
 
@@ -233,18 +241,18 @@ int TabAndroid::GetAndroidId() const {
 std::unique_ptr<WebContentsStateByteBuffer>
 TabAndroid::GetWebContentsByteBuffer() const {
   JNIEnv* env = AttachCurrentThread();
-  auto tab = GetJavaObject(env);
+  auto tab = GetJavaTabImpl(env, this);
   if (!tab) {
     return nullptr;
   }
 
-  ScopedJavaLocalRef<jobject> state =
-      Java_TabImpl_getWebContentsStateByteBuffer(env, tab);
+  ScopedJavaLocalRef<JByteBuffer> state =
+      tab->getWebContentsStateByteBuffer(env);
   if (!state) {
     return nullptr;
   }
 
-  int version = Java_TabImpl_getWebContentsStateSavedStateVersion(env, tab);
+  int version = tab->getWebContentsStateSavedStateVersion(env);
 
   // If the web contents is null (denoted by saved_state_version being
   // WebContentsState::kInvalidBufferVersion), return a nullptr.
@@ -276,63 +284,63 @@ scoped_refptr<cc::slim::Layer> TabAndroid::GetContentLayer() {
 
 int TabAndroid::GetLaunchType() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getLaunchType(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getLaunchType(env);
 }
 
 int TabAndroid::GetUserAgent() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getUserAgent(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getUserAgent(env);
 }
 
 content::NavigationController::UserAgentOverrideOption
 TabAndroid::CalculateUserAgentOverrideOption(const GURL& url) const {
   JNIEnv* env = AttachCurrentThread();
-  auto j_obj = GetJavaObject(env);
+  auto j_obj = GetJavaTabImpl(env, this);
   if (!j_obj) {
     return content::NavigationController::UA_OVERRIDE_INHERIT;
   }
-  return Java_TabImpl_calculateUserAgentOverrideOption(env, j_obj, url);
+  return j_obj->calculateUserAgentOverrideOption(env, url);
 }
 
 bool TabAndroid::IsNativePage() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JTabImpl> j_obj = GetJavaTabImpl(env, this);
   if (!j_obj) {
     CHECK_IS_TEST();
     return false;
   }
-  return Java_TabImpl_isNativePage(env, j_obj);
+  return j_obj->isNativePage(env);
 }
 
 bool TabAndroid::IsPdf() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isPdf(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isPdf(env);
 }
 
 std::string TabAndroid::GetCanonicalFilepath() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getCanonicalFilepath(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getCanonicalFilepath(env);
 }
 
 void TabAndroid::SetPdfNativePageForTesting(const std::string& url,
                                             const std::string& filepath) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TabImpl_setPdfNativePageForTesting(  // IN-TEST
-      env, GetJavaObject(env), url, filepath);
+  GetJavaTabImpl(env, this)->setPdfNativePageForTesting(  // IN-TEST
+      env, url, filepath);
 }
 
 bool TabAndroid::IsUserInteractable() const {
   JNIEnv* env = AttachCurrentThread();
-  auto j_obj = GetJavaObject(env);
+  auto j_obj = GetJavaTabImpl(env, this);
   if (!j_obj) {
     return false;
   }
-  return Java_TabImpl_isUserInteractable(env, j_obj);
+  return j_obj->isUserInteractable(env);
 }
 
 bool TabAndroid::IsOffscreenRendering() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isOffscreenRendering(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isOffscreenRendering(env);
 }
 
 sync_sessions::SyncedTabDelegate* TabAndroid::GetSyncedTabDelegate() {
@@ -354,13 +362,13 @@ bool TabAndroid::IsIncognito() const {
     return p->IsOffTheRecord();
   }
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isIncognito(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isIncognito(env);
 }
 
 base::Time TabAndroid::GetLastShownTimestamp() const {
   JNIEnv* env = AttachCurrentThread();
   const int64_t timestamp =
-      Java_TabImpl_getLastShownTimestamp(env, GetJavaObject(env));
+      GetJavaTabImpl(env, this)->getLastShownTimestamp(env);
   return (timestamp == -1)
              ? base::Time()
              : base::Time::FromMillisecondsSinceUnixEpoch(timestamp);
@@ -368,7 +376,7 @@ base::Time TabAndroid::GetLastShownTimestamp() const {
 
 int TabAndroid::GetTabLaunchTypeAtCreation() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_tab = GetJavaObject(env);
+  ScopedJavaLocalRef<JTabImpl> j_tab = GetJavaTabImpl(env, this);
   if (!j_tab) {
     CHECK_IS_TEST();
     if (const auto* data = static_cast<const LaunchTypeAtCreationForTesting*>(
@@ -377,19 +385,19 @@ int TabAndroid::GetTabLaunchTypeAtCreation() const {
     }
     return static_cast<int>(TabModel::TabLaunchType::UNSET);
   }
-  return Java_TabImpl_getTabLaunchTypeAtCreation(env, j_tab);
+  return j_tab->getTabLaunchTypeAtCreation(env);
 }
 
 int TabAndroid::GetParentId() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getParentId(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getParentId(env);
 }
 
 void TabAndroid::DeleteFrozenNavigationEntries(
     const WebContentsState::DeletionPredicate& predicate) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TabImpl_deleteNavigationEntriesFromFrozenState(
-      env, GetJavaObject(env), reinterpret_cast<intptr_t>(&predicate));
+  GetJavaTabImpl(env, this)->deleteNavigationEntriesFromFrozenState(
+      env, reinterpret_cast<intptr_t>(&predicate));
 }
 
 void TabAndroid::SetWindowSessionID(SessionID window_id) {
@@ -406,37 +414,37 @@ void TabAndroid::SetWindowSessionID(SessionID window_id) {
 
 bool TabAndroid::IsClosing() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JTabImpl> j_obj = GetJavaTabImpl(env, this);
   if (!j_obj) {
     CHECK_IS_TEST();
     return false;
   }
-  return Java_TabImpl_isClosing(env, j_obj);
+  return j_obj->isClosing(env);
 }
 
 bool TabAndroid::IsDestroyed() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JTabImpl> j_obj = GetJavaTabImpl(env, this);
   if (!j_obj) {
     CHECK_IS_TEST();
     return false;
   }
-  return Java_TabImpl_isDestroyed(env, j_obj);
+  return j_obj->isDestroyed(env);
 }
 
 bool TabAndroid::IsCustomTab() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isCustomTab(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isCustomTab(env);
 }
 
 bool TabAndroid::IsHidden() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isHidden(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isHidden(env);
 }
 
 void TabAndroid::SetMediaState(int media_state) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TabImpl_setMediaState(env, GetJavaObject(env), media_state);
+  GetJavaTabImpl(env, this)->setMediaState(env, media_state);
 }
 
 void TabAndroid::DeleteSelf() {
@@ -470,8 +478,8 @@ void TabAndroid::InitWebContents(
     bool incognito,
     bool is_background_tab,
     content::WebContents* web_contents,
-    JavaRef<jobject> jweb_contents_delegate,
-    JavaRef<jobject> jcontext_menu_populator_factory) {
+    JavaRef<JTabWebContentsDelegateAndroidImpl> jweb_contents_delegate,
+    JavaRef<JContextMenuPopulatorFactory> jcontext_menu_populator_factory) {
   web_contents_.reset(web_contents);
   CHECK(web_contents_.get(), base::NotFatalUntil::M161);
 
@@ -571,7 +579,7 @@ void TabAndroid::OnAlertStateChanged(
   JNIEnv* env = AttachCurrentThread();
   int32_t alert_val =
       std::to_underlying(alert_state.value_or(tabs::TabAlert::kNone));
-  Java_TabImpl_onAlertStateChanged(env, GetJavaObject(env), alert_val);
+  GetJavaTabImpl(env, this)->onAlertStateChanged(env, alert_val);
 }
 
 void TabAndroid::GetMemoryUsageBytes(
@@ -633,8 +641,8 @@ void TabAndroid::InitializeAutofillIfNecessary() {
 
 void TabAndroid::UpdateDelegates(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents_delegate,
-    JavaRef<jobject> jcontext_menu_populator_factory) {
+    JavaRef<JTabWebContentsDelegateAndroidImpl> jweb_contents_delegate,
+    JavaRef<JContextMenuPopulatorFactory> jcontext_menu_populator_factory) {
   ContextMenuHelper::FromWebContents(web_contents())
       ->SetPopulatorFactory(jcontext_menu_populator_factory);
   web_contents_delegate_ =
@@ -792,8 +800,8 @@ std::unique_ptr<content::WebContents> TabAndroid::TakeWebContentsAndDestroyTab(
   JNIEnv* env = AttachCurrentThread();
   // WARNING: This call synchronously deletes `tab`. Do not access `tab` after
   // this line.
-  Java_TabImpl_destroyInternal(env, tab->GetJavaObject(),
-                               /*deleteNativeWebContents=*/false);
+  GetJavaTabImpl(env, tab)->destroyInternal(env,
+                                            /*deleteNativeWebContents=*/false);
 
   // Wrap and return the WebContents as a unique_ptr.
   return base::WrapUnique(raw_contents);
@@ -873,7 +881,7 @@ void TabAndroid::NotifySplitTabChanged(
 
 bool TabAndroid::IsDragging() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isDragging(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isDragging(env);
 }
 
 void TabAndroid::OnDraggingStateChanged(bool is_dragging) {
@@ -896,11 +904,11 @@ void TabAndroid::SetDevToolsAgentHost(
 
 bool TabAndroid::IsTrustedWebActivity() const {
   JNIEnv* env = AttachCurrentThread();
-  auto obj = GetJavaObject(env);
+  auto obj = GetJavaTabImpl(env, this);
   if (!obj) {
     return false;
   }
-  return Java_TabImpl_isTrustedWebActivity(env, obj);
+  return obj->isTrustedWebActivity(env);
 }
 
 base::WeakPtr<TabAndroid> TabAndroid::GetTabAndroidWeakPtr() {
@@ -920,22 +928,22 @@ void TabAndroid::LoadIfNeeded() {
   // This ensures that screenshots of tabs that haven't been foregrounded at
   // least have an approximation of the correct size.
   bool force_backing_size = true;
-  Java_TabImpl_loadIfNeeded(env, GetJavaObject(env), force_backing_size);
+  GetJavaTabImpl(env, this)->loadIfNeeded(env, force_backing_size);
 }
 
 std::u16string TabAndroid::GetTitle() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getTitle(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getTitle(env);
 }
 
 GURL TabAndroid::GetURL() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JTabImpl> j_obj = GetJavaTabImpl(env, this);
   if (!j_obj) {
     CHECK_IS_TEST();
     return web_contents() ? web_contents()->GetVisibleURL() : GURL();
   }
-  return Java_TabImpl_getUrl(env, j_obj);
+  return j_obj->getUrl(env);
 }
 
 base::Time TabAndroid::GetLastActiveTime() const {
@@ -951,7 +959,7 @@ Profile* TabAndroid::GetProfile() const {
 
 void TabAndroid::Close() {
   JNIEnv* env = AttachCurrentThread();
-  Java_TabImpl_closeTabFromNative(env, GetJavaObject(env));
+  TabImplJni::closeTabFromNative(env, GetJavaObject(env));
 }
 
 base::CallbackListSubscription TabAndroid::RegisterWillDiscardContents(
@@ -962,12 +970,12 @@ base::CallbackListSubscription TabAndroid::RegisterWillDiscardContents(
 
 bool TabAndroid::IsActivated() const {
   JNIEnv* env = AttachCurrentThread();
-  auto j_obj = GetJavaObject(env);
+  auto j_obj = GetJavaTabImpl(env, this);
   // May be null in C++ unit tests.
   if (!j_obj) {
     return false;
   }
-  return Java_TabImpl_isActivated(env, j_obj);
+  return j_obj->isActivated(env);
 }
 
 base::CallbackListSubscription TabAndroid::RegisterDidActivate(
@@ -986,7 +994,7 @@ bool TabAndroid::IsVisible() const {
 
 bool TabAndroid::IsSelected() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_isMultiSelected(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->isMultiSelected(env);
 }
 
 base::CallbackListSubscription TabAndroid::RegisterDidBecomeVisible(
@@ -1053,12 +1061,12 @@ base::CallbackListSubscription TabAndroid::RegisterModalUIChanged(
 
 bool TabAndroid::IsInNormalWindow() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_tab = GetJavaObject(env);
+  ScopedJavaLocalRef<JTabImpl> j_tab = GetJavaTabImpl(env, this);
   if (!j_tab) {
     CHECK_IS_TEST();
     return false;
   }
-  return Java_TabImpl_isTabInBrowser(env, j_tab);
+  return j_tab->isTabInBrowser(env);
 }
 
 BrowserWindowInterface* TabAndroid::GetBrowserWindowInterface() {
@@ -1079,7 +1087,7 @@ const tabs::TabFeatures* TabAndroid::GetTabFeatures() const {
 
 bool TabAndroid::IsPinned() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getIsPinned(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getIsPinned(env);
 }
 
 // TODO(crbug.com/465427156): Investigate what is needed to implement this.
@@ -1094,12 +1102,12 @@ bool TabAndroid::IsSplit() const {
 
 std::optional<tab_groups::TabGroupId> TabAndroid::GetGroup() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getTabGroupId(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getTabGroupId(env);
 }
 
 std::optional<split_tabs::SplitTabId> TabAndroid::GetSplit() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabImpl_getSplitTabId(env, GetJavaObject(env));
+  return GetJavaTabImpl(env, this)->getSplitTabId(env);
 }
 
 tabs::TabCollection* TabAndroid::GetParentCollection(
@@ -1176,12 +1184,13 @@ void TabAndroid::UpdateProperties() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  Java_TabImpl_updateParentCollectionProperties(env, GetJavaObject(env), pinned,
-                                                tab_group_id, split_tab_id);
+  GetJavaTabImpl(env, this)->updateParentCollectionProperties(
+      env, pinned, tab_group_id, split_tab_id);
 }
 
 ScopedJavaLocalRef<JTab> TabAndroid::GetJavaObject(JNIEnv* env) const {
-  return Java_TabImpl_getJavaObject(env, reinterpret_cast<intptr_t>(this));
+  // `TabImpl` implements `Tab`; JNI mirror types have a flat hierarchy.
+  return GetJavaTabImpl(env, this).As<JTab>();
 }
 
 static TabAndroid* JNI_TabImpl_FromWebContents(

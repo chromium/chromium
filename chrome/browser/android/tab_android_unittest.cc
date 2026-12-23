@@ -117,10 +117,12 @@ class TabAndroidTest : public testing::Test {
 
  protected:
   TabAndroid* CreateTab() {
+    // `TabImpl` implements `Tab`; JNI mirror types have a flat hierarchy.
     jni_zero::ScopedJavaLocalRef<JTab> java_tab =
-        Java_TabAndroidTestHelper_createAndInitializeTabImpl(
+        TabAndroidTestHelperJni::createAndInitializeTabImpl(
             env_, next_tab_id_++, profile_->GetJavaObject(),
-            static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK));
+            static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK))
+            .As<JTab>();
     CHECK(!java_tab.is_null()) << "Java tab creation failed.";
 
     TabAndroid* tab_android = TabAndroid::GetNativeTab(env_, java_tab);
@@ -131,8 +133,7 @@ class TabAndroidTest : public testing::Test {
   void DestroyTab(TabAndroid* tab_android) {
     CHECK(tab_android);
 
-    jni_zero::ScopedJavaLocalRef<jobject> java_tab =
-        tab_android->GetJavaObject();
+    jni_zero::ScopedJavaLocalRef<JTab> java_tab = tab_android->GetJavaObject();
     CHECK(!java_tab.is_null()) << "Java tab is null";
 
     // Call the destroy() method on the Java TabImpl object.
@@ -377,7 +378,7 @@ class TabWebContentsDelegateBeforeUnloadTest : public TabAndroidTest {
   void SetUp() override {
     TabAndroidTest::SetUp();
     delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
-        env_, jni_zero::ScopedJavaLocalRef<jobject>(), nullptr);
+        env_, /*obj=*/nullptr, /*web_contents=*/nullptr);
   }
 
   void TearDown() override {
@@ -633,7 +634,8 @@ class GlicTabAndroidTest : public TabAndroidTest {
 
     raw_ptr<TabAndroid> tab = nullptr;
     std::unique_ptr<content::WebContents> owned_web_contents;
-    jni_zero::ScopedJavaGlobalRef<jobject> java_delegate;
+    jni_zero::ScopedJavaGlobalRef<JTabWebContentsDelegateAndroidImpl>
+        java_delegate;
     std::unique_ptr<android::TabWebContentsDelegateAndroid> delegate;
   };
 
@@ -648,9 +650,10 @@ class GlicTabAndroidTest : public TabAndroidTest {
     // Use a non-null Java delegate so
     // WebContentsDelegateAndroid::OpenURLFromTab executes LoadURLWithParams
     // and returns `web_contents` on kCurrentTab.
+    // `TabAndroid` is always backed by a `TabImpl`.
     result.java_delegate.Reset(
-        Java_TabAndroidTestHelper_createWebContentsDelegateForTesting(
-            env_, result.tab->GetJavaObject()));
+        TabAndroidTestHelperJni::createWebContentsDelegateForTesting(
+            env_, result.tab->GetJavaObject().As<JTabImpl>()));
     result.delegate = std::make_unique<android::TabWebContentsDelegateAndroid>(
         env_, result.java_delegate, result.web_contents());
     result.web_contents()->SetDelegate(result.delegate.get());
@@ -713,7 +716,7 @@ TEST_F(GlicTabAndroidTest, IsWebContentsCreationOverridden_GlicSandboxCheck) {
 
   // Create the delegate with a null Java reference.
   auto delegate = std::make_unique<android::TabWebContentsDelegateAndroid>(
-      env_, jni_zero::ScopedJavaLocalRef<jobject>(), raw_web_contents);
+      env_, /*obj=*/nullptr, raw_web_contents);
 
   // Set the delegate on the web contents.
   raw_web_contents->SetDelegate(delegate.get());
@@ -1168,11 +1171,10 @@ class TabAndroidOpenFileTest : public TabAndroidTest {
     std::unique_ptr<content::WebContents> web_contents =
         content::WebContents::Create(
             content::WebContents::CreateParams(profile));
-    FileCapturingDelegate delegate(
-        env_, jni_zero::ScopedJavaLocalRef<jobject>(), web_contents.get());
+    FileCapturingDelegate delegate(env_, /*obj=*/nullptr, web_contents.get());
     web_contents->SetDelegate(&delegate);
 
-    Java_TabAndroidTestHelper_openFile(env_, web_contents.get());
+    TabAndroidTestHelperJni::openFile(env_, web_contents.get());
     scoped_refptr<content::FileSelectListener> listener =
         delegate.TakeListener();
     EXPECT_NE(nullptr, listener);
@@ -1284,12 +1286,12 @@ class TabAndroidMediaAccessTest : public TabAndroidTest {
             "Mic")});
 
     window_ = ui::WindowAndroid::CreateForTesting();
-    Java_TabAndroidTestHelper_grantAndroidPermissionsForTesting(
+    TabAndroidTestHelperJni::grantAndroidPermissionsForTesting(
         env_, window_->get()->GetJavaObject());
     web_contents_ = content::WebContents::Create(
         content::WebContents::CreateParams(profile_.get()));
     delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
-        env_, jni_zero::ScopedJavaLocalRef<jobject>(), web_contents_.get());
+        env_, /*obj=*/nullptr, web_contents_.get());
     AttachWebContents(web_contents_.get(), tab_android_);
   }
 
@@ -1315,8 +1317,9 @@ class TabAndroidMediaAccessTest : public TabAndroidTest {
   }
 
   void SetClosing(bool closing) {
-    Java_TabAndroidTestHelper_setClosingForTesting(
-        env_, tab_android_->GetJavaObject(), closing);
+    // `TabAndroid` is always backed by a `TabImpl`.
+    TabAndroidTestHelperJni::setClosingForTesting(
+        env_, tab_android_->GetJavaObject().As<JTabImpl>(), closing);
   }
 
   bool IsCapturingAudio(content::WebContents* wc) {
@@ -1433,8 +1436,9 @@ TEST_F(TabAndroidMediaAccessTest, DestroyedTabRejectsMediaChecks) {
   tabs::TabLookupFromWebContents::CreateForWebContents(web_contents_.get(),
                                                        extra_tab);
   bool destroyed_cb_ran = false;
-  Java_TabAndroidTestHelper_destroyTabWithCallbackOnDestroyedForTesting(
-      env_, extra_tab->GetJavaObject(),
+  // `TabAndroid` is always backed by a `TabImpl`.
+  TabAndroidTestHelperJni::destroyTabWithCallbackOnDestroyedForTesting(
+      env_, extra_tab->GetJavaObject().As<JTabImpl>(),
       base::android::ToJniCallback(
           env_, base::OnceClosure(base::BindLambdaForTesting([&]() {
             destroyed_cb_ran = true;
@@ -1520,7 +1524,7 @@ class TabWebContentsDelegateInsecureContentTest : public TabAndroidTest {
   void SetUp() override {
     TabAndroidTest::SetUp();
     delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
-        env_, jni_zero::ScopedJavaLocalRef<jobject>(), nullptr);
+        env_, /*obj=*/nullptr, /*web_contents=*/nullptr);
   }
 
   void TearDown() override {

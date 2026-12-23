@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tab;
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 
+import org.chromium.base.JniOnceRunnable;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.HeadlessTabDelegateFactory;
@@ -67,7 +68,7 @@ public class TabAndroidTestHelper {
 
     /** Creates a non-null Java delegate for C++ OpenURLFromTab unit tests. */
     @CalledByNative
-    public static TabWebContentsDelegateAndroid createWebContentsDelegateForTesting(TabImpl tab) {
+    static TabWebContentsDelegateAndroidImpl createWebContentsDelegateForTesting(TabImpl tab) {
         return new TabWebContentsDelegateAndroidImpl(
                 tab,
                 new TabWebContentsDelegateAndroid() {
@@ -103,7 +104,7 @@ public class TabAndroidTestHelper {
 
     @CalledByNative
     public static void destroyTabWithCallbackOnDestroyedForTesting(
-            TabImpl tab, Runnable onDestroyedCallback) {
+            TabImpl tab, JniOnceRunnable onDestroyedCallback) {
         tab.addObserver(
                 new TabObserver() {
                     @Override

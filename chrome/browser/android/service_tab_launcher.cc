@@ -60,7 +60,7 @@ void ServiceTabLauncher::LaunchTab(content::BrowserContext* browser_context,
       std::make_unique<TabLaunchedCallback>(std::move(callback)));
   CHECK_GE(request_id, 1, base::NotFatalUntil::M161);
 
-  Java_ServiceTabLauncher_launchTab(
+  ServiceTabLauncherJni::launchTab(
       env, request_id, Profile::FromBrowserContext(browser_context), params.url,
       static_cast<int32_t>(disposition), params.referrer.url.spec(),
       static_cast<int32_t>(params.referrer.policy), params.extra_headers,

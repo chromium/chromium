@@ -5,13 +5,12 @@
 #ifndef CHROME_BROWSER_ANDROID_TAB_STORAGE_PACKAGER_ANDROID_H_
 #define CHROME_BROWSER_ANDROID_TAB_STORAGE_PACKAGER_ANDROID_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <optional>
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/TabStoragePackager_shared_jni.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab/payload.h"
@@ -53,7 +52,7 @@ class TabStoragePackagerAndroid : public TabStoragePackager {
   std::string GetWindowTag(const TabCollection* collection) const override;
   std::unique_ptr<StoragePackage> Package(const TabInterface* tab) override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JTabStoragePackager> GetJavaObject();
 
   std::unique_ptr<Payload> PackageTabStripCollectionData(
       const TabStripCollection* collection,
@@ -61,7 +60,7 @@ class TabStoragePackagerAndroid : public TabStoragePackager {
 
  private:
   // A reference to the Java version of this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTabStoragePackager> java_obj_;
   raw_ptr<Profile> profile_;
 };
 

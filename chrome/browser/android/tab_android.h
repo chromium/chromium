@@ -19,10 +19,12 @@
 #include "base/observer_list.h"
 #include "base/supports_user_data.h"
 #include "base/types/pass_key.h"
+#include "chrome/android/tab_web_contents_delegate_jni/TabWebContentsDelegateAndroidImpl_shared_jni.h"
 #include "chrome/browser/android/tab_android_data_provider.h"
 #include "chrome/browser/tab/jni_headers/Tab_shared_jni.h"
 #include "chrome/browser/tab/tab_destroy_status.h"
 #include "chrome/browser/tab/web_contents_state.h"
+#include "components/embedder_support/android/context_menu_jni/ContextMenuPopulatorFactory_shared_jni.h"
 #include "components/sessions/core/session_id.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -209,20 +211,22 @@ class TabAndroid : public tabs::TabInterface,
   void Destroy();
   void AttachWebContentsToContentLayer(content::WebContents* web_contents);
   bool HasParentCollection();
-  void InitWebContents(
-      JNIEnv* env,
-      bool incognito,
-      bool is_background_tab,
-      content::WebContents* web_contents,
-      jni_zero::JavaRef<jobject> jweb_contents_delegate,
-      jni_zero::JavaRef<jobject> jcontext_menu_populator_factory);
+  void InitWebContents(JNIEnv* env,
+                       bool incognito,
+                       bool is_background_tab,
+                       content::WebContents* web_contents,
+                       jni_zero::JavaRef<JTabWebContentsDelegateAndroidImpl>
+                           jweb_contents_delegate,
+                       jni_zero::JavaRef<JContextMenuPopulatorFactory>
+                           jcontext_menu_populator_factory);
   void InitializeAutofillIfNecessary();
   void GetMemoryUsageBytes(base::OnceCallback<void(int64_t)> callback);
   void OnAlertStateChanged(std::optional<tabs::TabAlert> alert_state);
-  void UpdateDelegates(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> jweb_contents_delegate,
-      jni_zero::JavaRef<jobject> jcontext_menu_populator_factory);
+  void UpdateDelegates(JNIEnv* env,
+                       jni_zero::JavaRef<JTabWebContentsDelegateAndroidImpl>
+                           jweb_contents_delegate,
+                       jni_zero::JavaRef<JContextMenuPopulatorFactory>
+                           jcontext_menu_populator_factory);
   void UpdateColorProviderSource();
   void SendDidActivateUpdate();
   void SendWillDeactivateUpdate();

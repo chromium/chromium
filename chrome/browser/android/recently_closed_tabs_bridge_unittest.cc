@@ -429,7 +429,7 @@ TEST_F(RecentlyClosedTabsBridgeTest, RejectsMismatchedProfileTabModel) {
   EXPECT_FALSE(
       bridge_->OpenRecentlyClosedEntry(nullptr, &otr_model, session_id->id()));
   EXPECT_TRUE(bridge_
-                  ->RestoreForUndo(nullptr, &otr_model, session_id->id(),
+                  ->RestoreForUndo(&otr_model, session_id->id(),
                                    /*tab_ids=*/{1}, /*indices=*/{0},
                                    /*pinned=*/{false})
                   .empty());

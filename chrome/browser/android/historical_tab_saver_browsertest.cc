@@ -63,7 +63,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
 
@@ -90,7 +90,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
   ASSERT_TRUE(tab);
   ASSERT_TRUE(tab->web_contents());
 
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
   WebContentsStateByteBuffer valid_state(result,
@@ -103,7 +103,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
             GetActiveWebContents()->GetLastCommittedURL());
 
   WebContentsStateByteBuffer invalid_state(
-      jni_zero::ScopedJavaLocalRef<jobject>(),
+      /*web_contents_byte_buffer_result=*/nullptr,
       WebContentsState::kInvalidBufferVersion);
   auto live_scoped = ScopedWebContents::CreateForTab(tab, &invalid_state);
   EXPECT_EQ(live_scoped->web_contents(), tab->web_contents());
@@ -135,7 +135,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkBrowserTest,
   GetTabListInterface()->PinTab(tab->GetHandle());
   ASSERT_TRUE(tab->IsPinned());
 
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
   WebContentsStateByteBuffer valid_state(result,
@@ -165,7 +165,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkBrowserTest,
   // `CreateHistoricalTab()` must not remove its existing
   // `TabLookupFromWebContents` user data.
   WebContentsStateByteBuffer invalid_state(
-      jni_zero::ScopedJavaLocalRef<jobject>(),
+      /*web_contents_byte_buffer_result=*/nullptr,
       WebContentsState::kInvalidBufferVersion);
   std::optional<SessionID> live_entry_id =
       CreateHistoricalTabForTesting(tab, /*index=*/0, std::move(invalid_state));
@@ -200,7 +200,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkDisabledBrowserTest,
   ASSERT_TRUE(tab);
   ASSERT_TRUE(tab->GetWindowId().is_valid());
 
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
   WebContentsStateByteBuffer valid_state(result,
@@ -230,7 +230,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
 
@@ -252,7 +252,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
 

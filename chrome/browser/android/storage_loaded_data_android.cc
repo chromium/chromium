@@ -32,9 +32,8 @@
 
 namespace tabs {
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
-    JNIEnv* env,
-    tabs_pb::TabState& tab_state) {
+jni_zero::ScopedJavaLocalRef<JStorageLoadedData_LoadedTabState>
+CreateLoadedTabState(JNIEnv* env, tabs_pb::TabState& tab_state) {
   jni_zero::ScopedJavaLocalRef<JByteBuffer> j_web_contents_state_buffer;
   // Take ownership of the protobuf's C++ `std::string`, copy its bytes into a
   // Java-owned direct `ByteBuffer` (`ByteBuffer.allocateDirect`) when
@@ -66,8 +65,8 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
         tab_groups::TabGroupId::FromRawToken(tab_group_token);
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_tab_state =
-      Java_StorageLoadedData_createTabState(
+  jni_zero::ScopedJavaLocalRef<JTabState> j_tab_state =
+      StorageLoadedDataJni::createTabState(
           env, tab_state.parent_id(), tab_state.timestamp_millis(),
           j_web_contents_state_buffer, tab_state.web_contents_state_version(),
           tab_state.opener_app_id(), tab_state.theme_color(),
@@ -76,21 +75,20 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
           optional_tab_group_id, tab_state.tab_has_sensitive_content(),
           tab_state.is_pinned(), tab_state.url());
 
-  return Java_StorageLoadedData_createLoadedTabState(env, tab_state.tab_id(),
-                                                     j_tab_state);
+  return StorageLoadedDataJni::createLoadedTabState(env, tab_state.tab_id(),
+                                                    j_tab_state);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateStorageLoadWarning(
-    JNIEnv* env,
-    const StorageLoadingContext::Warning& warning) {
-  return Java_StorageLoadedData_createStorageLoadWarning(
+jni_zero::ScopedJavaLocalRef<JStorageLoadedData_StorageLoadWarning>
+CreateStorageLoadWarning(JNIEnv* env,
+                         const StorageLoadingContext::Warning& warning) {
+  return StorageLoadedDataJni::createStorageLoadWarning(
       env, static_cast<int>(warning.status), warning.message);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
-    JNIEnv* env,
-    const TabGroupCollectionData& data) {
-  return Java_TabGroupCollectionData_create(
+jni_zero::ScopedJavaLocalRef<JTabGroupCollectionData>
+CreateTabGroupCollectionData(JNIEnv* env, const TabGroupCollectionData& data) {
+  return TabGroupCollectionDataJni::create(
       env, tab_groups::TabGroupId::FromRawToken(data.tab_group_id_),
       data.title_, static_cast<int>(data.color_), data.is_collapsed_);
 }
@@ -102,7 +100,7 @@ StorageLoadedDataAndroid::StorageLoadedDataAndroid(
 StorageLoadedDataAndroid::~StorageLoadedDataAndroid() = default;
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JStorageLoadedData>
 StorageLoadedDataAndroid::CreateJavaObject(
     JNIEnv* env,
     std::unique_ptr<StorageLoadedData> data) {
@@ -121,7 +119,7 @@ StorageLoadedDataAndroid::CreateJavaObject(
       base::WrapUnique(new StorageLoadedDataAndroid(std::move(data)));
   const auto& warnings =
       native_wrapper->GetData()->GetLoadingContext().warnings();
-  return Java_StorageLoadedData_createData(
+  return StorageLoadedDataJni::createData(
       env,
       jni_zero::MakeUnique<StorageLoadedDataAndroid>(std::move(native_wrapper)),
       loaded_tabs, loaded_groups, active_tab_index, warnings);
@@ -129,9 +127,9 @@ StorageLoadedDataAndroid::CreateJavaObject(
 
 // static
 void StorageLoadedDataAndroid::DestroyJavaObject(
-    jni_zero::JavaRef<jobject> j_object) {
+    jni_zero::JavaRef<JStorageLoadedData> j_object) {
   CHECK(j_object);
-  Java_StorageLoadedData_destroy(jni_zero::AttachCurrentThread(), j_object);
+  j_object->destroy(jni_zero::AttachCurrentThread());
 }
 
 StorageLoadedData* StorageLoadedDataAndroid::GetData() const {
@@ -141,11 +139,11 @@ StorageLoadedData* StorageLoadedDataAndroid::GetData() const {
 // static
 StorageLoadedDataAndroid* StorageLoadedDataAndroid::FromJavaObject(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj) {
+    jni_zero::JavaRef<JStorageLoadedData> obj) {
   if (!obj) {
     return nullptr;
   }
-  return Java_StorageLoadedData_getNativePtr(env, obj);
+  return obj->getNativePtr(env);
 }
 
 }  // namespace tabs

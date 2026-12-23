@@ -8,6 +8,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
+#include "base/system_jni/Bitmap_shared_jni.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -52,7 +53,7 @@ class TabFavicon : public favicon::FaviconDriverObserver {
   void SetWebContents(content::WebContents* web_contents);
   void ResetWebContents();
   void OnDestroyed();
-  jni_zero::ScopedJavaLocalRef<jobject> GetFavicon();
+  jni_zero::ScopedJavaLocalRef<JBitmap> GetFavicon();
 
   // favicon::FaviconDriverObserver
   void OnFaviconUpdated(favicon::FaviconDriver* favicon_driver,
@@ -70,7 +71,7 @@ class TabFavicon : public favicon::FaviconDriverObserver {
 
   static void OnGetFaviconOrFallbackFinished(
       base::OnceCallback<void(const SkBitmap&)> callback,
-      jni_zero::JavaRef<jobject> j_bitmap);
+      jni_zero::JavaRef<JBitmap> j_bitmap);
 
   const int navigation_transition_favicon_size_;
   raw_ptr<content::WebContents> active_web_contents_ = nullptr;

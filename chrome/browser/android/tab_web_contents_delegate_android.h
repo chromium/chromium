@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/scoped_multi_source_observation.h"
+#include "chrome/android/tab_web_contents_delegate_jni/TabWebContentsDelegateAndroidImpl_shared_jni.h"
 #include "components/embedder_support/android/delegate/web_contents_delegate_android.h"
 #include "components/find_in_page/find_result_observer.h"
 #include "components/find_in_page/find_tab_helper.h"
@@ -43,9 +44,10 @@ class TabWebContentsDelegateAndroid
       public find_in_page::FindResultObserver,
       public content::WebContentsObserver {
  public:
-  TabWebContentsDelegateAndroid(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> obj,
-                                content::WebContents* web_contents);
+  TabWebContentsDelegateAndroid(
+      JNIEnv* env,
+      jni_zero::JavaRef<JTabWebContentsDelegateAndroidImpl> obj,
+      content::WebContents* web_contents);
 
   TabWebContentsDelegateAndroid(const TabWebContentsDelegateAndroid&) = delete;
   TabWebContentsDelegateAndroid& operator=(
@@ -208,6 +210,9 @@ class TabWebContentsDelegateAndroid
       const content::WebContents* web_contents);
 
  private:
+  jni_zero::ScopedJavaLocalRef<JTabWebContentsDelegateAndroidImpl>
+  GetJavaDelegateImpl(JNIEnv* env) const;
+
   std::unique_ptr<device::mojom::GeolocationContext>
       installed_webapp_geolocation_context_;
 

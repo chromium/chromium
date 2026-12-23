@@ -9,9 +9,11 @@
 
 #include "base/functional/callback_forward.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab/jni_headers/StorageCollectionSynchronizer_shared_jni.h"
 #include "chrome/browser/tab/storage_collection_synchronizer.h"
 #include "chrome/browser/tab/tab_state_storage_service.h"
 #include "components/tabs/public/tab_strip_collection.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tabs {
 
@@ -32,10 +34,12 @@ class StorageCollectionSynchronizerAndroid {
   void FlushPendingStructureSnapshot();
   void CancelRestore();
 
-  void ConsumeRestoreOrchestratorFactory(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> j_object);
-  void ConsumeCollectionObserverFactory(JNIEnv* env,
-                                        jni_zero::JavaRef<jobject> j_object);
+  void ConsumeRestoreOrchestratorFactory(
+      JNIEnv* env,
+      jni_zero::JavaRef<JStorageRestoreOrchestratorFactory> j_object);
+  void ConsumeCollectionObserverFactory(
+      JNIEnv* env,
+      jni_zero::JavaRef<JCollectionStorageObserverFactory> j_object);
 
  private:
   StorageCollectionSynchronizer synchronizer_;

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/tab_state_storage_service_android.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -120,14 +122,14 @@ TabStateStorageServiceAndroid::TabStateStorageServiceAndroid(
     TabStateStorageService* tab_state_storage_service)
     : tab_state_storage_service_(tab_state_storage_service) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(Java_TabStateStorageService_create(
-      env, reinterpret_cast<intptr_t>(this)));
+  java_obj_.Reset(
+      TabStateStorageServiceJni::create(env, reinterpret_cast<intptr_t>(this)));
   observation_.Observe(tab_state_storage_service_);
 }
 
 TabStateStorageServiceAndroid::~TabStateStorageServiceAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TabStateStorageService_clearNativePtr(env, java_obj_);
+  java_obj_->clearNativePtr(env);
 }
 
 void TabStateStorageServiceAndroid::BoostPriority() {
@@ -148,7 +150,7 @@ void TabStateStorageServiceAndroid::SaveWithMetadata(
 void TabStateStorageServiceAndroid::LoadAllData(
     const std::string& window_tag,
     bool is_off_the_record,
-    jni_zero::JavaRef<jobject> j_loaded_data_callback) {
+    jni_zero::JavaRef<JCallback<JStorageLoadedData>> j_loaded_data_callback) {
   tab_state_storage_service_->LoadAllNodes(
       window_tag, is_off_the_record,
       base::BindOnce(&BuildStorageLoadedDataAndroidOnDBThread,
@@ -234,32 +236,16 @@ void TabStateStorageServiceAndroid::RemoveKey(const std::string& window_tag) {
   tab_state_storage_service_->RemoveKey(window_tag);
 }
 
-ScopedJavaLocalRef<jbyteArray> TabStateStorageServiceAndroid::GenerateKey(
+ScopedJavaLocalRef<JArray<int8_t>> TabStateStorageServiceAndroid::GenerateKey(
     JNIEnv* env,
     const std::string& window_tag) {
   auto key = tab_state_storage_service_->GenerateKey(window_tag);
   return base::android::ToJavaByteArray(env, key);
 }
 
-ScopedJavaLocalRef<jobject> TabStateStorageServiceAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
-}
-
-void TabStateStorageServiceAndroid::OnDatabaseRazed() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TabStateStorageService_onDatabaseRazed(env, java_obj_);
-}
-
-void TabStateStorageServiceAndroid::OnDatabaseRecovered() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TabStateStorageService_onDatabaseRecovered(env, java_obj_);
-}
-
-// This function is declared in tab_state_storage_service.h and
-// should be linked in to any binary using
-// TabStateStorageService::GetJavaObject.
 // static
-ScopedJavaLocalRef<jobject> TabStateStorageService::GetJavaObject(
+ScopedJavaLocalRef<JTabStateStorageService>
+TabStateStorageServiceAndroid::GetJavaObject(
     TabStateStorageService* tab_state_storage_service) {
   TabStateStorageServiceAndroid* service_android =
       static_cast<TabStateStorageServiceAndroid*>(
@@ -271,7 +257,18 @@ ScopedJavaLocalRef<jobject> TabStateStorageService::GetJavaObject(
     tab_state_storage_service->SetUserData(kTabStateStorageServiceAndroidKey,
                                            base::WrapUnique(service_android));
   }
-  return service_android->GetJavaObject();
+  return ScopedJavaLocalRef<JTabStateStorageService>(
+      service_android->java_obj_);
+}
+
+void TabStateStorageServiceAndroid::OnDatabaseRazed() {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  java_obj_->onDatabaseRazed(env);
+}
+
+void TabStateStorageServiceAndroid::OnDatabaseRecovered() {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  java_obj_->onDatabaseRecovered(env);
 }
 
 }  // namespace tabs

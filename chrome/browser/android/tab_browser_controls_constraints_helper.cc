@@ -49,7 +49,6 @@ static void JNI_TabBrowserControlsConstraintsHelper_UpdateState(
 
 static void
 JNI_TabBrowserControlsConstraintsHelper_StartBrowserControlsAnimation(
-    JNIEnv* env,
     content::WebContents* web_contents,
     float target_top_controls_visible_height,
     float target_bottom_controls_visible_height,

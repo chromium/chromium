@@ -22,10 +22,12 @@ source_set("tabs_public") {
 
   public_deps = [
     "//base",
+    "//chrome/android:tab_web_contents_delegate_jni",
     "//chrome/browser/tab",
     "//chrome/browser/tab:jni_headers",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/common:buildflags",
+    "//components/embedder_support/android:context_menu_jni",
     "//components/favicon/core",
     "//components/safe_browsing:buildflags",
     "//components/sessions:session_id",
@@ -716,10 +718,12 @@ if (is_android) {
     public_deps = [
       ":persisted_tab_data",
       "//chrome/android:chrome_jni_headers",
+      "//chrome/android:tab_web_contents_delegate_jni",
       "//chrome/browser/accessibility/accessibility_prefs",
       "//chrome/browser/android/httpclient:jni_headers",
       "//chrome/browser/android/webapk:webapk_sources",
       "//chrome/browser/glic/browser_ui",
+      "//chrome/browser/recent_tabs:jni_headers",
       "//chrome/browser/tab:jni_headers",
       "//chrome/browser/tab_ui/android:jni_headers",
       "//chrome/browser/ui/android/toolbar:jni_headers",
@@ -837,7 +841,6 @@ if (is_android) {
       "//chrome/browser/readaloud/android:jni_headers",
       "//chrome/browser/readaloud/android:native",
       "//chrome/browser/reading_list/android",
-      "//chrome/browser/recent_tabs:jni_headers",
       "//chrome/browser/regional_capabilities",
       "//chrome/browser/safe_browsing/android:safe_browsing_enums",
       "//chrome/browser/safety_check/android",

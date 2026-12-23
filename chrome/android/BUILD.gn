@@ -895,6 +895,7 @@ if (_is_default_toolchain) {
     sources += internal_tab_management_java_sources
 
     srcjar_deps += [ ":chrome_jni_headers" ]
+    deps += [ ":tab_web_contents_delegate_jni_java" ]
 
     resources_package = "org.chromium.chrome"
 
@@ -2750,6 +2751,12 @@ if (_is_default_toolchain) {
     }
   }
 
+  # Kept separate from chrome_jni_headers so
+  # //chrome/browser/android:tabs_public can expose it in public_deps.
+  generate_jni("tab_web_contents_delegate_jni") {
+    sources = [ "java/src/org/chromium/chrome/browser/tab/TabWebContentsDelegateAndroidImpl.java" ]
+  }
+
   generate_jni("chrome_jni_headers") {
     sources = [
       "../browser/share/android/java/src/org/chromium/chrome/browser/share/BitmapDownloadRequest.java",
@@ -2930,7 +2937,6 @@ if (_is_default_toolchain) {
       "java/src/org/chromium/chrome/browser/tab/TabBrowserControlsConstraintsHelper.java",
       "java/src/org/chromium/chrome/browser/tab/TabFavicon.java",
       "java/src/org/chromium/chrome/browser/tab/TabImpl.java",
-      "java/src/org/chromium/chrome/browser/tab/TabWebContentsDelegateAndroidImpl.java",
       "java/src/org/chromium/chrome/browser/tab/tab_restore/HistoricalTabSaverImpl.java",
       "java/src/org/chromium/chrome/browser/tabmodel/TabCollectionTabModelImpl.java",
       "java/src/org/chromium/chrome/browser/tabmodel/TabModelJniBridge.java",
@@ -3002,6 +3008,7 @@ if (_is_default_toolchain) {
   group("jni_headers") {
     public_deps = [
       ":chrome_jni_headers",
+      ":tab_web_contents_delegate_jni",
       "//chrome/android/features/keyboard_accessory:jni_headers",
       "//chrome/browser/android/browserservices/metrics:jni_headers($default_toolchain)",
       "//chrome/browser/android/browserservices/verification:jni_headers",
@@ -3107,6 +3114,10 @@ if (_is_default_toolchain) {
 } else {  # _is_default_toolchain
   group("chrome_jni_headers") {
     public_deps = [ ":chrome_jni_headers($default_toolchain)" ]
+  }
+
+  group("tab_web_contents_delegate_jni") {
+    public_deps = [ ":tab_web_contents_delegate_jni($default_toolchain)" ]
   }
 
   group("jni_headers") {

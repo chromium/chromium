@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/tab_favicon.h"
 
+#include <stdint.h>
+
 #include "base/android/callback_android.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/android/tab_android.h"
@@ -45,7 +47,7 @@ TabFavicon* FromTabAndroid(TabAndroid* tab_android) {
     return nullptr;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jlong native_ptr = Java_TabFavicon_getNativePtrForTab(env, tab_android);
+  int64_t native_ptr = TabFaviconJni::getNativePtrForTab(env, tab_android);
   return reinterpret_cast<TabFavicon*>(native_ptr);
 }
 
@@ -59,7 +61,7 @@ SkBitmap TabFavicon::GetBitmapForTab(TabAndroid* tab_android,
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JBitmap> bitmap =
-      Java_TabFavicon_getBitmapWithFallback(env, tab_android, allow_fallback);
+      TabFaviconJni::getBitmapWithFallback(env, tab_android, allow_fallback);
   if (bitmap.is_null()) {
     return SkBitmap();
   }
@@ -75,29 +77,25 @@ void TabFavicon::GetFaviconOrFallback(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_tab_favicon =
-      Java_TabFavicon_from(env, tab_android);
+  ScopedJavaLocalRef<JTabFavicon> j_tab_favicon =
+      TabFaviconJni::from(env, tab_android);
   if (j_tab_favicon.is_null()) {
     std::move(callback).Run(SkBitmap());
     return;
   }
-  auto j_callback = base::android::ToJniCallback(
-      env, base::BindOnce(&TabFavicon::OnGetFaviconOrFallbackFinished,
-                          std::move(callback)));
+  auto j_callback = base::android::ToJniCallback<JBitmap>(base::BindOnce(
+      &TabFavicon::OnGetFaviconOrFallbackFinished, std::move(callback)));
 
-  Java_TabFavicon_getFaviconOrFallback(env, j_tab_favicon, j_callback);
+  j_tab_favicon->getFaviconOrFallback(env, j_callback);
 }
 
 // static
 void TabFavicon::OnGetFaviconOrFallbackFinished(
     base::OnceCallback<void(const SkBitmap&)> callback,
-    jni_zero::JavaRef<jobject> j_bitmap) {
+    jni_zero::JavaRef<JBitmap> j_bitmap) {
   SkBitmap bitmap;
   if (!j_bitmap.is_null()) {
-    // The untyped `ToJniCallback(env, ...)` overload requires
-    // `JavaRef<jobject>`.
-    bitmap = gfx::CreateSkBitmapFromJavaBitmap(
-        gfx::JavaBitmap(j_bitmap.As<JBitmap>()));
+    bitmap = gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
   }
 
   std::move(callback).Run(bitmap);
@@ -176,8 +174,8 @@ float TabFavicon::GetDeviceScaleFactor() const {
   return display::Screen::Get()->GetPrimaryDisplay().device_scale_factor();
 }
 
-ScopedJavaLocalRef<jobject> TabFavicon::GetFavicon() {
-  ScopedJavaLocalRef<jobject> bitmap;
+ScopedJavaLocalRef<JBitmap> TabFavicon::GetFavicon() {
+  ScopedJavaLocalRef<JBitmap> bitmap;
 
   if (!favicon_driver_ || !favicon_driver_->FaviconIsValid()) {
     return bitmap;
@@ -225,17 +223,16 @@ void TabFavicon::OnFaviconUpdated(favicon::FaviconDriver* favicon_driver,
 
   auto new_width = favicon.width();
   auto new_height = favicon.height();
-  if (static_cast<bool>(Java_TabFavicon_shouldUpdateFaviconForBrowserUi(
-          env, tab_android_, new_width, new_height))) {
-    Java_TabFavicon_onFaviconAvailable(
+  if (TabFaviconJni::shouldUpdateFaviconForBrowserUi(env, tab_android_,
+                                                     new_width, new_height)) {
+    TabFaviconJni::onFaviconAvailable(
         env, tab_android_, gfx::ConvertToJavaBitmap(favicon), icon_url);
   }
   if (content::BackForwardTransitionAnimationManager::
           ShouldAnimateBackForwardTransitions()) {
     CHECK(active_web_contents_);
-    if (static_cast<bool>(
-            Java_TabFavicon_shouldUpdateFaviconForNavigationTransitions(
-                env, tab_android_, new_width, new_height))) {
+    if (TabFaviconJni::shouldUpdateFaviconForNavigationTransitions(
+            env, tab_android_, new_width, new_height)) {
       SkBitmap scaled =
           RescaleSkBitmap(favicon, navigation_transition_favicon_size_);
       auto* manager =

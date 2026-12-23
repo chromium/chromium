@@ -28,13 +28,13 @@ class StorageLoadedDataAndroid {
 
   // Marshals `data` into a new Java `StorageLoadedData` owning a
   // `StorageLoadedDataAndroid` peer via `JniUniquePtr`.
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
+  static jni_zero::ScopedJavaLocalRef<JStorageLoadedData> CreateJavaObject(
       JNIEnv* env,
       std::unique_ptr<StorageLoadedData> data);
 
   // Destroys the Java StorageLoadedData (and its owned C++ peer) if an
   // in-flight background load is cancelled before reaching Java.
-  static void DestroyJavaObject(jni_zero::JavaRef<jobject> j_object);
+  static void DestroyJavaObject(jni_zero::JavaRef<JStorageLoadedData> j_object);
 
   // Note: loaded_tabs and loaded_groups are moved out during
   // CreateJavaObject(); only loading context and node metadata remain
@@ -43,7 +43,7 @@ class StorageLoadedDataAndroid {
 
   static StorageLoadedDataAndroid* FromJavaObject(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj);
+      jni_zero::JavaRef<JStorageLoadedData> obj);
 
  private:
   explicit StorageLoadedDataAndroid(std::unique_ptr<StorageLoadedData> data);
@@ -51,17 +51,15 @@ class StorageLoadedDataAndroid {
   std::unique_ptr<StorageLoadedData> data_;
 };
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
-    JNIEnv* env,
-    tabs_pb::TabState& tab_state);
+jni_zero::ScopedJavaLocalRef<JStorageLoadedData_LoadedTabState>
+CreateLoadedTabState(JNIEnv* env, tabs_pb::TabState& tab_state);
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateStorageLoadWarning(
-    JNIEnv* env,
-    const StorageLoadingContext::Warning& warning);
+jni_zero::ScopedJavaLocalRef<JStorageLoadedData_StorageLoadWarning>
+CreateStorageLoadWarning(JNIEnv* env,
+                         const StorageLoadingContext::Warning& warning);
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
-    JNIEnv* env,
-    const TabGroupCollectionData& data);
+jni_zero::ScopedJavaLocalRef<JTabGroupCollectionData>
+CreateTabGroupCollectionData(JNIEnv* env, const TabGroupCollectionData& data);
 
 }  // namespace tabs
 

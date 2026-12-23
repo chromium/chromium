@@ -9,6 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "chrome/browser/android/tab_state_storage_service_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab/jni_headers/TabStateStorageServiceFactory_jni.h"
 #include "chrome/browser/tab/restore_entity_tracker.h"
@@ -57,13 +58,13 @@ RestoreEntityTrackerFactory GetRestoreEntityTrackerFactory() {
 
 }  // namespace
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_TabStateStorageServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JTabStateStorageService>
+JNI_TabStateStorageServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile);
   TabStateStorageService* service =
       TabStateStorageServiceFactory::GetForProfile(profile);
   CHECK(service);
-  return service->GetJavaObject(service);
+  return TabStateStorageServiceAndroid::GetJavaObject(service);
 }
 
 // static

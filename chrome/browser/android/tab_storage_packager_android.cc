@@ -153,7 +153,7 @@ MapAndConsumeUnmappedTabStripCollectionStorageData(
 TabStoragePackagerAndroid::TabStoragePackagerAndroid(Profile* profile)
     : profile_(profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(Java_TabStoragePackager_create(env));
+  java_obj_.Reset(TabStoragePackagerJni::create(env));
 }
 
 bool TabStoragePackagerAndroid::IsOffTheRecord(
@@ -161,9 +161,8 @@ bool TabStoragePackagerAndroid::IsOffTheRecord(
   const TabCollection* root_collection = GetRootCollection(collection);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return static_cast<bool>(Java_TabStoragePackager_isOffTheRecord(
-      env, java_obj_, profile_,
-      static_cast<const TabStripCollection*>(root_collection)));
+  return java_obj_->isOffTheRecord(
+      env, profile_, static_cast<const TabStripCollection*>(root_collection));
 }
 
 std::string TabStoragePackagerAndroid::GetWindowTag(
@@ -171,9 +170,8 @@ std::string TabStoragePackagerAndroid::GetWindowTag(
   const TabCollection* root_collection = GetRootCollection(collection);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TabStoragePackager_getWindowTag(
-      env, java_obj_, profile_,
-      static_cast<const TabStripCollection*>(root_collection));
+  return java_obj_->getWindowTag(
+      env, profile_, static_cast<const TabStripCollection*>(root_collection));
 }
 
 std::unique_ptr<StoragePackage> TabStoragePackagerAndroid::Package(
@@ -206,7 +204,7 @@ std::unique_ptr<StoragePackage> TabStoragePackagerAndroid::Package(
 
   TabStorageMetadata metadata;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TabStoragePackager_fetchTabStorageMetadata(
+  TabStoragePackagerJni::fetchTabStorageMetadata(
       env, tab_android, reinterpret_cast<intptr_t>(&metadata));
 
   std::unique_ptr<base::Pickle> pickle;
@@ -267,8 +265,8 @@ TabStoragePackagerAndroid::PackageTabStripCollectionData(
     const TabStripCollection* collection,
     StorageIdMapping& mapping) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  long ptr_value = Java_TabStoragePackager_packageTabStripCollection(
-      env, java_obj_, profile_, collection);
+  long ptr_value =
+      java_obj_->packageTabStripCollection(env, profile_, collection);
   return MapAndConsumeUnmappedTabStripCollectionStorageData(
       base::WrapUnique(
           reinterpret_cast<UnmappedTabStripCollectionStorageData*>(ptr_value)),
@@ -278,7 +276,6 @@ TabStoragePackagerAndroid::PackageTabStripCollectionData(
 // The caller is responsible for managing the lifecycle of the returned
 // UnmappedTabStripCollectionStorageData.
 static int64_t JNI_TabStoragePackager_ConsolidateTabStripCollectionData(
-    JNIEnv* env,
     std::string window_tag,
     int32_t j_tab_model_type,
     TabAndroid* active_tab) {

@@ -7,6 +7,7 @@
 
 #include <jni.h>
 
+#include "chrome/browser/tab/jni_headers/StorageRestoreOrchestratorFactory_shared_jni.h"
 #include "chrome/browser/tab/storage_restore_orchestrator.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -19,7 +20,7 @@ class StorageRestoreOrchestratorFactoryAndroid {
   // Builds an orchestrator using data the associated factory object in Java.
   static std::unique_ptr<StorageRestoreOrchestrator> Build(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj);
+      jni_zero::JavaRef<JStorageRestoreOrchestratorFactory> obj);
 };
 
 }  // namespace tabs
