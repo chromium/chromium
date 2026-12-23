@@ -58,6 +58,9 @@ void AddCutoutToPath(UIBezierPath* path,
   // The blur view rendering the background.
   UIVisualEffectView* _blurView;
   BOOL _animatingCornerRadius;
+  // Identifies the latest color background transition, so that completions of
+  // earlier, interrupted transitions are ignored.
+  NSUInteger _colorTransitionID;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -119,22 +122,21 @@ void AddCutoutToPath(UIBezierPath* path,
   if (_hideColorBackground == hideColorBackground) {
     return;
   }
-  UIVisualEffectView* blurView = _blurView;
   _hideColorBackground = hideColorBackground;
 
   if (!hideColorBackground) {
-    blurView.hidden = NO;
+    _blurView.hidden = NO;
   }
 
+  NSUInteger transitionID = ++_colorTransitionID;
+  __weak __typeof(self) weakSelf = self;
   [UIView animateWithDuration:kColorTransitionDuration
       animations:^{
         [self updateBlur];
         [self updateShadow];
       }
       completion:^(BOOL finished) {
-        if (hideColorBackground) {
-          blurView.hidden = YES;
-        }
+        [weakSelf colorTransitionDidFinish:transitionID];
       }];
 }
 
@@ -153,6 +155,14 @@ void AddCutoutToPath(UIBezierPath* path,
 }
 
 #pragma mark - Private
+
+// Hides the blur view at the end of a transition that hid the color
+// background, unless a newer transition started.
+- (void)colorTransitionDidFinish:(NSUInteger)transitionID {
+  if (transitionID == _colorTransitionID && _hideColorBackground) {
+    _blurView.hidden = YES;
+  }
+}
 
 // Updates the blur effect of the app bar.
 - (void)updateBlur {
