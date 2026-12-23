@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.ui.signin.fullscreen_signin;
 
 import android.animation.Animator.AnimatorListener;
+import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
 import android.text.method.LinkMovementMethod;
 import android.transition.AutoTransition;
@@ -290,6 +291,8 @@ class FullscreenSigninViewBinder {
                             .excludeTarget(R.id.signin_animation, true)
                             .setStartDelay(300)
                             .setDuration(300));
+        } else {
+            TransitionManager.endTransitions(view);
         }
         final int bottomGroupVisibility = showSigninProgressSpinner ? View.INVISIBLE : View.VISIBLE;
         view.getSelectedAccountView().setVisibility(bottomGroupVisibility);
@@ -301,8 +304,17 @@ class FullscreenSigninViewBinder {
         final CharSequence footerText = model.get(FullscreenSigninProperties.FOOTER_STRING);
         view.getFooterView().setVisibility(footerText == null ? View.GONE : bottomGroupVisibility);
 
-        view.getSigninProgressSpinner()
-                .setVisibility(showSigninProgressSpinner ? View.VISIBLE : View.GONE);
+        ProgressBar spinner = view.getSigninProgressSpinner();
+        spinner.setVisibility(showSigninProgressSpinner ? View.VISIBLE : View.GONE);
+        // Restart the indeterminate animation when re-showing the spinner after a reset. Guard on
+        // window attachment and visibility to avoid leaking a running animator on a detached or
+        // hidden view; ProgressBar starts it automatically once attached to a visible window.
+        if (showSigninProgressSpinner
+                && spinner.isAttachedToWindow()
+                && spinner.getWindowVisibility() == View.VISIBLE
+                && spinner.getIndeterminateDrawable() instanceof Animatable animatable) {
+            animatable.start();
+        }
         view.getSigninProgressText().setVisibility(showSigningInText ? View.VISIBLE : View.GONE);
     }
 

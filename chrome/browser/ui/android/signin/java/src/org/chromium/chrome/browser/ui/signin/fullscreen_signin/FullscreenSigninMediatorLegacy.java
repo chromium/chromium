@@ -258,12 +258,20 @@ class FullscreenSigninMediatorLegacy
      */
     @Override
     public void reset() {
+        resetSigninState();
+        logPromoShownFunnelEvent(/* isBackPress= */ true);
+    }
+
+    private void resetSigninState() {
         mModel.set(FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER_WITH_TEXT, false);
         mModel.set(FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER, false);
+        mModel.set(FullscreenSigninProperties.LOGO_DRAWABLE_ID, mConfig.logoId);
+        mModel.set(FullscreenSigninProperties.SHOW_ANIMATION, mConfig.logoId == 0);
+        mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitleText());
         mModel.set(FullscreenSigninProperties.ANIMATOR_LISTENER, null);
         mModel.set(FullscreenSigninProperties.START_ANIMATION, false);
+        mModel.set(FullscreenSigninProperties.PROFILE_PICTURE, null);
         refreshAccountsIfLoaded();
-        logPromoShownFunnelEvent(/* isBackPress= */ true);
     }
 
     private void onNativeLoaded() {
@@ -884,16 +892,7 @@ class FullscreenSigninMediatorLegacy
                 // TODO(crbug.com/40790332): For now we enable the buttons again to not
                 // block the users from continuing to the next page. Should show a dialog
                 // with the signin error.
-                mModel.set(
-                        FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER_WITH_TEXT, false);
-                mModel.set(FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER, false);
-                mModel.set(FullscreenSigninProperties.LOGO_DRAWABLE_ID, mConfig.logoId);
-                mModel.set(FullscreenSigninProperties.SHOW_ANIMATION, mConfig.logoId == 0);
-                mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitleText());
-                mModel.set(FullscreenSigninProperties.ANIMATOR_LISTENER, null);
-                mModel.set(FullscreenSigninProperties.START_ANIMATION, false);
-                mModel.set(FullscreenSigninProperties.PROFILE_PICTURE, null);
-                refreshAccountsIfLoaded();
+                resetSigninState();
             }
         };
     }

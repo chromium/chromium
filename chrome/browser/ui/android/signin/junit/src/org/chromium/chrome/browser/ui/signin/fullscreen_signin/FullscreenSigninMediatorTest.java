@@ -1314,6 +1314,33 @@ public class FullscreenSigninMediatorTest {
     }
 
     @Test
+    public void testReset_restoresHeaderAndAnimationState() {
+        assumeFalse(mIsStateMachineEnabled);
+        setUpSigninSupported(true);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        createMediator();
+        initializeNative();
+        String initialTitle = mModel.get(FullscreenSigninProperties.TITLE_STRING);
+        int initialLogoId = mModel.get(FullscreenSigninProperties.LOGO_DRAWABLE_ID);
+
+        mModel.get(FullscreenSigninProperties.ON_CONTINUE_AS_CLICKED).onClick(null);
+        assertNotNull(mModel.get(FullscreenSigninProperties.PROFILE_PICTURE));
+        assertTrue(mModel.get(FullscreenSigninProperties.START_ANIMATION));
+        assertNotNull(mModel.get(FullscreenSigninProperties.ANIMATOR_LISTENER));
+
+        mMediator.reset();
+
+        assertFalse(mModel.get(FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER_WITH_TEXT));
+        assertFalse(mModel.get(FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER));
+        assertEquals(initialLogoId, mModel.get(FullscreenSigninProperties.LOGO_DRAWABLE_ID));
+        assertEquals(initialLogoId == 0, mModel.get(FullscreenSigninProperties.SHOW_ANIMATION));
+        assertEquals(initialTitle, mModel.get(FullscreenSigninProperties.TITLE_STRING));
+        assertNull(mModel.get(FullscreenSigninProperties.ANIMATOR_LISTENER));
+        assertFalse(mModel.get(FullscreenSigninProperties.START_ANIMATION));
+        assertNull(mModel.get(FullscreenSigninProperties.PROFILE_PICTURE));
+    }
+
+    @Test
     public void testDismissWhenSignedIn_signsOutThenAdvances() {
         assumeFalse(mIsStateMachineEnabled);
         setUpSigninSupported(true);
