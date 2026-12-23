@@ -148,6 +148,7 @@ chromium-metrics-reviews@google.com.
 <!-- LINT.IfChange(CrossDeviceSigninPromoEntryPointVariant) -->
 
 <variants name="CrossDeviceSigninPromoEntryPoint">
+  <variant name="AddressSave" summary="Address save bubble entry point"/>
   <variant name="BookmarkSave"
       summary="Bookmark save (star bubble) entry point"/>
   <variant name="ForeignTabs" summary="Foreign tabs entry point"/>

@@ -242,6 +242,10 @@ extern const base::FeatureParam<bool> kCrossDeviceSigninFromDesktopBookmarkSave;
 // saving a password.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const base::FeatureParam<bool> kCrossDeviceSigninFromDesktopPasswordSave;
+// Param to control if the cross-device sign-in QR code promo is enabled after
+// saving an address.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+extern const base::FeatureParam<bool> kCrossDeviceSigninFromDesktopAddressSave;
 
 // Kill switch for recording the cross-device sign-in promo eligibility
 // (`Signin.CrossDeviceSigninPromo.ShouldShowResult.*`) even when the entry

@@ -26,6 +26,7 @@ bool IsBubbleManagerPostSaveEntryPoint(
     CrossDeviceSigninPromoEntryPoint entry_point) {
   switch (entry_point) {
     case CrossDeviceSigninPromoEntryPoint::kPasswordSave:
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
       return true;
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
     case CrossDeviceSigninPromoEntryPoint::kProfileMenu:

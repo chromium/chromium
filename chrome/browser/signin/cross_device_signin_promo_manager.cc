@@ -80,6 +80,8 @@ std::string_view GetEntryPointHistogramSuffix(
       return "PasswordSave";
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
       return "OtherDeviceTabsMenu";
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
+      return "AddressSave";
   }
   // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/histograms.xml:CrossDeviceSigninPromoEntryPointVariant)
 }
@@ -121,6 +123,8 @@ std::optional<CrossDevicePromoSurface> GetPromoSurfaceForEntryPoint(
       return CrossDevicePromoSurface::kBookmarkSave;
     case CrossDeviceSigninPromoEntryPoint::kPasswordSave:
       return CrossDevicePromoSurface::kPasswordSave;
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
+      return CrossDevicePromoSurface::kAddressSave;
   }
 }
 
@@ -283,6 +287,10 @@ std::string_view GetCrossDevicePromoCampaign(
     case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
       // TODO(crbug.com/571868522): Update with the final campaign value.
       return "XDeviceOtherDeviceTabsMenu";
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
+      // TODO(crbug.com/564793759): Update with the final address save campaign
+      // value once registered.
+      return "XDeviceAddressSave";
   }
 }
 
@@ -330,6 +338,7 @@ bool ShouldReplaceExistingBubble(CrossDeviceSigninPromoEntryPoint entry_point) {
       return false;
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
     case CrossDeviceSigninPromoEntryPoint::kPasswordSave:
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
       // Post-save promos must not steal an already open bubble.
       return false;
   }
@@ -433,6 +442,7 @@ bool ShouldCheckForMobileDevice(CrossDeviceSigninPromoEntryPoint entry_point) {
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
     case CrossDeviceSigninPromoEntryPoint::kPasswordSave:
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
       return true;
     case CrossDeviceSigninPromoEntryPoint::kSendTabToSelf:
       // Send Tab To Self is only triggered when there is no valid target
@@ -466,6 +476,8 @@ std::optional<syncer::UserSelectableType> GetRequiredSyncTypeForEntryPoint(
       return syncer::UserSelectableType::kBookmarks;
     case CrossDeviceSigninPromoEntryPoint::kPasswordSave:
       return syncer::UserSelectableType::kPasswords;
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
+      return syncer::UserSelectableType::kAutofill;
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
     case CrossDeviceSigninPromoEntryPoint::kProfileMenu:
     case CrossDeviceSigninPromoEntryPoint::kSendTabToSelf:
@@ -650,6 +662,10 @@ bool IsCrossDeviceSigninPromoEntryPointEnabled(
       return base::FeatureList::IsEnabled(
                  switches::kCrossDeviceSigninFromDesktopFollowup) &&
              switches::kCrossDeviceSigninFromDesktopPasswordSave.Get();
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
+      return base::FeatureList::IsEnabled(
+                 switches::kCrossDeviceSigninFromDesktopFollowup) &&
+             switches::kCrossDeviceSigninFromDesktopAddressSave.Get();
   }
   NOTREACHED();
 }

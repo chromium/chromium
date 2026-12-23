@@ -23,6 +23,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
@@ -66,6 +67,10 @@ constexpr int kWebViewWidth = kDialogWidth - kHorizontalPadding;
 struct OmniboxAnchorConfig {
   actions::ActionId action_id;
   ui::ElementIdentifier highlighted_element;
+  // Ephemeral page actions (such as save-address) hide their omnibox icon once
+  // the save bubble closes, so keep the icon visible while the follow-up QR
+  // bubble is shown.
+  bool show_ephemeral_page_action = false;
 };
 
 constexpr std::optional<OmniboxAnchorConfig> GetOmniboxAnchorConfig(
@@ -86,6 +91,11 @@ constexpr std::optional<OmniboxAnchorConfig> GetOmniboxAnchorConfig(
       return OmniboxAnchorConfig{
           .action_id = kActionShowPasswordsBubbleOrPage,
           .highlighted_element = kPasswordsOmniboxKeyIconElementId};
+    case CrossDeviceSigninPromoEntryPoint::kAddressSave:
+      return OmniboxAnchorConfig{
+          .action_id = kActionShowAddressesBubbleOrPage,
+          .highlighted_element = kAutofillAddressPageActionElementId,
+          .show_ephemeral_page_action = true};
   }
 }
 
@@ -213,16 +223,26 @@ class OmniboxPageActionQrBubbleAnchor : public CrossDeviceSigninQrBubbleAnchor {
     // that tab is no longer active.
     if (tabs::TabInterface* tab =
             browser_ ? browser_->GetActiveTabInterface() : nullptr) {
+      tab_ = tab->GetWeakPtr();
       tab_subscriptions_.push_back(tab->RegisterWillDeactivate(
           base::BindRepeating(&OmniboxPageActionQrBubbleAnchor::OnTabDeactivate,
                               base::Unretained(this))));
       tab_subscriptions_.push_back(tab->RegisterWillDetach(
           base::BindRepeating(&OmniboxPageActionQrBubbleAnchor::OnTabDetach,
                               base::Unretained(this))));
+      if (config_.show_ephemeral_page_action && tab->IsActivated()) {
+        if (auto* controller = page_actions::PageActionController::From(tab)) {
+          controller->Show(config_.action_id);
+          ephemeral_page_action_shown_ = true;
+        }
+      }
     }
   }
 
   bool OnBeforeShow() override {
+    if (!tab_ || !tab_->IsActivated()) {
+      return false;
+    }
     // Another bubble (e.g. `BookmarkBubbleView`) may have claimed the omnibox
     // page action while the WebUI was still loading.
     actions::ActionItem* action_item = GetActionItem();
@@ -238,14 +258,14 @@ class OmniboxPageActionQrBubbleAnchor : public CrossDeviceSigninQrBubbleAnchor {
     return true;
   }
 
-  // Releases `ActionItem::GetIsShowingBubble()` synchronously on non-focus-loss
-  // closes so a replacement bubble opened in the same task is not clobbered
-  // when `DeleteSoon()` later destroys this widget. For `kLostFocus`, cleanup
-  // remains deferred until `DeleteSoon()` runs so that clicking the omnibox
-  // page action icon still sees `GetIsShowingBubble() == true` and suppresses
-  // reopening its own bubble on release.
+  // Releases `ActionItem::GetIsShowingBubble()` and any ephemeral page action
+  // icon synchronously on non-focus-loss closes so a replacement bubble opened
+  // in the same task is not clobbered when `DeleteSoon()` later destroys this
+  // widget. For `kLostFocus`, cleanup remains deferred until `DeleteSoon()`
+  // runs so that clicking the omnibox page action icon still sees
+  // `GetIsShowingBubble() == true` and suppresses reopening its own bubble on
+  // release.
   void OnWidgetClosing(views::Widget::ClosedReason reason) override {
-    tab_subscriptions_.clear();
     if (reason != views::Widget::ClosedReason::kLostFocus) {
       ReleaseState();
     }
@@ -254,11 +274,19 @@ class OmniboxPageActionQrBubbleAnchor : public CrossDeviceSigninQrBubbleAnchor {
   void ReleaseState() override {
     tab_subscriptions_.clear();
     close_bubble_.Reset();
-    if (std::exchange(is_showing_bubble_set_, false)) {
-      if (actions::ActionItem* action_item = GetActionItem()) {
-        action_item->SetIsShowingBubble(false);
+    actions::ActionItem* const action_item = GetActionItem();
+    if (std::exchange(is_showing_bubble_set_, false) && action_item) {
+      action_item->SetIsShowingBubble(false);
+    }
+    if (std::exchange(ephemeral_page_action_shown_, false) && tab_) {
+      if (!action_item || !action_item->GetIsShowingBubble()) {
+        if (auto* controller =
+                page_actions::PageActionController::From(tab_.get())) {
+          controller->Hide(config_.action_id);
+        }
       }
     }
+    tab_.reset();
   }
 
  private:
@@ -288,8 +316,10 @@ class OmniboxPageActionQrBubbleAnchor : public CrossDeviceSigninQrBubbleAnchor {
   }
 
   base::WeakPtr<BrowserWindowInterface> browser_;
+  base::WeakPtr<tabs::TabInterface> tab_;
   const OmniboxAnchorConfig config_;
   bool is_showing_bubble_set_ = false;
+  bool ephemeral_page_action_shown_ = false;
   base::OnceClosure close_bubble_;
   std::vector<base::CallbackListSubscription> tab_subscriptions_;
 };

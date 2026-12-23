@@ -35,6 +35,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/signin/chrome_signout_confirmation_prompt.h"
 #include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
@@ -43,6 +44,7 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
@@ -72,6 +74,7 @@
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/data_type_histogram.h"
 #include "components/sync/test/test_sync_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -1585,7 +1588,7 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
 // Verifies that showing the cross-device sign-in QR bubble for each post-save
 // entry point anchors to the omnibox with `ShouldCloseOnDeactivate()` enabled
 // (without expanding the avatar pill), displays the data-type-specific title
-// and subtitle.
+// and subtitle, and shows/hides ephemeral page-action icons while open.
 IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
                        ShowCrossDeviceSigninQrBubble_PostSaveEntryPoints) {
   SetPrimaryAccount();
@@ -1602,15 +1605,20 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
     actions::ActionId action_id;
     int title_id;
     int subtitle_id;
+    bool is_ephemeral_page_action = false;
   };
   static constexpr TestCase kTestCases[] = {
       {CrossDeviceSigninPromoEntryPoint::kBookmarkSave, kActionBookmarkThisTab,
        IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_BOOKMARKS,
-       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_BOOKMARKS},
+       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_BOOKMARKS, false},
       {CrossDeviceSigninPromoEntryPoint::kPasswordSave,
        kActionShowPasswordsBubbleOrPage,
        IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_PASSWORDS,
-       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_PASSWORDS},
+       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_PASSWORDS, false},
+      {CrossDeviceSigninPromoEntryPoint::kAddressSave,
+       kActionShowAddressesBubbleOrPage,
+       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_ADDRESSES,
+       IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE_ADDRESSES, true},
   };
 
   for (const auto& test_case : kTestCases) {
@@ -1619,6 +1627,14 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
         BrowserActions::From(browser())->root_action_item());
     ASSERT_TRUE(action_item);
     EXPECT_FALSE(action_item->GetIsShowingBubble());
+    auto is_ephemeral_page_action_visible = [&]() {
+      return page_actions::PageActionTestAccessor(browser(),
+                                                  test_case.action_id)
+          .GetVisible();
+    };
+    if (test_case.is_ephemeral_page_action) {
+      EXPECT_FALSE(is_ephemeral_page_action_visible());
+    }
 
     std::unique_ptr<views::BubbleDialogDelegate::CloseOnDeactivatePin>
         close_on_deactivate_pin;
@@ -1665,6 +1681,10 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
                   ->GetBubbleAnchor(test_case.action_id)
                   .GetIfView());
 
+    if (test_case.is_ephemeral_page_action) {
+      EXPECT_TRUE(is_ephemeral_page_action_visible());
+    }
+
     views::WebView* web_view = views::AsViewClass<views::WebView>(
         views::ElementTrackerViews::GetInstance()->GetUniqueView(
             kCrossDeviceSigninQrBubbleWebViewElementId,
@@ -1694,6 +1714,10 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
     SigninViewController::From(browser())->CloseBubbleSignin();
     waiter.Wait();
     EXPECT_FALSE(action_item->GetIsShowingBubble());
+
+    if (test_case.is_ephemeral_page_action) {
+      EXPECT_FALSE(is_ephemeral_page_action_visible());
+    }
   }
 }
 
@@ -1707,11 +1731,15 @@ IN_PROC_BROWSER_TEST_F(
   struct EntryPointTestCase {
     CrossDeviceSigninPromoEntryPoint entry_point;
     actions::ActionId action_id;
+    bool is_ephemeral_page_action = false;
   };
   static constexpr EntryPointTestCase kEntryPoints[] = {
-      {CrossDeviceSigninPromoEntryPoint::kBookmarkSave, kActionBookmarkThisTab},
+      {CrossDeviceSigninPromoEntryPoint::kBookmarkSave, kActionBookmarkThisTab,
+       false},
       {CrossDeviceSigninPromoEntryPoint::kPasswordSave,
-       kActionShowPasswordsBubbleOrPage},
+       kActionShowPasswordsBubbleOrPage, false},
+      {CrossDeviceSigninPromoEntryPoint::kAddressSave,
+       kActionShowAddressesBubbleOrPage, true},
   };
 
   for (const auto& test_case : kEntryPoints) {
@@ -1745,6 +1773,13 @@ IN_PROC_BROWSER_TEST_F(
               test_case.entry_point, std::move(explicit_dismissal_cb));
           return bubble_waiter.WaitIfNeededAndGet();
         };
+    auto expect_no_ephemeral_page_action = [&]() {
+      if (test_case.is_ephemeral_page_action) {
+        EXPECT_FALSE(
+            page_actions::PageActionTestAccessor(browser(), test_case.action_id)
+                .GetVisible());
+      }
+    };
 
     // 1. Focus loss (`ClosedReason::kLostFocus`) closes the bubble passively.
     {
@@ -1761,6 +1796,7 @@ IN_PROC_BROWSER_TEST_F(
       bubble_widget->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
       waiter.Wait();
       EXPECT_FALSE(action_item->GetIsShowingBubble());
+      expect_no_ephemeral_page_action();
     }
 
     // 2. Switching away from the originating tab closes the bubble passively.
@@ -1779,7 +1815,9 @@ IN_PROC_BROWSER_TEST_F(
       tab_strip->ActivateTabAt(0);
       waiter.Wait();
       EXPECT_FALSE(action_item->GetIsShowingBubble());
+      // The originating tab must not show the page action when reactivated.
       tab_strip->ActivateTabAt(1);
+      expect_no_ephemeral_page_action();
     }
 
     // 3. Destroying the originating tab closes the bubble passively.
@@ -1798,6 +1836,8 @@ IN_PROC_BROWSER_TEST_F(
       tab_strip->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
       waiter.Wait();
       EXPECT_FALSE(action_item->GetIsShowingBubble());
+      // The originating tab (and its ephemeral page action) is gone; this
+      // verifies clean teardown without crashes or a dangling `TabInterface`.
     }
   }
 }
@@ -1982,65 +2022,224 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
   }
 }
 
+// Verifies ephemeral page action cleanup when
+// `CloseCrossDeviceSigninQrBubble()`, a tab switch, or a tab close occurs
+// between `ClosedReason::kLostFocus` and deferred `DeleteSoon()` widget
+// destruction.
+IN_PROC_BROWSER_TEST_F(
+    SigninViewControllerCrossDeviceSigninBrowserTest,
+    PostSaveQrBubbleEphemeralAnchorLostFocusFlushedAndTabCloseBeforeDeleteSoon) {
+  static constexpr char kBubbleWidgetName[] = "CrossDeviceSigninQrBubbleViews";
+  SetPrimaryAccount();
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  actions::ActionItem* address_action_item =
+      actions::ActionManager::Get().FindAction(
+          kActionShowAddressesBubbleOrPage,
+          BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(address_action_item);
+
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+  tab_strip->ActivateTabAt(1);
+
+  auto show_address_qr_bubble =
+      [&](base::OnceClosure cb,
+          std::unique_ptr<views::BubbleDialogDelegate::CloseOnDeactivatePin>*
+              out_pin) {
+        views::AnyWidgetObserver init_observer(
+            views::test::AnyWidgetTestPasskey{});
+        init_observer.set_initialized_callback(
+            base::BindLambdaForTesting([&](views::Widget* widget) {
+              if (widget->GetName() == kBubbleWidgetName) {
+                *out_pin = widget->widget_delegate()
+                               ->AsBubbleDialogDelegate()
+                               ->PreventCloseOnDeactivate();
+              }
+            }));
+        views::NamedWidgetShownWaiter bubble_waiter(
+            views::test::AnyWidgetTestPasskey{}, kBubbleWidgetName);
+        SigninViewController::From(browser())->ShowCrossDeviceSigninQrBubble(
+            GURL("https://www.google.com/chrome/go-mobile"), std::move(cb),
+            CrossDeviceSigninPromoEntryPoint::kAddressSave);
+        return bubble_waiter.WaitIfNeededAndGet();
+      };
+  auto is_address_icon_visible = [&]() {
+    return page_actions::PageActionTestAccessor(
+               browser(), kActionShowAddressesBubbleOrPage)
+        .GetVisible();
+  };
+
+  // 1. `CloseCrossDeviceSigninQrBubble()` between `kLostFocus` and
+  // `DeleteSoon()` synchronously hides the ephemeral icon so a replacement
+  // Autofill bubble re-showing it does not have its icon hidden when
+  // `DeleteSoon()` runs.
+  {
+    base::MockCallback<base::OnceClosure> closing_callback;
+    EXPECT_CALL(closing_callback, Run()).Times(1);
+    std::unique_ptr<views::BubbleDialogDelegate::CloseOnDeactivatePin> pin;
+    views::Widget* bubble_widget =
+        show_address_qr_bubble(closing_callback.Get(), &pin);
+    ASSERT_TRUE(bubble_widget);
+    ASSERT_TRUE(is_address_icon_visible());
+
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    bubble_widget->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
+    EXPECT_TRUE(address_action_item->GetIsShowingBubble());
+    EXPECT_TRUE(is_address_icon_visible());
+
+    CloseCrossDeviceSigninQrBubble(browser());
+    EXPECT_FALSE(address_action_item->GetIsShowingBubble());
+    EXPECT_FALSE(is_address_icon_visible());
+
+    // Simulate a replacement Autofill bubble showing the ephemeral icon before
+    // `DeleteSoon()` destroys the closing QR widget.
+    tabs::TabInterface* active_tab = browser()->GetActiveTabInterface();
+    ASSERT_TRUE(active_tab);
+    auto* page_action_controller =
+        page_actions::PageActionController::From(active_tab);
+    ASSERT_TRUE(page_action_controller);
+    page_action_controller->Show(kActionShowAddressesBubbleOrPage);
+    EXPECT_TRUE(is_address_icon_visible());
+
+    destroyed_waiter.Wait();
+    EXPECT_TRUE(is_address_icon_visible());
+    page_action_controller->Hide(kActionShowAddressesBubbleOrPage);
+    EXPECT_FALSE(is_address_icon_visible());
+  }
+
+  // 2. Switching tabs between `kLostFocus` and `DeleteSoon()` cleans up without
+  // double-closing the widget and hides the ephemeral icon on the old tab.
+  {
+    base::MockCallback<base::OnceClosure> closing_callback;
+    EXPECT_CALL(closing_callback, Run()).Times(1);
+    std::unique_ptr<views::BubbleDialogDelegate::CloseOnDeactivatePin> pin;
+    views::Widget* bubble_widget =
+        show_address_qr_bubble(closing_callback.Get(), &pin);
+    ASSERT_TRUE(bubble_widget);
+    ASSERT_TRUE(is_address_icon_visible());
+
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    bubble_widget->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
+    tab_strip->ActivateTabAt(0);
+    EXPECT_FALSE(address_action_item->GetIsShowingBubble());
+    destroyed_waiter.Wait();
+
+    tab_strip->ActivateTabAt(1);
+    EXPECT_FALSE(is_address_icon_visible());
+  }
+
+  // 3. Closing the originating tab between `kLostFocus` and `DeleteSoon()`
+  // cleans up without double-closing the widget or dangling `TabInterface`.
+  {
+    base::MockCallback<base::OnceClosure> closing_callback;
+    EXPECT_CALL(closing_callback, Run()).Times(1);
+    std::unique_ptr<views::BubbleDialogDelegate::CloseOnDeactivatePin> pin;
+    views::Widget* bubble_widget =
+        show_address_qr_bubble(closing_callback.Get(), &pin);
+    ASSERT_TRUE(bubble_widget);
+    ASSERT_TRUE(is_address_icon_visible());
+
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    bubble_widget->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
+    tab_strip->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+    EXPECT_FALSE(address_action_item->GetIsShowingBubble());
+    // The originating tab (and its ephemeral page action) is gone; this
+    // verifies clean teardown without crashes or a dangling `TabInterface`.
+    destroyed_waiter.Wait();
+  }
+}
+
 IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
                        PostSaveQrBubbleClosedBeforeLoadCompletesDoesNotShow) {
   static constexpr char kBubbleWidgetName[] = "CrossDeviceSigninQrBubbleViews";
   SetPrimaryAccount();
-  actions::ActionItem* bookmark_action_item =
-      actions::ActionManager::Get().FindAction(
-          kActionBookmarkThisTab,
-          BrowserActions::From(browser())->root_action_item());
-  ASSERT_TRUE(bookmark_action_item);
-  ASSERT_FALSE(bookmark_action_item->GetIsShowingBubble());
 
-  views::Widget* bubble_widget = nullptr;
-  bool widget_shown = false;
-  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
-  observer.set_initialized_callback(
-      base::BindLambdaForTesting([&](views::Widget* widget) {
-        if (widget->GetName() == kBubbleWidgetName) {
-          bubble_widget = widget;
-        }
-      }));
-  observer.set_shown_callback(
-      base::BindLambdaForTesting([&](views::Widget* widget) {
-        if (widget->GetName() == kBubbleWidgetName) {
-          widget_shown = true;
-        }
-      }));
+  struct EntryPointTestCase {
+    CrossDeviceSigninPromoEntryPoint entry_point;
+    actions::ActionId action_id;
+    bool is_ephemeral_page_action = false;
+  };
+  static constexpr EntryPointTestCase kEntryPoints[] = {
+      {CrossDeviceSigninPromoEntryPoint::kBookmarkSave, kActionBookmarkThisTab,
+       false},
+      {CrossDeviceSigninPromoEntryPoint::kAddressSave,
+       kActionShowAddressesBubbleOrPage, true},
+  };
 
-  base::MockCallback<base::OnceClosure> closing_callback;
-  EXPECT_CALL(closing_callback, Run()).Times(1);
+  for (const auto& test_case : kEntryPoints) {
+    SCOPED_TRACE(GetEntryPointHistogramSuffixForTesting(test_case.entry_point));
+    actions::ActionItem* action_item = actions::ActionManager::Get().FindAction(
+        test_case.action_id,
+        BrowserActions::From(browser())->root_action_item());
+    ASSERT_TRUE(action_item);
+    ASSERT_FALSE(action_item->GetIsShowingBubble());
+    auto is_ephemeral_page_action_visible = [&]() {
+      return page_actions::PageActionTestAccessor(browser(),
+                                                  test_case.action_id)
+          .GetVisible();
+    };
+    auto expect_no_ephemeral_page_action = [&]() {
+      if (test_case.is_ephemeral_page_action) {
+        EXPECT_FALSE(is_ephemeral_page_action_visible());
+      }
+    };
 
-  SigninViewController::From(browser())->ShowCrossDeviceSigninQrBubble(
-      GURL("https://www.google.com/chrome/go-mobile"), closing_callback.Get(),
-      CrossDeviceSigninPromoEntryPoint::kBookmarkSave);
-  ASSERT_TRUE(bubble_widget);
-  EXPECT_FALSE(bubble_widget->IsVisible());
-  EXPECT_FALSE(bookmark_action_item->GetIsShowingBubble());
+    views::Widget* bubble_widget = nullptr;
+    bool widget_shown = false;
+    views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+    observer.set_initialized_callback(
+        base::BindLambdaForTesting([&](views::Widget* widget) {
+          if (widget->GetName() == kBubbleWidgetName) {
+            bubble_widget = widget;
+          }
+        }));
+    observer.set_shown_callback(
+        base::BindLambdaForTesting([&](views::Widget* widget) {
+          if (widget->GetName() == kBubbleWidgetName) {
+            widget_shown = true;
+          }
+        }));
 
-  views::WebView* web_view =
-      views::ElementTrackerViews::GetInstance()
-          ->GetFirstMatchingViewAs<views::WebView>(
-              kCrossDeviceSigninQrBubbleWebViewElementId,
-              views::ElementTrackerViews::GetContextForWidget(bubble_widget),
-              /*require_visible=*/false);
-  ASSERT_TRUE(web_view);
-  content::WebContents* web_contents = web_view->GetWebContents();
-  ASSERT_TRUE(web_contents);
+    base::MockCallback<base::OnceClosure> closing_callback;
+    EXPECT_CALL(closing_callback, Run()).Times(1);
 
-  // Close immediately while the WebUI is still loading, before `DeleteSoon()`
-  // destroys the widget, and simulate a late auto-resize arriving in between.
-  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
-  SigninViewController::From(browser())->CloseBubbleSignin();
-  web_contents->GetDelegate()->ResizeDueToAutoResize(web_contents,
-                                                     gfx::Size(330, 250));
-  EXPECT_FALSE(widget_shown);
-  EXPECT_FALSE(bookmark_action_item->GetIsShowingBubble());
+    SigninViewController::From(browser())->ShowCrossDeviceSigninQrBubble(
+        GURL("https://www.google.com/chrome/go-mobile"), closing_callback.Get(),
+        test_case.entry_point);
+    ASSERT_TRUE(bubble_widget);
+    EXPECT_FALSE(bubble_widget->IsVisible());
+    EXPECT_FALSE(action_item->GetIsShowingBubble());
+    if (test_case.is_ephemeral_page_action) {
+      // The ephemeral page action is shown while the WebUI is still loading so
+      // the bubble has an anchor once it becomes visible.
+      EXPECT_TRUE(is_ephemeral_page_action_visible());
+    }
 
-  destroyed_waiter.Wait();
-  EXPECT_FALSE(widget_shown);
-  EXPECT_FALSE(bookmark_action_item->GetIsShowingBubble());
+    views::WebView* web_view =
+        views::ElementTrackerViews::GetInstance()
+            ->GetFirstMatchingViewAs<views::WebView>(
+                kCrossDeviceSigninQrBubbleWebViewElementId,
+                views::ElementTrackerViews::GetContextForWidget(bubble_widget),
+                /*require_visible=*/false);
+    ASSERT_TRUE(web_view);
+    content::WebContents* web_contents = web_view->GetWebContents();
+    ASSERT_TRUE(web_contents);
+
+    // Close immediately while the WebUI is still loading, before `DeleteSoon()`
+    // destroys the widget, and simulate a late auto-resize arriving in between.
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    SigninViewController::From(browser())->CloseBubbleSignin();
+    web_contents->GetDelegate()->ResizeDueToAutoResize(web_contents,
+                                                       gfx::Size(330, 250));
+    EXPECT_FALSE(widget_shown);
+    EXPECT_FALSE(action_item->GetIsShowingBubble());
+    expect_no_ephemeral_page_action();
+
+    destroyed_waiter.Wait();
+    EXPECT_FALSE(widget_shown);
+    EXPECT_FALSE(action_item->GetIsShowingBubble());
+    expect_no_ephemeral_page_action();
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(

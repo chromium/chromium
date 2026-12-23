@@ -283,7 +283,9 @@ if (!is_android) {
       deps += [
         "//chrome/browser/ui:browser_actions",
         "//chrome/browser/ui/actions:actions_headers",
+        "//chrome/browser/ui/page_action",
         "//chrome/browser/ui/toasts/api:toasts",
+        "//chrome/browser/ui/views/page_action:page_action_test_support",
         "//chrome/browser/ui/views/toolbar:test_support",
         "//chrome/browser/ui/webui/signin/signout_confirmation",
         "//chrome/browser/ui/webui/signin/signout_confirmation:test_support",
@@ -291,6 +293,7 @@ if (!is_android) {
         "//chrome/test:test_support",
         "//components/signin/core/browser:test_support",
         "//components/sync:test_support",
+        "//components/tabs:public",
         "//ui/actions",
         "//ui/gfx/geometry",
       ]
