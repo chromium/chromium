@@ -29,6 +29,8 @@ blink_modules_sources("ai") {
     "exception_helpers.h",
     "feedback_helpers.cc",
     "feedback_helpers.h",
+    "inspector_built_in_ai_agent.cc",
+    "inspector_built_in_ai_agent.h",
     "language_model.cc",
     "language_model.h",
     "language_model_create_client.cc",

@@ -40,6 +40,7 @@
 #include "third_party/blink/renderer/core/scheduler/task_attribution_tracker_impl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
 #include "third_party/blink/renderer/modules/accessibility/inspector_accessibility_agent.h"
+#include "third_party/blink/renderer/modules/ai/inspector_built_in_ai_agent.h"
 #include "third_party/blink/renderer/modules/app_banner/app_banner_controller.h"
 #include "third_party/blink/renderer/modules/audio_output_devices/html_media_element_audio_output_device.h"
 #include "third_party/blink/renderer/modules/cache_storage/inspector_cache_storage_agent.h"
@@ -309,6 +310,9 @@ void ModulesInitializer::InitInspectorAgentSession(
   session->CreateAndAppend<InspectorWebAudioAgent>(page);
   session->CreateAndAppend<InspectorCacheStorageAgent>(inspected_frames);
   session->CreateAndAppend<BucketFileSystemAgent>(inspected_frames);
+  if (RuntimeEnabledFeatures::BuiltInAICDPEnabled()) {
+    session->CreateAndAppend<InspectorBuiltInAIAgent>();
+  }
 }
 
 void ModulesInitializer::InitWorkerInspectorAgentSession(
@@ -316,6 +320,9 @@ void ModulesInitializer::InitWorkerInspectorAgentSession(
     WorkerGlobalScope* worker_global_scope) const {
   session->CreateAndAppend<InspectorIndexedDBAgent>(
       /*inspected_frames=*/nullptr, worker_global_scope);
+  if (RuntimeEnabledFeatures::BuiltInAICDPEnabled()) {
+    session->CreateAndAppend<InspectorBuiltInAIAgent>();
+  }
 }
 
 void ModulesInitializer::OnClearWindowObjectInMainWorld(

@@ -140,6 +140,9 @@
                 "domain": "WebAudio"
             },
             {
+                "domain": "BuiltInAI"
+            },
+            {
                 "domain": "Media"
             }
         ]

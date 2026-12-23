@@ -37,6 +37,8 @@ inspector_protocol_generate("protocol_sources") {
     "inspector/protocol/animation.h",
     "inspector/protocol/audits.cc",
     "inspector/protocol/audits.h",
+    "inspector/protocol/built_in_ai.cc",
+    "inspector/protocol/built_in_ai.h",
     "inspector/protocol/cache_storage.cc",
     "inspector/protocol/cache_storage.h",
     "inspector/protocol/crash_report_context.cc",

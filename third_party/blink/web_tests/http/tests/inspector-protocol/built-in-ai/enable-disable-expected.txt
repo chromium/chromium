@@ -1,0 +1,6 @@
+Tests BuiltInAI.enable and BuiltInAI.disable on page and worker targets.
+page enable ok: true
+page disable ok: true
+worker enable ok: true
+worker disable ok: true
+

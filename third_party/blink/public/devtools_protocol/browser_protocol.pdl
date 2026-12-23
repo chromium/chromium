@@ -16,6 +16,7 @@ include domains/Autofill.pdl
 include domains/BackgroundService.pdl
 include domains/BluetoothEmulation.pdl
 include domains/Browser.pdl
+include domains/BuiltInAI.pdl
 include domains/CSS.pdl
 include domains/CacheStorage.pdl
 include domains/Cast.pdl

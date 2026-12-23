@@ -1157,6 +1157,13 @@
       status: "stable",
     },
     {
+      // Exposes the experimental BuiltInAI Chrome DevTools Protocol domain for
+      // emulating Built-in AI availability states and download progress.
+      // Non-web-exposed; enabled via command-line flag.
+      // https://crbug.com/561247134
+      name: "BuiltInAICDP",
+    },
+    {
       // Bypasses the enforcement of the Page Embedded Permission Control
       // security checks. This flag is disabled by default and should only be
       // enabled in automated tests in order to allow them to avoid needing to

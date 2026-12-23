@@ -224,6 +224,23 @@
     "expires": "Sep 1, 2024"
   },
   {
+    "prefix": "built-in-ai-cdp",
+    "platforms": [
+      "Linux"
+    ],
+    "owners": [
+      "dsv@chromium.org"
+    ],
+    "bases": [
+      "http/tests/inspector-protocol/built-in-ai"
+    ],
+    "exclusive_tests": "ALL",
+    "args": [
+      "--enable-blink-features=BuiltInAICDP"
+    ],
+    "expires": "Jul 1, 2027"
+  },
+  {
     "prefix": "canvas-draw-element-image-hardware-video",
     "owners": ["paint-dev@chromium.org"],
     "platforms": ["Linux", "Mac", "Win"],
