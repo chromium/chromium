@@ -117,9 +117,6 @@ std::u16string_view AddressEditorView::GetValidationErrorForTesting() const {
 }
 
 void AddressEditorView::CreateEditorView() {
-  text_fields_.clear();
-  field_change_callbacks_.clear();
-
   const int kBetweenChildSpacing =
       ChromeLayoutProvider::Get()->GetDistanceMetric(
           views::DISTANCE_CONTROL_LIST_VERTICAL);
@@ -247,6 +244,8 @@ std::unique_ptr<views::Combobox> AddressEditorView::CreateCountryCombobox(
 }
 
 void AddressEditorView::UpdateEditorView() {
+  field_change_callbacks_.clear();
+  text_fields_.clear();
   validation_error_ = nullptr;
   initial_focus_view_ = nullptr;
   RemoveAllChildViews();
