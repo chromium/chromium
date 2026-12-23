@@ -12,6 +12,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/renderer_host/script_tools/script_tool_change_service.h"
+#include "content/browser/renderer_host/script_tools/script_tool_document_user_data.h"
 #include "content/browser/renderer_host/script_tools/utils.h"
 #include "content/browser/site_instance_group.h"
 #include "content/browser/site_instance_impl.h"
@@ -170,9 +171,9 @@ void ToolObservationManager::SendTools(
   if (!script_tools_utils::IsActiveOrPrerendering(*observer_document_)) {
     return;
   }
-  on_tools_changed_.Run(
-      observed_frame_token,
-      script_tools_utils::GetToolsAccessibleTo(document, *observer_document_));
+  on_tools_changed_.Run(observed_frame_token,
+                        ScriptToolDocumentUserData::GetToolsAccessibleTo(
+                            document, *observer_document_));
 }
 
 }  // namespace content

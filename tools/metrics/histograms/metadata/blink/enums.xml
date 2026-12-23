@@ -7123,6 +7123,7 @@ Called by update_permissions_policy_enum.py.-->
   <int value="151" label="SemanticEmbedder"/>
   <int value="152" label="CrossOriginStorage"/>
   <int value="153" label="Monetization"/>
+  <int value="154" label="ToolComposition"/>
 </enum>
 
 <!-- LINT.IfChange(FedCmAccountChooserResult) -->

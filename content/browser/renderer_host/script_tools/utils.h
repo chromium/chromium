@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "content/common/content_export.h"
-#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "url/origin.h"
 
 namespace content {
@@ -29,12 +28,6 @@ CONTENT_EXPORT bool IsScriptToolExposedToOrigin(
     const url::Origin& tool_owner_origin,
     const std::vector<url::Origin>& exposed_origins,
     const url::Origin& accessing_origin);
-
-// Returns the tools registered by `tool_owner_document` that are accessible to
-// `observer_document`.
-CONTENT_EXPORT std::vector<blink::mojom::ExposedScriptToolPtr>
-GetToolsAccessibleTo(RenderFrameHost& tool_owner_document,
-                     RenderFrameHost& observer_document);
 
 }  // namespace content::script_tools_utils
 

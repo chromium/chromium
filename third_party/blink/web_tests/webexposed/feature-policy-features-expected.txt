@@ -83,6 +83,7 @@ speaker-selection
 storage-access
 summarizer
 sync-xhr
+tool-composition
 tools
 translator
 unload

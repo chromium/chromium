@@ -364,6 +364,11 @@ enum PermissionsPolicyFeature {
   // See https://webmonetization.org/specification/#permissions-policy
   kMonetization = 153,
 
+  // Controls whether the WebMCP tools registered by a document are exposed to
+  // the user agent.
+  // See https://github.com/webmachinelearning/webmcp.
+  kToolComposition = 154,
+
   // Don't change assigned numbers of any item, and don't reuse removed slots.
   // Add new features at the end of the enum.
   // Run tools/metrics/histograms/update_permissions_policy_enum.py to update

@@ -4,7 +4,6 @@
 
 module blink.mojom;
 
-import "third_party/blink/public/mojom/content_extraction/script_tools.mojom";
 import "third_party/blink/public/mojom/forms/form_control_type.mojom";
 import "third_party/blink/public/mojom/tokens/tokens.mojom";
 import "ui/accessibility/ax_enums.mojom";
@@ -465,9 +464,6 @@ struct AIPageContentFrameData {
   // Whether the frame contains paid content. The value exists
   // if the document was checked.
   bool? contains_paid_content;
-
-  // The set of tools supported by this Document.
-  array<ScriptTool> script_tools;
 
   // The opened popup window that is visible on this page, if one exists. Has
   // its own AIPageContentNode tree.

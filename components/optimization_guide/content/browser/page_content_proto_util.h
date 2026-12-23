@@ -22,6 +22,7 @@
 #include "content/public/browser/global_routing_id.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-forward.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/origin.h"
@@ -65,7 +66,10 @@ bool IsAutofillRedactionReasonEnabled(
 struct RenderFrameInfo {
  public:
   RenderFrameInfo();
-  RenderFrameInfo(const RenderFrameInfo& other);
+  RenderFrameInfo(const RenderFrameInfo& other) = delete;
+  RenderFrameInfo& operator=(const RenderFrameInfo& other) = delete;
+  RenderFrameInfo(RenderFrameInfo&& other);
+  RenderFrameInfo& operator=(RenderFrameInfo&& other);
   ~RenderFrameInfo();
 
   content::GlobalRenderFrameHostToken global_frame_token;
@@ -82,14 +86,11 @@ struct RenderFrameInfo {
   // The trusted screen bounds of the active popup widget in DIPs.
   gfx::Rect popup_bounds_in_dips;
 
-  // Whether the browser process has verified that this frame is allowed to
-  // expose WebMCP script tools (i.e., the WebMCP feature is enabled and the
-  // frame's Permissions-Policy allows the `tools` feature). This ensures a
-  // compromised renderer in a frame where `Permissions-Policy: tools` is
-  // disabled (such as a cross-origin iframe without `allow="tools"`) cannot
-  // trick the browser into advertising or registering tools with the actor
-  // stack.
-  bool script_tools_are_allowed = false;
+  // The WebMCP script tools that this frame's document permits browser-hosted
+  // agents to use, from
+  // `content::RenderFrameHost::GetScriptToolsForHostedAgents()`. Each tool has
+  // natural language properties and a `tool_id`.
+  std::vector<blink::mojom::ScriptToolPtr> script_tools;
 };
 
 struct TargetNodeInfo {

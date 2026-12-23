@@ -28,6 +28,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/clone_traits.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
@@ -1246,29 +1247,20 @@ void ConvertFrameData(
       metadata.frame_metadata.back()->has_media_transcripts = true;
     }
   }
-  // Silently drop `script_tools` rather than killing the renderer if
-  // `!render_frame_info.script_tools_are_allowed` and
-  // `!mojom_frame_data.script_tools.empty()`. `GetAIPageContent` is requested
-  // over an unassociated `blink.mojom.AIPageContentAgent` pipe and
-  // `GetRenderFrameInfo()` is evaluated asynchronously on the `RenderFrameHost`
-  // only after all subframes have responded. If a frame legitimately sends
-  // `script_tools` from a document where `Permissions-Policy: tools` is
-  // enabled, and later commits a navigation that reuses the same
-  // `RenderFrameHost` to a document with `Permissions-Policy: tools=()` while
-  // the browser is still waiting on other subframes, `script_tools_are_allowed`
-  // will be false by the time conversion runs. `RenderFrameHost` reuse happens
-  // when RenderDocument is disabled, *and* also independently when navigating
-  // away from the initial empty document.
-  if (render_frame_info.script_tools_are_allowed) {
-    for (const auto& tool : mojom_frame_data.script_tools) {
-      ConvertScriptTool(*tool, proto_frame_data->add_script_tools());
-      // TODO(https://crbug.com/536063275): Drop the check once `tool_id` is
-      // required.
-      if (tool->tool_id) {
-        script_tool_ids[render_frame_info.serialized_server_token][tool->name] =
-            *tool->tool_id;
-      }
+  for (const auto& tool : render_frame_info.script_tools) {
+    // Guaranteed by `RenderFrameHost::GetScriptToolsForHostedAgents()`.
+    CHECK(tool->natural_language_properties);
+    CHECK(tool->tool_id);
+    // Tools annotated with `debugging: true` are intended for developer tooling
+    // only, and must not be exposed to AI consumers such as the actor.
+    // Developer tooling introspects them via the WebMCP CDP domain.
+    const auto& annotations = tool->natural_language_properties->annotations;
+    if (annotations && annotations->debugging) {
+      continue;
     }
+    ConvertScriptTool(*tool, proto_frame_data->add_script_tools());
+    script_tool_ids[render_frame_info.serialized_server_token][tool->name] =
+        *tool->tool_id;
   }
 
   // Accessibility focus is tracked globally in the browser, so it should be set
@@ -2210,7 +2202,8 @@ content::RenderFrameHost* GetRenderFrameHostForToken(
 }
 
 RenderFrameInfo::RenderFrameInfo() = default;
-RenderFrameInfo::RenderFrameInfo(const RenderFrameInfo& other) = default;
+RenderFrameInfo::RenderFrameInfo(RenderFrameInfo&& other) = default;
+RenderFrameInfo& RenderFrameInfo::operator=(RenderFrameInfo&& other) = default;
 RenderFrameInfo::~RenderFrameInfo() = default;
 
 GURL GetURLForFrameMetadata(const GURL& committed_url,

@@ -19893,6 +19893,13 @@ RenderFrameHostImpl::GetScriptToolsReadyState() {
   return ScriptToolsReadyState::kReady;
 }
 
+std::vector<blink::mojom::ScriptToolPtr>
+RenderFrameHostImpl::GetScriptToolsForHostedAgents() {
+  auto* user_data = ScriptToolDocumentUserData::GetForCurrentDocument(this);
+  return user_data ? user_data->GetScriptToolsForHostedAgents()
+                   : std::vector<blink::mojom::ScriptToolPtr>();
+}
+
 void RenderFrameHostImpl::UpdateToAdFrame() {
   UpdateAdFrameStatus(blink::mojom::FrameAdStatus::kAd);
 }

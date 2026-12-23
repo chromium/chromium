@@ -610,6 +610,12 @@
       feature_default: "EnableForSelf",
     },
     {
+      name: "ToolComposition",
+      permissions_policy_name: "tool-composition",
+      depends_on: ["WebMCP"],
+      feature_default: "EnableForSelf",
+    },
+    {
       name: "WebNN",
       permissions_policy_name: "webnn",
       depends_on: ["MachineLearningNeuralNetwork"],

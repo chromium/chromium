@@ -622,6 +622,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
   bool Reload() override;
   bool IsDOMContentLoaded() override;
   ScriptToolsReadyState GetScriptToolsReadyState() override;
+  std::vector<blink::mojom::ScriptToolPtr> GetScriptToolsForHostedAgents()
+      override;
   void UpdateToAdFrame() override;
   bool IsAdFrame() const override;
   void SetIsXrOverlaySetup() override;

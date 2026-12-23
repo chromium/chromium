@@ -40,6 +40,7 @@
 #include "third_party/blink/public/common/frame/frame_owner_element_type.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom-forward.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-forward.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-forward.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-forward.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom-forward.h"
@@ -1121,6 +1122,21 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   // from `kNoRenderer` are notified via `RenderFrameDeleted()` and
   // `RenderFrameCreated()`.
   virtual ScriptToolsReadyState GetScriptToolsReadyState() = 0;
+
+  // WebMCP provides security policies that limit whether a browser-hosted
+  // agent can use a frame's tools together with the tools and content of other
+  // origins in the frame tree. Returns the current document's tools based on
+  // these security policies that browser-hosted agents can use:
+  // - Only tools with natural language properties are returned.
+  // - Tools are only returned if the frame has the `tool-composition`
+  //   permissions policy.
+  // - Tools annotated with `debugging: true` are returned. Callers decide
+  //   whether to use them.
+  // - The result is a snapshot of the tools that the browser has registered,
+  //   which can lag behind the renderer. It's returned whatever the document's
+  //   lifecycle state (e.g., in the back-forward cache or prerendering).
+  virtual std::vector<blink::mojom::ScriptToolPtr>
+  GetScriptToolsForHostedAgents() = 0;
 
   // Marks the frame as an ad frame.
   //

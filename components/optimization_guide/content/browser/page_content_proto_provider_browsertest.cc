@@ -49,6 +49,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "ui/display/display_switches.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -329,6 +330,9 @@ class PageContentProtoProviderBrowserTest : public content::ContentBrowserTest {
   const base::flat_map<std::string, content::WeakDocumentPtr>&
   document_identifiers() {
     return page_content_->value().document_identifiers;
+  }
+  const DocumentIdentifierToScriptTools& script_tool_ids() {
+    return page_content_->value().script_tool_ids;
   }
 
   // If `quit_closure` is null, will block until the load is complete.
@@ -2114,11 +2118,39 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestPaidContentDisabled,
       nodes[1], optimization_guide::proto::ANNOTATED_ROLE_PAID_CONTENT));
 }
 
+// Registers a tool named `name` in `rfh` with `window.toolManager`, and
+// waits until the browser has registered it, which is when `registerTool()`'s
+// promise resolves. The tool is annotated with `debugging: true` if `debugging`
+// is true.
+[[nodiscard]] bool RegisterScriptTool(content::RenderFrameHost* rfh,
+                                      std::string_view name,
+                                      bool debugging = false) {
+  return content::ExecJs(rfh, content::JsReplace(R"(
+    window.toolManager.registerTool({
+      name: $1,
+      execute: async () => 'ok',
+      naturalLanguageProperties: {
+        description: $1,
+        inputSchema: {type: 'object'},
+        outputSchema: {type: 'object'},
+        annotations: {debugging: $2},
+      },
+    });
+  )",
+                                                 name, debugging));
+}
+
 class PageContentProtoProviderBrowserTestScriptTools
     : public PageContentProtoProviderBrowserTest {
  public:
   PageContentProtoProviderBrowserTestScriptTools() {
     features_.InitAndEnableFeature(blink::features::kWebMCP);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    PageContentProtoProviderBrowserTest::SetUpCommandLine(command_line);
+    // For `window.toolManager`.
+    command_line->AppendSwitchASCII(switches::kEnableBlinkFeatures, "WebMCPv2");
   }
 
  private:
@@ -2187,6 +2219,87 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
   EXPECT_EQ(tool.output_schema(),
             "{\"type\":\"object\",\"properties\":{\"text\":{\"description\":"
             "\"Echoed value\",\"type\":\"string\"}},\"required\":[\"text\"]}");
+}
+
+// A subframe's tools are only included if it has the `tool-composition`
+// permissions policy, which is enabled for same-origin frames by default and
+// can be delegated to cross-origin frames with the `allow` attribute.
+IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
+                       SubframeToolCompositionPolicy) {
+  LoadPage(https_server()->GetURL("a.com", "/iframe_cross_site.html"), nullptr);
+
+  // Both cross-origin frames get the `tools` policy, so they can register
+  // tools, but only `frame2` gets `tool-composition`.
+  content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(content::ExecJs(main_rfh, R"(
+    document.getElementById('frame1').setAttribute('allow', 'tools');
+    document.getElementById('frame2').setAttribute(
+        'allow', 'tools; tool-composition');
+  )"));
+  ASSERT_TRUE(content::NavigateIframeToURL(
+      web_contents(), "frame1",
+      https_server()->GetURL("b.com", "/title1.html")));
+  ASSERT_TRUE(content::NavigateIframeToURL(
+      web_contents(), "frame2",
+      https_server()->GetURL("c.com", "/title1.html")));
+
+  content::RenderFrameHost* disallowed_subframe =
+      content::ChildFrameAt(main_rfh, 0);
+  content::RenderFrameHost* allowed_subframe =
+      content::ChildFrameAt(main_rfh, 1);
+  ASSERT_TRUE(disallowed_subframe);
+  ASSERT_TRUE(allowed_subframe);
+
+  ASSERT_TRUE(RegisterScriptTool(disallowed_subframe, "subframe_tool"));
+  ASSERT_TRUE(RegisterScriptTool(allowed_subframe, "subframe_tool"));
+
+  LoadData();
+
+  std::vector<const proto::ContentNode*> iframe_nodes;
+  for (const auto& node : page_content().root_node().children_nodes()) {
+    if (node.content_attributes().has_iframe_data()) {
+      iframe_nodes.push_back(&node);
+    }
+  }
+  ASSERT_EQ(iframe_nodes.size(), 2u);
+
+  EXPECT_THAT(iframe_nodes[0]
+                  ->content_attributes()
+                  .iframe_data()
+                  .frame_data()
+                  .script_tools(),
+              IsEmpty());
+
+  const auto& allowed_tools = iframe_nodes[1]
+                                  ->content_attributes()
+                                  .iframe_data()
+                                  .frame_data()
+                                  .script_tools();
+  ASSERT_EQ(allowed_tools.size(), 1);
+  EXPECT_EQ(allowed_tools[0].name(), "subframe_tool");
+}
+
+// Tools annotated with `debugging: true` are not included.
+IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
+                       DebuggingToolsExcluded) {
+  LoadPage(https_server()->GetURL("/title1.html"), nullptr);
+
+  content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(RegisterScriptTool(main_rfh, "regular_tool"));
+  ASSERT_TRUE(
+      RegisterScriptTool(main_rfh, "debugging_tool", /*debugging=*/true));
+
+  LoadData();
+
+  const auto& tools = page_content().main_frame_data().script_tools();
+  ASSERT_EQ(tools.size(), 1);
+  EXPECT_EQ(tools[0].name(), "regular_tool");
+
+  const std::string& document_id =
+      page_content().main_frame_data().document_identifier().serialized_token();
+  ASSERT_TRUE(script_tool_ids().contains(document_id));
+  EXPECT_THAT(script_tool_ids().at(document_id),
+              testing::ElementsAre(testing::Key("regular_tool")));
 }
 
 class PageContentProtoProviderBrowserTestMediaData

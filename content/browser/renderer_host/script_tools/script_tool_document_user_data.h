@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/gtest_prod_util.h"
 #include "base/memory/weak_ptr.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/document_user_data.h"
@@ -86,7 +87,14 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
     std::vector<url::Origin> exposed_origins;
   };
 
-  std::vector<RegisteredScriptTool>& script_tools() { return script_tools_; }
+  // See `RenderFrameHost::GetScriptToolsForHostedAgents()`.
+  std::vector<blink::mojom::ScriptToolPtr> GetScriptToolsForHostedAgents();
+
+  // Returns the tools registered by `tool_owner_document` that are accessible
+  // to `observer_document`.
+  static std::vector<blink::mojom::ExposedScriptToolPtr> GetToolsAccessibleTo(
+      RenderFrameHost& tool_owner_document,
+      RenderFrameHost& observer_document);
 
   bool script_tools_waiting() const { return script_tools_waiting_; }
 
@@ -94,6 +102,9 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   friend class DocumentUserData<ScriptToolDocumentUserData>;
   friend class ScriptToolPageUserData;
   friend class ScriptToolContinuationManager;
+  friend class ScriptToolUserDataBrowserTest;
+  FRIEND_TEST_ALL_PREFIXES(ScriptToolUserDataBackForwardCacheBrowserTest,
+                           GetScriptToolsInBackForwardCache);
 
   DOCUMENT_USER_DATA_KEY_DECL();
 

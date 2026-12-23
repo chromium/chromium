@@ -112,8 +112,6 @@
 #include "third_party/blink/renderer/core/page/page_animator.h"
 #include "third_party/blink/renderer/core/paint/clip_path_clipper.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
-#include "third_party/blink/renderer/core/script_tools/model_context.h"
-#include "third_party/blink/renderer/core/script_tools/model_context_supplement.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/svg/svg_element.h"
@@ -4226,22 +4224,6 @@ void AIPageContentAgent::ContentBuilder::AddFrameData(
   }
 
   ComputeHitTestableNodesInViewport(frame, is_pre_paint_clean);
-
-  if (auto* model_context =
-          ModelContextSupplement::GetIfExists(*frame.GetDocument())) {
-    model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
-      // Tools annotated with `debugging: true` are intended for developer
-      // tooling only, and must not be exposed to AI consumers such as the
-      // actor. Developer tooling introspects them via the WebMCP CDP domain.
-      const mojom::blink::ScriptTool& script_tool = tool.ScriptTool();
-      const auto& annotations =
-          script_tool.natural_language_properties->annotations;
-      if (annotations && annotations->debugging) {
-        return;
-      }
-      frame_data.script_tools.push_back(script_tool.Clone());
-    });
-  }
 
   MaybeAddPopupData(frame, frame_data);
 }

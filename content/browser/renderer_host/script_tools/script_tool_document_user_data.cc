@@ -12,13 +12,16 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_delegate.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_frame_host_manager.h"
 #include "content/browser/renderer_host/script_tools/script_tool_change_service.h"
 #include "content/browser/renderer_host/script_tools/script_tool_continuation_manager.h"
 #include "content/browser/renderer_host/script_tools/script_tool_page_user_data.h"
 #include "content/browser/renderer_host/script_tools/tool_observation_manager.h"
 #include "content/browser/renderer_host/script_tools/utils.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
@@ -162,6 +165,71 @@ ScriptToolDocumentUserData::RegisteredScriptTool::operator=(
 ScriptToolDocumentUserData::RegisteredScriptTool::~RegisteredScriptTool() =
     default;
 
+std::vector<blink::mojom::ScriptToolPtr>
+ScriptToolDocumentUserData::GetScriptToolsForHostedAgents() {
+  std::vector<blink::mojom::ScriptToolPtr> tools;
+  if (!render_frame_host().IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kToolComposition)) {
+    return tools;
+  }
+  for (const RegisteredScriptTool& registered_tool : script_tools_) {
+    if (registered_tool.tool->natural_language_properties) {
+      tools.push_back(registered_tool.tool.Clone());
+    }
+  }
+  return tools;
+}
+
+// static
+std::vector<blink::mojom::ExposedScriptToolPtr>
+ScriptToolDocumentUserData::GetToolsAccessibleTo(
+    RenderFrameHost& tool_owner_document,
+    RenderFrameHost& observer_document) {
+  std::vector<blink::mojom::ExposedScriptToolPtr> all_tools;
+  const url::Origin& caller_origin = observer_document.GetLastCommittedOrigin();
+  SiteInstanceGroup* site_instance_group =
+      static_cast<SiteInstanceImpl*>(observer_document.GetSiteInstance())
+          ->group();
+  const url::Origin& tool_owner_origin =
+      tool_owner_document.GetLastCommittedOrigin();
+
+  auto* data =
+      ScriptToolDocumentUserData::GetForCurrentDocument(&tool_owner_document);
+  if (!data || data->script_tools_.empty()) {
+    return all_tools;
+  }
+
+  // Find the frame (it could be local or remote) that the caller can use
+  // to reference the `Window` hosting the tools. Even between active frames, a
+  // cross-site frame may lack a proxy in `site_instance_group` (e.g. if
+  // `RenderFrameHostManager::UnloadOldFrame` returned early without creating
+  // a replacement proxy when the old frame wasn't live and that group later
+  // recovered).
+  std::optional<blink::FrameToken> token =
+      static_cast<RenderFrameHostImpl&>(tool_owner_document)
+          .frame_tree_node()
+          ->render_manager()
+          ->GetFrameTokenForSiteInstanceGroup(site_instance_group);
+  if (!token) {
+    return all_tools;
+  }
+
+  const auto& local_tools = data->script_tools_;
+  for (const auto& t : local_tools) {
+    if (!script_tools_utils::IsScriptToolExposedToOrigin(
+            tool_owner_origin, t.exposed_origins,
+            /*accessing_origin=*/caller_origin)) {
+      continue;
+    }
+
+    blink::mojom::ScriptToolPtr exposed_tool = t.tool.Clone();
+
+    all_tools.push_back(blink::mojom::ExposedScriptTool::New(
+        std::move(exposed_tool), *token, tool_owner_origin));
+  }
+  return all_tools;
+}
+
 void ScriptToolDocumentUserData::RegisterScriptTool(
     blink::mojom::ScriptToolPtr tool,
     const std::vector<url::Origin>& exposed_origins,
@@ -301,9 +369,8 @@ void ScriptToolDocumentUserData::GetScriptTools(
       return RenderFrameHost::FrameIterationAction::kContinue;
     }
 
-    std::ranges::move(
-        script_tools_utils::GetToolsAccessibleTo(*rfh, render_frame_host()),
-        std::back_inserter(all_tools));
+    std::ranges::move(GetToolsAccessibleTo(*rfh, render_frame_host()),
+                      std::back_inserter(all_tools));
     return RenderFrameHost::FrameIterationAction::kContinue;
   });
 
@@ -426,7 +493,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
     return;
   }
 
-  auto& tools = target_data->script_tools();
+  auto& tools = target_data->script_tools_;
   auto it = std::find_if(tools.begin(), tools.end(),
                          [&](const RegisteredScriptTool& t) {
                            return t.tool->tool_id == tool_id;
