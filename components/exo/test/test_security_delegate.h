@@ -29,6 +29,7 @@ class TestSecurityDelegate : public SecurityDelegate {
   bool CanAccessRemoteShell() const override;
   bool CanSetRestoreInfo() const override;
   bool CanSetSystemModal() const override;
+  bool CanAccessDesks() const override;
   std::vector<ui::FileInfo> GetFilenames(
       ui::EndpointType source,
       const std::vector<uint8_t>& data) const override;
@@ -51,6 +52,9 @@ class TestSecurityDelegate : public SecurityDelegate {
   // Choose the return value of |CanSetSystemModal()|.
   void SetCanSetSystemModal(bool allowed);
 
+  // Choose the return value of `CanAccessDesks()`.
+  void SetCanAccessDesks(bool allowed);
+
   // Run the callback received in SendPickle() with the specified values..
   void RunSendPickleCallback(std::vector<GURL> urls);
 
@@ -59,6 +63,7 @@ class TestSecurityDelegate : public SecurityDelegate {
   bool remote_shell_allowed_ = true;
   bool restore_info_allowed_ = true;
   bool system_modal_allowed_ = true;
+  bool access_desks_allowed_ = true;
   SendDataCallback send_pickle_callback_;
 };
 

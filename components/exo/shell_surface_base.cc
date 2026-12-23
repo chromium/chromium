@@ -795,6 +795,10 @@ void ShellSurfaceBase::SetFloatToLocation(
 }
 
 void ShellSurfaceBase::MoveToDesk(int desk_index) {
+  SecurityDelegate* security = GetSecurityDelegate();
+  if (!security || !security->CanAccessDesks()) {
+    return;
+  }
   if (widget_) {
     ash::DesksController::Get()->SendToDeskAtIndex(widget_->GetNativeWindow(),
                                                    desk_index);
@@ -802,11 +806,19 @@ void ShellSurfaceBase::MoveToDesk(int desk_index) {
 }
 
 void ShellSurfaceBase::SetVisibleOnAllWorkspaces() {
+  SecurityDelegate* security = GetSecurityDelegate();
+  if (!security || !security->CanAccessDesks()) {
+    return;
+  }
   if (widget_)
     widget_->SetVisibleOnAllWorkspaces(true);
 }
 
 void ShellSurfaceBase::SetInitialWorkspace(const char* initial_workspace) {
+  SecurityDelegate* security = GetSecurityDelegate();
+  if (!security || !security->CanAccessDesks()) {
+    return;
+  }
   if (initial_workspace)
     initial_workspace_ = std::string(initial_workspace);
   else

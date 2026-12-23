@@ -26,6 +26,7 @@ class MockSecurityDelegate : public SecurityDelegate {
   MOCK_METHOD(bool, CanAccessRemoteShell, (), (const, override));
   MOCK_METHOD(bool, CanSetRestoreInfo, (), (const, override));
   MOCK_METHOD(bool, CanSetSystemModal, (), (const, override));
+  MOCK_METHOD(bool, CanAccessDesks, (), (const, override));
   MOCK_METHOD(std::vector<ui::FileInfo>,
               GetFilenames,
               (ui::EndpointType source, const std::vector<uint8_t>& data),

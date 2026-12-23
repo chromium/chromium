@@ -49,6 +49,10 @@ bool TestSecurityDelegate::CanSetSystemModal() const {
   return system_modal_allowed_;
 }
 
+bool TestSecurityDelegate::CanAccessDesks() const {
+  return access_desks_allowed_;
+}
+
 std::vector<ui::FileInfo> TestSecurityDelegate::GetFilenames(
     ui::EndpointType source,
     const std::vector<uint8_t>& data) const {
@@ -96,6 +100,10 @@ void TestSecurityDelegate::SetCanSetRestoreInfo(bool allowed) {
 
 void TestSecurityDelegate::SetCanSetSystemModal(bool allowed) {
   system_modal_allowed_ = allowed;
+}
+
+void TestSecurityDelegate::SetCanAccessDesks(bool allowed) {
+  access_desks_allowed_ = allowed;
 }
 
 void TestSecurityDelegate::RunSendPickleCallback(std::vector<GURL> urls) {

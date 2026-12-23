@@ -4,10 +4,21 @@
 
 #include <wayland-server-protocol-core.h>
 
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "ash/shell.h"
+#include "ash/wm/desks/desk.h"
+#include "ash/wm/desks/desks_controller.h"
+#include "ash/wm/desks/desks_histogram_enums.h"
+#include "ash/wm/desks/desks_test_util.h"
+#include "ash/wm/desks/desks_util.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_test_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/strings/string_split.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "components/exo/display.h"
@@ -17,6 +28,7 @@
 #include "components/exo/wayland/test/wayland_server_test.h"
 #include "components/exo/wayland/xdg_shell.h"
 #include "components/exo/xdg_shell_surface.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/display/screen.h"
@@ -109,6 +121,12 @@ class WaylandAuraShellServerTest : public test::WaylandServerTest {
     raw_ptr<wl_surface> lost_active;
     int32_t activated_call_count = 0;
 
+    // For desks.
+    std::vector<std::string> desk_names;
+    int32_t desks_changed_call_count = 0;
+    int32_t active_desk_index = -1;
+    int32_t desk_activation_changed_call_count = 0;
+
     // For overview.
     int32_t overview_entered_call_count = 0;
     int32_t overview_exited_call_count = 0;
@@ -119,10 +137,22 @@ class WaylandAuraShellServerTest : public test::WaylandServerTest {
       [](void* data, struct zaura_shell* zaura_shell, uint32_t id) {},
       [](void* data,
          struct zaura_shell* zaura_shell,
-         struct wl_array* desk_names) {},
+         struct wl_array* desk_names) {
+        auto* observer = static_cast<ShellObserver*>(data);
+        observer->desk_names = base::SplitString(
+            std::string_view(static_cast<const char*>(desk_names->data),
+                             desk_names->size),
+            std::string_view("\0", 1), base::KEEP_WHITESPACE,
+            base::SPLIT_WANT_NONEMPTY);
+        observer->desks_changed_call_count++;
+      },
       [](void* data,
          struct zaura_shell* zaura_shell,
-         int32_t active_desk_index) {},
+         int32_t active_desk_index) {
+        auto* observer = static_cast<ShellObserver*>(data);
+        observer->active_desk_index = active_desk_index;
+        observer->desk_activation_changed_call_count++;
+      },
       [](void* data,
          struct zaura_shell* zaura_shell,
          struct wl_surface* gained_active,
@@ -139,7 +169,17 @@ class WaylandAuraShellServerTest : public test::WaylandServerTest {
       [](void* data, struct zaura_shell* zaura_shell) {
         auto* observer = static_cast<ShellObserver*>(data);
         observer->overview_exited_call_count++;
-      }};
+      },
+      [](void* data,
+         struct zaura_shell* zaura_shell,
+         const char* compositor_version) {},
+      [](void* data, struct zaura_shell* zaura_shell) {},
+      [](void* data,
+         struct zaura_shell* zaura_shell,
+         uint32_t upper_left_radius,
+         uint32_t upper_right_radius,
+         uint32_t lower_right_radius,
+         uint32_t lower_left_radius) {}};
 
   std::unique_ptr<ShellObserver> SetupShellObservation() {
     auto observer = std::make_unique<ShellObserver>();
@@ -149,6 +189,78 @@ class WaylandAuraShellServerTest : public test::WaylandServerTest {
     });
     return observer;
   }
+
+  // Binds a fresh `zaura_shell` global and attaches `kAuraShellListener`
+  // immediately so initial bind events are captured.
+  struct BoundAuraShell {
+    std::unique_ptr<zaura_shell> aura_shell;
+    std::unique_ptr<ShellObserver> observer;
+  };
+
+  BoundAuraShell BindFreshAuraShellAndObserve() {
+    BoundAuraShell bound{.observer = std::make_unique<ShellObserver>()};
+    PostToClientAndWait([&](test::TestClient* client) {
+      struct RegistryState {
+        const raw_ref<const zaura_shell_listener> listener;
+        const raw_ref<ShellObserver> observer;
+        std::unique_ptr<zaura_shell> aura_shell;
+      };
+      RegistryState state{raw_ref(kAuraShellListener), raw_ref(*bound.observer),
+                          nullptr};
+      static constexpr wl_registry_listener kRegistryListener = {
+          [](void* data, wl_registry* registry, uint32_t id,
+             const char* interface, uint32_t version) {
+            if (std::string_view(interface) != zaura_shell_interface.name) {
+              return;
+            }
+            auto* state = static_cast<RegistryState*>(data);
+            state->aura_shell.reset(static_cast<zaura_shell*>(wl_registry_bind(
+                registry, id, &zaura_shell_interface, version)));
+            zaura_shell_add_listener(state->aura_shell.get(),
+                                     &state->listener.get(),
+                                     &state->observer.get());
+          },
+          [](void* /*data*/, wl_registry* /*registry*/, uint32_t /*id*/) {},
+      };
+      std::unique_ptr<wl_registry> registry(
+          wl_display_get_registry(client->display()));
+      wl_registry_add_listener(registry.get(), &kRegistryListener, &state);
+      wl_display_roundtrip(client->display());
+      wl_display_roundtrip(client->display());
+      EXPECT_EQ(0, wl_display_get_error(client->display()));
+      bound.aura_shell = std::move(state.aura_shell);
+    });
+    return bound;
+  }
+
+  struct SurfaceDeskObserver {
+    int desk_changed_call_count = 0;
+    int32_t last_desk_state = -2;
+  };
+
+  static constexpr zaura_surface_listener kAuraSurfaceListener = {
+      [](void* data,
+         struct zaura_surface* zaura_surface,
+         wl_fixed_t occlusion_fraction,
+         uint32_t occlusion_reason) {},
+      [](void* data, struct zaura_surface* zaura_surface) {},
+      [](void* data, struct zaura_surface* zaura_surface) {},
+      [](void* data, struct zaura_surface* zaura_surface, uint32_t mode) {},
+      [](void* data, struct zaura_surface* zaura_surface, int32_t state) {
+        auto* observer = static_cast<SurfaceDeskObserver*>(data);
+        observer->desk_changed_call_count++;
+        observer->last_desk_state = state;
+      },
+      [](void* data, struct zaura_surface* zaura_surface) {},
+      [](void* data, struct zaura_surface* zaura_surface) {},
+      [](void* data,
+         struct zaura_surface* zaura_surface,
+         const char* text,
+         int32_t x,
+         int32_t y,
+         int32_t width,
+         int32_t height) {},
+      [](void* data, struct zaura_surface* zaura_surface) {}};
 
   Surface* GetClientSurface(test::ResourceKey surface_key) {
     return test::server_util::GetUserDataForResource<Surface>(server_.get(),
@@ -164,6 +276,19 @@ class RestrictedAuraShellServerTest : public WaylandAuraShellServerTest {
     auto security_delegate =
         std::make_unique<::exo::test::TestSecurityDelegate>();
     security_delegate->SetCanSetSystemModal(false);
+    return WaylandServerTest::CreateServer(std::move(security_delegate));
+  }
+};
+
+class DeskAccessAuraShellServerTest : public WaylandAuraShellServerTest,
+                                      public testing::WithParamInterface<bool> {
+ public:
+  bool can_access_desks() const { return GetParam(); }
+
+  std::unique_ptr<Server> CreateServer() override {
+    auto security_delegate =
+        std::make_unique<::exo::test::TestSecurityDelegate>();
+    security_delegate->SetCanAccessDesks(can_access_desks());
     return WaylandServerTest::CreateServer(std::move(security_delegate));
   }
 };
@@ -604,6 +729,155 @@ TEST_F(RestrictedAuraShellServerTest, SetSystemModalDenied) {
   ASSERT_TRUE(xdg_surface);
   EXPECT_FALSE(xdg_surface->shell_surface->GetWidget()->IsModal());
 }
+
+// Verifies `zaura_shell` desk list and activation broadcasts (both initial bind
+// and subsequent updates) are delivered only when `CanAccessDesks()` is true.
+TEST_P(DeskAccessAuraShellServerTest, DesksEvents) {
+  auto* desks_controller = ash::DesksController::Get();
+  desks_controller->NewDesk(ash::DesksCreationRemovalSource::kButton,
+                            u"Custom Desk");
+  ASSERT_EQ(2u, desks_controller->desks().size());
+
+  BoundAuraShell bound = BindFreshAuraShellAndObserve();
+  ASSERT_TRUE(bound.aura_shell);
+  if (can_access_desks()) {
+    EXPECT_EQ(1, bound.observer->desks_changed_call_count);
+    EXPECT_THAT(bound.observer->desk_names, testing::Contains("Custom Desk"));
+    EXPECT_EQ(1, bound.observer->desk_activation_changed_call_count);
+    EXPECT_EQ(0, bound.observer->active_desk_index);
+  } else {
+    EXPECT_EQ(0, bound.observer->desks_changed_call_count);
+    EXPECT_TRUE(bound.observer->desk_names.empty());
+    EXPECT_EQ(0, bound.observer->desk_activation_changed_call_count);
+    EXPECT_EQ(-1, bound.observer->active_desk_index);
+  }
+
+  desks_controller->desks()[1]->SetName(u"Renamed Desk", /*set_by_user=*/true);
+  ash::ActivateDesk(desks_controller->desks()[1].get());
+  PostToClientAndWait([]() {});
+
+  if (can_access_desks()) {
+    EXPECT_GE(bound.observer->desks_changed_call_count, 2);
+    EXPECT_THAT(bound.observer->desk_names, testing::Contains("Renamed Desk"));
+    EXPECT_EQ(2, bound.observer->desk_activation_changed_call_count);
+    EXPECT_EQ(1, bound.observer->active_desk_index);
+  } else {
+    EXPECT_EQ(0, bound.observer->desks_changed_call_count);
+    EXPECT_TRUE(bound.observer->desk_names.empty());
+    EXPECT_EQ(0, bound.observer->desk_activation_changed_call_count);
+    EXPECT_EQ(-1, bound.observer->active_desk_index);
+  }
+
+  PostToClientAndWait([&](test::TestClient*) { bound.aura_shell.reset(); });
+}
+
+// Verifies `zaura_surface` desk placement requests (`set_initial_workspace`,
+// `move_to_desk`, visible-on-all-workspaces) and `desk_changed` notifications
+// are gated on `SecurityDelegate::CanAccessDesks()`.
+TEST_P(DeskAccessAuraShellServerTest, SurfaceDeskApis) {
+  auto* desks_controller = ash::DesksController::Get();
+  desks_controller->NewDesk(ash::DesksCreationRemovalSource::kButton,
+                            u"Desk 2");
+  ASSERT_EQ(2u, desks_controller->desks().size());
+
+  // 1. Request initial placement on desk 1 before mapping the surface.
+  auto keys = SetupClientSurfaces();
+  SurfaceDeskObserver observer;
+  std::unique_ptr<zaura_surface> aura_surface;
+  PostToClientAndWait([&](test::TestClient* client) {
+    auto* data = client->GetDataAs<ClientData>();
+    aura_surface.reset(zaura_shell_get_aura_surface(
+        client->globals().aura_shell.get(),
+        data->test_surfaces_list[0].surface.get()));
+    zaura_surface_add_listener(aura_surface.get(), &kAuraSurfaceListener,
+                               &observer);
+    zaura_surface_set_initial_workspace(aura_surface.get(), "1");
+    wl_display_roundtrip(client->display());
+    EXPECT_EQ(0, wl_display_get_error(client->display()));
+  });
+
+  AttachBufferToSurfaces();
+  PostToClientAndWait([]() {});
+
+  WaylandXdgSurface* xdg_surface =
+      test::server_util::GetUserDataForResource<WaylandXdgSurface>(
+          server_.get(), keys[0].shell_surface_key);
+  ASSERT_TRUE(xdg_surface);
+  aura::Window* window =
+      xdg_surface->shell_surface->GetWidget()->GetNativeWindow();
+  // Assign a desk-assignable app type so `SendToDeskAtIndex()` and
+  // visible-on-all-workspaces requests are accepted by `DesksController`.
+  window->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::BROWSER);
+
+  if (can_access_desks()) {
+    EXPECT_THAT(desks_controller->GetDeskAtIndex(1)->windows(),
+                testing::Contains(window));
+    EXPECT_GE(observer.desk_changed_call_count, 1);
+    EXPECT_EQ(1, observer.last_desk_state);
+    // Activate desk 1 so the client `move_to_desk(0)` request moves from the
+    // active desk.
+    ash::ActivateDesk(desks_controller->GetDeskAtIndex(1));
+  } else {
+    EXPECT_THAT(desks_controller->GetDeskAtIndex(0)->windows(),
+                testing::Contains(window));
+    EXPECT_THAT(desks_controller->GetDeskAtIndex(1)->windows(),
+                testing::Not(testing::Contains(window)));
+    EXPECT_EQ(0, observer.desk_changed_call_count);
+  }
+
+  // 2. Client-initiated move to the other desk (0 when on desk 1, else 1).
+  const int32_t target_desk = can_access_desks() ? 0 : 1;
+  PostToClientAndWait([&](test::TestClient* client) {
+    zaura_surface_move_to_desk(aura_surface.get(), target_desk);
+    wl_display_roundtrip(client->display());
+    EXPECT_EQ(0, wl_display_get_error(client->display()));
+  });
+  EXPECT_THAT(desks_controller->GetDeskAtIndex(0)->windows(),
+              testing::Contains(window));
+  if (can_access_desks()) {
+    EXPECT_EQ(0, observer.last_desk_state);
+    // Return to desk 0 so `SendToDeskAtIndex()` below moves from active desk 0.
+    ash::ActivateDesk(desks_controller->GetDeskAtIndex(0));
+  } else {
+    EXPECT_EQ(0, observer.desk_changed_call_count);
+  }
+
+  // 3. Host-initiated desk moves notify allowed clients and stay hidden from
+  // denied clients.
+  desks_controller->SendToDeskAtIndex(window, 1);
+  PostToClientAndWait([]() {});
+  EXPECT_THAT(desks_controller->GetDeskAtIndex(1)->windows(),
+              testing::Contains(window));
+  if (can_access_desks()) {
+    EXPECT_EQ(1, observer.last_desk_state);
+    ash::ActivateDesk(desks_controller->GetDeskAtIndex(1));
+  } else {
+    EXPECT_EQ(0, observer.desk_changed_call_count);
+  }
+
+  // 4. Client-initiated visible-on-all-workspaces request (`-1` sentinel).
+  PostToClientAndWait([&](test::TestClient* client) {
+    zaura_surface_move_to_desk(aura_surface.get(), -1);
+    wl_display_roundtrip(client->display());
+    EXPECT_EQ(0, wl_display_get_error(client->display()));
+  });
+  EXPECT_EQ(can_access_desks(),
+            ash::desks_util::IsWindowVisibleOnAllWorkspaces(window));
+  if (can_access_desks()) {
+    EXPECT_EQ(-1, observer.last_desk_state);
+  } else {
+    EXPECT_EQ(0, observer.desk_changed_call_count);
+  }
+
+  PostToClientAndWait([&](test::TestClient*) { aura_surface.reset(); });
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         DeskAccessAuraShellServerTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Allowed" : "Denied";
+                         });
 
 struct MenuPopupObjects {
   std::unique_ptr<wl_surface> wl_surface_obj;

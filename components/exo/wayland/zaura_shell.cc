@@ -33,6 +33,7 @@
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/ui/base/window_properties.h"
@@ -42,6 +43,7 @@
 #include "components/exo/display.h"
 #include "components/exo/seat.h"
 #include "components/exo/seat_observer.h"
+#include "components/exo/security_delegate.h"
 #include "components/exo/shell_surface.h"
 #include "components/exo/shell_surface_base.h"
 #include "components/exo/wayland/output_metrics.h"
@@ -644,6 +646,12 @@ void AuraSurface::ComputeAndSendOcclusion(
 void AuraSurface::OnDeskChanged(Surface* surface, int state) {
   if (wl_resource_get_version(resource_) <
       ZAURA_SURFACE_DESK_CHANGED_SINCE_VERSION) {
+    return;
+  }
+
+  SecurityDelegate* security_delegate =
+      GetSecurityDelegate(wl_resource_get_client(resource_));
+  if (!security_delegate || !security_delegate->CanAccessDesks()) {
     return;
   }
 
@@ -1269,7 +1277,6 @@ class WaylandAuraShell : public ash::DesksController::Observer,
  public:
   WaylandAuraShell(wl_resource* aura_shell_resource, Display* display)
       : aura_shell_resource_(aura_shell_resource), seat_(display->seat()) {
-    ash::DesksController::Get()->AddObserver(this);
     ash::Shell::Get()->overview_controller()->AddObserver(this);
     display::Screen::Get()->AddObserver(this);
     if (wl_resource_get_version(aura_shell_resource_) >=
@@ -1308,8 +1315,13 @@ class WaylandAuraShell : public ash::DesksController::Observer,
 
     display->seat()->AddObserver(this, kAuraShellSeatObserverPriority);
 
-    OnDesksChanged();
-    OnDeskActivationChanged();
+    if (SecurityDelegate* security_delegate =
+            GetSecurityDelegate(wl_resource_get_client(aura_shell_resource_));
+        security_delegate && security_delegate->CanAccessDesks()) {
+      desks_observation_.Observe(ash::DesksController::Get());
+      OnDesksChanged();
+      OnDeskActivationChanged();
+    }
     OnOverviewModeChanged();
   }
   WaylandAuraShell(const WaylandAuraShell&) = delete;
@@ -1317,7 +1329,6 @@ class WaylandAuraShell : public ash::DesksController::Observer,
   ~WaylandAuraShell() override {
     display::Screen::Get()->RemoveObserver(this);
     ash::Shell::Get()->overview_controller()->RemoveObserver(this);
-    ash::DesksController::Get()->RemoveObserver(this);
     if (seat_)
       seat_->RemoveObserver(this);
   }
@@ -1474,6 +1485,9 @@ class WaylandAuraShell : public ash::DesksController::Observer,
   const raw_ptr<Seat> seat_;
 
   bool last_has_focused_client_ = false;
+
+  base::ScopedObservation<ash::DesksController, ash::DesksController::Observer>
+      desks_observation_{this};
 
   base::WeakPtrFactory<WaylandAuraShell> weak_ptr_factory_{this};
 };

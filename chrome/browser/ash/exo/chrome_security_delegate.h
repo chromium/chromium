@@ -47,6 +47,7 @@ class ChromeSecurityDelegate : public exo::SecurityDelegate {
   bool CanAccessRemoteShell() const override;
   bool CanSetRestoreInfo() const override;
   bool CanSetSystemModal() const override;
+  bool CanAccessDesks() const override;
   std::vector<ui::FileInfo> GetFilenames(
       ui::EndpointType source,
       const std::vector<uint8_t>& data) const override;

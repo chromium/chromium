@@ -40,6 +40,7 @@ class GuestOsSecurityDelegate : public ash::ChromeSecurityDelegate {
   bool CanAccessRemoteShell() const override;
   bool CanSetRestoreInfo() const override;
   bool CanSetSystemModal() const override;
+  bool CanAccessDesks() const override;
   std::string GetVmName(ui::EndpointType target) const override;
 
  private:

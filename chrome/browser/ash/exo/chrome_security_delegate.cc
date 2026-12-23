@@ -340,6 +340,10 @@ bool ChromeSecurityDelegate::CanSetSystemModal() const {
   return true;
 }
 
+bool ChromeSecurityDelegate::CanAccessDesks() const {
+  return true;
+}
+
 std::vector<ui::FileInfo> ChromeSecurityDelegate::GetFilenames(
     ui::EndpointType source,
     const std::vector<uint8_t>& data) const {
