@@ -28,7 +28,6 @@
 #include "base/test/test_pending_task.h"
 #include "base/time/time.h"
 #include "base/win/vector.h"
-#include "base/win/windows_version.h"
 #include "device/base/features.h"
 #include "device/bluetooth/bluetooth_adapter_win.h"
 #include "device/bluetooth/bluetooth_adapter_winrt.h"
@@ -418,8 +417,7 @@ void BluetoothTestWinrt::TearDown() {
 }
 
 bool BluetoothTestWinrt::UsesNewGattSessionHandling() const {
-  return GetParam().new_gatt_session_handling_enabled &&
-         base::win::GetVersion() >= base::win::Version::WIN10_RS3;
+  return GetParam().new_gatt_session_handling_enabled;
 }
 
 bool BluetoothTestWinrt::UncachedGattDiscoveryForGattConnection() const {

@@ -602,11 +602,9 @@ void BluetoothDeviceWinrt::OnBluetoothLEDeviceFromBluetoothAddress(
                           weak_ptr_factory_.GetWeakPtr()));
 
   if (!observe_gatt_session_status_change_events_) {
-    // GattSession SessionStatusChanged events can not be observed on
-    // 1703 (RS2) because BluetoothLEDevice::GetDeviceId() is not
-    // available. Instead, initiate GATT discovery which should result
-    // in a GATT connection attempt as well and trigger
-    // OnConnectionStatusChanged on success.
+    // When not observing GattSession SessionStatusChanged events, initiate
+    // GATT discovery which should result in a GATT connection attempt as well
+    // and trigger OnConnectionStatusChanged on success.
     if (IsGattConnected()) {
       DidConnectGatt(/*error_code=*/std::nullopt);
     }

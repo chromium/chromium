@@ -18,7 +18,6 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/threading/thread_checker.h"
-#include "base/win/windows_version.h"
 #include "device/base/features.h"
 #include "device/bluetooth/bluetooth_device.h"
 #include "device/bluetooth/bluetooth_export.h"
@@ -173,13 +172,10 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceWinrt : public BluetoothDevice {
   std::unique_ptr<BluetoothPairingWinrt> pairing_;
 
   // Indicates whether the device should subscribe to GattSession
-  // SessionStatusChanged events. Doing so requires calling
-  // BluetoothLEDevice::GetDeviceId() which is only available on 1709
-  // (RS3) or newer. If false, GATT connection reliability may be
+  // SessionStatusChanged events. If false, GATT connection reliability may be
   // degraded.
   bool observe_gatt_session_status_change_events_ =
-      base::FeatureList::IsEnabled(kNewBLEGattSessionHandling) &&
-      base::win::GetVersion() >= base::win::Version::WIN10_RS3;
+      base::FeatureList::IsEnabled(kNewBLEGattSessionHandling);
 
   // Indicates whether a GATT service discovery is imminent. Discovery
   // begins once GattSessionStatus for the device changes to |Active|
