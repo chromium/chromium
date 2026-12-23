@@ -129,9 +129,15 @@ if (is_android) {
       "//components/bookmarks/test",
       "//components/favicon/core/test:test_support",
       "//components/favicon_base",
+      "//components/keyed_service/core",
       "//content/test:test_support",
+      "//skia",
       "//testing/gmock",
       "//testing/gtest",
+      "//third_party/jni_zero",
+      "//ui/gfx",
+      "//ui/gfx/codec",
+      "//ui/gfx/geometry",
       "//url",
     ]
   }
