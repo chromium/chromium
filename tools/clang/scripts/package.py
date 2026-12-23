@@ -101,7 +101,14 @@ def PackageInArchive(directory_path, archive_path):
         if sys.platform == 'darwin':
           subprocess.call(['strip', '-x', file_path])
         else:
-          subprocess.call(['strip', file_path])
+          # Use hermetic llvm-strip for reproducibility.
+          subprocess.call(
+            [
+              os.path.join(LLVM_RELEASE_DIR, 'bin', 'llvm-strip'),
+              '--keep-section=.comment',
+              file_path,
+            ]
+          )
 
   with tarfile.open(
     archive_path + '.tar.xz', 'w:xz', preset=9 | lzma.PRESET_EXTREME

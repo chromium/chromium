@@ -1743,7 +1743,7 @@ def main():
       'raw_ptr_plugin',
       'translation_unit',
     ]
-    chrome_tools = list(set(default_tools + args.extra_tools))
+    chrome_tools = sorted(set(default_tools + args.extra_tools))
   if cc is not None:
     base_cmake_args.append('-DCMAKE_C_COMPILER=' + cc)
   if cxx is not None:
