@@ -159,6 +159,7 @@ source_set("test_support") {
     ":soda_test_support",
     "//ash/constants",
     "//base",
+    "//base/i18n:language_tag",
     "//components/live_caption",
     "//components/live_caption:constants",
     "//components/live_caption:live_translate",

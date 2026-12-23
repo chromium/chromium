@@ -13,6 +13,7 @@
 #include "ash/constants/ash_features.h"
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -463,8 +464,9 @@ TEST_F(BabelOrcaProducerTest, EnableTranslations) {
 
   // Now we set a target language that is distinct from the source
   // language to ensure that we translate when relevant.
-  pref_service_.SetString(prefs::kTranslateTargetLanguageCode,
-                          kTranslationTargetLocale);
+  pref_service_.SetLanguageTag(
+      prefs::kTranslateTargetLanguageCode,
+      base::i18n::GetKnownLanguageTag(kTranslationTargetLocale));
 
   producer.OnTranscriptionResult(transcript2, kLanguage);
   ASSERT_THAT(caption_controller_delegate_ptr->GetTranscriptions(),
@@ -561,8 +563,9 @@ TEST_F(BabelOrcaProducerTest, TranslationsDontAffectSentTranscripts) {
 
   EXPECT_CALL(*speech_recognizer_ptr, AddObserver(&producer)).Times(1);
   EXPECT_CALL(*speech_recognizer_ptr, Start).Times(1);
-  pref_service_.SetString(prefs::kTranslateTargetLanguageCode,
-                          kTranslationTargetLocale);
+  pref_service_.SetLanguageTag(
+      prefs::kTranslateTargetLanguageCode,
+      base::i18n::GetKnownLanguageTag(kTranslationTargetLocale));
   translation_dispatcher_->InjectTranslationResult(
       translated_transcript_string);
   producer.OnLocalCaptionConfigUpdated(/*local_captions_enabled=*/true);
