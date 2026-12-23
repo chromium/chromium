@@ -3078,25 +3078,24 @@ StyleResolver::CacheSuccess StyleResolver::ApplyMatchedCache(
       *state.LayoutParentStyle(), element);
 
   PseudoId style_type = FindStyleType(element, style_request);
-  const CachedMatchedProperties::Entry* cached_matched_properties =
+  MatchedPropertiesCache::FindResult find_result =
       can_use_cache
           ? matched_properties_cache_.Find(key, element_type_for_style_adjuster,
                                            style_type, state)
-          : nullptr;
+          : MatchedPropertiesCache::FindResult{};
 
-  if (cached_matched_properties) {
+  if (find_result) {
     INCREMENT_STYLE_STATS_COUNTER(GetDocument().GetStyleEngine(),
                                   matched_property_cache_hit, 1);
 
-    const ComputedStyle* style_to_clone =
-        cached_matched_properties->computed_style.Get();
+    const ComputedStyle* style_to_clone = find_result.computed_style;
 
     InitStyle(element, style_request, *style_to_clone, style_to_clone,
               style_to_clone, state);
 
     ComputedStyleBuilder& builder = state.StyleBuilder();
 
-    if (cached_matched_properties->computed_style->CanAffectAnimations()) {
+    if (style_to_clone->CanAffectAnimations()) {
       // Need to set this flag from the cached ComputedStyle to make
       // ShouldStoreOldStyle() correctly return true. We do not collect matching
       // rules when the cache is hit, and the flag is set as part of that
@@ -3166,7 +3165,7 @@ StyleResolver::CacheSuccess StyleResolver::ApplyMatchedCache(
     }
   }
 
-  return CacheSuccess(key, cached_matched_properties);
+  return CacheSuccess(key, find_result);
 }
 
 void StyleResolver::MaybeAddToMatchedPropertiesCache(

@@ -149,11 +149,20 @@ class CORE_EXPORT MatchedPropertiesCache {
     unsigned hash_;
   };
 
-  const CachedMatchedProperties::Entry* Find(
-      const Key& key,
-      StyleAdjuster::ElementTypeForCache element_type,
-      PseudoId style_type,
-      const StyleResolverState& state);
+  struct FindResult {
+    STACK_ALLOCATED();
+
+   public:
+    const ComputedStyle* computed_style = nullptr;
+    bool is_style_adjusted = false;
+
+    explicit operator bool() const { return computed_style != nullptr; }
+  };
+
+  FindResult Find(const Key& key,
+                  StyleAdjuster::ElementTypeForCache element_type,
+                  PseudoId style_type,
+                  const StyleResolverState& state);
   void Add(const Key&,
            StyleAdjuster::ElementTypeForCache element_type,
            const ComputedStyle*,

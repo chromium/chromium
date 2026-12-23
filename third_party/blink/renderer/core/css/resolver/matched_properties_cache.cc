@@ -103,14 +103,14 @@ MatchedPropertiesCache::Key::Key(const MatchResult& result,
 MatchedPropertiesCache::Key::Key(const MatchResult& result, unsigned hash)
     : result_(result), hash_(hash) {}
 
-const CachedMatchedProperties::Entry* MatchedPropertiesCache::Find(
+MatchedPropertiesCache::FindResult MatchedPropertiesCache::Find(
     const Key& key,
     StyleAdjuster::ElementTypeForCache element_type,
     PseudoId style_type,
     const StyleResolverState& style_resolver_state) {
   Cache::iterator it = cache_.find(key.hash_);
   if (it == cache_.end()) {
-    return nullptr;
+    return {};
   }
   CachedMatchedProperties* cache_item = it->value.Get();
   if (!cache_item->CorrespondsTo(key.result_.GetMatchedProperties())) {
@@ -122,7 +122,7 @@ const CachedMatchedProperties::Entry* MatchedPropertiesCache::Find(
       cache_entries_ -= it->value->entries.size();
     }
     cache_.erase(it);
-    return nullptr;
+    return {};
   }
 
   // Scanning backwards to find the most recent entries first
@@ -251,9 +251,9 @@ const CachedMatchedProperties::Entry* MatchedPropertiesCache::Find(
     // live forever in the cache.
     cache_item->RefreshKey(key.result_.GetMatchedProperties());
 
-    return &entry;
+    return {entry.computed_style, entry.HasRunStyleAdjuster()};
   }
-  return nullptr;
+  return {};
 }
 
 bool CachedMatchedProperties::CorrespondsTo(
