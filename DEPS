@@ -431,7 +431,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling android_deps_autorolled_version
   # and whatever else without interference from each other.
-  'android_deps_autorolled_version': 'zKL2KGF5kKSjeHO5z60zSMHVilZKp1Igpb12kvxqtz8C',
+  'android_deps_autorolled_version': 'bpiUgZFZO9pkXpXsv1odga-D4WdXBOeN-K-JQb9dO3IC',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling android_sdk_emulator_version
   # and whatever else without interference from each other.
