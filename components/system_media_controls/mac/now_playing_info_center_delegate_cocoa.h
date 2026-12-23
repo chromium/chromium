@@ -13,7 +13,7 @@
 COMPONENT_EXPORT(SYSTEM_MEDIA_CONTROLS)
 @interface NowPlayingInfoCenterDelegateCocoa : NSObject
 
-- (instancetype)init;
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
 
 // Clears all "Now Playing" information.
 - (void)resetNowPlayingInfo;

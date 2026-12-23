@@ -25,7 +25,8 @@
 {
   base::apple::scoped_nsobject<id> _aRef;
 }
-- (instancetype)initWith:(id)anObject;
+- (instancetype)initWith:(id)anObject NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation ZombieCxxDestructTest
@@ -39,7 +40,8 @@
 @end
 
 @interface ZombieAssociatedObjectTest : NSObject
-- (instancetype)initWithAssociatedObject:(id)anObject;
+- (instancetype)initWithAssociatedObject:(id)anObject NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation ZombieAssociatedObjectTest

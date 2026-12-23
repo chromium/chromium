@@ -43,7 +43,9 @@ using url_session_test_util::ResponseConfig;
 @interface ResponseConfigHolder : NSObject {
   std::unique_ptr<ResponseConfig> _config;
 }
-- (instancetype)initWithConfig:(std::unique_ptr<ResponseConfig>)config;
+- (instancetype)initWithConfig:(std::unique_ptr<ResponseConfig>)config
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (ResponseConfig*)config;
 @end
 

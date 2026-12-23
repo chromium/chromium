@@ -37,7 +37,9 @@ using SSOChallengeType = enterprise_auth::URLSessionURLLoader::SSOChallengeType;
 // challenge handling, so a delegate must be used.
 @interface URLSessionRedirectEnforcer : NSObject <NSURLSessionTaskDelegate>
 @property(nonatomic, readonly) SSOChallengeType challengeType;
-- (instancetype)initWithAllowedOrigin:(url::Origin)origin;
+- (instancetype)initWithAllowedOrigin:(url::Origin)origin
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation URLSessionRedirectEnforcer {

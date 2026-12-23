@@ -39,7 +39,9 @@ COMPONENT_EXPORT(BACKGROUND_DOWNLOADER_DELEGATE)
     metricsCollectedCallback:
         (UpdateClientDelegateMetricsCollectedCallback)metricsCollectedCallback
             progressCallback:
-                (UpdateClientDelegateDownloadProgressCallback)progressCallback;
+                (UpdateClientDelegateDownloadProgressCallback)progressCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 namespace update_client {

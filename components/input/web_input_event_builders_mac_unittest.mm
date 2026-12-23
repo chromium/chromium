@@ -912,7 +912,8 @@ TEST(WebInputEventBuilderMacTest, BuildWebMouseEventsWithForwardButton) {
 - (instancetype)initWithIdentity:(id<NSObject, NSCopying>)identity
                            phase:(NSTouchPhase)phase
                             type:(NSTouchType)type
-                  windowLocation:(NSPoint)location;
+                  windowLocation:(NSPoint)location NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation FakeDirectTouch {
