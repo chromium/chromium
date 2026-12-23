@@ -67,6 +67,8 @@ class ProfilePickerView
   // and requires `ProfilePicker::Params::CanReusePickerWindow()` to be true.
   void UpdateParams(ProfilePicker::Params&& params);
 
+  base::WeakPtr<ProfilePickerView> GetWeakPtr();
+
   // ProfilePickerWebContentsHost:
   void ShowScreen(content::WebContents* contents,
                   const GURL& url,

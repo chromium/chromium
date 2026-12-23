@@ -985,11 +985,11 @@ if (enable_dice_support) {
     deps = [
       ":profile_picker_view",
       "//base",
-      "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/views/user_education",
       "//chrome/browser/user_education",
       "//components/feature_engagement/public",
       "//components/user_education/common",
+      "//ui/views",
     ]
   }
 

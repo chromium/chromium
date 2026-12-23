@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_PROFILES_PROFILE_PICKER_FEATURE_PROMO_CONTROLLER_H_
 #define CHROME_BROWSER_UI_VIEWS_PROFILES_PROFILE_PICKER_FEATURE_PROMO_CONTROLLER_H_
 
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/views/user_education/impl/non_browser_feature_promo_controller.h"
 
 class ProfilePickerView;
@@ -33,6 +34,8 @@ class ProfilePickerFeaturePromoController
       user_education::ComposingPreconditionListProvider& to_add_to,
       Priority priority,
       bool required) override;
+
+  const raw_ref<ProfilePickerView> profile_picker_view_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_PROFILES_PROFILE_PICKER_FEATURE_PROMO_CONTROLLER_H_

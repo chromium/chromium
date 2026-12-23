@@ -308,6 +308,10 @@ void ProfilePickerView::UpdateParams(ProfilePicker::Params&& params) {
   params_ = std::move(params);
 }
 
+base::WeakPtr<ProfilePickerView> ProfilePickerView::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
 void ProfilePickerView::ShowScreen(
     content::WebContents* contents,
     const GURL& url,
@@ -900,7 +904,7 @@ void ProfilePickerView::InitializeFeaturePromo(Profile* system_profile) {
       UserEducationServiceFactory::GetForBrowserContext(system_profile);
 
   feature_promo_ = std::make_unique<ProfilePickerFeaturePromoController>(
-      tracker_service, user_education_service, g_profile_picker_view);
+      tracker_service, user_education_service, this);
   feature_promo_->Init();
 }
 
