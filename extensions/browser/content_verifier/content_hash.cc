@@ -366,11 +366,12 @@ std::set<base::FilePath> ContentHash::GetMismatchedComputedHashes(
     const content_verifier_utils::CanonicalRelativePath&
         canonical_relative_path = resource_info.first;
 
-    std::string root = ComputeTreeHashRoot(hash_info.hashes,
+    std::string root = ComputeTreeHashRoot(hash_info.CopyHashes(),
                                            block_size_ / crypto::kSHA256Length);
     if (!verified_contents_->TreeHashRootEqualsForCanonicalPath(
             canonical_relative_path, root)) {
-      mismatched_hashes.insert(hash_info.relative_unix_path);
+      mismatched_hashes.insert(
+          hash_info.GetRelativeUnixPath(canonical_relative_path));
     }
   }
 

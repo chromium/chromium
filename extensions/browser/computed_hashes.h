@@ -6,13 +6,15 @@
 #define EXTENSIONS_BROWSER_COMPUTED_HASHES_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "base/containers/heap_array.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "extensions/browser/content_verifier/content_verifier_utils.h"
@@ -47,26 +49,42 @@ class ComputedHashes {
   // System specific path canonicalization is taken care of inside this class.
   class Data {
    public:
-    struct HashInfo {
-      size_t block_size;
-      std::vector<std::string> hashes;
-      // The relative unix style path.
-      // Note that we use canonicalized paths as keys to HashInfo's container
-      // `items_`.
-      //
-      // TODO(http://crbug.com/40555482#c28): Consider removing this once
-      // ContentVerifier::ShouldVerifyAnyPaths works with canonicalized relative
-      // paths.
-      base::FilePath relative_unix_path;
-      HashInfo(size_t block_size,
-               std::vector<std::string> hashes,
-               base::FilePath relative_unix_path);
+    class HashInfo {
+     public:
       ~HashInfo();
 
       HashInfo(const HashInfo&) = delete;
       HashInfo& operator=(const HashInfo&) = delete;
       HashInfo(HashInfo&&);
       HashInfo& operator=(HashInfo&&);
+
+      // Size in bytes of the blocks used to compute the hashes.
+      size_t block_size() const { return block_size_; }
+      // Number of stored SHA-256 digests.
+      size_t hash_count() const;
+      // Returns a view of the digest at `index` into the packed storage.
+      std::string_view GetHash(size_t index) const;
+      // Returns owning copies of all digests in block order.
+      std::vector<std::string> CopyHashes() const;
+      // Returns the original relative path with forward-slash separators.
+      base::FilePath GetRelativeUnixPath(
+          const CanonicalRelativePath& canonical_path) const;
+
+     private:
+      friend class Data;
+
+      HashInfo(size_t block_size,
+               std::vector<std::string> hashes,
+               const base::FilePath& relative_unix_path,
+               const CanonicalRelativePath& canonical_path);
+
+      size_t block_size_;
+      base::HeapArray<uint8_t> packed_hashes_;
+      // Retain the original spelling only if it differs from the map key.
+      // TODO(crbug.com/40555482#c28): Consider removing this once
+      // ContentVerifier::ShouldVerifyAnyPaths works with canonicalized relative
+      // paths.
+      base::FilePath noncanonical_unix_path_;
     };
     using Items = std::map<CanonicalRelativePath, HashInfo>;
 
@@ -79,7 +97,7 @@ class ComputedHashes {
     Data& operator=(Data&&);
 
     // For `relative_path`, adds hash information with `block_size` and
-    // `hashes`.
+    // `hashes`. Each hash must be a SHA-256 digest.
     // Note that `relative_path` will be canonicalized.
     void Add(const base::FilePath& relative_path,
              size_t block_size,

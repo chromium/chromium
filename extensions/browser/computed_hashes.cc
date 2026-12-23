@@ -4,7 +4,6 @@
 
 #include "extensions/browser/computed_hashes.h"
 
-#include <memory>
 #include <set>
 #include <utility>
 
@@ -15,6 +14,7 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
+#include "base/numerics/checked_math.h"
 #include "base/strings/string_view_util.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/values.h"
@@ -44,18 +44,58 @@ ComputedHashes::Data::Data(ComputedHashes::Data&& data) = default;
 ComputedHashes::Data& ComputedHashes::Data::operator=(
     ComputedHashes::Data&& data) = default;
 
-ComputedHashes::Data::HashInfo::HashInfo(size_t block_size,
-                                         std::vector<std::string> hashes,
-                                         base::FilePath relative_unix_path)
-    : block_size(block_size),
-      hashes(std::move(hashes)),
-      relative_unix_path(std::move(relative_unix_path)) {}
+ComputedHashes::Data::HashInfo::HashInfo(
+    size_t block_size,
+    std::vector<std::string> hashes,
+    const base::FilePath& relative_unix_path,
+    const CanonicalRelativePath& canonical_path)
+    : block_size_(block_size) {
+  if (relative_unix_path.value() != canonical_path.value()) {
+    noncanonical_unix_path_ = relative_unix_path;
+  }
+
+  constexpr size_t kHashSize = crypto::hash::kSha256Size;
+  packed_hashes_ = base::HeapArray<uint8_t>::Uninit(
+      base::CheckMul(hashes.size(), kHashSize).ValueOrDie());
+  for (size_t i = 0; i < hashes.size(); ++i) {
+    packed_hashes_.subspan(i * kHashSize, kHashSize)
+        .copy_from(base::as_byte_span(hashes[i]));
+  }
+}
 ComputedHashes::Data::HashInfo::~HashInfo() = default;
 
 ComputedHashes::Data::HashInfo::HashInfo(ComputedHashes::Data::HashInfo&&) =
     default;
 ComputedHashes::Data::HashInfo& ComputedHashes::Data::HashInfo::operator=(
     ComputedHashes::Data::HashInfo&&) = default;
+
+size_t ComputedHashes::Data::HashInfo::hash_count() const {
+  return packed_hashes_.size() / crypto::hash::kSha256Size;
+}
+
+std::string_view ComputedHashes::Data::HashInfo::GetHash(size_t index) const {
+  CHECK_LT(index, hash_count());
+  constexpr size_t kHashSize = crypto::hash::kSha256Size;
+  return base::as_string_view(
+      packed_hashes_.subspan(index * kHashSize, kHashSize));
+}
+
+std::vector<std::string> ComputedHashes::Data::HashInfo::CopyHashes() const {
+  const size_t count = hash_count();
+  std::vector<std::string> hashes;
+  hashes.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
+    hashes.emplace_back(GetHash(i));
+  }
+  return hashes;
+}
+
+base::FilePath ComputedHashes::Data::HashInfo::GetRelativeUnixPath(
+    const CanonicalRelativePath& canonical_path) const {
+  return noncanonical_unix_path_.empty()
+             ? base::FilePath(canonical_path.value())
+             : noncanonical_unix_path_;
+}
 
 const ComputedHashes::Data::HashInfo* ComputedHashes::Data::GetItem(
     const base::FilePath& relative_path) const {
@@ -70,9 +110,10 @@ void ComputedHashes::Data::Add(const base::FilePath& relative_path,
                                std::vector<std::string> hashes) {
   CanonicalRelativePath canonical_path =
       content_verifier_utils::CanonicalizeRelativePath(relative_path);
-  items_.insert(std::make_pair(
-      canonical_path, HashInfo(block_size, std::move(hashes),
-                               relative_path.NormalizePathSeparatorsTo('/'))));
+  HashInfo hash_info(block_size, std::move(hashes),
+                     relative_path.NormalizePathSeparatorsTo('/'),
+                     canonical_path);
+  items_.try_emplace(std::move(canonical_path), std::move(hash_info));
 }
 
 void ComputedHashes::Data::Remove(const base::FilePath& relative_path) {
@@ -165,6 +206,7 @@ std::optional<ComputedHashes> ComputedHashes::CreateFromFile(
     base::FilePath relative_path =
         base::FilePath::FromUTF8Unsafe(*relative_path_utf8);
     std::vector<std::string> hashes;
+    hashes.reserve(block_hashes->size());
 
     for (const base::Value& value : *block_hashes) {
       if (!value.is_string()) {
@@ -172,10 +214,11 @@ std::optional<ComputedHashes> ComputedHashes::CreateFromFile(
         return std::nullopt;
       }
 
-      hashes.push_back(std::string());
+      hashes.emplace_back();
       const std::string& encoded = value.GetString();
       std::string* decoded = &hashes.back();
-      if (!base::Base64Decode(encoded, decoded)) {
+      if (!base::Base64Decode(encoded, decoded) ||
+          decoded->size() != crypto::hash::kSha256Size) {
         *status = Status::PARSE_FAILED;
         return std::nullopt;
       }
@@ -242,8 +285,8 @@ bool ComputedHashes::GetHashes(const base::FilePath& relative_path,
     return false;
   }
 
-  *block_size = hash_info->block_size;
-  *hashes = hash_info->hashes;
+  *block_size = hash_info->block_size();
+  *hashes = hash_info->CopyHashes();
   return true;
 }
 
@@ -254,20 +297,18 @@ bool ComputedHashes::WriteToFile(const base::FilePath& path) const {
   }
 
   base::ListValue file_list;
-  for (const auto& resource_info : data_.items()) {
-    const Data::HashInfo& hash_info = resource_info.second;
-    int block_size = base::checked_cast<int>(hash_info.block_size);
-    const std::vector<std::string>& hashes = hash_info.hashes;
-
+  for (const auto& [canonical_path, hash_info] : data_.items()) {
+    int block_size = base::checked_cast<int>(hash_info.block_size());
+    const size_t count = hash_info.hash_count();
     base::ListValue block_hashes;
-    block_hashes.reserve(hashes.size());
-    for (const auto& hash : hashes) {
-      block_hashes.Append(base::Base64Encode(hash));
+    block_hashes.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+      block_hashes.Append(base::Base64Encode(hash_info.GetHash(i)));
     }
 
     base::DictValue dict;
     dict.Set(computed_hashes::kPathKey,
-             hash_info.relative_unix_path.AsUTF8Unsafe());
+             hash_info.GetRelativeUnixPath(canonical_path).AsUTF8Unsafe());
     dict.Set(computed_hashes::kBlockSizeKey, block_size);
     dict.Set(computed_hashes::kBlockHashesKey, std::move(block_hashes));
 

@@ -8,6 +8,7 @@
 
 #include "base/base64.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
@@ -118,6 +119,61 @@ TEST(ComputedHashesTest, ComputedHashes) {
   EXPECT_TRUE(
       computed_hashes.GetHashes(path2_fwd_slashes, &block_size, &read_hashes2));
   EXPECT_EQ(hashes2, read_hashes2);
+}
+
+TEST(ComputedHashesTest, ReserializeParsedHashes) {
+  const base::FilePath path =
+      base::FilePath(FILE_PATH_LITERAL("Foo")).AppendASCII("BAR.txt");
+  const base::FilePath empty_path(FILE_PATH_LITERAL("empty.txt"));
+  const std::vector<std::string> binary_hashes = {
+      std::string(crypto::hash::kSha256Size, '\0')};
+  constexpr size_t kBlockSize = 4096;
+  ComputedHashes computed_hashes{ComputedHashes::Data()};
+  ASSERT_TRUE(WriteThenReadComputedHashes(
+      {{path, kBlockSize, binary_hashes}, {empty_path, kBlockSize, {}}},
+      &computed_hashes));
+
+  size_t block_size = 0;
+  std::vector<std::string> hashes;
+  ASSERT_TRUE(computed_hashes.GetHashes(path, &block_size, &hashes));
+  EXPECT_EQ(kBlockSize, block_size);
+  EXPECT_EQ(binary_hashes, hashes);
+  ASSERT_TRUE(computed_hashes.GetHashes(empty_path, &block_size, &hashes));
+  EXPECT_TRUE(hashes.empty());
+
+  base::ScopedTempDir scoped_dir;
+  ASSERT_TRUE(scoped_dir.CreateUniqueTempDir());
+  const base::FilePath output = scoped_dir.GetPath().AppendASCII("hashes.json");
+  ASSERT_TRUE(computed_hashes.WriteToFile(output));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(output, &contents));
+  EXPECT_NE(contents.find("\"Foo/BAR.txt\""), std::string::npos);
+  EXPECT_NE(contents.find("\"empty.txt\""), std::string::npos);
+}
+
+TEST(ComputedHashesTest, RejectsInvalidDigestLengths) {
+  constexpr char kCacheJson[] = R"({
+    "version": 2,
+    "file_hashes": [{
+      "path": "foo.txt",
+      "block_size": 4096,
+      "block_hashes": ["%s"]
+    }]
+  })";
+  base::ScopedTempDir scoped_dir;
+  ASSERT_TRUE(scoped_dir.CreateUniqueTempDir());
+  const base::FilePath path = scoped_dir.GetPath().AppendASCII("hashes.json");
+  for (size_t length : {size_t{0}, crypto::hash::kSha256Size - 1,
+                        crypto::hash::kSha256Size + 1}) {
+    SCOPED_TRACE(length);
+    const std::string encoded = base::Base64Encode(std::string(length, '\0'));
+    const std::string contents =
+        base::StringPrintf(kCacheJson, encoded.c_str());
+    ASSERT_TRUE(base::WriteFile(path, contents));
+    ComputedHashes::Status status;
+    EXPECT_FALSE(ComputedHashes::CreateFromFile(path, &status));
+    EXPECT_EQ(ComputedHashes::Status::PARSE_FAILED, status);
+  }
 }
 
 // Note: the expected hashes used in this test were generated using linux
