@@ -89,7 +89,6 @@ class RemoteActorManualAuthFlow {
   class NeverSavedChecker;
 
   void OnNeverSavedChecked(Request request,
-                           bool default_save_to_gpm,
                            const PasswordStoreInterface* queried_store,
                            bool is_never_saved);
   void ShowDialog(content::WebContents* web_contents,
@@ -100,6 +99,9 @@ class RemoteActorManualAuthFlow {
       RemoteActorManualEntryDialogController::DialogOutcome dialog_result);
   void OnSaveCompleted(ResultCallback callback,
                        std::string gaia_id,
+                       bool caller_default_save_to_gpm,
+                       std::optional<bool> initial_save_to_gpm,
+                       bool submitted_save_to_gpm,
                        RemoteActorCredentialSavingResult result);
   void Finish(ResultCallback callback,
               RemoteActorManualAuthenticationResult result);

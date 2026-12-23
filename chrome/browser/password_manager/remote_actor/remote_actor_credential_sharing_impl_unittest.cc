@@ -3946,6 +3946,85 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     EXPECT_EQ(result.Get(), Result::kCancelled);
   }
 }
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_SaveDefaultPrefDecrementsAndResets) {
+  base::test::ScopedFeatureList enable_manual_auth(
+      features::kRemoteActorManualAuthentication);
+  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  const std::string gaia = account_info_.GetGaiaId().ToString();
+  PrefService* prefs = profile()->GetPrefs();
+  auto submit_and_expect = [&](bool caller_default, bool submit_save,
+                               bool share_ok, std::optional<bool> expected_init,
+                               Result expected_result) {
+    base::test::TestFuture<Result> result = StartManualAuthAndWaitForDialog(
+        remote, gaia, "optout.example", "task_optout", caller_default);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    EXPECT_EQ(last_manual_entry_dialog_controller_->default_save_to_gpm(),
+              expected_init);
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(share_ok));
+    last_manual_entry_dialog_controller_->Submit(u"alice", u"pw123",
+                                                 submit_save);
+    EXPECT_EQ(result.Get(), expected_result);
+  };
+
+  // Hidden toggle, caller default OFF (or omitted), and failed uploads do not
+  // write the pref.
+  EXPECT_FALSE(
+      prefs->HasPrefPath(prefs::kRemoteActorManualAuthSaveToGpmDefault));
+  prefs->SetBoolean(prefs::kCredentialsEnableService, false);
+  submit_and_expect(/*caller_default=*/true, /*submit_save=*/false,
+                    /*share_ok=*/true, std::nullopt, Result::kSuccess);
+  prefs->SetBoolean(prefs::kCredentialsEnableService, true);
+  submit_and_expect(/*caller_default=*/false, /*submit_save=*/false,
+                    /*share_ok=*/true, false, Result::kSuccess);
+  submit_and_expect(/*caller_default=*/false, /*submit_save=*/true,
+                    /*share_ok=*/true, false, Result::kSuccess);
+  submit_and_expect(/*caller_default=*/true, /*submit_save=*/false,
+                    /*share_ok=*/false, true, Result::kUploadFailed);
+  EXPECT_FALSE(
+      prefs->HasPrefPath(prefs::kRemoteActorManualAuthSaveToGpmDefault));
+  EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
+            3);
+
+  // Three consecutive opt-outs decrement 3 -> 2 -> 1 -> 0.
+  for (int expected_after : {2, 1, 0}) {
+    submit_and_expect(/*caller_default=*/true, /*submit_save=*/false,
+                      /*share_ok=*/true, true, Result::kSuccess);
+    EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
+              expected_after);
+  }
+
+  // At 0, the toggle defaults OFF (and submitting OFF stays at 0).
+  submit_and_expect(/*caller_default=*/true, /*submit_save=*/false,
+                    /*share_ok=*/true, false, Result::kSuccess);
+  EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
+            0);
+
+  // Submitting ON when caller_default is false (or omitted) does not reset.
+  submit_and_expect(/*caller_default=*/false, /*submit_save=*/true,
+                    /*share_ok=*/true, false, Result::kSuccess);
+  EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
+            0);
+
+  // Failed opt-in does not reset; successful opt-in with caller_default=true
+  // resets 0 -> 3.
+  submit_and_expect(/*caller_default=*/true, /*submit_save=*/true,
+                    /*share_ok=*/false, false, Result::kUploadFailed);
+  EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
+            0);
+  submit_and_expect(/*caller_default=*/true, /*submit_save=*/true,
+                    /*share_ok=*/true, false, Result::kSuccess);
+  EXPECT_TRUE(
+      prefs->HasPrefPath(prefs::kRemoteActorManualAuthSaveToGpmDefault));
+  EXPECT_EQ(prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault),
+            3);
+}
+
 }  // namespace
 
 }  // namespace password_manager

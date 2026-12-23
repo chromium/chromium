@@ -37,6 +37,7 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
+#include "components/password_manager/core/common/password_manager_constants.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/prefs/pref_service.h"
@@ -120,6 +121,8 @@ struct RemoteActorManualAuthFlow::Request {
   std::string gaia_id;
   url::Origin target_origin;
   std::string task_id;
+  bool caller_default_save_to_gpm = false;
+  std::optional<bool> initial_save_to_gpm;
 };
 
 class RemoteActorManualAuthFlow::NeverSavedChecker
@@ -247,6 +250,7 @@ void RemoteActorManualAuthFlow::Start(RemoteActorType actor_type,
       .gaia_id = std::move(gaia_id),
       .target_origin = std::move(target_origin),
       .task_id = std::move(task_id),
+      .caller_default_save_to_gpm = default_save_to_gpm,
   };
   PasswordStoreInterface* synced_store =
       GetReadySyncedPasswordStoreForProfile(profile, request.gaia_id);
@@ -266,8 +270,7 @@ void RemoteActorManualAuthFlow::Start(RemoteActorType actor_type,
   never_saved_checker_ = std::make_unique<NeverSavedChecker>(
       synced_store, lookup_origin,
       base::BindOnce(&RemoteActorManualAuthFlow::OnNeverSavedChecked,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(request),
-                     default_save_to_gpm));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(request)));
   never_saved_checker_->Start();
 }
 
@@ -281,7 +284,6 @@ bool RemoteActorManualAuthFlow::IsActive() const {
 
 void RemoteActorManualAuthFlow::OnNeverSavedChecked(
     Request request,
-    bool default_save_to_gpm,
     const PasswordStoreInterface* queried_store,
     bool is_never_saved) {
   never_saved_checker_.reset();
@@ -313,7 +315,8 @@ void RemoteActorManualAuthFlow::OnNeverSavedChecked(
     const bool pref_allows_default_on =
         profile->GetPrefs()->GetInteger(
             prefs::kRemoteActorManualAuthSaveToGpmDefault) > 0;
-    initial_save_to_gpm = default_save_to_gpm && pref_allows_default_on;
+    initial_save_to_gpm =
+        request.caller_default_save_to_gpm && pref_allows_default_on;
   }
   ShowDialog(web_contents, std::move(request), initial_save_to_gpm);
 }
@@ -323,6 +326,7 @@ void RemoteActorManualAuthFlow::ShowDialog(
     Request request,
     std::optional<bool> initial_save_to_gpm) {
   CHECK(web_contents);
+  request.initial_save_to_gpm = initial_save_to_gpm;
   const url::Origin target_origin = request.target_origin;
   dialog_controller_ = dialog_factory_.Run(
       web_contents, target_origin, initial_save_to_gpm,
@@ -385,21 +389,49 @@ void RemoteActorManualAuthFlow::OnDialogResult(
   params.save_to_gpm = dialog_result->save_to_gpm;
   params.save_to_passbox = true;
 
+  const bool submitted_save_to_gpm = dialog_result->save_to_gpm;
   save_controller_->Start(
       std::move(params),
       base::BindOnce(&RemoteActorManualAuthFlow::OnSaveCompleted,
                      weak_ptr_factory_.GetWeakPtr(),
-                     std::move(request.callback), std::move(request.gaia_id)));
+                     std::move(request.callback), std::move(request.gaia_id),
+                     request.caller_default_save_to_gpm,
+                     request.initial_save_to_gpm, submitted_save_to_gpm));
 }
 
 void RemoteActorManualAuthFlow::OnSaveCompleted(
     ResultCallback callback,
     std::string gaia_id,
+    bool caller_default_save_to_gpm,
+    std::optional<bool> initial_save_to_gpm,
+    bool submitted_save_to_gpm,
     RemoteActorCredentialSavingResult result) {
   save_controller_.reset();
   Profile* profile =
       Profile::FromBrowserContext(render_frame_host_->GetBrowserContext());
-  Finish(std::move(callback), ToManualAuthResult(result, profile, gaia_id));
+  const RemoteActorManualAuthenticationResult manual_auth_result =
+      ToManualAuthResult(result, profile, gaia_id);
+  // Only update the synced default pref when the caller requested default-ON
+  // (`caller_default_save_to_gpm`); callers that omit `defaultSaveToGpm` or
+  // pass `false` never decrement or reset the pref.
+  if (manual_auth_result == RemoteActorManualAuthenticationResult::kSuccess &&
+      caller_default_save_to_gpm && initial_save_to_gpm.has_value() &&
+      profile) {
+    PrefService* prefs = profile->GetPrefs();
+    const int current =
+        prefs->GetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault);
+    if (submitted_save_to_gpm) {
+      if (current < constants::kRemoteActorManualAuthSaveToGpmDefaultValue) {
+        prefs->SetInteger(
+            prefs::kRemoteActorManualAuthSaveToGpmDefault,
+            constants::kRemoteActorManualAuthSaveToGpmDefaultValue);
+      }
+    } else if (*initial_save_to_gpm && current > 0) {
+      prefs->SetInteger(prefs::kRemoteActorManualAuthSaveToGpmDefault,
+                        current - 1);
+    }
+  }
+  Finish(std::move(callback), manual_auth_result);
 }
 
 void RemoteActorManualAuthFlow::Finish(
