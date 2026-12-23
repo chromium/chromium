@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_DOWNLOAD_ANDROID_DUPLICATE_DOWNLOAD_DIALOG_BRIDGE_H_
 #define CHROME_BROWSER_DOWNLOAD_ANDROID_DUPLICATE_DOWNLOAD_DIALOG_BRIDGE_H_
 
+#include "chrome/android/chrome_jni_headers/DuplicateDownloadDialogBridge_shared_jni.h"
 #include "chrome/browser/download/android/download_callback_validator.h"
 #include "chrome/browser/download/download_target_determiner_delegate.h"
 #include "components/download/public/common/download_item.h"
@@ -39,13 +40,13 @@ class DuplicateDownloadDialogBridge : public download::DownloadItem::Observer {
             DuplicateDownloadDialogCallback callback);
 
   // Called from Java via JNI.
-  void OnConfirmed(JNIEnv* env, int64_t callback_id, bool accepted);
+  void OnConfirmed(int64_t callback_id, bool accepted);
 
  private:
   // Validator for all JNI callbacks.
   DownloadCallbackValidator validator_;
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JDuplicateDownloadDialogBridge> java_object_;
 };
 
 #endif  // CHROME_BROWSER_DOWNLOAD_ANDROID_DUPLICATE_DOWNLOAD_DIALOG_BRIDGE_H_

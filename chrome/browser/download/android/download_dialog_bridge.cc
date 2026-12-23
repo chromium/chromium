@@ -31,14 +31,14 @@ DownloadDialogResult::~DownloadDialogResult() = default;
 // DownloadDialogBridge.
 DownloadDialogBridge::DownloadDialogBridge() : is_dialog_showing_(false) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(env, Java_DownloadDialogBridge_create(
+  java_obj_.Reset(env, DownloadDialogBridgeJni::create(
                            env, reinterpret_cast<intptr_t>(this)));
   CHECK(!java_obj_.is_null(), base::NotFatalUntil::M161);
 }
 
 DownloadDialogBridge::~DownloadDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DownloadDialogBridge_destroy(env, java_obj_);
+  java_obj_->destroy(env);
 }
 
 void DownloadDialogBridge::ShowDialog(
@@ -72,15 +72,13 @@ void DownloadDialogBridge::ShowDialog(
   is_dialog_showing_ = true;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DownloadDialogBridge_showDialog(
-      env, java_obj_, native_window->GetJavaObject(),
-      static_cast<long>(total_bytes), static_cast<int>(connection_type),
-      static_cast<int>(dialog_type), suggested_path.AsUTF8Unsafe(),
-      profile->GetJavaObject());
+  java_obj_->showDialog(
+      env, native_window->GetJavaObject(), static_cast<long>(total_bytes),
+      static_cast<int>(connection_type), static_cast<int>(dialog_type),
+      suggested_path.AsUTF8Unsafe(), profile->GetJavaObject());
 }
 
-void DownloadDialogBridge::OnComplete(JNIEnv* env,
-                                      const std::string& returned_path,
+void DownloadDialogBridge::OnComplete(const std::string& returned_path,
                                       bool did_user_confirm) {
   DownloadDialogResult dialog_result;
   dialog_result.location_result =
@@ -93,7 +91,7 @@ void DownloadDialogBridge::OnComplete(JNIEnv* env,
   is_dialog_showing_ = false;
 }
 
-void DownloadDialogBridge::OnCanceled(JNIEnv* env) {
+void DownloadDialogBridge::OnCanceled() {
   if (dialog_callback_) {
     DownloadDialogResult dialog_result;
     dialog_result.location_result = DownloadLocationDialogResult::USER_CANCELED;
@@ -114,7 +112,6 @@ void DownloadDialogBridge::CompleteSelection(DownloadDialogResult result) {
 
 // static
 static void JNI_DownloadDialogBridge_SetDownloadAndSaveFileDefaultDirectory(
-    JNIEnv* env,
     jni_zero::JavaRef<JPrefService> jpref_service,
     const std::string& directory) {
   PrefService* pref_service =

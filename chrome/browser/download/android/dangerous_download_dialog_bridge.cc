@@ -25,12 +25,11 @@
 DangerousDownloadDialogBridge::DangerousDownloadDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
-      Java_DangerousDownloadDialogBridge_create(env, jni_zero::MakeRaw(this)));
+      DangerousDownloadDialogBridgeJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 DangerousDownloadDialogBridge::~DangerousDownloadDialogBridge() {
-  Java_DangerousDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                             java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void DangerousDownloadDialogBridge::Show(download::DownloadItem* download_item,
@@ -45,9 +44,8 @@ void DangerousDownloadDialogBridge::Show(download::DownloadItem* download_item,
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_DangerousDownloadDialogBridge_showDialog(
-      env, java_object_,
-      window_android ? window_android->GetJavaObject() : nullptr,
+  java_object_->showDialog(
+      env, window_android ? window_android->GetJavaObject() : nullptr,
       download_item->GetGuid(),
       base::UTF8ToUTF16(download_item->GetFileNameToReportUser().value()),
       download_item->GetTotalBytes(),
@@ -79,8 +77,7 @@ void DangerousDownloadDialogBridge::DismissDialog(
     download_observations_.RemoveObservation(download_item);
     download_items_.erase(iter);
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_DangerousDownloadDialogBridge_dismissDialog(env, java_object_,
-                                                     download_item->GetGuid());
+    java_object_->dismissDialog(env, download_item->GetGuid());
   }
 }
 

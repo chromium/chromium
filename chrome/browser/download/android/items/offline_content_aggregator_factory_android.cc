@@ -16,16 +16,19 @@
 #include "chrome/browser/download/android/jni_headers/OfflineContentAggregatorFactory_jni.h"
 
 // Takes a Java Profile and returns a Java OfflineContentAggregatorBridge.
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_OfflineContentAggregatorFactory_GetOfflineContentAggregator(JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JOfflineContentProvider>
+JNI_OfflineContentAggregatorFactory_GetOfflineContentAggregator() {
   ProfileKey* profile_key = ::android::GetLastUsedRegularProfileKey();
   CHECK(profile_key, base::NotFatalUntil::M161);
   offline_items_collection::OfflineContentAggregator* aggregator =
       OfflineContentAggregatorFactory::GetInstance()->GetForKey(profile_key);
   offline_pages::android::OfflinePageDownloadBridge::EnsureInitialized(
       profile_key);
+  // `OfflineContentAggregatorBridge` implements `OfflineContentProvider`; JNI
+  // mirror types have a flat hierarchy.
   return offline_items_collection::android::OfflineContentAggregatorBridge::
-      GetBridgeForOfflineContentAggregator(aggregator);
+      GetBridgeForOfflineContentAggregator(aggregator)
+          .As<JOfflineContentProvider>();
 }
 
 DEFINE_JNI(OfflineContentAggregatorFactory)

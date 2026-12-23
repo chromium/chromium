@@ -33,13 +33,13 @@ void DownloadManagerBridge::AddCompletedDownload(
   intptr_t callback_id = reinterpret_cast<intptr_t>(
       new AddCompletedDownloadCallback(std::move(callback)));
 
-  Java_DownloadManagerBridge_addCompletedDownload(env, callback_id);
+  DownloadManagerBridgeJni::addCompletedDownload(env, callback_id);
 }
 
 void DownloadManagerBridge::RemoveCompletedDownload(
     download::DownloadItem* download) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DownloadManagerBridge_removeCompletedDownload(
+  DownloadManagerBridgeJni::removeCompletedDownload(
       env, download->GetGuid(), download->GetFileExternallyRemoved());
 }
 

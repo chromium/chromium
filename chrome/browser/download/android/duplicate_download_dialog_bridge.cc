@@ -33,12 +33,11 @@ DuplicateDownloadDialogBridge* DuplicateDownloadDialogBridge::GetInstance() {
 DuplicateDownloadDialogBridge::DuplicateDownloadDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
-      Java_DuplicateDownloadDialogBridge_create(env, jni_zero::MakeRaw(this)));
+      DuplicateDownloadDialogBridgeJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 DuplicateDownloadDialogBridge::~DuplicateDownloadDialogBridge() {
-  Java_DuplicateDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                             java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void DuplicateDownloadDialogBridge::Show(
@@ -50,7 +49,7 @@ void DuplicateDownloadDialogBridge::Show(
     DuplicateDownloadDialogCallback callback) {
   CHECK(web_contents, base::NotFatalUntil::M161);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> j_otr_profile_id;
+  jni_zero::ScopedJavaLocalRef<JOtrProfileId> j_otr_profile_id;
   ui::WindowAndroid* window_android = web_contents->GetTopLevelNativeWindow();
   if (!window_android) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -73,13 +72,12 @@ void DuplicateDownloadDialogBridge::Show(
   int64_t callback_id = reinterpret_cast<int64_t>(
       new DuplicateDownloadDialogCallback(std::move(callback)));
   validator_.AddJavaCallback(callback_id);
-  Java_DuplicateDownloadDialogBridge_showDialog(
-      env, java_object_, window_android->GetJavaObject(), file_path, page_url,
-      total_bytes, duplicate_request_exists, j_otr_profile_id, callback_id);
+  java_object_->showDialog(env, window_android->GetJavaObject(), file_path,
+                           page_url, total_bytes, duplicate_request_exists,
+                           j_otr_profile_id, callback_id);
 }
 
-void DuplicateDownloadDialogBridge::OnConfirmed(JNIEnv* env,
-                                                int64_t callback_id,
+void DuplicateDownloadDialogBridge::OnConfirmed(int64_t callback_id,
                                                 bool accepted) {
   if (!validator_.ValidateAndClearJavaCallback(callback_id))
     return;

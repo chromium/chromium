@@ -25,7 +25,6 @@
 #include "content/public/test/mock_download_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 using ::testing::_;
@@ -65,10 +64,9 @@ class DownloadManagerServiceTest : public testing::Test {
   }
 
   void StartDownload(std::string download_guid) {
-    JNIEnv* env = jni_zero::AttachCurrentThread();
     service_->set_resume_callback_for_testing(base::BindOnce(
         &DownloadManagerServiceTest::OnResumptionDone, base::Unretained(this)));
-    service_->ResumeDownload(env, download_guid, profile_.GetProfileKey());
+    service_->ResumeDownload(download_guid, profile_.GetProfileKey());
     EXPECT_FALSE(success_);
     service_->OnDownloadsInitialized(&coordinator_, false);
     run_loop_.Run();
@@ -166,14 +164,12 @@ TEST_F(DownloadManagerServiceTest, DirectResumeAfterPendingDownloadsLoaded) {
   EXPECT_TRUE(is_pending_downloads_loaded());
   EXPECT_FALSE(is_manager_initialized());
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
   bool resume_succeeded = false;
   SetResumeCallback(base::BindOnce(
       [](bool* out, bool result) { *out = result; }, &resume_succeeded));
   EXPECT_CALL(*item, Resume(/*user_resume=*/true)).Times(1);
 
-  service_->ResumeDownload(env, "resume-direct", profile_.GetProfileKey());
+  service_->ResumeDownload("resume-direct", profile_.GetProfileKey());
   EXPECT_TRUE(resume_succeeded);
   EXPECT_TRUE(pending_actions().empty());
 }
@@ -182,10 +178,9 @@ TEST_F(DownloadManagerServiceTest, DirectResumeAfterPendingDownloadsLoaded) {
 // downloads finish loading.
 TEST_F(DownloadManagerServiceTest, PauseDownloadQueuedAndReplayed) {
   download::MockDownloadItem* item = AddDownloadItem("pause-queued");
-  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   EXPECT_CALL(*item, Pause()).Times(0);
-  service_->PauseDownload(env, "pause-queued", profile_.GetProfileKey());
+  service_->PauseDownload("pause-queued", profile_.GetProfileKey());
   EXPECT_THAT(pending_actions(),
               Contains(Pair("pause-queued", DownloadAction::PAUSE)));
   testing::Mock::VerifyAndClearExpectations(item);
@@ -201,21 +196,18 @@ TEST_F(DownloadManagerServiceTest, PauseDownloadDirectAndMissingItem) {
   download::MockDownloadItem* item = AddDownloadItem("pause-direct");
   FinishInitialization(/*active_downloads_only=*/true);
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
   EXPECT_CALL(*item, Pause()).Times(1);
-  service_->PauseDownload(env, "pause-direct", profile_.GetProfileKey());
-  service_->PauseDownload(env, "missing-guid", profile_.GetProfileKey());
+  service_->PauseDownload("pause-direct", profile_.GetProfileKey());
+  service_->PauseDownload("missing-guid", profile_.GetProfileKey());
 }
 
 // Test that CancelDownload queues before initialization and replays on
 // initialization.
 TEST_F(DownloadManagerServiceTest, CancelDownloadQueuedAndReplayed) {
   download::MockDownloadItem* item = AddDownloadItem("cancel-queued");
-  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   EXPECT_CALL(*item, Cancel(_)).Times(0);
-  service_->CancelDownload(env, "cancel-queued", profile_.GetProfileKey());
+  service_->CancelDownload("cancel-queued", profile_.GetProfileKey());
   EXPECT_THAT(pending_actions(),
               Contains(Pair("cancel-queued", DownloadAction::CANCEL)));
   testing::Mock::VerifyAndClearExpectations(item);
@@ -231,24 +223,21 @@ TEST_F(DownloadManagerServiceTest, CancelDownloadDirectAndMissingItem) {
   download::MockDownloadItem* item = AddDownloadItem("cancel-direct");
   FinishInitialization(/*active_downloads_only=*/true);
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
   EXPECT_CALL(*item, Cancel(/*user_cancel=*/true)).Times(1);
-  service_->CancelDownload(env, "cancel-direct", profile_.GetProfileKey());
-  service_->CancelDownload(env, "missing-guid", profile_.GetProfileKey());
+  service_->CancelDownload("cancel-direct", profile_.GetProfileKey());
+  service_->CancelDownload("missing-guid", profile_.GetProfileKey());
 }
 
 // Test that RemoveDownload queues until full manager initialization, then
 // executes directly and safely ignores missing items.
 TEST_F(DownloadManagerServiceTest, RemoveDownloadQueuedUntilFullInit) {
   download::MockDownloadItem* item = AddDownloadItem("remove-item");
-  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Even after active_downloads_only loads, RemoveDownload requires full
   // manager initialization.
   FinishInitialization(/*active_downloads_only=*/true);
   EXPECT_CALL(*item, Remove()).Times(0);
-  service_->RemoveDownload(env, "remove-item", profile_.GetProfileKey());
+  service_->RemoveDownload("remove-item", profile_.GetProfileKey());
   EXPECT_THAT(pending_actions(),
               Contains(Pair("remove-item", DownloadAction::REMOVE)));
   testing::Mock::VerifyAndClearExpectations(item);
@@ -263,8 +252,8 @@ TEST_F(DownloadManagerServiceTest, RemoveDownloadQueuedUntilFullInit) {
   EXPECT_TRUE(is_manager_initialized());
 
   EXPECT_CALL(*item, Remove()).Times(1);
-  service_->RemoveDownload(env, "remove-item", profile_.GetProfileKey());
-  service_->RemoveDownload(env, "missing-guid", profile_.GetProfileKey());
+  service_->RemoveDownload("remove-item", profile_.GetProfileKey());
+  service_->RemoveDownload("missing-guid", profile_.GetProfileKey());
 }
 
 // Test that EnqueueDownloadAction coalesces conflicting pending actions per
@@ -278,31 +267,30 @@ TEST_F(DownloadManagerServiceTest, EnqueueDownloadActionCoalescing) {
   download::MockDownloadItem* cancel_then_pause = AddDownloadItem("guid-cp");
   download::MockDownloadItem* pause_remove_cancel = AddDownloadItem("guid-prc");
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKey* key = profile_.GetProfileKey();
 
-  service_->ResumeDownload(env, "guid-rp", key);
-  service_->PauseDownload(env, "guid-rp", key);
+  service_->ResumeDownload("guid-rp", key);
+  service_->PauseDownload("guid-rp", key);
 
-  service_->PauseDownload(env, "guid-pr", key);
-  service_->ResumeDownload(env, "guid-pr", key);
+  service_->PauseDownload("guid-pr", key);
+  service_->ResumeDownload("guid-pr", key);
 
-  service_->ResumeDownload(env, "guid-rc", key);
-  service_->CancelDownload(env, "guid-rc", key);
+  service_->ResumeDownload("guid-rc", key);
+  service_->CancelDownload("guid-rc", key);
 
-  service_->CancelDownload(env, "guid-cr", key);
-  service_->ResumeDownload(env, "guid-cr", key);
+  service_->CancelDownload("guid-cr", key);
+  service_->ResumeDownload("guid-cr", key);
 
-  service_->CancelDownload(env, "guid-cp", key);
-  service_->PauseDownload(env, "guid-cp", key);
+  service_->CancelDownload("guid-cp", key);
+  service_->PauseDownload("guid-cp", key);
 
-  service_->PauseDownload(env, "guid-prc", key);
-  service_->RemoveDownload(env, "guid-prc", key);
-  service_->ResumeDownload(env, "guid-prc", key);
-  service_->PauseDownload(env, "guid-prc", key);
+  service_->PauseDownload("guid-prc", key);
+  service_->RemoveDownload("guid-prc", key);
+  service_->ResumeDownload("guid-prc", key);
+  service_->PauseDownload("guid-prc", key);
   EXPECT_THAT(pending_actions(),
               Contains(Pair("guid-prc", DownloadAction::REMOVE)));
-  service_->CancelDownload(env, "guid-prc", key);
+  service_->CancelDownload("guid-prc", key);
 
   EXPECT_CALL(*resume_then_pause, Pause()).Times(1);
   EXPECT_CALL(*resume_then_pause, Resume(_)).Times(0);
@@ -347,7 +335,6 @@ TEST_F(DownloadManagerServiceTest,
 }
 
 TEST_F(DownloadManagerServiceTest, CheckForExternallyRemovedDownloads) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKey* regular_key = profile_.GetProfileKey();
 
   auto init_otr_coordinator =
@@ -384,7 +371,7 @@ TEST_F(DownloadManagerServiceTest, CheckForExternallyRemovedDownloads) {
         .Times(primary_otr_calls);
     EXPECT_CALL(non_primary_otr_manager, CheckForHistoryFilesRemoval())
         .Times(non_primary_otr_calls);
-    service_->CheckForExternallyRemovedDownloads(env, key);
+    service_->CheckForExternallyRemovedDownloads(key);
     testing::Mock::VerifyAndClearExpectations(&manager_);
     testing::Mock::VerifyAndClearExpectations(&primary_otr_manager);
     testing::Mock::VerifyAndClearExpectations(&non_primary_otr_manager);

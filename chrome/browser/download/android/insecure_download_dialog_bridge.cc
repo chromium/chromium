@@ -33,12 +33,11 @@ InsecureDownloadDialogBridge* InsecureDownloadDialogBridge::GetInstance() {
 InsecureDownloadDialogBridge::InsecureDownloadDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
-      Java_InsecureDownloadDialogBridge_create(env, jni_zero::MakeRaw(this)));
+      InsecureDownloadDialogBridgeJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 InsecureDownloadDialogBridge::~InsecureDownloadDialogBridge() {
-  Java_InsecureDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                            java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void InsecureDownloadDialogBridge::CreateDialog(
@@ -51,15 +50,13 @@ void InsecureDownloadDialogBridge::CreateDialog(
       new InsecureDownloadDialogCallback(std::move(callback)));
   validator_.AddJavaCallback(callback_id);
 
-  Java_InsecureDownloadDialogBridge_showDialog(
-      env, java_object_,
-      window_android ? window_android->GetJavaObject() : nullptr,
+  java_object_->showDialog(
+      env, window_android ? window_android->GetJavaObject() : nullptr,
       base::UTF8ToUTF16(base_name.value()), download->GetTotalBytes(),
       callback_id);
 }
 
-void InsecureDownloadDialogBridge::OnConfirmed(JNIEnv* env,
-                                               int64_t callback_id,
+void InsecureDownloadDialogBridge::OnConfirmed(int64_t callback_id,
                                                bool accepted) {
   if (!validator_.ValidateAndClearJavaCallback(callback_id))
     return;

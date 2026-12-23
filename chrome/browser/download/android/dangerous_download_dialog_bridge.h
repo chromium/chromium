@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
+#include "chrome/browser/download/android/jni_headers/DangerousDownloadDialogBridge_shared_jni.h"
 #include "components/download/public/common/download_item.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -53,7 +54,7 @@ class DangerousDownloadDialogBridge : public download::DownloadItem::Observer {
   std::vector<raw_ptr<download::DownloadItem>> download_items_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JDangerousDownloadDialogBridge> java_object_;
 
   base::ScopedMultiSourceObservation<download::DownloadItem,
                                      download::DownloadItem::Observer>

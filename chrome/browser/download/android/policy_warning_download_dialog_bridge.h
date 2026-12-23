@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
+#include "chrome/browser/download/android/jni_headers/PolicyWarningDownloadDialogBridge_shared_jni.h"
 #include "components/download/public/common/download_item.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -34,10 +35,10 @@ class PolicyWarningDownloadDialogBridge
             ui::WindowAndroid* window_android);
 
   // Called from Java via JNI.
-  void Accepted(JNIEnv* env, const std::string& download_guid);
+  void Accepted(const std::string& download_guid);
 
   // Called from Java via JNI.
-  void Cancelled(JNIEnv* env, const std::string& download_guid);
+  void Cancelled(const std::string& download_guid);
 
   // download::DownloadItem::Observer:
   void OnDownloadDestroyed(download::DownloadItem* download_item) override;
@@ -48,7 +49,8 @@ class PolicyWarningDownloadDialogBridge
   std::vector<raw_ptr<download::DownloadItem>> download_items_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JPolicyWarningDownloadDialogBridge>
+      java_object_;
 
   base::ScopedMultiSourceObservation<download::DownloadItem,
                                      download::DownloadItem::Observer>

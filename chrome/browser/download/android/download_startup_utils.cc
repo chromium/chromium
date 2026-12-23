@@ -4,7 +4,6 @@
 
 #include "chrome/browser/download/android/download_startup_utils.h"
 
-#include <jni.h>
 #include <utility>
 
 #include "chrome/browser/android/profile_key_startup_accessor.h"
@@ -16,7 +15,6 @@
 #include "chrome/browser/download/android/jni_headers/DownloadStartupUtils_jni.h"
 
 static void JNI_DownloadStartupUtils_EnsureDownloadSystemInitialized(
-    JNIEnv* env,
     bool is_full_browser_started,
     bool is_off_the_record) {
   DCHECK(is_full_browser_started || !is_off_the_record)

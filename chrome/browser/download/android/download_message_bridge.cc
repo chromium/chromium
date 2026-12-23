@@ -20,7 +20,7 @@ void DownloadMessageBridge::ShowIncognitoDownloadMessage(
     DownloadMessageRequestCallback callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(!callback.is_null());
-  Java_DownloadMessageBridge_showIncognitoDownloadMessage(
+  DownloadMessageBridgeJni::showIncognitoDownloadMessage(
       env, window_android ? window_android->GetJavaObject() : nullptr,
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
@@ -35,7 +35,7 @@ void DownloadMessageBridge::ShowUnsupportedDownloadMessage(
     return;
   }
 
-  Java_DownloadMessageBridge_showUnsupportedDownloadMessage(
+  DownloadMessageBridgeJni::showUnsupportedDownloadMessage(
       env, window_android->GetJavaObject());
 }
 

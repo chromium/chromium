@@ -14,7 +14,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/singleton.h"
 #include "base/scoped_multi_source_observation.h"
+#include "chrome/android/chrome_jni_headers/DownloadManagerService_shared_jni.h"
 #include "chrome/browser/download/android/download_open_source.h"
+#include "chrome/browser/download/android/jni_headers/DownloadInfo_shared_jni.h"
 #include "chrome/browser/download/download_manager_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_observer.h"
@@ -44,7 +46,7 @@ class DownloadManagerService
 
   static DownloadManagerService* GetInstance();
 
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaDownloadInfo(
+  static jni_zero::ScopedJavaLocalRef<JDownloadInfo> CreateJavaDownloadInfo(
       JNIEnv* env,
       download::DownloadItem* item);
 
@@ -58,65 +60,56 @@ class DownloadManagerService
   // Called to Initialize this object. If |is_profile_added| is false,
   // it means only a minimal browser is launched. OnProfileAdded() will
   // be called later when the profile is added.
-  void Init(JNIEnv* env, jni_zero::JavaRef<jobject> obj, bool is_profile_added);
+  void Init(jni_zero::JavaRef<JDownloadManagerService> obj,
+            bool is_profile_added);
 
   // Called when the profile is added to the ProfileManager and fully
   // initialized.
-  void OnProfileAdded(JNIEnv* env, Profile* profile);
-
   void OnProfileAdded(Profile* profile);
 
   // Called to open a given download item.
   void OpenDownload(download::DownloadItem* download, int source);
 
   // Called to open a download item whose GUID is equal to |jdownload_guid|.
-  void OpenDownload(JNIEnv* env,
-                    const std::string& download_guid,
+  void OpenDownload(const std::string& download_guid,
                     ProfileKey* profile_key,
                     int32_t source);
 
   // Called to resume downloading the item that has GUID equal to
   // |jdownload_guid|..
-  void ResumeDownload(JNIEnv* env,
-                      const std::string& download_guid,
+  void ResumeDownload(const std::string& download_guid,
                       ProfileKey* profile_key);
 
   // Called to cancel a download item that has GUID equal to |jdownload_guid|.
   // If the DownloadItem is not yet created, retry after a while.
-  void CancelDownload(JNIEnv* env,
-                      const std::string& download_guid,
+  void CancelDownload(const std::string& download_guid,
                       ProfileKey* profile_key);
 
   // Called to pause a download item that has GUID equal to |jdownload_guid|.
   // If the DownloadItem is not yet created, do nothing as it is already paused.
-  void PauseDownload(JNIEnv* env,
-                     const std::string& download_guid,
-                     ProfileKey* profile_key);
+  void PauseDownload(const std::string& download_guid, ProfileKey* profile_key);
 
   // Called to remove a download item that has GUID equal to |jdownload_guid|.
-  void RemoveDownload(JNIEnv* env,
-                      const std::string& download_guid,
+  void RemoveDownload(const std::string& download_guid,
                       ProfileKey* profile_key);
 
   // Called to rename a download item that has GUID equal to |id|.
-  void RenameDownload(JNIEnv* env,
-                      const std::string& id,
+  void RenameDownload(const std::string& id,
                       const std::string& name,
-                      jni_zero::JavaRef<jobject> callback,
+                      jni_zero::JavaRef<JCallback<JInteger>> callback,
                       ProfileKey* profile_key);
 
   // Called to request that the DownloadManagerService return data about all
   // downloads in the user's history.
-  void GetAllDownloads(JNIEnv* env, ProfileKey* profile_key);
+  void GetAllDownloads(ProfileKey* profile_key);
 
   // Called to update the last access time associated with a download.
-  void UpdateLastAccessTime(JNIEnv* env,
-                            const std::string& download_guid,
+  void UpdateLastAccessTime(const std::string& download_guid,
                             ProfileKey* profile_key);
 
   // Checks whether any completed downloads for |profile_key| have been
   // removed outside Chrome.
-  void CheckForExternallyRemovedDownloads(JNIEnv* env, ProfileKey* profile_key);
+  void CheckForExternallyRemovedDownloads(ProfileKey* profile_key);
 
   // AllDownloadEventNotifier::Observer methods.
   void OnDownloadsInitialized(
@@ -139,8 +132,7 @@ class DownloadManagerService
 
   // Called by the java code to create and insert an interrupted download to
   // |in_progress_manager_| for testing purpose.
-  void CreateInterruptedDownloadForTest(JNIEnv* env,
-                                        const std::string& url,
+  void CreateInterruptedDownloadForTest(const std::string& url,
                                         const std::string& download_guid,
                                         const std::string& target_path);
 
@@ -226,7 +218,7 @@ class DownloadManagerService
   void InitializeForProfile(ProfileKey* profile_key);
 
   // Reference to the Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JDownloadManagerService> java_ref_;
 
   bool is_manager_initialized_;
   bool is_pending_downloads_loaded_;

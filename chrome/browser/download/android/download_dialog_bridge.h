@@ -9,6 +9,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
+#include "chrome/browser/download/android/jni_headers/DownloadDialogBridge_shared_jni.h"
 #include "chrome/browser/download/download_dialog_types.h"
 #include "net/base/network_change_notifier.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -51,18 +52,16 @@ class DownloadDialogBridge {
       Profile* profile,
       DialogCallback dialog_callback);
 
-  void OnComplete(JNIEnv* env,
-                  const std::string& returned_path,
-                  bool did_user_confirm);
+  void OnComplete(const std::string& returned_path, bool did_user_confirm);
 
-  void OnCanceled(JNIEnv* env);
+  void OnCanceled();
 
  private:
   // Called when the user finished the selections from download dialog.
   void CompleteSelection(DownloadDialogResult result);
 
   bool is_dialog_showing_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JDownloadDialogBridge> java_obj_;
   DialogCallback dialog_callback_;
 };
 

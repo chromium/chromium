@@ -103,6 +103,8 @@ source_set("download") {
     ]
 
     public_deps += [
+      "//chrome/android:chrome_jni_headers",
+      "//chrome/browser/download/android:jni_headers",
       "//components/safe_browsing/android:safe_browsing_api_handler",
       "//components/safe_browsing/android:safe_browsing_api_handler_util",
     ]
@@ -269,12 +271,10 @@ source_set("impl") {
     ]
 
     deps += [
-      "//chrome/android:jni_headers",
       "//chrome/browser:chrome_content_browser_client",
       "//chrome/browser/android:profile_key_startup_accessor",
       "//chrome/browser/android:resource_mapper",
       "//chrome/browser/android:tabs_public",
-      "//chrome/browser/download/android:jni_headers",
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/offline_pages:impl",
       "//chrome/browser/permissions",
@@ -558,7 +558,6 @@ source_set("unit_tests") {
     ]
     deps += [
       "//chrome/browser/android:profile_key_startup_accessor",
-      "//chrome/browser/download/android:jni_headers",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/android/tab_model:test_support",
       "//ui/android",

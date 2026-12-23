@@ -42,17 +42,17 @@ constexpr int kDefaultAutoResumptionSizeLimit = 10 * 1024 * 1024;  // 10 MB
 
 bool IsGenericMimeType(const std::string& mime_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MimeUtils_isGenericMimeType(env, mime_type);
+  return MimeUtilsJni::isGenericMimeType(env, mime_type);
 }
 
 bool CanAutoOpenMimeType(const std::string& mime_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MimeUtils_canAutoOpenMimeType(env, mime_type);
+  return MimeUtilsJni::canAutoOpenMimeType(env, mime_type);
 }
 
 std::string GetPlatformExtensionForMimeType(const std::string& mime_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MimeUtils_getPlatformExtensionForMimeType(env, mime_type);
+  return MimeUtilsJni::getPlatformExtensionForMimeType(env, mime_type);
 }
 
 std::optional<std::string> NormalizeAndValidateMimeType(
@@ -128,7 +128,7 @@ base::FilePath DownloadUtils::GetUriStringForPath(
     const base::FilePath& file_path) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto uri_string =
-      Java_DownloadUtils_getUriStringForPath(env, file_path.AsUTF8Unsafe());
+      DownloadUtilsJni::getUriStringForPath(env, file_path.AsUTF8Unsafe());
   return base::FilePath(uri_string);
 }
 
@@ -146,13 +146,13 @@ void DownloadUtils::OpenDownload(download::DownloadItem* item,
   std::string original_url = item->GetOriginalUrl().SchemeIs(url::kDataScheme)
                                  ? std::string()
                                  : item->GetOriginalUrl().spec();
-  jni_zero::ScopedJavaLocalRef<jobject> otr_profile_id;
+  jni_zero::ScopedJavaLocalRef<JOtrProfileId> otr_profile_id;
   if (browser_context && browser_context->IsOffTheRecord()) {
     Profile* profile = Profile::FromBrowserContext(browser_context);
     otr_profile_id = profile->GetOTRProfileID().ConvertToJavaOTRProfileID(env);
   }
 
-  Java_DownloadUtils_openDownload(
+  DownloadUtilsJni::openDownload(
       env, item->GetTargetFilePath().value(), item->GetMimeType(),
       item->GetGuid(), otr_profile_id, original_url,
       item->GetReferrerUrl().spec(), static_cast<int32_t>(open_source),
@@ -164,8 +164,8 @@ std::string DownloadUtils::RemapGenericMimeType(const std::string& mime_type,
                                                 const GURL& url,
                                                 const std::string& file_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MimeUtils_remapGenericMimeType(env, mime_type, url.spec(),
-                                             file_name);
+  return MimeUtilsJni::remapGenericMimeType(env, mime_type, url.spec(),
+                                            file_name);
 }
 
 // static

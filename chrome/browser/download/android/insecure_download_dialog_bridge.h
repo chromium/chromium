@@ -10,6 +10,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/download/android/download_callback_validator.h"
+#include "chrome/browser/download/android/jni_headers/InsecureDownloadDialogBridge_shared_jni.h"
 #include "components/download/public/common/download_item.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -40,7 +41,7 @@ class InsecureDownloadDialogBridge : public download::DownloadItem::Observer {
                     InsecureDownloadDialogCallback callback);
 
   // Called from Java via JNI.
-  void OnConfirmed(JNIEnv* env, int64_t callback_id, bool accepted);
+  void OnConfirmed(int64_t callback_id, bool accepted);
 
  private:
   // Download items that are requesting the dialog. Could get deleted while
@@ -51,7 +52,7 @@ class InsecureDownloadDialogBridge : public download::DownloadItem::Observer {
   DownloadCallbackValidator validator_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JInsecureDownloadDialogBridge> java_object_;
 };
 
 #endif  // CHROME_BROWSER_DOWNLOAD_ANDROID_INSECURE_DOWNLOAD_DIALOG_BRIDGE_H_

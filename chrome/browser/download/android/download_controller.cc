@@ -461,7 +461,7 @@ void DownloadController::StartAndroidDownload(
                                 std::string(),  // suggested_name
                                 info.original_mime_type, default_file_name_);
 
-  Java_DownloadController_enqueueAndroidDownloadManagerRequest(
+  DownloadControllerJni::enqueueAndroidDownloadManagerRequest(
       env, info.url, info.user_agent, file_name, info.original_mime_type,
       info.cookie, info.referer);
 
@@ -483,9 +483,9 @@ void DownloadController::OnDownloadStarted(DownloadItem* download_item) {
       TabAndroid* tab = TabAndroid::FromWebContents(web_contents);
       if (tab) {
         JNIEnv* env = jni_zero::AttachCurrentThread();
-        ScopedJavaLocalRef<jobject> j_item =
+        ScopedJavaLocalRef<JDownloadInfo> j_item =
             DownloadManagerService::CreateJavaDownloadInfo(env, download_item);
-        Java_DownloadController_onPdfDownloadStarted(
+        DownloadControllerJni::onPdfDownloadStarted(
             env, tab->GetJavaObject(), j_item,
             download_item->GetRequestInitiator());
         should_cancel_download = false;
@@ -652,7 +652,7 @@ void DownloadController::EnableVerifyAppsDone(
 
 void DownloadController::OnDownloadComplete(download::DownloadItem* item) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_item =
+  ScopedJavaLocalRef<JDownloadInfo> j_item =
       DownloadManagerService::CreateJavaDownloadInfo(env, item);
   // Multiple OnDownloadUpdated() notifications may be issued while the
   // download is in the COMPLETE state. Only handle one.
@@ -677,13 +677,13 @@ void DownloadController::OnDownloadComplete(download::DownloadItem* item) {
         (status == download::DownloadItem::InsecureDownloadStatus::SAFE ||
          status == download::DownloadItem::InsecureDownloadStatus::VALIDATED);
   }
-  Java_DownloadController_onDownloadCompleted(
+  DownloadControllerJni::onDownloadCompleted(
       env, tab ? tab->GetJavaObject() : nullptr, j_item, is_download_safe);
 }
 
 void DownloadController::OnDownloadFailed(download::DownloadItem* item) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_item =
+  ScopedJavaLocalRef<JDownloadInfo> j_item =
       DownloadManagerService::CreateJavaDownloadInfo(env, item);
   // Keep observing resumable downloads so a later auto-resumption still
   // reaches OnDownloadComplete(); otherwise stop observing, as the
@@ -699,7 +699,7 @@ void DownloadController::OnDownloadFailed(download::DownloadItem* item) {
   if (web_contents) {
     tab = TabAndroid::FromWebContents(web_contents);
   }
-  Java_DownloadController_onDownloadFailed(
+  DownloadControllerJni::onDownloadFailed(
       env, tab ? tab->GetJavaObject() : nullptr, j_item);
 }
 

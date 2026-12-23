@@ -29,24 +29,21 @@ OpenDownloadDialogBridge::OpenDownloadDialogBridge(
     OpenDownloadDialogBridgeDelegate* delegate)
     : delegate_(delegate) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_OpenDownloadDialogBridge_create(
+  java_object_.Reset(OpenDownloadDialogBridgeJni::create(
       env, reinterpret_cast<intptr_t>(this)));
 }
 
 OpenDownloadDialogBridge::~OpenDownloadDialogBridge() {
-  Java_OpenDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                        java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void OpenDownloadDialogBridge::Show(Profile* profile,
                                     const std::string& download_guid) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OpenDownloadDialogBridge_showDialog(
-      env, java_object_, profile->GetJavaObject(), download_guid);
+  java_object_->showDialog(env, profile->GetJavaObject(), download_guid);
 }
 
-void OpenDownloadDialogBridge::OnConfirmed(JNIEnv* env,
-                                           const std::string& guid,
+void OpenDownloadDialogBridge::OnConfirmed(const std::string& guid,
                                            bool accepted) {
   delegate_->OnConfirmed(guid, accepted);
 }

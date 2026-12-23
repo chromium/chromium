@@ -467,7 +467,7 @@ base::FilePath GetTempPdfDir() {
 
 bool ShouldOpenPdfInlineInternal(bool incognito) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PdfUtils_shouldOpenPdfInline(env, incognito);
+  return PdfUtilsJni::shouldOpenPdfInline(env, incognito);
 }
 
 void OnSavePackageDownloadDialogClosed(

@@ -36,35 +36,35 @@ AutoResumptionHandler* GetAutoResumptionHandler() {
 }
 
 void RunTaskFinishedCallback(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_wrapper,
+    const jni_zero::ScopedJavaGlobalRef<JDownloadBackgroundTaskCallback>&
+        j_callback_wrapper,
     bool should_reschedule) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DownloadBackgroundTaskCallback_finishTask(env, j_callback_wrapper,
-                                                 should_reschedule);
+  j_callback_wrapper->finishTask(env, should_reschedule);
 }
 
 void RunTaskNotifyCallback(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_wrapper,
+    const jni_zero::ScopedJavaGlobalRef<JDownloadBackgroundTaskCallback>&
+        j_callback_wrapper,
     DownloadItem* download) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string name_space =
       OfflineItemUtils::GetDownloadNamespacePrefix(/*is_off_the_record=*/false);
   offline_items_collection::OfflineItem item =
       OfflineItemUtils::CreateOfflineItem(name_space, download);
-  Java_DownloadBackgroundTaskCallback_notify(
-      env, j_callback_wrapper,
+  j_callback_wrapper->notify(
+      env,
       offline_items_collection::android::OfflineItemBridge::CreateOfflineItem(
           env, item));
 }
 
 // static
 static void JNI_DownloadBackgroundTask_StartBackgroundTask(
-    JNIEnv* env,
     JavaRef<JProfileKey> jkey,
     int32_t task_type,
-    JavaRef<jobject> j_callback_wrapper) {
-  jni_zero::ScopedJavaGlobalRef<jobject> j_callback =
-      jni_zero::ScopedJavaGlobalRef<jobject>(j_callback_wrapper);
+    JavaRef<JDownloadBackgroundTaskCallback> j_callback_wrapper) {
+  jni_zero::ScopedJavaGlobalRef<JDownloadBackgroundTaskCallback> j_callback(
+      j_callback_wrapper);
   TaskFinishedCallback finish_callback =
       base::BindOnce(&RunTaskFinishedCallback, j_callback);
 
@@ -88,7 +88,6 @@ static void JNI_DownloadBackgroundTask_StartBackgroundTask(
 
 // static
 static bool JNI_DownloadBackgroundTask_StopBackgroundTask(
-    JNIEnv* env,
     JavaRef<JProfileKey> jkey,
     int32_t task_type) {
   auto type = static_cast<DownloadTaskType>(task_type);
