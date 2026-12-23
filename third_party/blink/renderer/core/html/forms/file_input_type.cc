@@ -496,8 +496,7 @@ void FileInputType::FilesChosen(FileChooserFileInfoList files,
     }
     ++i;
   }
-  if (RuntimeEnabledFeatures::FilePickerEventsFixEnabled() &&
-      HasConnectedFileChooser()) {
+  if (HasConnectedFileChooser()) {
     force_change_event_ = true;
   }
   if (!will_be_destroyed_) {

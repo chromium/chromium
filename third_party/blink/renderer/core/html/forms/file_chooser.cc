@@ -38,7 +38,6 @@
 #include "third_party/blink/renderer/core/page/chrome_client_impl.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
@@ -140,10 +139,8 @@ void FileChooser::DidChooseFiles(mojom::blink::FileChooserResultPtr result) {
   if (client_) {
     if (result) {
       client_->FilesChosen(std::move(result->files), result->base_directory);
-    } else if (RuntimeEnabledFeatures::FilePickerEventsFixEnabled()) {
-      client_->FileChooserCanceled();
     } else {
-      client_->FilesChosen(FileChooserFileInfoList(), base::FilePath());
+      client_->FileChooserCanceled();
     }
   }
   DidCloseChooser();
