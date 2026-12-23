@@ -643,27 +643,10 @@ export default [
     },
   },
   {
-    // TODO(rbpotter): Remove unnecessary template literals in
-    // `chrome/test/data/extensions` and remove this exception.
-    files: ['chrome/test/data/extensions/**/*.[jt]s'],
-    rules: {
-      '@stylistic/quotes': [
-        'error',
-        'single',
-        {
-          allowTemplateLiterals: 'always',
-        },
-      ],
-    },
-  },
-  {
     // TODO(crbug.com/595052633): Clean up multiline concise arrow bodies in
-    // `ios/`, `components/headless/`, and `chrome/test/data/extensions/` and
-    // remove this exception.
+    // `components/headless/` and remove this exception.
     files: [
-      'chrome/test/data/extensions/**/*.[jt]s',
       'components/headless/**/*.[jt]s',
-      'ios/**/*.[jt]s',
     ],
     rules: {
       'local/multiline-arrow-body-braces': 'off',
