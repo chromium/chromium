@@ -126,7 +126,7 @@ class MockTabListInterface : public TabListInterface {
               (override));
   MOCK_METHOD(void, Ungroup, (const std::set<tabs::TabHandle>&), (override));
   MOCK_METHOD(void, Unsplit, (split_tabs::SplitTabId), (override));
-  MOCK_METHOD(void, MoveGroupTo, (tab_groups::TabGroupId, int), (override));
+  MOCK_METHOD(bool, MoveGroupTo, (tab_groups::TabGroupId, int), (override));
   MOCK_METHOD(void,
               MoveTabToWindow,
               (tabs::TabHandle, SessionID, int),

@@ -349,8 +349,9 @@ void TestTabModel::Unsplit(split_tabs::SplitTabId split_id) {
   NOTIMPLEMENTED();
 }
 
-void TestTabModel::MoveGroupTo(tab_groups::TabGroupId group_id, int index) {
+bool TestTabModel::MoveGroupTo(tab_groups::TabGroupId group_id, int index) {
   NOTIMPLEMENTED();
+  return false;
 }
 
 void TestTabModel::MoveTabToWindow(tabs::TabHandle tab,
@@ -814,9 +815,10 @@ void OwningTestTabModel::Unsplit(split_tabs::SplitTabId split_id) {
   NOTIMPLEMENTED();
 }
 
-void OwningTestTabModel::MoveGroupTo(tab_groups::TabGroupId group_id,
+bool OwningTestTabModel::MoveGroupTo(tab_groups::TabGroupId group_id,
                                      int index) {
   NOTIMPLEMENTED();
+  return false;
 }
 
 void OwningTestTabModel::MoveTabToWindow(tabs::TabHandle tab,

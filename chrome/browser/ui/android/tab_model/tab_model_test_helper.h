@@ -147,7 +147,7 @@ class TestTabModel : public TabModel {
       const std::set<tabs::TabHandle>& tabs) override;
   void Ungroup(const std::set<tabs::TabHandle>& tabs) override;
   void Unsplit(split_tabs::SplitTabId split_id) override;
-  void MoveGroupTo(tab_groups::TabGroupId group_id, int index) override;
+  bool MoveGroupTo(tab_groups::TabGroupId group_id, int index) override;
   void MoveTabToWindow(tabs::TabHandle tab,
                        SessionID destination_window_id,
                        int destination_index) override;
@@ -314,7 +314,7 @@ class OwningTestTabModel : public TabModel {
       const std::set<tabs::TabHandle>& tabs) override;
   void Ungroup(const std::set<tabs::TabHandle>& tabs) override;
   void Unsplit(split_tabs::SplitTabId split_id) override;
-  void MoveGroupTo(tab_groups::TabGroupId group_id, int index) override;
+  bool MoveGroupTo(tab_groups::TabGroupId group_id, int index) override;
   void MoveTabToWindow(tabs::TabHandle tab,
                        SessionID destination_window_id,
                        int destination_index) override;

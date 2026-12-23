@@ -52,6 +52,14 @@ BrowserWindowInterface* GetBrowserWithSessionId(
   return nullptr;
 }
 
+// Ephemeral focus-selection groups are transient wrappers and removal-locked
+// groups (including after promotion until release) CHECK on move or detach.
+bool CanMoveTabGroup(const TabStripModel& tab_strip,
+                     const tab_groups::TabGroupId& group_id) {
+  return !tab_strip.IsEphemeralTabGroup(group_id) &&
+         !tab_strip.IsEphemeralGroupRemovalLocked(group_id);
+}
+
 // Returns if the given `index` is in the middle of a tab group in the provided
 // `tab_strip_model`.
 bool IsInMiddleOfTabGroup(TabStripModel& tab_strip_model, int index) {
@@ -446,12 +454,16 @@ void TabListBridge::Unsplit(split_tabs::SplitTabId split_id) {
   tab_strip_->RemoveSplit(split_id);
 }
 
-void TabListBridge::MoveGroupTo(tab_groups::TabGroupId group_id, int index) {
+bool TabListBridge::MoveGroupTo(tab_groups::TabGroupId group_id, int index) {
   TabGroup* tab_group = tab_strip_->group_model()->GetTabGroup(group_id);
   CHECK(tab_group) << "Tab group does not exist";
 
   gfx::Range tabs = tab_group->ListTabs();
   CHECK_GT(tabs.length(), 0u) << "Tab group is empty";
+
+  if (!CanMoveTabGroup(*tab_strip_, group_id)) {
+    return false;
+  }
 
   // Clamp the index to move for the first tab in the group to a valid index
   // within the tab strip: the group should be after all pinned tabs and before
@@ -463,7 +475,7 @@ void TabListBridge::MoveGroupTo(tab_groups::TabGroupId group_id, int index) {
   // Return early if the index to move to is the same as the group's current
   // index.
   if (tabs.start() == target_index) {
-    return;
+    return true;
   }
 
   // Check that the index to move to is not in the middle of a tab group by
@@ -493,6 +505,7 @@ void TabListBridge::MoveGroupTo(tab_groups::TabGroupId group_id, int index) {
   CHECK_GE(tab_strip_->count() - tabs.length(), target_index);
 
   tab_strip_->MoveGroupTo(group_id, target_index);
+  return true;
 }
 
 void TabListBridge::MoveTabToWindow(tabs::TabHandle tab,
@@ -539,13 +552,16 @@ bool TabListBridge::MoveTabGroupToWindow(tab_groups::TabGroupId group_id,
 
   // Handle the case where `destination_window_id` points to the same window.
   if (this == target_bridge) {
-    MoveGroupTo(group_id, destination_index);
-    return true;
+    return MoveGroupTo(group_id, destination_index);
   }
 
   TabGroup* tab_group = tab_strip_->group_model()->GetTabGroup(group_id);
   CHECK(tab_group) << "Tab group does not exist";
   CHECK_GT(tab_group->ListTabs().length(), 0u) << "Tab group is empty";
+
+  if (!CanMoveTabGroup(*tab_strip_, group_id)) {
+    return false;
+  }
 
   // Clamp the index for the destination window so that the tab group will be
   // after the pinned tabs.

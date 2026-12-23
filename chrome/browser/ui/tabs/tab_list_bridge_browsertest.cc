@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
@@ -20,10 +21,13 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_test_utils.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/sessions/core/session_id.h"
@@ -39,6 +43,9 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/range/range.h"
 
 namespace {
 
@@ -1015,4 +1022,92 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeWebContentsDiscardDisabledBrowserTest,
   auto event = observer.ReadEvent(Event::Type::TAB_REPLACED);
   EXPECT_EQ(old_contents, event.old_contents);
   EXPECT_EQ(new_contents_ptr, event.new_contents);
+}
+
+class TabListBridgeFocusModeBrowserTest : public TabListBridgeBrowserTest {
+ public:
+  TabListBridgeFocusModeBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kTabGroupsFocusing, features::kNonGroupFocus}, {});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that both MoveGroupTo and MoveTabGroupToWindow reject ephemeral
+// focus-selection groups and promoted groups still holding a removal lock, and
+// succeed once the lock is released. https://crbug.com/599112975
+IN_PROC_BROWSER_TEST_F(TabListBridgeFocusModeBrowserTest,
+                       RejectsMovingEphemeralAndLockedGroups) {
+  // Disable rich animations so the UI does not hold a removal lock.
+  auto animations_disabled = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  SetupTabs(browser(), 3);
+  TabStripModel* source_model = browser()->tab_strip_model();
+  TabListInterface* source_list = TabListInterface::From(browser());
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  SetupTabs(second_browser, 1, /*offset=*/3);
+
+  const tab_groups::TabGroupId group = source_model->EnterFocusMode({1, 2});
+  EXPECT_FALSE(source_list->MoveTabGroupToWindow(
+      group, second_browser->GetSessionID(), 0));
+  EXPECT_FALSE(
+      source_list->MoveTabGroupToWindow(group, browser()->GetSessionID(), 0));
+  EXPECT_FALSE(source_list->MoveGroupTo(group, 0));
+  ASSERT_EQ(group, source_model->GetFocusedGroup());
+  ASSERT_TRUE(source_model->group_model()->ContainsTabGroup(group));
+  EXPECT_EQ(gfx::Range(1, 3),
+            source_model->group_model()->GetTabGroup(group)->ListTabs());
+
+  class LockObserver : public TabStripModelObserver {
+   public:
+    explicit LockObserver(TabStripModel* model) : model_(model) {
+      model_->AddObserver(this);
+    }
+
+    base::ScopedClosureRunner& lock() { return lock_; }
+
+    // TabStripModelObserver:
+    void OnTabGroupFocusChanged(
+        std::optional<tab_groups::TabGroupId> new_group,
+        std::optional<tab_groups::TabGroupId> old_group) override {
+      if (!new_group && old_group) {
+        lock_ = model_->TakeEphemeralGroupRemovalLock(*old_group);
+      }
+    }
+
+   private:
+    raw_ptr<TabStripModel> model_;
+    base::ScopedClosureRunner lock_;
+  } observer(source_model);
+
+  // Promote while locked: clears is_ephemeral, but keeps the lock held.
+  source_model->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  ASSERT_TRUE(observer.lock());
+  source_model->PromoteEphemeralTabGroup(group);
+  ASSERT_FALSE(source_model->IsEphemeralTabGroup(group));
+  EXPECT_FALSE(source_list->MoveTabGroupToWindow(
+      group, second_browser->GetSessionID(), 0));
+  EXPECT_FALSE(source_list->MoveGroupTo(group, 0));
+  EXPECT_FALSE(source_list->MoveGroupTo(group, 1));
+  TabStripModel* dest_model = second_browser->GetTabStripModel();
+  ASSERT_TRUE(source_model->group_model()->ContainsTabGroup(group));
+  EXPECT_EQ(gfx::Range(1, 3),
+            source_model->group_model()->GetTabGroup(group)->ListTabs());
+  EXPECT_EQ(3, source_model->count());
+  EXPECT_EQ(1, dest_model->count());
+
+  // Once unlocked, allowed no-op and cross-window moves succeed.
+  observer.lock().RunAndReset();
+  EXPECT_TRUE(source_list->MoveGroupTo(group, 1));
+  EXPECT_TRUE(source_list->MoveTabGroupToWindow(
+      group, second_browser->GetSessionID(), 0));
+  EXPECT_EQ(1, source_model->count());
+  EXPECT_FALSE(source_model->group_model()->ContainsTabGroup(group));
+  EXPECT_EQ(3, dest_model->count());
+  ASSERT_TRUE(dest_model->group_model()->ContainsTabGroup(group));
+  EXPECT_EQ(gfx::Range(0, 2),
+            dest_model->group_model()->GetTabGroup(group)->ListTabs());
 }

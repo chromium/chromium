@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
@@ -36,16 +37,25 @@
 #include "extensions/common/extension_builder.h"
 #include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/range/range.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/extensions/api/tab_groups/tab_groups_event_router.h"
 #include "chrome/browser/extensions/api/tab_groups/tab_groups_event_router_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -932,6 +942,119 @@ IN_PROC_BROWSER_TEST_F(TabGroupsApiBrowserTest, TabGroupsOnMoved) {
   EXPECT_TRUE(
       event_observer.events().contains(api::tab_groups::OnMoved::kEventName));
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+class RemovalLockObserver : public TabStripModelObserver {
+ public:
+  explicit RemovalLockObserver(TabStripModel* model) : model_(model) {
+    model_->AddObserver(this);
+  }
+
+  base::ScopedClosureRunner& lock() { return lock_; }
+
+  // TabStripModelObserver:
+  void OnTabGroupFocusChanged(
+      std::optional<TabGroupId> new_focused_group_id,
+      std::optional<TabGroupId> old_focused_group_id) override {
+    if (!new_focused_group_id && old_focused_group_id) {
+      lock_ = model_->TakeEphemeralGroupRemovalLock(*old_focused_group_id);
+    }
+  }
+
+ private:
+  raw_ptr<TabStripModel> model_;
+  base::ScopedClosureRunner lock_;
+};
+
+class TabGroupsApiFocusModeBrowserTest : public TabGroupsApiBrowserTest {
+ public:
+  TabGroupsApiFocusModeBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kTabGroupsFocusing, features::kNonGroupFocus}, {});
+  }
+
+ protected:
+  std::string RunMoveAndReturnError(const Extension* extension,
+                                    const std::string& args) {
+    auto fn = base::MakeRefCounted<TabGroupsMoveFunction>();
+    fn->set_extension(extension);
+    return api_test_utils::RunFunctionAndReturnError(
+        fn.get(), args, profile(), api_test_utils::FunctionMode::kNone);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that chrome.tabGroups.move rejects ephemeral focus-selection groups
+// and promoted groups still holding a removal lock (including same-index
+// no-ops), and succeeds once the lock is released. https://crbug.com/599112975
+IN_PROC_BROWSER_TEST_F(TabGroupsApiFocusModeBrowserTest,
+                       EphemeralAndLockedGroupMovesRejected) {
+  // Disable rich animations so the UI does not hold a removal lock.
+  auto animations_disabled = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  scoped_refptr<const Extension> extension = CreateTabGroupsExtension();
+  TabStripModel* model = browser_window_interface()->GetTabStripModel();
+  const TabGroupId group = model->EnterFocusMode({1, 2});
+  ASSERT_TRUE(model->IsEphemeralTabGroup(group));
+  const int group_id = ExtensionTabUtil::GetGroupId(group);
+
+  BrowserWindowInterface* browser2 =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_NORMAL);
+  TabListInterface::From(browser2)->OpenTab(GURL("about:blank"), /*index=*/-1,
+                                            /*foreground=*/false);
+  const std::string same_window_args =
+      base::StringPrintf(R"([%d, {"index": 0}])", group_id);
+  const std::string same_index_args =
+      base::StringPrintf(R"([%d, {"index": 1}])", group_id);
+  const std::string cross_window_args =
+      base::StringPrintf(R"([%d, {"windowId": %d, "index": -1}])", group_id,
+                         ExtensionTabUtil::GetWindowId(browser2));
+
+  EXPECT_EQ("Failed to move group.",
+            RunMoveAndReturnError(extension.get(), cross_window_args));
+  EXPECT_EQ("Failed to move group.",
+            RunMoveAndReturnError(extension.get(), same_window_args));
+  EXPECT_EQ("Failed to move group.",
+            RunMoveAndReturnError(extension.get(), same_index_args));
+  ASSERT_EQ(group, model->GetFocusedGroup());
+  ASSERT_TRUE(model->group_model()->ContainsTabGroup(group));
+  EXPECT_EQ(gfx::Range(1, 3),
+            model->group_model()->GetTabGroup(group)->ListTabs());
+  EXPECT_EQ(1, TabListInterface::From(browser2)->GetTabCount());
+
+  // Promoting clears `is_ephemeral`, while the removal lock stays held until
+  // its runner finishes; moves must remain rejected until release.
+  RemovalLockObserver observer(model);
+  model->ExitFocusMode(TabGroupFocusExitReason::kHeaderUnfocusButton);
+  ASSERT_TRUE(observer.lock());
+  ASSERT_FALSE(model->GetFocusedGroup().has_value());
+  ASSERT_TRUE(model->group_model()->ContainsTabGroup(group));
+  model->PromoteEphemeralTabGroup(group);
+  ASSERT_FALSE(model->IsEphemeralTabGroup(group));
+
+  EXPECT_EQ("Failed to move group.",
+            RunMoveAndReturnError(extension.get(), same_window_args));
+  EXPECT_EQ("Failed to move group.",
+            RunMoveAndReturnError(extension.get(), same_index_args));
+  EXPECT_EQ("Failed to move group.",
+            RunMoveAndReturnError(extension.get(), cross_window_args));
+  ASSERT_TRUE(model->group_model()->ContainsTabGroup(group));
+  EXPECT_EQ(gfx::Range(1, 3),
+            model->group_model()->GetTabGroup(group)->ListTabs());
+  EXPECT_EQ(1, TabListInterface::From(browser2)->GetTabCount());
+
+  observer.lock().RunAndReset();
+  auto fn = base::MakeRefCounted<TabGroupsMoveFunction>();
+  fn->set_extension(extension);
+  EXPECT_TRUE(api_test_utils::RunFunction(fn.get(), same_window_args, profile(),
+                                          api_test_utils::FunctionMode::kNone));
+  EXPECT_EQ(gfx::Range(0, 2),
+            model->group_model()->GetTabGroup(group)->ListTabs());
+  CloseAllTabs(TabListInterface::From(browser2));
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 }  // namespace
 }  // namespace extensions

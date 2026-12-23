@@ -216,7 +216,9 @@ class TabListInterface {
 
   // Moves the tab group to `index`. The nearest valid index will be used.
   // The index assumes the group has already been removed from the tab strip.
-  virtual void MoveGroupTo(tab_groups::TabGroupId group_id, int index) = 0;
+  // Returns true if the move was accepted (including an allowed move to the
+  // current position), or false if it was rejected.
+  virtual bool MoveGroupTo(tab_groups::TabGroupId group_id, int index) = 0;
 
   // Moves `tab` from this TabListInterface to the TabListInterface associated
   // with `destination_window_id`. The tab will be inserted at `index` in the

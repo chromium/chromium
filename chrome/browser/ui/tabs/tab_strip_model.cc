@@ -788,6 +788,8 @@ TabStripModel::DetachTabGroupForInsertion(
 
   CHECK(group_model_);
   CHECK(group_model_->ContainsTabGroup(group_id));
+  CHECK(!IsEphemeralTabGroup(group_id));
+  CHECK(locked_ephemeral_group_ != group_id);
 
   std::map<split_tabs::SplitTabId, std::vector<tabs::TabHandle>>
       splits_in_group;
@@ -2780,6 +2782,11 @@ base::ScopedClosureRunner TabStripModel::TakeEphemeralGroupRemovalLock(
   return base::ScopedClosureRunner(
       base::BindOnce(&TabStripModel::ReleaseEphemeralGroupRemovalLock,
                      weak_factory_.GetWeakPtr(), group_id));
+}
+
+bool TabStripModel::IsEphemeralGroupRemovalLocked(
+    const tab_groups::TabGroupId& group_id) const {
+  return locked_ephemeral_group_ == group_id;
 }
 
 void TabStripModel::ReleaseEphemeralGroupRemovalLock(

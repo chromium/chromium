@@ -966,7 +966,7 @@ void TabModelJniBridge::Unsplit(split_tabs::SplitTabId split_id) {
   GetJavaBridge(env, java_object_)->unsplit(env, split_id);
 }
 
-void TabModelJniBridge::MoveGroupTo(tab_groups::TabGroupId group_id,
+bool TabModelJniBridge::MoveGroupTo(tab_groups::TabGroupId group_id,
                                     int index) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JTabModelJniBridge> jobj =
@@ -974,21 +974,27 @@ void TabModelJniBridge::MoveGroupTo(tab_groups::TabGroupId group_id,
   std::vector<int32_t> range = jobj->getTabGroupTabIndices(env, group_id);
   if (range.empty()) {
     LOG(ERROR) << "No tab group found to move.";
-    return;
+    return false;
   }
   CHECK_EQ(range.size(), 2u);
+  // Avoid invoking Java's moveGroupToIndex() (and emitting willMoveTabGroup)
+  // when the group is already at the requested position.
+  if (index == range[0]) {
+    return true;
+  }
 
   // range[1] is actually endIndex+1, so no final + 1 is required.
   int tab_group_width = range[1] - range[0];
 
   // Android assumes `index` includes the tab group. Win/Mac/Linux desktop
   // assumes `index` is with the tab group removed. For compatibility with
-  // desktop, adjust the `index` past the tab group if it is at or to the right
-  // of the group's leftmost index.
-  if (index >= range[0]) {
+  // desktop, adjust the `index` past the tab group if it is to the right of
+  // the group's leftmost index.
+  if (index > range[0]) {
     index += tab_group_width - 1;
   }
   jobj->moveGroupToIndex(env, group_id, index);
+  return true;
 }
 
 void TabModelJniBridge::MoveTabToWindow(tabs::TabHandle tab,

@@ -306,7 +306,10 @@ class TabStripModel {
 
   // Removes the group collection from the collection hierarchy and passes it to
   // the client. The client can re-insert into another tabstrip using
-  // `InsertDetachedGroupAt` without destroying the group.
+  // `InsertDetachedTabGroupAt` without destroying the group. `group_id` must
+  // not be ephemeral or hold a removal lock; release any removal lock before
+  // calling `DetachTabsAndCollectionsForInsertion()` to detach an ephemeral
+  // group's tabs as ungrouped tabs.
   std::unique_ptr<DetachedTabCollection> DetachTabGroupForInsertion(
       const tab_groups::TabGroupId group_id);
 
@@ -796,6 +799,11 @@ class TabStripModel {
   // or moving the locked group CHECKs.
   [[nodiscard]] base::ScopedClosureRunner TakeEphemeralGroupRemovalLock(
       const tab_groups::TabGroupId& group_id);
+
+  // Returns true if `group_id` currently holds a removal lock, including after
+  // promotion until the lock is released.
+  bool IsEphemeralGroupRemovalLocked(
+      const tab_groups::TabGroupId& group_id) const;
 
   // Rotates the focused tab group among open tab groups in the strip while in
   // focus mode. Requires `features::kTabGroupsFocusing` to be enabled (CHECKs).

@@ -463,11 +463,10 @@ bool TabGroupsMoveFunction::MoveGroup(int group_id,
     new_index = size_after_group_removed;
   }
 
-  if (new_index == start_index) {
-    return true;
+  if (!source_tab_list->MoveGroupTo(*group, new_index)) {
+    *error = kFailedToMoveGroupError;
+    return false;
   }
-
-  source_tab_list->MoveGroupTo(*group, new_index);
 
   return true;
 }
