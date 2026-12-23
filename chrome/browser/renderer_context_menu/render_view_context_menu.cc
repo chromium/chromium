@@ -2568,20 +2568,16 @@ void RenderViewContextMenu::AppendVideoItems() {
     target_model = &video_frame_submenu_model_;
   }
 
-  if (base::FeatureList::IsEnabled(media::kContextMenuSaveVideoFrameAs)) {
-    target_model->AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVEVIDEOFRAMEAS,
-                                      IDS_CONTENT_CONTEXT_SAVEVIDEOFRAMEAS);
-  }
+  target_model->AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVEVIDEOFRAMEAS,
+                                    IDS_CONTENT_CONTEXT_SAVEVIDEOFRAMEAS);
 
   if (!use_submenu) {
     menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVEAVAS,
                                     IDS_CONTENT_CONTEXT_SAVEVIDEOAS);
   }
 
-  if (base::FeatureList::IsEnabled(media::kContextMenuCopyVideoFrame)) {
-    target_model->AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYVIDEOFRAME,
-                                      IDS_CONTENT_CONTEXT_COPYVIDEOFRAME);
-  }
+  target_model->AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYVIDEOFRAME,
+                                    IDS_CONTENT_CONTEXT_COPYVIDEOFRAME);
 
   if (use_submenu) {
     menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVEAVAS,

@@ -450,13 +450,6 @@ BASE_FEATURE(kCdmVp8Support,
 // timing attacks (crbug.com/562970433). Remove after M157 reaches stable.
 BASE_FEATURE(kCoarseWallClockTimeSource, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enables the "Copy Video Frame" context menu item.
-BASE_FEATURE(kContextMenuCopyVideoFrame, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables the "Save Video Frame As" context menu item.
-// On Android, this is "Download Video Frame" context menu item.
-BASE_FEATURE(kContextMenuSaveVideoFrameAs, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables the "Search Video Frame with <Search Provider>" context menu item.
 BASE_FEATURE(kContextMenuSearchForVideoFrame, base::FEATURE_ENABLED_BY_DEFAULT);
 

@@ -1004,15 +1004,12 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                                 !mIsDownloadRestrictedByPolicy));
             }
             if (!mParams.isEncrypted() && mParams.hasReadableVideoFrame()) {
-                if (ChromeFeatureList.sContextMenuCopyVideoFrame.isEnabled()) {
-                    videoGroup.add(
-                            createListItem(
-                                    Item.COPY_VIDEO_FRAME,
-                                    /* showInProductHelp= */ false,
-                                    /* enabled= */ true));
-                }
-                if (ChromeFeatureList.sContextMenuDownloadVideoFrame.isEnabled()
-                        && mMode != ContextMenuMode.THIN_WEB_VIEW) {
+                videoGroup.add(
+                        createListItem(
+                                Item.COPY_VIDEO_FRAME,
+                                /* showInProductHelp= */ false,
+                                /* enabled= */ true));
+                if (mMode != ContextMenuMode.THIN_WEB_VIEW) {
                     videoGroup.add(
                             createListItem(
                                     Item.DOWNLOAD_VIDEO_FRAME,

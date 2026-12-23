@@ -1231,11 +1231,7 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID
-    })
+    @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoCopyFrame() {
         setAllMandatoryFlowsComplete();
         ContextMenuParams params =
@@ -1261,11 +1257,7 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID
-    })
+    @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoCopyFrame_notAllowedByPolicy() {
         doAnswer(
                         (invocation) -> {
@@ -1367,11 +1359,7 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID
-    })
+    @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoDownloadVideoFrame() {
         setAllMandatoryFlowsComplete();
         ContextMenuParams params =
@@ -1398,10 +1386,6 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID
-    })
     @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoEncrypted() {
         FirstRunStatus.setFirstRunFlowComplete(true);
@@ -1431,10 +1415,6 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID
-    })
     @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoWithoutReadableFrame() {
         setAllMandatoryFlowsComplete();
@@ -1461,11 +1441,7 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID
-    })
+    @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoDownloadVideoFrame_cannotSaveMedia() {
         setAllMandatoryFlowsComplete();
         // Set canSaveMedia to false (e.g., MediaSource video like YouTube).
@@ -1509,10 +1485,8 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID)
     @DisableFeatures({
         ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID,
         EmbedderSupportFeatures.ANDROID_CHROME_SCHEME_NAVIGATION_KILL_SWITCH_NAME
     })
     public void testVideoDownloadVideoFrame_notDownloadableScheme() {
@@ -1559,11 +1533,7 @@ public class ChromeContextMenuPopulatorTest {
     @Test
     @SmallTest
     @UiThreadTest
-    @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID
-    })
+    @DisableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
     public void testVideoDownloadVideoFrame_restrictedByPolicy() {
         setAllMandatoryFlowsComplete();
         DownloadUtils.setIsDownloadRestrictedByPolicyForTesting(TriState.TRUE);
@@ -1598,10 +1568,8 @@ public class ChromeContextMenuPopulatorTest {
     @UiThreadTest
     @DisableFeatures({
         ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW,
-        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID
+        ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID
     })
-    @EnableFeatures({ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID})
     @UseMethodParameter(ContextMenuPopulatorTestParams.class)
     public void testVideoLink(boolean isForcedSigninShowing) {
         setMandatoryFlowCompleted(isForcedSigninShowing, /* isCompleted= */ false);
@@ -1665,7 +1633,11 @@ public class ChromeContextMenuPopulatorTest {
                         expected2Tab1,
                         R.id.contextmenu_open_in_new_window,
                         3);
-        int[] expected2Tab2 = {R.id.contextmenu_save_video, R.id.contextmenu_copy_video_frame};
+        int[] expected2Tab2 = {
+            R.id.contextmenu_save_video,
+            R.id.contextmenu_copy_video_frame,
+            R.id.contextmenu_download_video_frame
+        };
         checkMenuOptions(expected2Tab1, expected2Tab2);
 
         initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.CUSTOM_TAB, params);
@@ -1691,6 +1663,7 @@ public class ChromeContextMenuPopulatorTest {
         int[] expected4Tab2 = {
             R.id.contextmenu_save_video,
             R.id.contextmenu_copy_video_frame,
+            R.id.contextmenu_download_video_frame,
             R.id.contextmenu_open_in_chrome
         };
         checkMenuOptions(expected4Tab1, expected4Tab2);
@@ -1724,7 +1697,11 @@ public class ChromeContextMenuPopulatorTest {
                         expected6Tab1,
                         R.id.contextmenu_open_in_new_window,
                         3);
-        int[] expected6Tab2 = {R.id.contextmenu_save_video, R.id.contextmenu_copy_video_frame};
+        int[] expected6Tab2 = {
+            R.id.contextmenu_save_video,
+            R.id.contextmenu_copy_video_frame,
+            R.id.contextmenu_download_video_frame
+        };
         int[] expected6Tab3 = {R.id.contextmenu_inspect_element};
         checkMenuOptions(expected6Tab1, expected6Tab2, expected6Tab3);
 
@@ -1745,10 +1722,6 @@ public class ChromeContextMenuPopulatorTest {
     @DisableFeatures({
         ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW,
         ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID,
-    })
-    @EnableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID
     })
     public void testVideoLinkWithDownloadBlockedByPolicy() {
         setAllMandatoryFlowsComplete();
@@ -1878,10 +1851,6 @@ public class ChromeContextMenuPopulatorTest {
     @SmallTest
     @UiThreadTest
     @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID
-    })
     public void testVideoPictureInPicture_Enter() {
         setAllMandatoryFlowsComplete();
         final String enterPip =
@@ -1914,10 +1883,6 @@ public class ChromeContextMenuPopulatorTest {
     @SmallTest
     @UiThreadTest
     @EnableFeatures(ChromeFeatureList.CONTEXT_MENU_PICTURE_IN_PICTURE_ANDROID)
-    @DisableFeatures({
-        ChromeFeatureList.CONTEXT_MENU_COPY_VIDEO_FRAME_ANDROID,
-        ChromeFeatureList.CONTEXT_MENU_DOWNLOAD_VIDEO_FRAME_ANDROID
-    })
     public void testVideoPictureInPicture_Exit() {
         setAllMandatoryFlowsComplete();
         final String enterPip =

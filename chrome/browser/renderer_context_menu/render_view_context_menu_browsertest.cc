@@ -308,9 +308,7 @@ class ContextMenuBrowserTestBase : public MixinBasedInProcessBrowserTest {
  protected:
   ContextMenuBrowserTestBase() {
     scoped_feature_list_.InitWithFeatures(
-        {media::kContextMenuSaveVideoFrameAs,
-         media::kContextMenuSearchForVideoFrame},
-        {});
+        {media::kContextMenuSearchForVideoFrame}, {});
   }
 
   std::unique_ptr<TestRenderViewContextMenu> CreateContextMenuMediaTypeNone(
@@ -536,9 +534,7 @@ class ContextMenuBrowserTest : public ContextMenuBrowserTestBase {
  protected:
   ContextMenuBrowserTest() {
     scoped_feature_list_.InitWithFeatures(
-        {features::kGlic, media::kContextMenuSaveVideoFrameAs,
-         media::kContextMenuSearchForVideoFrame},
-        {});
+        {features::kGlic, media::kContextMenuSearchForVideoFrame}, {});
   }
 
  private:
