@@ -52,6 +52,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/providers/intelligence/proto_wrappers/test_page_context_wrapper_api.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -1436,6 +1437,40 @@ TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_EmptyProtos) {
             static_cast<int32_t>(actor::mojom::ActionResultCode::kOk));
   EXPECT_EQ(actions_result.tabs_size(), 1);
   EXPECT_EQ(actions_result.tabs(0).id(), 123);
+}
+
+// Tests that `kForceDetachError` during tab observation maps to
+// `TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE` with APC and screenshot omitted.
+TEST_F(
+    GeminiActuationHandlerTest,
+    DispatchGeminiActuationRequest_Wait_ForceDetachSetsPageContextNotEligible) {
+  base::ScopedClosureRunner reset_protected(base::BindOnce(
+      []() { ios::provider::test::ResetPageContextWrapperApiForTesting(); }));
+  ios::provider::test::SetProtectedUrlForTesting(true);
+
+  fake_web_state_->SetCurrentURL(GURL("https://example.com"));
+  fake_web_state_->SetContentsMimeType("text/html");
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  GeminiActuationResponse* response =
+      DispatchActionAndWait(handler, MakeWaitAction());
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
+
+  ASSERT_NE(nil, response.serializedActionsResult);
+  optimization_guide::proto::ActionsResult actions_result;
+  EXPECT_TRUE(
+      actions_result.ParseFromArray([response.serializedActionsResult bytes],
+                                    [response.serializedActionsResult length]));
+  EXPECT_EQ(actions_result.action_result(),
+            static_cast<int32_t>(actor::mojom::ActionResultCode::kOk));
+  ASSERT_EQ(actions_result.tabs_size(), 1);
+  EXPECT_EQ(actions_result.tabs(0).result(),
+            optimization_guide::proto::TabObservation::
+                TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE);
+  EXPECT_FALSE(actions_result.tabs(0).has_annotated_page_content());
+  EXPECT_FALSE(actions_result.tabs(0).has_screenshot());
 }
 
 // Tests that `dispatchActuationRequest` parses multiple action protos and

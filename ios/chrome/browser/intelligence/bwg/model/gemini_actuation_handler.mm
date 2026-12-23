@@ -240,12 +240,12 @@ TabObservationResultFromPageContextWrapperError(PageContextWrapperError error) {
     case PageContextWrapperError::kAPCError:
     case PageContextWrapperError::kScreenshotError:
     case PageContextWrapperError::kPDFDataError:
-    case PageContextWrapperError::kForceDetachError:
     case PageContextWrapperError::kInnerTextError:
     case PageContextWrapperError::kPageUnsafeError:
       return optimization_guide::proto::TabObservation::
           TAB_OBSERVATION_FETCH_ERROR;
 
+    case PageContextWrapperError::kForceDetachError:
     case PageContextWrapperError::kPageNotExtractableError:
       return optimization_guide::proto::TabObservation::
           TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE;
