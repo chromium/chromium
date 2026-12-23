@@ -23,6 +23,8 @@ message ClientToSearchMessage {
       TABS = 1;
       // The client supports Lens features (e.g. Lens button, Lens chip).
       LENS = 2;
+      // The client supports the corner close button variant on lens_chip.html.
+      LENS_CHIP_CORNER_CLOSE = 3;
     }
 
     // List of capabilities supported by the client.
