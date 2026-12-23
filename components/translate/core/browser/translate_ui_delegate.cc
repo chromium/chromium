@@ -211,11 +211,9 @@ bool TranslateUIDelegate::IsLanguageBlocked() const {
 
 void TranslateUIDelegate::SetLanguageBlocked(bool value) {
   if (value) {
-    if (std::optional<base::i18n::LanguageTag> parsed_tag =
-            base::i18n::GetLanguageTagFromString(
-                translate_ui_languages_manager_->GetSourceLanguageCode())) {
-      prefs_->AddToLanguageList(*parsed_tag, /*force_blocked=*/true);
-    }
+    prefs_->AddToLanguageList(
+        translate_ui_languages_manager_->GetSourceLanguageTag(),
+        /*force_blocked=*/true);
     if (translate_manager_) {
       // Translation has been blocked for this language. Capture that in the
       // metrics. Note that we don't capture a language being unblocked... which
