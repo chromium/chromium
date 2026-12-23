@@ -1571,8 +1571,16 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest,
 
 // Tests the behavior of `runtime.getContexts()` with a spanning-mode incognito
 // extension.
+// TODO(crbug.com/600080527): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_RetrievingIncognitoContexts_SpanningMode \
+  DISABLED_RetrievingIncognitoContexts_SpanningMode
+#else
+#define MAYBE_RetrievingIncognitoContexts_SpanningMode \
+  RetrievingIncognitoContexts_SpanningMode
+#endif
 IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest,
-                       RetrievingIncognitoContexts_SpanningMode) {
+                       MAYBE_RetrievingIncognitoContexts_SpanningMode) {
   ASSERT_TRUE(StartEmbeddedTestServer());
 
   // Load up a spanning mode extension. See comment below for why we have

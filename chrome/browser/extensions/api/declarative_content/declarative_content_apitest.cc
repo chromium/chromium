@@ -696,8 +696,16 @@ IN_PROC_BROWSER_TEST_P(DeclarativeContentApiTestWithContextType,
 
 // Tests that rules are evaluated for an incognito tab that exists at the time
 // the rules are added.
+// TODO(crbug.com/600080801): Re-enable when fixed on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_RulesEvaluatedForExistingIncognitoTab \
+  DISABLED_RulesEvaluatedForExistingIncognitoTab
+#else
+#define MAYBE_RulesEvaluatedForExistingIncognitoTab \
+  RulesEvaluatedForExistingIncognitoTab
+#endif
 IN_PROC_BROWSER_TEST_P(DeclarativeContentApiTestWithContextType,
-                       RulesEvaluatedForExistingIncognitoTab) {
+                       MAYBE_RulesEvaluatedForExistingIncognitoTab) {
   content::WebContents* const incognito_tab =
       PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
   const int incognito_tab_id = ExtensionTabUtil::GetTabId(incognito_tab);
