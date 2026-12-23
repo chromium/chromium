@@ -33,6 +33,7 @@
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_frame_navigation_observer.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_utils.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/frame/from_ad_state.h"
@@ -1164,7 +1165,9 @@ IN_PROC_BROWSER_TEST_F(AdClickMetricsBrowserTest,
   GURL new_url =
       embedded_test_server()->GetURL("c.com", "/ad_tagging/frame_factory.html");
 
-  content::TestNavigationObserver navigation_observer(GetWebContents());
+  content::TestNavigationObserver navigation_observer(
+      GetWebContents(), content::MessageLoopRunner::QuitMode::IMMEDIATE,
+      /*ignore_uncommitted_navigations=*/false);
   // Use a script that is tagged as an ad.
   EXPECT_TRUE(content::ExecJs(
       GetWebContents()->GetPrimaryMainFrame(),
@@ -1193,7 +1196,9 @@ IN_PROC_BROWSER_TEST_F(
   GURL redirect_url = embedded_test_server()->GetURL(
       "a.com", "/server-redirect?" + cross_site_url.spec());
 
-  content::TestNavigationObserver navigation_observer(GetWebContents());
+  content::TestNavigationObserver navigation_observer(
+      GetWebContents(), content::MessageLoopRunner::QuitMode::IMMEDIATE,
+      /*ignore_uncommitted_navigations=*/false);
   // Use a script that is tagged as an ad.
   EXPECT_TRUE(content::ExecJs(
       GetWebContents()->GetPrimaryMainFrame(),
