@@ -8384,26 +8384,16 @@ public class StripLayoutHelperTest {
 
     // Link drag and drop.
 
-    private static float getLinkDropLeftEdge(StripLayoutView view) {
-        return view instanceof StripLayoutTab tab ? tab.getTouchTargetLeft() : view.getDrawX();
-    }
-
-    private static float getLinkDropRightEdge(StripLayoutView view) {
-        return view instanceof StripLayoutTab tab
-                ? tab.getTouchTargetRight()
-                : view.getDrawX() + view.getWidth();
-    }
-
     private static float getLinkDropLeadingEdge(StripLayoutView view) {
         return LocalizationUtils.isLayoutRtl()
-                ? getLinkDropRightEdge(view)
-                : getLinkDropLeftEdge(view);
+                ? view.getTouchTargetRight()
+                : view.getTouchTargetLeft();
     }
 
     private static float getLinkDropTrailingEdge(StripLayoutView view) {
         return LocalizationUtils.isLayoutRtl()
-                ? getLinkDropLeftEdge(view)
-                : getLinkDropRightEdge(view);
+                ? view.getTouchTargetLeft()
+                : view.getTouchTargetRight();
     }
 
     /** Returns the x-coordinate at {@code fraction} of the view's width from its leading edge. */
@@ -8555,11 +8545,11 @@ public class StripLayoutHelperTest {
 
         // Scroll the unpinned tabs so that only the trailing 40% of tab 1 is visible past the
         // pinned tab.
-        float tab1Width = getLinkDropRightEdge(tabs[1]) - getLinkDropLeftEdge(tabs[1]);
-        float desiredTab1Left = getLinkDropRightEdge(tabs[0]) - 0.6f * tab1Width;
+        float tab1Width = tabs[1].getTouchTargetRight() - tabs[1].getTouchTargetLeft();
+        float desiredTab1Left = tabs[0].getTouchTargetRight() - 0.6f * tab1Width;
         mStripLayoutHelper.setScrollOffsetForTesting(
-                desiredTab1Left - getLinkDropLeftEdge(tabs[1]));
-        assertTrue(getLinkDropLeftEdge(tabs[1]) < getLinkDropRightEdge(tabs[0]));
+                desiredTab1Left - tabs[1].getTouchTargetLeft());
+        assertTrue(tabs[1].getTouchTargetLeft() < tabs[0].getTouchTargetRight());
 
         // A drop at the end of the pinned tab inserts before tab 1, since the middle of its visible
         // part is past the drop, even though the middle of the whole tab is hidden before it.

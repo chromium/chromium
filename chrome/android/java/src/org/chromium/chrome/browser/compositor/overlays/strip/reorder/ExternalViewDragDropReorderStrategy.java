@@ -105,20 +105,10 @@ public class ExternalViewDragDropReorderStrategy extends ReorderStrategyBase {
                 StripLayoutUtils.adjustXForTabDrop(endX, mTabWidthSupplier, isDraggedItemPinned);
 
         // 2. Clear previous "interacting" view if inserting at the start of the strip.
-        final float leftEdge;
-        final float rightEdge;
-        if (stripViews[0] instanceof StripLayoutTab tab) {
-            leftEdge = tab.getTouchTargetLeft();
-            rightEdge = tab.getTouchTargetRight();
-        } else {
-            StripLayoutGroupTitle groupTitle = (StripLayoutGroupTitle) stripViews[0];
-            leftEdge = groupTitle.getDrawX();
-            rightEdge = groupTitle.getDrawX() + groupTitle.getWidth();
-        }
         boolean inStartGap =
                 LocalizationUtils.isLayoutRtl()
-                        ? adjustedXForDrop > rightEdge
-                        : adjustedXForDrop < leftEdge;
+                        ? adjustedXForDrop > stripViews[0].getTouchTargetRight()
+                        : adjustedXForDrop < stripViews[0].getTouchTargetLeft();
 
         if (inStartGap
                 && mInteractingView != null

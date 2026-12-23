@@ -14,6 +14,7 @@ import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
+import org.chromium.ui.base.LocalizationUtils;
 
 import java.util.List;
 
@@ -495,6 +496,32 @@ public abstract class StripLayoutView implements VirtualView {
     /** Returns cached touch target bounds. */
     public RectF getTouchTargetBounds() {
         return mTouchTargetBounds;
+    }
+
+    /** Returns the left-side of the view's touch target. */
+    public float getTouchTargetLeft() {
+        return mTouchTargetBounds.left;
+    }
+
+    /** Returns the right-side of the view's touch target. */
+    public float getTouchTargetRight() {
+        return mTouchTargetBounds.right;
+    }
+
+    /**
+     * Returns whether this view is visible and {@code x} is within its horizontal touch target,
+     * extended on the trailing side (right in LTR, left in RTL) by {@link #getTrailingMargin()}.
+     */
+    public boolean inBounds(float x) {
+        if (!isVisible()) return false;
+        float leftEdge = getTouchTargetLeft();
+        float rightEdge = getTouchTargetRight();
+        if (LocalizationUtils.isLayoutRtl()) {
+            leftEdge -= getTrailingMargin();
+        } else {
+            rightEdge += getTrailingMargin();
+        }
+        return leftEdge <= x && x <= rightEdge;
     }
 
     /**

@@ -384,27 +384,9 @@ public class StripLayoutUtils {
     public static @Nullable StripLayoutView findViewAtPositionX(
             StripLayoutView[] views, float x, boolean includeGroupTitles) {
         for (StripLayoutView view : views) {
-            float leftEdge;
-            float rightEdge;
-            if (view instanceof StripLayoutTab tab) {
-                leftEdge = tab.getTouchTargetLeft();
-                rightEdge = tab.getTouchTargetRight();
-            } else {
-                if (!includeGroupTitles) continue;
-                leftEdge = view.getDrawX();
-                rightEdge = leftEdge + view.getWidth();
-            }
-            if (LocalizationUtils.isLayoutRtl()) {
-                leftEdge -= view.getTrailingMargin();
-            } else {
-                rightEdge += view.getTrailingMargin();
-            }
-
-            if (view.isVisible() && leftEdge <= x && x <= rightEdge) {
-                return view;
-            }
+            if (!includeGroupTitles && view instanceof StripLayoutGroupTitle) continue;
+            if (view.inBounds(x)) return view;
         }
-
         return null;
     }
 

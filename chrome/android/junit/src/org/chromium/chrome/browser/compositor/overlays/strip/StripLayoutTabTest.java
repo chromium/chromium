@@ -728,4 +728,61 @@ public class StripLayoutTabTest {
         tab.setWidth(85f);
         assertTrue(tab.shouldHideFavicon(/* alertIndicatorIsPresent= */ false));
     }
+
+    @Test
+    public void testInBounds_Tab() {
+        // LTR: the trailing margin extends the touch target on the right.
+        LocalizationUtils.setRtlForTesting(false);
+        StripLayoutTab ltrTab = createStripLayoutTab(false);
+        ltrTab.setDrawX(100f);
+        ltrTab.setWidth(100f);
+        ltrTab.setTrailingMargin(20f);
+        float left = ltrTab.getTouchTargetLeft();
+        float right = ltrTab.getTouchTargetRight();
+        assertFalse(ltrTab.inBounds(left - 1f));
+        assertTrue(ltrTab.inBounds(left));
+        assertTrue(ltrTab.inBounds(right + 20f));
+        assertFalse(ltrTab.inBounds(right + 21f));
+
+        // RTL: create a new tab so its touch target insets are mirrored, then the trailing margin
+        // extends the touch target on the left.
+        LocalizationUtils.setRtlForTesting(true);
+        StripLayoutTab rtlTab = createStripLayoutTab(false);
+        rtlTab.setDrawX(100f);
+        rtlTab.setWidth(100f);
+        rtlTab.setTrailingMargin(20f);
+        left = rtlTab.getTouchTargetLeft();
+        right = rtlTab.getTouchTargetRight();
+        assertFalse(rtlTab.inBounds(left - 21f));
+        assertTrue(rtlTab.inBounds(left - 20f));
+        assertTrue(rtlTab.inBounds(right));
+        assertFalse(rtlTab.inBounds(right + 1f));
+    }
+
+    @Test
+    public void testInBounds_GroupTitle() {
+        StripLayoutGroupTitle groupTitle =
+                new StripLayoutGroupTitle(
+                        mContext,
+                        mock(StripLayoutGroupTitleDelegate.class),
+                        (_, _, _, _) -> {},
+                        /* longClickHandler= */ null,
+                        (_, _) -> {},
+                        /* accessibilityFocusHandler= */ null,
+                        /* incognito= */ false,
+                        TabGroupId.generateNew());
+        groupTitle.setDrawX(100f);
+        groupTitle.setWidth(60f);
+        groupTitle.setTrailingMargin(20f);
+
+        // Group titles have no horizontal touch target insets: [drawX, drawX + width + margin].
+        assertFalse(groupTitle.inBounds(99f));
+        assertTrue(groupTitle.inBounds(100f));
+        assertTrue(groupTitle.inBounds(180f));
+        assertFalse(groupTitle.inBounds(181f));
+
+        // Hidden views are never in bounds.
+        groupTitle.setVisible(false);
+        assertFalse(groupTitle.inBounds(130f));
+    }
 }

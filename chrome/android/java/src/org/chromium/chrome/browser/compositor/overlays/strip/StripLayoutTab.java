@@ -1063,16 +1063,6 @@ public class StripLayoutTab extends StripLayoutView {
         setEndDividerVisible(/* visible= */ false);
     }
 
-    /** Returns the left-side of the tab's touch target. */
-    public float getTouchTargetLeft() {
-        return getTouchTargetBounds().left;
-    }
-
-    /** Returns the right-side of the tab's touch target. */
-    public float getTouchTargetRight() {
-        return getTouchTargetBounds().right;
-    }
-
     private void resetCloseRect() {
         RectF closeRect = getCloseRect();
         mCloseButton.setBounds(closeRect);
