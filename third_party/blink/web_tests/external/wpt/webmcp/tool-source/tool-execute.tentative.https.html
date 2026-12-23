@@ -200,7 +200,9 @@ promise_test(async t => {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {exposedTo: [HTTPS_NOTSAMESITE_ORIGIN], signal: controller.signal});
+    exposedTo: [HTTPS_NOTSAMESITE_ORIGIN],
+    signal: controller.signal,
+  });
 
   const result = await sendCommand(iframe.contentWindow, {
     action: 'executeParentTool',
@@ -225,7 +227,8 @@ promise_test(async t => {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {signal: controller.signal});
+    signal: controller.signal,
+  });
   const tool = await toolPromise;
   assert_true(tool instanceof iframeWindow.Tool, 'The Tool is from the iframe');
   const result = await tool.execute({value: 3});

@@ -39,7 +39,8 @@ promise_test(async t => {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {signal: controller.signal});
+    signal: controller.signal,
+  });
   assert_equals(iframe.contentDocument, initialDocument,
                 'The iframe is still on its initial empty document');
 

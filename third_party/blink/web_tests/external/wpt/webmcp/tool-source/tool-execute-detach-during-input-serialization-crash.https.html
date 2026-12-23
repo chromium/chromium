@@ -19,9 +19,13 @@ async function run() {
       inputSchema: {type: 'object'},
       outputSchema: {},
     },
-  }, {signal: controller.signal});
-  await window.toolManager.registerTool({name: 'structured', execute: () => {}},
-                                        {signal: controller.signal});
+    signal: controller.signal,
+  });
+  await window.toolManager.registerTool({
+    name: 'structured',
+    execute: () => {},
+    signal: controller.signal,
+  });
 
   for (const name of ['json', 'structured']) {
     const iframe = document.createElement('iframe');

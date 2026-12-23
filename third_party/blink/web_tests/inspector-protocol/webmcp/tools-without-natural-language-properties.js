@@ -17,13 +17,13 @@
         // show up in the log first.
         window.initialHiddenController = new AbortController();
         window.toolManager.registerTool(
-            { name: "initial_hidden_tool", execute: echo },
-            { signal: window.initialHiddenController.signal });
+            { name: "initial_hidden_tool", execute: echo,
+              signal: window.initialHiddenController.signal });
         window.initialVisibleController = new AbortController();
         window.toolManager.registerTool(
             { name: "initial_visible_tool", execute: echo,
-              naturalLanguageProperties },
-            { signal: window.initialVisibleController.signal });
+              naturalLanguageProperties,
+              signal: window.initialVisibleController.signal });
 
         window.registerNewTools = function() {
           window.toolManager.registerTool(

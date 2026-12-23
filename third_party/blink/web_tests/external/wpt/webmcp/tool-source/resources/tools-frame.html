@@ -36,8 +36,12 @@ async function registerTool(name, exposedTo) {
         ? () => ({module: new WebAssembly.Module(new Uint8Array(
               [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]))})
         : input => input;
-    await window.toolManager.registerTool({name, execute},
-                                          {exposedTo, signal: controller.signal});
+    await window.toolManager.registerTool({
+      name,
+      execute,
+      exposedTo,
+      signal: controller.signal,
+    });
     return;
   }
   await window.toolManager.registerTool({
@@ -56,7 +60,9 @@ async function registerTool(name, exposedTo) {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {exposedTo, signal: controller.signal});
+    exposedTo,
+    signal: controller.signal,
+  });
 }
 
 for (const type of ['toolactivated', 'toolcancel']) {

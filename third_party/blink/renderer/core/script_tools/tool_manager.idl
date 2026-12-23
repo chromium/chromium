@@ -4,22 +4,13 @@
 
 // https://github.com/webmachinelearning/webmcp/pull/375
 
-dictionary ToolManagerRegisterToolOptions {
-  sequence<USVString> exposedTo = [];
-  // The origins that the ancestors of this document can have for the tool to
-  // be composed with the tools and content of other frames, besides this
-  // document's own origin. A list with only `*` allows any origin.
-  sequence<USVString> compositionUnderAncestors = [];
-  AbortSignal signal;
-};
-
 [
     Exposed=Window,
     SecureContext,
     RuntimeEnabled=WebMCPv2,
     ImplementedAs=DOMToolManager
 ] interface ToolManager : EventTarget {
-  [CallWith=ScriptState, MeasureAs=ToolManagerRegisterTool] Promise<undefined> registerTool(ToolManagerTool tool, optional ToolManagerRegisterToolOptions options = {});
+  [CallWith=ScriptState, MeasureAs=ToolManagerRegisterTool] Promise<undefined> registerTool(ToolManagerTool tool);
   [CallWith=ScriptState, RuntimeEnabled=WebMCPContinuations] Promise<undefined> resumeTool(
       DOMString token,
       ToolExecuteCallback callback

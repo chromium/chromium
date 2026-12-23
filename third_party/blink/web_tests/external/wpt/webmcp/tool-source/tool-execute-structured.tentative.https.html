@@ -37,8 +37,12 @@ async function registerTool(t, execute, {win = window,
   const recorder = new ToolSourceRecorder(t, win);
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await win.toolManager.registerTool({name, execute, naturalLanguageProperties},
-                                     {signal: controller.signal});
+  await win.toolManager.registerTool({
+    name,
+    execute,
+    naturalLanguageProperties,
+    signal: controller.signal,
+  });
   return toolFromSource(recorder, name);
 }
 

@@ -16,7 +16,7 @@ const outputSchema = {type: 'object', properties: {result: {type: 'string'}}};
 async function registerTool(t, tool) {
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await window.toolManager.registerTool(tool, {signal: controller.signal});
+  await window.toolManager.registerTool({...tool, signal: controller.signal});
 }
 
 async function getTool(name) {

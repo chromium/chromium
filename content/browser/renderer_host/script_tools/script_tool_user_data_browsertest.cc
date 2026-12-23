@@ -171,8 +171,7 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
   // Registers a tool named `name` in `rfh` from script, and waits for the
   // browser to register it. The tool has natural language properties if
   // `natural_language` is true. `exposed_to` and `composition_under_ancestors`
-  // are passed as the tool's `exposedTo` and `compositionUnderAncestors`
-  // options.
+  // are passed as the tool's `exposedTo` and `compositionUnderAncestors`.
   [[nodiscard]] bool RegisterToolFromScript(
       RenderFrameHost* rfh,
       std::string_view name,
@@ -195,6 +194,7 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
     if (natural_language) {
       return ExecJs(rfh, JsReplace(R"(
           window.toolManager.registerTool({
+            ...$2,
             name: $1,
             execute: () => {},
             naturalLanguageProperties: {
@@ -202,12 +202,12 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
               inputSchema: {type: 'object'},
               outputSchema: {type: 'object'},
             },
-          }, $2);
+          });
       )",
                                    name, std::as_const(options)));
     }
     return ExecJs(rfh, JsReplace(R"(
-        window.toolManager.registerTool({name: $1, execute: () => {}}, $2);
+        window.toolManager.registerTool({...$2, name: $1, execute: () => {}});
     )",
                                  name, std::as_const(options)));
   }

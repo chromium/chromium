@@ -14,7 +14,6 @@ namespace blink {
 
 class Document;
 class ExceptionState;
-class ToolManagerRegisterToolOptions;
 class ToolManagerTool;
 class V8ToolExecuteCallback;
 
@@ -28,10 +27,8 @@ class CORE_EXPORT DOMToolManager final : public EventTarget {
   DEFINE_ATTRIBUTE_EVENT_LISTENER(toolactivated, kToolactivated)
   DEFINE_ATTRIBUTE_EVENT_LISTENER(toolcancel, kToolcancel)
 
-  ScriptPromise<IDLUndefined> registerTool(
-      ScriptState* script_state,
-      ToolManagerTool* tool,
-      ToolManagerRegisterToolOptions* options);
+  ScriptPromise<IDLUndefined> registerTool(ScriptState* script_state,
+                                           ToolManagerTool* tool);
   ScriptPromise<IDLUndefined> resumeTool(ScriptState* script_state,
                                          const String& token,
                                          V8ToolExecuteCallback* callback);

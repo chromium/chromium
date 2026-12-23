@@ -28,7 +28,8 @@ promise_test(async t => {
       }
       return 'done';
     },
-  }, {signal: controller.signal});
+    signal: controller.signal,
+  });
 
   let tool;
   while (!tool) {

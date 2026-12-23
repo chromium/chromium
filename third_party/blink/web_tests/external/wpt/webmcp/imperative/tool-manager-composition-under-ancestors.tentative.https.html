@@ -13,9 +13,12 @@
 function registerTool(t, name, list) {
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  return window.toolManager.registerTool(
-      {name, execute: () => 'done'},
-      {compositionUnderAncestors: list, signal: controller.signal});
+  return window.toolManager.registerTool({
+    name,
+    execute: () => 'done',
+    compositionUnderAncestors: list,
+    signal: controller.signal,
+  });
 }
 
 promise_test(async t => {

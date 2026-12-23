@@ -25,7 +25,8 @@ async function registerTool(t, execute, win = window) {
       inputSchema: {type: 'object'},
       outputSchema: {},
     },
-  }, {signal: controller.signal});
+    signal: controller.signal,
+  });
 
   // Earlier updates can report another test's tool being unregistered.
   while (true) {

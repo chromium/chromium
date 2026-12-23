@@ -4,7 +4,7 @@
 
 #include "third_party/blink/renderer/core/script_tools/dom_tool_manager.h"
 
-#include "third_party/blink/renderer/bindings/core/v8/v8_tool_manager_register_tool_options.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_tool_manager_tool.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/event_target_names.h"
 
@@ -15,12 +15,10 @@ DOMToolManager::DOMToolManager(Document& document, ModelContext& model_context)
 
 ScriptPromise<IDLUndefined> DOMToolManager::registerTool(
     ScriptState* script_state,
-    ToolManagerTool* tool,
-    ToolManagerRegisterToolOptions* options) {
+    ToolManagerTool* tool) {
   return model_context_->RegisterTool(
-      script_state, tool, options->exposedTo(),
-      options->compositionUnderAncestors(),
-      options->hasSignal() ? options->signal() : nullptr);
+      script_state, tool, tool->exposedTo(), tool->compositionUnderAncestors(),
+      tool->hasSignal() ? tool->signal() : nullptr);
 }
 
 ScriptPromise<IDLUndefined> DOMToolManager::resumeTool(
