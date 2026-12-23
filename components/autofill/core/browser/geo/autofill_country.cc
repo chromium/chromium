@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/map_util.h"
@@ -18,6 +20,7 @@
 #include "base/feature_list.h"
 #include "base/i18n/icu4c_tag_converter.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/optional_ref.h"
@@ -27,6 +30,7 @@
 #include "components/autofill/core/browser/geo/country_data.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_internals/log_message.h"
+#include "components/autofill/core/common/language_code.h"
 #include "components/autofill/core/common/logging/log_buffer.h"
 #include "components/strings/grit/components_strings.h"
 #include "third_party/icu/source/common/unicode/locid.h"
@@ -51,6 +55,23 @@ constexpr auto kRequiredFieldMapping =
           RequiredFieldsForAddressImport::ADDRESS_REQUIRES_LINE1},
          {FieldType::ADDRESS_HOME_ZIP,
           RequiredFieldsForAddressImport::ADDRESS_REQUIRES_ZIP}});
+
+// Returns a minimized ICU locale key for deduplicating equivalent tags (e.g.,
+// "en-US" and "en", "zh-CN" and "zh", "pt-BR" and "pt", "zh-Hant" and "zh-TW")
+// while letting callers preserve the original first-seen `LanguageTag`.
+std::string MinimizedLocaleKey(const base::i18n::LanguageTag& locale) {
+  icu::Locale icu_locale =
+      base::i18n::IcuLocaleConverter::GetInstance().FromLanguageTag(locale);
+  if (icu_locale.isBogus()) {
+    return std::string(locale.tag_string());
+  }
+  UErrorCode status = U_ZERO_ERROR;
+  icu_locale.minimizeSubtags(status);
+  if (U_FAILURE(status) || icu_locale.isBogus()) {
+    return std::string(locale.tag_string());
+  }
+  return icu_locale.getBaseName();
+}
 
 }  // namespace
 
@@ -213,4 +234,68 @@ bool AutofillCountry::IsAddressFieldRequired(FieldType field_type) const {
   const auto* mapping = base::FindOrNull(kRequiredFieldMapping, field_type);
   return mapping && (required_fields_for_address_import_ & *mapping);
 }
+
+std::optional<base::i18n::LanguageTag> PrimaryLanguageForCountryCode(
+    std::string_view country_code) {
+  if (country_code.empty()) {
+    return std::nullopt;
+  }
+
+  std::string normalized_code = base::ToUpperASCII(country_code);
+  const CountryDataMap* country_data_map = CountryDataMap::GetInstance();
+  if (country_data_map->HasCountryCodeAlias(normalized_code)) {
+    normalized_code =
+        std::string(country_data_map->GetCountryCodeForAlias(normalized_code));
+  }
+  if (!country_data_map->HasCountryCode(normalized_code)) {
+    return std::nullopt;
+  }
+
+  // `minimizeSubtags()` maximizes "und-<CC>" first to infer the most likely
+  // language and script, then drops redundant subtags while retaining
+  // meaningful distinctions (e.g., "TW" -> "zh-TW", "PT" -> "pt-PT").
+  icu::Locale icu_locale("und", normalized_code.c_str());
+  UErrorCode status = U_ZERO_ERROR;
+  icu_locale.minimizeSubtags(status);
+  if (U_FAILURE(status)) {
+    return std::nullopt;
+  }
+
+  base::i18n::LanguageTag tag =
+      base::i18n::IcuLocaleConverter::GetInstance().ToLanguageTag(icu_locale);
+  if (tag.language_subtag() == "und") {
+    return std::nullopt;
+  }
+  return tag;
+}
+
+std::vector<base::i18n::LanguageTag> GetCountryLookupLocales(
+    const LanguageCode& page_language,
+    const base::i18n::LanguageTag& app_locale,
+    const GeoIpCountryCode& geo_ip_country_code,
+    const AddressCountryCode& profile_country_code) {
+  std::vector<base::i18n::LanguageTag> locales;
+  locales.reserve(5);
+
+  const auto add_locale = [&](std::optional<base::i18n::LanguageTag> locale) {
+    if (!locale || locale->language_subtag() == "und") {
+      return;
+    }
+    if (!std::ranges::contains(locales, MinimizedLocaleKey(*locale),
+                               &MinimizedLocaleKey)) {
+      locales.push_back(std::move(*locale));
+    }
+  };
+
+  if (!page_language.value().empty()) {
+    add_locale(base::i18n::GetLanguageTagFromString(page_language.value()));
+  }
+  add_locale(app_locale);
+  add_locale(PrimaryLanguageForCountryCode(geo_ip_country_code.value()));
+  add_locale(PrimaryLanguageForCountryCode(profile_country_code.value()));
+  add_locale(base::i18n::GetKnownLanguageTag("en-US"));
+
+  return locales;
+}
+
 }  // namespace autofill

@@ -8,16 +8,15 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/span.h"
+#include "base/i18n/language_tag.h"
 #include "base/types/optional_ref.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/geo/country_data.h"
-
-namespace base::i18n {
-class LanguageTag;
-}  // namespace base::i18n
+#include "components/autofill/core/common/language_code.h"
 
 namespace autofill {
 
@@ -139,6 +138,27 @@ class AutofillCountry {
 };
 
 LogBuffer& operator<<(LogBuffer& buffer, const AutofillCountry& country);
+
+// Returns the likely primary language tag for `country_code` (an ISO 3166-1
+// alpha-2 code or supported alias), or `std::nullopt` if `country_code` is
+// unknown or no likely language can be determined.
+std::optional<base::i18n::LanguageTag> PrimaryLanguageForCountryCode(
+    std::string_view country_code);
+
+// Collects candidate locales for matching or parsing country names,
+// deduplicated by minimized likely-subtag equivalence (keeping the first
+// occurrence) and ordered by priority:
+// 1. `page_language` (language of the website)
+// 2. `app_locale` (browser's locale)
+// 3. Primary language of `geo_ip_country_code`
+// 4. Primary language of `profile_country_code` (if non-empty)
+// 5. English ("en-US")
+// Empty, undetermined, or unparsable tags are omitted.
+std::vector<base::i18n::LanguageTag> GetCountryLookupLocales(
+    const LanguageCode& page_language,
+    const base::i18n::LanguageTag& app_locale,
+    const GeoIpCountryCode& geo_ip_country_code,
+    const AddressCountryCode& profile_country_code = AddressCountryCode());
 
 }  // namespace autofill
 

@@ -4,10 +4,13 @@
 
 #include "components/autofill/core/browser/geo/autofill_country.h"
 
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/containers/to_vector.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
 #include "base/strings/strcat.h"
@@ -16,6 +19,8 @@
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/geo/address_i18n.h"
 #include "components/autofill/core/browser/geo/country_data.h"
+#include "components/autofill/core/common/language_code.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/address_field.h"
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/address_metadata.h"
@@ -287,6 +292,156 @@ TEST(AutofillCountryTest, PLAddressRequirements) {
   EXPECT_TRUE(
       country.IsAddressFieldSettingAccessible(FieldType::ADDRESS_HOME_STATE));
 }
+
+// Verifies that `PrimaryLanguageForCountryCode()` infers the likely primary
+// language tag for valid country codes (including aliases and script/region
+// distinctions) and returns `std::nullopt` for unknown or empty codes.
+TEST(AutofillCountryTest, PrimaryLanguageForCountryCode) {
+  EXPECT_EQ(PrimaryLanguageForCountryCode("DE"),
+            base::i18n::GetKnownLanguageTag("de"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("de"),
+            base::i18n::GetKnownLanguageTag("de"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("PL"),
+            base::i18n::GetKnownLanguageTag("pl"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("US"),
+            base::i18n::GetKnownLanguageTag("en"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("GB"),
+            base::i18n::GetKnownLanguageTag("en-GB"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("UK"),
+            base::i18n::GetKnownLanguageTag("en-GB"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("BR"),
+            base::i18n::GetKnownLanguageTag("pt"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("PT"),
+            base::i18n::GetKnownLanguageTag("pt-PT"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("CN"),
+            base::i18n::GetKnownLanguageTag("zh"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("TW"),
+            base::i18n::GetKnownLanguageTag("zh-TW"));
+  EXPECT_EQ(PrimaryLanguageForCountryCode("JP"),
+            base::i18n::GetKnownLanguageTag("ja"));
+
+  EXPECT_EQ(PrimaryLanguageForCountryCode(""), std::nullopt);
+  EXPECT_EQ(PrimaryLanguageForCountryCode("ZZ"), std::nullopt);
+  EXPECT_EQ(PrimaryLanguageForCountryCode("INVALID"), std::nullopt);
+}
+
+struct GetCountryLookupLocalesTestCase {
+  std::string_view test_name;
+  std::string page_language;
+  std::string_view app_locale;
+  std::string geo_ip_country_code;
+  std::string profile_country_code;
+  std::vector<std::string_view> expected_locales;
+};
+
+using GetCountryLookupLocalesTest =
+    testing::TestWithParam<GetCountryLookupLocalesTestCase>;
+
+// Verifies that `GetCountryLookupLocales()` collects candidate locales in
+// priority order (website language, app locale, GeoIP primary language,
+// profile country primary language, English) while deduplicating equivalent
+// tags (keeping the first occurrence) and omitting empty, undetermined, or
+// unparsable inputs.
+TEST_P(GetCountryLookupLocalesTest, ReturnsExpectedLocales) {
+  const GetCountryLookupLocalesTestCase& test_case = GetParam();
+  const base::i18n::LanguageTag app_locale =
+      base::i18n::GetLanguageTagFromString(test_case.app_locale).value();
+  const std::vector<base::i18n::LanguageTag> locales =
+      test_case.profile_country_code.empty()
+          ? GetCountryLookupLocales(
+                LanguageCode(test_case.page_language), app_locale,
+                GeoIpCountryCode(test_case.geo_ip_country_code))
+          : GetCountryLookupLocales(
+                LanguageCode(test_case.page_language), app_locale,
+                GeoIpCountryCode(test_case.geo_ip_country_code),
+                AddressCountryCode(test_case.profile_country_code));
+  EXPECT_THAT(base::ToVector(locales, &base::i18n::LanguageTag::tag_string),
+              testing::ElementsAreArray(test_case.expected_locales));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AutofillCountryTest,
+    GetCountryLookupLocalesTest,
+    testing::Values(
+        GetCountryLookupLocalesTestCase{
+            .test_name = "PriorityOrder",
+            .page_language = "fr",
+            .app_locale = "en-GB",
+            .geo_ip_country_code = "PL",
+            .profile_country_code = "DE",
+            .expected_locales = {"fr", "en-GB", "pl", "de", "en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "SkipsExactDuplicates",
+            .page_language = "de",
+            .app_locale = "en-US",
+            .geo_ip_country_code = "DE",
+            .profile_country_code = "DE",
+            .expected_locales = {"de", "en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "DeduplicatesCanonicalizedEnUsAndUs",
+            .page_language = "en_US",
+            .app_locale = "en-US",
+            .geo_ip_country_code = "US",
+            .expected_locales = {"en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "DeduplicatesUppercaseDeAndDeDe",
+            .page_language = "DE",
+            .app_locale = "de-DE",
+            .geo_ip_country_code = "DE",
+            .expected_locales = {"de", "en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "DeduplicatesZhCnAndCn",
+            .page_language = "zh-CN",
+            .app_locale = "en-US",
+            .geo_ip_country_code = "CN",
+            .expected_locales = {"zh-CN", "en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "DeduplicatesPtBrAndBr",
+            .page_language = "pt-BR",
+            .app_locale = "pt-BR",
+            .geo_ip_country_code = "BR",
+            .expected_locales = {"pt-BR", "en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "DeduplicatesZhHantAndTw",
+            .page_language = "zh-Hant",
+            .app_locale = "en-US",
+            .geo_ip_country_code = "TW",
+            .expected_locales = {"zh-Hant", "en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "KeepsZhTwAndCnDistinct",
+            .page_language = "zh-TW",
+            .app_locale = "en-US",
+            .geo_ip_country_code = "CN",
+            .expected_locales = {"zh-TW", "en-US", "zh"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "OmitsUndetermined",
+            .page_language = "und",
+            .app_locale = "und",
+            .expected_locales = {"en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "OmitsUndeterminedWithRegion",
+            .page_language = "und-BR",
+            .app_locale = "und",
+            .expected_locales = {"en-US"},
+        },
+        GetCountryLookupLocalesTestCase{
+            .test_name = "OmitsUnparsablePageLanguage",
+            .page_language = "???",
+            .app_locale = "und",
+            .expected_locales = {"en-US"},
+        }),
+    [](const testing::TestParamInfo<GetCountryLookupLocalesTestCase>& info) {
+      return std::string(info.param.test_name);
+    });
 
 }  // namespace
 }  // namespace autofill
