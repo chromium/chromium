@@ -12,7 +12,9 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
@@ -22,7 +24,9 @@
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -40,19 +44,25 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/actions/actions.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/test/test_event.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/menu_button_controller.h"
@@ -818,6 +828,202 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   chip = coordinator()->GetSharedTabsChipForTesting();
   ASSERT_NE(nullptr, chip);
   EXPECT_EQ(u"1 tab", chip->GetText());
+}
+
+// Tests docked panes hosted in a `pwc::PrivilegedWebContents`.
+class AgentSidePanelCoordinatorPwcBrowserTest
+    : public AgentSidePanelCoordinatorBrowserTest {
+ protected:
+  void SetUpOnMainThread() override {
+    AgentSidePanelCoordinatorBrowserTest::SetUpOnMainThread();
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    ASSERT_TRUE(https_server_.Start());
+  }
+
+  GURL agent_url() const {
+    return https_server_.GetURL("a.test", "/title1.html");
+  }
+  GURL external_url() const {
+    return https_server_.GetURL("b.test", "/title2.html");
+  }
+
+  // Docks a pane showing `agent_url()` to the active tab, waits for it to load,
+  // and returns its ID.
+  std::string DockPane() {
+    Agent agent(kAgentIdA);
+    agent.title = u"Agent A";
+    agent.website_url = agent_url();
+    agent_service()->SetAgentsForTesting({agent});
+
+    CreatePaneOptions opts;
+    opts.url = agent_url();
+    opts.mode = AgentPaneMode::kCobrowse;
+    opts.target_tabs = {
+        browser()->GetTabStripModel()->GetActiveTab()->GetHandle()};
+    auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+    CHECK(pane.has_value()) << pane.error();
+    content::WebContents* web_contents =
+        pane_manager()->GetWebContents(pane->pane_id);
+    EXPECT_TRUE(content::WaitForLoadStop(web_contents));
+    EXPECT_EQ(agent_url(), web_contents->GetLastCommittedURL());
+    return pane->pane_id;
+  }
+
+ private:
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+  base::test::ScopedFeatureList pwc_feature_list_{features::kAgentsPwcPanes};
+};
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       SidePanelIsEmbedderDelegateWhileShowingPane) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  AppendBackgroundTab();
+  const std::string pane_id = DockPane();
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(pane_id);
+  auto* pwc = pwc::PrivilegedWebContents::FromWebContents(pane_wc);
+  ASSERT_NE(nullptr, pwc);
+
+  EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(pwc, pane_wc->GetDelegate());
+  EXPECT_NE(nullptr, pwc->embedder_delegate());
+
+  // Hiding the pane detaches the side panel, but the `PrivilegedWebContents`
+  // stays its own `WebContentsDelegate`.
+  tab_strip->ActivateTabAt(1);
+  EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(pwc, pane_wc->GetDelegate());
+  EXPECT_EQ(nullptr, pwc->embedder_delegate());
+
+  tab_strip->ActivateTabAt(0);
+  EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(pwc, pane_wc->GetDelegate());
+  EXPECT_NE(nullptr, pwc->embedder_delegate());
+
+  // Opening the pane in a tab isn't supported yet, and leaves it docked.
+  coordinator()->TriggerOpenInTabForTesting();
+  EXPECT_EQ(2, tab_strip->count());
+  EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+
+  coordinator()->TriggerCloseForTesting();
+  EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(nullptr, pane_manager()->GetWebContents(pane_id));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       ExternalLinksOpenInTabs) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(DockPane());
+  auto* pwc = pwc::PrivilegedWebContents::FromWebContents(pane_wc);
+  ASSERT_NE(nullptr, pwc);
+
+  static constexpr struct {
+    const char* script;
+    // Whether the new tab knows which frame opened it. `AgentPaneLinkThrottle`,
+    // which handles same-frame links in all docked panes, only keeps its
+    // origin.
+    bool has_initiator_frame;
+  } kTestCases[] = {
+      // A link that would navigate the pane away.
+      {R"(const a = document.createElement('a');
+         a.href = $1;
+         document.body.appendChild(a);
+         a.click();)",
+       false},
+      // A link that opens a new tab.
+      {R"(const b = document.createElement('a');
+         b.href = $1;
+         b.target = '_blank';
+         document.body.appendChild(b);
+         b.click();)",
+       true},
+      // A script that opens a new tab. It doesn't get a reference to it.
+      {"if (window.open($1, '_blank')) throw new Error('has a reference');",
+       true},
+  };
+  int expected_tab_count = tab_strip->count();
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.script);
+    tab_strip->ActivateTabAt(0);
+    ASSERT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+
+    content::TestNavigationObserver nav_observer(external_url());
+    nav_observer.StartWatchingNewWebContents();
+    ASSERT_TRUE(content::ExecJs(
+        pane_wc, content::JsReplace(test_case.script, external_url().spec())));
+    nav_observer.Wait();
+
+    EXPECT_EQ(++expected_tab_count, tab_strip->count());
+    content::WebContents* new_tab = tab_strip->GetActiveWebContents();
+    EXPECT_EQ(external_url(), new_tab->GetLastCommittedURL());
+    EXPECT_FALSE(new_tab->IsPrivileged());
+    EXPECT_EQ(false, content::EvalJs(new_tab, "!!window.opener"));
+    EXPECT_EQ(agent_url(), pane_wc->GetLastCommittedURL());
+
+    content::RenderFrameHost* pane_frame = pane_wc->GetPrimaryMainFrame();
+    EXPECT_EQ(pane_frame->GetLastCommittedOrigin(),
+              nav_observer.last_initiator_origin());
+    if (test_case.has_initiator_frame) {
+      EXPECT_EQ(pane_frame->GetFrameToken(),
+                nav_observer.last_initiator_frame_token());
+      EXPECT_EQ(pane_frame->GetProcess()->GetID(),
+                nav_observer.last_initiator_process_id());
+    }
+  }
+
+  // Scripts can't open tabs without a user gesture.
+  tab_strip->ActivateTabAt(0);
+  EXPECT_EQ(true, content::EvalJs(
+                      pane_wc,
+                      content::JsReplace("window.open($1, '_blank') === null",
+                                         external_url().spec()),
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  EXPECT_EQ(expected_tab_count, tab_strip->count());
+
+  // They also can't while the pane is hidden. Call the delegate directly,
+  // because the side panel may still be laying out, which would show the pane
+  // again before a script runs.
+  ASSERT_NE(nullptr, pwc->embedder_delegate());
+  content::RenderFrameHost* pane_frame = pane_wc->GetPrimaryMainFrame();
+  pane_wc->WasHidden();
+  EXPECT_FALSE(pwc->embedder_delegate()->HandleWindowCreation(
+      pane_frame, external_url(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      blink::mojom::WindowFeatures(), /*user_gesture=*/true,
+      pane_frame->GetLastCommittedOrigin()));
+  EXPECT_EQ(expected_tab_count, tab_strip->count());
+}
+
+// Screen capture is denied without showing a picker.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       ScreenCaptureIsDenied) {
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(DockPane());
+  EXPECT_EQ("NotSupportedError",
+            content::EvalJs(pane_wc,
+                            "navigator.mediaDevices.getDisplayMedia().then("
+                            "    () => 'allowed', (e) => e.name)"));
+}
+
+// An extension that can inject into every page injects into an ordinary tab at
+// the agent's URL, but not into the docked pane.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       OtherExtensionsCannotInjectIntoPane) {
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ChromeTestExtensionLoader(browser()->GetProfile())
+          .LoadExtension(base::PathService::CheckedGet(chrome::DIR_TEST_DATA)
+                             .AppendASCII("extensions/api_test/content_scripts/"
+                                          "privileged_web_contents"));
+  ASSERT_TRUE(extension);
+
+  content::WebContents* tab_wc =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(tab_wc, agent_url()));
+  EXPECT_EQ("INJECTED", content::EvalJs(tab_wc, "document.title"));
+
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(DockPane());
+  EXPECT_EQ("", content::EvalJs(pane_wc, "document.title"));
+  EXPECT_NE(tab_wc->GetPrimaryMainFrame()->GetProcess(),
+            pane_wc->GetPrimaryMainFrame()->GetProcess());
 }
 
 }  // namespace

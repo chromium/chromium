@@ -17,6 +17,7 @@
 #include "base/check_op.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -32,6 +33,8 @@
 #include "chrome/browser/devtools/devtools_ui_bindings.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/pwc/privileged_web_contents.h"
+#include "chrome/browser/pwc/pwc_component_policy.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -39,6 +42,7 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
+#include "chrome/common/chrome_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
@@ -55,6 +59,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace agents {
 
@@ -150,6 +155,13 @@ bool IsExtensionUrlForAgent(const extensions::ExtensionId& agent_id,
          url.host() == agent_id;
 }
 
+// Returned when a pane hosted in a `PrivilegedWebContents` is asked to move to
+// a tab or floating window.
+// TODO(crbug.com/593046030): Support this without reloading the page.
+constexpr char kCannotMovePwcPaneError[] =
+    "Panes showing the agent's website cannot move to a tab or floating "
+    "window.";
+
 // Maximum lifetime of an unconsumed user-CTA (`chat_about_tab`) authorization
 // grant before it expires.
 constexpr base::TimeDelta kPendingTabAuthorizationTtl = base::Seconds(30);
@@ -201,6 +213,36 @@ bool IsWebContentsUrlAllowedForAgent(const Agent& agent,
   return AgentPaneManager::IsUrlAllowedForAgent(agent, committed_url) &&
          (!visible_url.is_valid() ||
           AgentPaneManager::IsUrlAllowedForAgent(agent, visible_url));
+}
+
+// Returns true if a new pane showing `url` in `mode` should be hosted in a
+// `PrivilegedWebContents`, which isolates it from other extensions.
+bool ShouldHostInPwc(AgentPaneMode mode, const GURL& url) {
+  // Extension pages don't need this, because other extensions already can't
+  // script or observe them.
+  // TODO(crbug.com/593046030): Also host panes created as a tab or floating
+  // window.
+  return base::FeatureList::IsEnabled(features::kAgentsPwcPanes) &&
+         !IsHostedTabMode(mode) && url.SchemeIs(url::kHttpsScheme);
+}
+
+// Creates a hidden `PrivilegedWebContents` locked to the origin of `url`, which
+// must be allowed for `agent_id`. A fixed origin is enough: an agent's homepage
+// only changes when its extension reloads, which closes its panes. Panes of
+// different agents never share a renderer process.
+// TODO(crbug.com/593046030): Support sign-in flows that leave this origin or
+// use a popup, and add a `PwcPermissionDelegate` for permissions such as the
+// microphone.
+std::unique_ptr<pwc::PrivilegedWebContents> CreatePwc(
+    Profile* profile,
+    const extensions::ExtensionId& agent_id,
+    const GURL& url) {
+  return pwc::PrivilegedWebContents::Create(
+      pwc::PrivilegedComponent::kAgent, profile,
+      std::make_unique<pwc::FixedPwcPolicyDelegate>(
+          /*navigation_allowlist=*/std::vector{url::Origin::Create(url)},
+          /*capability_allowlist=*/std::vector<url::Origin>()),
+      {.initially_hidden = true, .isolation_key = agent_id});
 }
 
 tabs::TabInterface* InsertWebContentsAsTab(
@@ -345,11 +387,26 @@ struct AgentPaneManager::PaneEntry {
   raw_ptr<BrowserWindowInterface> cobrowse_window = nullptr;
   base::CallbackListSubscription cobrowse_window_did_close_subscription;
 
-  // Non-null while `AgentPaneManager` owns the `WebContents` (`kCobrowse` or
-  // `kHidden`). Null in `kTab` and `kPip` modes, where `TabStripModel` owns
-  // it. Declared before `web_contents`, `active_task_keep_alive`, and
-  // `web_contents_observer` so `owned_web_contents` is destroyed last.
+  // Returns true while `AgentPaneManager` owns the `WebContents` (`kCobrowse`
+  // or `kHidden`), and false in `kTab` and `kPip` modes, where `TabStripModel`
+  // owns it.
+  bool owns_web_contents() const { return owned_web_contents || owned_pwc; }
+
+  // Destroys the owned `WebContents`, if any. `web_contents` must be cleared
+  // first.
+  void ResetOwnedWebContents() {
+    CHECK(!web_contents);
+    owned_web_contents.reset();
+    owned_pwc.reset();
+  }
+
+  // At most one of these is set. Declared before `web_contents`,
+  // `active_task_keep_alive`, and `web_contents_observer` so that the
+  // `WebContents` is destroyed last.
   std::unique_ptr<content::WebContents> owned_web_contents;
+  // Owns the `WebContents` of a pane hosted in a `PrivilegedWebContents`. Such
+  // a pane can't move to `kTab` or `kPip`.
+  std::unique_ptr<pwc::PrivilegedWebContents> owned_pwc;
   // Raw pointer to the pane's live `WebContents`.
   raw_ptr<content::WebContents> web_contents = nullptr;
   base::ScopedClosureRunner active_task_keep_alive;
@@ -407,10 +464,10 @@ void AgentPaneManager::ClearAllPanes() {
     ClearHostedTab(*entry);
     entry->active_task_keep_alive.RunAndReset();
     entry->web_contents_observer.reset();
-    if (entry->owned_web_contents) {
+    if (entry->owns_web_contents()) {
       DetachFromHost(cobrowse_window, entry->web_contents);
       entry->web_contents = nullptr;
-      entry->owned_web_contents.reset();
+      entry->ResetOwnedWebContents();
     } else {
       entry->web_contents = nullptr;
     }
@@ -486,19 +543,27 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
       return base::unexpected("Cannot create a closed pane.");
   }
 
-  content::WebContents::CreateParams create_params(profile_);
-  create_params.initially_hidden = !IsHostedTabMode(options.mode);
-  std::unique_ptr<content::WebContents> web_contents =
-      content::WebContents::Create(create_params);
-  if (create_params.initially_hidden) {
-    web_contents->WasHidden();
+  // Exactly one of `pwc` and `web_contents` is set.
+  std::unique_ptr<pwc::PrivilegedWebContents> pwc;
+  std::unique_ptr<content::WebContents> web_contents;
+  if (ShouldHostInPwc(options.mode, options.url)) {
+    pwc = CreatePwc(profile_, agent_id, options.url);
+  } else {
+    content::WebContents::CreateParams create_params(profile_);
+    create_params.initially_hidden = !IsHostedTabMode(options.mode);
+    web_contents = content::WebContents::Create(create_params);
   }
-  extensions::SetViewType(web_contents.get(),
+  content::WebContents* raw_web_contents =
+      pwc ? pwc->web_contents() : web_contents.get();
+  if (!IsHostedTabMode(options.mode)) {
+    raw_web_contents->WasHidden();
+  }
+  extensions::SetViewType(raw_web_contents,
                           extensions::mojom::ViewType::kTabContents);
 
   content::NavigationController::LoadURLParams load_params(options.url);
   load_params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
-  web_contents->GetController().LoadURLWithParams(load_params);
+  raw_web_contents->GetController().LoadURLWithParams(load_params);
 
   auto entry = std::make_unique<PaneEntry>();
   entry->creation_seq = next_creation_seq_++;
@@ -507,12 +572,12 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
   entry->conversation_id = std::move(options.conversation_id);
   entry->initial_url = options.url;
   entry->mode = options.mode;
-  entry->web_contents = web_contents.get();
+  entry->owned_pwc = std::move(pwc);
+  entry->web_contents = raw_web_contents;
 
   std::vector<AgentPanePresentationChange> displaced_changes;
   base::flat_set<BrowserWindowInterface*> affected_windows;
   const std::string pane_id = entry->pane_id;
-  content::WebContents* raw_web_contents = web_contents.get();
 
   switch (options.mode) {
     case AgentPaneMode::kCobrowse: {
@@ -621,6 +686,9 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
           ? SnapshotActiveTargetTabs(validated_target_tabs)
           : base::flat_set<tabs::TabHandle>();
 
+  // TODO(crbug.com/593046030): With `kAgentsPwcPanes`, reload HTTPS pages into
+  // a `PrivilegedWebContents`. An existing `WebContents` can't become
+  // privileged.
   const GURL initial_url = ResolveLiveUrl(tab_contents, GURL());
   std::unique_ptr<content::WebContents> detached_contents =
       DetachTabForDocking(*source_strip, source_tab);
@@ -830,6 +898,9 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTabInternal(
   if (entry->mode == AgentPaneMode::kTab) {
     return UpdateOrMoveHostedTab(*entry, target_window, options, reason);
   }
+  if (entry->owned_pwc) {
+    return base::unexpected(kCannotMovePwcPaneError);
+  }
 
   // Promote from `kPip`, `kCobrowse`, or `kHidden` to `kTab`. Moving across
   // `TYPE_FLOATING` -> `TYPE_NORMAL` must transfer the `WebContents` (not
@@ -907,6 +978,8 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsPipInternal(
     if (!hosted_window.has_value()) {
       return base::unexpected(std::move(hosted_window.error()));
     }
+  } else if (entry->owned_pwc) {
+    return base::unexpected(kCannotMovePwcPaneError);
   } else {
     CHECK(entry->owned_web_contents);
   }
@@ -1810,9 +1883,11 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
           : ResolveLiveUrl(entry->web_contents, entry->initial_url);
   BrowserWindowInterface* old_window = entry->cobrowse_window;
   const tabs::TabHandle hosted_tab = entry->hosted_tab;
+  // The tab strip rejects a `PrivilegedWebContents`, so close it instead.
   const bool promote_to_regular_tab =
       reason == AgentPaneChangeReason::kNavigatedAway &&
-      previous_mode == AgentPaneMode::kCobrowse && IsEligibleWindow(old_window);
+      previous_mode == AgentPaneMode::kCobrowse && !entry->owned_pwc &&
+      IsEligibleWindow(old_window);
   const bool was_active_cobrowse_tab =
       promote_to_regular_tab &&
       old_window->GetTabStripModel()->GetActiveTab() != nullptr &&
@@ -1827,14 +1902,14 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
   entry->web_contents_observer.reset();
   web_contents_to_pane_id_.erase(entry->web_contents);
 
-  if (entry->owned_web_contents) {
+  if (entry->owns_web_contents()) {
     DetachFromHost(old_window, entry->web_contents);
     entry->web_contents = nullptr;
     if (promote_to_regular_tab) {
       InsertWebContentsAsTab(old_window, std::move(entry->owned_web_contents),
                              std::nullopt, was_active_cobrowse_tab);
     } else {
-      entry->owned_web_contents.reset();
+      entry->ResetOwnedWebContents();
     }
   } else if (close_hosted_tab && hosted_tab != tabs::TabHandle::Null()) {
     entry->web_contents = nullptr;
@@ -1953,7 +2028,7 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
-  CHECK(!it->second->owned_web_contents);
+  CHECK(!it->second->owns_web_contents());
 
   std::unique_ptr<PaneEntry> entry = std::move(it->second);
   panes_.erase(it);

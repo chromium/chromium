@@ -47,7 +47,11 @@ namespace agents {
 // Presentation state of an agent-owned pane (1 pane = 1 WebContents).
 enum class AgentPaneMode {
   // Docked in a window's side panel and bound to one or more target tabs.
-  // The `WebContents` is owned by `AgentPaneManager`.
+  // The `WebContents` is owned by `AgentPaneManager`. With
+  // `features::kAgentsPwcPanes`, panes that `CreatePane()` creates in this mode
+  // or in `kHidden` on an HTTPS URL are hosted in a
+  // `pwc::PrivilegedWebContents`, and can't move to `kTab` or `kPip`. Existing
+  // tabs that are docked keep their ordinary `WebContents`.
   kCobrowse,
   // Promoted to a normal tab in a browser window's tab strip. The
   // `WebContents` is owned by that window's `TabStripModel`.
@@ -80,7 +84,8 @@ enum class AgentPaneChangeReason {
   kTabDetachedToOtherWindow,
   // A pane's primary main frame navigated outside the agent's allowed origins.
   // Docked `kCobrowse` panes are moved into a regular unmanaged tab (or closed
-  // if the window is no longer eligible), `kTab` and `kPip` panes are
+  // if the window is no longer eligible, or if they are hosted in a
+  // `pwc::PrivilegedWebContents`), `kTab` and `kPip` panes are
   // untracked without closing the tab/window, and `kHidden` panes are closed.
   // `pane.url` is left empty to avoid exposing off-origin URLs.
   kNavigatedAway,
@@ -311,7 +316,8 @@ class AgentPaneManager : public ProfileObserver {
   // Promotes `pane_id` to a normal tab in `options.window` (or its current
   // window) without reloading its `WebContents`. If already in `kTab` mode,
   // activates/moves it within its window (when `options.active` is true) or
-  // transfers the tab to `options.window`.
+  // transfers the tab to `options.window`. Fails if the pane is hosted in a
+  // `pwc::PrivilegedWebContents`.
   base::expected<AgentPaneInfo, std::string> ShowAsTab(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,
@@ -329,6 +335,7 @@ class AgentPaneManager : public ProfileObserver {
   // without reloading its `WebContents`, emitting
   // `AgentPaneChangeReason::kApi`. If already in `kPip` mode, focuses the
   // existing window and updates its bounds if `options.bounds` is non-empty.
+  // Fails if the pane is hosted in a `pwc::PrivilegedWebContents`.
   base::expected<AgentPaneInfo, std::string> ShowAsPip(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,

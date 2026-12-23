@@ -32,3 +32,11 @@ precedence over top-level `"homepage_url"` and `"options_page"` for the agent's
 website URL. Note that enabling `ChromeDriverExtensionApi` currently shows the
 startup unsupported-flag warning infobar until restricted-mode ACL enforcement
 is complete.
+
+To also isolate an agent's HTTPS website from other extensions, pass
+`--enable-features=AgentsPwcPanes`. New docked and hidden panes that show it are
+then hosted in a `pwc::PrivilegedWebContents` (see `//chrome/browser/pwc`). For
+now, they can't move to a tab or floating window, navigate to another origin
+(for example, to sign in), or use permissions such as the microphone. Existing
+tabs, tab panes and floating panes aren't isolated, even if they are docked
+later.
