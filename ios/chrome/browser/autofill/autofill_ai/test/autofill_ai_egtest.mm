@@ -161,16 +161,15 @@ void VerifySaveNewEntityFlow() {
       autofill::features::kAutofillAiReauthRequired);
 
   const BOOL isPrivatePassCapabilityTest = [self isPrivatePassCapabilityTest];
+  const BOOL isWalletFailureTest =
+      [self isRunningTest:@selector(testWalletFailureShowsErrorDialog)];
 
-  if ([self isRunningTest:@selector(testSubmitRedressForm)] ||
-      [self isRunningTest:@selector(testSavePassportForm)] ||
-      [self isRunningTest:@selector(testUpdatePassportForm)] ||
-      isPrivatePassCapabilityTest) {
-    const std::string_view overrideParam =
-        [self isRunningTest:@selector(testSubmitRedressForm)]
-            ? kRedressNumberOverrideParam
-            : autofill::kPassportOverrideParam;
-    autofill::ConfigureAutofillAi(config, overrideParam);
+  if ([self isRunningTest:@selector(testSubmitRedressForm)]) {
+    autofill::ConfigureAutofillAi(config, kRedressNumberOverrideParam);
+  } else if ([self isRunningTest:@selector(testSavePassportForm)] ||
+             [self isRunningTest:@selector(testUpdatePassportForm)] ||
+             isPrivatePassCapabilityTest || isWalletFailureTest) {
+    autofill::ConfigureAutofillAi(config, autofill::kPassportOverrideParam);
   }
 
   if (isPrivatePassCapabilityTest) {
@@ -180,9 +179,7 @@ void VerifySaveNewEntityFlow() {
         autofill::features::kAutofillAiWalletPrivatePasses);
   }
 
-  if ([self isRunningTest:@selector(testWalletFailureShowsErrorDialog)]) {
-    autofill::ConfigureAutofillAi(config, autofill::kPassportOverrideParam);
-
+  if (isWalletFailureTest) {
     config.features_enabled_and_params.push_back(
         {autofill::features::debug::kFakeWalletApiResponses,
          {{"simulate_failure", "true"}}});
