@@ -12,6 +12,7 @@
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #include "components/autofill/core/browser/payments/iban_manager.h"
@@ -363,6 +364,8 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
   // uploading and filling) should be disabled for the given WebContents `this`
   // is owned by.
   bool autofill_payment_methods_supported_ = true;
+
+  base::WeakPtrFactory<ChromePaymentsAutofillClient> weak_ptr_factory_{this};
 };
 
 }  // namespace payments

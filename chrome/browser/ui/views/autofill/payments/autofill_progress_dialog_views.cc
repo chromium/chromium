@@ -53,6 +53,8 @@ class AutofillProgressDialogViewImpl
   void InvalidateControllerForCallbacks() override;
   base::WeakPtr<AutofillProgressDialogView> GetWeakPtr() override;
 
+  bool IsDialogOpen() const { return dialog_ && !dialog_->IsClosed(); }
+
  private:
   void CloseWidget(views::Widget::ClosedReason closed_reason);
 
@@ -70,8 +72,12 @@ AutofillProgressDialogViewImpl::AutofillProgressDialogViewImpl(
                 ->CreateAndShowDialog(
                     autofill_progress_dialog_view.release(),
                     std::make_unique<tabs::TabDialogManager::Params>());
-  dialog_->MakeCloseSynchronous(base::BindOnce(
-      &AutofillProgressDialogViewImpl::CloseWidget, base::Unretained(this)));
+  // `CreateAndShowDialog()` may synchronously close an existing modal dialog,
+  // which can close the tab and destroy `controller` or close `dialog_`.
+  if (controller && IsDialogOpen()) {
+    dialog_->MakeCloseSynchronous(base::BindOnce(
+        &AutofillProgressDialogViewImpl::CloseWidget, base::Unretained(this)));
+  }
 }
 
 void AutofillProgressDialogViewImpl::Dismiss(
@@ -107,12 +113,18 @@ void AutofillProgressDialogViewImpl::CloseWidget(
       AsViewClass<AutofillProgressDialogViews>(
           dialog_->GetClientContentsView());
   CHECK(autofill_progress_dialog_view);
-  // The following call will result in the destruction of this and, indirectly,
-  // the dialog_. Do not access this after the following call.
-  autofill_progress_dialog_view->controller()->OnDismissed(
-      autofill_progress_dialog_view->is_canceled_by_user() ||
-      closed_reason == views::Widget::ClosedReason::kUnspecified ||
-      closed_reason == views::Widget::ClosedReason::kCancelButtonClicked);
+  // `OnDismissed()` will result in the destruction of `this` and, indirectly,
+  // `dialog_`. Do not access `this` after it. If the controller is already
+  // gone, reset `dialog_` directly so the synchronous close still completes.
+  if (AutofillProgressDialogController* controller =
+          autofill_progress_dialog_view->controller()) {
+    controller->OnDismissed(
+        autofill_progress_dialog_view->is_canceled_by_user() ||
+        closed_reason == views::Widget::ClosedReason::kUnspecified ||
+        closed_reason == views::Widget::ClosedReason::kCancelButtonClicked);
+  } else {
+    dialog_.reset();
+  }
 }
 
 }  // namespace
@@ -224,8 +236,12 @@ void AutofillProgressDialogViews::OnDialogCanceled() {
 std::unique_ptr<AutofillProgressDialogView> CreateAndShowProgressDialog(
     base::WeakPtr<AutofillProgressDialogController> controller,
     content::WebContents* web_contents) {
-  return std::make_unique<AutofillProgressDialogViewImpl>(controller,
-                                                          web_contents);
+  auto view = std::make_unique<AutofillProgressDialogViewImpl>(controller,
+                                                               web_contents);
+  if (!controller || !view->IsDialogOpen()) {
+    return nullptr;
+  }
+  return view;
 }
 
 BEGIN_METADATA(AutofillProgressDialogViews)

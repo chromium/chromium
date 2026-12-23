@@ -11,6 +11,7 @@
 #include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/autofill/autofill_offer_manager_factory.h"
@@ -587,6 +588,14 @@ void ChromePaymentsAutofillClient::ShowAutofillProgressDialog(
     AutofillProgressUiType autofill_progress_dialog_type,
     base::OnceClosure cancel_callback) {
   if (!web_contents() || web_contents()->IsBeingDestroyed()) {
+    return;
+  }
+  // Resetting an existing controller may synchronously destroy the old dialog
+  // and run its cancel callback, which can close the tab and destroy `this`.
+  base::WeakPtr<ChromePaymentsAutofillClient> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  autofill_progress_dialog_controller_.reset();
+  if (!weak_this || !web_contents() || web_contents()->IsBeingDestroyed()) {
     return;
   }
   autofill_progress_dialog_controller_ =

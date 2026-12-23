@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "build/buildflag.h"
@@ -43,8 +43,16 @@ void AutofillProgressDialogControllerImpl::ShowDialog(
     return;
   }
 
-  autofill_progress_dialog_view_ =
-      std::move(create_and_show_view_callback).Run();
+  base::WeakPtr<AutofillProgressDialogControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  auto view = std::move(create_and_show_view_callback).Run();
+  // Creating and showing the view may synchronously close an existing modal
+  // dialog, which can close the tab and destroy `this`.
+  if (!weak_this) {
+    return;
+  }
+
+  autofill_progress_dialog_view_ = std::move(view);
 
   if (autofill_progress_dialog_view_) {
     AutofillMetrics::LogProgressDialogShown(autofill_progress_dialog_type_);
@@ -67,19 +75,25 @@ void AutofillProgressDialogControllerImpl::DismissDialog(
 
 void AutofillProgressDialogControllerImpl::OnDismissed(
     bool is_canceled_by_user) {
-  // Dialog is being dismissed so set the pointer to nullptr.
-  autofill_progress_dialog_view_.reset();
-  if (is_canceled_by_user) {
-    std::move(cancel_callback_).Run();
-  } else {
-    if (no_interactive_authentication_callback_) {
-      std::move(no_interactive_authentication_callback_).Run();
-    }
-  }
-
+  // Log before destroying the view or running callbacks, since either may
+  // synchronously destroy `this`.
   AutofillMetrics::LogProgressDialogResultMetric(
       is_canceled_by_user, autofill_progress_dialog_type_);
-  cancel_callback_.Reset();
+
+  // Move callbacks to locals and clear the view before invoking callbacks, as
+  // destroying the view or running a callback may synchronously destroy `this`.
+  base::OnceClosure cancel_callback = std::move(cancel_callback_);
+  base::OnceClosure no_interactive_authentication_callback =
+      std::move(no_interactive_authentication_callback_);
+  autofill_progress_dialog_view_.reset();
+
+  if (is_canceled_by_user) {
+    if (cancel_callback) {
+      std::move(cancel_callback).Run();
+    }
+  } else if (no_interactive_authentication_callback) {
+    std::move(no_interactive_authentication_callback).Run();
+  }
 }
 
 std::u16string AutofillProgressDialogControllerImpl::GetLoadingTitle() const {
