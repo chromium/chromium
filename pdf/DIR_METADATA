@@ -7,3 +7,20 @@
 #   https://source.chromium.org/chromium/infra/infra/+/main:go/src/infra/tools/dirmd/proto/dir_metadata.proto
 
 mixins: "//pdf/COMMON_METADATA"
+
+agentic_review {
+  capability_groups {
+    path_expression: "pdf/pdfium/.*\\.(?:cc|h)"
+    path_expression_exclusion: "(?:pdf/pdfium/fuzzers/.*|.*_(?:unittest|browsertest|test|test_base|test_helpers|fuzzer)\\.(?:cc|h))"
+    rules: "pdf/knowledge_base/assert-page-index-in-bounds-in-pdfium-engine.md"
+    rules: "pdf/knowledge_base/assert-pdfium-c-api-success.md"
+  }
+  capability_groups {
+    path_expression: "pdf/test/data/.*\\.(?:in|pdf)"
+    rules: "pdf/knowledge_base/generate-pdf-test-assets-from-templates.md"
+  }
+  capability_groups {
+    path_expression: "pdf/test/data/.*\\.in"
+    rules: "pdf/knowledge_base/maintain-sequential-pdf-template-object-numbering.md"
+  }
+}
