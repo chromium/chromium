@@ -4,6 +4,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_web_mcp_agent.h"
 
 #include "base/functional/callback_helpers.h"
+#include "base/types/pass_key.h"
 #include "base/unguessable_token.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -137,9 +138,10 @@ protocol::Response InspectorWebMCPAgent::enable() {
   auto tools = std::make_unique<protocol::Array<protocol::WebMCP::Tool>>();
   if (auto* frame = inspected_frames_->Root()) {
     if (auto* model_context = GetModelContext(frame)) {
-      model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
-        tools->push_back(BuildProtocolTool(frame, tool));
-      });
+      model_context->ForEachNaturalLanguageTool(
+          base::PassKey<InspectorWebMCPAgent>(), [&](const ToolData& tool) {
+            tools->push_back(BuildProtocolTool(frame, tool));
+          });
     }
   }
   if (!tools->empty()) {

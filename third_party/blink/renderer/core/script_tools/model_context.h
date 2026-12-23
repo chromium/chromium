@@ -37,6 +37,7 @@ class DOMException;
 class Document;
 class Element;
 class ExceptionState;
+class InspectorWebMCPAgent;
 class SourceLocation;
 class ModelContext;
 class ModelContextGetToolOptions;
@@ -162,10 +163,16 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   // disables both.
   static bool IsDeclarativeWebMCPEnabled(const ExecutionContext* context);
 
-  // Calls `func` for each registered tool with natural language properties, in
-  // `CodeUnitCompareLessThan()` order of their names.
+  // Queries for the list of tools must go through the browser process. This
+  // temporarily gives the WebMCP CDP domain access to the renderer's list of
+  // tools. No new callers are permitted.
+  // TODO(crbug.com/599962082): Remove this once the CDP/WebDriver API surface
+  // is clear and it can be switched over to querying in the browser.
   void ForEachNaturalLanguageTool(
-      base::FunctionRef<void(const ToolData&)> func) const;
+      base::PassKey<InspectorWebMCPAgent>,
+      base::FunctionRef<void(const ToolData&)> func) const {
+    ForEachNaturalLanguageTool(func);
+  }
 
   // Used by the `window.toolManager` web API.
   ScriptPromise<IDLUndefined> RegisterTool(
@@ -262,11 +269,18 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void Trace(Visitor*) const;
 
  private:
+  friend class ModelContextTestBase;
+
   class ToolFunctionFinishedCallback;
   class ToolUnregisterAbortAlgorithm;
   class PendingWaitForToolsPromise;
 
   ExecutionContext* GetExecutionContext() const;
+
+  // Calls `func` for each registered tool with natural language properties, in
+  // `CodeUnitCompareLessThan()` order of their names.
+  void ForEachNaturalLanguageTool(
+      base::FunctionRef<void(const ToolData&)> func) const;
 
   // Shared by `RegisterTool()` and `LegacyRegisterTool()`:
   //

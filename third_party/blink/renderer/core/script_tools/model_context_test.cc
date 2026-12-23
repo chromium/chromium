@@ -84,15 +84,6 @@ bool ExecuteToolById(ModelContext* model_context,
           std::move(callback)));
 }
 
-// Returns `model_context`'s tools, in `ForEachNaturalLanguageTool()` order.
-HeapVector<Member<const ToolData>> ListTools(
-    const ModelContext& model_context) {
-  HeapVector<Member<const ToolData>> tools;
-  model_context.ForEachNaturalLanguageTool(
-      [&](const ToolData& tool) { tools.push_back(&tool); });
-  return tools;
-}
-
 class MockScriptToolHost : public mojom::blink::ScriptToolHost {
  public:
   explicit MockScriptToolHost() = default;
@@ -272,6 +263,21 @@ class ModelContextTestBase : public SimTest {
   explicit ModelContextTestBase(
       base::test::TaskEnvironment::TimeSource time_source)
       : SimTest(time_source) {}
+
+  static void ForEachNaturalLanguageTool(
+      const ModelContext& model_context,
+      base::FunctionRef<void(const ToolData&)> func) {
+    model_context.ForEachNaturalLanguageTool(func);
+  }
+
+  // Returns `model_context`'s tools, in `ForEachNaturalLanguageTool()` order.
+  static HeapVector<Member<const ToolData>> ListTools(
+      const ModelContext& model_context) {
+    HeapVector<Member<const ToolData>> tools;
+    ForEachNaturalLanguageTool(
+        model_context, [&](const ToolData& tool) { tools.push_back(&tool); });
+    return tools;
+  }
 
   bool EvalJsBoolean(const char* script) {
     return MainFrame()
@@ -1345,7 +1351,7 @@ TEST_F(ModelContextTest, ForEachNaturalLanguageToolGC) {
 
   // This should not crash and should find the tool.
   bool found = false;
-  model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
+  ForEachNaturalLanguageTool(*model_context, [&](const ToolData& tool) {
     if (tool.Name() == "test_tool") {
       found = true;
     }
@@ -1359,7 +1365,7 @@ TEST_F(ModelContextTest, ForEachNaturalLanguageToolGC) {
   ThreadState::Current()->CollectAllGarbageForTesting();
 
   found = false;
-  model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
+  ForEachNaturalLanguageTool(*model_context, [&](const ToolData& tool) {
     if (tool.Name() == "test_tool") {
       found = true;
     }
@@ -1397,8 +1403,9 @@ TEST_F(ModelContextTest, ForEachNaturalLanguageToolSkipsToolsWithoutThem) {
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
 
   Vector<String> names;
-  model_context->ForEachNaturalLanguageTool(
-      [&](const ToolData& tool) { names.push_back(tool.Name()); });
+  ForEachNaturalLanguageTool(*model_context, [&](const ToolData& tool) {
+    names.push_back(tool.Name());
+  });
   EXPECT_THAT(names, testing::ElementsAre("visible"));
 }
 
