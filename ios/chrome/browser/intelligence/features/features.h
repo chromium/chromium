@@ -741,4 +741,12 @@ BASE_DECLARE_FEATURE(kGeminiHideContainerOnDismiss);
 // `kIOSGeminiBottomSheetMigration` are enabled.
 bool IsGeminiHideContainerOnDismissEnabled();
 
+// Feature flag to display Gemini zero-state suggestion chips in an alternative
+// borderless style with a leading arrow icon.
+BASE_DECLARE_FEATURE(kGeminiZeroStateAlternativeChips);
+
+// Returns true if both `kGeminiZeroStateAlternativeChips` and
+// `kIOSGeminiBottomSheetMigration` are enabled.
+bool IsGeminiZeroStateAlternativeChipsEnabled();
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_FEATURES_FEATURES_H_

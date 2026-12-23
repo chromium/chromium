@@ -1009,6 +1009,13 @@ inline constexpr char kGeminiUnaryMigrationName[] = "Gemini Unary Migration";
 inline constexpr char kGeminiUnaryMigrationDescription[] =
     "Enables the unary network migration for Gemini.";
 
+inline constexpr char kGeminiZeroStateAlternativeChipsName[] =
+    "Gemini Zero State Alternative Chips";
+inline constexpr char kGeminiZeroStateAlternativeChipsDescription[] =
+    "When enabled, displays Gemini zero-state suggestion chips in an "
+    "alternative borderless style with a leading arrow icon. Requires 'iOS "
+    "Gemini Bottom Sheet Migration' to be enabled.";
+
 inline constexpr char kGeneralizedGeminiEntryFlowName[] =
     "Generalized Gemini Entry Flow";
 inline constexpr char kGeneralizedGeminiEntryFlowDescription[] =

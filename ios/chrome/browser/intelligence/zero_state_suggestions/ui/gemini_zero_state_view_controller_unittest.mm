@@ -7,10 +7,13 @@
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_constants.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_mutator.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/zero_state_suggestions_service.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -488,4 +491,60 @@ TEST_F(GeminiZeroStateViewControllerTest,
   [view_controller_.view layoutIfNeeded];
   EXPECT_FLOAT_EQ(header_stack.alpha, 1.0);
   EXPECT_FALSE(header_stack.accessibilityElementsHidden);
+}
+
+// Tests that when `kGeminiZeroStateAlternativeChips` is enabled, suggestion
+// buttons render in the plain borderless style with a leading arrow icon, start
+// invisible while preserving row height, fade in when populated, and fade back
+// out when reset to placeholders.
+TEST_F(GeminiZeroStateViewControllerTest, PlainSuggestionChipsStyle) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration,
+       kGeminiZeroStateAlternativeChips},
+      {});
+
+  [view_controller_ loadViewIfNeeded];
+  view_controller_.view.frame = CGRectMake(0, 0, 375, 400);
+  [view_controller_.view layoutIfNeeded];
+
+  NSArray<UIButton*>* placeholder_buttons = FindButtons(view_controller_.view);
+  ASSERT_EQ(placeholder_buttons.count, 3u);
+  for (NSUInteger i = 0; i < placeholder_buttons.count; ++i) {
+    SCOPED_TRACE(testing::Message() << "Placeholder button index " << i);
+    UIButton* button = placeholder_buttons[i];
+    EXPECT_FLOAT_EQ(button.alpha, 0.0);
+    EXPECT_FLOAT_EQ(button.layer.shadowOpacity, 0.0);
+    EXPECT_NE(button.configuration.image, nil);
+    EXPECT_EQ(button.configuration.imagePlacement,
+              NSDirectionalRectEdgeLeading);
+    EXPECT_EQ(button.configuration.titleAlignment,
+              UIButtonConfigurationTitleAlignmentLeading);
+    EXPECT_GT(button.frame.size.height, 0.0);
+  }
+
+  ZeroStateSuggestion* suggestion1 =
+      CreateSuggestion(@"Summarize page", @"Summarize");
+  ZeroStateSuggestion* suggestion2 =
+      CreateSuggestion(@"Key takeaways", @"Takeaways");
+  [view_controller_ setZeroStateSuggestions:@[ suggestion1, suggestion2 ]];
+
+  NSArray<UIButton*>* filled_buttons = FindButtons(view_controller_.view);
+  ASSERT_EQ(filled_buttons.count, 2u);
+  for (NSUInteger i = 0; i < filled_buttons.count; ++i) {
+    SCOPED_TRACE(testing::Message() << "Filled button index " << i);
+    EXPECT_FLOAT_EQ(filled_buttons[i].alpha, 1.0);
+    EXPECT_TRUE(filled_buttons[i].userInteractionEnabled);
+    EXPECT_NE(filled_buttons[i].configuration.image, nil);
+  }
+
+  [view_controller_ setZeroStateSuggestions:nil];
+
+  NSArray<UIButton*>* reset_buttons = FindButtons(view_controller_.view);
+  ASSERT_EQ(reset_buttons.count, 3u);
+  for (NSUInteger i = 0; i < reset_buttons.count; ++i) {
+    SCOPED_TRACE(testing::Message() << "Reset button index " << i);
+    EXPECT_FLOAT_EQ(reset_buttons[i].alpha, 0.0);
+    EXPECT_FALSE(reset_buttons[i].userInteractionEnabled);
+  }
 }

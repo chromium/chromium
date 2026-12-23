@@ -1357,3 +1357,11 @@ bool IsGeminiHideContainerOnDismissEnabled() {
   return IsIOSGeminiBottomSheetMigrationEnabled() &&
          base::FeatureList::IsEnabled(kGeminiHideContainerOnDismiss);
 }
+
+BASE_FEATURE(kGeminiZeroStateAlternativeChips,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsGeminiZeroStateAlternativeChipsEnabled() {
+  return IsIOSGeminiBottomSheetMigrationEnabled() &&
+         base::FeatureList::IsEnabled(kGeminiZeroStateAlternativeChips);
+}

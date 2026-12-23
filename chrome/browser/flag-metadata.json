@@ -5515,6 +5515,14 @@
     "expiry_milestone": 166
   },
   {
+    "name": "gemini-zero-state-alternative-chips",
+    "owners": [
+      "ogallant@google.com",
+      "bling-alchemy-eng@google.com"
+    ],
+    "expiry_milestone": 175
+  },
+  {
     "name": "gemma4-for-built-in-ai",
     "owners": [ "//chrome/browser/ai/OWNERS", "builtin-ai-team@google.com" ],
     "expiry_milestone": 170

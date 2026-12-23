@@ -708,3 +708,29 @@ TEST_F(ActorFeaturesTest,
   EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kNever,
             GetIOSGeminiBottomSheetInitialInputPlateFocus());
 }
+
+// Tests that `IsGeminiZeroStateAlternativeChipsEnabled()` is disabled by
+// default and requires `kIOSGeminiBottomSheetMigration`.
+TEST_F(ActorFeaturesTest,
+       IsGeminiZeroStateAlternativeChipsEnabled_RequiresBottomSheetMigration) {
+  EXPECT_FALSE(IsGeminiZeroStateAlternativeChipsEnabled());
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kGeminiZeroStateAlternativeChips},
+      {kIOSGeminiBottomSheetMigration});
+  EXPECT_FALSE(IsGeminiZeroStateAlternativeChipsEnabled());
+}
+
+// Tests that `IsGeminiZeroStateAlternativeChipsEnabled()` is enabled when
+// both `kIOSGeminiBottomSheetMigration` (with `kAssistantContainer`) and
+// `kGeminiZeroStateAlternativeChips` are enabled.
+TEST_F(ActorFeaturesTest,
+       IsGeminiZeroStateAlternativeChipsEnabled_EnabledWithBottomSheet) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration,
+       kGeminiZeroStateAlternativeChips},
+      {});
+  EXPECT_TRUE(IsGeminiZeroStateAlternativeChipsEnabled());
+}

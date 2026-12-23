@@ -4,10 +4,13 @@
 
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_view_controller.h"
 
+#import <cmath>
+
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_ui_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_constants.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/ui/gemini_zero_state_mutator.h"
 #import "ios/chrome/browser/intelligence/zero_state_suggestions/zero_state_suggestions_service.h"
@@ -27,6 +30,8 @@ constexpr CGFloat kChipInterItemSpacing = 12.0;
 constexpr CGFloat kChipsToInputSpacing = 16.0;
 constexpr CGFloat kChipContentPaddingVertical = 12.0;
 constexpr CGFloat kChipContentPaddingHorizontal = 16.0;
+constexpr CGFloat kPlainChipSymbolPointSize = 22.0;
+constexpr CGFloat kPlainChipImagePadding = 12.0;
 // Chip title font size at the default Dynamic Type size, and the maximum scale
 // applied to it at larger Dynamic Type sizes.
 constexpr CGFloat kChipFontSize = 15.0;
@@ -305,7 +310,11 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
         AccessibilityIdentifierForSuggestion(suggestion, i);
     chipButton.hidden = NO;
     chipButton.userInteractionEnabled = YES;
-    chipButton.titleLabel.alpha = 0.0;
+    if (IsGeminiZeroStateAlternativeChipsEnabled()) {
+      chipButton.alpha = 0.0;
+    } else {
+      chipButton.titleLabel.alpha = 0.0;
+    }
 
     UIAction* tapAction = [UIAction actionWithHandler:^(UIAction* action) {
       [weakSelf.mutator geminiZeroStateViewController:weakSelf
@@ -329,12 +338,8 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
 // content height, which drives the container's medium detent height. Otherwise
 // the detent would shrink and the header would never fit again.
 - (void)updateHeaderVisibility {
-  CGFloat requiredHeight =
-      kContainerTopPadding + _headerStack.frame.size.height +
-      kHeaderToSuggestionsSpacing + _suggestionsStack.frame.size.height;
-  // Compare against `_contentView.bounds` rather than `self.view.bounds`,
-  // which can temporarily lag behind during re-entrant sheet layout passes.
-  BOOL headerFits = _contentView.bounds.size.height >= requiredHeight;
+  BOOL headerFits =
+      std::ceil(CGRectGetMinY(_headerStack.frame)) >= kContainerTopPadding;
   CGFloat targetAlpha = headerFits ? 1.0 : 0.0;
   if (_headerStack.alpha == targetAlpha) {
     return;
@@ -422,7 +427,11 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
     chipButton.accessibilityIdentifier = nil;
     chipButton.hidden = NO;
     chipButton.userInteractionEnabled = NO;
-    chipButton.titleLabel.alpha = 0.0;
+    if (IsGeminiZeroStateAlternativeChipsEnabled()) {
+      chipButton.alpha = 0.0;
+    } else {
+      chipButton.titleLabel.alpha = 0.0;
+    }
     _placeholderWidthConstraints[i].active = YES;
   }
 }
@@ -440,13 +449,13 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
 // Creates an empty suggestion chip button in its initial placeholder state.
 - (UIButton*)createPlaceholderChipButton {
   UIButtonConfiguration* config =
-      [UIButtonConfiguration filledButtonConfiguration];
+      IsGeminiZeroStateAlternativeChipsEnabled()
+          ? [UIButtonConfiguration plainButtonConfiguration]
+          : [UIButtonConfiguration filledButtonConfiguration];
   config.title = kPlaceholderChipTitle;
-  config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
   config.contentInsets = NSDirectionalEdgeInsetsMake(
       kChipContentPaddingVertical, kChipContentPaddingHorizontal,
       kChipContentPaddingVertical, kChipContentPaddingHorizontal);
-  config.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
   config.titleLineBreakMode = NSLineBreakByWordWrapping;
   // Scales the title with Dynamic Type like `UIFontTextStyleSubheadline`, but
   // caps it at `kChipFontMaxScale` of its default size.
@@ -461,16 +470,36 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
              maximumPointSize:kChipFontSize * kChipFontMaxScale];
     return outgoing;
   };
-  config.baseBackgroundColor =
-      [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
   config.baseForegroundColor = [UIColor colorNamed:kTextPrimaryColor];
+
+  if (IsGeminiZeroStateAlternativeChipsEnabled()) {
+    UIImageSymbolConfiguration* symbolConfig = [UIImageSymbolConfiguration
+        configurationWithPointSize:kPlainChipSymbolPointSize
+                            weight:UIImageSymbolWeightLight
+                             scale:UIImageSymbolScaleMedium];
+    config.image =
+        [SymbolWithConfiguration(SymbolPromptSuggestion, symbolConfig)
+            imageFlippedForRightToLeftLayoutDirection];
+    config.imagePlacement = NSDirectionalRectEdgeLeading;
+    config.imagePadding = kPlainChipImagePadding;
+    config.titleAlignment = UIButtonConfigurationTitleAlignmentLeading;
+  } else {
+    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    config.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
+    config.baseBackgroundColor =
+        [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
+  }
 
   UIButton* chipButton = [UIButton buttonWithConfiguration:config
                                              primaryAction:nil];
   chipButton.translatesAutoresizingMaskIntoConstraints = NO;
   chipButton.userInteractionEnabled = NO;
-  chipButton.titleLabel.alpha = 0.0;
-  ApplyDropShadow(chipButton);
+  if (IsGeminiZeroStateAlternativeChipsEnabled()) {
+    chipButton.alpha = 0.0;
+  } else {
+    chipButton.titleLabel.alpha = 0.0;
+    ApplyDropShadow(chipButton);
+  }
   [chipButton setContentHuggingPriority:UILayoutPriorityRequired
                                 forAxis:UILayoutConstraintAxisVertical];
   [chipButton
@@ -481,7 +510,7 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
 }
 
 // Flushes pending layout for the suggestion chip buttons and the root view,
-// and fades in the chip button titles.
+// and fades in the suggestion chips.
 - (void)layoutSuggestionChips {
   [self.view layoutIfNeeded];
   for (UIButton* chipButton in _suggestionButtons) {
@@ -489,11 +518,14 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
       continue;
     }
     [chipButton layoutIfNeeded];
+    UIView* fadeTarget = IsGeminiZeroStateAlternativeChipsEnabled()
+                             ? chipButton
+                             : chipButton.titleLabel;
     [UIView performWithoutAnimation:^{
-      [chipButton.titleLabel.layer removeAllAnimations];
-      chipButton.titleLabel.alpha = 0.0;
+      [fadeTarget.layer removeAllAnimations];
+      fadeTarget.alpha = 0.0;
     }];
-    chipButton.titleLabel.alpha = 1.0;
+    fadeTarget.alpha = 1.0;
   }
 }
 
