@@ -901,8 +901,4 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 JniPtr<NativeTabStripSceneLayer> self,
                 @JniType("android::SceneLayer*") SceneLayer contentTree);
     }
-
-    public void initializeNativeForTesting() {
-        this.initializeNative();
-    }
 }

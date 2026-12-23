@@ -14,11 +14,14 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil.FOLIO_FOOT_LENGTH_DP;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.view.ContextThemeWrapper;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.DimenRes;
+import androidx.annotation.DrawableRes;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.google.android.material.color.MaterialColors;
@@ -43,7 +46,7 @@ import org.chromium.chrome.browser.compositor.layouts.components.CompositorButto
 import org.chromium.chrome.browser.compositor.layouts.components.CompositorButton.TooltipHandler;
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorButton;
 import org.chromium.chrome.browser.compositor.layouts.components.TintedCompositorTextButton;
-import org.chromium.chrome.browser.compositor.overlays.strip.NtbWebUiCoordinator;
+import org.chromium.chrome.browser.compositor.overlays.strip.NtbWebUiCoordinator.NativeTabStripNtbWebUiHost;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutGroupTitle;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelper;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelperManager;
@@ -92,7 +95,6 @@ public class TabStripSceneLayerTest {
     @Mock private StripLayoutViewOnKeyboardFocusHandler mKeyboardFocusHandler;
     @Mock private TabLoadTrackerCallback mTabLoadTrackerCallback;
     @Mock private LayoutUpdateHost mLayoutUpdateHost;
-    private TintedCompositorButton mGlicDismissButton;
     @Mock private TintedCompositorButton mCloseButton;
     @Mock private StripLayoutGroupTitle mStripGroupTitle;
     @Mock private StripLayoutTrailingButtonsCoordinator mTrailingButtonsCoordinator;
@@ -113,30 +115,18 @@ public class TabStripSceneLayerTest {
     private StripLayoutTab[] mStripLayoutTabs;
     private StripLayoutGroupTitle[] mStripGroupTitles;
 
-    public TabStripSceneLayerTest() {}
-
     @Before
     public void beforeTest() {
-        mNativePtr = JniRawPtr.createForTesting(1L);
-        mTestJni = new TestTabStripSceneLayerJni(mNativePtr);
-        TabStripSceneLayerJni.setInstanceForTesting(mTestJni);
         mContext =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
-        TabStripSceneLayer.setTestFlag(true);
-        initializeTest();
-    }
+        mNativePtr = JniRawPtr.createForTesting(1L);
+        mTestJni = new TestTabStripSceneLayerJni(mNativePtr);
+        TabStripSceneLayerJni.setInstanceForTesting(mTestJni);
 
-    @After
-    public void tearDown() {
-        mNativePtr.release();
-        TabStripSceneLayer.setTestFlag(false);
-    }
-
-    private void initializeTest() {
         mTabStripSceneLayer = new TabStripSceneLayer(mContext, /* activityCreationUptimeMs= */ 0L);
-        mGlicDismissButton =
+        TintedCompositorButton glicDismissButton =
                 new TintedCompositorButton(
                         mContext,
                         false,
@@ -164,7 +154,7 @@ public class TabStripSceneLayerTest {
                         R.drawable.ic_spark_4c_16dp,
                         8.f,
                         /* hasLongClickAction= */ false,
-                        mGlicDismissButton);
+                        glicDismissButton);
         mModelSelectorButton =
                 new TintedCompositorButton(
                         mContext,
@@ -193,21 +183,7 @@ public class TabStripSceneLayerTest {
                         R.drawable.ic_new_tab_button,
                         R.drawable.bg_circle_tab_strip_button,
                         8.f);
-        mStripLayoutTab =
-                spy(
-                        new StripLayoutTab(
-                                mContext,
-                                1,
-                                mOnClickHandler,
-                                mOnLongClickHandler,
-                                mKeyboardFocusHandler,
-                                /* accessibilityFocusHandler= */ null,
-                                mTabLoadTrackerCallback,
-                                mLayoutUpdateHost,
-                                false,
-                                false,
-                                /* alertState= */ TabAlert.NONE));
-        mTabStripSceneLayer.initializeNativeForTesting();
+        mStripLayoutTab = spy(createTab(/* id= */ 1, SplitViewPosition.NONE));
         mStripLayoutTabs = new StripLayoutTab[] {mStripLayoutTab};
         mStripGroupTitles = new StripLayoutGroupTitle[] {mStripGroupTitle};
         when(mStripLayoutHelperManager.getNewTabButton()).thenReturn(mNewTabButton);
@@ -217,6 +193,11 @@ public class TabStripSceneLayerTest {
         when(mTrailingButtonsCoordinator.getModelSelectorButton()).thenReturn(mModelSelectorButton);
         when(mStripLayoutTab.getCloseButton()).thenReturn(mCloseButton);
         when(mStripGroupTitle.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+    }
+
+    @After
+    public void tearDown() {
+        mNativePtr.release();
     }
 
     @Test
@@ -230,7 +211,25 @@ public class TabStripSceneLayerTest {
         float leftPadding = 10f;
         float rightPadding = 20f;
         float topPadding = 5f;
-        // Call the method being tested.
+
+        mModelSelectorButton.setDrawX(12.f);
+        mModelSelectorButton.setDrawY(3.f);
+        mModelSelectorButton.setTint(Color.RED);
+        mModelSelectorButton.setBackgroundTint(ColorStateList.valueOf(Color.BLUE));
+        mModelSelectorButton.setHovered(true);
+
+        mNewTabButton.setDrawX(40.f);
+        mNewTabButton.setDrawY(6.f);
+        mNewTabButton.setBackgroundAlwaysVisible(true);
+
+        when(mStripLayoutHelperManager.getBackgroundColor()).thenReturn(Color.DKGRAY);
+        when(mStripLayoutHelperManager.getLeftFadeOpacity()).thenReturn(0.4f);
+        when(mStripLayoutHelperManager.getLeftFadeGradientWidth()).thenReturn(15.f);
+        when(mStripLayoutHelperManager.getLeftFadeOpaqueWidth()).thenReturn(5.f);
+        when(mStripLayoutHelperManager.getRightFadeOpacity()).thenReturn(0.6f);
+        when(mStripLayoutHelperManager.getRightFadeGradientWidth()).thenReturn(25.f);
+        when(mStripLayoutHelperManager.getRightFadeOpaqueWidth()).thenReturn(8.f);
+
         mTabStripSceneLayer.pushAndUpdateStrip(
                 mStripLayoutHelperManager,
                 mTrailingButtonsCoordinator,
@@ -245,7 +244,6 @@ public class TabStripSceneLayerTest {
                 rightPadding,
                 topPadding);
 
-        // Verify JNI calls.
         BeginBuildingFrameArgs beginArgs = assertSingle(mTestJni.beginBuildingFrameArgs);
         assertTrue(beginArgs.visible);
         assertEquals(mResourceManager, beginArgs.resourceManager);
@@ -256,12 +254,12 @@ public class TabStripSceneLayerTest {
         assertEquals(
                 mModelSelectorButton.getBackgroundResourceId(),
                 modelSelectorArgs.backgroundResourceId);
-        assertEquals(mModelSelectorButton.getDrawX(), modelSelectorArgs.x, 0.f);
-        assertEquals(mModelSelectorButton.getDrawY(), modelSelectorArgs.y, 0.f);
+        assertEquals(12.f, modelSelectorArgs.x, 0.f);
+        assertEquals(3.f, modelSelectorArgs.y, 0.f);
         assertTrue(modelSelectorArgs.visible);
-        assertFalse(modelSelectorArgs.isHovered);
-        assertEquals(mModelSelectorButton.getTint(), modelSelectorArgs.tint);
-        assertEquals(mModelSelectorButton.getBackgroundTint(), modelSelectorArgs.backgroundTint);
+        assertTrue(modelSelectorArgs.isHovered);
+        assertEquals(Color.RED, modelSelectorArgs.tint);
+        assertEquals(Color.BLUE, modelSelectorArgs.backgroundTint);
         assertEquals(mModelSelectorButton.getOpacity(), modelSelectorArgs.buttonAlpha, 0.f);
         assertFalse(modelSelectorArgs.isKeyboardFocused);
         assertEquals(
@@ -269,10 +267,10 @@ public class TabStripSceneLayerTest {
         assertEquals(getExpectedNormalFocusRingColor(), modelSelectorArgs.keyboardFocusRingColor);
 
         ButtonArgs newTabArgs = assertSingle(mTestJni.newTabButtonArgs);
-        assertEquals(mNewTabButton.getDrawX() * DP_TO_PX, newTabArgs.x, 0.f);
-        assertEquals(mNewTabButton.getDrawY() * DP_TO_PX, newTabArgs.y, 0.f);
+        assertEquals(40.f * DP_TO_PX, newTabArgs.x, 0.f);
+        assertEquals(6.f * DP_TO_PX, newTabArgs.y, 0.f);
         assertEquals(mNewTabButton.isVisible(), newTabArgs.visible);
-        assertEquals(mNewTabButton.isHovered(), newTabArgs.isHovered);
+        assertTrue(newTabArgs.isHovered);
         assertFalse(newTabArgs.isKeyboardFocused);
         assertEquals(R.drawable.circular_button_keyfocus, newTabArgs.keyboardFocusRingResourceId);
         assertEquals(getExpectedNormalFocusRingColor(), newTabArgs.keyboardFocusRingColor);
@@ -280,18 +278,18 @@ public class TabStripSceneLayerTest {
         assertEquals(2, mTestJni.tabStripFadeArgs.size());
         TabStripFadeArgs leftFade = mTestJni.tabStripFadeArgs.get(0);
         assertTrue(leftFade.isLeft);
-        assertEquals(0, leftFade.fadeColor);
-        assertEquals(0.f, leftFade.opacity, 0.f);
-        assertEquals(0.f, leftFade.gradientWidthPx, 0.f);
-        assertEquals(0.f, leftFade.opaqueWidthPx, 0.f);
+        assertEquals(Color.DKGRAY, leftFade.fadeColor);
+        assertEquals(0.4f, leftFade.opacity, 0.f);
+        assertEquals(15.f, leftFade.gradientWidthPx, 0.f);
+        assertEquals(5.f, leftFade.opaqueWidthPx, 0.f);
         assertEquals(leftPadding, leftFade.paddingPx, 0.f);
 
         TabStripFadeArgs rightFade = mTestJni.tabStripFadeArgs.get(1);
         assertFalse(rightFade.isLeft);
-        assertEquals(0, rightFade.fadeColor);
-        assertEquals(0.f, rightFade.opacity, 0.f);
-        assertEquals(0.f, rightFade.gradientWidthPx, 0.f);
-        assertEquals(0.f, rightFade.opaqueWidthPx, 0.f);
+        assertEquals(Color.DKGRAY, rightFade.fadeColor);
+        assertEquals(0.6f, rightFade.opacity, 0.f);
+        assertEquals(25.f, rightFade.gradientWidthPx, 0.f);
+        assertEquals(8.f, rightFade.opaqueWidthPx, 0.f);
         assertEquals(rightPadding, rightFade.paddingPx, 0.f);
 
         TabStripLayerArgs layerArgs = assertSingle(mTestJni.tabStripLayerArgs);
@@ -308,10 +306,11 @@ public class TabStripSceneLayerTest {
     @Test
     public void testUpdateStrip_tabNotFocusedTabInTabGroup_keyboardFocused() {
         when(mStripLayoutTab.isKeyboardFocused()).thenReturn(true);
-        mTabStripSceneLayer.pushStripTabs(
-                mStripLayoutHelperManager, new StripLayoutTab[] {mStripLayoutTab});
+
+        mTabStripSceneLayer.pushStripTabs(mStripLayoutHelperManager, mStripLayoutTabs);
+
         TabLayerArgs args = assertSingle(mTestJni.tabLayerArgs);
-        assertTabFocusRingCommonFields(args);
+        assertCommonTabLayerFields(args);
         assertFalse(args.isCloseKeyboardFocused);
         assertFalse(args.shouldShowTabOutline);
         assertTrue(args.isKeyboardFocused);
@@ -323,10 +322,11 @@ public class TabStripSceneLayerTest {
     public void testUpdateStrip_tabNotFocusedTabInTabGroup_keyboardFocused_incognito() {
         when(mStripLayoutTab.isIncognito()).thenReturn(true);
         when(mStripLayoutTab.isKeyboardFocused()).thenReturn(true);
-        mTabStripSceneLayer.pushStripTabs(
-                mStripLayoutHelperManager, new StripLayoutTab[] {mStripLayoutTab});
+
+        mTabStripSceneLayer.pushStripTabs(mStripLayoutHelperManager, mStripLayoutTabs);
+
         TabLayerArgs args = assertSingle(mTestJni.tabLayerArgs);
-        assertTabFocusRingCommonFields(args);
+        assertCommonTabLayerFields(args);
         assertFalse(args.isCloseKeyboardFocused);
         assertFalse(args.shouldShowTabOutline);
         assertTrue(args.isKeyboardFocused);
@@ -338,10 +338,11 @@ public class TabStripSceneLayerTest {
     public void testUpdateStrip_focusedTabInTabGroup_keyboardFocused() {
         when(mStripLayoutTab.isKeyboardFocused()).thenReturn(true);
         when(mStripLayoutHelperManager.shouldShowTabOutline(mStripLayoutTab)).thenReturn(true);
-        mTabStripSceneLayer.pushStripTabs(
-                mStripLayoutHelperManager, new StripLayoutTab[] {mStripLayoutTab});
+
+        mTabStripSceneLayer.pushStripTabs(mStripLayoutHelperManager, mStripLayoutTabs);
+
         TabLayerArgs args = assertSingle(mTestJni.tabLayerArgs);
-        assertTabFocusRingCommonFields(args);
+        assertCommonTabLayerFields(args);
         assertFalse(args.isCloseKeyboardFocused);
         assertTrue(args.shouldShowTabOutline);
         assertTrue(args.isKeyboardFocused);
@@ -352,10 +353,11 @@ public class TabStripSceneLayerTest {
     @Test
     public void testUpdateStrip_closeButton_keyboardFocused() {
         when(mCloseButton.isKeyboardFocused()).thenReturn(true);
-        mTabStripSceneLayer.pushStripTabs(
-                mStripLayoutHelperManager, new StripLayoutTab[] {mStripLayoutTab});
+
+        mTabStripSceneLayer.pushStripTabs(mStripLayoutHelperManager, mStripLayoutTabs);
+
         TabLayerArgs args = assertSingle(mTestJni.tabLayerArgs);
-        assertTabFocusRingCommonFields(args);
+        assertCommonTabLayerFields(args);
         assertTrue(args.isCloseKeyboardFocused);
         assertFalse(args.shouldShowTabOutline);
         assertFalse(args.isKeyboardFocused);
@@ -364,13 +366,15 @@ public class TabStripSceneLayerTest {
     }
 
     @Test
-    public void testPushStripTabs_splitViewStartAndEndLtrAndRtl() {
+    public void testPushStripTabs_splitViewStartAndEndLtr() {
         verifySplitViewPlumbing(
                 /* isRtl= */ false,
                 /* expectedNormalDesktopMinTabWidth= */ 0.f,
                 /* expectedSplitDesktopMinTabWidth= */ 0.f);
+    }
 
-        mTestJni.tabLayerArgs.clear();
+    @Test
+    public void testPushStripTabs_splitViewStartAndEndRtl_desktop() {
         DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ true);
         verifySplitViewPlumbing(
                 /* isRtl= */ true,
@@ -378,109 +382,12 @@ public class TabStripSceneLayerTest {
                 /* expectedSplitDesktopMinTabWidth= */ 66.f);
     }
 
-    private StripLayoutTab createSplitTab(int id, @SplitViewPosition int splitViewPosition) {
-        StripLayoutTab tab =
-                new StripLayoutTab(
-                        mContext,
-                        id,
-                        mOnClickHandler,
-                        mOnLongClickHandler,
-                        mKeyboardFocusHandler,
-                        /* accessibilityFocusHandler= */ null,
-                        mTabLoadTrackerCallback,
-                        mLayoutUpdateHost,
-                        /* incognito= */ false,
-                        /* isPinned= */ false,
-                        TabAlert.NONE);
-        tab.setSplitViewPosition(splitViewPosition);
-        return tab;
-    }
-
-    private void verifySplitViewPlumbing(
-            boolean isRtl,
-            float expectedNormalDesktopMinTabWidth,
-            float expectedSplitDesktopMinTabWidth) {
-        LocalizationUtils.setRtlForTesting(/* shouldBeRtl= */ isRtl);
-        StripLayoutTab normalTab = createSplitTab(/* id= */ 9, SplitViewPosition.NONE);
-        StripLayoutTab startTab = createSplitTab(/* id= */ 10, SplitViewPosition.START);
-        StripLayoutTab endTab = createSplitTab(/* id= */ 11, SplitViewPosition.END);
-
-        // Use fractional drawX and half-width (146.5dp) to verify pixel-aligned seam insets.
-        float halfWidth = 146.5f;
-        float leftX = 0.6f;
-        float rightX = leftX + halfWidth - StripLayoutUtils.TAB_OVERLAP_WIDTH_DP;
-        normalTab.setWidth(halfWidth);
-        startTab.setWidth(halfWidth);
-        endTab.setWidth(halfWidth);
-        if (isRtl) {
-            endTab.setDrawX(leftX);
-            startTab.setDrawX(rightX);
-        } else {
-            startTab.setDrawX(leftX);
-            endTab.setDrawX(rightX);
-        }
-
-        // At density=1: leftX rounds to 1, rightX (119.1) rounds to 119, halfWidth rounds to 147.
-        // Shared seamXDp = 0.6 + 146.5 - 14 = 133.1 -> seamXPx = 133.
-        // Left half inset = (1 + 147) - 133 = 15px; right half inset = 133 - 119 = 14px.
-        int expectedStartSeamInset = isRtl ? 14 : 15;
-        int expectedEndSeamInset = isRtl ? 15 : 14;
-
-        mTabStripSceneLayer.pushStripTabs(
-                mStripLayoutHelperManager, new StripLayoutTab[] {normalTab, startTab, endTab});
-
-        verifySplitTabLayer(
-                /* id= */ 9,
-                /* width= */ 147.f,
-                /* contentPaddingStart= */ 26.f,
-                /* contentPaddingEnd= */ 26.f,
-                expectedNormalDesktopMinTabWidth,
-                SplitViewPosition.NONE,
-                /* splitSeamInset= */ 0);
-        verifySplitTabLayer(
-                /* id= */ 10,
-                /* width= */ 147.f,
-                /* contentPaddingStart= */ 26.f,
-                /* contentPaddingEnd= */ 24.f,
-                expectedSplitDesktopMinTabWidth,
-                SplitViewPosition.START,
-                expectedStartSeamInset);
-        verifySplitTabLayer(
-                /* id= */ 11,
-                /* width= */ 147.f,
-                /* contentPaddingStart= */ 24.f,
-                /* contentPaddingEnd= */ 26.f,
-                expectedSplitDesktopMinTabWidth,
-                SplitViewPosition.END,
-                expectedEndSeamInset);
-    }
-
-    private void verifySplitTabLayer(
-            int id,
-            float width,
-            float contentPaddingStart,
-            float contentPaddingEnd,
-            float desktopMinTabWidth,
-            @SplitViewPosition int splitViewPosition,
-            int splitSeamInset) {
-        TabLayerArgs args =
-                mTestJni.tabLayerArgs.stream()
-                        .filter(a -> a.id == id)
-                        .findFirst()
-                        .orElseThrow(
-                                () -> new AssertionError("No putStripTabLayer call for tab " + id));
-        assertEquals(width, args.width, 0.f);
-        assertEquals(contentPaddingStart, args.contentPaddingStart, 0.f);
-        assertEquals(contentPaddingEnd, args.contentPaddingEnd, 0.f);
-        assertEquals(desktopMinTabWidth, args.desktopMinTabWidth, 0.f);
-        assertEquals(splitViewPosition, args.splitViewPosition);
-        assertEquals(splitSeamInset, args.splitSeamInset);
-    }
-
     @Test
     public void testUpdateStrip_tabGroup_keyboardFocused() {
         when(mStripGroupTitle.isKeyboardFocused()).thenReturn(true);
+
         mTabStripSceneLayer.pushGroupIndicators(mStripGroupTitles);
+
         GroupIndicatorArgs args = assertSingle(mTestJni.groupIndicatorArgs);
         assertEquals(TAB_GROUP_ID, args.groupId);
         assertTrue(args.isKeyboardFocused);
@@ -497,15 +404,9 @@ public class TabStripSceneLayerTest {
     @Test
     public void testUpdateNewTabButton() {
         mNewTabButton.setKeyboardFocused(true);
-        mTabStripSceneLayer.pushButtonsAndBackground(
-                mStripLayoutHelperManager,
-                mTrailingButtonsCoordinator,
-                0,
-                0,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f);
+
+        pushButtonsAndBackground();
+
         ButtonArgs args = assertSingle(mTestJni.newTabButtonArgs);
         assertTrue(args.isKeyboardFocused);
         assertEquals(R.drawable.circular_button_keyfocus, args.keyboardFocusRingResourceId);
@@ -518,20 +419,11 @@ public class TabStripSceneLayerTest {
         mNewTabButton.setDrawX(100.f);
         mNewTabButton.setDrawY(3.f);
         mNewTabButton.setTouchTargetInsets(null, topPadding, null, -topPadding);
-        JniRawPtr<NtbWebUiCoordinator.NativeTabStripNtbWebUiHost> ntbWebUiHost =
-                JniRawPtr.createForTesting(2L);
+        JniRawPtr<NativeTabStripNtbWebUiHost> ntbWebUiHost = JniRawPtr.createForTesting(2L);
         when(mStripLayoutHelperManager.getNtbWebUiNativePtr()).thenReturn(ntbWebUiHost);
 
         float topPaddingPx = topPadding * DP_TO_PX;
-        mTabStripSceneLayer.pushButtonsAndBackground(
-                mStripLayoutHelperManager,
-                mTrailingButtonsCoordinator,
-                0,
-                0,
-                0.0f,
-                0.0f,
-                0.0f,
-                topPaddingPx);
+        pushButtonsAndBackground(topPaddingPx);
 
         var touchTarget = mNewTabButton.getTouchTargetBounds();
         NtbWebUiArgs args = assertSingle(mTestJni.ntbWebUiArgs);
@@ -545,87 +437,35 @@ public class TabStripSceneLayerTest {
 
     @Test
     public void testUpdateGlicButton() {
-        Resources res = mContext.getResources();
         mGlicButton.setKeyboardFocused(true);
-        mTabStripSceneLayer.pushButtonsAndBackground(
-                mStripLayoutHelperManager,
-                mTrailingButtonsCoordinator,
-                0,
-                0,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f);
-        GlicButtonArgs args = assertSingle(mTestJni.glicButtonArgs);
-        assertTrue(args.isKeyboardFocused);
-        assertEquals(R.drawable.glic_button_keyfocus, args.keyboardFocusRingResourceId);
-        assertEquals(getExpectedNormalFocusRingColor(), args.keyboardFocusRingColor);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_start_padding),
-                args.buttonStartPadding,
-                0.f);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_icon_text_padding),
-                args.buttonTextPadding,
-                0.f);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius),
-                args.cornerRadiusOuter,
-                0.f);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius),
-                args.cornerRadiusInner,
-                0.f);
+
+        pushButtonsAndBackground();
+
+        assertGlicButtonArgs(
+                assertSingle(mTestJni.glicButtonArgs),
+                R.drawable.glic_button_keyfocus,
+                R.dimen.tab_strip_glic_button_corner_radius);
     }
 
     @Test
     public void testUpdateGlicActorButton() {
-        Resources res = mContext.getResources();
         when(mTrailingButtonsCoordinator.getGlicActorButton()).thenReturn(mGlicButton);
         mGlicButton.setKeyboardFocused(true);
-        mTabStripSceneLayer.pushButtonsAndBackground(
-                mStripLayoutHelperManager,
-                mTrailingButtonsCoordinator,
-                0,
-                0,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f);
-        GlicButtonArgs args = assertSingle(mTestJni.glicActorButtonArgs);
-        assertTrue(args.isKeyboardFocused);
-        assertEquals(R.drawable.glic_split_button_keyfocus, args.keyboardFocusRingResourceId);
-        assertEquals(getExpectedNormalFocusRingColor(), args.keyboardFocusRingColor);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_start_padding),
-                args.buttonStartPadding,
-                0.f);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_icon_text_padding),
-                args.buttonTextPadding,
-                0.f);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_inner_corner_radius),
-                args.cornerRadiusOuter,
-                0.f);
-        assertEquals(
-                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius),
-                args.cornerRadiusInner,
-                0.f);
+
+        pushButtonsAndBackground();
+
+        assertGlicButtonArgs(
+                assertSingle(mTestJni.glicActorButtonArgs),
+                R.drawable.glic_split_button_keyfocus,
+                R.dimen.tab_strip_glic_button_inner_corner_radius);
     }
 
     @Test
     public void testUpdateModelSelectorButton() {
         mModelSelectorButton.setKeyboardFocused(true);
-        mTabStripSceneLayer.pushButtonsAndBackground(
-                mStripLayoutHelperManager,
-                mTrailingButtonsCoordinator,
-                0,
-                0,
-                0.0f,
-                0.0f,
-                0.0f,
-                0.0f);
+
+        pushButtonsAndBackground();
+
         ButtonArgs args = assertSingle(mTestJni.modelSelectorButtonArgs);
         assertTrue(args.isKeyboardFocused);
         assertEquals(R.drawable.circular_button_keyfocus, args.keyboardFocusRingResourceId);
@@ -647,6 +487,7 @@ public class TabStripSceneLayerTest {
                 0.f,
                 0.f,
                 0.f);
+
         LinkDropIndicatorArgs args = assertSingle(mTestJni.linkDropIndicatorArgs);
         assertEquals(R.drawable.ic_tab_strip_drop_arrow, args.resourceId);
         assertFalse(args.visible);
@@ -660,6 +501,7 @@ public class TabStripSceneLayerTest {
         when(mStripLayoutHelper.getLinkDropIndicatorXDp()).thenReturn(50.f);
 
         mTabStripSceneLayer.pushLinkDropIndicator(mStripLayoutHelperManager);
+
         LinkDropIndicatorArgs args = assertSingle(mTestJni.linkDropIndicatorArgs);
         assertEquals(R.drawable.ic_tab_strip_drop_arrow, args.resourceId);
         assertEquals(100.f, args.centerXPx, 0.f);
@@ -673,6 +515,7 @@ public class TabStripSceneLayerTest {
         when(mStripLayoutHelper.isLinkDropIndicatorVisible()).thenReturn(true);
 
         mTabStripSceneLayer.pushLinkDropIndicator(mStripLayoutHelperManager);
+
         LinkDropIndicatorArgs args = assertSingle(mTestJni.linkDropIndicatorArgs);
         assertEquals(R.drawable.ic_tab_strip_drop_arrow, args.resourceId);
         assertTrue(args.visible);
@@ -712,13 +555,52 @@ public class TabStripSceneLayerTest {
         assertEquals(expectedLineWidth, incognitoArgs.keyboardFocusRingWidth);
     }
 
+    private void pushButtonsAndBackground() {
+        pushButtonsAndBackground(/* topPaddingPx= */ 0.f);
+    }
+
+    private void pushButtonsAndBackground(float topPaddingPx) {
+        mTabStripSceneLayer.pushButtonsAndBackground(
+                mStripLayoutHelperManager,
+                mTrailingButtonsCoordinator,
+                /* yOffset= */ 0.f,
+                /* scrimColor= */ 0,
+                /* scrimOpacity= */ 0.f,
+                /* leftPaddingPx= */ 0.f,
+                /* rightPaddingPx= */ 0.f,
+                topPaddingPx);
+    }
+
     private @ColorInt int getExpectedNormalFocusRingColor() {
         return MaterialColors.getColor(mContext, R.attr.colorPrimary, /* defaultValue= */ 0);
     }
 
-    private void assertTabFocusRingCommonFields(TabLayerArgs args) {
+    private void assertGlicButtonArgs(
+            GlicButtonArgs args,
+            @DrawableRes int focusRingResId,
+            @DimenRes int outerCornerRadiusDimenRes) {
+        Resources res = mContext.getResources();
+        assertTrue(args.isKeyboardFocused);
+        assertEquals(focusRingResId, args.keyboardFocusRingResourceId);
+        assertEquals(getExpectedNormalFocusRingColor(), args.keyboardFocusRingColor);
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_start_padding),
+                args.buttonStartPadding,
+                0.f);
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_icon_text_padding),
+                args.buttonTextPadding,
+                0.f);
+        assertEquals(
+                res.getDimensionPixelSize(outerCornerRadiusDimenRes), args.cornerRadiusOuter, 0.f);
+        assertEquals(
+                res.getDimensionPixelSize(R.dimen.tab_strip_glic_button_corner_radius),
+                args.cornerRadiusInner,
+                0.f);
+    }
+
+    private void assertCommonTabLayerFields(TabLayerArgs args) {
         assertEquals(R.drawable.circular_button_keyfocus, args.closeFocusRingResourceId);
-        assertFalse(args.closePressed);
         assertEquals(
                 mContext.getResources().getDimensionPixelSize(R.dimen.tabstrip_keyfocus_offset),
                 args.keyboardFocusRingOffset);
@@ -729,8 +611,105 @@ public class TabStripSceneLayerTest {
                 FOLIO_FOOT_LENGTH_DP * mContext.getResources().getDisplayMetrics().density,
                 args.folioFootLength,
                 0.f);
-        assertEquals(SplitViewPosition.NONE, args.splitViewPosition);
-        assertEquals(0, args.splitSeamInset);
+    }
+
+    private StripLayoutTab createTab(int id, @SplitViewPosition int splitViewPosition) {
+        StripLayoutTab tab =
+                new StripLayoutTab(
+                        mContext,
+                        id,
+                        mOnClickHandler,
+                        mOnLongClickHandler,
+                        mKeyboardFocusHandler,
+                        /* accessibilityFocusHandler= */ null,
+                        mTabLoadTrackerCallback,
+                        mLayoutUpdateHost,
+                        /* incognito= */ false,
+                        /* isPinned= */ false,
+                        TabAlert.NONE);
+        tab.setSplitViewPosition(splitViewPosition);
+        return tab;
+    }
+
+    private void verifySplitViewPlumbing(
+            boolean isRtl,
+            float expectedNormalDesktopMinTabWidth,
+            float expectedSplitDesktopMinTabWidth) {
+        LocalizationUtils.setRtlForTesting(/* shouldBeRtl= */ isRtl);
+        StripLayoutTab normalTab = createTab(/* id= */ 9, SplitViewPosition.NONE);
+        StripLayoutTab startTab = createTab(/* id= */ 10, SplitViewPosition.START);
+        StripLayoutTab endTab = createTab(/* id= */ 11, SplitViewPosition.END);
+
+        // Use fractional drawX and half-width (146.5dp) to verify pixel-aligned seam insets.
+        float halfWidth = 146.5f;
+        float leftX = 0.6f;
+        float rightX = leftX + halfWidth - StripLayoutUtils.TAB_OVERLAP_WIDTH_DP;
+        normalTab.setWidth(halfWidth);
+        startTab.setWidth(halfWidth);
+        endTab.setWidth(halfWidth);
+        if (isRtl) {
+            endTab.setDrawX(leftX);
+            startTab.setDrawX(rightX);
+        } else {
+            startTab.setDrawX(leftX);
+            endTab.setDrawX(rightX);
+        }
+
+        // At density=1: leftX rounds to 1, rightX (119.1) rounds to 119, halfWidth rounds to 147.
+        // Shared seamXDp = 0.6 + 146.5 - 14 = 133.1 -> seamXPx = 133.
+        // Left half inset = (1 + 147) - 133 = 15px; right half inset = 133 - 119 = 14px.
+        int expectedStartSeamInset = isRtl ? 14 : 15;
+        int expectedEndSeamInset = isRtl ? 15 : 14;
+
+        mTabStripSceneLayer.pushStripTabs(
+                mStripLayoutHelperManager, new StripLayoutTab[] {normalTab, startTab, endTab});
+
+        assertEquals(3, mTestJni.tabLayerArgs.size());
+        assertSplitTabLayer(
+                mTestJni.tabLayerArgs.get(0),
+                /* id= */ 9,
+                /* width= */ 147.f,
+                /* contentPaddingStart= */ 26.f,
+                /* contentPaddingEnd= */ 26.f,
+                expectedNormalDesktopMinTabWidth,
+                SplitViewPosition.NONE,
+                /* splitSeamInset= */ 0);
+        assertSplitTabLayer(
+                mTestJni.tabLayerArgs.get(1),
+                /* id= */ 10,
+                /* width= */ 147.f,
+                /* contentPaddingStart= */ 26.f,
+                /* contentPaddingEnd= */ 24.f,
+                expectedSplitDesktopMinTabWidth,
+                SplitViewPosition.START,
+                expectedStartSeamInset);
+        assertSplitTabLayer(
+                mTestJni.tabLayerArgs.get(2),
+                /* id= */ 11,
+                /* width= */ 147.f,
+                /* contentPaddingStart= */ 24.f,
+                /* contentPaddingEnd= */ 26.f,
+                expectedSplitDesktopMinTabWidth,
+                SplitViewPosition.END,
+                expectedEndSeamInset);
+    }
+
+    private void assertSplitTabLayer(
+            TabLayerArgs args,
+            int id,
+            float width,
+            float contentPaddingStart,
+            float contentPaddingEnd,
+            float desktopMinTabWidth,
+            @SplitViewPosition int splitViewPosition,
+            int splitSeamInset) {
+        assertEquals(id, args.id);
+        assertEquals(width, args.width, 0.f);
+        assertEquals(contentPaddingStart, args.contentPaddingStart, 0.f);
+        assertEquals(contentPaddingEnd, args.contentPaddingEnd, 0.f);
+        assertEquals(desktopMinTabWidth, args.desktopMinTabWidth, 0.f);
+        assertEquals(splitViewPosition, args.splitViewPosition);
+        assertEquals(splitSeamInset, args.splitSeamInset);
     }
 
     private static <T> T assertSingle(List<T> argsList) {

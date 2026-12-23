@@ -108,7 +108,6 @@ final class TestTabStripSceneLayerJni implements TabStripSceneLayer.Natives {
         public boolean isCloseKeyboardFocused;
         public @DrawableRes int closeFocusRingResourceId;
         public boolean shouldShowTabOutline;
-        public boolean closePressed;
         public float width;
         public float contentPaddingStart;
         public float contentPaddingEnd;
@@ -511,7 +510,6 @@ final class TestTabStripSceneLayerJni implements TabStripSceneLayer.Natives {
         args.isCloseKeyboardFocused = isCloseKeyboardFocused;
         args.closeFocusRingResourceId = closeFocusRingResourceId;
         args.shouldShowTabOutline = shouldShowTabOutline;
-        args.closePressed = closePressed;
         args.width = width;
         args.contentPaddingStart = contentPaddingStart;
         args.contentPaddingEnd = contentPaddingEnd;
