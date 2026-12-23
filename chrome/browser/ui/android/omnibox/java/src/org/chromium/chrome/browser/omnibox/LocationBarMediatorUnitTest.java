@@ -21,6 +21,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -59,6 +60,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.junit.MockitoJUnit;
@@ -4312,6 +4314,47 @@ public class LocationBarMediatorUnitTest {
         assertFalse(mMediator.isParentedToSuggestionsContainer());
         mMediator.handleUrlFocusAnimation(/* hasFocus= */ false);
         assertFalse(mMediator.isParentedToSuggestionsContainer());
+    }
+
+    @Test
+    public void testRunWhileReparenting_whenFocused() {
+        doReturn(true).when(mUrlCoordinator).hasFocus();
+        Runnable action = mock(Runnable.class);
+
+        mMediator.runWhileReparenting(action);
+
+        InOrder inOrder = inOrder(mUrlCoordinator, action);
+        inOrder.verify(mUrlCoordinator).startReparenting();
+        inOrder.verify(action).run();
+        inOrder.verify(mUrlCoordinator).finishReparenting(true);
+    }
+
+    @Test
+    public void testRunWhileReparenting_whenUnfocused() {
+        doReturn(false).when(mUrlCoordinator).hasFocus();
+        Runnable action = mock(Runnable.class);
+
+        mMediator.runWhileReparenting(action);
+
+        verify(action).run();
+        verify(mUrlCoordinator, never()).startReparenting();
+        verify(mUrlCoordinator, never()).finishReparenting(anyBoolean());
+    }
+
+    @Test
+    public void testRunWhileReparenting_nestedDoesNotEndOuterReparenting() {
+        doReturn(true).when(mUrlCoordinator).hasFocus();
+        Runnable innerAction = mock(Runnable.class);
+
+        mMediator.runWhileReparenting(
+                () -> {
+                    mMediator.runWhileReparenting(innerAction);
+                    verify(innerAction).run();
+                    verify(mUrlCoordinator, never()).finishReparenting(anyBoolean());
+                });
+
+        verify(mUrlCoordinator, times(1)).startReparenting();
+        verify(mUrlCoordinator, times(1)).finishReparenting(true);
     }
 
     @Test

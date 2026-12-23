@@ -1633,6 +1633,25 @@ public class LocationBarMediator
         return mToolbarParent != null;
     }
 
+    /**
+     * Runs {@code action} while preserving {@link UrlBar} focus and its active IME session across
+     * view reparenting.
+     */
+    /* package */ void runWhileReparenting(Runnable action) {
+        if (mIsReparenting || !mUrlCoordinator.hasFocus()) {
+            action.run();
+            return;
+        }
+        mIsReparenting = true;
+        mUrlCoordinator.startReparenting();
+        try {
+            action.run();
+        } finally {
+            mUrlCoordinator.finishReparenting(/* postReparentingFocus= */ true);
+            mIsReparenting = false;
+        }
+    }
+
     private void reparentToSuggestionsContainer() {
         if (mAutocompleteCoordinator == null
                 || mAutocompleteCoordinator.getSuggestionsContainer() == null

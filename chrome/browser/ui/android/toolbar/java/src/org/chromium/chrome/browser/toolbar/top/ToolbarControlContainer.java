@@ -417,18 +417,30 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
         } else {
             assert mLocationBarView != null
                     : "Trying to restore location bar view to toolbar without removing it first";
-            mToolbar.getProgressBar().setVisibility(View.VISIBLE);
-            mToolbarView.setVisibility(View.VISIBLE);
-            mToolbarContainer.removeView(mLocationBarView);
-            // CoordinatorLayout only updates its processed list of children at measure time, even
-            // if a child is removed. This can cause problems if a reparented former child has a new
-            // type of LayoutParams, triggering a ClassCastException. We work around this by forcing
-            // a re-measure.
-            mToolbarContainer.forceLayout();
-            mToolbarContainer.measure(
-                    mToolbarContainer.getMeasuredWidthAndState(),
-                    mToolbarContainer.getMeasuredHeightAndState());
-            mToolbar.restoreLocationBarView();
+            // If the location bar is focused while exiting mini-origin mode (e.g. Omnibox focus
+            // triggered during a mini-origin IME animation), preserve its focus and IME session
+            // across the ViewGroup move. Otherwise removeView() synchronously clears focus on
+            // UrlBar, which cancels Omnibox focus and can re-entrantly invoke
+            // InsetsController.hide() inside an in-flight InsetsController.show() animation
+            // cancellation (crbug.com/599449103).
+            mToolbar.runWhileReparentingLocationBar(
+                    () -> {
+                        mToolbar.getProgressBar().setVisibility(View.VISIBLE);
+                        mToolbarView.setVisibility(View.VISIBLE);
+                        if (mToolbarContainer.getFocusedChild() == mLocationBarView) {
+                            mToolbarContainer.clearChildFocus(mLocationBarView);
+                        }
+                        mToolbarContainer.removeView(mLocationBarView);
+                        // CoordinatorLayout only updates its processed list of children at measure
+                        // time, even if a child is removed. This can cause problems if a reparented
+                        // former child has a new type of LayoutParams, triggering a
+                        // ClassCastException. We work around this by forcing a re-measure.
+                        mToolbarContainer.forceLayout();
+                        mToolbarContainer.measure(
+                                mToolbarContainer.getMeasuredWidthAndState(),
+                                mToolbarContainer.getMeasuredHeightAndState());
+                        mToolbar.restoreLocationBarView();
+                    });
             setBackgroundColor(Color.TRANSPARENT);
         }
     }

@@ -760,4 +760,11 @@ public class TopToolbarCoordinatorUnitTest {
         mCoordinator.setDownloadButtonCoordinatorForTesting(downloadButtonCoordinator);
         assertEquals(view, mCoordinator.getDownloadButtonView());
     }
+
+    @Test
+    public void testRunWhileReparentingLocationBar_delegatesToLocationBar() {
+        Runnable action = mock(Runnable.class);
+        mCoordinator.runWhileReparentingLocationBar(action);
+        verify(mLocationBarCoordinator).runWhileReparenting(action);
+    }
 }

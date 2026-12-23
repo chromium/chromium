@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -77,7 +78,9 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinator;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinatorPhone;
 import org.chromium.chrome.browser.omnibox.NewTabPageDelegate;
+import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.browser.omnibox.UrlBarData;
+import org.chromium.chrome.browser.omnibox.UrlBarFocusChangeInfo;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
@@ -112,6 +115,7 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
@@ -1305,12 +1309,173 @@ public class ToolbarControlContainerTest {
 
         MarginLayoutParams layoutParams = new MarginLayoutParams(500, 100);
         doReturn(layoutParams).when(mLocationBarCoordinatorPhone).getMarginLayoutParams();
+        doAnswer(
+                        invocation -> {
+                            ((Runnable) invocation.getArgument(0)).run();
+                            return null;
+                        })
+                .when(mToolbar)
+                .runWhileReparentingLocationBar(any());
         controlContainer.toggleLocationBarOnlyMode(false);
         assertEquals(View.VISIBLE, mProgressBar.getDesiredAndroidVisibility());
         assertEquals(View.VISIBLE, mToolbarView.getVisibility());
+        verify(mToolbar).runWhileReparentingLocationBar(any());
         verify(mToolbar).restoreLocationBarView();
         assertEquals(
                 Color.TRANSPARENT, ((ColorDrawable) controlContainer.getBackground()).getColor());
+    }
+
+    @Test
+    public void testToggleLocationBarOnlyMode_preservesFocusedUrlBar() {
+        ToolbarControlContainer controlContainer = createPhoneControlContainerForLocationBarOnly();
+        ToolbarPhone toolbarPhone = controlContainer.findViewById(R.id.toolbar);
+        View locationBarView = toolbarPhone.findViewById(R.id.location_bar);
+        UrlBar urlBar = locationBarView.findViewById(R.id.url_bar);
+
+        // Attach to the activity alongside another focusable view (mirroring web contents) so
+        // ViewGroup#removeView() would hand focus elsewhere if focus is not preserved.
+        FrameLayout root = new FrameLayout(mActivity);
+        View focusSink = new View(mActivity);
+        focusSink.setFocusable(true);
+        focusSink.setFocusableInTouchMode(true);
+        View.OnFocusChangeListener focusSinkListener = mock(View.OnFocusChangeListener.class);
+        focusSink.setOnFocusChangeListener(focusSinkListener);
+        root.addView(focusSink);
+        root.addView(controlContainer);
+        mActivity.setContentView(root);
+
+        controlContainer.toggleLocationBarOnlyMode(true);
+
+        urlBar.setAllowFocus(true);
+        assertTrue(urlBar.requestFocus());
+        assertTrue(urlBar.isFocused());
+
+        List<UrlBarFocusChangeInfo> focusChanges = new ArrayList<>();
+        urlBar.setFocusChangeCallback(focusChanges::add);
+        clearInvocations(focusSinkListener);
+
+        controlContainer.toggleLocationBarOnlyMode(false);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+
+        verify(mToolbar).runWhileReparentingLocationBar(any());
+        assertTrue(
+                "UrlBar must not emit spurious focus-change callbacks during reparenting",
+                focusChanges.isEmpty());
+        verify(focusSinkListener, never()).onFocusChange(any(), anyBoolean());
+        assertTrue(urlBar.isFocused());
+        assertFalse(urlBar.isTemporarilyDetached());
+        assertSame(
+                toolbarPhone, controlContainer.getToolbarContainerForTesting().getFocusedChild());
+        assertSame(toolbarPhone, locationBarView.getParent());
+    }
+
+    @Test
+    public void testToggleLocationBarOnlyMode_preservesExternalFocusWhenUrlBarUnfocused() {
+        ToolbarControlContainer controlContainer = createPhoneControlContainerForLocationBarOnly();
+        ToolbarPhone toolbarPhone = controlContainer.findViewById(R.id.toolbar);
+        View locationBarView = toolbarPhone.findViewById(R.id.location_bar);
+        UrlBar urlBar = locationBarView.findViewById(R.id.url_bar);
+
+        FrameLayout root = new FrameLayout(mActivity);
+        View focusSink = new View(mActivity);
+        focusSink.setFocusable(true);
+        focusSink.setFocusableInTouchMode(true);
+        root.addView(focusSink);
+        root.addView(controlContainer);
+        mActivity.setContentView(root);
+
+        controlContainer.toggleLocationBarOnlyMode(true);
+        assertTrue(focusSink.requestFocus());
+        assertTrue(focusSink.isFocused());
+        assertSame(focusSink, root.findFocus());
+        assertFalse(urlBar.isFocused());
+
+        controlContainer.toggleLocationBarOnlyMode(false);
+
+        assertTrue(focusSink.isFocused());
+        assertSame(focusSink, root.findFocus());
+        assertFalse(urlBar.isFocused());
+        assertSame(toolbarPhone, locationBarView.getParent());
+    }
+
+    private ToolbarControlContainer createPhoneControlContainerForLocationBarOnly() {
+        doReturn(Color.RED).when(mToolbarDataProvider).getPrimaryColor();
+        doReturn(mLocationBarCoordinatorPhone).when(mLocationBarCoordinator).getPhoneCoordinator();
+        doReturn(mNewTabPageDelegate).when(mToolbarDataProvider).getNewTabPageDelegate();
+        doReturn(new GURL(UrlConstants.ABOUT_URL)).when(mToolbarDataProvider).getCurrentGurl();
+        doReturn(new MarginLayoutParams(500, 100))
+                .when(mLocationBarCoordinatorPhone)
+                .getMarginLayoutParams();
+
+        ToolbarControlContainer controlContainer =
+                (ToolbarControlContainer)
+                        mActivity
+                                .getLayoutInflater()
+                                .inflate(R.layout.control_container, /* root= */ null);
+        controlContainer.initWithToolbar(R.layout.toolbar_phone, R.dimen.toolbar_height_no_shadow);
+
+        ToolbarPhone toolbarPhone = controlContainer.findViewById(R.id.toolbar);
+        View locationBarView = toolbarPhone.findViewById(R.id.location_bar);
+        locationBarView.findViewById(R.id.url_bar).setVisibility(View.VISIBLE);
+        int locationBarIndex = toolbarPhone.indexOfChild(locationBarView);
+
+        doAnswer(
+                        invocation -> {
+                            toolbarPhone.removeView(locationBarView);
+                            return locationBarView;
+                        })
+                .when(mToolbar)
+                .removeLocationBarView();
+        doAnswer(
+                        invocation -> {
+                            toolbarPhone.addView(locationBarView, locationBarIndex);
+                            return null;
+                        })
+                .when(mToolbar)
+                .restoreLocationBarView();
+        doAnswer(
+                        invocation -> {
+                            ((Runnable) invocation.getArgument(0)).run();
+                            return null;
+                        })
+                .when(mToolbar)
+                .runWhileReparentingLocationBar(any());
+
+        controlContainer.setPostInitializationDependencies(
+                mToolbar,
+                toolbarPhone,
+                false,
+                mConstraintsSupplier,
+                mTabSupplier,
+                mCompositorInMotionSupplier,
+                mBrowserStateBrowserControlsVisibilityDelegate,
+                mLayoutStateProviderSupplier,
+                mFullscreenManager,
+                mToolbarDataProvider,
+                null,
+                mTopControlsStacker);
+        toolbarPhone.setLocationBarCoordinator(mLocationBarCoordinator);
+        toolbarPhone.initialize(
+                mToolbarDataProvider,
+                null,
+                mMenuButtonCoordinator,
+                mTabSwitcherButtonCoordinator,
+                null,
+                null,
+                null,
+                mProgressBar,
+                mReloadButtonCoordinator,
+                mBackButtonCoordinator,
+                mForwardButtonCoordinator,
+                mHomeButtonCoordinator,
+                /* signinButtonCoordinator= */ null,
+                /* downloadButtonCoordinator= */ null,
+                mThemeColorProvider,
+                mIncognitoStateProvider,
+                /* incognitoWindowCountSupplier= */ null,
+                mWindowAndroid,
+                mOmniboxResourceProvider);
+        return controlContainer;
     }
 
     @Test

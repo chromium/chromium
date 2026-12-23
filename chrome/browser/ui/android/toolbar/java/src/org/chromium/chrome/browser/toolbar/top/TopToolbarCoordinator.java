@@ -1122,6 +1122,11 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
     }
 
     @Override
+    public void runWhileReparentingLocationBar(Runnable action) {
+        getLocationBar().runWhileReparenting(action);
+    }
+
+    @Override
     public void onCaptureSizeUpdated() {
         if (mToolbarPositionSupplier.get() != ControlsPosition.TOP || mOverlayCoordinator == null) {
             return;

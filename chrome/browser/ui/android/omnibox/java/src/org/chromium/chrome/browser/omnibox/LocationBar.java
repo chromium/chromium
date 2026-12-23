@@ -99,6 +99,14 @@ public interface LocationBar {
      */
     default void setMiniOriginMode(boolean active) {}
 
+    /**
+     * Runs {@code action} while preserving the location bar's focus and active IME session across
+     * view reparenting.
+     */
+    default void runWhileReparenting(Runnable action) {
+        action.run();
+    }
+
     /** Gets the height of the url bar view contained by the location bar. */
     default float getUrlBarHeight() {
         return 0;

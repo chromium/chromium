@@ -101,6 +101,14 @@ public interface Toolbar {
     void restoreLocationBarView();
 
     /**
+     * Runs {@code action} while guarding the location bar against spurious focus and IME
+     * disruptions during view reparenting.
+     */
+    default void runWhileReparentingLocationBar(Runnable action) {
+        action.run();
+    }
+
+    /**
      * Notify the toolbar the capture size has updated so the overlay position needs adjustments.
      */
     void onCaptureSizeUpdated();

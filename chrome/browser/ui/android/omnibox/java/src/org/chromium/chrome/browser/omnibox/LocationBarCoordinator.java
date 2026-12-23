@@ -845,6 +845,11 @@ public class LocationBarCoordinator
     }
 
     @Override
+    public void runWhileReparenting(Runnable action) {
+        mLocationBarMediator.runWhileReparenting(action);
+    }
+
+    @Override
     public void maybeShowOrClearCursorInLocationBar() {
         mLocationBarMediator.maybeShowOrClearCursorInLocationBar();
     }
