@@ -64,6 +64,7 @@
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/network_service_util.h"
 #include "content/public/browser/origin_trials_controller_delegate.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/page_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
@@ -13222,6 +13223,116 @@ IN_PROC_BROWSER_TEST_F(
       web_contents()->GetPrimaryMainFrame()->GetNetworkRestrictionsID();
   EXPECT_NE(first_id, third_id);
   EXPECT_FALSE(third_id.is_empty());
+}
+
+// Verify that a navigation carrying `initiator_navigation_state` without an
+// `initiator_frame_token` is still checked against the initiator's
+// Connection-Allowlist.
+IN_PROC_BROWSER_TEST_F(
+    RenderFrameHostImplConnectionAllowlistBrowserTest,
+    ConnectionAllowlistInitiatorNavigationStateWithoutFrameToken) {
+  GURL url(https_server()->GetURL(
+      "a.com", "/connection_allowlist_response_origin.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+
+  RenderFrameHost* initiator_rfh = web_contents()->GetPrimaryMainFrame();
+  scoped_refptr<InitiatorNavigationState> initiator_state =
+      initiator_rfh->GetCurrentInitiatorNavigationState();
+  ASSERT_TRUE(initiator_state);
+
+  // Navigating to a non-allowlisted origin with `initiator_navigation_state`
+  // but no `initiator_frame_token` should be blocked.
+  {
+    GURL blocked_url(https_server()->GetURL("b.com", "/title2.html"));
+    NavigationController::LoadURLParams params(blocked_url);
+    params.initiator_origin = initiator_rfh->GetLastCommittedOrigin();
+    params.initiator_navigation_state = initiator_state;
+    params.is_renderer_initiated = true;
+
+    TestNavigationObserver nav_observer(web_contents());
+    web_contents()->GetController().LoadURLWithParams(params);
+    nav_observer.Wait();
+
+    EXPECT_FALSE(nav_observer.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_NETWORK_ACCESS_REVOKED,
+              nav_observer.last_net_error_code());
+  }
+
+  // Navigating to an allowlisted origin with `initiator_navigation_state` and
+  // no `initiator_frame_token` should succeed.
+  {
+    GURL allowed_url(https_server()->GetURL("a.com", "/title1.html"));
+    NavigationController::LoadURLParams params(allowed_url);
+    params.initiator_origin = initiator_rfh->GetLastCommittedOrigin();
+    params.initiator_navigation_state = initiator_state;
+    params.is_renderer_initiated = true;
+
+    TestNavigationObserver nav_observer(web_contents());
+    web_contents()->GetController().LoadURLWithParams(params);
+    nav_observer.Wait();
+
+    EXPECT_TRUE(nav_observer.last_navigation_succeeded());
+    EXPECT_EQ(allowed_url, web_contents()->GetLastCommittedURL());
+  }
+}
+
+// Verify that a navigation re-dispatched via
+// `OpenURLParams::FromNavigationHandle()` (which copies
+// `initiator_navigation_state` without `initiator_frame_token`) is checked
+// against the initiator's Connection-Allowlist.
+IN_PROC_BROWSER_TEST_F(RenderFrameHostImplConnectionAllowlistBrowserTest,
+                       ConnectionAllowlistRedispatchViaFromNavigationHandle) {
+  GURL allowlist_url(https_server()->GetURL(
+      "a.com", "/connection_allowlist_response_origin.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), allowlist_url));
+
+  // Start a renderer-initiated navigation to an allowlisted URL and capture its
+  // `OpenURLParams` via `OpenURLParams::FromNavigationHandle()`.
+  GURL initial_url(https_server()->GetURL("a.com", "/title1.html"));
+  TestNavigationManager nav_manager(web_contents(), initial_url);
+  ASSERT_TRUE(
+      ExecJs(web_contents(), JsReplace("location.href = $1;", initial_url)));
+  ASSERT_TRUE(nav_manager.WaitForRequestStart());
+
+  OpenURLParams open_params =
+      OpenURLParams::FromNavigationHandle(nav_manager.GetNavigationHandle());
+  EXPECT_FALSE(open_params.initiator_frame_token.has_value());
+  ASSERT_TRUE(open_params.initiator_navigation_state);
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+
+  // Re-dispatching those params in another tab to a non-allowlisted URL should
+  // be blocked by the original initiator's Connection-Allowlist.
+  Shell* second_tab = CreateBrowser();
+  {
+    OpenURLParams blocked_open_params = open_params;
+    blocked_open_params.url = https_server()->GetURL("b.com", "/title2.html");
+    blocked_open_params.frame_tree_node_id = FrameTreeNodeId();
+    NavigationController::LoadURLParams load_params(blocked_open_params);
+
+    TestNavigationObserver nav_observer(second_tab->web_contents());
+    second_tab->web_contents()->GetController().LoadURLWithParams(load_params);
+    nav_observer.Wait();
+
+    EXPECT_FALSE(nav_observer.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_NETWORK_ACCESS_REVOKED,
+              nav_observer.last_net_error_code());
+  }
+
+  // Re-dispatching those params to an allowlisted URL should succeed.
+  {
+    OpenURLParams allowed_open_params = open_params;
+    allowed_open_params.url = https_server()->GetURL("a.com", "/title2.html");
+    allowed_open_params.frame_tree_node_id = FrameTreeNodeId();
+    NavigationController::LoadURLParams load_params(allowed_open_params);
+
+    TestNavigationObserver nav_observer(second_tab->web_contents());
+    second_tab->web_contents()->GetController().LoadURLWithParams(load_params);
+    nav_observer.Wait();
+
+    EXPECT_TRUE(nav_observer.last_navigation_succeeded());
+    EXPECT_EQ(allowed_open_params.url,
+              second_tab->web_contents()->GetLastCommittedURL());
+  }
 }
 
 // Regression test for crbug.com/526541915. A page registers a navigate event

@@ -4997,6 +4997,122 @@ IN_PROC_BROWSER_TEST_F(CommonNameMismatchBrowserTest,
   }
 }
 
+// Verifies that certificate-name recovery respects the initiating page's
+// Connection-Allowlist, blocking both the browser-process HEAD probe and the
+// recovery GET navigation when the suggested www host is unlisted.
+IN_PROC_BROWSER_TEST_F(CommonNameMismatchBrowserTest,
+                       ConnectionAllowlistBlocksRecoveryToUnlistedHost) {
+  base::Lock lock;
+  std::vector<net::test_server::HttpRequest> www_requests;
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.RegisterRequestMonitor(base::BindLambdaForTesting(
+      [&lock, &www_requests](const net::test_server::HttpRequest& request) {
+        auto host_it = request.headers.find("Host");
+        if (host_it != request.headers.end() &&
+            host_it->second.starts_with("www.example.org")) {
+          base::AutoLock auto_lock(lock);
+          www_requests.push_back(request);
+        }
+      }));
+  https_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&https_server](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url == "/allow-apex-only") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->AddCustomHeader(
+              "Connection-Allowlist",
+              base::StringPrintf(
+                  "(response-origin \"%s*\")",
+                  https_server.GetURL("example.org", "/").spec()));
+          response->set_content("<html><body>initiator</body></html>");
+          return response;
+        }
+        if (request.relative_url == "/allow-both") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->AddCustomHeader(
+              "Connection-Allowlist",
+              base::StringPrintf(
+                  "(response-origin \"%s*\" \"%s*\")",
+                  https_server.GetURL("example.org", "/").spec(),
+                  https_server.GetURL("www.example.org", "/").spec()));
+          response->set_content("<html><body>initiator</body></html>");
+          return response;
+        }
+        return nullptr;
+      }));
+  https_server.AddDefaultHandlers(GetChromeTestDataDir());
+  ASSERT_TRUE(https_server.Start());
+
+  scoped_refptr<net::X509Certificate> cert = https_server.GetCertificate();
+
+  net::CertVerifyResult verify_result_mismatch;
+  verify_result_mismatch.verified_cert =
+      net::ImportCertFromFile(net::GetTestCertsDirectory(), "spdy_pooling.pem");
+  verify_result_mismatch.cert_status = net::CERT_STATUS_COMMON_NAME_INVALID;
+  mock_cert_verifier()->AddResultForCertAndHost(
+      cert.get(), "example.org", verify_result_mismatch,
+      net::ERR_CERT_COMMON_NAME_INVALID);
+
+  net::CertVerifyResult verify_result_valid;
+  verify_result_valid.verified_cert =
+      net::ImportCertFromFile(net::GetTestCertsDirectory(), "spdy_pooling.pem");
+  mock_cert_verifier()->AddResultForCertAndHost(cert.get(), "www.example.org",
+                                                verify_result_valid, net::OK);
+  mock_cert_verifier()->AddResultForCertAndHost(cert.get(), "other.test",
+                                                verify_result_valid, net::OK);
+
+  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
+
+  // 1. When only the apex is allowlisted, navigating to the apex with a
+  // www-only cert must show the SSL interstitial and send zero HEAD or GET
+  // requests to www.example.org.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), https_server.GetURL("other.test", "/allow-apex-only")));
+
+  const GURL mismatched_blocked_url =
+      https_server.GetURL("example.org", "/ssl/google.html?secret=blocked");
+  {
+    content::TestNavigationObserver observer(contents, 1);
+    ASSERT_TRUE(content::ExecJs(
+        contents,
+        content::JsReplace("location.href = $1;", mismatched_blocked_url)));
+    observer.Wait();
+  }
+  EXPECT_TRUE(chrome_browser_interstitials::IsShowingInterstitial(contents));
+  {
+    base::AutoLock auto_lock(lock);
+    EXPECT_TRUE(www_requests.empty());
+  }
+
+  // 2. When both the apex and www are allowlisted, certificate-name recovery
+  // succeeds and navigates to www.example.org.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), https_server.GetURL("other.test", "/allow-both")));
+
+  const std::string allowed_path = "/ssl/google.html?secret=allowed";
+  const GURL mismatched_allowed_url =
+      https_server.GetURL("example.org", allowed_path);
+  const GURL suggested_allowed_url =
+      https_server.GetURL("www.example.org", allowed_path);
+  {
+    content::TestNavigationObserver observer(contents, 1);
+    ASSERT_TRUE(content::ExecJs(
+        contents,
+        content::JsReplace("location.href = $1;", mismatched_allowed_url)));
+    observer.Wait();
+  }
+  EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(contents));
+  EXPECT_EQ(suggested_allowed_url, contents->GetLastCommittedURL());
+  {
+    base::AutoLock auto_lock(lock);
+    EXPECT_FALSE(www_requests.empty());
+  }
+}
+
 class SSLBlockingPageIDNTest
     : public chrome_browser_interstitials::SecurityInterstitialIDNTest {
  protected:

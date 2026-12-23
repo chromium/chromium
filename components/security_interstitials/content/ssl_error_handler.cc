@@ -39,6 +39,7 @@
 #include "components/ssl_errors/error_info.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/connection_allowlist_util.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -372,6 +373,8 @@ class SSLErrorHandlerDelegateImpl : public SSLErrorHandler::Delegate {
   bool DoesOSReportCaptivePortal() override;
   bool GetSuggestedUrl(const std::vector<std::string>& dns_names,
                        GURL* suggested_url) const override;
+  bool IsSuggestedUrlAllowedByConnectionAllowlist(
+      const GURL& suggested_url) const override;
   void CheckSuggestedUrl(
       const GURL& suggested_url,
       CommonNameMismatchHandler::CheckUrlCallback callback) override;
@@ -439,6 +442,15 @@ bool SSLErrorHandlerDelegateImpl::GetSuggestedUrl(
     GURL* suggested_url) const {
   return CommonNameMismatchHandler::GetSuggestedUrl(request_url_, dns_names,
                                                     suggested_url);
+}
+
+bool SSLErrorHandlerDelegateImpl::IsSuggestedUrlAllowedByConnectionAllowlist(
+    const GURL& suggested_url) const {
+  if (!open_url_params_) {
+    return true;
+  }
+  return content::InitiatorConnectionAllowlistAllowsUrlAndReportIfNeeded(
+      open_url_params_->initiator_navigation_state.get(), suggested_url);
 }
 
 void SSLErrorHandlerDelegateImpl::CheckSuggestedUrl(
@@ -571,6 +583,11 @@ ConfigSingleton& GetConfig() {
 }
 
 }  // namespace
+
+bool SSLErrorHandler::Delegate::IsSuggestedUrlAllowedByConnectionAllowlist(
+    const GURL& suggested_url) const {
+  return true;
+}
 
 // static
 void SSLErrorHandler::HandleSSLError(
@@ -821,7 +838,9 @@ void SSLErrorHandler::StartHandlingError() {
       // the only error. Need not check for captive portal in this case (See
       // the comment below). Also show the SSL interstitial if we're already
       // on a login tab launched by the Captive Portal interstitial.
-      if (!only_error_is_name_mismatch || is_captive_portal_login) {
+      if (!only_error_is_name_mismatch || is_captive_portal_login ||
+          !delegate_->IsSuggestedUrlAllowedByConnectionAllowlist(
+              suggested_url)) {
         ShowSSLInterstitial();
         return;
       }

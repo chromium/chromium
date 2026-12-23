@@ -10,9 +10,11 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "content/browser/renderer_host/initiator_navigation_state_impl.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/connection_allowlist_util.h"
+#include "content/public/browser/initiator_navigation_state.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
@@ -279,6 +281,46 @@ bool FrameConnectionAllowlistAllowsRequestWithoutReporting(
     bool is_redirect) {
   return FrameConnectionAllowlistAllowsRequestImpl(
       render_frame_host, url, is_redirect, /*should_report=*/false);
+}
+
+bool InitiatorConnectionAllowlistAllowsUrlAndReportIfNeeded(
+    const InitiatorNavigationState* initiator_navigation_state,
+    const GURL& url) {
+  if (!base::FeatureList::IsEnabled(network::features::kConnectionAllowlists)) {
+    return true;
+  }
+
+  if (!initiator_navigation_state) {
+    return true;
+  }
+
+  const auto* state = static_cast<const InitiatorNavigationStateImpl*>(
+      initiator_navigation_state);
+  const PolicyContainerPolicies& policies = state->policy_container_policies();
+  if (!HasActiveConnectionAllowlists(policies)) {
+    return true;
+  }
+
+  network::mojom::NetworkContext* network_context = nullptr;
+  net::NetworkAnonymizationKey network_anonymization_key;
+  std::optional<base::UnguessableToken> reporting_source;
+
+  if (RenderFrameHostImpl* initiator_rfh =
+          RenderFrameHostImpl::FromDocumentToken(state->process_id(),
+                                                 state->document_token())) {
+    if (initiator_rfh->IsNestedWithinFencedFrame()) {
+      return true;
+    }
+    network_context =
+        initiator_rfh->GetProcess()->GetStoragePartition()->GetNetworkContext();
+    network_anonymization_key = initiator_rfh->GetIsolationInfoForSubresources()
+                                    .network_anonymization_key();
+    reporting_source = initiator_rfh->GetReportingSource();
+  }
+
+  return ConnectionAllowlistAllowsUrlAndReportIfNeeded(
+      policies, url, network_context, network_anonymization_key,
+      reporting_source);
 }
 
 bool IsWebRTCAllowedByConnectionAllowlist(RenderFrameHost* frame) {

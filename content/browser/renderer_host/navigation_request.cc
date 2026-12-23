@@ -8239,10 +8239,9 @@ bool NavigationRequest::IsAllowedByConnectionAllowlist(bool is_redirect,
     return true;
   }
 
-  // `initiator_frame_token_` not being set implies this is not a
-  // renderer-initiated navigation, which is out of the scope of connection
-  // allowlist.
-  if (!initiator_frame_token_) {
+  // `initiator_navigation_state_` not being set implies there is no
+  // initiator policy container state, so connection allowlist does not apply.
+  if (!initiator_navigation_state_) {
     return true;
   }
 
@@ -8271,6 +8270,11 @@ bool NavigationRequest::IsAllowedByConnectionAllowlist(bool is_redirect,
   // not from the initiator, so reporting them to the initiator would leak
   // URLs of other pages in the session history. See crbug.com/572312779.
   RenderFrameHostImpl* initiator_rfh = GetInitiatorDocumentRenderFrameHost();
+  if (!initiator_rfh && initiator_navigation_state_impl()) {
+    initiator_rfh = RenderFrameHostImpl::FromDocumentToken(
+        initiator_navigation_state_impl()->process_id(),
+        initiator_navigation_state_impl()->document_token());
+  }
   if (initiator_rfh && should_report && !IsHistory()) {
     network_context =
         initiator_rfh->GetProcess()->GetStoragePartition()->GetNetworkContext();
