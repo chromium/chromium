@@ -1378,6 +1378,39 @@ public class MultiWindowUtilsUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
+    public void testGetUsableInstanceIdsAndLastAccessedFromCandidateIds() {
+        MultiWindowTestUtils.enableMultiInstance();
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        writeInstanceInfo(
+                INSTANCE_ID_0,
+                URL_1,
+                /* tabCount= */ 1,
+                /* incognitoTabCount= */ 0,
+                TASK_ID_5,
+                SupportedProfileType.REGULAR);
+        mFakeTimeTestRule.advanceMillis(1);
+        writeInstanceInfo(
+                INSTANCE_ID_1,
+                URL_2,
+                /* tabCount= */ 1,
+                /* incognitoTabCount= */ 0,
+                TASK_ID_6,
+                SupportedProfileType.REGULAR);
+        ChromeMultiInstancePersistentStore.writeMarkedForDeletion(INSTANCE_ID_1, true);
+
+        Set<Integer> usableIds =
+                MultiWindowUtils.getUsableInstanceIds(
+                        PersistedInstanceType.ACTIVE | PersistedInstanceType.REGULAR,
+                        new MultiWindowUtils.LiveTaskLookup());
+        Assert.assertEquals(Set.of(INSTANCE_ID_0), usableIds);
+        Assert.assertEquals(INSTANCE_ID_0, MultiWindowUtils.getLastAccessedWindowId(usableIds));
+        Assert.assertEquals(
+                INVALID_WINDOW_ID,
+                MultiWindowUtils.getLastAccessedWindowId(Collections.emptySet()));
+    }
+
+    @Test
     public void testGetLastAccessedWindowIdExcludingSelf() {
         MultiWindowTestUtils.enableMultiInstance();
         writeInstanceInfo(INSTANCE_ID_0, URL_1, 3, 0, TASK_ID_5);

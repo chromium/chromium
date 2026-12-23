@@ -469,10 +469,25 @@ public class ActorTabStateHelper {
         if (model != null) {
             TabModelUtils.setIndex(model, model.indexOf(target));
         }
-        if (layoutManager != null && layoutManager.isLayoutVisible(LayoutType.HUB)) {
+        showBrowsingLayoutIfHubShowingOrPending(layoutManager);
+        return target;
+    }
+
+    /**
+     * Shows the browsing layout if the Hub is visible or queued to show next, so a routed tab is
+     * not left behind the Hub.
+     *
+     * @param layoutManager The {@link LayoutManager} for switching layouts.
+     */
+    public static void showBrowsingLayoutIfHubShowingOrPending(
+            @Nullable LayoutManager layoutManager) {
+        if (layoutManager == null) return;
+        // Closing the last regular tab queues the Hub behind the hiding browsing layout until the
+        // next frame, so isLayoutVisible() alone misses it and the Hub would cover the routed tab.
+        if (layoutManager.isLayoutVisible(LayoutType.HUB)
+                || layoutManager.getNextLayoutType() == LayoutType.HUB) {
             layoutManager.showLayout(LayoutType.BROWSING, /* animate= */ false);
         }
-        return target;
     }
 
     /**

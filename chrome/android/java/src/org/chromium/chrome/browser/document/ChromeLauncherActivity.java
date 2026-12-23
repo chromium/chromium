@@ -35,9 +35,10 @@ import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServi
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
-import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.NotificationPlatformBridge;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.searchwidget.SearchActivity;
@@ -46,12 +47,12 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
-import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.webapps.WebappLauncherActivity;
 import org.chromium.webapk.lib.common.WebApkConstants;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Set;
 
 /**
  * Dispatches incoming intents to the appropriate activity based on the current configuration and
@@ -197,7 +198,8 @@ public class ChromeLauncherActivity extends Activity {
      *     false} otherwise (indicating that the standard intent path should be used as a fallback).
      */
     private boolean bringTabActivityToFront(@TabId int tabId, Intent intent) {
-        if (tabId == Tab.INVALID_TAB_ID) return false;
+        boolean isActorIntent = IntentHandler.isActorBringToFrontIntent(intent);
+        if (tabId == Tab.INVALID_TAB_ID && !isActorIntent) return false;
 
         // Fallback to the standard intent dispatch flow if the sys-call is disabled.
         if (!ChromeFeatureList.sMoveToFrontInLaunchIntentDispatcher.isEnabled()) {
@@ -205,23 +207,22 @@ public class ChromeLauncherActivity extends Activity {
         }
 
         TabWindowInfo windowInfo =
-                TabWindowManagerSingleton.getInstance().getTabWindowInfoById(tabId);
-        @WindowId
-        int windowId =
-                windowInfo != null ? windowInfo.windowId : resolveActorIntentWindowId(intent);
-        if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
+                tabId != Tab.INVALID_TAB_ID
+                        ? TabWindowManagerSingleton.getInstance().getTabWindowInfoById(tabId)
+                        : null;
+
+        if (isActorIntent) {
+            return bringActorTabActivityToFront(windowInfo, tabId, intent);
+        }
+
+        if (windowInfo == null) {
             RecordHistogram.recordEnumeratedHistogram(
                     HISTOGRAM_BRING_TAB_TO_FRONT_RESULT,
                     BringTabToFrontResult.FAILED_WINDOW_INFO_NOT_FOUND,
                     BringTabToFrontResult.NUM_ENTRIES);
             return false;
         }
-        boolean success = MultiWindowUtils.launchIntentInInstance(intent, windowId);
-        if (!success && windowInfo == null) {
-            MultiWindowUtils.finishPersistedAppTask(this, windowId);
-            intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
-            intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        }
+        boolean success = MultiWindowUtils.launchIntentInInstance(intent, windowInfo.windowId);
         RecordHistogram.recordEnumeratedHistogram(
                 HISTOGRAM_BRING_TAB_TO_FRONT_RESULT,
                 success
@@ -231,19 +232,83 @@ public class ChromeLauncherActivity extends Activity {
         return success;
     }
 
-    private static @WindowId int resolveActorIntentWindowId(Intent intent) {
-        if (!IntentHandler.isActorBringToFrontIntent(intent)) {
-            return TabWindowManager.INVALID_WINDOW_ID;
+    private boolean bringActorTabActivityToFront(
+            @Nullable TabWindowInfo windowInfo, @TabId int tabId, Intent intent) {
+        int targetWindowId = TabWindowManager.INVALID_WINDOW_ID;
+        if (MultiWindowUtils.isMultiInstanceApi31Enabled()) {
+            @PersistedInstanceType int instanceType = PersistedInstanceType.ACTIVE;
+            if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
+                instanceType |= PersistedInstanceType.REGULAR;
+            }
+            var liveTasks = new MultiWindowUtils.LiveTaskLookup();
+            // Inactive/closed windows must not be resurrected, so check against active instances.
+            Set<Integer> activeWindowIds =
+                    MultiWindowUtils.getUsableInstanceIds(instanceType, liveTasks);
+            if (windowInfo != null && activeWindowIds.contains(windowInfo.windowId)) {
+                targetWindowId = windowInfo.windowId;
+            } else {
+                int taskId = ActorForegroundServiceController.resolveActorIntentTaskId(intent);
+                targetWindowId =
+                        ActorForegroundServiceController.resolveBackgroundActorWindowId(
+                                taskId, activeWindowIds);
+            }
+            if (targetWindowId == TabWindowManager.INVALID_WINDOW_ID
+                    && IncognitoUtils.shouldOpenIncognitoAsWindow()) {
+                targetWindowId = MultiWindowUtils.getLastAccessedWindowId(activeWindowIds);
+                if (targetWindowId == TabWindowManager.INVALID_WINDOW_ID
+                        && !MultiWindowUtils.getUsableInstanceIds(
+                                        PersistedInstanceType.ACTIVE
+                                                | PersistedInstanceType.OFF_THE_RECORD,
+                                        liveTasks)
+                                .isEmpty()) {
+                    intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+                }
+            }
+        } else {
+            if (windowInfo != null && windowInfo.windowId != TabWindowManager.INVALID_WINDOW_ID) {
+                targetWindowId = windowInfo.windowId;
+            } else {
+                int taskId = ActorForegroundServiceController.resolveActorIntentTaskId(intent);
+                if (taskId != ActorTask.INVALID_TASK_ID) {
+                    int bgWindowId =
+                            ActorForegroundServiceController.get().getWindowIdForTask(taskId);
+                    if (bgWindowId != TabWindowManager.INVALID_WINDOW_ID
+                            && MultiWindowUtils.getActivityById(bgWindowId) != null) {
+                        targetWindowId = bgWindowId;
+                    }
+                }
+            }
         }
-        ActorTask task = ActorForegroundServiceController.resolveActorIntentTask(intent);
-        int taskId =
-                task != null
-                        ? task.getId()
-                        : IntentUtils.safeGetIntExtra(
-                                intent,
-                                NotificationConstants.EXTRA_ACTOR_TASK_ID,
-                                ActorTask.INVALID_TASK_ID);
-        return LaunchIntentDispatcher.resolveBackgroundActorWindowId(taskId);
+
+        if (targetWindowId == TabWindowManager.INVALID_WINDOW_ID) {
+            intent.removeExtra(BrowserIntentUtils.EXTRA_WINDOW_ID);
+            if (tabId != Tab.INVALID_TAB_ID) {
+                RecordHistogram.recordEnumeratedHistogram(
+                        HISTOGRAM_BRING_TAB_TO_FRONT_RESULT,
+                        BringTabToFrontResult.FAILED_WINDOW_INFO_NOT_FOUND,
+                        BringTabToFrontResult.NUM_ENTRIES);
+            }
+            return false;
+        }
+
+        boolean success = MultiWindowUtils.launchIntentInInstance(intent, targetWindowId);
+        if (tabId != Tab.INVALID_TAB_ID) {
+            RecordHistogram.recordEnumeratedHistogram(
+                    HISTOGRAM_BRING_TAB_TO_FRONT_RESULT,
+                    success
+                            ? BringTabToFrontResult.SUCCESS
+                            : BringTabToFrontResult.FAILED_LAUNCH_IN_INSTANCE,
+                    BringTabToFrontResult.NUM_ENTRIES);
+        }
+        if (!success) {
+            MultiWindowUtils.finishPersistedAppTask(this, targetWindowId);
+            intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, targetWindowId);
+            // Without this the fallback dispatch targets whichever task is on top rather than the
+            // one holding the resolved window.
+            intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        }
+        return success;
     }
 
     @SuppressWarnings(value = "UnsafeImplicitIntentLaunch")

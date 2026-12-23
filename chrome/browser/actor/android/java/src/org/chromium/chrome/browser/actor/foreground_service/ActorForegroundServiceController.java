@@ -29,6 +29,7 @@ import org.chromium.chrome.browser.tab.TabDelegateFactory;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.annotation.Retention;
@@ -216,14 +217,54 @@ public interface ActorForegroundServiceController {
     boolean isTabbedActivityVisible();
 
     /**
-     * Resolves the {@link ActorTask} for an Actor notification intent, preferring {@link
+     * Resolves the target tab ID for an Actor routing intent, preferring {@link
      * GlicIntentConstants#EXTRA_CONVERSATION_ID} over {@link
-     * NotificationConstants#EXTRA_ACTOR_TASK_ID}.
+     * NotificationConstants#EXTRA_ACTOR_TASK_ID}. Must be called on the UI thread.
      *
      * @param intent The incoming {@link Intent}.
-     * @return The resolved {@link ActorTask}, or {@code null} if none could be resolved.
+     * @return The resolved {@link TabId}, or {@link Tab#INVALID_TAB_ID} if none could be resolved.
      */
-    static @Nullable ActorTask resolveActorIntentTask(@Nullable Intent intent) {
+    static @TabId int resolveActorIntentTabId(@Nullable Intent intent) {
+        ActorTask task = resolveActorTask(intent);
+        return task != null ? task.getTargetTabId() : Tab.INVALID_TAB_ID;
+    }
+
+    /**
+     * Returns the active multi-window instance ID recorded for a background Actor task, or {@link
+     * TabWindowManager#INVALID_WINDOW_ID} if none is recorded or the window is not in {@code
+     * activeWindowIds}.
+     */
+    static @WindowId int resolveBackgroundActorWindowId(int taskId, Set<Integer> activeWindowIds) {
+        if (taskId == ActorTask.INVALID_TASK_ID) {
+            return TabWindowManager.INVALID_WINDOW_ID;
+        }
+        int backgroundWindowId = get().getWindowIdForTask(taskId);
+        return backgroundWindowId != TabWindowManager.INVALID_WINDOW_ID
+                        && activeWindowIds.contains(backgroundWindowId)
+                ? backgroundWindowId
+                : TabWindowManager.INVALID_WINDOW_ID;
+    }
+
+    /**
+     * Resolves the task ID for an Actor routing intent, preferring the live {@link ActorTask}
+     * matched by conversation ID or task ID when native/profile state is initialized.
+     *
+     * @param intent The incoming {@link Intent}.
+     * @return The resolved task ID, or {@link ActorTask#INVALID_TASK_ID} if none could be resolved.
+     */
+    static int resolveActorIntentTaskId(@Nullable Intent intent) {
+        if (intent == null) {
+            return ActorTask.INVALID_TASK_ID;
+        }
+        ActorTask task = resolveActorTask(intent);
+        if (task != null) {
+            return task.getId();
+        }
+        return IntentUtils.safeGetIntExtra(
+                intent, NotificationConstants.EXTRA_ACTOR_TASK_ID, ActorTask.INVALID_TASK_ID);
+    }
+
+    private static @Nullable ActorTask resolveActorTask(@Nullable Intent intent) {
         if (intent == null) {
             return null;
         }
@@ -261,17 +302,6 @@ public interface ActorForegroundServiceController {
             task = service.getTask(taskId);
         }
         return task;
-    }
-
-    /**
-     * Resolves the target tab ID for an Actor notification intent.
-     *
-     * @param intent The incoming {@link Intent}.
-     * @return The resolved tab ID, or {@link Tab#INVALID_TAB_ID} if none could be resolved.
-     */
-    static @TabId int resolveActorIntentTabId(@Nullable Intent intent) {
-        ActorTask task = resolveActorIntentTask(intent);
-        return task != null ? task.getTargetTabId() : Tab.INVALID_TAB_ID;
     }
 
     /**
