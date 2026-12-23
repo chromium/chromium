@@ -473,9 +473,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksOmniboxContextManagementInteractiveUiTest,
 
   RunTestSequence(
       // Tab 0 is the current tab. It must have a committed, shareable URL:
-      // `GetRecentTabs()` filters on `IsValidTab()`, so an NTP or about:blank
-      // tab would be dropped and no tab rows would be built. Tab 1 exists only
-      // to prove exactly one tab gets signposted.
+      // `GetRecentTabs()` filters on `IsRecentTabSelectable()`, so an NTP or
+      // about:blank tab would be dropped and no tab rows would be built. Tab 1
+      // exists only to prove exactly one tab gets signposted.
       InstrumentTab(kPrimaryTab, 0), NavigateWebContents(kPrimaryTab, kUrl1),
       AddInstrumentedTab(kBackgroundTab1, kUrl2),
       SelectTab(kTabStripElementId, 0),

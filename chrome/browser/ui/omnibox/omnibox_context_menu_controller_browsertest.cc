@@ -47,6 +47,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -57,6 +58,7 @@
 #include "components/omnibox/browser/searchbox.mojom-shared.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_metrics_utils.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -372,6 +374,78 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
   EXPECT_EQ(3u, GetVisibleItemCount(controller.shared_tabs_menu_model()));
   EXPECT_EQ(browser()->GetTabStripModel()->GetWebContentsAt(1)->GetTitle(),
             controller.shared_tabs_menu_model()->GetLabelAt(0));
+}
+
+// AI Mode pages can't be added as tab context, so the menu doesn't list them.
+IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
+                       ExcludesUnattachedAiModeTabs) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
+  auto* web_contents = GetWebContents();
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
+
+  tabs::TabInterface* regular_tab =
+      AddTabToBrowser(1, embedded_test_server()->GetURL("/title2.html"));
+  ASSERT_TRUE(regular_tab);
+  // The AI Mode page fails to load in tests, but its error page still commits
+  // the AI Mode URL.
+  const GURL ai_mode_url("https://www.google.com/search?q=test&udm=50");
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), ai_mode_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  tabs::TabInterface* ai_mode_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_EQ(ai_mode_url, ai_mode_tab->GetContents()->GetLastCommittedURL());
+
+  auto owning_window = gfx::NativeWindow();
+  TestOmniboxPopupFileSelector file_selector(owning_window);
+  OmniboxContextMenuController controller(&file_selector, web_contents);
+  ASSERT_TRUE(controller.shared_tabs_menu_model());
+  EXPECT_EQ(1u, GetVisibleItemCount(controller.shared_tabs_menu_model()));
+  EXPECT_EQ(regular_tab->GetContents()->GetTitle(),
+            controller.shared_tabs_menu_model()->GetLabelAt(0));
+}
+
+// AI Mode tabs that are already in the session stay listed so the user can
+// remove them.
+IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
+                       KeepsAttachedAiModeTabListed) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUIOmniboxPopupURL)));
+  auto* web_contents = GetWebContents();
+  ASSERT_TRUE(UpdateComposeboxConfig(
+      web_contents, {omnibox::InputType::INPUT_TYPE_BROWSER_TAB}));
+
+  // The AI Mode page fails to load in tests, but its error page still commits
+  // the AI Mode URL.
+  const GURL ai_mode_url("https://www.google.com/search?q=test&udm=50");
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), ai_mode_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  tabs::TabInterface* ai_mode_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_EQ(ai_mode_url, ai_mode_tab->GetContents()->GetLastCommittedURL());
+
+  auto* popup_ui =
+      web_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
+  ASSERT_TRUE(popup_ui);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      popup_ui->GetOrCreateContextualSessionHandle();
+  ASSERT_TRUE(session_handle);
+  contextual_search::TabInfo session_tab;
+  session_tab.tab_id =
+      sessions::SessionTabHelper::IdForTab(ai_mode_tab->GetContents());
+  session_tab.url = ai_mode_url;
+  session_handle->SetRestoredTabs({session_tab});
+
+  auto owning_window = gfx::NativeWindow();
+  TestOmniboxPopupFileSelector file_selector(owning_window);
+  OmniboxContextMenuController controller(&file_selector, web_contents);
+  ASSERT_TRUE(controller.shared_tabs_menu_model());
+  EXPECT_EQ(1u, GetVisibleItemCount(controller.shared_tabs_menu_model()));
 }
 
 // TODO(crbug.com/460910010): Flaky, especially on ASAN/LSAN bots and certain

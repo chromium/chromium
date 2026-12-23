@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/message_formatter.h"
@@ -30,6 +31,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -74,11 +76,11 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/omnibox/common/omnibox_metrics_utils.h"
 #include "components/omnibox/composebox/composebox_query.mojom.h"
+#include "components/sessions/core/session_id.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/url_constants.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/model_config.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
@@ -187,14 +189,6 @@ bool IsStaticOmniboxCommandId(int command_id) {
     default:
       return false;
   }
-}
-
-bool IsValidTab(GURL url) {
-  // Skip tabs that are still loading, and skip webui.
-  return url.is_valid() && !url.is_empty() &&
-         !url.SchemeIs(content::kChromeUIScheme) &&
-         !url.SchemeIs(content::kChromeUIUntrustedScheme) &&
-         !url.IsAboutBlank();
 }
 
 bool IsThinkingModel(omnibox::ModelKey model) {
@@ -851,8 +845,11 @@ std::vector<OmniboxContextMenuController::TabInfo>
 OmniboxContextMenuController::GetRecentTabs() const {
   std::vector<OmniboxContextMenuController::TabInfo> tabs;
 
-  // Make sure the contextual session handle exists.
-  GetOrCreateContextualSessionHandle();
+  base::flat_set<SessionID> always_include_tab_ids;
+  if (contextual_search::ContextualSearchSessionHandle* session_handle =
+          GetOrCreateContextualSessionHandle()) {
+    always_include_tab_ids = session_handle->GetNonDeselectedTabSessionIds();
+  }
 
   // Iterate through the tab strip model.
   auto* browser_window_interface =
@@ -867,7 +864,9 @@ OmniboxContextMenuController::GetRecentTabs() const {
   for (tabs::TabInterface* tab : *tab_strip_model) {
     content::WebContents* web_contents = tab->GetContents();
     const auto& last_committed_url = web_contents->GetLastCommittedURL();
-    if (!IsValidTab(last_committed_url)) {
+    if (!contextual_tasks::IsRecentTabSelectable(
+            *tab, last_committed_url, always_include_tab_ids,
+            /*exclude_page_context_ineligible_tabs=*/false)) {
       continue;
     }
 
