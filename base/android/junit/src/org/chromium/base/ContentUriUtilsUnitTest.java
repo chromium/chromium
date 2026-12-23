@@ -566,6 +566,23 @@ public class ContentUriUtilsUnitTest {
                         Uri.parse("content://10@exported@unexported/path")));
     }
 
+    @Test
+    public void testResolveContentUriOwner_EmbeddedNulRejected() {
+        mockProvider("other.provider", "org.chromium.other_package", Process.myUid() + 1);
+
+        for (Uri uri :
+                Arrays.asList(
+                        Uri.parse("content://org.chromium.test.FileProvider\u0000.evil"),
+                        Uri.parse("content://org.chromium.test.FileProvider\u0000@other.provider"),
+                        Uri.parse("content://other.provider/path\u0000suffix"))) {
+            assertFalse(uri.toString(), ContentUriUtils.hasConsistentComponents(uri));
+            assertEquals(
+                    uri.toString(),
+                    ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP,
+                    ContentUriUtils.resolveContentUriOwner(uri));
+        }
+    }
+
     private Uri mockVirtualDocumentUri() throws Exception {
         String authority = "org.chromium.test.documents";
         Uri uri = Uri.parse("content://" + authority + "/document/virtual-doc-id");

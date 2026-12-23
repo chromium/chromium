@@ -799,10 +799,15 @@ public abstract class ContentUriUtils {
 
     /**
      * Returns whether {@code uri}'s object components match its re-parsed {@link Uri#parse(String)}
-     * form and any non-empty path with an authority starts with {@code "/"}.
+     * form, its string form contains no NUL characters, and any non-empty path with an authority
+     * starts with {@code "/"}.
      */
     public static boolean hasConsistentComponents(Uri uri) {
-        Uri reparsedUri = Uri.parse(uri.toString());
+        String uriString = uri.toString();
+        if (uriString.indexOf('\0') != -1) {
+            return false;
+        }
+        Uri reparsedUri = Uri.parse(uriString);
         String reparsedEncodedPath = reparsedUri.getEncodedPath();
         if (uri.isOpaque() != reparsedUri.isOpaque()
                 || !Objects.equals(uri.getScheme(), reparsedUri.getScheme())
@@ -826,16 +831,17 @@ public abstract class ContentUriUtils {
      * @param uri The content URI to resolve.
      * @return The {@link ContentUriOwner} of the URI's provider, or {@link
      *     ContentUriOwner#NON_EXPORTED_FROM_CURRENT_APP} if the URI object's components do not
-     *     match its parsed string representation.
+     *     match its parsed string representation or its string form contains a NUL character.
      */
     public static @ContentUriOwner int resolveContentUriOwner(@Nullable Uri uri) {
         if (uri == null) return ContentUriOwner.UNRESOLVED;
         try {
             // Callers may check the Uri object (or pass it to checkUriPermission) and then use
             // only its string form. On Android Q-T, a Uri unparcelled from another app can have
-            // inconsistent object and string components, and a backslash authority delimiter or
-            // OpaqueUri can also cause the object view and string form to diverge. Treat any
-            // component mismatch as an attack and return the most restrictive owner.
+            // inconsistent object and string components; a backslash authority delimiter,
+            // OpaqueUri, or embedded NUL (truncated by native base::FilePath) can also cause the
+            // checked view and used form to diverge. Treat any such mismatch as an attack and
+            // return the most restrictive owner.
             if (!hasConsistentComponents(uri)) {
                 return ContentUriOwner.NON_EXPORTED_FROM_CURRENT_APP;
             }
