@@ -47,7 +47,6 @@
 #include "chrome/updater/test/test_scope.h"
 #include "chrome/updater/update_service.h"
 #include "chrome/updater/updater_scope.h"
-#include "chrome/updater/util/util.h"
 #include "components/crx_file/crx_verifier.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -349,11 +348,6 @@ TEST(UpdateServiceImplTest, UpdateAllShufflesApps) {
 class UpdateServiceImplInstallTrackingTest : public ::testing::Test {
  protected:
   void SetUp() override {
-#if BUILDFLAG(IS_POSIX)
-    if (IsSystemInstall(scope_)) {
-      GTEST_SKIP();
-    }
-#endif  // BUILDFLAG(IS_POSIX)
     // An empty update URL makes network requests fail immediately.
     base::DictValue overrides;
     overrides.Set(kDevOverrideKeyUrl, base::ListValue());
@@ -373,10 +367,6 @@ class UpdateServiceImplInstallTrackingTest : public ::testing::Test {
   }
 
   void TearDown() override {
-    if (IsSkipped()) {
-      return;
-    }
-
     // `RunInstaller()` doesn't wait for the install ping it sends. Until the
     // ping task completes, it and `UpdateClientImpl` keep each other alive,
     // and with them `config_`; destroying `task_environment_` drops the
@@ -385,12 +375,6 @@ class UpdateServiceImplInstallTrackingTest : public ::testing::Test {
     task_environment_.RunUntilIdle();
     EXPECT_TRUE(!config_ || config_->HasOneRef());
     config_.reset();
-    task_environment_.RunUntilIdle();
-
-    const std::optional<base::FilePath> install_dir =
-        GetInstallDirectory(scope_);
-    ASSERT_TRUE(install_dir);
-    ASSERT_TRUE(base::DeletePathRecursively(*install_dir));
   }
 
   base::test::TaskEnvironment task_environment_;
