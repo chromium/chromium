@@ -6,6 +6,7 @@
 #define GPU_COMMAND_BUFFER_SERVICE_SHARED_IMAGE_SKIA_VK_ANDROID_IMAGE_REPRESENTATION_H_
 
 #include <vulkan/vulkan.h>
+
 #include <memory>
 
 #include "base/memory/scoped_refptr.h"
@@ -67,6 +68,13 @@ class SkiaVkAndroidImageRepresentation : public SkiaGaneshImageRepresentation {
                    std::vector<GrBackendSemaphore>* end_semaphores,
                    base::ScopedFD init_read_fence);
   void EndAccess(bool readonly);
+
+  // Called to end access if begin access fails after a successful call to
+  // BeginAccess(). Anything added to `begin_semaphores` and `end_semaphores` in
+  // BeginAccess() will be removed before ending access.
+  void EndAccessForFailure(bool readonly,
+                           std::vector<GrBackendSemaphore>* begin_semaphores,
+                           std::vector<GrBackendSemaphore>* end_semaphores);
   std::unique_ptr<skgpu::MutableTextureState> GetEndAccessState();
 
   VkDevice vk_device();
