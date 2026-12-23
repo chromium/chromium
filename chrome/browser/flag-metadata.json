@@ -2821,6 +2821,11 @@
     "expiry_milestone": 180
   },
   {
+    "name": "default-apps-destination-in-fre",
+    "owners": [ "cheickcisse@google.com", "bling-mony-pod@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "default-bottom-omnibox-on-ios",
     "owners": [ "gambard@google.com", "meridian@google.com" ],
     "expiry_milestone": 160

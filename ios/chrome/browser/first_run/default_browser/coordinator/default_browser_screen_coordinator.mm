@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_animated_screen_view_controller.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_screen_consumer.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_screen_view_controller.h"
+#import "ios/chrome/browser/first_run/default_browser/ui/default_browser_steps.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/first_run/public/first_run_constants.h"
@@ -31,9 +32,6 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
-#import "ios/chrome/grit/ios_branded_strings.h"
-#import "ios/chrome/grit/ios_strings.h"
-#import "ui/base/l10n/l10n_util.h"
 
 @interface DefaultBrowserScreenCoordinator () <
     DefaultBrowserScreenMediatorDelegate,
@@ -141,7 +139,8 @@
         first_run::kDefaultBrowserScreenCompletionWithSettings);
   }
 
-  OpenIOSDefaultBrowserSettingsPage();
+  OpenIOSDefaultBrowserSettingsPage(
+      first_run::IsDefaultAppsDestinationInFREEnabled());
 
   [self finishPresenting];
 }
@@ -163,19 +162,11 @@
   if (first_run::AnimatedDefaultBrowserPromoInFREExperimentTypeEnabled() ==
       first_run::AnimatedDefaultBrowserPromoInFREExperimentType::
           kAnimationWithShowMeHow) {
-    NSArray<NSString*>* defaultBrowserSteps = @[
-      l10n_util::GetNSString(
-          IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_FIRST_STEP),
-      l10n_util::GetNSString(
-          IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SECOND_STEP),
-      l10n_util::GetNSString(
-          IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_THIRD_STEP),
-    ];
     _instructionsCoordinator = [[InstructionsBottomSheetCoordinator alloc]
         initWithBaseViewController:_viewController
                            browser:self.browser
                              title:nil
-                             steps:defaultBrowserSteps];
+                             steps:FirstRunDefaultBrowserSteps()];
 
     [_instructionsCoordinator start];
   }

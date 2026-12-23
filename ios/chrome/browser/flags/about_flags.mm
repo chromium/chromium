@@ -3055,6 +3055,11 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kDuoVerticalSidebarPageColorName,
      flag_descriptions::kDuoVerticalSidebarPageColorDescription,
      flags_ui::kOsIos, FEATURE_VALUE_TYPE(kDuoVerticalSidebarPageColor)},
+    {"default-apps-destination-in-fre",
+     flag_descriptions::kDefaultAppsDestinationInFREName,
+     flag_descriptions::kDefaultAppsDestinationInFREDescription,
+     flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(first_run::kDefaultAppsDestinationInFRE)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

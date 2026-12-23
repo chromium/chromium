@@ -593,6 +593,13 @@ inline constexpr char kDataSharingVersioningStatesName[] =
 inline constexpr char kDataSharingVersioningStatesDescription[] =
     "Testing multiple scenarios for versioning.";
 
+inline constexpr char kDefaultAppsDestinationInFREName[] =
+    "Default Apps destination in the FRE";
+inline constexpr char kDefaultAppsDestinationInFREDescription[] =
+    "When enabled, the Default Browser screen in the FRE opens the iOS Default "
+    "Apps settings instead of Chrome's page in the iOS settings. Requires iOS "
+    "18.3 or later.";
+
 inline constexpr char kDefaultBottomOmniboxOnIOSName[] =
     "Default Bottom Omnibox on iOS";
 inline constexpr char kDefaultBottomOmniboxOnIOSDescription[] =

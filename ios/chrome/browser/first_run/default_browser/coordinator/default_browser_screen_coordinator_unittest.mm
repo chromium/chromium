@@ -62,6 +62,8 @@
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -270,6 +272,28 @@ class DefaultBrowserScreenCoordinatorTest : public PlatformTest {
         uses_tablet
             ? IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SWITCHER_GOOGLE_ECOSYSTEM_TITLE_IPAD
             : IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SWITCHER_GOOGLE_ECOSYSTEM_TITLE));
+  }
+
+  // Taps the primary button and verifies that it opens the iOS settings page at
+  // `url_string` and finishes the screen.
+  void ExpectPrimaryActionOpensSettings(NSString* url_string) {
+    ConfigureSegmentationLabels();
+    [coordinator_ start];
+    id mock_application = OCMPartialMock([UIApplication sharedApplication]);
+    OCMExpect([mock_application openURL:[NSURL URLWithString:url_string]
+                                options:{}
+                      completionHandler:nil]);
+    // Keeps an unexpected URL from reaching the real application, which would
+    // leave the test app.
+    OCMStub([mock_application openURL:[OCMArg any]
+                              options:[OCMArg any]
+                    completionHandler:[OCMArg any]]);
+
+    [coordinator_ didTapPrimaryActionButton];
+
+    EXPECT_OCMOCK_VERIFY(mock_application);
+    [mock_application stopMocking];
+    EXPECT_EQ(delegate_.stoppedCoordinator, coordinator_);
   }
 
   // Verifies the recorded segmentation result and latency histograms.
@@ -1130,6 +1154,38 @@ TEST_F(DefaultBrowserScreenCoordinatorTest,
   EXPECT_FALSE(GetApplicationContext()->GetLocalState()->GetBoolean(
       prefs::kEulaAccepted));
   histogram_tester_.ExpectTotalCount(first_run::kFirstRunStageHistogram, 0);
+}
+
+// Tests that the primary button opens the iOS Default Apps settings when the
+// Default Apps destination is enabled.
+TEST_F(DefaultBrowserScreenCoordinatorTest,
+       PrimaryActionOpensDefaultAppsSettingsWhenEnabled) {
+  if (@available(iOS 18.3, *)) {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{first_run::kDefaultAppsDestinationInFRE},
+        /*disabled_features=*/{
+            first_run::kAnimatedDefaultBrowserPromoInFRE,
+            first_run::kAndroidSwitcherDefaultBrowserPromoInFRE});
+
+    ExpectPrimaryActionOpensSettings(
+        UIApplicationOpenDefaultApplicationsSettingsURLString);
+  } else {
+    GTEST_SKIP() << "The Default Apps destination is not available.";
+  }
+}
+
+// Tests that the primary button opens Chrome's page in the iOS settings when
+// the Default Apps destination is disabled.
+TEST_F(DefaultBrowserScreenCoordinatorTest,
+       PrimaryActionOpensChromeSettingsWhenDefaultAppsDisabled) {
+  scoped_feature_list_.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{
+          first_run::kAnimatedDefaultBrowserPromoInFRE,
+          first_run::kAndroidSwitcherDefaultBrowserPromoInFRE,
+          first_run::kDefaultAppsDestinationInFRE});
+
+  ExpectPrimaryActionOpensSettings(UIApplicationOpenSettingsURLString);
 }
 
 }  // namespace

@@ -25,6 +25,8 @@ BASE_FEATURE(kRecordSwitcherInfoDefaultBrowserMetrics,
 
 BASE_FEATURE(kFREAblation, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kDefaultAppsDestinationInFRE, base::FEATURE_DISABLED_BY_DEFAULT);
+
 const char kAnimatedDefaultBrowserPromoInFREExperimentType[] =
     "AnimatedDefaultBrowserPromoInFREExperimentType";
 
@@ -169,6 +171,13 @@ bool IsFREAblationEnabled() {
 FREAblationVariationType GetFREAblationVariationType() {
   CHECK(IsFREAblationEnabled());
   return static_cast<FREAblationVariationType>(kFREAblationParamFeature.Get());
+}
+
+bool IsDefaultAppsDestinationInFREEnabled() {
+  // Check the availability first so that ineligible devices are never enrolled
+  // in the experiment.
+  return IsDefaultAppsDestinationAvailable() &&
+         base::FeatureList::IsEnabled(kDefaultAppsDestinationInFRE);
 }
 
 }  // namespace first_run

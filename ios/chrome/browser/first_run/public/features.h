@@ -93,6 +93,10 @@ BASE_DECLARE_FEATURE(kRecordSwitcherInfoDefaultBrowserMetrics);
 // Feature flag to enable the FRE ablation experiment.
 BASE_DECLARE_FEATURE(kFREAblation);
 
+// Feature flag to make the Default Browser screen in the FRE open the iOS
+// Default Apps settings instead of Chrome's page in the iOS settings.
+BASE_DECLARE_FEATURE(kDefaultAppsDestinationInFRE);
+
 // Name of the parameter that controls the experiment type for the Animated
 // Default Browser Promo in the FRE experiment, which determines the layout of
 // the promo.
@@ -157,6 +161,10 @@ bool IsFREAblationEnabled();
 // Returns which variation of the `kFREAblation` feature is enabled. Must only
 // be called when `IsFREAblationEnabled()` returns true.
 FREAblationVariationType GetFREAblationVariationType();
+
+// Returns whether the Default Browser screen in the FRE should open the iOS
+// Default Apps settings. Always false if that destination is not available.
+bool IsDefaultAppsDestinationInFREEnabled();
 
 }  // namespace first_run
 

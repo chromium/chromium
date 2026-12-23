@@ -19,9 +19,6 @@ source_set("coordinator") {
     "//components/segmentation_platform/public",
     "//components/sync/service",
     "//components/web_resource",
-    "//ios/chrome/app/strings",
-    "//ios/chrome/app/strings:ios_branded_strings",
-    "//ios/chrome/app/strings:ios_strings",
     "//ios/chrome/browser/default_browser/model:default_browser_interest_signals",
     "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/feature_engagement/model",
@@ -51,7 +48,6 @@ source_set("coordinator") {
     "//ios/chrome/browser/sync/model",
     "//ios/chrome/common/ui/promo_style",
     "//ios/public/provider/chrome/browser/switcher_info:switcher_info_api",
-    "//ui/base",
   ]
   frameworks = [ "UIKit.framework" ]
 }
@@ -99,6 +95,7 @@ source_set("unit_tests") {
     "//ios/web/public/test",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/ocmock",
     "//ui/base",
   ]
 }

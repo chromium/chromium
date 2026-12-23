@@ -6,6 +6,7 @@
 
 #import "base/feature_list.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_screen_view_controller+subclassing.h"
+#import "ios/chrome/browser/first_run/default_browser/ui/default_browser_steps.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/first_run_constants.h"
 #import "ios/chrome/browser/shared/ui/image/image_names.h"
@@ -106,14 +107,7 @@
 }
 
 - (UIView*)contentViewForPromo {
-  NSArray<NSString*>* defaultBrowserSteps = @[
-    l10n_util::GetNSString(IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_FIRST_STEP),
-    l10n_util::GetNSString(
-        IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SECOND_STEP),
-    l10n_util::GetNSString(IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_THIRD_STEP),
-  ];
-
-  return [[InstructionView alloc] initWithList:defaultBrowserSteps];
+  return [[InstructionView alloc] initWithList:FirstRunDefaultBrowserSteps()];
 }
 
 - (BOOL)shouldTopAlignContentView {

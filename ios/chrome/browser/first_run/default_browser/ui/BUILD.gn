@@ -13,6 +13,8 @@ source_set("ui") {
     "default_browser_screen_view_controller+subclassing.h",
     "default_browser_screen_view_controller.h",
     "default_browser_screen_view_controller.mm",
+    "default_browser_steps.h",
+    "default_browser_steps.mm",
   ]
   deps = [
     "//base",
@@ -44,11 +46,16 @@ source_set("unit_tests") {
   sources = [
     "default_browser_android_switcher_screen_view_controller_unittest.mm",
     "default_browser_animated_screen_view_controller_unittest.mm",
+    "default_browser_screen_view_controller_unittest.mm",
   ]
   deps = [
     ":ui",
     "//base/i18n:test_support",
+    "//base/test:test_support",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/first_run/public:features",
+    "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/common:string_util",
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//ui/base",
