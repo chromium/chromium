@@ -576,6 +576,9 @@ void OtpCoordinator::TryProactiveTrigger(const OtpTarget& target,
   if (suggestion_dropdown_dispatcher_.TriggerProactive(
           target, candidate, can_show_on_screen_now,
           [this, &candidate, &suppression_reason](const OtpTarget& t) {
+            if (client_->IsActorTaskActive()) {
+              return false;
+            }
             const OtpDeliveryPolicy::Decision decision =
                 security_gateway_.EvaluateProactiveTrigger(
                     t, candidate,

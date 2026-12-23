@@ -792,6 +792,13 @@ void OtpManagerImpl::MaybeShowOtpSuggestionsForGmail(
     return;
   }
 
+  if (owner_->client().IsActorTaskActive()) {
+    LOG_AF(owner_->client().GetCurrentLogManager())
+        << LoggingScope::kOneTimeTokens << LogMessage::kSuggestionSuppressed
+        << "Reason: Actor task is active on the tab.";
+    return;
+  }
+
   const AutofillField* target_field = GetTargetOtpField();
   if (!target_field || target_field->host_frame() != frame_token) {
     LOG_AF(owner_->client().GetCurrentLogManager())

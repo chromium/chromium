@@ -2300,6 +2300,28 @@ TEST_F(OtpManagerImplProactiveTriggerTest,
   EXPECT_TRUE(test_api(otp_manager()).SelectMostRecentToken().has_value());
 }
 
+// Tests that proactive triggering is suppressed while an actor task acts on
+// the tab, and resumes for the same OTP once the user takes over.
+TEST_F(OtpManagerImplProactiveTriggerTest,
+       ProactiveTriggerSuggestions_SuppressedWhileActorTaskIsActive) {
+  const FormStructure* form = AddFormWithOtpField();
+  ASSERT_TRUE(form);
+  EXPECT_CALL(otp_phish_guard_delegate(), StartOtpPhishGuardCheck)
+      .WillRepeatedly(RunOnceCallbackRepeatedly<1>(kNotPhishing));
+
+  autofill_client().set_is_actor_task_active(true);
+  EXPECT_CALL(autofill_driver(), RendererShouldTriggerSuggestions).Times(0);
+  ReceiveGmailOtp();
+
+  autofill_client().set_is_actor_task_active(false);
+  EXPECT_CALL(
+      autofill_driver(),
+      RendererShouldTriggerSuggestions(
+          form->field(0)->global_id(),
+          AutofillSuggestionTriggerSource::kGmailOneTimePasswordAvailable));
+  ReceiveGmailOtp();
+}
+
 // Tests that duplicate OTP tokens are ignored, but a newer/different OTP
 // triggers suggestions again.
 TEST_F(OtpManagerImplProactiveTriggerTest,

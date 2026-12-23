@@ -1860,5 +1860,34 @@ TEST_F(OtpCoordinatorTest,
       IsEmpty());
 }
 
+// Tests that proactive triggers (immediate or deferred on tab visibility
+// changes) are dropped without being logged while an actor task acts on the
+// tab, while hidden-tab arrivals still fire if the user takes over first.
+TEST_F(OtpCoordinatorTest, SuppressesProactiveTriggerWhileActorTaskIsActive) {
+  const OtpTarget target = AddOtpForm().front();
+  coordinator_->OnFocusChanged(target.frame, target.form, target.field);
+
+  coordinator_->OnTabVisibilityChanged(false);
+  SendGmailOtp("111111", base::Time::Now());
+  phish_guard_delegate_->WaitForChecks();
+  autofill_client().set_is_actor_task_active(true);
+  coordinator_->OnTabVisibilityChanged(true);
+
+  SendGmailOtp("222222", base::Time::Now());
+  phish_guard_delegate_->WaitForChecks();
+  EXPECT_THAT(
+      coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(target),
+      HasValue("222222"));
+  EXPECT_THAT(frame_observer_->triggered_fields(), IsEmpty());
+  histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 0);
+
+  coordinator_->OnTabVisibilityChanged(false);
+  SendGmailOtp("333333", base::Time::Now());
+  phish_guard_delegate_->WaitForChecks();
+  autofill_client().set_is_actor_task_active(false);
+  coordinator_->OnTabVisibilityChanged(true);
+  EXPECT_THAT(frame_observer_->triggered_fields(), ElementsAre(target.field));
+}
+
 }  // namespace
 }  // namespace autofill

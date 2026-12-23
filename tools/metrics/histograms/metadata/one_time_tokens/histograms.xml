@@ -690,9 +690,10 @@ found in the LICENSE file.
     Attribution is time-based, so an OTP popup with that value that the user
     opens on the field within this window is also counted. Nothing is recorded
     for triggers deferred while the tab is hidden or the window is unfocused
-    (only the outcome of the retry is recorded), or for dispatched triggers
-    whose popup is not shown within 5 seconds. Only recorded on desktop and
-    Android while the AutofillOtpCoordinator feature is enabled.
+    (only the outcome of the retry is recorded), for triggers suppressed because
+    an actor task is acting on the tab, or for dispatched triggers whose popup
+    is not shown within 5 seconds. Only recorded on desktop and Android while
+    the AutofillOtpCoordinator feature is enabled.
   </summary>
 </histogram>
 
