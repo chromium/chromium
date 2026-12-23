@@ -989,8 +989,24 @@ void PopulateWalletTypesFromSyncData(
         }
         break;
       case sync_pb::AutofillWalletSpecifics::PAYMENT_INSTRUMENT_CREATION_OPTION:
-        payment_instrument_creation_options.push_back(
-            autofill_specifics.payment_instrument_creation_option());
+        // Only retain creation options whose subtype is supported and enabled;
+        // options with an unset or unsupported `creation_option_case()` are
+        // dropped.
+        if (autofill_specifics.payment_instrument_creation_option()
+                    .creation_option_case() ==
+                sync_pb::PaymentInstrumentCreationOption::CreationOptionCase::
+                    kBuyNowPayLaterOption &&
+            IsBnplIssuerSupported()) {
+          payment_instrument_creation_options.push_back(
+              autofill_specifics.payment_instrument_creation_option());
+        } else if (autofill_specifics.payment_instrument_creation_option()
+                           .creation_option_case() ==
+                       sync_pb::PaymentInstrumentCreationOption::
+                           CreationOptionCase::kEwalletCreationOption &&
+                   IsEwalletCreationOptionSupported()) {
+          payment_instrument_creation_options.push_back(
+              autofill_specifics.payment_instrument_creation_option());
+        }
         break;
       // This entry is deprecated and not supported anymore.
       case sync_pb::AutofillWalletSpecifics::MASKED_IBAN:

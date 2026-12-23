@@ -41,6 +41,7 @@
 #include "components/autofill/core/browser/webdata/payments/payments_sync_bridge_util.h"
 #include "components/autofill/core/common/autofill_constants.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
+#include "components/facilitated_payments/core/features/features.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/sync/base/client_tag_hash.h"
@@ -2130,6 +2131,56 @@ TEST_F(AutofillWalletSyncBridgeTest,
   EXPECT_EQ(payment_instruments.size(), 1U);
   EXPECT_THAT(GetAllLocalData(), UnorderedElementsAre(EqualsSpecifics(
                                      ewallet_payment_instrument_1_specifics)));
+}
+
+// Tests that when the eWallet new account linking flag is disabled and an
+// eWallet payment instrument creation option is sent by the server, the client
+// does not save the data even if BNPL syncing is enabled.
+TEST_F(AutofillWalletSyncBridgeTest,
+       MergeFullSyncData_EwalletCreationOptionFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      ::payments::facilitated::kEnableEwalletNewAccountLinking);
+
+  AutofillWalletSpecifics creation_option_specifics;
+  SetAutofillWalletSpecificsFromPaymentInstrumentCreationOption(
+      test::CreatePaymentInstrumentCreationOptionWithEwallet(
+          kPaymentInstrumentCreationOptionId),
+      creation_option_specifics);
+
+  EXPECT_CALL(*backend(),
+              NotifyOnAutofillChangedBySync(syncer::AUTOFILL_WALLET_DATA))
+      .Times(0);
+  EXPECT_CALL(*backend(), CommitChanges());
+  StartSyncing({creation_option_specifics});
+
+  EXPECT_TRUE(GetAllLocalData().empty());
+}
+
+// Tests that when BNPL syncing is disabled and eWallet new account linking is
+// enabled, a BNPL payment instrument creation option sent by the server is not
+// saved on the client.
+TEST_F(AutofillWalletSyncBridgeTest,
+       MergeFullSyncData_BnplSyncFeatureDisabled_EwalletEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{::payments::facilitated::
+                                kEnableEwalletNewAccountLinking},
+      /*disabled_features=*/{features::kAutofillEnableBuyNowPayLaterSyncing});
+
+  AutofillWalletSpecifics creation_option_specifics;
+  SetAutofillWalletSpecificsFromPaymentInstrumentCreationOption(
+      test::CreatePaymentInstrumentCreationOptionWithBnplIssuer(
+          kPaymentInstrumentCreationOptionId),
+      creation_option_specifics);
+
+  EXPECT_CALL(*backend(),
+              NotifyOnAutofillChangedBySync(syncer::AUTOFILL_WALLET_DATA))
+      .Times(0);
+  EXPECT_CALL(*backend(), CommitChanges());
+  StartSyncing({creation_option_specifics});
+
+  EXPECT_TRUE(GetAllLocalData().empty());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

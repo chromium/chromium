@@ -51,6 +51,7 @@ using ::testing::ElementsAre;
 using ::testing::IsEmpty;
 using ::testing::SizeIs;
 using ::testing::UnorderedElementsAre;
+using ::testing::UnorderedElementsAreArray;
 
 class TestPaymentsAutofillTable : public PaymentsAutofillTable {
  public:
@@ -924,10 +925,50 @@ TEST_F(PaymentsSyncBridgeUtilTest,
   EXPECT_THAT(wallet_specifics, EqualsProto(expected_wallet_specifics));
 }
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
 // Tests that PopulateWalletTypesFromSyncData populates
-// PaymentInstrumentCreationOptions.
+// PaymentInstrumentCreationOptions for BNPL issuers when BNPL syncing is
+// enabled, and drops options with an unset subtype.
 TEST_F(PaymentsSyncBridgeUtilTest,
        PopulatePaymentInstrumentCreationOptionsFromSyncData) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kAutofillEnableBuyNowPayLaterSyncing);
+  sync_pb::PaymentInstrumentCreationOption payment_instrument_creation_option =
+      test::CreatePaymentInstrumentCreationOptionWithBnplIssuer(/*id=*/"1234");
+  std::string payment_instrument_creation_option_id =
+      "payment_instrument_creation_option:1234";
+  sync_pb::PaymentInstrumentCreationOption unset_option;
+  unset_option.set_id("9999");
+
+  syncer::EntityChangeList entity_change_list;
+  sync_pb::AutofillWalletSpecifics wallet_specifics =
+      CreateAutofillWalletSpecificsForPaymentInstrumentCreationOption(
+          payment_instrument_creation_option);
+  entity_change_list.push_back(EntityChange::CreateAdd(
+      payment_instrument_creation_option_id,
+      SpecificsToEntity(wallet_specifics,
+                        /*client_tag=*/"payment_instrument_creation_option")));
+  entity_change_list.push_back(EntityChange::CreateAdd(
+      "payment_instrument_creation_option:9999",
+      SpecificsToEntity(
+          CreateAutofillWalletSpecificsForPaymentInstrumentCreationOption(
+              unset_option),
+          /*client_tag=*/"payment_instrument_creation_option:9999")));
+
+  EXPECT_THAT(
+      PopulateWalletTypesFromSyncData(entity_change_list)
+          .payment_instrument_creation_options,
+      UnorderedElementsAre(EqualsProto(payment_instrument_creation_option)));
+}
+
+// Tests that PopulateWalletTypesFromSyncData does not populate BNPL
+// PaymentInstrumentCreationOptions when BNPL syncing is disabled.
+TEST_F(PaymentsSyncBridgeUtilTest,
+       PopulatePaymentInstrumentCreationOptionsFromSyncData_BnplFlagOff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kAutofillEnableBuyNowPayLaterSyncing);
   sync_pb::PaymentInstrumentCreationOption payment_instrument_creation_option =
       test::CreatePaymentInstrumentCreationOptionWithBnplIssuer(/*id=*/"1234");
   std::string payment_instrument_creation_option_id =
@@ -942,11 +983,12 @@ TEST_F(PaymentsSyncBridgeUtilTest,
       SpecificsToEntity(wallet_specifics,
                         /*client_tag=*/"payment_instrument_creation_option")));
 
-  EXPECT_THAT(
-      PopulateWalletTypesFromSyncData(entity_change_list)
-          .payment_instrument_creation_options,
-      UnorderedElementsAre(EqualsProto(payment_instrument_creation_option)));
+  EXPECT_THAT(PopulateWalletTypesFromSyncData(entity_change_list)
+                  .payment_instrument_creation_options,
+              IsEmpty());
 }
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
 // Tests that PopulateWalletTypesFromSyncData populates BankAccounts.
@@ -1310,6 +1352,52 @@ TEST_P(PaymentsSyncBridgeUtilTest_PaymentInstrumentCreationOptionSupport,
        IsPaymentInstrumentCreationOptionSupported) {
   EXPECT_EQ(IsPaymentInstrumentCreationOptionSupported(),
             GetParam().expected_result);
+}
+
+// Tests that PopulateWalletTypesFromSyncData populates only the
+// PaymentInstrumentCreationOptions whose corresponding feature flag is enabled,
+// and drops options with an unset subtype.
+TEST_P(PaymentsSyncBridgeUtilTest_PaymentInstrumentCreationOptionSupport,
+       PopulatePaymentInstrumentCreationOptionsFromSyncData) {
+  sync_pb::PaymentInstrumentCreationOption bnpl_option =
+      test::CreatePaymentInstrumentCreationOptionWithBnplIssuer(/*id=*/"1234");
+  sync_pb::PaymentInstrumentCreationOption ewallet_option =
+      test::CreatePaymentInstrumentCreationOptionWithEwallet(/*id=*/"5678");
+  sync_pb::PaymentInstrumentCreationOption unset_option;
+  unset_option.set_id("9999");
+
+  syncer::EntityChangeList entity_change_list;
+  entity_change_list.push_back(EntityChange::CreateAdd(
+      "payment_instrument_creation_option:1234",
+      SpecificsToEntity(
+          CreateAutofillWalletSpecificsForPaymentInstrumentCreationOption(
+              bnpl_option),
+          /*client_tag=*/"payment_instrument_creation_option:1234")));
+  entity_change_list.push_back(EntityChange::CreateAdd(
+      "payment_instrument_creation_option:5678",
+      SpecificsToEntity(
+          CreateAutofillWalletSpecificsForPaymentInstrumentCreationOption(
+              ewallet_option),
+          /*client_tag=*/"payment_instrument_creation_option:5678")));
+  entity_change_list.push_back(EntityChange::CreateAdd(
+      "payment_instrument_creation_option:9999",
+      SpecificsToEntity(
+          CreateAutofillWalletSpecificsForPaymentInstrumentCreationOption(
+              unset_option),
+          /*client_tag=*/"payment_instrument_creation_option:9999")));
+
+  std::vector<testing::Matcher<sync_pb::PaymentInstrumentCreationOption>>
+      expected_matchers;
+  if (GetParam().bnpl_feature_enabled) {
+    expected_matchers.push_back(EqualsProto(bnpl_option));
+  }
+  if (GetParam().ewallet_feature_enabled) {
+    expected_matchers.push_back(EqualsProto(ewallet_option));
+  }
+
+  EXPECT_THAT(PopulateWalletTypesFromSyncData(entity_change_list)
+                  .payment_instrument_creation_options,
+              UnorderedElementsAreArray(expected_matchers));
 }
 
 INSTANTIATE_TEST_SUITE_P(
