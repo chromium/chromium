@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -16,7 +17,6 @@
 #include "base/functional/function_ref.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
-#include "base/types/expected.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
@@ -35,6 +35,7 @@ constexpr char kAssetIdKey[] = "asset_id";
 // Stores `proto::ModelId` integer values (matching `OnDeviceBaseModel`).
 constexpr char kModelIdKey[] = "model_id";
 constexpr char kRequestedVersionKey[] = "requested_version";
+constexpr char kInstalledVersionKey[] = "installed_version";
 constexpr char kInstallStateKey[] = "install_state";
 constexpr char kPendingUninstallObsoleteKey[] = "pending_uninstall_obsolete";
 
@@ -42,19 +43,6 @@ constexpr char kPendingUninstallObsoleteKey[] = "pending_uninstall_obsolete";
 // uninstall of a version. This means it may still require cleanup, but we
 // can't treat it as an installation of any real version.
 constexpr char kUninstallingVersion[] = "uninstalling";
-
-bool AnyLedgerEntry(
-    const PrefService& local_state,
-    base::FunctionRef<bool(const AssetLedger::ComponentContext&)> predicate) {
-  for (const auto [_, value] : local_state.GetDict(
-           model_execution::prefs::localstate::kManifestAssetLedger)) {
-    const base::DictValue* dict = value.GetIfDict();
-    if (dict && predicate(AssetLedger::ComponentContext::FromValue(*dict))) {
-      return true;
-    }
-  }
-  return false;
-}
 
 bool IsObsoleteUninstallReason(Manifest::UninstallReason reason) {
   switch (reason) {
@@ -119,6 +107,34 @@ AssetLedger::ComponentContext::ComponentContext(const ComponentContext&) =
 AssetLedger::ComponentContext& AssetLedger::ComponentContext::operator=(
     const ComponentContext&) = default;
 
+void AssetLedger::ComponentContext::CheckInvariants() const {
+  // An on-demand download only runs while registered and not yet ready.
+  DCHECK(!is_downloading_on_demand_ || (is_registered() && !IsReady()));
+  // A confirmed in-memory install only exists while registered or registering,
+  // and always matches `installed_version_` and `kInstalled`.
+  DCHECK(!confirmed_install_.has_value() ||
+         ((is_registered() || is_registering()) &&
+          confirmed_install_->version.IsValid() &&
+          installed_version_ == confirmed_install_->version.GetString() &&
+          install_state_ == ModelInstallState::kInstalled));
+  // Once registration completes, persisted `installed_version_` reflects the
+  // confirmed in-memory install exactly.
+  DCHECK(!is_registered() ||
+         installed_version_ ==
+             (confirmed_install_ ? std::optional<std::string>(
+                                       confirmed_install_->version.GetString())
+                                 : std::nullopt));
+  DCHECK(!installed_version_.has_value() ||
+         (!installed_version_->empty() && HasValidRequestedVersion()));
+  DCHECK(!(is_registered() || is_registering()) || HasValidRequestedVersion());
+  DCHECK(!is_uninstalling() || (requested_version_ == kUninstallingVersion &&
+                                !installed_version_.has_value()));
+  // Checked against `kUninstallingVersion` rather than `is_uninstalling()`
+  // because an interrupted uninstall reloads as `kNotRegistered` until resumed.
+  DCHECK(!pending_uninstall_obsolete_ ||
+         requested_version_ == kUninstallingVersion);
+}
+
 bool AssetLedger::ComponentContext::NeedsCleanup() const {
   return !requested_version_.empty();
 }
@@ -128,14 +144,27 @@ bool AssetLedger::ComponentContext::HasValidRequestedVersion() const {
          requested_version_ != kUninstallingVersion;
 }
 
-ManifestSolutionFactory::AssetState AssetLedger::ComponentContext::AsAssetState(
-    const std::string& version) const {
-  if (state_ == ComponentState::kReady && install_dir_.has_value() &&
-      version_.has_value() && version_->GetString() == version) {
-    return ManifestSolutionFactory::AssetInfo{.path = *install_dir_};
+bool AssetLedger::ComponentContext::IsReady() const {
+  return confirmed_install_.has_value() &&
+         confirmed_install_->version.GetString() == requested_version_;
+}
+
+bool AssetLedger::ComponentContext::IsReadyFor(
+    const std::string& target_version) const {
+  return IsReady() && requested_version_ == target_version;
+}
+
+std::optional<base::FilePath> AssetLedger::ComponentContext::GetReadyInstallDir(
+    const std::string& target_version) const {
+  if (!IsReadyFor(target_version)) {
+    return std::nullopt;
   }
-  return base::unexpected(
-      ManifestSolutionFactory::AssetUnavailableReason::kNotDownloaded);
+  return confirmed_install_->dir;
+}
+
+bool AssetLedger::ComponentContext::IsInstalledFor(
+    const std::string& target_version) const {
+  return installed_version_ == target_version;
 }
 
 bool AssetLedger::ComponentContext::MarkRegistrationModeLogged(int mode) {
@@ -151,19 +180,21 @@ bool AssetLedger::ComponentContext::MarkRegistrationModeLogged(int mode) {
 
 mojom::BrokerAssetState AssetLedger::ComponentContext::ToBrokerAssetState()
     const {
-  switch (state_) {
-    case ComponentState::kNotRegistered:
-      return mojom::BrokerAssetState::kNotInstalled;
-    case ComponentState::kRegistering:
-      return mojom::BrokerAssetState::kRegistering;
-    case ComponentState::kRegistered:
-      return mojom::BrokerAssetState::kNotInstalled;
-    case ComponentState::kOnDemandDownloading:
-      return mojom::BrokerAssetState::kForegroundInstalling;
-    case ComponentState::kReady:
-      return mojom::BrokerAssetState::kReady;
-    case ComponentState::kUninstalling:
+  switch (registration_state_) {
+    case RegistrationState::kUninstalling:
       return mojom::BrokerAssetState::kUninstalling;
+    case RegistrationState::kRegistering:
+      return IsReady() ? mojom::BrokerAssetState::kReady
+                       : mojom::BrokerAssetState::kRegistering;
+    case RegistrationState::kRegistered:
+      if (IsReady()) {
+        return mojom::BrokerAssetState::kReady;
+      }
+      return is_downloading_on_demand_
+                 ? mojom::BrokerAssetState::kForegroundInstalling
+                 : mojom::BrokerAssetState::kNotInstalled;
+    case RegistrationState::kNotRegistered:
+      return mojom::BrokerAssetState::kNotInstalled;
   }
 }
 
@@ -177,9 +208,10 @@ mojom::BrokerAssetInfoPtr AssetLedger::ComponentContext::ToBrokerAssetInfo(
     asset_info->version = requested_version_;
   }
   asset_info->state = ToBrokerAssetState();
-  if (version_.has_value() && requested_version_ != version_->GetString()) {
-    asset_info->error =
-        base::StrCat({"Mismatched version: ", version_->GetString()});
+  if (confirmed_install_.has_value() &&
+      requested_version_ != confirmed_install_->version.GetString()) {
+    asset_info->error = base::StrCat(
+        {"Mismatched version: ", confirmed_install_->version.GetString()});
   }
   return asset_info;
 }
@@ -195,95 +227,132 @@ void AssetLedger::ComponentContext::SetBaseModel(OnDeviceBaseModel base_model) {
 bool AssetLedger::ComponentContext::SetUninstallComplete() {
   // A registration could be mid-flight if this was uninstalled externally.
   // We still expect the new registration to finish in that case.
-  if (state_ != ComponentState::kRegistering) {
-    state_ = ComponentState::kNotRegistered;
-    requested_version_ = "";
+  if (!is_registering()) {
+    registration_state_ = RegistrationState::kNotRegistered;
+    requested_version_.clear();
   }
-  install_dir_ = std::nullopt;
-  version_ = std::nullopt;
+  is_downloading_on_demand_ = false;
+  confirmed_install_ = std::nullopt;
+  installed_version_ = std::nullopt;
   logged_registration_modes_ = 0;
   retry_backoff_.Reset();
   const bool is_obsolete = std::exchange(pending_uninstall_obsolete_, false);
   // Keep `kNeverInstalled` when cleaning up incomplete registrations.
+  bool was_installed = false;
   if (install_state_ == ModelInstallState::kInstalled) {
     install_state_ = is_obsolete ? ModelInstallState::kUninstalledObsolete
                                  : ModelInstallState::kUninstalled;
-    return true;
+    was_installed = true;
   }
-  return false;
+  CheckInvariants();
+  return was_installed;
 }
 
 void AssetLedger::ComponentContext::SetRegistering(
     const std::string& target_version) {
-  CHECK(state_ != ComponentState::kRegistering &&
-        state_ != ComponentState::kUninstalling);
-  state_ = ComponentState::kRegistering;
+  CHECK(!target_version.empty());
+  CHECK_NE(target_version, kUninstallingVersion);
+  CHECK(!is_registering() && !is_uninstalling());
+  registration_state_ = RegistrationState::kRegistering;
+  is_downloading_on_demand_ = false;
   requested_version_ = target_version;
-  install_dir_ = std::nullopt;
-  version_ = std::nullopt;
+  confirmed_install_ = std::nullopt;
   pending_uninstall_obsolete_ = false;
   logged_registration_modes_ = 0;
   retry_backoff_.Reset();
+  CheckInvariants();
 }
 
-void AssetLedger::ComponentContext::SetRegistered() {
-  CHECK(state_ == ComponentState::kRegistering ||
-        state_ == ComponentState::kOnDemandDownloading ||
-        state_ == ComponentState::kReady);
-  state_ = ComponentState::kRegistered;
+bool AssetLedger::ComponentContext::SetRegistered() {
+  CHECK(is_registering());
+  registration_state_ = RegistrationState::kRegistered;
+  bool persisted_changed = false;
+  // `OnAssetReady()` runs before `InstallerRegistered()` when a valid version
+  // is on disk. If it did not run, nothing is installed on disk.
+  if (!confirmed_install_.has_value() && installed_version_.has_value()) {
+    installed_version_ = std::nullopt;
+    persisted_changed = true;
+  }
+  CheckInvariants();
+  return persisted_changed;
 }
 
 void AssetLedger::ComponentContext::SetOnDemandDownloading() {
-  CHECK_EQ(state_, ComponentState::kRegistered);
-  state_ = ComponentState::kOnDemandDownloading;
+  CHECK(is_registered() && !is_downloading_on_demand_ && !IsReady());
+  is_downloading_on_demand_ = true;
   retry_backoff_.OnDownloadStarted();
+  CheckInvariants();
 }
 
-AssetLedger::ModelInstallState AssetLedger::ComponentContext::SetReady(
-    const base::FilePath& install_dir,
-    const base::Version& version) {
-  CHECK(state_ == ComponentState::kReady ||
-        state_ == ComponentState::kRegistering ||
-        state_ == ComponentState::kRegistered ||
-        state_ == ComponentState::kOnDemandDownloading);
-  state_ = ComponentState::kReady;
-  install_dir_ = install_dir;
-  version_ = version;
-  retry_backoff_.Reset();
-  return std::exchange(install_state_, ModelInstallState::kInstalled);
+bool AssetLedger::ComponentContext::OnDownloadIncomplete(
+    bool is_connection_metered) {
+  CHECK(is_downloading_on_demand_);
+  is_downloading_on_demand_ = false;
+  const bool retry_immediately =
+      retry_backoff_.OnDownloadIncomplete(is_connection_metered);
+  CheckInvariants();
+  return retry_immediately;
+}
+
+std::pair<AssetLedger::ModelInstallState, bool>
+AssetLedger::ComponentContext::OnAssetReady(const base::FilePath& install_dir,
+                                            const base::Version& version) {
+  CHECK(version.IsValid());
+  CHECK(is_registered() || is_registering());
+  confirmed_install_.emplace(install_dir, version);
+  if (IsReady()) {
+    is_downloading_on_demand_ = false;
+    retry_backoff_.Reset();
+  }
+  const std::string version_str = version.GetString();
+  bool persisted_changed = (installed_version_ != version_str);
+  installed_version_ = version_str;
+  DCHECK(!pending_uninstall_obsolete_);
+  const ModelInstallState previous_install_state =
+      std::exchange(install_state_, ModelInstallState::kInstalled);
+  if (previous_install_state != ModelInstallState::kInstalled) {
+    persisted_changed = true;
+  }
+  CheckInvariants();
+  return {previous_install_state, persisted_changed};
 }
 
 void AssetLedger::ComponentContext::SetUninstalling(
     Manifest::UninstallReason reason) {
-  CHECK(state_ != ComponentState::kRegistering &&
-        state_ != ComponentState::kUninstalling);
+  CHECK(!is_registering() && !is_uninstalling());
   const bool resuming_uninstall = (requested_version_ == kUninstallingVersion);
-  state_ = ComponentState::kUninstalling;
+  registration_state_ = RegistrationState::kUninstalling;
+  is_downloading_on_demand_ = false;
   requested_version_ = kUninstallingVersion;
-  install_dir_ = std::nullopt;
-  version_ = std::nullopt;
+  confirmed_install_ = std::nullopt;
+  installed_version_ = std::nullopt;
+  retry_backoff_.Reset();
   // Preserve any persisted obsolete disposition when resuming an interrupted
   // uninstall after a restart (even if the component is absent under an
   // uninstall manifest such as `kInsufficientDisk`).
   if (!resuming_uninstall) {
     pending_uninstall_obsolete_ = IsObsoleteUninstallReason(reason);
   }
+  CheckInvariants();
 }
 
 void AssetLedger::ComponentContext::SetOrphaned(
     const std::optional<base::Version>& version) {
-  CHECK_EQ(state_, ComponentState::kNotRegistered);
+  CHECK(registration_state_ == RegistrationState::kNotRegistered);
   CHECK(requested_version_.empty());
   CHECK(!version || version->IsValid());
   pending_uninstall_obsolete_ = false;
   if (version) {
     requested_version_ = version->GetString();
+    installed_version_ = version->GetString();
     install_state_ = ModelInstallState::kInstalled;
   } else {
     // Directory exists on disk with no single usable version; mark for cleanup
     // without recording it as installed.
     requested_version_ = kUninstallingVersion;
+    installed_version_ = std::nullopt;
   }
+  CheckInvariants();
 }
 
 AssetLedger::ComponentContext AssetLedger::ComponentContext::FromValue(
@@ -320,10 +389,25 @@ AssetLedger::ComponentContext AssetLedger::ComponentContext::FromValue(
     // Populate missing `install_state` as `kInstalled` for active entries.
     context.install_state_ = ModelInstallState::kInstalled;
   }
+
+  if (context.HasValidRequestedVersion()) {
+    if (std::optional<std::string_view> installed =
+            value.FindStr(kInstalledVersionKey)) {
+      if (!installed->empty()) {
+        context.installed_version_ = std::string(*installed);
+      }
+    } else if (context.install_state_ == ModelInstallState::kInstalled) {
+      // Backfill `installed_version_` for entries written before it was stored.
+      context.installed_version_ = context.requested_version_;
+    }
+  }
+
   if (context.requested_version_ == kUninstallingVersion) {
     context.pending_uninstall_obsolete_ =
         value.FindBool(kPendingUninstallObsoleteKey).value_or(false);
   }
+
+  context.CheckInvariants();
   return context;
 }
 
@@ -334,6 +418,8 @@ base::DictValue AssetLedger::ComponentContext::ToValue() const {
     dict.Set(kModelIdKey, static_cast<int>(base_model_));
   }
   dict.Set(kRequestedVersionKey, requested_version_);
+  // Always write "" when unset so `FromValue()` skips legacy backfill.
+  dict.Set(kInstalledVersionKey, installed_version_.value_or(""));
   dict.Set(kInstallStateKey, static_cast<int>(install_state_));
   if (pending_uninstall_obsolete_) {
     dict.Set(kPendingUninstallObsoleteKey, true);
@@ -370,27 +456,16 @@ const AssetLedger::ComponentContext* AssetLedger::GetContext(
   return &it->second;
 }
 
-AssetLedger::ComponentContext* AssetLedger::GetContext(
+AssetLedger::ComponentContext& AssetLedger::GetMutableContextChecked(
     const std::string& public_key) {
-  return GetContextImpl(public_key, /*create_if_missing=*/false);
-}
-
-AssetLedger::ComponentContext* AssetLedger::GetOrCreateContext(
-    const std::string& public_key) {
-  return GetContextImpl(public_key, /*create_if_missing=*/true);
-}
-
-AssetLedger::ComponentContext* AssetLedger::GetContextImpl(
-    const std::string& public_key,
-    bool create_if_missing) {
   auto it = component_contexts_.find(public_key);
-  if (it == component_contexts_.end()) {
-    if (create_if_missing) {
-      return &component_contexts_[public_key];
-    }
-    return nullptr;
-  }
-  return &it->second;
+  CHECK(it != component_contexts_.end());
+  return it->second;
+}
+
+AssetLedger::ComponentContext& AssetLedger::GetOrCreateContext(
+    const std::string& public_key) {
+  return component_contexts_[public_key];
 }
 
 void AssetLedger::SaveContexts(const std::vector<std::string>& public_keys) {
@@ -410,7 +485,7 @@ void AssetLedger::TrackAssets(const Manifest& manifest) {
   std::vector<std::string> keys_to_save;
   for (const auto& [asset_id, component] :
        manifest.GetAssets().on_demand_components()) {
-    ComponentContext& context = *GetOrCreateContext(component.public_key());
+    ComponentContext& context = GetOrCreateContext(component.public_key());
     OnDeviceBaseModel base_model =
         GetBaseModelForComponent(asset_id, component);
     if ((context.asset_id() != asset_id ||
@@ -424,6 +499,75 @@ void AssetLedger::TrackAssets(const Manifest& manifest) {
   }
   if (!keys_to_save.empty()) {
     SaveContexts(keys_to_save);
+  }
+}
+
+void AssetLedger::SetRegistering(const std::string& public_key,
+                                 const std::string& target_version) {
+  GetMutableContextChecked(public_key).SetRegistering(target_version);
+  SaveContexts({public_key});
+}
+
+void AssetLedger::SetRegistered(const std::string& public_key) {
+  if (GetMutableContextChecked(public_key).SetRegistered()) {
+    SaveContexts({public_key});
+  }
+}
+
+void AssetLedger::SetOnDemandDownloading(const std::string& public_key) {
+  GetMutableContextChecked(public_key).SetOnDemandDownloading();
+}
+
+AssetLedger::ModelInstallState AssetLedger::OnAssetReady(
+    const std::string& public_key,
+    const base::FilePath& install_dir,
+    const base::Version& version) {
+  auto [previous_install_state, persisted_changed] =
+      GetMutableContextChecked(public_key).OnAssetReady(install_dir, version);
+  if (persisted_changed) {
+    SaveContexts({public_key});
+  }
+  return previous_install_state;
+}
+
+void AssetLedger::SetUninstalling(const std::string& public_key,
+                                  Manifest::UninstallReason reason) {
+  GetMutableContextChecked(public_key).SetUninstalling(reason);
+  SaveContexts({public_key});
+}
+
+bool AssetLedger::SetUninstallComplete(const std::string& public_key) {
+  const bool was_installed =
+      GetMutableContextChecked(public_key).SetUninstallComplete();
+  SaveContexts({public_key});
+  return was_installed;
+}
+
+void AssetLedger::SetOrphaned(const std::string& public_key,
+                              const std::optional<base::Version>& version) {
+  GetOrCreateContext(public_key).SetOrphaned(version);
+  SaveContexts({public_key});
+}
+
+bool AssetLedger::MarkRegistrationModeLogged(const std::string& public_key,
+                                             int mode) {
+  return GetMutableContextChecked(public_key).MarkRegistrationModeLogged(mode);
+}
+
+void AssetLedger::ResetRetryBackoff(const std::string& public_key) {
+  GetMutableContextChecked(public_key).retry_backoff_.Reset();
+}
+
+bool AssetLedger::OnDownloadIncomplete(const std::string& public_key,
+                                       bool is_connection_metered) {
+  return GetMutableContextChecked(public_key)
+      .OnDownloadIncomplete(is_connection_metered);
+}
+
+void AssetLedger::OnMeteredConnectionChanged() {
+  for (auto& [public_key, context] : component_contexts_) {
+    context.retry_backoff_.OnMeteredConnectionChanged(
+        context.is_downloading_on_demand());
   }
 }
 
@@ -455,6 +599,20 @@ AssetLedger::ModelInstallState AssetLedger::GetModelInstallState(
     }
   }
   return result;
+}
+
+// static
+bool AssetLedger::AnyLedgerEntry(
+    const PrefService& local_state,
+    base::FunctionRef<bool(const ComponentContext&)> predicate) {
+  for (const auto [_, value] : local_state.GetDict(
+           model_execution::prefs::localstate::kManifestAssetLedger)) {
+    const base::DictValue* dict = value.GetIfDict();
+    if (dict && predicate(ComponentContext::FromValue(*dict))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // static

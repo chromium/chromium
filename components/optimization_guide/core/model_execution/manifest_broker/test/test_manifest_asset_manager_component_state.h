@@ -226,6 +226,10 @@ class TestManifestAssetManagerComponentState final {
     return component_update_service_;
   }
 
+  void SendAssetReady(const std::string& public_key,
+                      const base::Version& version,
+                      const base::FilePath& install_dir);
+
   void SendUpdateEvent(const std::string& public_key,
                        update_client::ComponentState state,
                        update_client::ErrorCategory error_category =

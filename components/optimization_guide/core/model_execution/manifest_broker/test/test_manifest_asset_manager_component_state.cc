@@ -581,6 +581,15 @@ bool TestManifestAssetManagerComponentState::IsUninstalled(
   return !installed_components_.contains(public_key);
 }
 
+void TestManifestAssetManagerComponentState::SendAssetReady(
+    const std::string& public_key,
+    const base::Version& version,
+    const base::FilePath& install_dir) {
+  if (manager_) {
+    manager_->OnAssetReady(public_key, version, install_dir);
+  }
+}
+
 void TestManifestAssetManagerComponentState::SendUpdateEvent(
     const std::string& public_key,
     update_client::ComponentState state,

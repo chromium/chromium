@@ -1125,6 +1125,56 @@ TEST_F(ManifestAssetManagerTest, AssetRemainsInstalledAfterRetentionPeriod) {
 }
 
 TEST_F(ManifestAssetManagerTest,
+       IncompleteAssetsExcludedFromEvictableAssetsCount) {
+  DummyAsset incomplete_asset = DummyAsset::For("compose");
+  DummyAsset upgrading_v1 =
+      DummyAsset::For("prompt_api").WithVersion("1.0.0.0");
+  DummyAsset upgrading_v2 = upgrading_v1.WithVersion("2.0.0.0");
+
+  usage_tracker_.RaisePriority(incomplete_asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  usage_tracker_.RaisePriority(upgrading_v1.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  // Make only `upgrading_v1` installable so `incomplete_asset` stays
+  // registered without completing download.
+  MakeAssetInstallable(upgrading_v1);
+  UpdateManifest(DummyManifest().Add(incomplete_asset).Add(upgrading_v1));
+  Startup();
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(incomplete_asset.ToInstallTarget()));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(upgrading_v1.ToInstallTarget()));
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(
+      component_state_.IsInstalled(incomplete_asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.IsInstalled(upgrading_v1.ToInstallTarget()));
+
+  // Start an upgrade to `upgrading_v2` while offline so v1 remains on disk
+  // while `requested_version()` is v2.
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  UpdateManifest(DummyManifest().Add(incomplete_asset).Add(upgrading_v2));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(upgrading_v2.ToInstallTarget()));
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(component_state_.IsInstalled(upgrading_v2.ToInstallTarget()));
+
+  // Advance past the 45-day retention period into `kEvictable` with eviction
+  // disabled (default). Neither the incomplete download nor the interrupted
+  // upgrade has the manifest target version installed, so
+  // `OnDeviceModelEvictableAssetsCount` must record 0.
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Days(46));
+  UpdateManifest(DummyManifest().Add(incomplete_asset).Add(upgrading_v2));
+  task_environment_.RunUntilIdle();
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelEvictableAssetsCount", 0,
+      1);
+  EXPECT_TRUE(component_state_.WaitForUninstall(incomplete_asset.public_key));
+  EXPECT_TRUE(component_state_.WaitForUninstall(upgrading_v2.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
        UninstallsAfterRetentionPeriodWhenEvictionEnabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kOnDeviceModelEviction);
@@ -1289,7 +1339,8 @@ TEST_F(ManifestAssetManagerTest,
                                               OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelInstallState::kInstalled);
 
-  // Start an upgrade to v2 while offline so it stalls in kOnDemandDownloading.
+  // Start an upgrade to v2 while offline so it stalls while downloading on
+  // demand.
   component_state_.SetDownloadScenario(
       TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
   UpdateManifest(DummyManifest().Add(asset_v2));
@@ -1302,6 +1353,51 @@ TEST_F(ManifestAssetManagerTest,
   task_environment_.FastForwardBy(base::Days(16));
   UpdateManifest(DummyManifest().Add(asset_v2));
   EXPECT_TRUE(component_state_.WaitForUninstall(asset_v2.public_key));
+  EXPECT_EQ(AssetLedger::GetModelInstallState(local_state_.local_state(),
+                                              OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelInstallState::kUninstalledObsolete);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Gemma4",
+      Manifest::UninstallReason::kTargetVersionChanged, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       IncompleteUpgradeCleanedUpWhenPriorityDecaysOnRestart) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kOnDeviceModelUsageTracking,
+        {{"recent_use_period", "15d"}, {"retention_period", "30d"}}}},
+      {});
+
+  DummyAsset asset_v1 = DummyAsset::For("compose")
+                            .WithAssetId("gemma4_component")
+                            .WithVersion("1.0.0.0");
+  DummyAsset asset_v2 = asset_v1.WithVersion("2.0.0.0");
+  usage_tracker_.RaisePriority(asset_v1.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset_v1));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset_v1.ToInstallTarget()));
+  EXPECT_EQ(AssetLedger::GetModelInstallState(local_state_.local_state(),
+                                              OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelInstallState::kInstalled);
+
+  // Start an upgrade to v2 while offline so v1 remains installed on disk while
+  // v2 is requested.
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  UpdateManifest(DummyManifest().Add(asset_v2));
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset_v2.ToInstallTarget()));
+
+  SimulateShutdown();
+  // Advance into the kRetain window (>15d recent-use, <=30d retention); the
+  // interrupted upgrade must uninstall immediately without re-registering.
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Days(16));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset_v2.public_key));
+  EXPECT_FALSE(component_state_.IsRegistered(asset_v2.ToInstallTarget()));
+  EXPECT_EQ(component_state_.GetRegistrationCount(asset_v2.public_key), 0);
   EXPECT_EQ(AssetLedger::GetModelInstallState(local_state_.local_state(),
                                               OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelInstallState::kUninstalledObsolete);
@@ -1462,7 +1558,7 @@ TEST_F(ManifestAssetManagerTest, SetUseCaseRequestedFalseWhileRegistering) {
                                UsageTracker::Priority::kUserBlocking);
   MakeAssetsInstallable(DummyManifest().Add(asset));
 
-  // Defer registration callbacks so the component stays in kRegistering state.
+  // Defer registration callbacks so registration remains in flight.
   component_state_.SetDeferRegistrationCallbacks(true);
   Startup();
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
@@ -1485,7 +1581,7 @@ TEST_F(ManifestAssetManagerTest,
   MakeAssetsInstallable(DummyManifest().Add(asset));
   component_state_.SetInstalled(asset.ToInstallTarget());
 
-  // Defer registration callbacks so the component stays in kRegistering state.
+  // Defer registration callbacks so registration remains in flight.
   component_state_.SetDeferRegistrationCallbacks(true);
   Startup();
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
@@ -1507,7 +1603,7 @@ TEST_F(ManifestAssetManagerTest, UninstallModelsWhileRegistering) {
                                UsageTracker::Priority::kUserBlocking);
   MakeAssetsInstallable(DummyManifest().Add(asset));
 
-  // Defer registration callbacks so the component stays in kRegistering state.
+  // Defer registration callbacks so registration remains in flight.
   component_state_.SetDeferRegistrationCallbacks(true);
   Startup();
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
@@ -1530,7 +1626,7 @@ TEST_F(ManifestAssetManagerTest,
   MakeAssetsInstallable(DummyManifest().Add(asset));
   component_state_.SetInstalled(asset.ToInstallTarget());
 
-  // Defer registration callbacks so the component stays in kRegistering state.
+  // Defer registration callbacks so registration remains in flight.
   component_state_.SetDeferRegistrationCallbacks(true);
   Startup();
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
@@ -1628,6 +1724,105 @@ TEST_F(ManifestAssetManagerTest,
   base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
   subscriber.WaitForClient(client_future.GetCallback());
   EXPECT_TRUE(client_future.Get());
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MismatchedOnAssetReadyTriggersForegroundRedownload) {
+  DummyAsset asset = DummyAsset::For("compose");
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kCompose) ==
+           OnDeviceModelEligibilityReason::kSuccess;
+  }));
+
+  // Switch offline so the reconciled foreground download stays pending.
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  ASSERT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  component_state_.SendAssetReady(asset.public_key, base::Version("2.0.0.0"),
+                                  base::FilePath(FILE_PATH_LITERAL("/tmp/v2")));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+  EXPECT_NE(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MismatchedOnAssetReadyDoesNotEmitNewModelInstalledUntilTargetReady) {
+  DummyAsset asset = DummyAsset::For("compose").WithAssetId("gemma4_component");
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  base::HistogramTester histogram_tester;
+  // A mismatched `OnAssetReady()` while registered and non-ready must not emit
+  // `NewModelInstalled`.
+  component_state_.SendAssetReady(asset.public_key, base::Version("2.0.0.0"),
+                                  base::FilePath(FILE_PATH_LITERAL("/tmp/v2")));
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.NewModelInstalled", 0);
+
+  // Once the requested target version arrives, `NewModelInstalled` emits once.
+  component_state_.SendAssetReady(asset.public_key,
+                                  base::Version(asset.version),
+                                  base::FilePath(FILE_PATH_LITERAL("/tmp/v1")));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.NewModelInstalled",
+      OnDeviceBaseModel::kGemma4, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MismatchedOnAssetReadyUninstallsUnderRetainPriority) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kOnDeviceModelUsageTracking,
+        {{"recent_use_period", "15d"}, {"retention_period", "30d"}}}},
+      {});
+
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kCompose) ==
+           OnDeviceModelEligibilityReason::kSuccess;
+  }));
+
+  // Decay priority to `kRetain` (>15d recent-use, <=30d retention) and refresh
+  // priorities while keeping the ready v1 install retained.
+  base::HistogramTester reload_histograms;
+  task_environment_.FastForwardBy(base::Days(16));
+  UpdateManifest(DummyManifest().Add(asset));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return reload_histograms.GetBucketCount(
+               "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome",
+               ManifestMonitor::LoadOutcome::kSuccess) == 1 &&
+           manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kCompose) ==
+               OnDeviceModelEligibilityReason::kSuccess;
+  }));
+  ASSERT_TRUE(component_state_.IsRegistered(asset.ToInstallTarget()));
+  ASSERT_FALSE(component_state_.WasUninstallRequested(asset.public_key));
+
+  // Replacing the ready install with a mismatched version reconciles
+  // registrations and uninstalls under `kRetain`.
+  component_state_.SendAssetReady(asset.public_key, base::Version("2.0.0.0"),
+                                  base::FilePath(FILE_PATH_LITERAL("/tmp/v2")));
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
 }
 
 TEST_F(ManifestAssetManagerTest, OrphanedAssetNotInManifestIsUninstalled) {
@@ -1900,7 +2095,7 @@ TEST_F(ManifestAssetManagerTest,
     return std::move(future.Take()->assets);
   };
 
-  // 1. Registering (kRegistering -> BrokerAssetState::kRegistering).
+  // 1. Registering (`is_registering()` -> BrokerAssetState::kRegistering).
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
   {
     auto assets = get_broker_assets();
@@ -1910,7 +2105,7 @@ TEST_F(ManifestAssetManagerTest,
     EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kRegistering);
   }
 
-  // 2. Registered in background (kRegistered ->
+  // 2. Registered in background (`is_registered()` ->
   // BrokerAssetState::kNotInstalled).
   auto& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
@@ -1927,7 +2122,7 @@ TEST_F(ManifestAssetManagerTest,
     EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kNotInstalled);
   }
 
-  // 3. Foreground download requested (kOnDemandDownloading ->
+  // 3. Foreground download requested (`is_downloading_on_demand()` ->
   // BrokerAssetState::kForegroundInstalling).
   manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
   {
@@ -1936,7 +2131,7 @@ TEST_F(ManifestAssetManagerTest,
     EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kForegroundInstalling);
   }
 
-  // 4. Installed and ready (kReady -> BrokerAssetState::kReady).
+  // 4. Installed and ready (`IsReady()` -> BrokerAssetState::kReady).
   MakeAssetInstallable(asset);
   {
     base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
@@ -1949,7 +2144,7 @@ TEST_F(ManifestAssetManagerTest,
     EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kReady);
   }
 
-  // 5. Uninstalling (kUninstalling -> BrokerAssetState::kUninstalling).
+  // 5. Uninstalling (`is_uninstalling()` -> BrokerAssetState::kUninstalling).
   UpdateManifest(DummyManifest());
   EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
   {
@@ -2165,7 +2360,7 @@ TEST_F(ManifestAssetManagerTest, GetModelsReflectsComponentStates) {
     EXPECT_GT(models[2].size_bytes, 0u);
   }
 
-  // Advance past the 10s disk space freshness window so kUninstalling is
+  // Advance past the 10s disk space freshness window so uninstalling is
   // deferred; `ready_asset` immediately transitions to `kDownloadable`.
   task_environment_.FastForwardBy(base::Seconds(11));
   manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
@@ -3821,8 +4016,7 @@ TEST_F(ManifestAssetManagerTest,
       DummyAsset::For("proofreader").WithAssetId("proofreader_lora_component");
 
   // Only raise priority for `uninstalling_asset` and `adaptation_asset` so
-  // `unregistered_asset` remains in `ledger_` with
-  // `ComponentState::kNotRegistered`.
+  // `unregistered_asset` remains unregistered in `ledger_`.
   usage_tracker_.RaisePriority(uninstalling_asset.use_case,
                                UsageTracker::Priority::kUserBlocking);
   usage_tracker_.RaisePriority(adaptation_asset.use_case,
@@ -3842,8 +4036,8 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_FALSE(component_state_.IsRegistered(unregistered_asset.public_key));
 
   base::HistogramTester histogram_tester;
-  // Events for actively registered LoRA adaptations, unregistered base models
-  // (`kNotRegistered`), and unknown public keys must be ignored.
+  // Events for actively registered LoRA adaptations, unregistered base models,
+  // and unknown public keys must be ignored.
   for (const std::string& ignored_public_key :
        {adaptation_asset.public_key, unregistered_asset.public_key,
         std::string(64, 'a')}) {
@@ -3857,8 +4051,8 @@ TEST_F(ManifestAssetManagerTest,
         ignored_public_key, update_client::Error::UPDATE_DISABLED);
   }
 
-  // Transition `uninstalling_asset` to `ComponentState::kUninstalling` and hold
-  // it there before `OnAssetUninstalled` completes.
+  // Transition `uninstalling_asset` to uninstalling (`is_uninstalling()`) and
+  // hold it there before `OnAssetUninstalled` completes.
   component_state_.SetDeferRegistrationCallbacks(true);
   manifest_broker_state_->UninstallModels();
   EXPECT_TRUE(component_state_.WaitForUninstall(uninstalling_asset.public_key));
@@ -4529,7 +4723,7 @@ TEST_F(ManifestAssetManagerTest,
   manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
 
   // 1. Registration completes and an on-demand foreground download is
-  // requested (`kOnDemandDownloading` -> `kForegroundInstalling`).
+  // requested (`is_downloading_on_demand()` -> `kForegroundInstalling`).
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
   EXPECT_TRUE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
   {
@@ -4539,8 +4733,8 @@ TEST_F(ManifestAssetManagerTest,
   }
 
   // 2. Simulate the on-demand download failing on an unmetered connection
-  // (e.g., transient server or unpack error). The asset must transition out of
-  // `kOnDemandDownloading` back to `kRegistered` (`kNotInstalled`) instead of
+  // (e.g., transient server or unpack error). The asset must clear
+  // `is_downloading_on_demand()` and return to `kNotInstalled` instead of
   // remaining permanently stuck in `kForegroundInstalling`.
   ModelSubscriber& subscriber =
       model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);

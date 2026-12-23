@@ -27,6 +27,7 @@
 namespace optimization_guide {
 namespace {
 
+using ComponentContext = AssetLedger::ComponentContext;
 using ModelInstallState = AssetLedger::ModelInstallState;
 
 constexpr base::FilePath::CharType kTestInstallDir[] =
@@ -75,9 +76,20 @@ class AssetLedgerTest : public testing::Test {
     update->Set(key, std::move(entry));
   }
 
-  std::unique_ptr<AssetLedger> LoadLedger(const Manifest& manifest) {
+  void SeedLedger(base::DictValue entries) {
+    local_state_.SetDict(
+        model_execution::prefs::localstate::kManifestAssetLedger,
+        std::move(entries));
+  }
+
+  std::unique_ptr<AssetLedger> LoadLedger() {
     auto ledger = std::make_unique<AssetLedger>(local_state_);
     ledger->Load();
+    return ledger;
+  }
+
+  std::unique_ptr<AssetLedger> LoadLedger(const Manifest& manifest) {
+    std::unique_ptr<AssetLedger> ledger = LoadLedger();
     ledger->TrackAssets(manifest);
     return ledger;
   }
@@ -93,14 +105,14 @@ class AssetLedgerTest : public testing::Test {
     return std::move(*manifest);
   }
 
-  void InstallAsset(AssetLedger& ledger,
-                    const std::string& public_key,
-                    const std::string& version) {
-    AssetLedger::ComponentContext* context = ledger.GetContext(public_key);
-    ASSERT_NE(context, nullptr);
-    context->SetRegistering(version);
-    context->SetReady(base::FilePath(kTestInstallDir), base::Version(version));
-    ledger.SaveContexts({public_key});
+  void InstallAsset(
+      AssetLedger& ledger,
+      const std::string& public_key,
+      const std::string& version,
+      const base::FilePath& dir = base::FilePath(kTestInstallDir)) {
+    ledger.SetRegistering(public_key, version);
+    ledger.OnAssetReady(public_key, dir, base::Version(version));
+    ledger.SetRegistered(public_key);
   }
 
   const base::DictValue* GetPersistedEntry(
@@ -258,15 +270,332 @@ TEST_F(AssetLedgerTest, HasAnyInstalledModelMalformedEntriesAreIgnored) {
   EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
 }
 
+TEST_F(AssetLedgerTest, PersistedInstallNotReadyUntilConfirmed) {
+  SeedLedger(base::DictValue().Set(
+      "base_key", base::DictValue()
+                      .Set("asset_id", "old_base_name")
+                      .Set("requested_version", "1.0")
+                      .Set("install_state",
+                           static_cast<int>(ModelInstallState::kInstalled))));
+
+  Manifest manifest = CreateSingleAssetManifest("base_component", "base_key");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+
+  // Persisted `base_key` is installed on disk via backfill, but not yet
+  // confirmed ready in memory.
+  EXPECT_TRUE(ledger->GetContext("base_key")->IsInstalledFor("1.0"));
+  EXPECT_FALSE(ledger->GetContext("base_key")->IsReadyFor("1.0"));
+  EXPECT_EQ(ledger->GetContext("base_key")->GetReadyInstallDir("1.0"),
+            std::nullopt);
+  EXPECT_TRUE(ledger->GetContext("base_key")->NeedsCleanup());
+
+  const base::FilePath base_dir(FILE_PATH_LITERAL("/tmp/base_v1"));
+  InstallAsset(*ledger, "base_key", "1.0", base_dir);
+  EXPECT_TRUE(ledger->GetContext("base_key")->IsReadyFor("1.0"));
+  EXPECT_EQ(ledger->GetContext("base_key")->GetReadyInstallDir("1.0"),
+            base_dir);
+}
+
+TEST_F(AssetLedgerTest, InProgressUpgradePreservesInstalledVersionAcrossLoad) {
+  Manifest manifest =
+      CreateSingleAssetManifest("adapt_component", "adapt_key", "2.0");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+  InstallAsset(*ledger, "adapt_key", "1.0");
+
+  // Starting an upgrade from v1.0 to v2.0 must not treat v2.0 as installed
+  // either in-session or across a restart before v2.0 finishes.
+  ledger->SetRegistering("adapt_key", "2.0");
+  EXPECT_FALSE(ledger->GetContext("adapt_key")->IsInstalledFor("2.0"));
+  EXPECT_EQ(ledger->GetContext("adapt_key")->installed_version(), "1.0");
+
+  std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
+  EXPECT_FALSE(reloaded->GetContext("adapt_key")->IsInstalledFor("2.0"));
+  EXPECT_EQ(reloaded->GetContext("adapt_key")->installed_version(), "1.0");
+  EXPECT_EQ(reloaded->GetContext("adapt_key")->requested_version(), "2.0");
+
+  // Completing v2.0 persists `installed_version` = "2.0" across reload while
+  // in-memory readiness resets on reload.
+  const base::FilePath adapt_dir(FILE_PATH_LITERAL("/tmp/adapt_v2"));
+  ledger->OnAssetReady("adapt_key", adapt_dir, base::Version("2.0"));
+  ledger->SetRegistered("adapt_key");
+  EXPECT_TRUE(ledger->GetContext("adapt_key")->IsInstalledFor("2.0"));
+  EXPECT_TRUE(ledger->GetContext("adapt_key")->IsReadyFor("2.0"));
+  EXPECT_EQ(ledger->GetContext("adapt_key")->GetReadyInstallDir("2.0"),
+            adapt_dir);
+
+  std::unique_ptr<AssetLedger> reloaded_after_install = LoadLedger(manifest);
+  EXPECT_EQ(
+      reloaded_after_install->GetContext("adapt_key")->installed_version(),
+      "2.0");
+  EXPECT_TRUE(
+      reloaded_after_install->GetContext("adapt_key")->IsInstalledFor("2.0"));
+  EXPECT_FALSE(
+      reloaded_after_install->GetContext("adapt_key")->IsReadyFor("2.0"));
+}
+
+TEST_F(AssetLedgerTest, LegacyPrefMissingStateAndVersionBackfillsVersion) {
+  SeedLedger(base::DictValue().Set("missing_both_key",
+                                   base::DictValue()
+                                       .Set("asset_id", "missing_both_asset")
+                                       .Set("requested_version", "1.0")));
+
+  std::unique_ptr<AssetLedger> ledger = LoadLedger();
+  ASSERT_NE(ledger->GetContext("missing_both_key"), nullptr);
+  EXPECT_EQ(ledger->GetContext("missing_both_key")->install_state(),
+            ModelInstallState::kInstalled);
+  EXPECT_EQ(ledger->GetContext("missing_both_key")->installed_version(), "1.0");
+}
+
+TEST_F(AssetLedgerTest, LegacyPrefNonInstalledStatesDoNotBackfillVersion) {
+  SeedLedger(
+      base::DictValue()
+          .Set("never_installed_key",
+               base::DictValue()
+                   .Set("asset_id", "never_installed_asset")
+                   .Set("requested_version", "1.0")
+                   .Set("install_state",
+                        static_cast<int>(ModelInstallState::kNeverInstalled)))
+          .Set("uninstalled_key",
+               base::DictValue()
+                   .Set("asset_id", "uninstalled_asset")
+                   .Set("requested_version", "1.0")
+                   .Set("install_state",
+                        static_cast<int>(ModelInstallState::kUninstalled))));
+
+  std::unique_ptr<AssetLedger> ledger = LoadLedger();
+  ASSERT_NE(ledger->GetContext("never_installed_key"), nullptr);
+  EXPECT_EQ(ledger->GetContext("never_installed_key")->install_state(),
+            ModelInstallState::kNeverInstalled);
+  EXPECT_EQ(ledger->GetContext("never_installed_key")->installed_version(),
+            std::nullopt);
+
+  ASSERT_NE(ledger->GetContext("uninstalled_key"), nullptr);
+  EXPECT_EQ(ledger->GetContext("uninstalled_key")->install_state(),
+            ModelInstallState::kUninstalled);
+  EXPECT_EQ(ledger->GetContext("uninstalled_key")->installed_version(),
+            std::nullopt);
+}
+
+TEST_F(AssetLedgerTest,
+       LegacyPrefExplicitEmptyInstalledVersionDoesNotBackfill) {
+  SeedLedger(base::DictValue().Set(
+      "explicit_empty_key",
+      base::DictValue()
+          .Set("asset_id", "explicit_empty_asset")
+          .Set("requested_version", "1.0")
+          .Set("installed_version", "")
+          .Set("install_state",
+               static_cast<int>(ModelInstallState::kInstalled))));
+
+  std::unique_ptr<AssetLedger> ledger = LoadLedger();
+  ASSERT_NE(ledger->GetContext("explicit_empty_key"), nullptr);
+  EXPECT_EQ(ledger->GetContext("explicit_empty_key")->install_state(),
+            ModelInstallState::kInstalled);
+  EXPECT_EQ(ledger->GetContext("explicit_empty_key")->installed_version(),
+            std::nullopt);
+}
+
+TEST_F(AssetLedgerTest,
+       SetRegisteredWithoutOnAssetReadyClearsInstalledVersion) {
+  SeedLedger(base::DictValue().Set(
+      "installed_key",
+      base::DictValue()
+          .Set("asset_id", "installed_asset")
+          .Set("requested_version", "1.0")
+          .Set("installed_version", "1.0")
+          .Set("install_state",
+               static_cast<int>(ModelInstallState::kInstalled))));
+
+  Manifest manifest =
+      CreateSingleAssetManifest("installed_asset", "installed_key");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+  EXPECT_EQ(ledger->GetContext("installed_key")->installed_version(), "1.0");
+
+  // Completing registration without a preceding `OnAssetReady()` means nothing
+  // was found on disk, so stale `installed_version` is cleared and persisted as
+  // "" (preventing legacy backfill on reload).
+  ledger->SetRegistering("installed_key", "1.0");
+  ledger->SetRegistered("installed_key");
+  EXPECT_EQ(ledger->GetContext("installed_key")->installed_version(),
+            std::nullopt);
+
+  std::unique_ptr<AssetLedger> reloaded = LoadLedger();
+  EXPECT_EQ(reloaded->GetContext("installed_key")->installed_version(),
+            std::nullopt);
+}
+
+TEST_F(AssetLedgerTest, AbsentAssetDownloadsAfterRegistrationAndRetries) {
+  Manifest manifest = CreateSingleAssetManifest("asset_a", "key_a");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+
+  ledger->SetRegistering("key_a", "1.0");
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_registering());
+  EXPECT_FALSE(ledger->GetContext("key_a")->is_registered());
+  ledger->SetRegistered("key_a");
+  EXPECT_FALSE(ledger->GetContext("key_a")->is_registering());
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_registered());
+  EXPECT_FALSE(ledger->GetContext("key_a")->IsReady());
+  EXPECT_FALSE(ledger->GetContext("key_a")->HasConfirmedInstall());
+
+  ledger->SetOnDemandDownloading("key_a");
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_downloading_on_demand());
+  EXPECT_FALSE(
+      ledger->OnDownloadIncomplete("key_a", /*is_connection_metered=*/false));
+  EXPECT_FALSE(ledger->GetContext("key_a")->is_downloading_on_demand());
+
+  const base::FilePath dir_a(FILE_PATH_LITERAL("/tmp/a_v1"));
+  ledger->SetOnDemandDownloading("key_a");
+  ledger->OnAssetReady("key_a", dir_a, base::Version("1.0"));
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_registered());
+  EXPECT_FALSE(ledger->GetContext("key_a")->is_downloading_on_demand());
+  EXPECT_TRUE(ledger->GetContext("key_a")->IsReady());
+  EXPECT_TRUE(ledger->GetContext("key_a")->HasConfirmedInstall());
+}
+
+TEST_F(AssetLedgerTest, AlreadyOnDiskNotifiesReadyBeforeRegistered) {
+  Manifest manifest = CreateSingleAssetManifest("asset_b", "key_b");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+
+  // Already on disk during registration: `OnAssetReady()` runs before
+  // `InstallerRegistered()` (`SetRegistered()`). `SetRegistered()` must
+  // preserve the confirmed install and clear `is_registering()`.
+  ledger->SetRegistering("key_b", "1.0");
+  const base::FilePath dir_b(FILE_PATH_LITERAL("/tmp/b_v1"));
+  ledger->OnAssetReady("key_b", dir_b, base::Version("1.0"));
+  EXPECT_TRUE(ledger->GetContext("key_b")->is_registering());
+  EXPECT_FALSE(ledger->GetContext("key_b")->is_registered());
+  EXPECT_TRUE(ledger->GetContext("key_b")->IsReadyFor("1.0"));
+
+  ledger->SetRegistered("key_b");
+  EXPECT_FALSE(ledger->GetContext("key_b")->is_registering());
+  EXPECT_TRUE(ledger->GetContext("key_b")->is_registered());
+  EXPECT_TRUE(ledger->GetContext("key_b")->IsReadyFor("1.0"));
+  ASSERT_TRUE(ledger->GetContext("key_b")->confirmed_install().has_value());
+  EXPECT_EQ(ledger->GetContext("key_b")->confirmed_install()->dir, dir_b);
+}
+
+TEST_F(AssetLedgerTest, UpgradeRetainsOlderConfirmedInstallUntilNewReady) {
+  Manifest manifest = CreateSingleAssetManifest("asset_a", "key_a", "2.0");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+  const base::FilePath dir_a(FILE_PATH_LITERAL("/tmp/a_v1"));
+  InstallAsset(*ledger, "key_a", "1.0", dir_a);
+
+  // Component Updater reports `OnAssetReady()` for older v1.0 before
+  // `InstallerRegistered()` (`SetRegistered()`) for v2.0. The older version is
+  // not ready for v2.0 and stays available as a confirmed install while v2.0
+  // downloads.
+  ledger->SetRegistering("key_a", "2.0");
+  ledger->OnAssetReady("key_a", dir_a, base::Version("1.0"));
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_registering());
+  EXPECT_FALSE(ledger->GetContext("key_a")->IsReady());
+  EXPECT_TRUE(ledger->GetContext("key_a")->HasConfirmedInstall());
+
+  ledger->SetRegistered("key_a");
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_registered());
+  EXPECT_FALSE(ledger->GetContext("key_a")->is_registering());
+  ASSERT_TRUE(ledger->GetContext("key_a")->confirmed_install().has_value());
+  EXPECT_EQ(ledger->GetContext("key_a")->confirmed_install()->dir, dir_a);
+  EXPECT_EQ(ledger->GetContext("key_a")->installed_version(), "1.0");
+  EXPECT_FALSE(ledger->GetContext("key_a")->IsReadyFor("2.0"));
+  EXPECT_FALSE(ledger->GetContext("key_a")->IsInstalledFor("2.0"));
+}
+
+TEST_F(AssetLedgerTest,
+       MismatchedOnAssetReadyClearsReadinessAndPersistsVersion) {
+  Manifest manifest = CreateSingleAssetManifest("asset_b", "key_b");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+  const base::FilePath dir_b(FILE_PATH_LITERAL("/tmp/b_v1"));
+  InstallAsset(*ledger, "key_b", "1.0", dir_b);
+
+  // A mismatched `OnAssetReady()` arriving on an already-ready component makes
+  // `IsReady()` false while staying registered and persists the new
+  // `installed_version` even though `install_state` was already `kInstalled`.
+  ledger->OnAssetReady("key_b", dir_b, base::Version("2.0"));
+  EXPECT_TRUE(ledger->GetContext("key_b")->is_registered());
+  EXPECT_FALSE(ledger->GetContext("key_b")->IsReady());
+  EXPECT_EQ(ledger->GetContext("key_b")->installed_version(), "2.0");
+  const base::DictValue* persisted_b = GetPersistedEntry("key_b");
+  ASSERT_NE(persisted_b, nullptr);
+  EXPECT_EQ(persisted_b->FindStr("installed_version"), "2.0");
+}
+
+TEST_F(
+    AssetLedgerTest,
+    MismatchedOnAssetReadyDuringForegroundDownloadKeepsDownloadingAndRetries) {
+  Manifest manifest = CreateSingleAssetManifest("asset_a", "key_a", "2.0");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+  ledger->SetRegistering("key_a", "2.0");
+  ledger->SetRegistered("key_a");
+  ledger->SetOnDemandDownloading("key_a");
+  ASSERT_TRUE(ledger->GetContext("key_a")->is_downloading_on_demand());
+
+  // Receiving an older/mismatched version while an on-demand download for v2.0
+  // is active must preserve `is_downloading_on_demand()` so the subsequent
+  // `OnDownloadIncomplete()` clears it and arms retry backoff.
+  ledger->OnAssetReady("key_a", base::FilePath(kTestInstallDir),
+                       base::Version("1.0"));
+  EXPECT_TRUE(ledger->GetContext("key_a")->is_downloading_on_demand());
+  EXPECT_FALSE(ledger->GetContext("key_a")->IsReady());
+  EXPECT_EQ(ledger->GetContext("key_a")->installed_version(), "1.0");
+
+  EXPECT_FALSE(
+      ledger->OnDownloadIncomplete("key_a", /*is_connection_metered=*/false));
+  EXPECT_FALSE(ledger->GetContext("key_a")->is_downloading_on_demand());
+  EXPECT_TRUE(ledger->GetContext("key_a")->retry_backoff().IsActive());
+}
+
+TEST_F(AssetLedgerTest, FromValueSanitizesCorruptPrefCombinations) {
+  base::DictValue entries;
+  entries.Set(
+      "empty_requested_key",
+      base::DictValue()
+          .Set("asset_id", "asset_a")
+          .Set("requested_version", "")
+          .Set("installed_version", "1.0")
+          .Set("install_state", static_cast<int>(ModelInstallState::kInstalled))
+          .Set("pending_uninstall_obsolete", true));
+  entries.Set("uninstalling_with_installed_key",
+              base::DictValue()
+                  .Set("asset_id", "asset_b")
+                  .Set("requested_version", "uninstalling")
+                  .Set("installed_version", "1.0")
+                  .Set("install_state",
+                       static_cast<int>(ModelInstallState::kInstalled)));
+  entries.Set("invalid_state_key", base::DictValue()
+                                       .Set("asset_id", "asset_c")
+                                       .Set("requested_version", "1.0")
+                                       .Set("installed_version", "1.0")
+                                       .Set("install_state", 999));
+  SeedLedger(std::move(entries));
+
+  std::unique_ptr<AssetLedger> ledger = LoadLedger();
+
+  const ComponentContext* empty_requested =
+      ledger->GetContext("empty_requested_key");
+  ASSERT_NE(empty_requested, nullptr);
+  EXPECT_EQ(empty_requested->installed_version(), std::nullopt);
+  EXPECT_FALSE(empty_requested->NeedsCleanup());
+
+  const ComponentContext* uninstalling =
+      ledger->GetContext("uninstalling_with_installed_key");
+  ASSERT_NE(uninstalling, nullptr);
+  EXPECT_EQ(uninstalling->installed_version(), std::nullopt);
+  EXPECT_TRUE(uninstalling->NeedsCleanup());
+
+  const ComponentContext* invalid_state =
+      ledger->GetContext("invalid_state_key");
+  ASSERT_NE(invalid_state, nullptr);
+  EXPECT_EQ(invalid_state->install_state(), ModelInstallState::kNeverInstalled);
+  EXPECT_EQ(invalid_state->installed_version(), "1.0");
+}
+
 TEST_F(AssetLedgerTest, InterruptedObsoleteUninstallPreservesObsoleteState) {
   Manifest manifest =
       CreateSingleAssetManifest("obsolete_asset", "obsolete_key");
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
   InstallAsset(*ledger, "obsolete_key", "1.0");
 
-  ledger->GetContext("obsolete_key")
-      ->SetUninstalling(Manifest::UninstallReason::kObsolete);
-  ledger->SaveContexts({"obsolete_key"});
+  ledger->SetUninstalling("obsolete_key", Manifest::UninstallReason::kObsolete);
   ASSERT_NE(GetPersistedEntry("obsolete_key"), nullptr);
   EXPECT_EQ(
       GetPersistedEntry("obsolete_key")->FindBool("pending_uninstall_obsolete"),
@@ -274,11 +603,11 @@ TEST_F(AssetLedgerTest, InterruptedObsoleteUninstallPreservesObsoleteState) {
 
   std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
   EXPECT_TRUE(reloaded->GetContext("obsolete_key")->NeedsCleanup());
-  reloaded->GetContext("obsolete_key")
-      ->SetUninstalling(
-          Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
-  EXPECT_TRUE(reloaded->GetContext("obsolete_key")->SetUninstallComplete());
-  reloaded->SaveContexts({"obsolete_key"});
+  EXPECT_FALSE(reloaded->GetContext("obsolete_key")->IsInstalledFor("1.0"));
+  reloaded->SetUninstalling(
+      "obsolete_key",
+      Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
+  EXPECT_TRUE(reloaded->SetUninstallComplete("obsolete_key"));
   EXPECT_EQ(reloaded->GetContext("obsolete_key")->install_state(),
             ModelInstallState::kUninstalledObsolete);
   EXPECT_EQ(
@@ -293,19 +622,18 @@ TEST_F(AssetLedgerTest,
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
   InstallAsset(*ledger, "upgraded_key", "1.0");
 
-  ledger->GetContext("upgraded_key")
-      ->SetUninstalling(Manifest::UninstallReason::kTargetVersionChanged);
-  ledger->SaveContexts({"upgraded_key"});
+  ledger->SetUninstalling("upgraded_key",
+                          Manifest::UninstallReason::kTargetVersionChanged);
   ASSERT_NE(GetPersistedEntry("upgraded_key"), nullptr);
   EXPECT_EQ(
       GetPersistedEntry("upgraded_key")->FindBool("pending_uninstall_obsolete"),
       true);
 
   std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
-  reloaded->GetContext("upgraded_key")
-      ->SetUninstalling(
-          Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
-  EXPECT_TRUE(reloaded->GetContext("upgraded_key")->SetUninstallComplete());
+  reloaded->SetUninstalling(
+      "upgraded_key",
+      Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
+  EXPECT_TRUE(reloaded->SetUninstallComplete("upgraded_key"));
   EXPECT_EQ(reloaded->GetContext("upgraded_key")->install_state(),
             ModelInstallState::kUninstalledObsolete);
 }
@@ -316,16 +644,14 @@ TEST_F(AssetLedgerTest, InterruptedObsoleteUninstallIgnoresNewReasonOnResume) {
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
   InstallAsset(*ledger, "obsolete_key", "1.0");
 
-  ledger->GetContext("obsolete_key")
-      ->SetUninstalling(Manifest::UninstallReason::kObsolete);
-  ledger->SaveContexts({"obsolete_key"});
+  ledger->SetUninstalling("obsolete_key", Manifest::UninstallReason::kObsolete);
 
   // Resuming under an uninstall-manifest reason (e.g. `kInsufficientDisk`)
   // still preserves `kUninstalledObsolete`.
   std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
-  reloaded->GetContext("obsolete_key")
-      ->SetUninstalling(Manifest::UninstallReason::kInsufficientDisk);
-  EXPECT_TRUE(reloaded->GetContext("obsolete_key")->SetUninstallComplete());
+  reloaded->SetUninstalling("obsolete_key",
+                            Manifest::UninstallReason::kInsufficientDisk);
+  EXPECT_TRUE(reloaded->SetUninstallComplete("obsolete_key"));
   EXPECT_EQ(reloaded->GetContext("obsolete_key")->install_state(),
             ModelInstallState::kUninstalledObsolete);
 }
@@ -336,20 +662,17 @@ TEST_F(AssetLedgerTest, InterruptedObsoleteUninstallSurvivesMultipleRestarts) {
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
   InstallAsset(*ledger, "obsolete_key", "1.0");
 
-  ledger->GetContext("obsolete_key")
-      ->SetUninstalling(Manifest::UninstallReason::kObsolete);
-  ledger->SaveContexts({"obsolete_key"});
+  ledger->SetUninstalling("obsolete_key", Manifest::UninstallReason::kObsolete);
 
   std::unique_ptr<AssetLedger> second_run = LoadLedger(manifest);
-  second_run->GetContext("obsolete_key")
-      ->SetUninstalling(Manifest::UninstallReason::kInsufficientDisk);
-  second_run->SaveContexts({"obsolete_key"});
+  second_run->SetUninstalling("obsolete_key",
+                              Manifest::UninstallReason::kInsufficientDisk);
 
   std::unique_ptr<AssetLedger> third_run = LoadLedger(manifest);
-  third_run->GetContext("obsolete_key")
-      ->SetUninstalling(
-          Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
-  EXPECT_TRUE(third_run->GetContext("obsolete_key")->SetUninstallComplete());
+  third_run->SetUninstalling(
+      "obsolete_key",
+      Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
+  EXPECT_TRUE(third_run->SetUninstallComplete("obsolete_key"));
   EXPECT_EQ(third_run->GetContext("obsolete_key")->install_state(),
             ModelInstallState::kUninstalledObsolete);
 }
@@ -359,16 +682,14 @@ TEST_F(AssetLedgerTest, InterruptedUserUninstallPreservesNonObsoleteState) {
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
   InstallAsset(*ledger, "user_key", "1.0");
 
-  ledger->GetContext("user_key")
-      ->SetUninstalling(Manifest::UninstallReason::kUserRequested);
-  ledger->SaveContexts({"user_key"});
+  ledger->SetUninstalling("user_key",
+                          Manifest::UninstallReason::kUserRequested);
 
   // Resuming an interrupted user-requested uninstall keeps the non-obsolete
   // disposition even if a newer manifest classifies the asset as obsolete.
   std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
-  reloaded->GetContext("user_key")
-      ->SetUninstalling(Manifest::UninstallReason::kObsolete);
-  EXPECT_TRUE(reloaded->GetContext("user_key")->SetUninstallComplete());
+  reloaded->SetUninstalling("user_key", Manifest::UninstallReason::kObsolete);
+  EXPECT_TRUE(reloaded->SetUninstallComplete("user_key"));
   EXPECT_EQ(reloaded->GetContext("user_key")->install_state(),
             ModelInstallState::kUninstalled);
 }
@@ -377,17 +698,15 @@ TEST_F(AssetLedgerTest,
        InterruptedObsoleteUninstallOfNeverInstalledAssetStaysNeverInstalled) {
   Manifest manifest = CreateSingleAssetManifest("pending_asset", "pending_key");
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
-  ledger->GetContext("pending_key")->SetRegistering("1.0");
-  ledger->GetContext("pending_key")->SetRegistered();
-  ledger->GetContext("pending_key")
-      ->SetUninstalling(Manifest::UninstallReason::kObsolete);
-  ledger->SaveContexts({"pending_key"});
+  ledger->SetRegistering("pending_key", "1.0");
+  ledger->SetRegistered("pending_key");
+  ledger->SetUninstalling("pending_key", Manifest::UninstallReason::kObsolete);
 
   std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
-  reloaded->GetContext("pending_key")
-      ->SetUninstalling(
-          Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
-  EXPECT_FALSE(reloaded->GetContext("pending_key")->SetUninstallComplete());
+  reloaded->SetUninstalling(
+      "pending_key",
+      Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
+  EXPECT_FALSE(reloaded->SetUninstallComplete("pending_key"));
   EXPECT_EQ(reloaded->GetContext("pending_key")->install_state(),
             ModelInstallState::kNeverInstalled);
 }
@@ -398,27 +717,25 @@ TEST_F(AssetLedgerTest, ReregisteringClearsInterruptedObsoleteDisposition) {
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
   InstallAsset(*ledger, "reinstall_key", "1.0");
 
-  ledger->GetContext("reinstall_key")
-      ->SetUninstalling(Manifest::UninstallReason::kTargetVersionChanged);
-  ledger->SaveContexts({"reinstall_key"});
+  ledger->SetUninstalling("reinstall_key",
+                          Manifest::UninstallReason::kTargetVersionChanged);
   ASSERT_NE(GetPersistedEntry("reinstall_key"), nullptr);
   EXPECT_EQ(GetPersistedEntry("reinstall_key")
                 ->FindBool("pending_uninstall_obsolete"),
             true);
 
   std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
-  reloaded->GetContext("reinstall_key")->SetRegistering("1.0");
-  reloaded->SaveContexts({"reinstall_key"});
+  reloaded->SetRegistering("reinstall_key", "1.0");
   EXPECT_EQ(GetPersistedEntry("reinstall_key")
                 ->FindBool("pending_uninstall_obsolete"),
             std::nullopt);
 
-  reloaded->GetContext("reinstall_key")
-      ->SetReady(base::FilePath(kTestInstallDir), base::Version("1.0"));
+  reloaded->OnAssetReady("reinstall_key", base::FilePath(kTestInstallDir),
+                         base::Version("1.0"));
   // Calling `SetUninstallComplete()` directly simulates an external uninstall
   // without first resetting `pending_uninstall_obsolete_` via
   // `SetUninstalling()`.
-  EXPECT_TRUE(reloaded->GetContext("reinstall_key")->SetUninstallComplete());
+  EXPECT_TRUE(reloaded->SetUninstallComplete("reinstall_key"));
   EXPECT_EQ(reloaded->GetContext("reinstall_key")->install_state(),
             ModelInstallState::kUninstalled);
 }
@@ -432,20 +749,18 @@ TEST_F(AssetLedgerTest, LoadIgnoresStalePendingUninstallObsoleteOnActiveEntry) {
           .Set("requested_version", "1.0")
           .Set("install_state", static_cast<int>(ModelInstallState::kInstalled))
           .Set("pending_uninstall_obsolete", true));
-  local_state_.SetDict(model_execution::prefs::localstate::kManifestAssetLedger,
-                       std::move(entries));
+  SeedLedger(std::move(entries));
 
   Manifest manifest = CreateSingleAssetManifest("active_asset", "active_key");
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
 
   // Stale `pending_uninstall_obsolete: true` on an active entry is ignored and
   // dropped on save.
-  ledger->SaveContexts({"active_key"});
+  EXPECT_TRUE(ledger->SetUninstallComplete("active_key"));
   ASSERT_NE(GetPersistedEntry("active_key"), nullptr);
   EXPECT_EQ(
       GetPersistedEntry("active_key")->FindBool("pending_uninstall_obsolete"),
       std::nullopt);
-  EXPECT_TRUE(ledger->GetContext("active_key")->SetUninstallComplete());
   EXPECT_EQ(ledger->GetContext("active_key")->install_state(),
             ModelInstallState::kUninstalled);
 }
@@ -466,21 +781,55 @@ TEST_F(AssetLedgerTest,
                   .Set("requested_version", "uninstalling")
                   .Set("install_state",
                        static_cast<int>(ModelInstallState::kInstalled)));
-  local_state_.SetDict(model_execution::prefs::localstate::kManifestAssetLedger,
-                       std::move(entries));
+  SeedLedger(std::move(entries));
 
   Manifest manifest =
       CreateSingleAssetManifest("non_bool_asset", "non_bool_key");
   std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
-
   for (const std::string& key : {"non_bool_key", "legacy_key"}) {
     SCOPED_TRACE(key);
-    ledger->GetContext(key)->SetUninstalling(
-        Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
-    EXPECT_TRUE(ledger->GetContext(key)->SetUninstallComplete());
+    ledger->SetUninstalling(
+        key, Manifest::UninstallReason::kInterruptedUninstallOrInvalidDir);
+    EXPECT_TRUE(ledger->SetUninstallComplete(key));
     EXPECT_EQ(ledger->GetContext(key)->install_state(),
               ModelInstallState::kUninstalled);
   }
+}
+
+TEST_F(AssetLedgerTest, SetOrphanedWithValidVersionPersistsInstalledState) {
+  Manifest manifest = CreateSingleAssetManifest("valid_asset", "valid_key");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+
+  ledger->SetOrphaned("valid_key", base::Version("1.0"));
+  EXPECT_TRUE(ledger->GetContext("valid_key")->IsInstalledFor("1.0"));
+  EXPECT_FALSE(ledger->GetContext("valid_key")->IsReady());
+  EXPECT_TRUE(ledger->GetContext("valid_key")->NeedsCleanup());
+  EXPECT_EQ(ledger->GetContext("valid_key")->install_state(),
+            ModelInstallState::kInstalled);
+
+  std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
+  EXPECT_EQ(reloaded->GetContext("valid_key")->installed_version(), "1.0");
+  EXPECT_TRUE(reloaded->GetContext("valid_key")->IsInstalledFor("1.0"));
+}
+
+TEST_F(AssetLedgerTest, SetOrphanedWithoutVersionMarksCleanupOnly) {
+  Manifest manifest = CreateSingleAssetManifest("corrupt_asset", "corrupt_key");
+  std::unique_ptr<AssetLedger> ledger = LoadLedger(manifest);
+
+  ledger->SetOrphaned("corrupt_key", std::nullopt);
+  EXPECT_FALSE(ledger->GetContext("corrupt_key")->IsInstalledFor("1.0"));
+  EXPECT_TRUE(ledger->GetContext("corrupt_key")->NeedsCleanup());
+  EXPECT_FALSE(ledger->GetContext("corrupt_key")->HasValidRequestedVersion());
+  EXPECT_EQ(ledger->GetContext("corrupt_key")->installed_version(),
+            std::nullopt);
+  EXPECT_EQ(ledger->GetContext("corrupt_key")->install_state(),
+            ModelInstallState::kNeverInstalled);
+
+  std::unique_ptr<AssetLedger> reloaded = LoadLedger(manifest);
+  EXPECT_FALSE(reloaded->GetContext("corrupt_key")->HasValidRequestedVersion());
+  EXPECT_TRUE(reloaded->GetContext("corrupt_key")->NeedsCleanup());
+  EXPECT_EQ(reloaded->GetContext("corrupt_key")->install_state(),
+            ModelInstallState::kNeverInstalled);
 }
 
 }  // namespace

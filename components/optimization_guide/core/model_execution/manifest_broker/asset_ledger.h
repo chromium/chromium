@@ -8,16 +8,17 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
-#include "components/optimization_guide/core/model_execution/manifest_broker/manifest_solution_factory.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
@@ -36,23 +37,6 @@ inline constexpr base::TimeDelta kMaxDownloadRetryDelay = base::Hours(6);
 class AssetLedger {
  public:
   using ModelInstallState = OnDeviceModelControl::ModelInstallState;
-
-  enum class ComponentState {
-    // Asset is not registered with the component updater.
-    kNotRegistered,
-    // ManifestAssetManagerDelegate::RegisterOnDemandComponent called, waiting
-    // for callback.
-    kRegistering,
-    // Component registered, sitting idle.
-    kRegistered,
-    // ManifestAssetManagerDelegate::RequestUpdate called, actively downloading.
-    kOnDemandDownloading,
-    // Component is fully downloaded and verified; `install_dir_` and `version_`
-    // are always populated in this state.
-    kReady,
-    // ManifestAssetManagerDelegate::Uninstall called, waiting for completion.
-    kUninstalling,
-  };
 
   // Tracks per-component exponential backoff (`kInitialDownloadRetryDelay` up
   // to `kMaxDownloadRetryDelay`) after failed foreground downloads, while
@@ -85,82 +69,119 @@ class AssetLedger {
     bool interrupted_by_metered_change_ = false;
   };
 
-  // Current state of a component.
-  struct ComponentContext {
+  // Current state of a component. Mutations are performed exclusively through
+  // `AssetLedger` so in-memory invariants and persisted prefs stay in sync.
+  class ComponentContext {
+   public:
+    struct ConfirmedInstall {
+      base::FilePath dir;
+      base::Version version;
+    };
+
     ComponentContext();
     ~ComponentContext();
     ComponentContext(const ComponentContext&);
     ComponentContext& operator=(const ComponentContext&);
 
-    // Prefs deserialization
-    static ComponentContext FromValue(const base::DictValue& value);
-    base::DictValue ToValue() const;
-
-    // Whether there is data on disk to uninstall.
+    // Whether there is registered or on-disk state that may require uninstall.
     bool NeedsCleanup() const;
     // Whether `requested_version_` holds a real version string rather than
     // being empty or holding the "uninstalling" cleanup sentinel.
     bool HasValidRequestedVersion() const;
-    // Returns an AssetState for whether we have the target_version.
-    ManifestSolutionFactory::AssetState AsAssetState(
-        const std::string& target_version) const;
-    bool IsReadyFor(const std::string& target_version) const {
-      return AsAssetState(target_version).has_value();
-    }
-    bool has_installed_version() const {
-      return install_dir_.has_value() && version_.has_value();
-    }
 
-    std::string asset_id() const { return asset_id_; }
+    // Whether `requested_version()` is confirmed ready in memory.
+    bool IsReady() const;
+    // Whether `target_version` is confirmed ready to serve in memory right now.
+    bool IsReadyFor(const std::string& target_version) const;
+    // Returns the install directory iff `IsReadyFor(target_version)`.
+    std::optional<base::FilePath> GetReadyInstallDir(
+        const std::string& target_version) const;
+
+    // Whether `target_version` is currently installed on disk according to this
+    // ledger (either confirmed in memory or persisted from a prior session).
+    // Returns false during an in-progress upgrade to `target_version` until
+    // `target_version` itself becomes ready, and false while uninstalling.
+    bool IsInstalledFor(const std::string& target_version) const;
+
+    // Whether an on-disk install directory and version have been confirmed in
+    // this session (may be an older version while upgrading).
+    bool HasConfirmedInstall() const { return confirmed_install_.has_value(); }
+
+    const std::string& asset_id() const { return asset_id_; }
     OnDeviceBaseModel base_model() const { return base_model_; }
-    std::string requested_version() const { return requested_version_; }
+    const std::string& requested_version() const { return requested_version_; }
+    const std::optional<std::string>& installed_version() const {
+      return installed_version_;
+    }
     ModelInstallState install_state() const { return install_state_; }
-    ComponentState state() const { return state_; }
-    std::optional<base::FilePath> install_dir() const { return install_dir_; }
+    bool is_registered() const {
+      return registration_state_ == RegistrationState::kRegistered;
+    }
+    bool is_registering() const {
+      return registration_state_ == RegistrationState::kRegistering;
+    }
+    bool is_uninstalling() const {
+      return registration_state_ == RegistrationState::kUninstalling;
+    }
+    bool is_downloading_on_demand() const { return is_downloading_on_demand_; }
+    const std::optional<ConfirmedInstall>& confirmed_install() const {
+      return confirmed_install_;
+    }
     const DownloadRetryBackoff& retry_backoff() const { return retry_backoff_; }
-    DownloadRetryBackoff& retry_backoff() { return retry_backoff_; }
-    // Marks `mode` (a `ManifestAssetManager::RegistrationMode` value) as
-    // logged for the current registration. Returns true if it had not been
-    // logged since the last `SetRegistering()`.
-    bool MarkRegistrationModeLogged(int mode);
 
     mojom::BrokerAssetState ToBrokerAssetState() const;
     mojom::BrokerAssetInfoPtr ToBrokerAssetInfo(
         const proto::OnDemandComponent* target) const;
 
-    // Sets the ID and base model enum used in the current manifest for this
-    // asset.
+   private:
+    friend class AssetLedger;
+
+    // Prefs deserialization and serialization.
+    static ComponentContext FromValue(const base::DictValue& value);
+    base::DictValue ToValue() const;
+
+    void CheckInvariants() const;
+
     void SetAssetId(const std::string& asset_id);
     void SetBaseModel(OnDeviceBaseModel base_model);
+    bool MarkRegistrationModeLogged(int mode);
 
-    // ComponentState transitions methods:
-    // Resets the context after the component was uninstalled (or unregistered
-    // by the component updater). A registration in flight is left to complete.
-    // Returns whether `install_state_` transitioned out of `kInstalled`.
-    bool SetUninstallComplete();
+    // Lifecycle transitions invoked by `AssetLedger` (see `AssetLedger`
+    // methods for contracts).
     void SetRegistering(const std::string& target_version);
-    void SetRegistered();
+    // Returns whether persisted `installed_version_` was cleared.
+    bool SetRegistered();
     void SetOnDemandDownloading();
-    ModelInstallState SetReady(const base::FilePath& install_dir,
-                               const base::Version& version);
+    bool OnDownloadIncomplete(bool is_connection_metered);
+    // Returns `{previous_install_state, persisted_changed}`.
+    std::pair<ModelInstallState, bool> OnAssetReady(
+        const base::FilePath& install_dir,
+        const base::Version& version);
     void SetUninstalling(Manifest::UninstallReason reason);
+    bool SetUninstallComplete();
     void SetOrphaned(const std::optional<base::Version>& version);
 
-   private:
+    enum class RegistrationState {
+      kNotRegistered,
+      kRegistering,
+      kRegistered,
+      kUninstalling,
+    };
+
     // Persistent state (saved to prefs)
     std::string asset_id_;  // Associated asset ID from manifest.
     OnDeviceBaseModel base_model_ = OnDeviceBaseModel::kUnknown;
     std::string requested_version_;
+    std::optional<std::string> installed_version_;
     ModelInstallState install_state_ = ModelInstallState::kNeverInstalled;
-    // Whether an in-progress or interrupted uninstall (when
-    // `requested_version_ == "uninstalling"`) should transition
-    // `install_state_` to `kUninstalledObsolete` upon completion.
+    // Whether an in-flight/interrupted uninstall should transition
+    // `kInstalled` to `kUninstalledObsolete` rather than `kUninstalled`.
     bool pending_uninstall_obsolete_ = false;
 
     // Transient state (in memory)
-    ComponentState state_ = ComponentState::kNotRegistered;
-    std::optional<base::FilePath> install_dir_;
-    std::optional<base::Version> version_;
+    RegistrationState registration_state_ = RegistrationState::kNotRegistered;
+    bool is_downloading_on_demand_ = false;
+    std::optional<ConfirmedInstall> confirmed_install_;
     // Bitmask of `ManifestAssetManager::RegistrationMode` values logged since
     // the last `SetRegistering()` to prevent duplicate histogram emissions
     // across retries or `UpdateRegistrations()` passes.
@@ -181,21 +202,75 @@ class AssetLedger {
     return component_contexts_;
   }
 
-  base::flat_map<std::string, ComponentContext>& GetMutableContexts() {
-    return component_contexts_;
-  }
-
   const ComponentContext* GetContext(const std::string& public_key) const;
-  ComponentContext* GetContext(const std::string& public_key);
-  ComponentContext* GetOrCreateContext(const std::string& public_key);
-
-  // Flush the contexts for the given public keys to prefs.
-  void SaveContexts(const std::vector<std::string>& public_keys);
 
   // Ensures the ledger tracks all on-demand components in `manifest` and
   // persists updated asset IDs and base models for contexts with existing
   // install/cleanup state.
   void TrackAssets(const Manifest& manifest);
+
+  // Component lifecycle transitions. Persisted fields are flushed to prefs
+  // automatically when modified. Except for `SetOrphaned()` (which creates an
+  // entry if absent), all per-key mutators `CHECK` that `public_key` is already
+  // tracked in the ledger.
+
+  // Marks registration in flight for `target_version`, clearing any confirmed
+  // in-memory install and transient download/retry state.
+  void SetRegistering(const std::string& public_key,
+                      const std::string& target_version);
+
+  // Completes an in-flight registration. Clears any stale persisted
+  // `installed_version()` if `OnAssetReady()` did not confirm an on-disk
+  // install during registration.
+  void SetRegistered(const std::string& public_key);
+
+  // Marks a foreground on-demand download as active for a registered,
+  // non-ready component.
+  void SetOnDemandDownloading(const std::string& public_key);
+
+  // Records any valid confirmed on-disk install and marks `install_state()` as
+  // `kInstalled`, even if `version` does not match `requested_version()` (which
+  // can make `IsReady()` false). Clears foreground download state and retry
+  // backoff when `version` matches `requested_version()`. Returns the previous
+  // `ModelInstallState`.
+  ModelInstallState OnAssetReady(const std::string& public_key,
+                                 const base::FilePath& install_dir,
+                                 const base::Version& version);
+
+  // Marks an uninstall in flight and persists the uninstalling sentinel and
+  // obsolete disposition for `reason` (preserving any persisted obsolete
+  // disposition when resuming an interrupted uninstall).
+  void SetUninstalling(const std::string& public_key,
+                       Manifest::UninstallReason reason);
+
+  // Resets the context after the component was uninstalled (or unregistered by
+  // the component updater); an in-flight registration is left to complete.
+  // Returns whether `install_state()` transitioned out of `kInstalled`.
+  bool SetUninstallComplete(const std::string& public_key);
+
+  // Records an untracked on-disk component discovered during orphan scanning,
+  // creating a ledger entry if `public_key` is absent. Marks the entry as
+  // installed when `version` is present, or for cleanup only when absent.
+  void SetOrphaned(const std::string& public_key,
+                   const std::optional<base::Version>& version);
+
+  // Marks `mode` (a `ManifestAssetManager::RegistrationMode` value) as logged
+  // for the current registration of `public_key`. Returns true if it had not
+  // been logged since the last `SetRegistering()`.
+  bool MarkRegistrationModeLogged(const std::string& public_key, int mode);
+
+  // Clears any pending foreground download retry backoff for `public_key`.
+  void ResetRetryBackoff(const std::string& public_key);
+
+  // Clears foreground download state and updates retry backoff after an
+  // incomplete on-demand download. Returns true if the download was interrupted
+  // by a temporary metered transition and the caller should retry immediately.
+  bool OnDownloadIncomplete(const std::string& public_key,
+                            bool is_connection_metered);
+
+  // Resets retry backoff across tracked contexts on meteredness changes and
+  // marks any active foreground downloads as interrupted.
+  void OnMeteredConnectionChanged();
 
   static ModelInstallState GetModelInstallState(const PrefService& local_state,
                                                 OnDeviceBaseModel model);
@@ -213,8 +288,13 @@ class AssetLedger {
   static bool HasEverInstalledModel(const PrefService& local_state);
 
  private:
-  ComponentContext* GetContextImpl(const std::string& public_key,
-                                   bool create_if_missing);
+  static bool AnyLedgerEntry(
+      const PrefService& local_state,
+      base::FunctionRef<bool(const ComponentContext&)> predicate);
+
+  ComponentContext& GetMutableContextChecked(const std::string& public_key);
+  ComponentContext& GetOrCreateContext(const std::string& public_key);
+  void SaveContexts(const std::vector<std::string>& public_keys);
 
   raw_ref<PrefService> local_state_;
   base::flat_map<std::string, ComponentContext> component_contexts_;

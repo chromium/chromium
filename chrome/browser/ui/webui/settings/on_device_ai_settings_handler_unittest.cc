@@ -11,7 +11,6 @@
 
 #include "base/byte_size.h"
 #include "base/callback_list.h"
-#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -180,22 +179,14 @@ class OnDeviceAiSettingsHandlerTest : public testing::Test {
   void SetInstalledLedgerEntry(const std::string& key) {
     optimization_guide::AssetLedger ledger(*local_state());
     ledger.Load();
-    optimization_guide::AssetLedger::ComponentContext* context =
-        ledger.GetOrCreateContext(key);
-    context->SetAssetId("gemma4_component");
-    context->SetRegistering("1.0.0.0");
-    context->SetReady(base::FilePath(), base::Version("1.0.0.0"));
-    ledger.SaveContexts({key});
+    ledger.SetOrphaned(key, base::Version("1.0.0.0"));
   }
 
   void MarkLedgerEntryUninstalling(const std::string& key) {
     optimization_guide::AssetLedger ledger(*local_state());
     ledger.Load();
-    optimization_guide::AssetLedger::ComponentContext* context =
-        ledger.GetOrCreateContext(key);
-    context->SetUninstalling(
-        optimization_guide::Manifest::UninstallReason::kDisallowedByUser);
-    ledger.SaveContexts({key});
+    ledger.SetUninstalling(
+        key, optimization_guide::Manifest::UninstallReason::kDisallowedByUser);
   }
 
  private:

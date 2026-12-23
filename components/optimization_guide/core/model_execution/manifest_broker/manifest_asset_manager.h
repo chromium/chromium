@@ -190,7 +190,7 @@ class ManifestAssetManager : public UsageTracker::Observer,
 
   // Returns whether any manifest capability with a known model ID and valid UI
   // metadata has an in-flight registration whose on-disk state has not yet
-  // settled (`ComponentState::kRegistering`).
+  // settled (`is_registering()`).
   bool HasPendingCapabilityRegistrations() const;
 
   // ManifestAssetManagerDelegate::AssetManager:
@@ -228,7 +228,6 @@ class ManifestAssetManager : public UsageTracker::Observer,
   void UninstallCapability(OnDeviceBaseModel base_model);
 
  private:
-  using ComponentState = AssetLedger::ComponentState;
   using ComponentContext = AssetLedger::ComponentContext;
 
   struct UseCaseProgressManager {
@@ -306,14 +305,15 @@ class ManifestAssetManager : public UsageTracker::Observer,
   bool ShouldRequestForegroundDownload(const ComponentContext& context) const;
   bool AnyAssetIsUserBlockingAndNotReady() const;
   void MaybeStartForegroundDownload(const std::string& public_key,
-                                    ComponentContext& context);
+                                    const ComponentContext& context);
   void UpdateRetryTimer();
   void OnRetryTimerFired();
 
   bool IsEvictionEnabled() const;
 
-  void RecordRegistrationMode(ComponentContext& context,
-                              RegistrationMode mode) const;
+  void RecordRegistrationMode(const std::string& public_key,
+                              const ComponentContext& context,
+                              RegistrationMode mode);
   void RecordEvictableAssetsCount() const;
   Manifest::UninstallReason RecordUninstallReason(
       const ComponentContext& context,
