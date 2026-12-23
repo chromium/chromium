@@ -1760,6 +1760,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/automotivetoolbar/EdgeSwipeGestureDetectorUnitTest.java",
       "src/org/chromium/chrome/browser/background_task_scheduler/NativeBackgroundTaskTest.java",
       "src/org/chromium/chrome/browser/backup/ChromeBackupAgentTest.java",
+      "src/org/chromium/chrome/browser/backup/ChromeBackupWatcherTest.java",
       "src/org/chromium/chrome/browser/backup/IntPrefBackupSerializerTest.java",
       "src/org/chromium/chrome/browser/base/DexFixerTest.java",
       "src/org/chromium/chrome/browser/base/SplitChromeApplicationTest.java",

@@ -9,6 +9,8 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.app.backup.BackupManager;
 import android.content.Context;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
@@ -36,9 +38,12 @@ class ChromeBackupWatcher {
     private final BackupManager mBackupManager;
     private final PrefChangeRegistrar mPrefChangeRegistrar;
     private final SharedPreferenceObserver mPreferenceObserver;
+    private final IdentityManager mIdentityManager;
+    private final IdentityManager.Observer mIdentityManagerObserver;
 
     @CalledByNative
-    private ChromeBackupWatcher(@JniType("Profile*") Profile profile) {
+    @VisibleForTesting
+    ChromeBackupWatcher(@JniType("Profile*") Profile profile) {
         Context context = ContextUtils.getApplicationContext();
         assert context != null;
 
@@ -66,20 +71,24 @@ class ChromeBackupWatcher {
         IdentityManager identityManager =
                 IdentityServicesProvider.get().getIdentityManager(profile);
         assumeNonNull(identityManager);
-        identityManager.addObserver(
+        mIdentityManager = identityManager;
+        mIdentityManagerObserver =
                 new IdentityManager.Observer() {
                     @Override
                     public void onPrimaryAccountChanged(PrimaryAccountChangeEvent eventDetails) {
                         onBackupPrefsChanged();
                     }
-                });
+                };
+        mIdentityManager.addObserver(mIdentityManagerObserver);
     }
 
     @CalledByNative
-    private void destroy() {
+    @VisibleForTesting
+    void destroy() {
         assert mPrefChangeRegistrar != null;
         mPrefChangeRegistrar.destroy();
         mPreferenceObserver.destroy();
+        mIdentityManager.removeObserver(mIdentityManagerObserver);
     }
 
     private void onBackupPrefsChanged() {
