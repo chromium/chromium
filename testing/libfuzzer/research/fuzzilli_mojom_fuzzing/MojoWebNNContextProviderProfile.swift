@@ -2901,9 +2901,6 @@ private let MojoString_BlinkMojomWebNNTensorTokenMojoMapGenerator = CodeGenerato
 /// Enumerations
 ///
 extension ILType {
-    fileprivate static let jsWebnnMojomDevice: ILType = .intEnumeration(
-        ofName: "webnn.mojom.Device",
-        withValues: [0, 1, 2])
     fileprivate static let jsWebnnMojomCreateContextOptions_PowerPreference: ILType = .intEnumeration(
         ofName: "webnn.mojom.CreateContextOptions_PowerPreference",
         withValues: [0, 1, 2])
@@ -3669,7 +3666,6 @@ let mojoWebNNContextProviderProfile = Profile(
     additionalBuiltins: mojoBuiltins.merging(commonMojoBuiltins) { (existing, _) in existing },
     additionalObjectGroups: mojoObjectGroups,
     additionalEnumerations: [
-        .jsWebnnMojomDevice,
         .jsWebnnMojomCreateContextOptions_PowerPreference,
         .jsWebnnMojomDataType,
         .jsWebnnMojomOperand_Kind,
