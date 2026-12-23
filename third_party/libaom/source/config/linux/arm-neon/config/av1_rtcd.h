@@ -216,7 +216,8 @@ void av1_cost_tokens_from_cdf_inv_batch_c(int *costs, int costs_stride, const ui
 #define av1_cost_tokens_from_cdf_inv_batch av1_cost_tokens_from_cdf_inv_batch_c
 
 int av1_diamond_search_sad_c(FULLPEL_MV start_mv, unsigned int start_mv_sad, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int tot_steps, int *num00, FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
-#define av1_diamond_search_sad av1_diamond_search_sad_c
+int av1_diamond_search_sad_neon(FULLPEL_MV start_mv, unsigned int start_mv_sad, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int tot_steps, int *num00, FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
+#define av1_diamond_search_sad av1_diamond_search_sad_neon
 
 void av1_dist_wtd_convolve_2d_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 void av1_dist_wtd_convolve_2d_neon(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
