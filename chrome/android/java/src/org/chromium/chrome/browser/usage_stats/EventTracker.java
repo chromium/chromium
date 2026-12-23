@@ -25,6 +25,7 @@ import java.util.function.Function;
 public class EventTracker {
     private final UsageStatsBridge mBridge;
     private final Promise<List<WebsiteEvent>> mRootPromise;
+    private boolean mIsDestroyed;
 
     public EventTracker(UsageStatsBridge bridge) {
         mBridge = bridge;
@@ -36,6 +37,11 @@ public class EventTracker {
         mRootPromise.except(CallbackUtils.<@Nullable Exception>emptyCallback());
         mBridge.getAllEvents(
                 (result) -> {
+                    if (!mRootPromise.isPending()) return;
+                    if (isDestroyed()) {
+                        mRootPromise.fulfill(new ArrayList<>());
+                        return;
+                    }
                     List<WebsiteEvent> events = new ArrayList<>(result.size());
                     for (WebsiteEventProtos.WebsiteEvent protoEvent : result) {
                         events.add(
@@ -48,12 +54,26 @@ public class EventTracker {
                 });
     }
 
+    /** Marks this tracker as destroyed and settles any pending initial load. */
+    void destroy() {
+        mIsDestroyed = true;
+        if (mRootPromise.isPending()) {
+            mRootPromise.fulfill(new ArrayList<>());
+        }
+    }
+
+    private boolean isDestroyed() {
+        return mIsDestroyed || mBridge.isDestroyed();
+    }
+
     /** Query all events in the half-open range [start, end) */
     public Promise<List<WebsiteEvent>> queryWebsiteEvents(long start, long end) {
         assert start < end;
+        if (isDestroyed()) return Promise.fulfilled(new ArrayList<>());
         return mRootPromise.then(
                 (Function<List<WebsiteEvent>, List<WebsiteEvent>>)
                         (result) -> {
+                            if (isDestroyed()) return new ArrayList<>();
                             UsageStatsMetricsReporter.reportMetricsEvent(
                                     UsageStatsMetricsEvent.QUERY_EVENTS);
                             List<WebsiteEvent> sublist = sublistFromTimeRange(start, end, result);
@@ -69,9 +89,14 @@ public class EventTracker {
      * succeeds, and rejected if persistence fails.
      */
     public Promise<@Nullable Void> addWebsiteEvent(WebsiteEvent event) {
+        if (isDestroyed()) return Promise.rejected();
         final Promise<@Nullable Void> writePromise = new Promise<>();
         mRootPromise.then(
                 (result) -> {
+                    if (isDestroyed()) {
+                        writePromise.reject();
+                        return;
+                    }
                     List<WebsiteEventProtos.WebsiteEvent> eventsList =
                             Collections.singletonList(getProtoEvent(event));
                     mBridge.addEvents(
@@ -92,9 +117,14 @@ public class EventTracker {
 
     /** Remove every item in the list of events. */
     public Promise<@Nullable Void> clearAll() {
+        if (isDestroyed()) return Promise.rejected();
         final Promise<@Nullable Void> writePromise = new Promise<>();
         mRootPromise.then(
                 (result) -> {
+                    if (isDestroyed()) {
+                        writePromise.reject();
+                        return;
+                    }
                     mBridge.deleteAllEvents(
                             (didSucceed) -> {
                                 if (didSucceed) {
@@ -111,9 +141,14 @@ public class EventTracker {
 
     /** Removes items in the list in the half-open range [startTimeMs, endTimeMs). */
     public Promise<@Nullable Void> clearRange(long startTimeMs, long endTimeMs) {
+        if (isDestroyed()) return Promise.rejected();
         final Promise<@Nullable Void> writePromise = new Promise<>();
         mRootPromise.then(
                 (result) -> {
+                    if (isDestroyed()) {
+                        writePromise.reject();
+                        return;
+                    }
                     mBridge.deleteEventsInRange(
                             startTimeMs,
                             endTimeMs,
@@ -132,9 +167,14 @@ public class EventTracker {
 
     /** Clear any events that have a domain in fqdns. */
     public Promise<@Nullable Void> clearDomains(List<String> fqdns) {
+        if (isDestroyed()) return Promise.rejected();
         final Promise<@Nullable Void> writePromise = new Promise<>();
         mRootPromise.then(
                 (result) -> {
+                    if (isDestroyed()) {
+                        writePromise.reject();
+                        return;
+                    }
                     mBridge.deleteEventsWithMatchingDomains(
                             fqdns.toArray(new String[fqdns.size()]),
                             (didSucceed) -> {

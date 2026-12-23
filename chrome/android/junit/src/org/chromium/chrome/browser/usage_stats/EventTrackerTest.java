@@ -5,11 +5,15 @@
 package org.chromium.chrome.browser.usage_stats;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -22,12 +26,14 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
+import org.chromium.base.Promise;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Unit tests for EventTracker. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -178,6 +184,47 @@ public class EventTrackerTest {
         resolveDeleteCallback();
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(Arrays.asList(mDeletedDomainsListCaptor.getValue()), deletedDomains);
+    }
+
+    @Test
+    public void testOperationsAfterBridgeDestroyed() {
+        resolveLoadCallback();
+        addEntries(1, 1L, 0L, "a.com");
+        when(mBridge.isDestroyed()).thenReturn(true);
+
+        AtomicReference<List<WebsiteEvent>> result = new AtomicReference<>();
+        mEventTracker.queryWebsiteEvents(0L, 100L).then(result::set);
+        Promise<Void> add =
+                mEventTracker.addWebsiteEvent(
+                        new WebsiteEvent(10L, "a.com", WebsiteEvent.EventType.START));
+        Promise<Void> clearAll = mEventTracker.clearAll();
+        Promise<Void> clearRange = mEventTracker.clearRange(0L, 50L);
+        Promise<Void> clearDomains = mEventTracker.clearDomains(Arrays.asList("a.com"));
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertTrue(result.get().isEmpty());
+        assertTrue(add.isRejected());
+        assertTrue(clearAll.isRejected());
+        assertTrue(clearRange.isRejected());
+        assertTrue(clearDomains.isRejected());
+        verify(mBridge, never()).deleteAllEvents(any());
+        verify(mBridge, never()).deleteEventsInRange(anyLong(), anyLong(), any());
+        verify(mBridge, never()).deleteEventsWithMatchingDomains(any(), any());
+    }
+
+    @Test
+    public void testDestroy_settlesPendingOperations() {
+        AtomicReference<List<WebsiteEvent>> result = new AtomicReference<>();
+        mEventTracker.queryWebsiteEvents(0L, 100L).then(result::set);
+        Promise<Void> clear = mEventTracker.clearAll();
+
+        mEventTracker.destroy();
+        RobolectricUtil.runAllBackgroundAndUi();
+        resolveLoadCallback();
+
+        assertTrue(result.get().isEmpty());
+        assertTrue(clear.isRejected());
+        verify(mBridge, never()).deleteAllEvents(any());
     }
 
     private void addEntries(int quantity, long stepSize, long startTime, String fqdn) {

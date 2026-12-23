@@ -29,15 +29,19 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.Shadows;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy.StatusBarNotificationProxy;
 import org.chromium.components.browser_ui.notifications.MockNotificationManagerProxy;
 import org.chromium.components.browser_ui.notifications.NotificationMetadata;
 import org.chromium.components.browser_ui.notifications.NotificationWrapper;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @RunWith(BaseRobolectricTestRunner.class)
@@ -113,6 +117,32 @@ public class NotificationSuspenderUnitTest {
     private static Bitmap createTestBitmap(int color) {
         int[] colors = {color};
         return Bitmap.createBitmap(colors, 1, 1, Bitmap.Config.ALPHA_8);
+    }
+
+    @Test
+    public void testSuspendNotificationsFromDomains_SkipsAfterProfileShutdown() {
+        AtomicReference<Callback<List<? extends StatusBarNotificationProxy>>> callback =
+                new AtomicReference<>();
+        mFakeNotificationManager =
+                new MockNotificationManagerProxy() {
+                    @Override
+                    public void getActiveNotifications(
+                            Callback<List<? extends StatusBarNotificationProxy>> cb) {
+                        callback.set(cb);
+                    }
+                };
+        mNotificationSuspender =
+                new NotificationSuspender(mProfile, getContext(), mFakeNotificationManager);
+        populateTestNotifications();
+        int initialCount = getActiveNotificationIds().length;
+
+        mNotificationSuspender.suspendNotificationsFromDomains(
+                Collections.singletonList(TEST_DOMAIN));
+        Mockito.when(mProfile.shutdownStarted()).thenReturn(true);
+        callback.get().onResult(mFakeNotificationManager.getNotifications());
+
+        Mockito.verifyNoInteractions(mNotificationSuspenderJniMock);
+        Assert.assertEquals(initialCount, getActiveNotificationIds().length);
     }
 
     /**

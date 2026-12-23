@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.usage_stats;
 
 import android.app.Activity;
+import android.util.ArrayMap;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -26,6 +27,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -46,11 +48,13 @@ public class UsageStatsService implements Destroyable {
     private final TokenTracker mTokenTracker;
     private final UsageStatsBridge mBridge;
     // PageViewObservers are scoped to a given ChromeTabbedActivity, but UsageStatsService isn't.
-    // We hold strong references here and destroy each observer when its owning Activity is
-    // destroyed (see createPageViewObserver()).
-    private final List<PageViewObserver> mPageViewObservers;
+    // Maps each observer to its cleanup action (unregistering from ActivityLifecycleDispatcher and
+    // destroying the observer) so whichever of the Activity or Profile is destroyed first tears it
+    // down without retaining the other.
+    private final Map<PageViewObserver, Runnable> mPageViewObservers;
 
     private final DigitalWellbeingClient mClient;
+    private boolean mIsDestroyed;
 
     /** Return the {@link UsageStatsService} for the given {@link Profile}. */
     public static UsageStatsService getForProfile(Profile profile) {
@@ -88,7 +92,7 @@ public class UsageStatsService implements Destroyable {
         mEventTracker = new EventTracker(mBridge);
         mSuspensionTracker = new SuspensionTracker(mBridge, mProfile);
         mTokenTracker = new TokenTracker(mBridge);
-        mPageViewObservers = new ArrayList<>();
+        mPageViewObservers = new ArrayMap<>();
 
         DigitalWellbeingClient client = ServiceLoaderUtil.maybeCreate(DigitalWellbeingClient.class);
         if (client == null) {
@@ -106,7 +110,21 @@ public class UsageStatsService implements Destroyable {
 
     @Override
     public void destroy() {
+        ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
+        mIsDestroyed = true;
+
+        List<Runnable> cleanups = new ArrayList<>(mPageViewObservers.values());
+        mPageViewObservers.clear();
+        for (Runnable cleanup : cleanups) {
+            cleanup.run();
+        }
+
+        // Native teardown cancels pending database callbacks. Unblock reads and reject writes.
         mBridge.destroy();
+        mEventTracker.destroy();
+        mTokenTracker.destroy();
+        mSuspensionTracker.destroy();
     }
 
     public SuspensionTracker getSuspensionTracker() {
@@ -120,14 +138,16 @@ public class UsageStatsService implements Destroyable {
      * @param lifecycleDispatcher The lifecycle dispatcher for {@code activity}.
      * @param activityTabProvider The provider of the active tab for the activity.
      * @param tabContentManagerSupplier Supplier of the manager providing tab thumbnail snapshots.
-     * @return The created PageViewObserver instance.
+     * @return The observer, or null if the service or Activity is shutting down.
      */
-    private PageViewObserver createPageViewObserver(
+    @VisibleForTesting
+    @Nullable PageViewObserver createPageViewObserver(
             Activity activity,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             ActivityTabProvider activityTabProvider,
             Supplier<TabContentManager> tabContentManagerSupplier) {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed || lifecycleDispatcher.isActivityFinishingOrDestroyed()) return null;
         PageViewObserver observer =
                 new PageViewObserver(
                         activity,
@@ -136,29 +156,40 @@ public class UsageStatsService implements Destroyable {
                         mTokenTracker,
                         mSuspensionTracker,
                         tabContentManagerSupplier);
-        mPageViewObservers.add(observer);
-        // Tie the observer's lifetime to the Activity: when the Activity is destroyed, drop our
-        // strong reference and destroy the observer so it releases its references to the Activity.
-        lifecycleDispatcher.register(
+        // Tie the observer's lifetime to both the Activity and this UsageStatsService: whichever
+        // is destroyed first unregisters the DestroyObserver and destroys the observer so neither
+        // retains the other.
+        DestroyObserver destroyObserver =
                 new DestroyObserver() {
                     @Override
                     public void onDestroy() {
                         mPageViewObservers.remove(observer);
                         observer.destroy();
                     }
+                };
+        lifecycleDispatcher.register(destroyObserver);
+        mPageViewObservers.put(
+                observer,
+                () -> {
+                    lifecycleDispatcher.unregister(destroyObserver);
+                    observer.destroy();
                 });
         return observer;
     }
 
-    /** @return Whether the user has authorized DW to access usage stats data. */
+    /**
+     * @return Whether the user has authorized DW to access usage stats data.
+     */
     boolean getOptInState() {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return false;
         return UserPrefs.get(mProfile).getBoolean(Pref.USAGE_STATS_ENABLED);
     }
 
     /** Sets the user's opt in state. */
     void setOptInState(boolean state) {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
         boolean oldState = getOptInState();
         if (oldState == state) return;
 
@@ -231,30 +262,18 @@ public class UsageStatsService implements Destroyable {
 
     public void onAllHistoryDeleted() {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
         UsageStatsMetricsReporter.reportMetricsEvent(UsageStatsMetricsEvent.CLEAR_ALL_HISTORY);
         if (getOptInState()) {
             mClient.notifyAllHistoryCleared();
         }
-        mEventTracker
-                .clearAll()
-                .except(
-                        (exception) -> {
-                            // Retry once; if the subsequent attempt fails, log the failure and move
-                            // on.
-                            mEventTracker
-                                    .clearAll()
-                                    .except(
-                                            (exceptionInner) -> {
-                                                Log.e(
-                                                        TAG,
-                                                        "Failed to clear all events for history"
-                                                                + " deletion");
-                                            });
-                        });
+        clearWithRetryOnce(
+                mEventTracker::clearAll, "Failed to clear all events for history deletion");
     }
 
     public void onHistoryDeletedInRange(long startTimeMs, long endTimeMs) {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
         UsageStatsMetricsReporter.reportMetricsEvent(UsageStatsMetricsEvent.CLEAR_HISTORY_RANGE);
         // endTimeMs could be Long.MAX_VALUE, which doesn't play well when converting into a
         // Timestamp proto. It doesn't make any sense to delete into the future, so we can
@@ -263,45 +282,32 @@ public class UsageStatsService implements Destroyable {
         if (getOptInState()) {
             mClient.notifyHistoryDeletion(startTimeMs, effectiveEndTimeMs);
         }
-        mEventTracker
-                .clearRange(startTimeMs, effectiveEndTimeMs)
-                .except(
-                        (exception) -> {
-                            // Retry once; if the subsequent attempt fails, log the failure and move
-                            // on.
-                            mEventTracker
-                                    .clearRange(startTimeMs, endTimeMs)
-                                    .except(
-                                            (exceptionInner) -> {
-                                                Log.e(
-                                                        TAG,
-                                                        "Failed to clear range of events for"
-                                                                + " history deletion");
-                                            });
-                        });
+        clearWithRetryOnce(
+                () -> mEventTracker.clearRange(startTimeMs, effectiveEndTimeMs),
+                "Failed to clear range of events for history deletion");
     }
 
     public void onHistoryDeletedForDomains(List<String> fqdns) {
         ThreadUtils.assertOnUiThread();
+        if (mIsDestroyed) return;
         UsageStatsMetricsReporter.reportMetricsEvent(UsageStatsMetricsEvent.CLEAR_HISTORY_DOMAIN);
         if (getOptInState()) {
             mClient.notifyHistoryDeletion(fqdns);
         }
-        mEventTracker
-                .clearDomains(fqdns)
+        clearWithRetryOnce(
+                () -> mEventTracker.clearDomains(fqdns),
+                "Failed to clear domain events for history deletion");
+    }
+
+    private void clearWithRetryOnce(
+            Supplier<Promise<@Nullable Void>> clearOp, String errorMessage) {
+        clearOp.get()
                 .except(
                         (exception) -> {
+                            if (mIsDestroyed) return;
                             // Retry once; if the subsequent attempt fails, log the failure and move
                             // on.
-                            mEventTracker
-                                    .clearDomains(fqdns)
-                                    .except(
-                                            (exceptionInner) -> {
-                                                Log.e(
-                                                        TAG,
-                                                        "Failed to clear domain events for history"
-                                                                + " deletion");
-                                            });
+                            clearOp.get().except((inner) -> Log.e(TAG, errorMessage));
                         });
     }
 
@@ -329,7 +335,7 @@ public class UsageStatsService implements Destroyable {
     }
 
     private void notifyObserversOfSuspensions(List<String> fqdns, boolean suspended) {
-        for (PageViewObserver observer : mPageViewObservers) {
+        for (PageViewObserver observer : mPageViewObservers.keySet()) {
             for (String fqdn : fqdns) {
                 observer.notifySiteSuspensionChanged(fqdn, suspended);
             }

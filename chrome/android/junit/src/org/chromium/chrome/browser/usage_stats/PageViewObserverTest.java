@@ -105,7 +105,7 @@ public final class PageViewObserverTest {
 
         mActivity = Robolectric.buildActivity(TestActivity.class).get();
 
-        doReturn(false).when(mTab).isIncognito();
+        doReturn(false).when(mTab).isOffTheRecord();
         doReturn(null).when(mTab).getUrl();
         doReturn(mActivity).when(mTab).getContext();
         doReturn(mActivity).when(mTab2).getContext();
@@ -287,7 +287,7 @@ public final class PageViewObserverTest {
         PageViewObserver observer = createPageViewObserver();
         updateUrl(mTab, STARTING_URL, observer);
 
-        doReturn(true).when(mTab2).isIncognito();
+        doReturn(true).when(mTab2).isOffTheRecord();
         doReturn(DIFFERENT_URL).when(mTab2).getUrl();
         changeTab(mTab2);
         verify(mEventTracker, times(0)).addWebsiteEvent(argThat(isStartEvent(DIFFERENT_FQDN)));
@@ -504,6 +504,21 @@ public final class PageViewObserverTest {
         observer2.notifySiteSuspensionChanged(DIFFERENT_FQDN, true);
         verify(supplier2, times(1)).get();
         verify(supplier1, times(1)).get();
+    }
+
+    @Test
+    public void callbacksAfterDestroy_ignored() {
+        PageViewObserver observer = createPageViewObserver();
+        updateUrl(mTab, STARTING_URL, observer);
+        reset(mEventTracker);
+
+        observer.destroy();
+        observer.destroy();
+
+        onHidden(mTab, TabHidingType.ACTIVITY_HIDDEN, observer);
+        onShown(mTab, TabSelectionType.FROM_USER, observer);
+        changeTab(mTab2);
+        verify(mEventTracker, never()).addWebsiteEvent(any());
     }
 
     @SuppressWarnings("DirectInvocationOnMock")

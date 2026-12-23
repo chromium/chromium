@@ -77,8 +77,7 @@ public class PageViewObserver implements TabObserver {
 
     /**
      * Releases references to the owning Activity and unregisters from the current Tab. Called by
-     * the owning {@link UsageStatsService} when the Activity that created this observer is
-     * destroyed.
+     * the owning {@link UsageStatsService} when either the Activity or the Profile is destroyed.
      */
     public void destroy() {
         if (mActivity == null) return;
@@ -156,6 +155,7 @@ public class PageViewObserver implements TabObserver {
      * </pre>
      */
     private void updateUrl(@Nullable GURL newUrl) {
+        if (mActivity == null) return;
         String newFqdn = getValidFqdnOrEmptyString(newUrl);
         boolean isSameDomain = newFqdn.equals(mLastFqdn);
         boolean isValidProtocol = newUrl != null && UrlUtilities.isHttpOrHttps(newUrl);
@@ -224,7 +224,7 @@ public class PageViewObserver implements TabObserver {
         mCurrentTab = tab;
         if (mCurrentTab == null) {
             updateUrl(null);
-        } else if (mCurrentTab.isIncognito()) {
+        } else if (mCurrentTab.isOffTheRecord()) {
             updateUrl(null);
             mCurrentTab.removeObserver(this);
         } else if (!mCurrentTab.isHidden()) {

@@ -794,7 +794,7 @@ public class NotificationPlatformBridge {
         CompletableFuture.allOf(webApkPackage, channelId)
                 .thenRun(
                         () -> {
-                            if (mDestroyed) return;
+                            if (mDestroyed || profile.shutdownStarted()) return;
                             if (notificationType == NotificationType.DEVICE_CONNECTION
                                     && !mActiveDeviceNotificationIds.contains(notificationId)) {
                                 return;
@@ -1053,7 +1053,7 @@ public class NotificationPlatformBridge {
         storeNotificationResourcesIfSuspended(identifyingAttributes, profile, notification)
                 .then(
                         (suspended) -> {
-                            if (mDestroyed) return;
+                            if (mDestroyed || profile.shutdownStarted()) return;
                             if (identifyingAttributes.notificationType
                                             == NotificationType.DEVICE_CONNECTION
                                     && !mActiveDeviceNotificationIds.contains(

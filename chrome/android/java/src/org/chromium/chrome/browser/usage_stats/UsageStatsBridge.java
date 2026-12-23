@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /** Provides access to native implementation of usage stats storage. */
 @JNINamespace("usage_stats")
@@ -42,21 +43,33 @@ public class UsageStatsBridge {
         mUsageStatsService = usageStatsService;
     }
 
-    /** Cleans up native side of this bridge. */
+    /** Returns whether the native side of this bridge has been destroyed. */
+    public boolean isDestroyed() {
+        return mNativeUsageStatsBridge == 0;
+    }
+
+    /** Cleans up native side of this bridge. Safe to call multiple times. */
     public void destroy() {
-        assert mNativeUsageStatsBridge != 0;
-        UsageStatsBridgeJni.get().destroy(mNativeUsageStatsBridge);
+        if (isDestroyed()) return;
+        long nativePtr = mNativeUsageStatsBridge;
         mNativeUsageStatsBridge = 0;
+        UsageStatsBridgeJni.get().destroy(nativePtr);
+    }
+
+    private <T> boolean failIfDestroyed(Callback<T> callback, Supplier<T> fallback) {
+        if (!isDestroyed()) return false;
+        callback.onResult(fallback.get());
+        return true;
     }
 
     public void getAllEvents(Callback<List<WebsiteEvent>> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, ArrayList::new)) return;
         UsageStatsBridgeJni.get().getAllEvents(mNativeUsageStatsBridge, callback);
     }
 
     public void queryEventsInRange(
             long startMs, long endMs, Callback<List<WebsiteEvent>> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, ArrayList::new)) return;
         long startSeconds = TimeUnit.MILLISECONDS.toSeconds(startMs);
         long endSeconds = TimeUnit.MILLISECONDS.toSeconds(endMs);
         UsageStatsBridgeJni.get()
@@ -64,7 +77,7 @@ public class UsageStatsBridge {
     }
 
     public void addEvents(List<WebsiteEvent> events, Callback<Boolean> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, () -> false)) return;
 
         byte[][] serializedEvents = new byte[events.size()][];
 
@@ -77,12 +90,12 @@ public class UsageStatsBridge {
     }
 
     public void deleteAllEvents(Callback<Boolean> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, () -> false)) return;
         UsageStatsBridgeJni.get().deleteAllEvents(mNativeUsageStatsBridge, callback);
     }
 
     public void deleteEventsInRange(long startMs, long endMs, Callback<Boolean> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, () -> false)) return;
         long startSeconds = TimeUnit.MILLISECONDS.toSeconds(startMs);
         long endSeconds = TimeUnit.MILLISECONDS.toSeconds(endMs);
         UsageStatsBridgeJni.get()
@@ -90,13 +103,13 @@ public class UsageStatsBridge {
     }
 
     public void deleteEventsWithMatchingDomains(String[] domains, Callback<Boolean> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, () -> false)) return;
         UsageStatsBridgeJni.get()
                 .deleteEventsWithMatchingDomains(mNativeUsageStatsBridge, domains, callback);
     }
 
     public void getAllSuspensions(Callback<List<String>> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, ArrayList::new)) return;
         UsageStatsBridgeJni.get()
                 .getAllSuspensions(
                         mNativeUsageStatsBridge,
@@ -106,17 +119,17 @@ public class UsageStatsBridge {
     }
 
     public void setSuspensions(String[] domains, Callback<Boolean> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, () -> false)) return;
         UsageStatsBridgeJni.get().setSuspensions(mNativeUsageStatsBridge, domains, callback);
     }
 
     public void getAllTokenMappings(Callback<Map<String, String>> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, HashMap::new)) return;
         UsageStatsBridgeJni.get().getAllTokenMappings(mNativeUsageStatsBridge, callback);
     }
 
     public void setTokenMappings(Map<String, String> mappings, Callback<Boolean> callback) {
-        assert mNativeUsageStatsBridge != 0;
+        if (failIfDestroyed(callback, () -> false)) return;
 
         // Split map into separate String arrays of tokens (keys) and FQDNs (values) for passing
         // over JNI bridge.

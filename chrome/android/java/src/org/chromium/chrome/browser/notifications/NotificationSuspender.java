@@ -101,7 +101,7 @@ public class NotificationSuspender {
      * @param notifications The list of notifications whose resources to store.
      */
     public List<String> storeNotificationResources(List<NotificationWrapper> notifications) {
-        if (notifications.isEmpty()) {
+        if (notifications.isEmpty() || (mProfile != null && mProfile.shutdownStarted())) {
             return new ArrayList<>();
         }
 
