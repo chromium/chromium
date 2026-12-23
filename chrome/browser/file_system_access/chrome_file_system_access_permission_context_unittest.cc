@@ -8029,8 +8029,8 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                                   CONTENT_SETTING_BLOCK);
   EXPECT_FALSE(permission_context()->CanRequestObjectPermission(kTestOrigin2));
 
-  // Allowlist providers (`WebUIAllowlist` and `devtools://` scheme allowlist)
-  // retain `ALLOW` and disable persisted-object requests.
+  // Allowlist providers (`WebUIAllowlist`) retain `ALLOW` and disable
+  // persisted-object requests.
   auto* allowlist = WebUIAllowlist::GetOrCreate(browser_context());
   allowlist->RegisterAutoGrantedPermission(
       kChromeOrigin, ContentSettingsType::FILE_SYSTEM_READ_GUARD);
@@ -8048,10 +8048,22 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 
   const url::Origin kDevToolsOrigin =
       url::Origin::Create(GURL("devtools://devtools"));
+  allowlist->RegisterAutoGrantedPermission(
+      kDevToolsOrigin, ContentSettingsType::FILE_SYSTEM_WRITE_GUARD);
   EXPECT_FALSE(
       permission_context()->CanRequestObjectPermission(kDevToolsOrigin));
   auto devtools_write = permission_context()->GetWritePermissionGrant(
       kDevToolsOrigin, kTestPathInfo, HandleType::kFile,
       AccessTrigger::kLoadFromStorage);
   EXPECT_EQ(devtools_write->GetStatus(), PermissionStatus::GRANTED);
+
+  // Remote DevTools frontends are not allowlisted.
+  const url::Origin kDevToolsRemoteOrigin =
+      url::Origin::Create(GURL("devtools://devtools-remote"));
+  EXPECT_TRUE(
+      permission_context()->CanRequestObjectPermission(kDevToolsRemoteOrigin));
+  auto devtools_remote_write = permission_context()->GetWritePermissionGrant(
+      kDevToolsRemoteOrigin, kTestPathInfo, HandleType::kFile,
+      AccessTrigger::kLoadFromStorage);
+  EXPECT_EQ(devtools_remote_write->GetStatus(), PermissionStatus::ASK);
 }

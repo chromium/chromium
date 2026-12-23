@@ -92,9 +92,13 @@ DevToolsUI::DevToolsUI(content::WebUI* web_ui)
     content::URLDataSource::Add(browser_context,
                                 std::make_unique<ThemeSource>(profile));
     WebUIAllowlist::GetOrCreate(browser_context)
-        ->RegisterAutoGrantedPermission(
+        ->RegisterAutoGrantedPermissions(
             url::Origin::Create(GURL(chrome::kChromeUIDevToolsURL)),
-            ContentSettingsType::CLIPBOARD_READ_WRITE);
+            {ContentSettingsType::CLIPBOARD_READ_WRITE,
+             ContentSettingsType::POPUPS, ContentSettingsType::MEDIASTREAM_MIC,
+             ContentSettingsType::MEDIASTREAM_CAMERA,
+             ContentSettingsType::AUTOMATIC_DOWNLOADS,
+             ContentSettingsType::FILE_SYSTEM_WRITE_GUARD});
   }
 }
 

@@ -3201,8 +3201,10 @@ TEST_F(HostContentSettingsMapTest, ShutdownDuringExpirationAsanTest) {
   FastForwardTime(ttl);
 }
 
-// File access is not implemented on Android. Luckily we don't need it for
-// DevTools.
+// `FILE_SYSTEM_WRITE_GUARD` is not scheme-allowlisted for `devtools://` so
+// untrusted remote DevTools frontends do not bypass the default setting;
+// trusted local DevTools (`devtools://devtools`) receives an origin-scoped
+// auto-grant via `WebUIAllowlist` in `DevToolsUI`.
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(HostContentSettingsMapTest, DevToolsFileAccess) {
   TestingProfile profile;
@@ -3210,13 +3212,19 @@ TEST_F(HostContentSettingsMapTest, DevToolsFileAccess) {
       HostContentSettingsMapFactory::GetForProfile(&profile);
 
   GURL devtools_host("devtools://devtools/bundled/devtools_app.html");
+  GURL devtools_remote_host(
+      "devtools://devtools-remote/remote/serve_rev/@12345/devtools_app.html");
   GURL example_host("https://example.com");
 
   host_content_settings_map->SetDefaultContentSetting(
       ContentSettingsType::FILE_SYSTEM_WRITE_GUARD, CONTENT_SETTING_BLOCK);
-  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+  EXPECT_EQ(CONTENT_SETTING_BLOCK,
             host_content_settings_map->GetContentSetting(
                 devtools_host, devtools_host,
+                ContentSettingsType::FILE_SYSTEM_WRITE_GUARD));
+  EXPECT_EQ(CONTENT_SETTING_BLOCK,
+            host_content_settings_map->GetContentSetting(
+                devtools_remote_host, devtools_remote_host,
                 ContentSettingsType::FILE_SYSTEM_WRITE_GUARD));
   EXPECT_EQ(CONTENT_SETTING_BLOCK,
             host_content_settings_map->GetContentSetting(

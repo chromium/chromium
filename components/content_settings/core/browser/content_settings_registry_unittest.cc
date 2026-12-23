@@ -27,6 +27,7 @@ namespace content_settings {
 
 using ::testing::Contains;
 using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 
 class ContentSettingsRegistryTest : public testing::Test {
  protected:
@@ -109,13 +110,48 @@ TEST_F(ContentSettingsRegistryTest, Properties) {
   EXPECT_EQ(website_settings_registry()->Get(ContentSettingsType::COOKIES),
             website_settings_info);
 
+  const ContentSettingsInfo* popups_info =
+      registry()->Get(ContentSettingsType::POPUPS);
+  ASSERT_TRUE(popups_info);
+  EXPECT_THAT(
+      popups_info->permission_settings_info()->allowlisted_primary_schemes(),
+      ElementsAre("chrome", "chrome-extension"));
+
+  const ContentSettingsInfo* mic_info =
+      registry()->Get(ContentSettingsType::MEDIASTREAM_MIC);
+  ASSERT_TRUE(mic_info);
+  EXPECT_THAT(
+      mic_info->permission_settings_info()->allowlisted_primary_schemes(),
+      ElementsAre("chrome"));
+
+  const ContentSettingsInfo* camera_info =
+      registry()->Get(ContentSettingsType::MEDIASTREAM_CAMERA);
+  ASSERT_TRUE(camera_info);
+  EXPECT_THAT(
+      camera_info->permission_settings_info()->allowlisted_primary_schemes(),
+      ElementsAre("chrome"));
+
 #if !BUILDFLAG(IS_IOS)
+  const ContentSettingsInfo* downloads_info =
+      registry()->Get(ContentSettingsType::AUTOMATIC_DOWNLOADS);
+  ASSERT_TRUE(downloads_info);
+  EXPECT_THAT(
+      downloads_info->permission_settings_info()->allowlisted_primary_schemes(),
+      ElementsAre("chrome", "chrome-extension"));
+
   const ContentSettingsInfo* clipboard_info =
       registry()->Get(ContentSettingsType::CLIPBOARD_READ_WRITE);
   ASSERT_TRUE(clipboard_info);
   EXPECT_THAT(
       clipboard_info->permission_settings_info()->allowlisted_primary_schemes(),
       ElementsAre("chrome"));
+
+  const ContentSettingsInfo* file_system_write_info =
+      registry()->Get(ContentSettingsType::FILE_SYSTEM_WRITE_GUARD);
+  ASSERT_TRUE(file_system_write_info);
+  EXPECT_THAT(file_system_write_info->permission_settings_info()
+                  ->allowlisted_primary_schemes(),
+              IsEmpty());
 #endif
 }
 
