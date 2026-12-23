@@ -104,11 +104,9 @@ public class FacilitatedPaymentsPaymentMethodsViewBridge {
      * @param apps User's installed apps which passed from facilitated payments client.
      */
     @CalledByNative
-    @SuppressWarnings("unchecked") // `apps` is Object[] from jobjectArray; cast is unavoidable.
     public void requestShowContentForPaymentLink(
-            @JniType("std::vector") List<Ewallet> eWallets, Object[] apps) {
-        List<ResolveInfo> appList =
-                (apps == null) ? List.of() : (List<ResolveInfo>) (List<?>) Arrays.asList(apps);
+            @JniType("std::vector") List<Ewallet> eWallets, ResolveInfo @Nullable [] apps) {
+        List<ResolveInfo> appList = (apps == null) ? List.of() : Arrays.asList(apps);
         mComponent.showSheetForPaymentLink(eWallets, appList);
     }
 

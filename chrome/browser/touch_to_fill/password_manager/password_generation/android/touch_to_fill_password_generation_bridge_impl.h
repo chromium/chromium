@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_TOUCH_TO_FILL_PASSWORD_MANAGER_PASSWORD_GENERATION_ANDROID_TOUCH_TO_FILL_PASSWORD_GENERATION_BRIDGE_IMPL_H_
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/touch_to_fill/password_manager/password_generation/android/internal/jni/TouchToFillPasswordGenerationBridge_shared_jni.h"
 #include "chrome/browser/touch_to_fill/password_manager/password_generation/android/touch_to_fill_password_generation_bridge.h"
 #include "chrome/browser/touch_to_fill/password_manager/password_generation/android/touch_to_fill_password_generation_delegate.h"
 #include "components/prefs/pref_service.h"
@@ -37,7 +38,8 @@ class TouchToFillPasswordGenerationBridgeImpl
 
  private:
   // The corresponding Java TouchToFillCreditCardViewBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JTouchToFillPasswordGenerationBridge>
+      java_object_;
   // The `delegate_` is the owner of this bridge, so its lifetime is for sure
   // longer than this bridge's lifetime.
   raw_ptr<TouchToFillPasswordGenerationDelegate> delegate_ = nullptr;

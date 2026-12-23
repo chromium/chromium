@@ -259,9 +259,8 @@ TEST_F(AndroidPaymentsWindowManagerTest,
   EXPECT_EQ(test_api(window_manager()).GetMostRecentUrlNavigation(),
             intermediate_url);
 
-  EXPECT_CALL(*mock_controller,
-              OnDismissed(testing::IsNull(), /*dismissed_by_user=*/true,
-                          /*should_reshow=*/true));
+  EXPECT_CALL(*mock_controller, OnDismissed(/*dismissed_by_user=*/true,
+                                            /*should_reshow=*/true));
 
   // Simulate destruction of the tab.
   window_manager().WebContentsDestroyed();
@@ -282,9 +281,8 @@ TEST_F(
   EXPECT_TRUE(
       test_api(window_manager()).GetMostRecentUrlNavigation().is_empty());
 
-  EXPECT_CALL(*mock_controller,
-              OnDismissed(testing::IsNull(), /*dismissed_by_user=*/true,
-                          /*should_reshow=*/true));
+  EXPECT_CALL(*mock_controller, OnDismissed(/*dismissed_by_user=*/true,
+                                            /*should_reshow=*/true));
 
   // Simulate destruction of the tab.
   window_manager().WebContentsDestroyed();

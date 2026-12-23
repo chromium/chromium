@@ -25,24 +25,23 @@ class JniDelegateImpl : public JniDelegate {
   ~JniDelegateImpl() override = default;
 
   void Create(ui::WindowAndroid& window_android) override {
-    java_object_.Reset(Java_NoPasskeysBottomSheetBridge_Constructor(
+    java_object_.Reset(NoPasskeysBottomSheetBridgeJni::New(
         jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(bridge_.get()),
         &window_android));
   }
 
   void Show(const std::string& origin) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_NoPasskeysBottomSheetBridge_show(env, java_object_, origin);
+    java_object_->show(env, origin);
   }
 
   void Dismiss() override {
-    Java_NoPasskeysBottomSheetBridge_dismiss(jni_zero::AttachCurrentThread(),
-                                             java_object_);
+    java_object_->dismiss(jni_zero::AttachCurrentThread());
   }
 
  private:
   // The corresponding Java NoPasskeysBottomSheetBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JNoPasskeysBottomSheetBridge> java_object_;
   // The owning native NoPasskeysBottomSheetBridge.
   raw_ptr<NoPasskeysBottomSheetBridge> bridge_;
 };

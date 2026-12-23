@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/TouchToFillPaymentMethodControllerBridge_shared_jni.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "components/autofill/android/touch_to_fill_keyboard_suppressor.h"
 #include "components/autofill/content/browser/content_autofill_driver_factory.h"
@@ -106,27 +107,21 @@ class TouchToFillPaymentMethodControllerImpl
                                       ContentAutofillDriver& driver) override;
 
   // TouchToFillPaymentMethodViewController:
-  void OnDismissed(JNIEnv* env,
-                   bool dismissed_by_user,
-                   bool should_reshow) override;
-  void ScanCreditCard(JNIEnv* env) override;
-  void ShowPaymentMethodSettings(JNIEnv* env) override;
-  void CreditCardSuggestionSelected(JNIEnv* env,
-                                    const std::string& unique_id,
+  void OnDismissed(bool dismissed_by_user, bool should_reshow) override;
+  void ScanCreditCard() override;
+  void ShowPaymentMethodSettings() override;
+  void CreditCardSuggestionSelected(const std::string& unique_id,
                                     bool is_virtual) override;
-  void BnplSuggestionSelected(JNIEnv* env,
-                              std::optional<int64_t> extracted_amount) override;
-  void LocalIbanSuggestionSelected(JNIEnv* env,
-                                   const std::string& guid) override;
-  void ServerIbanSuggestionSelected(JNIEnv* env, long instrument_id) override;
-  void LoyaltyCardSuggestionSelected(JNIEnv* env,
-                                     const LoyaltyCard& loyalty_card) override;
-  void OnBnplIssuerSuggestionSelected(JNIEnv* env,
-                                      const std::string& issuer_id) override;
-  void OnBnplTosAccepted(JNIEnv* env) override;
-  void OnUserDecisionToUseSavedCards(JNIEnv* env) override;
+  void BnplSuggestionSelected(std::optional<int64_t> extracted_amount) override;
+  void LocalIbanSuggestionSelected(const std::string& guid) override;
+  void ServerIbanSuggestionSelected(long instrument_id) override;
+  void LoyaltyCardSuggestionSelected(const LoyaltyCard& loyalty_card) override;
+  void OnBnplIssuerSuggestionSelected(const std::string& issuer_id) override;
+  void OnBnplTosAccepted() override;
+  void OnUserDecisionToUseSavedCards() override;
   int GetJavaResourceId(int native_resource_id) const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JTouchToFillPaymentMethodControllerBridge>
+  GetJavaObject() override;
   void ResetJavaObject();
 
   TouchToFillKeyboardSuppressor& keyboard_suppressor_for_test() {
@@ -150,7 +145,8 @@ class TouchToFillPaymentMethodControllerImpl
   // View that displays the surface, owned by `this`.
   std::unique_ptr<TouchToFillPaymentMethodView> view_;
   // The corresponding Java TouchToFillPaymentMethodControllerBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JTouchToFillPaymentMethodControllerBridge>
+      java_object_;
   // Suppresses the keyboard between
   // AutofillManager::Observer::On{Before,After}AskForValuesToFill() events if
   // TTF may be shown.

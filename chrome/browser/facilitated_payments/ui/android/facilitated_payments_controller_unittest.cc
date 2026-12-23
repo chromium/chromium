@@ -4,6 +4,8 @@
 
 #include "chrome/browser/facilitated_payments/ui/android/facilitated_payments_controller.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 #include <tuple>
@@ -142,7 +144,7 @@ TEST_F(FacilitatedPaymentsControllerTest, onBankAccountSelected) {
   EXPECT_CALL(mock_on_payment_account_selected,
               Run(/*selected_bank_account_id=*/100L));
 
-  controller_->OnBankAccountSelected(nullptr, 100L);
+  controller_->OnBankAccountSelected(/*instrument_id=*/100L);
 }
 
 // Test controller forwards call for showing the progress screen to the view.
@@ -185,11 +187,9 @@ TEST_F(FacilitatedPaymentsControllerTest, OnPixAccountLinkingPromptAccepted) {
   EXPECT_CALL(mock_on_declined, Run).Times(0);
 
   controller_->OnAccountLinkingPromptAction(
-      /*env=*/nullptr,
-      /*type=*/
-      static_cast<jint>(payments::facilitated::FacilitatedPaymentsType::kPix),
-      /*action=*/
-      static_cast<jint>(
+      /*type=*/static_cast<int32_t>(
+          payments::facilitated::FacilitatedPaymentsType::kPix),
+      /*action=*/static_cast<int32_t>(
           payments::facilitated::AccountLinkingPromptUserAction::kAccepted));
 
   histogram_tester.ExpectUniqueSample(
@@ -217,11 +217,9 @@ TEST_F(FacilitatedPaymentsControllerTest, OnPixAccountLinkingPromptDeclined) {
   EXPECT_CALL(mock_on_declined, Run());
 
   controller_->OnAccountLinkingPromptAction(
-      /*env=*/nullptr,
-      /*type=*/
-      static_cast<jint>(payments::facilitated::FacilitatedPaymentsType::kPix),
-      /*action=*/
-      static_cast<jint>(
+      /*type=*/static_cast<int32_t>(
+          payments::facilitated::FacilitatedPaymentsType::kPix),
+      /*action=*/static_cast<int32_t>(
           payments::facilitated::AccountLinkingPromptUserAction::kDeclined));
 
   histogram_tester.ExpectUniqueSample(
@@ -242,11 +240,9 @@ TEST_F(FacilitatedPaymentsControllerTest, OnPixAccountLinkingPromptDismissed) {
       kTestStrikeCount, "test@gmail.com", base::DoNothing(), base::DoNothing());
 
   controller_->OnAccountLinkingPromptAction(
-      /*env=*/nullptr,
-      /*type=*/
-      static_cast<jint>(payments::facilitated::FacilitatedPaymentsType::kPix),
-      /*action=*/
-      static_cast<jint>(
+      /*type=*/static_cast<int32_t>(
+          payments::facilitated::FacilitatedPaymentsType::kPix),
+      /*action=*/static_cast<int32_t>(
           payments::facilitated::AccountLinkingPromptUserAction::kDismissed));
 
   histogram_tester.ExpectUniqueSample(
@@ -354,9 +350,8 @@ TEST_F(FacilitatedPaymentsControllerTest,
 
   // Trigger an asynchronous close (e.g. user closed the tab, destroying the
   // view).
-  controller_->OnUiEvent(
-      nullptr, static_cast<int32_t>(
-                   payments::facilitated::UiEvent::kScreenClosedNotByUser));
+  controller_->OnUiEvent(static_cast<int32_t>(
+      payments::facilitated::UiEvent::kScreenClosedNotByUser));
 }
 
 // Test that the view is able to process requests to show different screens back
@@ -421,7 +416,7 @@ TEST_P(FacilitatedPaymentsControllerTestForUiEvents, OnUiEvent) {
     EXPECT_CALL(*mock_view_, OnDismissed).Times(2);
   }
 
-  controller_->OnUiEvent(nullptr, static_cast<int32_t>(ui_event()));
+  controller_->OnUiEvent(static_cast<int32_t>(ui_event()));
 }
 
 // Test controller forwards call for showing the payment link FOP selector to
@@ -490,7 +485,7 @@ TEST_F(FacilitatedPaymentsControllerTest, OnEwalletSelected) {
           testing::Field(&payments::facilitated::SelectedFopData::instrument_id,
                          100L))));
 
-  controller_->OnEwalletSelected(nullptr, 100L);
+  controller_->OnEwalletSelected(/*instrument_id=*/100L);
 }
 
 // Test OnPaymentAppSelected method.
@@ -543,7 +538,7 @@ TEST_P(FacilitatedPaymentsControllerTestForAccountLinkingType,
   base::HistogramTester histogram_tester;
 
   controller_->OnAccountLinkingPromptShown(
-      /*env=*/nullptr, /*type=*/static_cast<jint>(GetPaymentType()));
+      /*type=*/static_cast<int32_t>(GetPaymentType()));
 
   std::string histogram_prefix =
       GetPaymentType() == payments::facilitated::FacilitatedPaymentsType::kPix
@@ -620,8 +615,8 @@ TEST_P(FacilitatedPaymentsControllerTestForAccountLinkingAction,
   }
 
   controller_->OnAccountLinkingPromptAction(
-      /*env=*/nullptr, /*type=*/static_cast<jint>(GetPaymentType()),
-      /*action=*/static_cast<jint>(GetUserAction()));
+      /*type=*/static_cast<int32_t>(GetPaymentType()),
+      /*action=*/static_cast<int32_t>(GetUserAction()));
 
   std::string user_action_histogram =
       GetPaymentType() == payments::facilitated::FacilitatedPaymentsType::kPix

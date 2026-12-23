@@ -38,32 +38,29 @@ using password_manager::UiCredential;
 
 namespace {
 
-UiCredential ConvertJavaCredential(JNIEnv* env, JavaRef<jobject> credential) {
+UiCredential ConvertJavaCredential(JNIEnv* env,
+                                   JavaRef<JCredential> credential) {
   return UiCredential(
-      Java_Credential_getUsername(env, credential),
-      password_manager::PasswordString(
-          Java_Credential_getPassword(env, credential)),
-      url::Origin::Create(GURL(Java_Credential_getOriginUrl(env, credential))),
-      Java_Credential_getDisplayName(env, credential),
+      credential->getUsername(env),
+      password_manager::PasswordString(credential->getPassword(env)),
+      url::Origin::Create(GURL(credential->getOriginUrl(env))),
+      credential->getDisplayName(env),
       static_cast<password_manager_util::GetLoginMatchType>(
-          Java_Credential_getMatchType(env, credential)),
+          credential->getMatchType(env)),
       base::Time::FromMillisecondsSinceUnixEpoch(
-          Java_Credential_lastUsedMsSinceEpoch(env, credential)),
-      UiCredential::IsBackupCredential(
-          Java_Credential_isBackupCredential(env, credential)));
+          credential->lastUsedMsSinceEpoch(env)),
+      UiCredential::IsBackupCredential(credential->isBackupCredential(env)));
 }
 
-PasskeyCredential ConvertJavaWebauthnCredential(JNIEnv* env,
-                                                JavaRef<jobject> credential) {
+PasskeyCredential ConvertJavaWebauthnCredential(
+    JNIEnv* env,
+    JavaRef<JWebauthnCredential> credential) {
   return PasskeyCredential(
       PasskeyCredential::Source::kAndroidPhone,
-      PasskeyCredential::RpId(Java_WebauthnCredential_getRpId(env, credential)),
-      PasskeyCredential::CredentialId(
-          Java_WebauthnCredential_getCredentialId(env, credential)),
-      PasskeyCredential::UserId(
-          Java_WebauthnCredential_getUserId(env, credential)),
-      PasskeyCredential::Username(
-          Java_WebauthnCredential_getUsername(env, credential)));
+      PasskeyCredential::RpId(credential->getRpId(env)),
+      PasskeyCredential::CredentialId(credential->getCredentialId(env)),
+      PasskeyCredential::UserId(credential->getUserId(env)),
+      PasskeyCredential::Username(credential->getUsername(env)));
 }
 
 }  // namespace
@@ -75,8 +72,7 @@ TouchToFillPasswordManagerViewImpl::TouchToFillPasswordManagerViewImpl(
 TouchToFillPasswordManagerViewImpl::~TouchToFillPasswordManagerViewImpl() {
   if (java_object_internal_) {
     // Don't create an object just for destruction.
-    Java_TouchToFillPasswordManagerBridge_destroy(AttachCurrentThread(),
-                                                  java_object_internal_);
+    java_object_internal_->destroy(AttachCurrentThread());
   }
 }
 
@@ -97,14 +93,14 @@ bool TouchToFillPasswordManagerViewImpl::Show(
   // Serialize the |credentials| span into a Java array and instruct the bridge
   // to show it together with |display_origin| to the user.
   JNIEnv* env = AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobjectArray> credential_array =
-      Java_TouchToFillPasswordManagerBridge_createCredentialArray(
+  jni_zero::ScopedJavaLocalRef<JArray<JCredentialBase>> credential_array =
+      TouchToFillPasswordManagerBridgeJni::createCredentialArray(
           env, credentials.size());
 
   for (size_t i = 0; i < credentials.size(); ++i) {
     if (auto* credential =
             std::get_if<password_manager::UiCredential>(&credentials[i])) {
-      Java_TouchToFillPasswordManagerBridge_insertCredential(
+      TouchToFillPasswordManagerBridgeJni::insertCredential(
           env, credential_array, i, credential->username(),
           credential->password().value(), GetDisplayUsername(*credential),
           credential->origin().Serialize(), credential->display_name(),
@@ -117,16 +113,15 @@ bool TouchToFillPasswordManagerViewImpl::Show(
     } else {
       const PasskeyCredential& passkey_credential =
           std::get<PasskeyCredential>(credentials[i]);
-      Java_TouchToFillPasswordManagerBridge_insertWebAuthnCredential(
+      TouchToFillPasswordManagerBridgeJni::insertWebAuthnCredential(
           env, credential_array, i, passkey_credential.rp_id(),
           passkey_credential.credential_id(), passkey_credential.user_id(),
           password_manager::ToUsernameString(passkey_credential.username()));
     }
   }
 
-  Java_TouchToFillPasswordManagerBridge_showCredentials(
-      env, java_object_internal_, url, display_origin, is_origin_secure.value(),
-      credential_array,
+  java_object_internal_->showCredentials(
+      env, url, display_origin, is_origin_secure.value(), credential_array,
       !!(flags & TouchToFillPasswordManagerView::kTriggerSubmission),
       !!(flags & TouchToFillPasswordManagerView::kShouldShowHybridOption),
       !!(flags & TouchToFillPasswordManagerView::kShouldShowCredManEntry));
@@ -144,13 +139,13 @@ void TouchToFillPasswordManagerViewImpl::OnDismiss() {
 
 void TouchToFillPasswordManagerViewImpl::OnCredentialSelected(
     JNIEnv* env,
-    JavaRef<jobject> credential) {
+    JavaRef<JCredential> credential) {
   OnCredentialSelected(ConvertJavaCredential(env, credential));
 }
 
 void TouchToFillPasswordManagerViewImpl::OnWebAuthnCredentialSelected(
     JNIEnv* env,
-    JavaRef<jobject> credential) {
+    JavaRef<JWebauthnCredential> credential) {
   controller_->OnPasskeyCredentialSelected(
       ConvertJavaWebauthnCredential(env, credential));
 }
@@ -174,10 +169,9 @@ bool TouchToFillPasswordManagerViewImpl::RecreateJavaObject() {
     return false;  // No window attached (yet or anymore).
   }
   if (java_object_internal_) {
-    Java_TouchToFillPasswordManagerBridge_destroy(AttachCurrentThread(),
-                                                  java_object_internal_);
+    java_object_internal_->destroy(AttachCurrentThread());
   }
-  java_object_internal_ = Java_TouchToFillPasswordManagerBridge_create(
+  java_object_internal_ = TouchToFillPasswordManagerBridgeJni::create(
       AttachCurrentThread(), jni_zero::MakeRaw(this), controller_->GetProfile(),
       controller_->GetNativeView()->GetWindowAndroid());
   return !!java_object_internal_;

@@ -5,8 +5,9 @@
 #ifndef CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_TOUCH_TO_FILL_PAYMENT_METHOD_VIEW_CONTROLLER_H_
 #define CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_TOUCH_TO_FILL_PAYMENT_METHOD_VIEW_CONTROLLER_H_
 
-#include <jni.h>
+#include <stdint.h>
 
+#include "chrome/android/chrome_jni_headers/TouchToFillPaymentMethodControllerBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
@@ -21,39 +22,33 @@ class TouchToFillPaymentMethodViewController {
   virtual ~TouchToFillPaymentMethodViewController() = default;
 
   // Called whenever the surface gets hidden (regardless of the cause).
-  virtual void OnDismissed(JNIEnv* env,
-                           bool dismissed_by_user,
-                           bool should_reshow) = 0;
+  virtual void OnDismissed(bool dismissed_by_user, bool should_reshow) = 0;
   // Calls credit card scanner
-  virtual void ScanCreditCard(JNIEnv* env) = 0;
+  virtual void ScanCreditCard() = 0;
   // Causes the payment methods settings page to be shown
-  virtual void ShowPaymentMethodSettings(JNIEnv* env) = 0;
-  virtual void CreditCardSuggestionSelected(JNIEnv* env,
-                                            const std::string& unique_id,
+  virtual void ShowPaymentMethodSettings() = 0;
+  virtual void CreditCardSuggestionSelected(const std::string& unique_id,
                                             bool is_virtual) = 0;
   virtual void BnplSuggestionSelected(
-      JNIEnv* env,
       std::optional<int64_t> extracted_amount) = 0;
-  virtual void LocalIbanSuggestionSelected(JNIEnv* env,
-                                           const std::string& guid) = 0;
-  virtual void ServerIbanSuggestionSelected(JNIEnv* env,
-                                            long instrument_id) = 0;
+  virtual void LocalIbanSuggestionSelected(const std::string& guid) = 0;
+  virtual void ServerIbanSuggestionSelected(long instrument_id) = 0;
   // Called when the user taps on a loyalty card in the payments TTF bottom
   // sheet.
   virtual void LoyaltyCardSuggestionSelected(
-      JNIEnv* env,
       const LoyaltyCard& loyalty_card) = 0;
   // Called when the user taps on a BNPL issuer in the BNPL issuer selection
   // bottom sheet.
-  virtual void OnBnplIssuerSuggestionSelected(JNIEnv* env,
-                                              const std::string& issuer_id) = 0;
+  virtual void OnBnplIssuerSuggestionSelected(const std::string& issuer_id) = 0;
   // Called when the user accepted the terms of service for linking a BNPL
   // issuer.
-  virtual void OnBnplTosAccepted(JNIEnv* env) = 0;
+  virtual void OnBnplTosAccepted() = 0;
   // Handles the user selecting the Pay Now tab to use saved credit cards.
-  virtual void OnUserDecisionToUseSavedCards(JNIEnv* env) = 0;
+  virtual void OnUserDecisionToUseSavedCards() = 0;
   virtual int GetJavaResourceId(int native_resource_id) const = 0;
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<
+      JTouchToFillPaymentMethodControllerBridge>
+  GetJavaObject() = 0;
 };
 
 }  // namespace autofill

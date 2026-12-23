@@ -4,6 +4,8 @@
 
 #include "chrome/browser/facilitated_payments/ui/android/facilitated_payments_bottom_sheet_bridge.h"
 
+#include <jni.h>
+
 #include <vector>
 
 #include "base/android/jni_array.h"
@@ -38,8 +40,7 @@ bool FacilitatedPaymentsBottomSheetBridge::IsInLandscapeMode() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_FacilitatedPaymentsPaymentMethodsViewBridge_isInLandscapeMode(
-      env, GetJavaBridge());
+  return GetJavaBridge()->isInLandscapeMode(env);
 }
 
 void FacilitatedPaymentsBottomSheetBridge::RequestShowContent(
@@ -56,8 +57,7 @@ void FacilitatedPaymentsBottomSheetBridge::RequestShowContent(
         autofill::PersonalDataManagerAndroid::CreateJavaBankAccountFromNative(
             env, bank_account));
   }
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_requestShowContent(
-      env, GetJavaBridge(), std::move(bank_accounts_array));
+  GetJavaBridge()->requestShowContent(env, std::move(bank_accounts_array));
 }
 
 void FacilitatedPaymentsBottomSheetBridge::RequestShowContentForPaymentLink(
@@ -75,7 +75,7 @@ void FacilitatedPaymentsBottomSheetBridge::RequestShowContentForPaymentLink(
         autofill::CreateJavaEwalletFromNative(env, ewallet));
   }
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_app_array;
+  jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>> j_app_array;
 
   if (app_suggestions) {
     j_app_array = static_cast<FacilitatedPaymentsAppInfoListAndroid*>(
@@ -83,8 +83,8 @@ void FacilitatedPaymentsBottomSheetBridge::RequestShowContentForPaymentLink(
                       ->GetJavaArray();
   }
 
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_requestShowContentForPaymentLink(
-      env, GetJavaBridge(), std::move(ewallet_vector), j_app_array);
+  GetJavaBridge()->requestShowContentForPaymentLink(
+      env, std::move(ewallet_vector), j_app_array);
 }
 
 void FacilitatedPaymentsBottomSheetBridge::ShowProgressScreen(
@@ -93,8 +93,7 @@ void FacilitatedPaymentsBottomSheetBridge::ShowProgressScreen(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_showProgressScreen(
-      env, GetJavaBridge(), static_cast<int>(type));
+  GetJavaBridge()->showProgressScreen(env, static_cast<int>(type));
 }
 
 void FacilitatedPaymentsBottomSheetBridge::ShowErrorScreen() {
@@ -103,8 +102,7 @@ void FacilitatedPaymentsBottomSheetBridge::ShowErrorScreen() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_showErrorScreen(
-      env, GetJavaBridge());
+  GetJavaBridge()->showErrorScreen(env);
 }
 
 void FacilitatedPaymentsBottomSheetBridge::Dismiss() {
@@ -114,7 +112,7 @@ void FacilitatedPaymentsBottomSheetBridge::Dismiss() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_dismiss(env, java_bridge_);
+  java_bridge_->dismiss(env);
 }
 
 void FacilitatedPaymentsBottomSheetBridge::ShowPixAccountLinkingPrompt(
@@ -124,9 +122,8 @@ void FacilitatedPaymentsBottomSheetBridge::ShowPixAccountLinkingPrompt(
     return;
   }
 
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_showPixAccountLinkingPrompt(
-      jni_zero::AttachCurrentThread(), GetJavaBridge(), strike_count,
-      account_email);
+  GetJavaBridge()->showPixAccountLinkingPrompt(jni_zero::AttachCurrentThread(),
+                                               strike_count, account_email);
 }
 
 void FacilitatedPaymentsBottomSheetBridge::
@@ -136,8 +133,7 @@ void FacilitatedPaymentsBottomSheetBridge::
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_showPixAccountLinkingSuccessScreen(
-      env, GetJavaBridge());
+  GetJavaBridge()->showPixAccountLinkingSuccessScreen(env);
 }
 
 bool FacilitatedPaymentsBottomSheetBridge::ShowAccountLinkingPrompt(
@@ -148,9 +144,9 @@ bool FacilitatedPaymentsBottomSheetBridge::ShowAccountLinkingPrompt(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_showAccountLinkingPrompt(
-      env, GetJavaBridge(), static_cast<int>(params.fop_type),
-      params.fop_display_name, params.strike_count);
+  GetJavaBridge()->showAccountLinkingPrompt(
+      env, static_cast<int>(params.fop_type), params.fop_display_name,
+      params.strike_count);
   return true;
 }
 
@@ -161,11 +157,11 @@ void FacilitatedPaymentsBottomSheetBridge::
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FacilitatedPaymentsPaymentMethodsViewBridge_showAccountLinkingFailureNotification(
-      env, GetJavaBridge(), static_cast<int>(fop_type));
+  GetJavaBridge()->showAccountLinkingFailureNotification(
+      env, static_cast<int>(fop_type));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JFacilitatedPaymentsPaymentMethodsViewBridge>
 FacilitatedPaymentsBottomSheetBridge::GetJavaBridge() {
   if (!java_bridge_) {
     if (!web_contents_ || !web_contents_->GetNativeView() ||
@@ -180,19 +176,26 @@ FacilitatedPaymentsBottomSheetBridge::GetJavaBridge() {
       return nullptr;
     }
 
-    jni_zero::ScopedJavaLocalRef<jobject> java_controller =
-        controller_->GetJavaObject();
+    // `FacilitatedPaymentsPaymentMethodsControllerBridge` implements
+    // `FacilitatedPaymentsPaymentMethodsComponent.Delegate`; JNI mirror types
+    // have a flat hierarchy.
+    jni_zero::ScopedJavaLocalRef<
+        JFacilitatedPaymentsPaymentMethodsComponent_Delegate>
+        java_controller =
+            controller_->GetJavaObject()
+                .As<JFacilitatedPaymentsPaymentMethodsComponent_Delegate>();
     if (!java_controller) {
       return nullptr;
     }
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_bridge_.Reset(Java_FacilitatedPaymentsPaymentMethodsViewBridge_create(
+    java_bridge_.Reset(FacilitatedPaymentsPaymentMethodsViewBridgeJni::create(
         env, java_controller,
         web_contents_->GetTopLevelNativeWindow()->GetJavaObject(),
         browser_profile->GetJavaObject()));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_bridge_);
+  return jni_zero::ScopedJavaLocalRef<
+      JFacilitatedPaymentsPaymentMethodsViewBridge>(java_bridge_);
 }
 
 void FacilitatedPaymentsBottomSheetBridge::OnDismissed() {

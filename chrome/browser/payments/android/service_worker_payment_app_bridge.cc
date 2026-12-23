@@ -57,55 +57,59 @@ using ::payments::mojom::PaymentShippingOption;
 using ::payments::mojom::PaymentShippingOptionPtr;
 using ::payments::mojom::PaymentShippingType;
 
+using JHasPaymentAppsCallback =
+    JServiceWorkerPaymentAppBridge_HasServiceWorkerPaymentAppsCallback;
+using JGetPaymentAppsInfoCallback =
+    JServiceWorkerPaymentAppBridge_GetServiceWorkerPaymentAppsInfoCallback;
+
 void OnHasServiceWorkerPaymentAppsResponse(
-    JavaRef<jobject> jcallback,
+    JavaRef<JHasPaymentAppsCallback> jcallback,
     content::InstalledPaymentAppsFinder::PaymentApps apps) {
   JNIEnv* env = AttachCurrentThread();
 
-  Java_ServiceWorkerPaymentAppBridge_onHasServiceWorkerPaymentApps(
+  ServiceWorkerPaymentAppBridgeJni::onHasServiceWorkerPaymentApps(
       env, jcallback, apps.size() > 0);
 }
 
 void OnGetServiceWorkerPaymentAppsInfo(
-    JavaRef<jobject> jcallback,
+    JavaRef<JGetPaymentAppsInfoCallback> jcallback,
     content::InstalledPaymentAppsFinder::PaymentApps apps) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> jappsInfo =
-      Java_ServiceWorkerPaymentAppBridge_createPaymentAppsInfo(env);
+  ScopedJavaLocalRef<JMap<jstring, JPair<jstring, JBitmap>>> jappsInfo =
+      ServiceWorkerPaymentAppBridgeJni::createPaymentAppsInfo(env);
 
   for (const auto& app_info : apps) {
-    Java_ServiceWorkerPaymentAppBridge_addPaymentAppInfo(
+    ServiceWorkerPaymentAppBridgeJni::addPaymentAppInfo(
         env, jappsInfo, app_info.second->scope.GetHost(), app_info.second->name,
         app_info.second->icon == nullptr
             ? nullptr
             : gfx::ConvertToJavaBitmap(*app_info.second->icon));
   }
 
-  Java_ServiceWorkerPaymentAppBridge_onGetServiceWorkerPaymentAppsInfo(
+  ServiceWorkerPaymentAppBridgeJni::onGetServiceWorkerPaymentAppsInfo(
       env, jcallback, jappsInfo);
 }
 
 }  // namespace
 
 static void JNI_ServiceWorkerPaymentAppBridge_HasServiceWorkerPaymentApps(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JHasPaymentAppsCallback> jcallback) {
   // Checks whether there is a installed service worker payment app through
   // GetAllPaymentApps.
   content::InstalledPaymentAppsFinder::GetInstance(profile)->GetAllPaymentApps(
       base::BindOnce(&OnHasServiceWorkerPaymentAppsResponse,
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)));
+                     ScopedJavaGlobalRef<JHasPaymentAppsCallback>(jcallback)));
 }
 
 static void JNI_ServiceWorkerPaymentAppBridge_GetServiceWorkerPaymentAppsInfo(
-    JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JGetPaymentAppsInfoCallback> jcallback) {
   content::InstalledPaymentAppsFinder::GetInstance(profile)->GetAllPaymentApps(
-      base::BindOnce(&OnGetServiceWorkerPaymentAppsInfo,
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)));
+      base::BindOnce(
+          &OnGetServiceWorkerPaymentAppsInfo,
+          ScopedJavaGlobalRef<JGetPaymentAppsInfoCallback>(jcallback)));
 }
 
 static void JNI_ServiceWorkerPaymentAppBridge_OnClosingPaymentAppWindow(

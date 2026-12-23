@@ -22,10 +22,8 @@ base::OnceCallback<void(const std::vector<std::string>&)> AdaptCallbackForJava(
   auto adaptor = [](JavaRef<JCallback<JArray<jstring>>> jcallback,
                     const std::vector<std::string>& result) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    // ToJavaArrayOfStrings() returns an untyped jobjectArray.
     base::android::RunObjectCallbackAndroid(
-        jcallback, base::android::ToJavaArrayOfStrings(env, std::move(result))
-                       .As<JArray<jstring>>());
+        jcallback, base::android::ToJavaArrayOfStrings(env, result));
   };
 
   return base::BindOnce(

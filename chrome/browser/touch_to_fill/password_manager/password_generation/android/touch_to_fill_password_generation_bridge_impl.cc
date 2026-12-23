@@ -39,12 +39,11 @@ bool TouchToFillPasswordGenerationBridgeImpl::Show(
 
   CHECK(!java_object_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_TouchToFillPasswordGenerationBridge_create(
+  java_object_.Reset(TouchToFillPasswordGenerationBridgeJni::create(
       env, web_contents->GetNativeView()->GetWindowAndroid(), web_contents,
       pref_service, jni_zero::MakeRaw(this)));
 
-  if (!Java_TouchToFillPasswordGenerationBridge_show(env, java_object_,
-                                                     password, account)) {
+  if (!java_object_->show(env, password, account)) {
     java_object_.Reset();
     delegate_ = nullptr;
     return false;
@@ -57,8 +56,7 @@ void TouchToFillPasswordGenerationBridgeImpl::Hide() {
     return;
   }
 
-  Java_TouchToFillPasswordGenerationBridge_hideFromNative(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->hideFromNative(jni_zero::AttachCurrentThread());
 }
 
 void TouchToFillPasswordGenerationBridgeImpl::OnDismissed(

@@ -373,8 +373,7 @@ void TouchToFillPaymentMethodControllerImpl::OnContentAutofillDriverCreated(
       std::make_unique<TouchToFillPaymentMethodDelegateAndroidImpl>(&manager));
 }
 
-void TouchToFillPaymentMethodControllerImpl::OnDismissed(JNIEnv* env,
-                                                         bool dismissed_by_user,
+void TouchToFillPaymentMethodControllerImpl::OnDismissed(bool dismissed_by_user,
                                                          bool should_reshow) {
   is_visible_ = false;
   if (delegate_) {
@@ -387,7 +386,7 @@ void TouchToFillPaymentMethodControllerImpl::OnDismissed(JNIEnv* env,
   hide_helper_.reset();
 }
 
-void TouchToFillPaymentMethodControllerImpl::ScanCreditCard(JNIEnv* env) {
+void TouchToFillPaymentMethodControllerImpl::ScanCreditCard() {
   if (delegate_) {
     bool is_new_user = true;
     if (auto* client = ContentAutofillClient::FromWebContents(web_contents())) {
@@ -403,15 +402,13 @@ void TouchToFillPaymentMethodControllerImpl::ScanCreditCard(JNIEnv* env) {
   }
 }
 
-void TouchToFillPaymentMethodControllerImpl::ShowPaymentMethodSettings(
-    JNIEnv* env) {
+void TouchToFillPaymentMethodControllerImpl::ShowPaymentMethodSettings() {
   if (delegate_) {
     delegate_->ShowPaymentMethodSettings();
   }
 }
 
 void TouchToFillPaymentMethodControllerImpl::CreditCardSuggestionSelected(
-    JNIEnv* env,
     const std::string& unique_id,
     bool is_virtual) {
   if (!IsActiveWebContents() || !delegate_) {
@@ -422,7 +419,6 @@ void TouchToFillPaymentMethodControllerImpl::CreditCardSuggestionSelected(
 }
 
 void TouchToFillPaymentMethodControllerImpl::BnplSuggestionSelected(
-    JNIEnv* env,
     std::optional<int64_t> extracted_amount) {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
@@ -432,7 +428,6 @@ void TouchToFillPaymentMethodControllerImpl::BnplSuggestionSelected(
 }
 
 void TouchToFillPaymentMethodControllerImpl::LocalIbanSuggestionSelected(
-    JNIEnv* env,
     const std::string& guid) {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
@@ -442,7 +437,6 @@ void TouchToFillPaymentMethodControllerImpl::LocalIbanSuggestionSelected(
 }
 
 void TouchToFillPaymentMethodControllerImpl::ServerIbanSuggestionSelected(
-    JNIEnv* env,
     long instrument_id) {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
@@ -452,7 +446,6 @@ void TouchToFillPaymentMethodControllerImpl::ServerIbanSuggestionSelected(
 }
 
 void TouchToFillPaymentMethodControllerImpl::LoyaltyCardSuggestionSelected(
-    JNIEnv* env,
     const LoyaltyCard& loyalty_card) {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
@@ -462,7 +455,6 @@ void TouchToFillPaymentMethodControllerImpl::LoyaltyCardSuggestionSelected(
 }
 
 void TouchToFillPaymentMethodControllerImpl::OnBnplIssuerSuggestionSelected(
-    JNIEnv* env,
     const std::string& issuer_id) {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
@@ -471,7 +463,7 @@ void TouchToFillPaymentMethodControllerImpl::OnBnplIssuerSuggestionSelected(
   delegate_->OnBnplIssuerSuggestionSelected(issuer_id);
 }
 
-void TouchToFillPaymentMethodControllerImpl::OnBnplTosAccepted(JNIEnv* env) {
+void TouchToFillPaymentMethodControllerImpl::OnBnplTosAccepted() {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
     return;
@@ -479,8 +471,7 @@ void TouchToFillPaymentMethodControllerImpl::OnBnplTosAccepted(JNIEnv* env) {
   delegate_->OnBnplTosAccepted();
 }
 
-void TouchToFillPaymentMethodControllerImpl::OnUserDecisionToUseSavedCards(
-    JNIEnv* env) {
+void TouchToFillPaymentMethodControllerImpl::OnUserDecisionToUseSavedCards() {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
     return;
@@ -493,22 +484,22 @@ int TouchToFillPaymentMethodControllerImpl::GetJavaResourceId(
   return ResourceMapper::MapToJavaDrawableId(native_resource_id);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JTouchToFillPaymentMethodControllerBridge>
 TouchToFillPaymentMethodControllerImpl::GetJavaObject() {
   if (!java_object_) {
-    java_object_ = Java_TouchToFillPaymentMethodControllerBridge_create(
+    java_object_ = TouchToFillPaymentMethodControllerBridgeJni::create(
         jni_zero::AttachCurrentThread(),
         jni_zero::MakeRaw(
             static_cast<TouchToFillPaymentMethodViewController*>(this)),
         web_contents()->GetTopLevelNativeWindow()->GetJavaObject());
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<
+      JTouchToFillPaymentMethodControllerBridge>(java_object_);
 }
 
 void TouchToFillPaymentMethodControllerImpl::ResetJavaObject() {
   if (java_object_) {
-    Java_TouchToFillPaymentMethodControllerBridge_onNativeDestroyed(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->onNativeDestroyed(jni_zero::AttachCurrentThread());
   }
   java_object_.Reset();
 }

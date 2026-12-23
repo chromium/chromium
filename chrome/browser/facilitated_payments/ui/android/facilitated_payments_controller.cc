@@ -86,7 +86,7 @@ void FacilitatedPaymentsController::SetUiEventListener(
   ui_event_listener_ = std::move(ui_event_listener);
 }
 
-void FacilitatedPaymentsController::OnUiEvent(JNIEnv* env, int32_t event) {
+void FacilitatedPaymentsController::OnUiEvent(int32_t event) {
   CHECK(event >= static_cast<int32_t>(
                      payments::facilitated::UiEvent::kNewScreenShown) &&
         event <=
@@ -111,15 +111,13 @@ void FacilitatedPaymentsController::OnUiEvent(JNIEnv* env, int32_t event) {
 }
 
 void FacilitatedPaymentsController::OnBankAccountSelected(
-    JNIEnv* env,
     int64_t instrument_id) {
   if (on_payment_account_selected_) {
     std::move(on_payment_account_selected_).Run(instrument_id);
   }
 }
 
-void FacilitatedPaymentsController::OnEwalletSelected(JNIEnv* env,
-                                                      int64_t instrument_id) {
+void FacilitatedPaymentsController::OnEwalletSelected(int64_t instrument_id) {
   if (on_fop_selected_) {
     std::move(on_fop_selected_)
         .Run(payments::facilitated::SelectedFopData(instrument_id));
@@ -184,15 +182,13 @@ void FacilitatedPaymentsController::ShowAccountLinkingFailureNotification(
   view_->ShowAccountLinkingFailureNotification(fop_type);
 }
 
-void FacilitatedPaymentsController::OnAccountLinkingPromptShown(JNIEnv* env,
-                                                                int32_t type) {
+void FacilitatedPaymentsController::OnAccountLinkingPromptShown(int32_t type) {
   payments::facilitated::LogAccountLinkingPromptUserAction(
       static_cast<payments::facilitated::FacilitatedPaymentsType>(type),
       payments::facilitated::AccountLinkingPromptUserAction::kShown);
 }
 
 void FacilitatedPaymentsController::OnAccountLinkingPromptAction(
-    JNIEnv* env,
     int32_t type,
     int32_t action) {
   // kShown is handled exclusively by OnAccountLinkingPromptShown, so we use >
@@ -251,15 +247,15 @@ void FacilitatedPaymentsController::OnAccountLinkingPromptAction(
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JFacilitatedPaymentsPaymentMethodsControllerBridge>
 FacilitatedPaymentsController::GetJavaObject() {
   if (!java_object_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_object_ = payments::facilitated::
-        Java_FacilitatedPaymentsPaymentMethodsControllerBridge_create(
-            env, jni_zero::MakeRaw(this));
+    java_object_ = FacilitatedPaymentsPaymentMethodsControllerBridgeJni::create(
+        env, jni_zero::MakeRaw(this));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<
+      JFacilitatedPaymentsPaymentMethodsControllerBridge>(java_object_);
 }
 
 void FacilitatedPaymentsController::SetViewForTesting(
@@ -271,9 +267,7 @@ void FacilitatedPaymentsController::SetViewForTesting(
 void FacilitatedPaymentsController::ClearJavaViewComponents() {
   view_->OnDismissed();
   if (java_object_) {
-    payments::facilitated::
-        Java_FacilitatedPaymentsPaymentMethodsControllerBridge_onNativeDestroyed(
-            jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->onNativeDestroyed(jni_zero::AttachCurrentThread());
   }
   java_object_.Reset();
 

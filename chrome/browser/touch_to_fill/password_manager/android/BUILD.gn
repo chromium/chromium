@@ -13,13 +13,15 @@ source_set("android") {
     "touch_to_fill_password_manager_view_impl.h",
   ]
 
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/touch_to_fill/password_manager/android/internal:jni",
+  ]
 
   deps = [
     ":jni_headers",
     "//chrome/browser/profiles",
     "//chrome/browser/touch_to_fill/password_manager:public",
-    "//chrome/browser/touch_to_fill/password_manager/android/internal:jni",
     "//chrome/browser/ui/passwords",
     "//components/password_manager/core/browser",
     "//components/strings:components_strings_grit",

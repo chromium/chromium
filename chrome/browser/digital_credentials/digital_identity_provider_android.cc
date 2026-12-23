@@ -29,15 +29,13 @@ using DigitalCredential = content::DigitalIdentityProvider::DigitalCredential;
 
 DigitalIdentityProviderAndroid::DigitalIdentityProviderAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  j_digital_identity_provider_android_.Reset(
-      Java_DigitalIdentityProvider_create(env,
-                                            reinterpret_cast<intptr_t>(this)));
+  j_digital_identity_provider_android_.Reset(DigitalIdentityProviderJni::create(
+      env, reinterpret_cast<intptr_t>(this)));
 }
 
 DigitalIdentityProviderAndroid::~DigitalIdentityProviderAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  Java_DigitalIdentityProvider_destroy(
-      env, j_digital_identity_provider_android_);
+  j_digital_identity_provider_android_->destroy(env);
 }
 
 bool DigitalIdentityProviderAndroid::IsLastCommittedOriginLowRisk(
@@ -69,8 +67,8 @@ void DigitalIdentityProviderAndroid::Get(content::WebContents* web_contents,
 
   callback_ = std::move(callback);
 
-  Java_DigitalIdentityProvider_request(
-      AttachCurrentThread(), j_digital_identity_provider_android_,
+  j_digital_identity_provider_android_->request(
+      AttachCurrentThread(),
       web_contents->GetTopLevelNativeWindow()->GetJavaObject(),
       origin.Serialize(), *request_str, warning_level);
 }
@@ -89,14 +87,13 @@ void DigitalIdentityProviderAndroid::Create(content::WebContents* web_contents,
   }
 
   callback_ = std::move(callback);
-  ScopedJavaLocalRef<jobject> j_window = nullptr;
+  ScopedJavaLocalRef<JWindowAndroid> j_window = nullptr;
   if (web_contents && web_contents->GetTopLevelNativeWindow()) {
     j_window = web_contents->GetTopLevelNativeWindow()->GetJavaObject();
   }
 
-  Java_DigitalIdentityProvider_create(
-      AttachCurrentThread(), j_digital_identity_provider_android_, j_window,
-      origin.Serialize(), *request_str);
+  j_digital_identity_provider_android_->create(
+      AttachCurrentThread(), j_window, origin.Serialize(), *request_str);
 }
 
 void DigitalIdentityProviderAndroid::OnReceive(

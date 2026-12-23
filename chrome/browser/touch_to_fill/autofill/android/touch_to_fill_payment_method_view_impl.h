@@ -11,6 +11,7 @@
 #include "base/containers/span.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/TouchToFillPaymentMethodViewBridge_shared_jni.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -80,7 +81,8 @@ class TouchToFillPaymentMethodViewImpl : public TouchToFillPaymentMethodView {
   void SetVisible(bool visible) override;
 
   // The corresponding Java TouchToFillPaymentMethodViewBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JTouchToFillPaymentMethodViewBridge>
+      java_object_;
   raw_ptr<content::WebContents> web_contents_;
 };
 

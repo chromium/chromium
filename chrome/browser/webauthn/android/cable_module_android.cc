@@ -4,6 +4,8 @@
 
 #include "chrome/browser/webauthn/android/cable_module_android.h"
 
+#include <stdint.h>
+
 #include <variant>
 
 #include "base/android/jni_array.h"
@@ -171,7 +173,7 @@ class SystemInterface : public RegistrationState::SystemInterface {
   static bool GetCanDeviceSupportCableOnBackgroundSequence() {
     // This runs on a worker thread because this Java function can take a
     // little while and it shouldn't block the UI thread.
-    return Java_CableAuthenticatorModuleProvider_canDeviceSupportCable(
+    return CableAuthenticatorModuleProviderJni::canDeviceSupportCable(
         jni_zero::AttachCurrentThread());
   }
 
@@ -179,7 +181,7 @@ class SystemInterface : public RegistrationState::SystemInterface {
       uintptr_t this_pointer) {
     // This runs on a worker thread because this Java function can take a
     // little while and it shouldn't block the UI thread.
-    Java_CableAuthenticatorModuleProvider_getLinkingInformation(
+    CableAuthenticatorModuleProviderJni::getLinkingInformation(
         jni_zero::AttachCurrentThread(), this_pointer);
   }
 
@@ -187,7 +189,7 @@ class SystemInterface : public RegistrationState::SystemInterface {
     // This Java function must run on the UI thread, but that's ok because it
     // defers work to a worker thread itself. It returns its result by calling
     // `OnHaveWorkProfileResult` on this object.
-    Java_CableAuthenticatorModuleProvider_amInWorkProfile(
+    CableAuthenticatorModuleProviderJni::amInWorkProfile(
         jni_zero::AttachCurrentThread(), reinterpret_cast<uintptr_t>(this));
   }
 
@@ -394,7 +396,7 @@ using webauthn::authenticator::SystemInterface;
 static void JNI_CableAuthenticatorModuleProvider_OnHaveLinkingInformation(
     JNIEnv* env,
     int64_t system_interface_pointer,
-    jni_zero::JavaRef<jbyteArray> cbor_java) {
+    jni_zero::JavaRef<JArray<int8_t>> cbor_java) {
   std::optional<std::vector<uint8_t>> optional_cbor;
 
   if (cbor_java) {
@@ -413,7 +415,6 @@ static void JNI_CableAuthenticatorModuleProvider_OnHaveLinkingInformation(
 }
 
 static void JNI_CableAuthenticatorModuleProvider_OnHaveWorkProfileResult(
-    JNIEnv* env,
     int64_t system_interface_pointer,
     bool in_work_profile) {
   content::BrowserThread::GetTaskRunnerForThread(content::BrowserThread::UI)

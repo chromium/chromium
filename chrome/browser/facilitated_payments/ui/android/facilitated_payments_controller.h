@@ -14,6 +14,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/time/time.h"
 #include "chrome/browser/facilitated_payments/ui/android/facilitated_payments_bottom_sheet_bridge.h"
+#include "chrome/browser/facilitated_payments/ui/android/internal/jni/FacilitatedPaymentsPaymentMethodsControllerBridge_shared_jni.h"
 #include "components/autofill/core/browser/data_model/payments/bank_account.h"
 #include "components/autofill/core/browser/data_model/payments/ewallet.h"
 #include "components/facilitated_payments/core/browser/account_linking_params.h"
@@ -74,11 +75,11 @@ class FacilitatedPaymentsController {
           ui_event_listener);
 
   // Called by the Java view to communicate `payments::facilitated::UiEvent`.
-  void OnUiEvent(JNIEnv* env, int32_t event);
+  void OnUiEvent(int32_t event);
 
-  void OnBankAccountSelected(JNIEnv* env, int64_t instrument_id);
+  void OnBankAccountSelected(int64_t instrument_id);
 
-  void OnEwalletSelected(JNIEnv* env, int64_t instrument_id);
+  void OnEwalletSelected(int64_t instrument_id);
 
   void OnPaymentAppSelected(const std::string& package_name,
                             const std::string& activity_name);
@@ -117,13 +118,15 @@ class FacilitatedPaymentsController {
       payments::facilitated::FacilitatedPaymentsType fop_type);
 
   // Called by the Java view when an account linking prompt is shown.
-  void OnAccountLinkingPromptShown(JNIEnv* env, int32_t type);
+  void OnAccountLinkingPromptShown(int32_t type);
 
   // Called by the Java view when the user takes an action on the account
   // linking prompt.
-  void OnAccountLinkingPromptAction(JNIEnv* env, int32_t type, int32_t action);
+  void OnAccountLinkingPromptAction(int32_t type, int32_t action);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<
+      JFacilitatedPaymentsPaymentMethodsControllerBridge>
+  GetJavaObject();
 
   void SetViewForTesting(
       std::unique_ptr<
@@ -146,7 +149,9 @@ class FacilitatedPaymentsController {
 
   // The corresponding Java FacilitatedPaymentsControllerBridge. This bridge is
   // used to delegate user actions from Java to native.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<
+      JFacilitatedPaymentsPaymentMethodsControllerBridge>
+      java_object_;
 
   // Called when user selects the payment account to pay with.
   base::OnceCallback<void(int64_t)> on_payment_account_selected_;

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/touch_to_fill/password_manager/android/internal/jni/TouchToFillPasswordManagerBridge_shared_jni.h"
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -37,9 +38,11 @@ class TouchToFillPasswordManagerViewImpl
       const password_manager::UiCredential& credential) override;
   void OnDismiss() override;
 
-  void OnCredentialSelected(JNIEnv* env, jni_zero::JavaRef<jobject> credential);
-  void OnWebAuthnCredentialSelected(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> credential);
+  void OnCredentialSelected(JNIEnv* env,
+                            jni_zero::JavaRef<JCredential> credential);
+  void OnWebAuthnCredentialSelected(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWebauthnCredential> credential);
   void OnManagePasswordsSelected(bool passkeys_shown);
   void OnHybridSignInSelected();
   void OnShowCredManSelected();
@@ -51,7 +54,8 @@ class TouchToFillPasswordManagerViewImpl
   bool RecreateJavaObject();
 
   raw_ptr<TouchToFillPasswordManagerController> controller_ = nullptr;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_internal_;
+  jni_zero::ScopedJavaGlobalRef<JTouchToFillPasswordManagerBridge>
+      java_object_internal_;
 };
 
 #endif  // CHROME_BROWSER_TOUCH_TO_FILL_PASSWORD_MANAGER_ANDROID_TOUCH_TO_FILL_PASSWORD_MANAGER_VIEW_IMPL_H_

@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_MOCK_TOUCH_TO_FILL_PAYMENT_METHOD_CONTROLLER_H_
 #define CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_MOCK_TOUCH_TO_FILL_PAYMENT_METHOD_CONTROLLER_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <optional>
 #include <string>
@@ -13,6 +13,7 @@
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
+#include "chrome/android/chrome_jni_headers/TouchToFillPaymentMethodControllerBridge_shared_jni.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view.h"
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
@@ -106,38 +107,39 @@ class MockTouchToFillPaymentMethodController
               (override));
   MOCK_METHOD(void,
               OnDismissed,
-              (JNIEnv*, bool dismissed_by_user, bool should_reshow),
+              (bool dismissed_by_user, bool should_reshow),
               (override));
-  MOCK_METHOD(void, ScanCreditCard, (JNIEnv*), (override));
-  MOCK_METHOD(void, ShowPaymentMethodSettings, (JNIEnv*), (override));
+  MOCK_METHOD(void, ScanCreditCard, (), (override));
+  MOCK_METHOD(void, ShowPaymentMethodSettings, (), (override));
   MOCK_METHOD(void,
               CreditCardSuggestionSelected,
-              (JNIEnv*, const std::string&, bool),
+              (const std::string&, bool),
               (override));
   MOCK_METHOD(void,
               BnplSuggestionSelected,
-              (JNIEnv*, std::optional<int64_t>),
+              (std::optional<int64_t>),
               (override));
   MOCK_METHOD(void,
               LocalIbanSuggestionSelected,
-              (JNIEnv*, const std::string&),
+              (const std::string&),
               (override));
-  MOCK_METHOD(void, ServerIbanSuggestionSelected, (JNIEnv*, long), (override));
+  MOCK_METHOD(void, ServerIbanSuggestionSelected, (long), (override));
   MOCK_METHOD(void,
               LoyaltyCardSuggestionSelected,
-              (JNIEnv*, const LoyaltyCard&),
+              (const LoyaltyCard&),
               (override));
   MOCK_METHOD(void,
               OnBnplIssuerSuggestionSelected,
-              (JNIEnv*, const std::string&),
+              (const std::string&),
               (override));
-  MOCK_METHOD(void, OnBnplTosAccepted, (JNIEnv*), (override));
-  MOCK_METHOD(void, OnUserDecisionToUseSavedCards, (JNIEnv*), (override));
+  MOCK_METHOD(void, OnBnplTosAccepted, (), (override));
+  MOCK_METHOD(void, OnUserDecisionToUseSavedCards, (), (override));
   MOCK_METHOD(int, GetJavaResourceId, (int), (const, override));
-  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
-              GetJavaObject,
-              (),
-              (override));
+  MOCK_METHOD(
+      jni_zero::ScopedJavaLocalRef<JTouchToFillPaymentMethodControllerBridge>,
+      GetJavaObject,
+      (),
+      (override));
 
   MOCK_METHOD(void, CloseProgressScreen, (), (override));
   MOCK_METHOD(void, Hide, (), (override));

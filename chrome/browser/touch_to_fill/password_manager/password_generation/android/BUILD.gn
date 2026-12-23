@@ -30,8 +30,9 @@ source_set("android") {
     "touch_to_fill_password_generation_delegate.h",
   ]
 
+  public_deps = [ "//chrome/browser/touch_to_fill/password_manager/password_generation/android/internal:jni" ]
+
   deps = [
-    "//chrome/browser/touch_to_fill/password_manager/password_generation/android/internal:jni",
     "//components/password_manager/core/browser:password_string",
     "//components/password_manager/core/common:features",
     "//components/prefs",

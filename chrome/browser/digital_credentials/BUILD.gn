@@ -16,7 +16,10 @@ source_set("digital_credentials") {
 
   if (is_android) {
     sources += [ "digital_identity_provider_android.h" ]
-    public_deps += [ "//content/public/browser" ]
+    public_deps += [
+      "//chrome/browser/webid:jni_headers",
+      "//content/public/browser",
+    ]
   } else {
     sources += [ "digital_identity_provider_desktop.h" ]
     public_deps += [ "//content/public/browser" ]
@@ -46,10 +49,7 @@ source_set("impl") {
 
   if (is_android) {
     sources += [ "digital_identity_provider_android.cc" ]
-    deps += [
-      "//chrome/browser/webid:jni_headers",
-      "//ui/android",
-    ]
+    deps += [ "//ui/android" ]
   } else {
     sources += [ "digital_identity_provider_desktop.cc" ]
     deps += [

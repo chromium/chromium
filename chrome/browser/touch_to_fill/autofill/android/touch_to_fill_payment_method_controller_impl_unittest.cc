@@ -435,7 +435,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
   OnAfterAskForValuesToFill();
   EXPECT_CALL(ttf_delegate(), ScanCreditCard);
-  payment_method_controller().ScanCreditCard(nullptr);
+  payment_method_controller().ScanCreditCard();
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.ScanCreditCardPrompt.NewUser.Selected.EntryPoint",
@@ -454,7 +454,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
   OnAfterAskForValuesToFill();
   EXPECT_CALL(ttf_delegate(), ScanCreditCard);
-  payment_method_controller().ScanCreditCard(nullptr);
+  payment_method_controller().ScanCreditCard();
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.ScanCreditCardPrompt.ExistingUser.Selected.EntryPoint",
@@ -468,7 +468,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
   OnAfterAskForValuesToFill();
   EXPECT_CALL(ttf_delegate(), ShowPaymentMethodSettings);
-  payment_method_controller().ShowPaymentMethodSettings(nullptr);
+  payment_method_controller().ShowPaymentMethodSettings();
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest,
@@ -479,7 +479,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       std::move(mock_view_), ttf_delegate().GetWeakPointer(), ibans_);
   OnAfterAskForValuesToFill();
   EXPECT_CALL(ttf_delegate(), ShowPaymentMethodSettings);
-  payment_method_controller().ShowPaymentMethodSettings(nullptr);
+  payment_method_controller().ShowPaymentMethodSettings();
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest,
@@ -710,8 +710,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest, BnplSuggestionSelected) {
   OnAfterAskForValuesToFill();
 
   EXPECT_CALL(ttf_delegate(), BnplSuggestionSelected(extracted_amount));
-  payment_method_controller().BnplSuggestionSelected(/*JNIEnv*=*/nullptr,
-                                                     extracted_amount);
+  payment_method_controller().BnplSuggestionSelected(extracted_amount);
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest,
@@ -722,8 +721,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
   OnAfterAskForValuesToFill();
 
   EXPECT_CALL(ttf_delegate(), OnUserDecisionToUseSavedCards());
-  payment_method_controller().OnUserDecisionToUseSavedCards(
-      /*JNIEnv*=*/nullptr);
+  payment_method_controller().OnUserDecisionToUseSavedCards();
 }
 
 // Tests that accepting a (credit card) suggestion on TTF from an inactive tab
@@ -744,7 +742,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
   EXPECT_CALL(ttf_delegate(), CreditCardSuggestionSelected).Times(0);
 
   payment_method_controller().CreditCardSuggestionSelected(
-      /*env=*/nullptr, "some_guid", /*is_virtual=*/false);
+      "some_guid", /*is_virtual=*/false);
 
   testing::Mock::VerifyAndClearExpectations(raw_mock_view);
   testing::Mock::VerifyAndClearExpectations(&ttf_delegate());
@@ -831,7 +829,8 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest, OnDismissedIsCalled) {
   OnAfterAskForValuesToFill();
 
   EXPECT_CALL(ttf_delegate(), OnDismissed);
-  payment_method_controller().OnDismissed(nullptr, true, false);
+  payment_method_controller().OnDismissed(/*dismissed_by_user=*/true,
+                                          /*should_reshow=*/false);
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest,
@@ -849,7 +848,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       /*cancel_callback=*/base::DoNothing());
   OnAfterAskForValuesToFill();
 
-  payment_method_controller().OnDismissed(nullptr, /*dismissed_by_user=*/true,
+  payment_method_controller().OnDismissed(/*dismissed_by_user=*/true,
                                           /*should_reshow=*/true);
 }
 
@@ -868,7 +867,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       /*cancel_callback=*/base::DoNothing());
   OnAfterAskForValuesToFill();
 
-  payment_method_controller().OnDismissed(nullptr, /*dismissed_by_user=*/false,
+  payment_method_controller().OnDismissed(/*dismissed_by_user=*/false,
                                           /*should_reshow=*/false);
 }
 
@@ -892,7 +891,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
   OnAfterAskForValuesToFill();
 
   payment_method_controller().OnBnplIssuerSuggestionSelected(
-      nullptr, /*issuer_id=*/"affirm");
+      /*issuer_id=*/"affirm");
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest,
@@ -915,7 +914,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       /*cancel_callback=*/base::DoNothing());
   OnAfterAskForValuesToFill();
 
-  payment_method_controller().OnBnplTosAccepted(nullptr);
+  payment_method_controller().OnBnplTosAccepted();
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest, SetVisibleHidesSheet) {
@@ -946,8 +945,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
   EXPECT_CALL(*mock_view_, ShowProgressScreen(&payment_method_controller()))
       .WillOnce(Return(true));
   EXPECT_CALL(*mock_view_, Hide()).WillOnce([this] {
-    payment_method_controller().OnDismissed(nullptr,
-                                            /*dismissed_by_user=*/false,
+    payment_method_controller().OnDismissed(/*dismissed_by_user=*/false,
                                             /*should_reshow=*/false);
   });
 
@@ -1003,8 +1001,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
       .WillRepeatedly(Return(true));
   EXPECT_CALL(*mock_view_, SetVisible(false));
   EXPECT_CALL(*mock_view_, Hide()).WillOnce([this] {
-    payment_method_controller().OnDismissed(nullptr,
-                                            /*dismissed_by_user=*/false,
+    payment_method_controller().OnDismissed(/*dismissed_by_user=*/false,
                                             /*should_reshow=*/false);
   });
 
@@ -1036,8 +1033,7 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
   EXPECT_CALL(*mock_view_, ShowProgressScreen(&payment_method_controller()))
       .WillOnce(Return(true));
   EXPECT_CALL(*mock_view_, Hide()).WillOnce([this] {
-    payment_method_controller().OnDismissed(nullptr,
-                                            /*dismissed_by_user=*/false,
+    payment_method_controller().OnDismissed(/*dismissed_by_user=*/false,
                                             /*should_reshow=*/false);
   });
 

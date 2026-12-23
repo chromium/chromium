@@ -14,7 +14,10 @@ source_set("public") {
     "touch_to_fill_payment_method_view_controller.h",
   ]
 
-  public_deps = [ "//base/i18n:language_tag" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//chrome/android:chrome_jni_headers",
+  ]
 
   deps = [ "//base" ]
 }
@@ -30,11 +33,11 @@ source_set("android") {
   public_deps = [
     "//base",
     "//base/i18n:language_tag",
+    "//chrome/android:chrome_jni_headers",
   ]
 
   deps = [
     ":public",
-    "//chrome/android:chrome_jni_headers",
     "//chrome/browser/profiles",
     "//chrome/browser/ui/autofill/payments",
     "//components/autofill/android:main_autofill_jni_headers",
@@ -64,7 +67,6 @@ source_set("impl") {
 
   deps = [
     "//base",
-    "//chrome/android:chrome_jni_headers",
     "//chrome/browser/android:resource_mapper",
     "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/autofill",

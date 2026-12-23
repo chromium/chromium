@@ -135,27 +135,26 @@ public class ServiceWorkerPaymentAppBridge {
     }
 
     @CalledByNative
-    private static Object createPaymentAppsInfo() {
+    private static Map<String, Pair<String, Bitmap>> createPaymentAppsInfo() {
         return new HashMap<>();
     }
 
-    @SuppressWarnings("unchecked")
     @CalledByNative
     private static void addPaymentAppInfo(
-            Object appsInfo,
+            Map<String, Pair<String, Bitmap>> appsInfo,
             @JniType("std::string") String scope,
             @JniType("std::string") String name,
             @Nullable Bitmap icon) {
-        ((Map<String, Pair<String, Bitmap>>) appsInfo).put(scope, new Pair<>(name, icon));
+        appsInfo.put(scope, new Pair<>(name, icon));
     }
 
-    @SuppressWarnings("unchecked")
     @CalledByNative
     private static void onGetServiceWorkerPaymentAppsInfo(
-            GetServiceWorkerPaymentAppsInfoCallback callback, Object appsInfo) {
+            GetServiceWorkerPaymentAppsInfoCallback callback,
+            Map<String, Pair<String, Bitmap>> appsInfo) {
         ThreadUtils.assertOnUiThread();
 
-        callback.onGetServiceWorkerPaymentAppsInfo(((Map<String, Pair<String, Bitmap>>) appsInfo));
+        callback.onGetServiceWorkerPaymentAppsInfo(appsInfo);
     }
 
     @NativeMethods

@@ -42,10 +42,11 @@ namespace autofill {
 
 namespace {
 
-jni_zero::ScopedJavaLocalRef<jobject> ConvertBnplIssuerTosDetailToJavaObject(
+jni_zero::ScopedJavaLocalRef<JBnplIssuerTosDetail>
+ConvertBnplIssuerTosDetailToJavaObject(
     JNIEnv* env,
     const payments::BnplIssuerTosDetail& bnpl_issuer_tos_detail) {
-  return Java_BnplIssuerTosDetail_Constructor(
+  return BnplIssuerTosDetailJni::New(
       env,
       std::string(
           ConvertToBnplIssuerIdString(bnpl_issuer_tos_detail.issuer_id)),
@@ -66,7 +67,7 @@ CreateJavaBnplIssuerContextFromNative(
           bnpl_issuer_context.issuer.issuer_id(), app_locale,
           {bnpl_issuer_context});
 
-  return Java_BnplIssuerContext_Constructor(
+  return BnplIssuerContextJni::New(
       env,
       std::string(
           ConvertToBnplIssuerIdString(bnpl_issuer_context.issuer.issuer_id())),
@@ -99,12 +100,16 @@ bool TouchToFillPaymentMethodViewImpl::IsReadyToShow(
   }
 
   CHECK(controller, base::NotFatalUntil::M163);
-  jni_zero::ScopedJavaLocalRef<jobject> java_controller =
-      controller->GetJavaObject();
+  // `TouchToFillPaymentMethodControllerBridge` implements
+  // `TouchToFillPaymentMethodComponent.Delegate`; JNI mirror types have a flat
+  // hierarchy.
+  jni_zero::ScopedJavaLocalRef<JTouchToFillPaymentMethodComponent_Delegate>
+      java_controller = controller->GetJavaObject()
+                            .As<JTouchToFillPaymentMethodComponent_Delegate>();
   if (!java_controller)
     return false;
 
-  java_object_.Reset(Java_TouchToFillPaymentMethodViewBridge_create(
+  java_object_.Reset(TouchToFillPaymentMethodViewBridgeJni::create(
       env, java_controller,
       Profile::FromBrowserContext(web_contents_->GetBrowserContext())
           ->GetJavaObject(),
@@ -124,9 +129,8 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
     return false;
   }
 
-  auto suggestions_array = base::ToVector<
-      jni_zero::ScopedJavaLocalRef<JAutofillSuggestion>>(
-      suggestions, [&](const Suggestion& suggestion) {
+  auto suggestions_array =
+      base::ToVector(suggestions, [&](const Suggestion& suggestion) {
         CHECK_GT(suggestion.labels.size(), 0U);
         CHECK_EQ(suggestion.labels[0].size(), 1U);
         std::u16string secondary_sub_label =
@@ -147,7 +151,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
           android_icon_id =
               controller->GetJavaResourceId(GetIconResourceID(suggestion.icon));
         }
-        return Java_TouchToFillPaymentMethodViewBridge_createAutofillSuggestion(
+        return TouchToFillPaymentMethodViewBridgeJni::createAutofillSuggestion(
             env, suggestion.main_text.value, minor_text,
             suggestion.labels[0][0].value, secondary_sub_label,
             std::to_underlying(suggestion.type),
@@ -155,12 +159,15 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
                                   env, custom_icon_url->value())
                             : url::GURLAndroid::EmptyGURL(env),
             android_icon_id, !suggestion.IsSelectable(),
-            payments_payload.CreateJavaObject());
+            // `PaymentsPayload` implements `AutofillSuggestion.Payload`; JNI
+            // mirror types have a flat hierarchy.
+            payments_payload.CreateJavaObject()
+                .As<JAutofillSuggestion_Payload>());
       });
-  Java_TouchToFillPaymentMethodViewBridge_showPaymentMethods(
-      env, java_object_, std::move(suggestions_array),
-      Java_TouchToFillDisplayOptions_create(env, options.show_scan_credit_card,
-                                            options.show_gpay_logo));
+  java_object_->showPaymentMethods(
+      env, std::move(suggestions_array),
+      TouchToFillDisplayOptionsJni::create(env, options.show_scan_credit_card,
+                                           options.show_gpay_logo));
   return true;
 }
 
@@ -172,8 +179,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowIbans(
     return false;
   }
 
-  Java_TouchToFillPaymentMethodViewBridge_showIbans(env, java_object_,
-                                                    ibans_to_suggest);
+  java_object_->showIbans(env, ibans_to_suggest);
   return true;
 }
 
@@ -187,9 +193,8 @@ bool TouchToFillPaymentMethodViewImpl::ShowAffiliatedLoyaltyCards(
     return false;
   }
 
-  Java_TouchToFillPaymentMethodViewBridge_showAffiliatedLoyaltyCards(
-      env, java_object_, affiliated_loyalty_cards, all_loyalty_cards,
-      first_time_usage);
+  java_object_->showAffiliatedLoyaltyCards(env, affiliated_loyalty_cards,
+                                           all_loyalty_cards, first_time_usage);
 
   return true;
 }
@@ -202,8 +207,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowAllLoyaltyCards(
     return false;
   }
 
-  Java_TouchToFillPaymentMethodViewBridge_showAllLoyaltyCards(
-      env, java_object_, all_loyalty_cards);
+  java_object_->showAllLoyaltyCards(env, all_loyalty_cards);
 
   return true;
 }
@@ -228,9 +232,9 @@ bool TouchToFillPaymentMethodViewImpl::OnPurchaseAmountExtracted(
                        });
   }
 
-  Java_TouchToFillPaymentMethodViewBridge_onPurchaseAmountExtracted(
-      env, java_object_, std::move(issuer_context_array), extracted_amount,
-      is_amount_supported_by_any_issuer);
+  java_object_->onPurchaseAmountExtracted(env, std::move(issuer_context_array),
+                                          extracted_amount,
+                                          is_amount_supported_by_any_issuer);
   return true;
 }
 
@@ -247,7 +251,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowProgressScreen(
 
   // Use either the old `java_object_` or the new one created in
   // `IsReadyToShow()` to show the progress screen.
-  Java_TouchToFillPaymentMethodViewBridge_showProgressScreen(env, java_object_);
+  java_object_->showProgressScreen(env);
   return true;
 }
 
@@ -267,8 +271,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowBnplIssuers(
                                                          app_locale);
           });
 
-  Java_TouchToFillPaymentMethodViewBridge_showBnplIssuers(
-      env, java_object_, std::move(issuer_context_array));
+  java_object_->showBnplIssuers(env, std::move(issuer_context_array));
   return true;
 }
 
@@ -287,8 +290,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowErrorScreen(
 
   // Use either the old `java_object_` or the new one created in
   // `IsReadyToShow()` to show the error screen.
-  Java_TouchToFillPaymentMethodViewBridge_showErrorScreen(env, java_object_,
-                                                          title, description);
+  java_object_->showErrorScreen(env, title, description);
 
   return true;
 }
@@ -301,24 +303,21 @@ bool TouchToFillPaymentMethodViewImpl::ShowBnplIssuerTos(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_TouchToFillPaymentMethodViewBridge_showBnplIssuerTos(
-      env, java_object_,
-      ConvertBnplIssuerTosDetailToJavaObject(env, bnpl_issuer_tos_detail));
+  java_object_->showBnplIssuerTos(
+      env, ConvertBnplIssuerTosDetailToJavaObject(env, bnpl_issuer_tos_detail));
 
   return true;
 }
 
 void TouchToFillPaymentMethodViewImpl::Hide() {
   if (java_object_) {
-    Java_TouchToFillPaymentMethodViewBridge_hideSheet(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->hideSheet(jni_zero::AttachCurrentThread());
   }
 }
 
 void TouchToFillPaymentMethodViewImpl::SetVisible(bool visible) {
   if (java_object_) {
-    Java_TouchToFillPaymentMethodViewBridge_setVisible(
-        jni_zero::AttachCurrentThread(), java_object_, visible);
+    java_object_->setVisible(jni_zero::AttachCurrentThread(), visible);
   }
 }
 

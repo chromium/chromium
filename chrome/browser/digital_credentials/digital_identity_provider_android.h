@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_DIGITAL_CREDENTIALS_DIGITAL_IDENTITY_PROVIDER_ANDROID_H_
 #define CHROME_BROWSER_DIGITAL_CREDENTIALS_DIGITAL_IDENTITY_PROVIDER_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/functional/callback.h"
 #include "base/values.h"
+#include "chrome/browser/webid/jni_headers/DigitalIdentityProvider_shared_jni.h"
 #include "content/public/browser/digital_identity_provider.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
@@ -54,7 +53,8 @@ class DigitalIdentityProviderAndroid : public content::DigitalIdentityProvider {
               DigitalIdentityCallback callback) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_digital_identity_provider_android_;
+  jni_zero::ScopedJavaGlobalRef<JDigitalIdentityProvider>
+      j_digital_identity_provider_android_;
   DigitalIdentityCallback callback_;
 };
 

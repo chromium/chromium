@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_FACILITATED_PAYMENTS_UI_ANDROID_FACILITATED_PAYMENTS_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_FACILITATED_PAYMENTS_UI_ANDROID_FACILITATED_PAYMENTS_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/facilitated_payments/ui/android/internal/jni/FacilitatedPaymentsPaymentMethodsViewBridge_shared_jni.h"
 #include "components/autofill/core/browser/data_model/payments/bank_account.h"
 #include "components/autofill/core/browser/data_model/payments/ewallet.h"
 #include "components/facilitated_payments/core/browser/account_linking_params.h"
@@ -88,7 +87,8 @@ class FacilitatedPaymentsBottomSheetBridge {
 
  private:
   // Lazily initializes and returns `java_bridge_`;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaBridge();
+  jni_zero::ScopedJavaLocalRef<JFacilitatedPaymentsPaymentMethodsViewBridge>
+  GetJavaBridge();
 
   base::WeakPtr<content::WebContents> web_contents_;
   // Owner.
@@ -96,7 +96,8 @@ class FacilitatedPaymentsBottomSheetBridge {
   // The corresponding Java FacilitatedPaymentsPaymentMethodsViewBridge. This
   // bridge is used to pass info and commands from native side to Java side for
   // showing UI prompts.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JFacilitatedPaymentsPaymentMethodsViewBridge>
+      java_bridge_;
 };
 
 }  // namespace payments::facilitated

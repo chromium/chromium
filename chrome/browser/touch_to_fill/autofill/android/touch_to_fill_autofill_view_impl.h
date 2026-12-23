@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_TOUCH_TO_FILL_AUTOFILL_VIEW_IMPL_H_
 #define CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_TOUCH_TO_FILL_AUTOFILL_VIEW_IMPL_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/TouchToFillAutofillViewBridge_shared_jni.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_autofill_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -37,9 +36,9 @@ class TouchToFillAutofillViewImpl : public TouchToFillAutofillView {
   void Hide() override;
 
   // JNI methods.
-  void OnNoticeAcknowledged(JNIEnv* env);
-  void OnSettingsLinkClicked(JNIEnv* env);
-  void OnDismissed(JNIEnv* env);
+  void OnNoticeAcknowledged();
+  void OnSettingsLinkClicked();
+  void OnDismissed();
 
  private:
   // Creates the Java counterpart if it does not exist yet and sets the
@@ -47,7 +46,7 @@ class TouchToFillAutofillViewImpl : public TouchToFillAutofillView {
   bool EnsureJavaBridge(TouchToFillAutofillController* controller);
 
   // The corresponding Java TouchToFillAutofillViewBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JTouchToFillAutofillViewBridge> java_object_;
   raw_ptr<TouchToFillAutofillController> controller_ = nullptr;
   raw_ptr<content::WebContents> web_contents_;
 };
