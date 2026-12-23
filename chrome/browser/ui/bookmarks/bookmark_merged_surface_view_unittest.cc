@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/bookmarks/bookmark_merged_surface_view.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
@@ -73,4 +74,15 @@ TEST_F(BookmarkMergedSurfaceViewTest, AddAndRemove) {
   EXPECT_EQ(view().GetChildren(bar).size(), 1u);
 }
 
+TEST_F(BookmarkMergedSurfaceViewTest, FindNodeByUuidExcludesModelRootNode) {
+  ASSERT_EQ(
+      model().root_node(),
+      model().GetNodeByUuid(model().root_node()->uuid(),
+                            bookmarks::BookmarkModel::NodeTypeForUuidLookup::
+                                kLocalOrSyncableNodes));
+  EXPECT_EQ(view().FindNodeByUuid(view().GetUuid(view().GetRootNode())),
+            view().GetRootNode());
+  EXPECT_EQ(std::nullopt,
+            view().FindNodeByUuid(view().GetUuid(model().root_node())));
+}
 }  // namespace

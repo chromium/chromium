@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/bookmarks/bookmark_merged_surface_view.h"
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/uuid.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
@@ -96,7 +97,7 @@ BookmarkMergedSurfaceView::FindNodeByUuid(const base::Uuid& uuid) const {
         uuid,
         bookmarks::BookmarkModel::NodeTypeForUuidLookup::kLocalOrSyncableNodes);
   }
-  if (!node) {
+  if (!node || service_->bookmark_model()->is_root_node(node)) {
     return std::nullopt;
   }
   return node;
@@ -160,6 +161,8 @@ const bookmarks::BookmarkNode* BookmarkMergedSurfaceView::AddURL(
     const std::u16string& title,
     const GURL& url) {
   CHECK(parent != nullptr);
+  CHECK_NE(parent, synthetic_root_node_.get());
+  CHECK(!service_->bookmark_model()->is_root_node(parent));
   CHECK(parent->is_folder());
 
   BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(parent);
@@ -187,6 +190,8 @@ const bookmarks::BookmarkNode* BookmarkMergedSurfaceView::AddFolder(
     size_t index,
     const std::u16string& title) {
   CHECK(parent != nullptr);
+  CHECK_NE(parent, synthetic_root_node_.get());
+  CHECK(!service_->bookmark_model()->is_root_node(parent));
   CHECK(parent->is_folder());
 
   BookmarkParentFolder folder = BookmarkParentFolder::FromFolderNode(parent);
@@ -212,6 +217,8 @@ const bookmarks::BookmarkNode* BookmarkMergedSurfaceView::AddFolder(
 void BookmarkMergedSurfaceView::Move(const bookmarks::BookmarkNode* node,
                                      const bookmarks::BookmarkNode* new_parent,
                                      size_t index) {
+  CHECK_NE(new_parent, synthetic_root_node_.get());
+  CHECK(!service_->bookmark_model()->is_root_node(new_parent));
   BookmarkParentFolder folder =
       BookmarkParentFolder::FromFolderNode(new_parent);
   service_->Move(node, folder, index, /*browser=*/nullptr);

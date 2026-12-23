@@ -17,6 +17,7 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
@@ -108,7 +109,8 @@ CombinedBookmarksView::FindNodeByUuid(const base::Uuid& uuid) const {
   auto* local_node = model_->GetNodeByUuid(
       tuple->uuid(),
       bookmarks::BookmarkModel::NodeTypeForUuidLookup::kLocalOrSyncableNodes);
-  if (local_node && local_node->id() == tuple->id()) {
+  if (local_node && local_node->id() == tuple->id() &&
+      !model_->is_root_node(local_node)) {
     return local_node;
   }
   // Technically we could attempt to lookup by the id, but if we can't find it
@@ -182,6 +184,8 @@ const bookmarks::BookmarkNode* CombinedBookmarksView::AddURL(
     const std::u16string& title,
     const GURL& url) {
   CHECK(parent != nullptr);
+  CHECK_NE(parent, synthetic_root_node_.get());
+  CHECK(!model_->is_root_node(parent));
   CHECK(parent->is_folder());
 
   return model_->AddNewURL(parent, index, title, url);
@@ -192,6 +196,8 @@ const bookmarks::BookmarkNode* CombinedBookmarksView::AddFolder(
     size_t index,
     const std::u16string& title) {
   CHECK(parent != nullptr);
+  CHECK_NE(parent, synthetic_root_node_.get());
+  CHECK(!model_->is_root_node(parent));
   CHECK(parent->is_folder());
 
   return model_->AddFolder(parent, index, title);
@@ -200,6 +206,7 @@ const bookmarks::BookmarkNode* CombinedBookmarksView::AddFolder(
 void CombinedBookmarksView::Move(const bookmarks::BookmarkNode* node,
                                  const bookmarks::BookmarkNode* new_parent,
                                  size_t index) {
+  CHECK_NE(new_parent, synthetic_root_node_.get());
   model_->Move(node, new_parent, index);
 }
 

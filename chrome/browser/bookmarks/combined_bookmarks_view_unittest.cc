@@ -5,9 +5,11 @@
 #include "chrome/browser/bookmarks/combined_bookmarks_view.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/test/scoped_feature_list.h"
+#include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -372,4 +374,15 @@ TEST_F(CombinedBookmarksViewTest, ChangedInvisiblePermanentNodeIgnored) {
   managed_view.RemoveObserver(&observer);
 }
 
+TEST_F(CombinedBookmarksViewTest, FindNodeByUuidExcludesModelRootNode) {
+  ASSERT_EQ(
+      model().root_node(),
+      model().GetNodeByUuid(model().root_node()->uuid(),
+                            bookmarks::BookmarkModel::NodeTypeForUuidLookup::
+                                kLocalOrSyncableNodes));
+  EXPECT_EQ(view().FindNodeByUuid(view().GetUuid(view().GetRootNode())),
+            view().GetRootNode());
+  const base::Uuid model_root_uuid = view().GetUuid(model().root_node());
+  EXPECT_EQ(std::nullopt, view().FindNodeByUuid(model_root_uuid));
+}
 }  // namespace

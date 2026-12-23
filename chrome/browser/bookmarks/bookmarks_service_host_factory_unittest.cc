@@ -143,4 +143,33 @@ TEST_F(BookmarksServiceHostFactoryTest, RespectsEditBookmarksEnabledPref) {
   }
 }
 
+TEST_F(BookmarksServiceHostFactoryTest, RejectsRootParent) {
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfileWithLoadedBookmarkModel();
+  bookmarks_api::BookmarksServiceHost* host =
+      BookmarksServiceHostFactory::GetForProfile(profile.get());
+  ASSERT_NE(host, nullptr);
+
+  mojo::Remote<bookmarks_api::mojom::BookmarksService> remote;
+  host->Accept(remote.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<
+      bookmarks_api::mojom::BookmarksService::GetBookmarksResult>
+      snapshot_future;
+  remote->GetBookmarks(snapshot_future.GetCallback());
+  ASSERT_TRUE(snapshot_future.Get().has_value());
+  base::Uuid root_id = snapshot_future.Get().value()->root->id;
+
+  // Creating under the synthetic root node is rejected with `kInvalidArgument`.
+  base::test::TestFuture<
+      bookmarks_api::mojom::BookmarksService::CreateBookmarkNodeResult>
+      create_future;
+  remote->CreateBookmarkNode(
+      root_id, 0, MakeUrlNode("Root Child", GURL("https://root.example")),
+      create_future.GetCallback());
+  ASSERT_FALSE(create_future.Get().has_value());
+  EXPECT_EQ(create_future.Get().error()->code,
+            mojo_base::mojom::Code::kInvalidArgument);
+}
+
 }  // namespace
