@@ -10,6 +10,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/views/frame/caption_button_placeholder_container.h"
 #include "chrome/browser/ui/views/tab_icon_view.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -433,6 +434,30 @@ TEST_P(OpaqueBrowserFrameViewLayoutTest, WindowWithTitleAndIcon) {
   ExpectCaptionButtons(false, GetParam() ? 1 : 0);
   ExpectWindowIcon(false);
   ExpectWindowTitle();
+}
+
+// Tests that enabling window controls overlay hides the window icon and title
+// that an earlier layout showed.
+TEST_P(OpaqueBrowserFrameViewLayoutTest,
+       WindowControlsOverlayHidesIconAndTitle) {
+  delegate_->set_window_title(u"Window Title");
+  AddWindowTitleIcons();
+  root_view_->AddChildView(
+      std::make_unique<CaptionButtonPlaceholderContainer>());
+
+  views::test::RunScheduledLayout(root_view_);
+  ASSERT_TRUE(tab_icon_view_->GetVisible());
+  ASSERT_TRUE(window_title_->GetVisible());
+
+  layout_manager_->SetWindowControlsOverlayEnabled(true, root_view_);
+  root_view_->InvalidateLayout();
+  views::test::RunScheduledLayout(root_view_);
+  EXPECT_FALSE(tab_icon_view_->GetVisible());
+  EXPECT_FALSE(window_title_->GetVisible());
+
+  // SetView() expects a non-null button while the overlay is enabled, so turn
+  // it off before teardown removes the buttons.
+  layout_manager_->SetWindowControlsOverlayEnabled(false, root_view_);
 }
 
 // Tests that MD caption buttons only cover their hover circle, so clicks in

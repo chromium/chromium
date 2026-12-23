@@ -2284,6 +2284,7 @@ source_set("unit_tests") {
   if (!is_chromeos) {
     sources += [ "opaque_browser_frame_view_layout_unittest.cc" ]
     deps += [
+      ":caption_button_placeholder_container",
       ":opaque_browser_frame_view_layout",
       "//chrome/browser/ui/views:tab_icon_view",
     ]

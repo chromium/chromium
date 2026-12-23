@@ -604,6 +604,16 @@ OpaqueBrowserFrameViewLayout::GetTopAreaPadding() const {
 
 void OpaqueBrowserFrameViewLayout::LayoutTitleBarForWindowControlsOverlay(
     const views::View* host) {
+  // The title bar is hidden, so hide the icon and title as well. Otherwise
+  // they keep the state of the last LayoutTitleBar() and can show through the
+  // frame shadow area after the window is restored.
+  if (window_icon_) {
+    SetViewVisibility(window_icon_, false);
+  }
+  if (window_title_) {
+    SetViewVisibility(window_title_, false);
+  }
+
   int height = NonClientTopHeight(false);
   int container_x = placed_trailing_button_ ? available_space_trailing_x_ : 0;
   auto insets = FrameBorderInsets(/*restored=*/false);
