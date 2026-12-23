@@ -121,7 +121,8 @@ Policy values map to internal browser preferences.
    (preferably Profile Prefs for admin flexibility). This must match
    `per_profile` in your `PolicyName.yaml`.
    - **Desktop/Android/ChromeOS:** `chrome/browser/prefs/browser_prefs.cc`.
-   - **iOS:** `ios/chrome/browser/shared/model/prefs/browser_prefs.mm`.
+   - **iOS:** `ios/chrome/browser/shared/model/prefs/profile_prefs.mm` or
+     `ios/chrome/browser/shared/model/prefs/local_state_prefs.mm`.
 2. **Mapping**:
    - Use `kSimplePolicyMap` in
      `chrome/browser/policy/configuration_policy_handler_list_factory.cc` (or
