@@ -415,6 +415,10 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItem : public base::SupportsUserData {
   // that display name. Otherwise returns the final target filename.
   virtual base::FilePath GetFileNameToReportUser() const = 0;
 
+  // Returns the resolved display name for this download (for example, queried
+  // from an Android content URI), or an empty path if none has been set.
+  virtual base::FilePath GetDisplayName() const = 0;
+
   // See TargetDisposition.
   virtual TargetDisposition GetTargetDisposition() const = 0;
 

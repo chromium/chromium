@@ -442,6 +442,10 @@ base::FilePath FakeDownloadItem::GetFileNameToReportUser() const {
   NOTREACHED();
 }
 
+base::FilePath FakeDownloadItem::GetDisplayName() const {
+  NOTREACHED();
+}
+
 download::DownloadItem::TargetDisposition
 FakeDownloadItem::GetTargetDisposition() const {
   NOTREACHED();

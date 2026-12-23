@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/bits.h"
+#include "base/check.h"
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
 #include "base/i18n/file_util_icu.h"
@@ -49,6 +50,7 @@
 #include "base/android/android_info.h"
 #include "components/download/internal/common/android/download_collection_bridge.h"
 #include "components/download/internal/common/android/download_document_uri_bridge.h"
+#include "components/download/internal/common/download_utils_internal.h"
 #elif BUILDFLAG(IS_WIN)
 #include <windows.h>
 
@@ -260,17 +262,19 @@ CreateIntermediateUriResult CreateIntermediateUri(
     const base::FilePath& current_path,
     const base::FilePath& suggested_name,
     const std::string& mime_type) {
+  CHECK(GetDownloadTaskRunner()->RunsTasksInCurrentSequence());
+  const bool reuse_existing_uri =
+      current_path.IsContentUri() && base::PathExists(current_path);
   base::FilePath content_path =
-      current_path.IsContentUri() && base::PathExists(current_path)
+      reuse_existing_uri
           ? current_path
           : DownloadCollectionBridge::CreateIntermediateUriForPublish(
                 original_url, referrer_url, suggested_name, mime_type);
   base::FilePath file_name;
   if (!content_path.empty()) {
-    file_name = GetDisplayName(content_path);
+    file_name = SelectIntermediateUriDisplayName(
+        current_path, GetDisplayName(content_path), suggested_name);
   }
-  if (file_name.empty())
-    file_name = suggested_name;
   return CreateIntermediateUriResult(content_path, file_name);
 }
 
@@ -988,6 +992,19 @@ void DetermineLocalPath(DownloadItem* download,
 }
 
 #if BUILDFLAG(IS_ANDROID)
+base::FilePath SelectIntermediateUriDisplayName(
+    const base::FilePath& current_path,
+    const base::FilePath& queried_display_name,
+    const base::FilePath& suggested_name) {
+  if (!queried_display_name.empty()) {
+    return queried_display_name;
+  }
+  if (!current_path.IsContentUri()) {
+    return suggested_name;
+  }
+  return base::FilePath();
+}
+
 // Determine the file path for the save package file given the `suggested_path`.
 COMPONENTS_DOWNLOAD_EXPORT
 void DetermineSavePackagePath(const GURL& url,

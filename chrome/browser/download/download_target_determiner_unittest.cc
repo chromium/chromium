@@ -10,6 +10,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,6 +32,7 @@
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
+#include "chrome/browser/download/download_confirmation_reason.h"
 #include "chrome/browser/download/download_confirmation_result.h"
 #include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/download/download_file_picker.h"
@@ -3838,6 +3840,535 @@ TEST_F(DownloadTargetDeterminerTest,
   EXPECT_EQ("content://media/123", info.target_info.target_path.value());
   EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
             info.target_info.danger_type);
+}
+
+constexpr char kSafeUrl[] = "http://example.com/safe.txt";
+constexpr char kSafeMimeType[] = "text/plain";
+constexpr char kEvilUrl[] = "http://example.com/evil.bad";
+constexpr char kOctetStreamMimeType[] = "application/octet-stream";
+
+// Builds an input-only `DownloadTestCase` for `CreateActiveDownloadItem()`.
+// Expected output fields are dummy placeholders; callers assert results via
+// `ExpectContentUriTarget()`.
+DownloadTestCase MakeContentUriTestCase(TestCaseType test_type,
+                                        const char* url,
+                                        const char* mime_type) {
+  return {test_type,
+          download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+          DownloadFileType::NOT_DANGEROUS,
+          url,
+          mime_type,
+          FILE_PATH_LITERAL(""),
+          FILE_PATH_LITERAL(""),
+          DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+          EXPECT_LOCAL_PATH};
+}
+
+void ConfigureResumedContentUriItem(
+    download::MockDownloadItem* item,
+    const base::FilePath& target_path,
+    base::FilePath::StringViewType display_name = {},
+    download::DownloadInterruptReason last_reason =
+        download::DOWNLOAD_INTERRUPT_REASON_SERVER_CONTENT_LENGTH_MISMATCH) {
+  ON_CALL(*item, GetLastReason()).WillByDefault(Return(last_reason));
+  ON_CALL(*item, GetTargetFilePath())
+      .WillByDefault(ReturnRefOfCopy(target_path));
+  if (!display_name.empty()) {
+    ON_CALL(*item, GetDisplayName())
+        .WillByDefault(Return(base::FilePath(display_name)));
+  }
+}
+
+void ExpectContentUriTarget(
+    const download::DownloadTargetInfo& target_info,
+    DownloadFileType::DangerLevel danger_level,
+    const base::FilePath& expected_target_path,
+    std::string_view expected_display_name,
+    download::DownloadDangerType expected_danger_type =
+        download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+    DownloadFileType::DangerLevel expected_danger_level =
+        DownloadFileType::DANGEROUS) {
+  EXPECT_EQ(expected_target_path, target_info.target_path);
+  EXPECT_EQ(expected_display_name, target_info.display_name.value());
+  EXPECT_EQ(expected_danger_type, target_info.danger_type);
+  EXPECT_EQ(expected_danger_level, danger_level);
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       ResumedWithContentUriUsesDetermineLocalPathDisplayName) {
+  const base::FilePath kContentUri(
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"));
+
+  std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+      0, MakeContentUriTestCase(AUTOMATIC, "http://example.com/update",
+                                kOctetStreamMimeType));
+  ConfigureResumedContentUriItem(item.get(), kContentUri);
+
+  EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kContentUri, _))
+      .WillOnce(WithArg<2>(ScheduleCallback2(
+          kContentUri, base::FilePath(FILE_PATH_LITERAL("update.bad")))));
+
+  TargetInfoAndDangerLevel info =
+      RunDownloadTargetDeterminer(kContentUri, item.get());
+  ExpectContentUriTarget(info.target_info, info.danger_level, kContentUri,
+                         "update.bad");
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       DetermineLocalPathEmptyFileNamePreservesVirtualPath) {
+  const base::FilePath kContentUri(
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"));
+  download_prefs()->SetDownloadPath(test_virtual_dir());
+
+  std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+      0, MakeContentUriTestCase(AUTOMATIC, kEvilUrl, kOctetStreamMimeType));
+
+  EXPECT_CALL(
+      *delegate(),
+      DetermineLocalPath_(
+          _, GetPathInDownloadDir(FILE_PATH_LITERAL("virtual/evil.bad")), _))
+      .WillOnce(WithArg<2>(ScheduleCallback2(kContentUri, base::FilePath())));
+
+  TargetInfoAndDangerLevel info =
+      RunDownloadTargetDeterminer(base::FilePath(), item.get());
+  ExpectContentUriTarget(info.target_info, info.danger_level, kContentUri,
+                         "evil.bad");
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       ResumedWithContentUriFallsBackToExplicitDisplayName) {
+  struct ExplicitDisplayNameCase {
+    const base::FilePath::CharType* uri;
+    const char* url;
+    const char* mime_type;
+    const base::FilePath::CharType* display_name;
+    download::DownloadDangerType expected_danger_type;
+    DownloadFileType::DangerLevel expected_danger_level;
+  };
+  constexpr auto kCases = std::to_array<ExplicitDisplayNameCase>({
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"),
+       kSafeUrl, kSafeMimeType, FILE_PATH_LITERAL("evil.bad"),
+       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+       DownloadFileType::DANGEROUS},
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"),
+       kEvilUrl, kOctetStreamMimeType, FILE_PATH_LITERAL("safe.txt"),
+       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+       DownloadFileType::NOT_DANGEROUS},
+      // Legitimate extensionless display names are preserved when explicitly
+      // set on the `DownloadItem`, even when matching the URI basename.
+      {FILE_PATH_LITERAL(
+           "content://org.chromium.test.provider/downloads/README"),
+       kEvilUrl, kOctetStreamMimeType, FILE_PATH_LITERAL("README"),
+       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+       DownloadFileType::NOT_DANGEROUS},
+  });
+
+  for (size_t i = 0; i < kCases.size(); ++i) {
+    SCOPED_TRACE(testing::Message() << "Explicit display name case " << i);
+    const base::FilePath content_uri(kCases[i].uri);
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        i,
+        MakeContentUriTestCase(AUTOMATIC, kCases[i].url, kCases[i].mime_type));
+    ConfigureResumedContentUriItem(item.get(), content_uri,
+                                   kCases[i].display_name);
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(content_uri, item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, content_uri,
+                           kCases[i].display_name,
+                           kCases[i].expected_danger_type,
+                           kCases[i].expected_danger_level);
+  }
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       ResumedWithContentUriEmptyDisplayNameFallsBackToGenerateFileName) {
+  struct EmptyDisplayNameCase {
+    const base::FilePath::CharType* uri;
+    const base::FilePath::CharType* reported_name;
+  };
+  constexpr auto kCases = std::to_array<EmptyDisplayNameCase>({
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"),
+       FILE_PATH_LITERAL("123")},
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/abc.v2"),
+       FILE_PATH_LITERAL("abc.v2")},
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/files/safe.txt"),
+       FILE_PATH_LITERAL("safe.txt")},
+  });
+
+  for (size_t i = 0; i < kCases.size(); ++i) {
+    SCOPED_TRACE(testing::Message() << "Empty display name case " << i);
+    const base::FilePath content_uri(kCases[i].uri);
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        i, MakeContentUriTestCase(AUTOMATIC, kEvilUrl, kOctetStreamMimeType));
+    ConfigureResumedContentUriItem(item.get(), content_uri);
+    // Even if `GetFileNameToReportUser()` returns a target-derived fallback
+    // name, empty `GetDisplayName()` must fall back to `GenerateFileName()`.
+    ON_CALL(*item, GetFileNameToReportUser())
+        .WillByDefault(Return(base::FilePath(kCases[i].reported_name)));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(content_uri, item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, content_uri,
+                           "evil.bad");
+  }
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       ResumedWithContentUriDoesNotReuseOldTargetDisplayName) {
+  const base::FilePath kOldContentUri(
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"));
+  const base::FilePath kNewContentUri(
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/456"));
+
+  profile()->GetTestingPrefService()->SetInteger(
+      policy::policy_prefs::kDownloadRestrictions,
+      static_cast<int>(policy::DownloadRestriction::DANGEROUS_FILES));
+  std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+      0, MakeContentUriTestCase(AUTOMATIC, kEvilUrl, kOctetStreamMimeType));
+  ConfigureResumedContentUriItem(
+      item.get(), kOldContentUri, FILE_PATH_LITERAL("safe.txt"),
+      download::DOWNLOAD_INTERRUPT_REASON_FILE_NO_SPACE);
+
+  ui::SelectedFileInfo selected_file_info(kNewContentUri);
+  selected_file_info.display_name.clear();
+
+  EXPECT_CALL(*delegate(), RequestConfirmation_(
+                               _, kOldContentUri,
+                               DownloadConfirmationReason::TARGET_NO_SPACE, _))
+      .WillOnce(WithArg<3>(ScheduleCallback2(
+          DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+  EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kNewContentUri, _))
+      .WillOnce(
+          WithArg<2>(ScheduleCallback2(kNewContentUri, base::FilePath())));
+
+  TargetInfoAndDangerLevel info =
+      RunDownloadTargetDeterminer(kOldContentUri, item.get());
+  ExpectContentUriTarget(info.target_info, info.danger_level, kNewContentUri,
+                         "evil.bad");
+}
+
+TEST_F(DownloadTargetDeterminerTest,
+       ContentUri_ConfirmationIgnoresOpaqueUriBasename) {
+  profile()->GetTestingPrefService()->SetInteger(
+      policy::policy_prefs::kDownloadRestrictions,
+      static_cast<int>(policy::DownloadRestriction::DANGEROUS_FILES));
+  const base::FilePath kContentUri(
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"));
+  const base::FilePath kSafUri(FILE_PATH_LITERAL(
+      "content://com.android.externalstorage.documents/document/"
+      "primary%3ADownload%2Fevil.bad%20"));
+  int next_id = 0;
+
+  // Subcase A: Verifies `DetermineLocalPathDone()` override precedence when
+  // `ui::SelectedFileInfo(kContentUri)` carries the opaque basename ("123")
+  // and off-thread resolution returns "evil.bad" (Subcases C and D isolate
+  // non-latching in `RequestConfirmationDone()`).
+  {
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++, MakeContentUriTestCase(SAVE_AS, kSafeUrl, kSafeMimeType));
+    ui::SelectedFileInfo selected_file_info(kContentUri);
+    ASSERT_EQ(FILE_PATH_LITERAL("123"), selected_file_info.display_name);
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kContentUri, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(
+            kContentUri, base::FilePath(FILE_PATH_LITERAL("evil.bad")))));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kContentUri,
+                           "evil.bad");
+  }
+
+  // Subcase B: Verifies `DetermineLocalPathDone()` override precedence when
+  // default `ui::SelectedFileInfo(kSafUri)` carries a percent-encoded SAF
+  // document ID and off-thread resolution returns "evil.bad" (Subcases C and D
+  // isolate non-latching in `RequestConfirmationDone()`).
+  {
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++, MakeContentUriTestCase(SAVE_AS, kSafeUrl, kSafeMimeType));
+    ui::SelectedFileInfo selected_file_info(kSafUri);
+    ASSERT_EQ(FILE_PATH_LITERAL("primary%3ADownload%2Fevil.bad%20"),
+              selected_file_info.display_name);
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kSafUri, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(
+            kSafUri, base::FilePath(FILE_PATH_LITERAL("evil.bad")))));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kSafUri,
+                           "evil.bad");
+  }
+
+  // Subcase C: Even when `DetermineLocalPath()` returns an empty display name
+  // for `kSafUri`, the raw percent-encoded SAF segment does not latch and
+  // `GetFileDisplayName()` falls back to `GenerateFileName()` ("evil.bad").
+  {
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++,
+        MakeContentUriTestCase(SAVE_AS, kEvilUrl, kOctetStreamMimeType));
+    ui::SelectedFileInfo selected_file_info(kSafUri);
+    ASSERT_EQ(FILE_PATH_LITERAL("primary%3ADownload%2Fevil.bad%20"),
+              selected_file_info.display_name);
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kSafUri, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(kSafUri, base::FilePath())));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kSafUri,
+                           "evil.bad");
+  }
+
+  // Subcase D: Numeric "123" with default `NullDetermineLocalPath` (which
+  // returns an empty `file_name`), proving `RequestConfirmationDone()` itself
+  // ignores "123" and falls back to `GenerateFileName()` ("evil.bad").
+  {
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++,
+        MakeContentUriTestCase(SAVE_AS, kEvilUrl, kOctetStreamMimeType));
+    ui::SelectedFileInfo selected_file_info(kContentUri);
+    ASSERT_EQ(FILE_PATH_LITERAL("123"), selected_file_info.display_name);
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kContentUri,
+                           "evil.bad");
+  }
+
+  // Subcase E: When `RequestConfirmation` confirms a non-opaque "safe.txt" and
+  // off-thread `DetermineLocalPath` resolves "evil.bad" for the same URI, the
+  // off-thread display name overrides "safe.txt".
+  {
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++, MakeContentUriTestCase(SAVE_AS, kSafeUrl, kSafeMimeType));
+    ui::SelectedFileInfo selected_file_info(kContentUri);
+    selected_file_info.display_name = FILE_PATH_LITERAL("safe.txt");
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kContentUri, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(
+            kContentUri, base::FilePath(FILE_PATH_LITERAL("evil.bad")))));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kContentUri,
+                           "evil.bad");
+  }
+
+  // Subcase F: Authority-only, empty-authority, root-only, query, fragment,
+  // trailing-whitespace, colon-delimited, percent-encoded,
+  // matrix/parameterized, non-ASCII-extension, dotted-numeric, and bare-scheme
+  // content URIs initialized by default `ui::SelectedFileInfo(uri)` do not
+  // latch when `DetermineLocalPath` returns an empty `file_name`;
+  // `GenerateFileName()`
+  // ("evil.bad") wins.
+  constexpr auto kOpaqueConfirmationUris = std::to_array<
+      const base::FilePath::CharType*>({
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/downloads/123"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123.0"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123.a\u0301"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/?q=1"),
+      FILE_PATH_LITERAL("content://"),
+      FILE_PATH_LITERAL("content:///org.chromium.test.provider"),
+      FILE_PATH_LITERAL("content:///org.chromium.test.provider/safe.txt"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123?v=1.0"),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/files/safe.txt?foo=1"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/files/safe.txt?"),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/doc/123?path=/a/safe.txt"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123#v1.txt"),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/files/safe.txt#frag"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123 "),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/files/safe.txt "),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/document/primary:12345.0"),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/document/primary:safe.txt"),
+      FILE_PATH_LITERAL(
+          "content://com.android.externalstorage.documents/document/"
+          "primary%3ADownload%2Fsafe.txt"),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/files/safe.txt%00"),
+      FILE_PATH_LITERAL(
+          "content://org.chromium.test.provider/doc/evil.apk;v=1"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123.id=a"),
+      FILE_PATH_LITERAL("content://org.chromium.test.provider/doc/123.rev 1"),
+  });
+  for (size_t i = 0; i < kOpaqueConfirmationUris.size(); ++i) {
+    SCOPED_TRACE(testing::Message() << "Opaque confirmation URI case " << i);
+    const base::FilePath uri(kOpaqueConfirmationUris[i]);
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++,
+        MakeContentUriTestCase(SAVE_AS, kEvilUrl, kOctetStreamMimeType));
+    ui::SelectedFileInfo selected_file_info(uri);
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, uri,
+                           "evil.bad");
+  }
+
+  // Subcase G: Resumed re-prompt where the user selects a new content URI whose
+  // picker reports "safe.txt" and `DetermineLocalPath` returns authoritative
+  // "evil.bad" (even when `GetDisplayName()` on the old target was "evil.bad").
+  // Authoritative "evil.bad" wins and `DANGEROUS_FILE` is preserved.
+  {
+    const base::FilePath kNewContentUri(FILE_PATH_LITERAL(
+        "content://org.chromium.test.provider/downloads/456"));
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++, MakeContentUriTestCase(SAVE_AS, kSafeUrl, kSafeMimeType));
+    ConfigureResumedContentUriItem(
+        item.get(), kContentUri, FILE_PATH_LITERAL("evil.bad"),
+        download::DOWNLOAD_INTERRUPT_REASON_FILE_NO_SPACE);
+
+    ui::SelectedFileInfo selected_file_info(kNewContentUri);
+    selected_file_info.display_name = FILE_PATH_LITERAL("safe.txt");
+
+    EXPECT_CALL(
+        *delegate(),
+        RequestConfirmation_(_, kContentUri,
+                             DownloadConfirmationReason::TARGET_NO_SPACE, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONFIRMED, selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kNewContentUri, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(
+            kNewContentUri, base::FilePath(FILE_PATH_LITERAL("evil.bad")))));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(kContentUri, item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kNewContentUri,
+                           "evil.bad");
+  }
+
+  // Subcase H: Save-As downloads where the user confirms filename-bearing
+  // content URIs (including literal '%' that is not a `%XX` triplet and
+  // double-extension names with a non-ASCII penultimate tag) and
+  // `DetermineLocalPath` returns an empty `file_name`. Verify the basename is
+  // preserved rather than treated as opaque.
+  struct FilenameBearingConfirmationCase {
+    const base::FilePath::CharType* uri;
+    const char* url;
+    const char* mime_type;
+    DownloadConfirmationResult confirmation_result;
+    download::DownloadDangerType expected_danger_type;
+    DownloadFileType::DangerLevel expected_danger_level;
+  };
+  constexpr auto kFilenameBearingCases = std::to_array<
+      FilenameBearingConfirmationCase>({
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/files/evil.bad"),
+       kSafeUrl, kSafeMimeType, DownloadConfirmationResult::CONFIRMED,
+       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+       DownloadFileType::DANGEROUS},
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/files/evil.bad"),
+       kSafeUrl, kSafeMimeType,
+       DownloadConfirmationResult::CONFIRMED_WITH_DIALOG,
+       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+       DownloadFileType::DANGEROUS},
+      {FILE_PATH_LITERAL("content://org.chromium.test.provider/files/safe.txt"),
+       kEvilUrl, kOctetStreamMimeType, DownloadConfirmationResult::CONFIRMED,
+       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+       DownloadFileType::NOT_DANGEROUS},
+      {FILE_PATH_LITERAL(
+           "content://org.chromium.test.provider/files/100%off.bad"),
+       kSafeUrl, kSafeMimeType, DownloadConfirmationResult::CONFIRMED,
+       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+       DownloadFileType::DANGEROUS},
+      {FILE_PATH_LITERAL(
+           "content://org.chromium.test.provider/files/50%a_.bad"),
+       kSafeUrl, kSafeMimeType, DownloadConfirmationResult::CONFIRMED,
+       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
+       DownloadFileType::DANGEROUS},
+      {FILE_PATH_LITERAL(
+           "content://org.chromium.test.provider/files/archive.a\u0301.gz"),
+       kEvilUrl, kOctetStreamMimeType, DownloadConfirmationResult::CONFIRMED,
+       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+       DownloadFileType::NOT_DANGEROUS},
+  });
+  for (size_t i = 0; i < kFilenameBearingCases.size(); ++i) {
+    SCOPED_TRACE(testing::Message()
+                 << "Filename-bearing confirmation case " << i);
+    const base::FilePath file_uri(kFilenameBearingCases[i].uri);
+    const base::FilePath expected_name = file_uri.BaseName();
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++, MakeContentUriTestCase(SAVE_AS, kFilenameBearingCases[i].url,
+                                          kFilenameBearingCases[i].mime_type));
+    ui::SelectedFileInfo selected_file_info(file_uri);
+    ASSERT_EQ(expected_name.value(), selected_file_info.display_name);
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            kFilenameBearingCases[i].confirmation_result, selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, file_uri, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(file_uri, base::FilePath())));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, file_uri,
+                           expected_name.value(),
+                           kFilenameBearingCases[i].expected_danger_type,
+                           kFilenameBearingCases[i].expected_danger_level);
+  }
+
+  // Subcase I: `CONTINUE_WITHOUT_CONFIRMATION` must not latch a non-opaque
+  // `selected_file_info.display_name` ("safe.txt") synthesized by
+  // `ui::SelectedFileInfo(uri)` on an `evil.bad` download; `GenerateFileName()`
+  // ("evil.bad") wins and preserves `DANGEROUS_FILE`.
+  {
+    const base::FilePath kSafeFileUri(FILE_PATH_LITERAL(
+        "content://org.chromium.test.provider/files/safe.txt"));
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        next_id++,
+        MakeContentUriTestCase(SAVE_AS, kEvilUrl, kOctetStreamMimeType));
+    ui::SelectedFileInfo selected_file_info(kSafeFileUri);
+    ASSERT_EQ(FILE_PATH_LITERAL("safe.txt"), selected_file_info.display_name);
+
+    EXPECT_CALL(*delegate(), RequestConfirmation_(
+                                 _, _, DownloadConfirmationReason::SAVE_AS, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CONTINUE_WITHOUT_CONFIRMATION,
+            selected_file_info)));
+    EXPECT_CALL(*delegate(), DetermineLocalPath_(_, kSafeFileUri, _))
+        .WillOnce(
+            WithArg<2>(ScheduleCallback2(kSafeFileUri, base::FilePath())));
+
+    TargetInfoAndDangerLevel info =
+        RunDownloadTargetDeterminer(base::FilePath(), item.get());
+    ExpectContentUriTarget(info.target_info, info.danger_level, kSafeFileUri,
+                           "evil.bad");
+    EXPECT_EQ(DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+              info.target_info.target_disposition);
+  }
 }
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #endif  // BUILDFLAG(IS_ANDROID)

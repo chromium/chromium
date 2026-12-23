@@ -117,12 +117,18 @@ RenameDownloadedFile(const base::FilePath& from_path,
                      const base::FilePath& display_name);
 
 // Callback to be invoked when DetermineLocalPath() completes. The argument
-// |file_path| should be the determined local path. It should be non-empty
+// `file_path` should be the determined local path. It should be non-empty
 // on success.
-// On Android, |file_path| could be a content Uri (e.g. content://media/1234).
-// In such cases, |file_name| is provided for displaying the file to the user
-// (e.g. test.apk). If |file_path| is not a content Uri, file name could
-// be empty and should be ignored.
+// On Android, `file_path` could be a content Uri (e.g. content://media/1234).
+// In such cases, `file_name` is the provider-resolved display name for
+// `file_path` (e.g. test.apk), falling back to `virtual_path.BaseName()` only
+// when `virtual_path` was not already a content Uri, or empty when
+// `virtual_path` was already a content Uri and provider lookup failed
+// (implementations must not synthesize a fallback from
+// `download->GetFileNameToReportUser()` or `file_path.BaseName()`;
+// provider-returned DISPLAY_NAME values pass through verbatim).
+// If `file_path` is not a content Uri, `file_name` may be empty and should be
+// ignored.
 using LocalPathCallback =
     base::OnceCallback<void(const base::FilePath& file_path,
                             const base::FilePath& file_name)>;
