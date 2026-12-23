@@ -121,11 +121,8 @@ bool StructTraits<blink::mojom::EventDataView,
     key_event->is_confirmed_physical_keyboard_input =
         key_data->is_confirmed_physical_keyboard_input;
 #endif
-    base::u16cstrlcpy(key_event->text.data(), key_data->text.c_str(),
-                      blink::WebKeyboardEvent::kTextLengthCap);
-    base::u16cstrlcpy(key_event->unmodified_text.data(),
-                      key_data->unmodified_text.c_str(),
-                      blink::WebKeyboardEvent::kTextLengthCap);
+    base::u16cstrlcpy(key_event->text, key_data->text);
+    base::u16cstrlcpy(key_event->unmodified_text, key_data->unmodified_text);
   } else if (blink::WebInputEvent::IsGestureEventType(type)) {
     blink::mojom::GestureDataPtr gesture_data;
     if (!event.ReadGestureData<blink::mojom::GestureDataPtr>(&gesture_data))

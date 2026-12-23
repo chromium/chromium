@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -559,8 +558,7 @@ base::win::ScopedGDIObject<HFONT> CreateOverlayFont(int pixel_height,
                             0)) {
     logfont = metrics.lfMessageFont;
   } else {
-    base::wcslcpy(logfont.lfFaceName, kFallbackFontName,
-                  std::size(logfont.lfFaceName));
+    base::wcslcpy(logfont.lfFaceName, kFallbackFontName);
   }
   logfont.lfHeight = -std::abs(pixel_height);
   logfont.lfWidth = 0;

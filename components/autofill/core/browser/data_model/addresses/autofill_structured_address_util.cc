@@ -88,7 +88,7 @@ std::unique_ptr<const RE2> BuildRegExFromPattern(std::string_view pattern) {
   auto regex = std::make_unique<const RE2>(pattern, opt);
 
   if (!regex->ok()) {
-    DEBUG_ALIAS_FOR_CSTR(pattern_copy, pattern.data(), 128);
+    DEBUG_ALIAS_FOR_CSTR(pattern_copy, regex->pattern().c_str(), 128);
     base::debug::DumpWithoutCrashing();
   }
 

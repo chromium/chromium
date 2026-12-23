@@ -155,8 +155,7 @@ WebKeyboardEvent WebKeyboardEventBuilder::Build(
     // is apparently just how webkit handles it and what it expects.
     unmodified_text_str = u"\r";
   }
-  base::u16cstrlcpy(result.unmodified_text.data(), unmodified_text_str.c_str(),
-                    result.unmodified_text.size());
+  base::u16cstrlcpy(result.unmodified_text, unmodified_text_str);
   result.text = result.unmodified_text;
   result.is_system_key = is_system_key;
   result.is_confirmed_physical_keyboard_input =

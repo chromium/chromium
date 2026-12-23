@@ -288,7 +288,7 @@ bool SetupSockAddr(const std::string& path,
   if (path.length() >= std::size(addr->sun_path))
     return false;
   *socklen = sizeof(*addr);
-  base::strlcpy(addr->sun_path, path.c_str(), std::size(addr->sun_path));
+  base::strlcpy(addr->sun_path, path);
 #endif
   return true;
 }

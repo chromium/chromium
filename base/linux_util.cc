@@ -119,14 +119,15 @@ constexpr int kDistroSize = 128 + 1;
 
 // We use this static string to hold the Linux distro info. If we
 // crash, the crash handler code will send this in the crash dump.
-char g_linux_distro[kDistroSize] =
+char g_linux_distro[kDistroSize] = {
 #if BUILDFLAG(IS_CHROMEOS)
-    "CrOS";
+    "CrOS"
 #elif BUILDFLAG(IS_ANDROID)
-    "Android";
+    "Android"
 #else
-    "Unknown";
+    "Unknown"
 #endif
+};
 
 // This function is only supposed to be used in tests. The declaration in the
 // header file is guarded by "#if defined(UNIT_TEST)" so that they can be used
@@ -155,7 +156,7 @@ std::string GetLinuxDistro() {
 void SetLinuxDistro(const std::string& distro) {
   std::string trimmed_distro;
   TrimWhitespaceASCII(distro, TRIM_ALL, &trimmed_distro);
-  strlcpy(g_linux_distro, trimmed_distro.c_str(), kDistroSize);
+  strlcpy(g_linux_distro, trimmed_distro);
 }
 
 bool GetThreadsForProcess(pid_t pid, std::vector<pid_t>* tids) {

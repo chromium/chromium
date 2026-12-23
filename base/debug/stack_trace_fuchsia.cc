@@ -26,6 +26,7 @@
 #include "base/debug/elf_reader.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_util.h"
 
 namespace base {
 namespace debug {
@@ -189,8 +190,7 @@ void SymbolMap::Populate() {
     std::optional<std::string_view> elf_library_name =
         UNSAFE_BUFFERS(ReadElfLibraryName(next_entry.addr));
     if (elf_library_name) {
-      UNSAFE_TODO(strlcpy(next_entry.name, elf_library_name->data(),
-                          elf_library_name->size() + 1));
+      strlcpy(next_entry.name, *elf_library_name);
     } else {
       std::string_view link_map_name(lmap->l_name[0] ? lmap->l_name
                                                      : "<executable>");
@@ -203,8 +203,7 @@ void SymbolMap::Populate() {
             directory_prefix_idx + 1,
             link_map_name.size() - directory_prefix_idx - 1);
       }
-      UNSAFE_TODO(strlcpy(next_entry.name, link_map_name.data(),
-                          link_map_name.size() + 1));
+      strlcpy(next_entry.name, link_map_name);
     }
 
     // SAFETY: See the call to `GetElfProgramHeaders()` above.

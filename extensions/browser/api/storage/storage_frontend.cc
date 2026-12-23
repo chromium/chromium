@@ -746,8 +746,7 @@ void StorageFrontend::OnSettingsChanged(
   // Extension IDs are exactly 32 characters in length.
   constexpr size_t kExtensionsIdLength = 32;
   char extension_id_str[kExtensionsIdLength + 1];
-  base::strlcpy(extension_id_str, extension_id.c_str(),
-                std::size(extension_id_str));
+  base::strlcpy(extension_id_str, extension_id);
   base::debug::Alias(extension_id_str);
 
   const std::string namespace_string = StorageAreaToString(storage_area);

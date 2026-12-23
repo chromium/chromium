@@ -949,7 +949,7 @@ void LogMessage::HandleFatal(size_t stack_start,
                              const std::string& str_newline) const {
   char str_stack[1024];
 
-  base::strlcpy(str_stack, str_newline.data(), std::size(str_stack));
+  base::strlcpy(str_stack, str_newline);
   base::debug::Alias(&str_stack);
 
   if (!GetLogAssertHandlerStack().empty()) {

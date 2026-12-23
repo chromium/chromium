@@ -293,7 +293,7 @@ bool ImportantFileWriter::WriteFileAtomicallyImpl(
   // hits a DCHECK because creation fails with no indication why. Pull the path
   // onto the stack so that we can see if it is malformed in some odd way.
   wchar_t path_copy[MAX_PATH];
-  base::wcslcpy(path_copy, path.value().c_str(), std::size(path_copy));
+  base::wcslcpy(path_copy, path.value());
   base::debug::Alias(path_copy);
 #endif  // BUILDFLAG(IS_WIN) && DCHECK_IS_ON()
 

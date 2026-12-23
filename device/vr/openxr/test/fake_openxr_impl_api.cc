@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/containers/span.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
@@ -1358,8 +1359,10 @@ XrResult XRAPI_PTR xrPathToString(XrInstance instance,
   RETURN_IF(
       buffer_capacity_input <= path_string.size(), XR_ERROR_SIZE_INSUFFICIENT,
       "xrPathToString inputsize is not large enough to hold the output string");
-  size_t copied_size =
-      base::strlcpy(buffer, path_string.data(), *buffer_count_output);
+  // SAFETY: OpenXR requires the caller to provide `buffer_capacity_input`
+  // writable bytes when querying the path string.
+  auto dest = UNSAFE_BUFFERS(base::span(buffer, buffer_capacity_input));
+  size_t copied_size = base::strlcpy(dest, path_string);
   DCHECK_LT(copied_size, *buffer_count_output);
 
   return XR_SUCCESS;

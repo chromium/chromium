@@ -412,12 +412,10 @@ void GetReportsImpl(std::vector<Report>* reports) {
     Report report = {};
 
     // TODO(siggi): CHECK that this fits?
-    base::strlcpy(report.local_id, completed_report.uuid.ToString().c_str(),
-                  sizeof(report.local_id));
+    base::strlcpy(report.local_id, completed_report.uuid.ToString());
 
     report.capture_time = completed_report.creation_time;
-    base::strlcpy(report.remote_id, completed_report.id.c_str(),
-                  sizeof(report.remote_id));
+    base::strlcpy(report.remote_id, completed_report.id);
     if (completed_report.uploaded) {
       report.upload_time = completed_report.last_upload_attempt_time;
       report.state = ReportUploadState::Uploaded;
@@ -431,8 +429,7 @@ void GetReportsImpl(std::vector<Report>* reports) {
   for (const crashpad::CrashReportDatabase::Report& pending_report :
        pending_reports) {
     Report report = {};
-    base::strlcpy(report.local_id, pending_report.uuid.ToString().c_str(),
-                  sizeof(report.local_id));
+    base::strlcpy(report.local_id, pending_report.uuid.ToString());
     report.capture_time = pending_report.creation_time;
     report.upload_time = 0;
     report.state = pending_report.upload_explicitly_requested

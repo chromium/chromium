@@ -14,6 +14,7 @@
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/json/string_escape.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
@@ -33,18 +34,12 @@ size_t GetAllocLength(const char* str) {
   return str ? strlen(str) + 1 : 0;
 }
 
-// Copies |*member| into |*buffer|, sets |*member| to point to this new
-// location, and then advances |*buffer| by the amount written.
-void CopyTraceEventParameter(char** buffer,
-                             const char** member,
-                             const char* end) {
+// Copies `*member` into `buffer`, points it at the copy and advances `buffer`
+// past the terminating NUL.
+void CopyTraceEventParameter(span<char>& buffer, const char** member) {
   if (*member) {
-    DCHECK_GE(end, *buffer);
-    size_t written =
-        strlcpy(*buffer, *member, static_cast<size_t>(end - *buffer)) + 1;
-    DCHECK_LE(static_cast<ptrdiff_t>(written), end - *buffer);
-    *member = *buffer;
-    UNSAFE_TODO(*buffer += written);
+    const size_t written = strlcpy(buffer, *member) + 1;
+    *member = buffer.take_first(written).data();
   }
 }
 
@@ -249,21 +244,20 @@ void TraceArguments::CopyStringsTo(StringStorage* storage,
 
   if (alloc_size) {
     storage->Reset(alloc_size);
-    char* ptr = storage->data();
-    const char* end = UNSAFE_TODO(ptr + alloc_size);
+    span<char> buffer(*storage);
     if (copy_all_strings) {
-      CopyTraceEventParameter(&ptr, extra_string, end);
+      CopyTraceEventParameter(buffer, extra_string);
       for (size_t n = 0; n < size_; ++n) {
-        CopyTraceEventParameter(&ptr, &names_[n], end);
+        CopyTraceEventParameter(buffer, &names_[n]);
       }
     }
     for (size_t n = 0; n < size_; ++n) {
       if (types_[n] == TRACE_VALUE_TYPE_COPY_STRING) {
-        CopyTraceEventParameter(&ptr, &values_[n].as_string, end);
+        CopyTraceEventParameter(buffer, &values_[n].as_string);
       }
     }
 #if DCHECK_IS_ON()
-    DCHECK_EQ(end, ptr) << "Overrun by " << ptr - end;
+    DCHECK(buffer.empty());
     if (copy_all_strings) {
       if (extra_string && *extra_string) {
         DCHECK(storage->Contains(*extra_string));

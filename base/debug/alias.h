@@ -86,6 +86,9 @@ BASE_EXPORT size_t wcslcpy(wchar_t* dst, const wchar_t* src, size_t dst_size);
 
 }  // namespace base
 
+// TODO(crbug.com/40284755): Migrate callers to macros that take string views
+// or move UNSAFE_BUFFERS to the callers that can verify NUL termination.
+
 // Convenience macro that copies the null-terminated string from `c_str` into a
 // stack-allocated char array named `var_name` that holds up to `array_size - 1`
 // characters and should be preserved in memory dumps.
