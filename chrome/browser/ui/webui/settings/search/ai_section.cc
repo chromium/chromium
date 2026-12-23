@@ -5,12 +5,16 @@
 #include "chrome/browser/ui/webui/settings/search/ai_section.h"
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/indigo/resources/grit/indigo_strings.h"
@@ -24,6 +28,7 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/live_caption/caption_util.h"
+#include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/common/content_features.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -218,6 +223,16 @@ void AiSection::RegisterSearchItems() {
     show_instructions_at_load_ =
         settings_utils::ShouldShowGeminiInstructionsLink(profile_);
     RegisterStaticGeminiItems();
+
+    if (!base::FeatureList::IsEnabled(features::kGlicHotkeyLocalScope)) {
+      PrefService* local_state = g_browser_process->local_state();
+      CHECK(local_state);
+      local_state_pref_change_registrar_.Init(local_state);
+      local_state_pref_change_registrar_.Add(
+          glic::prefs::kGlicLauncherEnabled,
+          base::BindRepeating(&AiSection::UpdateGlicShortcutItems,
+                              base::Unretained(this)));
+    }
   } else if (visibility.ai_settings_section ==
              glic::kGeminiEnterpriseSettingsSectionId) {
     active_glic_section_ = ActiveGlicSection::kGeminiEnterprise;
@@ -311,6 +326,7 @@ void AiSection::UpdateGlicItems() {
   if (active_glic_section_ == ActiveGlicSection::kGemini &&
       disallowed_changed) {
     UpdateGeminiDynamicItems(disallowed_by_admin);
+    UpdateGlicShortcutItems();
   }
   UpdateProviderSwitcherItem();
 }
@@ -421,6 +437,39 @@ void AiSection::UpdateProviderSwitcherItem() {
       NOTREACHED();
   }
   provider_switcher_registered_ = true;
+}
+
+void AiSection::UpdateGlicShortcutItems() {
+  CHECK_EQ(active_glic_section_, ActiveGlicSection::kGemini);
+  CHECK(glic_disallowed_by_admin_.has_value());
+
+  // Mirrors SettingsGlicSubpageElement::getMainShortcutOpened_(): the shortcut
+  // collapse opens when kGlicHotkeyLocalScope is enabled or the OS launcher
+  // pref is on.
+  const bool show_shortcuts =
+      !*glic_disallowed_by_admin_ &&
+      (base::FeatureList::IsEnabled(features::kGlicHotkeyLocalScope) ||
+       local_state_pref_change_registrar_.prefs()->GetBoolean(
+           glic::prefs::kGlicLauncherEnabled));
+  if (show_shortcuts == shortcuts_registered_) {
+    return;
+  }
+  shortcuts_registered_ = show_shortcuts;
+  if (!show_shortcuts) {
+    registry()->RemoveItem(SettingId::kGeminiKeyboardShortcut);
+    registry()->RemoveItem(SettingId::kGeminiSelectionShortcut);
+    return;
+  }
+
+  Page gemini(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs);
+  gemini.Add(SettingId::kGeminiKeyboardShortcut,
+             IDS_SETTINGS_GLIC_KEYBOARD_SHORTCUT);
+  // Mirrors loadTimeData "glicSelectionFeatureEnabled".
+  if (glic::GetGlicProviderSpec(profile_).SupportsFeature(
+          glic::GlicFeature::kCaptureRegion)) {
+    gemini.Add(SettingId::kGeminiSelectionShortcut,
+               IDS_SETTINGS_GLIC_SELECTION_SHORTCUT);
+  }
 }
 
 }  // namespace settings_search

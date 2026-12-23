@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "components/prefs/pref_change_registrar.h"
 
 class Profile;
 
@@ -40,6 +41,7 @@ class AiSection : public SettingsSection {
   void UpdateGlicItems();
   void UpdateGeminiDynamicItems(bool disallowed_by_admin);
   void UpdateProviderSwitcherItem();
+  void UpdateGlicShortcutItems();
 
   const raw_ptr<Profile> profile_;
   // Latched at construction to match loadTimeData ("aiSettingsSection",
@@ -49,12 +51,13 @@ class AiSection : public SettingsSection {
   bool can_use_live_at_load_ = false;
   bool show_personal_context_at_load_ = false;
   bool show_instructions_at_load_ = false;
-  // Live state pushed to the open Settings page by
-  // GlicHandler::OnGlicAllowedChanged().
+  // Live state pushed to the open Settings page by GlicHandler / prefs.
   std::optional<bool> glic_disallowed_by_admin_;
   bool provider_switcher_registered_ = false;
+  bool shortcuts_registered_ = false;
   std::vector<mojom::SettingId> gemini_dynamic_item_ids_;
   base::CallbackListSubscription allowed_changed_subscription_;
+  PrefChangeRegistrar local_state_pref_change_registrar_;
 };
 
 }  // namespace settings_search

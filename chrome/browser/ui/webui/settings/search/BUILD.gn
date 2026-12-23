@@ -49,6 +49,7 @@ source_set("search") {
   deps = [
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
+    "//chrome/browser:browser_process",
     "//chrome/browser/autofill",
     "//chrome/browser/commerce",
     "//chrome/browser/content_settings:content_settings_factory",
@@ -71,7 +72,6 @@ source_set("search") {
     "//components/commerce/core:shopping_service",
     "//components/live_caption:utils",
     "//components/metrics",
-    "//components/prefs",
     "//components/regional_capabilities",
     "//components/search",
     "//components/signin/public/base",
@@ -99,7 +99,6 @@ source_set("search") {
     ]
     deps += [
       "//chrome/browser:browser_features",
-      "//chrome/browser:browser_process",
       "//chrome/browser/net",
     ]
   }
@@ -122,6 +121,7 @@ source_set("search") {
     "//chrome/browser/ui/webui/settings/search/mojom",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/prefs",
     "//components/search_engines",
     "//components/signin/public/identity_manager",
     "//mojo/public/cpp/bindings",

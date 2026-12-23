@@ -446,6 +446,12 @@ class AiSectionGlicTest : public testing::Test {
   void TearDown() override {
     section_.reset();
     registry_.reset();
+    if (PrefService* local_state =
+            TestingBrowserProcess::GetGlobal()->local_state()) {
+      local_state->ClearPref(glic::prefs::kGlicLauncherEnabled);
+      local_state->ClearPref(glic::prefs::kGlicLauncherHotkey);
+      local_state->ClearPref(glic::prefs::kGlicSelectionHotkey);
+    }
     profile_ = nullptr;
     TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
 #if BUILDFLAG(IS_CHROMEOS)
@@ -857,6 +863,78 @@ TEST_F(AiSectionSwitchableGeicTest, RegistersProviderSwitcherItem) {
       ElementsAre(
           l10n_util::GetStringUTF16(IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE),
           l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_SECTION_TITLE)));
+}
+
+TEST_F(AiSectionGlicTest, RuntimeLauncherPrefTogglesShortcutItems) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicCaptureRegion},
+                                {features::kGlicHotkeyLocalScope});
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  // Clear hotkey prefs so GlicBackgroundModeManager doesn't register an OS
+  // global accelerator on headless test environments without a display server.
+  local_state->SetString(glic::prefs::kGlicLauncherHotkey, "");
+  local_state->SetString(glic::prefs::kGlicSelectionHotkey, "");
+  local_state->SetBoolean(glic::prefs::kGlicLauncherEnabled, false);
+
+  RegisterItems();
+  ASSERT_THAT(GetIds(), Not(Contains(SettingId::kGeminiKeyboardShortcut)));
+  ASSERT_THAT(GetIds(), Not(Contains(SettingId::kGeminiSelectionShortcut)));
+
+  local_state->SetBoolean(glic::prefs::kGlicLauncherEnabled, true);
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiKeyboardShortcut));
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGeminiSelectionShortcut));
+
+  const SettingsSearchItem& shortcut =
+      GetItem(SettingId::kGeminiKeyboardShortcut);
+  EXPECT_EQ("/ai/gemini", shortcut.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_GLIC_KEYBOARD_SHORTCUT),
+            shortcut.GetTitle());
+
+  const SettingsSearchItem& selection_shortcut =
+      GetItem(SettingId::kGeminiSelectionShortcut);
+  EXPECT_EQ("/ai/gemini", selection_shortcut.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_GLIC_SELECTION_SHORTCUT),
+            selection_shortcut.GetTitle());
+
+  // Admin policy disabling Gemini removes both shortcut items even while the
+  // launcher pref stays on, and re-enabling restores them.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiKeyboardShortcut)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiSelectionShortcut)));
+
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiKeyboardShortcut));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiSelectionShortcut));
+
+  local_state->SetBoolean(glic::prefs::kGlicLauncherEnabled, false);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiKeyboardShortcut)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiSelectionShortcut)));
+}
+
+TEST_F(AiSectionGlicTest, HotkeyLocalScopeShowsShortcutsWhenLauncherDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGlicHotkeyLocalScope},
+                                {features::kGlicCaptureRegion});
+  TestingBrowserProcess::GetGlobal()->local_state()->SetBoolean(
+      glic::prefs::kGlicLauncherEnabled, false);
+
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGeminiKeyboardShortcut));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiSelectionShortcut)));
+
+  // Disabling Gemini via policy still removes the shortcut item even though
+  // kGlicLauncherEnabled is not observed when kGlicHotkeyLocalScope is on.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      static_cast<int>(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGeminiKeyboardShortcut)));
 }
 
 }  // namespace
