@@ -135,7 +135,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     @Nullable
                     Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -163,7 +163,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     @Nullable
                     Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             config,
@@ -185,7 +185,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     @Nullable
                     Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -207,7 +207,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     @Nullable
                     Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -232,7 +232,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                 () -> {
                     final Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -263,7 +263,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                 () -> {
                     final Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -290,7 +290,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                 () -> {
                     final Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -317,7 +317,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                 () -> {
                     final Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -342,7 +342,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SigninAndHistorySyncActivityLauncherImpl.get()
-                            .createBottomSheetSigninIntentOrShowError(
+                            .createBottomSheetSigninIntentOrShowErrorLegacy(
                                     mContext,
                                     mProfileMock,
                                     BOTTOM_SHEET_CONFIG,
@@ -365,7 +365,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     @Nullable
                     Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             BOTTOM_SHEET_CONFIG,
@@ -396,7 +396,7 @@ public class SigninAndHistorySyncActivityLauncherImplTest {
                     @Nullable
                     Intent intent =
                             SigninAndHistorySyncActivityLauncherImpl.get()
-                                    .createBottomSheetSigninIntentOrShowError(
+                                    .createBottomSheetSigninIntentOrShowErrorLegacy(
                                             mContext,
                                             mProfileMock,
                                             config,

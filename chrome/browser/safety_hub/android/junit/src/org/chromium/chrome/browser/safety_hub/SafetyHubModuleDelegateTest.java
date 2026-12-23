@@ -161,7 +161,7 @@ public class SafetyHubModuleDelegateTest {
     public void testLaunchSigninPromo_legacy() {
         mSafetyHubTestRule.setSignedInState(false);
         when(mContext.getString(anyInt())).thenReturn("string");
-        when(mSigninLauncher.createBottomSheetSigninIntentOrShowError(
+        when(mSigninLauncher.createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(mContext), eq(mProfile), any(), eq(SigninAccessPoint.SAFETY_CHECK)))
                 .thenReturn(mSigninIntent);
 
@@ -170,7 +170,7 @@ public class SafetyHubModuleDelegateTest {
         ArgumentCaptor<BottomSheetSigninAndHistorySyncConfig> configCaptor =
                 ArgumentCaptor.forClass(BottomSheetSigninAndHistorySyncConfig.class);
         verify(mSigninLauncher)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(mContext),
                         eq(mProfile),
                         configCaptor.capture(),

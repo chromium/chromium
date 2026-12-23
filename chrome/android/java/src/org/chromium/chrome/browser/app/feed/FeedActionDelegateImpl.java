@@ -223,7 +223,7 @@ public class FeedActionDelegateImpl
         } else {
             @Nullable Intent intent =
                     SigninAndHistorySyncActivityLauncherImpl.get()
-                            .createBottomSheetSigninIntentOrShowError(
+                            .createBottomSheetSigninIntentOrShowErrorLegacy(
                                     mActivity, mProfile, config, signinAccessPoint);
             if (intent != null) {
                 mActivity.startActivity(intent);
@@ -263,7 +263,7 @@ public class FeedActionDelegateImpl
         } else {
             @Nullable Intent intent =
                     SigninAndHistorySyncActivityLauncherImpl.get()
-                            .createBottomSheetSigninIntentOrShowError(
+                            .createBottomSheetSigninIntentOrShowErrorLegacy(
                                     mActivity, mProfile, config, signinAccessPoint);
             if (intent != null) {
                 mActivity.startActivity(intent);

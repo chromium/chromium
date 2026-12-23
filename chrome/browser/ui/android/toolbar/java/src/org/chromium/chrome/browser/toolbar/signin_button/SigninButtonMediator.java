@@ -472,7 +472,7 @@ final class SigninButtonMediator
             } else {
                 @Nullable Intent intent =
                         mSigninAndHistorySyncActivityLauncher
-                                .createBottomSheetSigninIntentOrShowError(
+                                .createBottomSheetSigninIntentOrShowErrorLegacy(
                                         mContext,
                                         originalProfile,
                                         config,

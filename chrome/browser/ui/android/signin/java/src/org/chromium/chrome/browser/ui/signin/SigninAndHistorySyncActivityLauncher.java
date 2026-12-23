@@ -61,15 +61,23 @@ public interface SigninAndHistorySyncActivityLauncher {
 
     /**
      * Create {@link Intent} for the {@link SigninAndHistorySyncActivity} from an eligible access
-     * point, Show an error if the intent can't be created.
+     * point. Show an error if the intent can't be created.
      *
      * @param context The {@link Context} used to create the intent or show the error.
      * @param profile the current profile.
      * @param config The object containing configurations for the sign-in & history sync views.
      * @param accessPoint The access point from which the sign-in was triggered.
+     * @deprecated Do not add new callers; this method will soon be removed in
+     *     https://crbug.com/599769513. Launching {@link SigninAndHistorySyncActivity} for
+     *     bottom-sheet sign-in flows is deprecated. Use {@link
+     *     #createBottomSheetSigninCoordinatorAndObserveAddAccountResult} and {@link
+     *     BottomSheetSigninAndHistorySyncCoordinator#startSigninFlow} instead (or retrieve a
+     *     window-scoped coordinator via {@link BottomSheetSigninAndHistorySyncCoordinatorSupplier}
+     *     from native-to-Java entry points).
      */
+    @Deprecated
     @MainThread
-    @Nullable Intent createBottomSheetSigninIntentOrShowError(
+    @Nullable Intent createBottomSheetSigninIntentOrShowErrorLegacy(
             Context context,
             Profile profile,
             BottomSheetSigninAndHistorySyncConfig config,

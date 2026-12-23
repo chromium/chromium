@@ -66,8 +66,9 @@ public final class SigninAndHistorySyncActivityLauncherImpl
 
     public SigninAndHistorySyncActivityLauncherImpl() {}
 
+    @Deprecated
     @Override
-    public @Nullable Intent createBottomSheetSigninIntentOrShowError(
+    public @Nullable Intent createBottomSheetSigninIntentOrShowErrorLegacy(
             Context context,
             Profile profile,
             BottomSheetSigninAndHistorySyncConfig config,

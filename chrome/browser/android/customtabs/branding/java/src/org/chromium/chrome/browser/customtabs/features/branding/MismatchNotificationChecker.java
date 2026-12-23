@@ -190,7 +190,7 @@ public class MismatchNotificationChecker
         } else {
             // Fallback activity flow
             @Nullable Intent intent =
-                    mSigninLauncher.createBottomSheetSigninIntentOrShowError(
+                    mSigninLauncher.createBottomSheetSigninIntentOrShowErrorLegacy(
                             mContext,
                             mProfile,
                             config,

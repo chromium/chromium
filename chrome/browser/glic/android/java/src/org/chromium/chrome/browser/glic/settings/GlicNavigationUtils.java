@@ -182,7 +182,7 @@ public class GlicNavigationUtils {
                         .build();
 
         Intent intent =
-                launcher.createBottomSheetSigninIntentOrShowError(
+                launcher.createBottomSheetSigninIntentOrShowErrorLegacy(
                         activity, profile, config, SigninAccessPoint.GLIC_LAUNCH_BUTTON);
         if (intent != null) {
             activity.startActivity(intent);

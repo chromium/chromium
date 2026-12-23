@@ -1216,8 +1216,9 @@ public class SigninBridgeTest {
                 mSigninAndHistorySyncActivityLauncherMock);
 
         Intent expectedIntent = new Intent("test.action.RECENT_TABS");
-        when(mSigninAndHistorySyncActivityLauncherMock.createBottomSheetSigninIntentOrShowError(
-                        any(), any(), any(), anyInt()))
+        when(mSigninAndHistorySyncActivityLauncherMock
+                        .createBottomSheetSigninIntentOrShowErrorLegacy(
+                                any(), any(), any(), anyInt()))
                 .thenReturn(expectedIntent);
 
         SigninBridge.startSigninAndHistorySyncFlow(
@@ -1237,7 +1238,7 @@ public class SigninBridgeTest {
                                 activity.getString(R.string.history_sync_recent_tabs_subtitle))
                         .build();
         verify(mSigninAndHistorySyncActivityLauncherMock)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(activity),
                         eq(mProfileMock),
                         eq(expectedConfig),
@@ -1253,8 +1254,9 @@ public class SigninBridgeTest {
                 mSigninAndHistorySyncActivityLauncherMock);
 
         Intent expectedIntent = new Intent("test.action.HISTORY_PAGE");
-        when(mSigninAndHistorySyncActivityLauncherMock.createBottomSheetSigninIntentOrShowError(
-                        any(), any(), any(), anyInt()))
+        when(mSigninAndHistorySyncActivityLauncherMock
+                        .createBottomSheetSigninIntentOrShowErrorLegacy(
+                                any(), any(), any(), anyInt()))
                 .thenReturn(expectedIntent);
 
         SigninBridge.startSigninAndHistorySyncFlow(
@@ -1278,7 +1280,7 @@ public class SigninBridgeTest {
                                 activity.getString(R.string.history_sync_subtitle))
                         .build();
         verify(mSigninAndHistorySyncActivityLauncherMock)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(activity),
                         eq(mProfileMock),
                         eq(expectedConfig),
@@ -1293,8 +1295,9 @@ public class SigninBridgeTest {
         SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(
                 mSigninAndHistorySyncActivityLauncherMock);
 
-        when(mSigninAndHistorySyncActivityLauncherMock.createBottomSheetSigninIntentOrShowError(
-                        any(), any(), any(), anyInt()))
+        when(mSigninAndHistorySyncActivityLauncherMock
+                        .createBottomSheetSigninIntentOrShowErrorLegacy(
+                                any(), any(), any(), anyInt()))
                 .thenReturn(null);
 
         SigninBridge.startSigninAndHistorySyncFlow(

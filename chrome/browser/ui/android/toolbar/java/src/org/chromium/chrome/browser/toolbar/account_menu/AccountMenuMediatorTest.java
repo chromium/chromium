@@ -256,7 +256,7 @@ public class AccountMenuMediatorTest {
 
         verify(mDismissCallback).run();
         verify(mSigninLauncher)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(mContext),
                         eq(mProfile),
                         any(),

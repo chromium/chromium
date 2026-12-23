@@ -98,14 +98,14 @@ public class GlicNavigationUtilsUnitTest {
         verify(mAccountManagerFacadeMock)
                 .updateCredentials(eq(accountInfo.getId()), eq(mActivityMock), isNull());
         verify(mLauncherMock, never())
-                .createBottomSheetSigninIntentOrShowError(any(), any(), any(), anyInt());
+                .createBottomSheetSigninIntentOrShowErrorLegacy(any(), any(), any(), anyInt());
     }
 
     @Test
     public void testShowSignIn_WithoutPrimaryAccount_LaunchesSigninBottomSheet() {
         when(mIdentityManagerMock.getPrimaryAccountInfo()).thenReturn(null);
         Intent intentMock = new Intent();
-        when(mLauncherMock.createBottomSheetSigninIntentOrShowError(
+        when(mLauncherMock.createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(mActivityMock),
                         eq(mProfileMock),
                         any(BottomSheetSigninAndHistorySyncConfig.class),
@@ -115,7 +115,7 @@ public class GlicNavigationUtilsUnitTest {
         GlicNavigationUtils.showSignIn(mProfileMock, mWebContentsMock);
 
         verify(mLauncherMock)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(mActivityMock),
                         eq(mProfileMock),
                         any(BottomSheetSigninAndHistorySyncConfig.class),

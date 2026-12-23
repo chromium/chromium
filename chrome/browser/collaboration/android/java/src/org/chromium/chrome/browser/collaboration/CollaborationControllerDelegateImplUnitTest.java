@@ -259,7 +259,7 @@ public class CollaborationControllerDelegateImplUnitTest {
 
         doReturn(intent)
                 .when(mSigninAndHistorySyncActivityLauncher)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         eq(mActivity),
                         eq(mProfile),
                         any(BottomSheetSigninAndHistorySyncConfig.class),

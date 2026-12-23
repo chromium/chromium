@@ -199,7 +199,7 @@ public class SafetyHubModuleDelegateImpl
 
         // Open the sign-in page.
         @Nullable Intent intent =
-                mSigninLauncher.createBottomSheetSigninIntentOrShowError(
+                mSigninLauncher.createBottomSheetSigninIntentOrShowErrorLegacy(
                         context, mProfile, config, SigninAccessPoint.SAFETY_CHECK);
         if (intent != null) {
             context.startActivity(intent);

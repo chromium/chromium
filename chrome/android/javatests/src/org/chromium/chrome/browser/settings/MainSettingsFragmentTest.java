@@ -813,7 +813,7 @@ public class MainSettingsFragmentTest {
         ArgumentCaptor<BottomSheetSigninAndHistorySyncConfig> configCaptor =
                 ArgumentCaptor.forClass(BottomSheetSigninAndHistorySyncConfig.class);
         verify(mSigninAndHistorySyncActivityLauncher)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         any(Context.class),
                         any(Profile.class),
                         configCaptor.capture(),
@@ -840,7 +840,7 @@ public class MainSettingsFragmentTest {
         verify(mSigninCoordinator)
                 .startSigninFlow(any(BottomSheetSigninAndHistorySyncConfig.class));
         verify(mSigninAndHistorySyncActivityLauncher, never())
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         any(Activity.class),
                         any(Profile.class),
                         any(BottomSheetSigninAndHistorySyncConfig.class),

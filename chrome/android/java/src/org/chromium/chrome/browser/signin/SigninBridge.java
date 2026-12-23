@@ -660,7 +660,7 @@ final class SigninBridge {
                         .build();
         Intent intent =
                 SigninAndHistorySyncActivityLauncherImpl.get()
-                        .createBottomSheetSigninIntentOrShowError(
+                        .createBottomSheetSigninIntentOrShowErrorLegacy(
                                 context, profile, config, accessPoint);
         if (intent != null) {
             context.startActivity(intent);

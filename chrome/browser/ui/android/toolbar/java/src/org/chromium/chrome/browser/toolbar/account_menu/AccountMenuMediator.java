@@ -582,7 +582,7 @@ public class AccountMenuMediator
             assumeNonNull(mSigninCoordinator).startSigninFlow(config);
         } else {
             @Nullable Intent intent =
-                    mSigninLauncher.createBottomSheetSigninIntentOrShowError(
+                    mSigninLauncher.createBottomSheetSigninIntentOrShowErrorLegacy(
                             mContext,
                             originalProfile,
                             config,

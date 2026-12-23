@@ -4028,7 +4028,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
                 @Nullable Intent intent =
                         SigninAndHistorySyncActivityLauncherImpl.get()
-                                .createBottomSheetSigninIntentOrShowError(
+                                .createBottomSheetSigninIntentOrShowErrorLegacy(
                                         ChromeTabbedActivity.this,
                                         profile,
                                         bottomSheetConfig,

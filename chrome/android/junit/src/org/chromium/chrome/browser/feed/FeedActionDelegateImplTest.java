@@ -93,8 +93,9 @@ public final class FeedActionDelegateImplTest {
     @Test
     @DisableFeatures(SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT)
     public void testStartSigninFlow_shownWhenFlagEnabled() {
-        when(mMockSigninAndHistorySyncActivityLauncher.createBottomSheetSigninIntentOrShowError(
-                        any(), any(), any(), eq(SigninAccessPoint.NTP_FEED_TOP_PROMO)))
+        when(mMockSigninAndHistorySyncActivityLauncher
+                        .createBottomSheetSigninIntentOrShowErrorLegacy(
+                                any(), any(), any(), eq(SigninAccessPoint.NTP_FEED_TOP_PROMO)))
                 .thenReturn(mSigninIntent);
 
         mFeedActionDelegateImpl.startSigninFlow(SigninAccessPoint.NTP_FEED_TOP_PROMO);
@@ -102,7 +103,7 @@ public final class FeedActionDelegateImplTest {
         ArgumentCaptor<BottomSheetSigninAndHistorySyncConfig> configCaptor =
                 ArgumentCaptor.forClass(BottomSheetSigninAndHistorySyncConfig.class);
         verify(mMockSigninAndHistorySyncActivityLauncher)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         any(),
                         any(),
                         configCaptor.capture(),
@@ -119,8 +120,12 @@ public final class FeedActionDelegateImplTest {
     @Test
     @DisableFeatures(SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT)
     public void testShowSigninInterstitial() {
-        when(mMockSigninAndHistorySyncActivityLauncher.createBottomSheetSigninIntentOrShowError(
-                        any(), any(), any(), eq(SigninAccessPoint.NTP_FEED_CARD_MENU_PROMO)))
+        when(mMockSigninAndHistorySyncActivityLauncher
+                        .createBottomSheetSigninIntentOrShowErrorLegacy(
+                                any(),
+                                any(),
+                                any(),
+                                eq(SigninAccessPoint.NTP_FEED_CARD_MENU_PROMO)))
                 .thenReturn(mSigninIntent);
         mFeedActionDelegateImpl.showSignInInterstitial(
                 SigninAccessPoint.NTP_FEED_CARD_MENU_PROMO, null);
@@ -128,7 +133,7 @@ public final class FeedActionDelegateImplTest {
         ArgumentCaptor<BottomSheetSigninAndHistorySyncConfig> configCaptor =
                 ArgumentCaptor.forClass(BottomSheetSigninAndHistorySyncConfig.class);
         verify(mMockSigninAndHistorySyncActivityLauncher)
-                .createBottomSheetSigninIntentOrShowError(
+                .createBottomSheetSigninIntentOrShowErrorLegacy(
                         any(),
                         any(),
                         configCaptor.capture(),

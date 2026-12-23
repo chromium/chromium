@@ -175,7 +175,7 @@ public abstract class SigninPromoDelegate {
      */
     void onPrimaryButtonClicked(@Nullable DisplayableProfileData visibleAccount) {
         @Nullable Intent intent =
-                mLauncher.createBottomSheetSigninIntentOrShowError(
+                mLauncher.createBottomSheetSigninIntentOrShowErrorLegacy(
                         mContext,
                         mProfile,
                         getConfigForPrimaryButtonClick(visibleAccount),

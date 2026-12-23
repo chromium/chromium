@@ -423,7 +423,7 @@ public class CollaborationControllerDelegateImpl implements CollaborationControl
         } else {
             accessPoint = SigninAccessPoint.COLLABORATION_LEAVE_OR_DELETE_TAB_GROUP;
         }
-        return mSigninAndHistorySyncActivityLauncher.createBottomSheetSigninIntentOrShowError(
+        return mSigninAndHistorySyncActivityLauncher.createBottomSheetSigninIntentOrShowErrorLegacy(
                 mActivity,
                 assumeNonNull(mDataSharingTabManager.getProfile()),
                 bottomSheetConfig,

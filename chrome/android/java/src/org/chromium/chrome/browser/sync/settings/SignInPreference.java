@@ -259,7 +259,7 @@ public class SignInPreference extends Preference
                     } else {
                         @Nullable Intent intent =
                                 SigninAndHistorySyncActivityLauncherImpl.get()
-                                        .createBottomSheetSigninIntentOrShowError(
+                                        .createBottomSheetSigninIntentOrShowErrorLegacy(
                                                 getContext(),
                                                 mProfile,
                                                 config,
