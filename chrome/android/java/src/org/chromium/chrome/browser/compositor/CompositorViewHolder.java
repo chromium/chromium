@@ -25,7 +25,6 @@ import android.transition.Transition;
 import android.util.ArrayMap;
 import android.util.AttributeSet;
 import android.util.Size;
-import android.view.DragAndDropPermissions;
 import android.view.DragEvent;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -100,12 +99,9 @@ import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ApplicationViewportInsetTracker;
 import org.chromium.ui.base.EventOffsetHandler;
 import org.chromium.ui.base.SPenSupport;
-import org.chromium.ui.base.ViewAndroidDelegate;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.ViewportInsets;
 import org.chromium.ui.base.WindowAndroid;
-import org.chromium.ui.dragdrop.DragAndDropPermissionsUtils;
-import org.chromium.ui.dragdrop.DragStateTracker;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.mojom.VirtualKeyboardMode;
 import org.chromium.ui.resources.AndroidResourceType;
@@ -214,13 +210,6 @@ public class CompositorViewHolder extends FrameLayout
     // TODO(crbug.com/590252660): Set the tab of the second holder when Split View shows two tabs.
     @VisibleForTesting final ForegroundTabHolder[] mForegroundTabHolders;
 
-    /**
-     * The ContentView that the current drag started from. Used to send it ACTION_DRAG_ENDED if it
-     * was removed from the view hierarchy during the drag (e.g. its tab was switched away from),
-     * since Android only sends that event to attached views.
-     */
-    private @Nullable ContentView mDragSourceContentView;
-
     // Cache objects that should not be created frequently.
     private final Rect mCacheRect = new Rect();
     private final Point mCachePoint = new Point();
@@ -318,12 +307,9 @@ public class CompositorViewHolder extends FrameLayout
     private final CompositorBufferSwapCallbackTracker mBufferSwapCallbackTracker =
             new CompositorBufferSwapCallbackTracker(() -> mCompositorView);
 
-    private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
+    private final CompositorDragAndDropHandler mDragAndDropHandler;
 
-    // Permissions for content URIs from drop events. Permissions are held until this view is
-    // shut down (when the activity is destroyed) so that tabs opened from a drop can load and
-    // reload the dropped URIs. Android also revokes them when the activity is destroyed.
-    private final List<DragAndDropPermissions> mDragAndDropPermissions = new ArrayList<>();
+    private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
 
     private final ForegroundTabHolder.Listener mForegroundTabListener =
             new ForegroundTabHolder.Listener() {
@@ -449,6 +435,8 @@ public class CompositorViewHolder extends FrameLayout
                 new ForegroundTabHolder[] {
                     createForegroundTabHolder(), createForegroundTabHolder()
                 };
+        mDragAndDropHandler =
+                new CompositorDragAndDropHandler(() -> mActivity, mForegroundTabHolders);
         internalInit();
     }
 
@@ -854,7 +842,7 @@ public class CompositorViewHolder extends FrameLayout
         }
         // Clearing a ForegroundTabHolder resets its motion state without telling the listener.
         updateInMotion();
-        releaseDragAndDropPermissions();
+        mDragAndDropHandler.releasePermissions();
         if (mApplicationBottomInsetSupplier != null) {
             mApplicationBottomInsetSupplier.getSupplier().removeObserver(mOnViewportInsetsChanged);
         }
@@ -1051,74 +1039,10 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public boolean dispatchDragEvent(DragEvent e) {
-        // A drag can move from one foreground tab to the other, so every foreground tab gets the
-        // offsets.
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            EventOffsetHandler handler = holder.getEventOffsetHandler();
-            if (handler != null) handler.onPreDispatchDragEvent(e.getAction(), 0.f, 0.f);
-        }
-        if (e.getAction() == DragEvent.ACTION_DRAG_STARTED) {
-            trackDragSource();
-        } else if (e.getAction() == DragEvent.ACTION_DROP) {
-            DragAndDropPermissions permissions =
-                    DragAndDropPermissionsUtils.requestPermissions(mActivity, e);
-            if (permissions != null) mDragAndDropPermissions.add(permissions);
-            // Content URIs in the drop are only used if this drop granted permissions for them.
-            // TODO(crbug.com/590252660): Tell the foreground tab that gets the drop.
-            WebContents webContents = getFirstForegroundTabHolder().getWebContents();
-            if (webContents != null) {
-                webContents.getEventForwarder().setDropUriPermissionsGranted(permissions != null);
-            }
-        }
+        mDragAndDropHandler.prepareDispatch(e);
         boolean ret = super.dispatchDragEvent(e);
-        if (e.getAction() == DragEvent.ACTION_DRAG_ENDED) {
-            maybeEndDragInDetachedSource(e);
-        }
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            EventOffsetHandler handler = holder.getEventOffsetHandler();
-            if (handler != null) handler.onPostDispatchDragEvent(e.getAction());
-        }
+        mDragAndDropHandler.finishDispatch(e);
         return ret;
-    }
-
-    /**
-     * Remembers the ContentView of the foreground tab that the starting drag came from, if it came
-     * from one.
-     */
-    private void trackDragSource() {
-        mDragSourceContentView = null;
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            ContentView contentView = holder.getContentView();
-            if (isDragStartedFrom(contentView)) {
-                mDragSourceContentView = contentView;
-                return;
-            }
-        }
-    }
-
-    /**
-     * Sends ACTION_DRAG_ENDED to the drag source if it didn't get it from Android. Without this,
-     * the source web contents stays in drag mode and ignores input.
-     */
-    private void maybeEndDragInDetachedSource(DragEvent e) {
-        ContentView source = mDragSourceContentView;
-        mDragSourceContentView = null;
-        // The drag state resets once the source handles ACTION_DRAG_ENDED, so this only runs if the
-        // source didn't get the event, e.g. because it was removed from the view hierarchy.
-        if (source == null || !isDragStartedFrom(source)) return;
-        // Detaching a view mid-drag clears its interest in the drag, so ViewGroup#dispatchDragEvent
-        // would drop this event. Deliver it the way View#dispatchDragEvent does: to the drag
-        // listeners, then to the view itself.
-        if (!source.onDrag(source, e)) source.onDragEvent(e);
-    }
-
-    /** Returns whether a drag started from the given ContentView and hasn't ended there yet. */
-    private static boolean isDragStartedFrom(@Nullable ContentView contentView) {
-        WebContents webContents = contentView != null ? contentView.getWebContents() : null;
-        if (webContents == null || webContents.isDestroyed()) return false;
-        ViewAndroidDelegate delegate = webContents.getViewAndroidDelegate();
-        DragStateTracker tracker = delegate != null ? delegate.getDragStateTracker() : null;
-        return tracker != null && tracker.isDragStarted();
     }
 
     @Override
@@ -2438,14 +2362,6 @@ public class CompositorViewHolder extends FrameLayout
     @VirtualKeyboardMode.EnumType
     public int getVirtualKeyboardModeForTesting() {
         return mVirtualKeyboardMode;
-    }
-
-    /** Release any DragAndDropPermissions currently held. */
-    private void releaseDragAndDropPermissions() {
-        for (DragAndDropPermissions permissions : mDragAndDropPermissions) {
-            permissions.release();
-        }
-        mDragAndDropPermissions.clear();
     }
 
     void setContentViewScrollingStateForTesting(boolean scrolling) {
