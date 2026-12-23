@@ -6,6 +6,7 @@
 
 #include <dawn/webgpu_cpp.h>
 
+#include "build/build_config.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
@@ -23,10 +24,21 @@
 #include "ui/gfx/color_space.h"
 
 namespace gpu {
+namespace {
+
+bool GraphiteDawnFailsInitialization() {
+  return BUILDFLAG(IS_CHROMEOS);
+}
+
+}  // namespace
 
 class DawnImageBackingFactoryTest : public SharedImageTestBase {
  public:
   void SetUp() override {
+    if (GraphiteDawnFailsInitialization()) {
+      GTEST_SKIP() << "Graphite/Dawn is not supported";
+    }
+
     ASSERT_NO_FATAL_FAILURE(InitializeContext(GrContextType::kGraphiteDawn));
     backing_factory_ = std::make_unique<DawnImageBackingFactory>();
 
@@ -63,14 +75,7 @@ class DawnImageBackingFactoryTest : public SharedImageTestBase {
   wgpu::Device dawn_device_;
 };
 
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_Basic DISABLED_Basic
-#define MAYBE_UploadAndReadback DISABLED_UploadAndReadback
-#else
-#define MAYBE_Basic Basic
-#define MAYBE_UploadAndReadback UploadAndReadback
-#endif
-TEST_F(DawnImageBackingFactoryTest, MAYBE_Basic) {
+TEST_F(DawnImageBackingFactoryTest, Basic) {
   auto mailbox = Mailbox::Generate();
   auto format = viz::SinglePlaneFormat::kRGBA_8888;
   gfx::Size size(256, 256);
@@ -132,7 +137,7 @@ TEST_F(DawnImageBackingFactoryTest, PackedYUVUnsupported) {
   }
 }
 
-TEST_F(DawnImageBackingFactoryTest, MAYBE_UploadAndReadback) {
+TEST_F(DawnImageBackingFactoryTest, UploadAndReadback) {
   auto mailbox = Mailbox::Generate();
   auto format = viz::SinglePlaneFormat::kRGBA_8888;
   // Use a width whose row bytes (60 * 4 = 240) is not a multiple of 256 to
