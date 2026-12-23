@@ -303,14 +303,19 @@ TextSelectionActionTabHelper::GetCurrentMatch() const {
              : std::nullopt;
 }
 
+bool TextSelectionActionTabHelper::MatchesSelectedDocument(
+    const content::RenderFrameHost& render_frame_host) const {
+  return selected_document_.AsRenderFrameHostIfValid() == &render_frame_host;
+}
+
 bool TextSelectionActionTabHelper::HasActiveEntityForSelection(
     std::u16string_view selected_text) const {
   const auto* matched = std::get_if<MatchedState>(&sequence_state_);
   if (!matched) {
     return false;
   }
-  return base::TrimWhitespace(selected_text, base::TRIM_ALL) ==
-         matched->selection_text;
+  return NormalizeSelectionForComparison(selected_text) ==
+         NormalizeSelectionForComparison(matched->selection_text);
 }
 
 bool TextSelectionActionTabHelper::IsClassificationInFlightForSelection(
@@ -319,8 +324,8 @@ bool TextSelectionActionTabHelper::IsClassificationInFlightForSelection(
   if (!in_flight) {
     return false;
   }
-  return base::TrimWhitespace(selected_text, base::TRIM_ALL) ==
-         in_flight->selection_text;
+  return NormalizeSelectionForComparison(selected_text) ==
+         NormalizeSelectionForComparison(in_flight->selection_text);
 }
 
 base::CallbackListSubscription

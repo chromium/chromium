@@ -1,12 +1,15 @@
 include_rules = [
+  "+chrome/app/chrome_command_ids.h",
   "+chrome/browser/enterprise/data_protection",
   "+chrome/browser/profiles",
   "+chrome/browser/text_selection/browser",
   "+components/enterprise/buildflags",
   "+components/keyed_service",
+  "+components/renderer_context_menu",
   "+components/tabs/public",
   "+content/public/browser",
   "+third_party/blink/public/common/input",
+  "+ui/base/accelerators",
   "+ui/base/clipboard",
   "+ui/base/data_transfer_policy",
   "+ui/base/l10n",
@@ -26,6 +29,7 @@ specific_include_rules = {
   ".*_unittest\\.cc": [
     "+chrome/browser/enterprise/connectors",
     "+chrome/browser/policy/dm_token_utils.h",
+    "+chrome/browser/renderer_context_menu/mock_render_view_context_menu.h",
     "+chrome/test/base",
     "+components/enterprise/connectors/core",
     "+components/enterprise/data_controls/content/browser",

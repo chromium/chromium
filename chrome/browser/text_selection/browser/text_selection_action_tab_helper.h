@@ -96,12 +96,19 @@ class TextSelectionActionTabHelper
   // Returns true if a UI presenter is wired into this helper.
   bool HasPresenter() const { return presenter_ != nullptr; }
 
+  // Returns true if the current active or in-flight selection belongs to
+  // `render_frame_host`.
+  bool MatchesSelectedDocument(
+      const content::RenderFrameHost& render_frame_host) const;
+
   // Returns true when this helper currently holds a classified entity matching
-  // `selected_text` (compared after trimming surrounding whitespace).
+  // `selected_text` (compared after cross-IPC NBSP/newline/whitespace
+  // normalization).
   bool HasActiveEntityForSelection(std::u16string_view selected_text) const;
 
   // Returns true while surrounding-text lookup or classification is still in
-  // flight (or queued on the UI thread) for `selected_text`.
+  // flight (or queued on the UI thread) for `selected_text` (compared after
+  // cross-IPC NBSP/newline/whitespace normalization).
   bool IsClassificationInFlightForSelection(
       std::u16string_view selected_text) const;
 

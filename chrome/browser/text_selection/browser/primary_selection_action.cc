@@ -18,6 +18,21 @@
 
 namespace text_selection {
 
+std::optional<SelectionAction> BuildPrimarySelectionAction(
+    tabs::TabInterface& tab,
+    const ClassifiedSelection& selection) {
+  Profile* profile = tab.GetProfile();
+  if (!profile || profile->ShutdownStarted()) {
+    return std::nullopt;
+  }
+  TextSelectionService* service =
+      TextSelectionServiceFactory::GetForProfile(profile);
+  if (!service) {
+    return std::nullopt;
+  }
+  return service->BuildPrimaryAction(tab, selection);
+}
+
 void ExecutePrimarySelectionAction(tabs::TabInterface& tab,
                                    content::RenderFrameHost& source_frame,
                                    const ClassifiedSelection& selection) {
@@ -30,17 +45,8 @@ void ExecutePrimarySelectionAction(tabs::TabInterface& tab,
       &source_frame.GetPage() != &primary_rfh->GetPage()) {
     return;
   }
-  Profile* profile = tab.GetProfile();
-  if (!profile || profile->ShutdownStarted()) {
-    return;
-  }
-  TextSelectionService* service =
-      TextSelectionServiceFactory::GetForProfile(profile);
-  if (!service) {
-    return;
-  }
   std::optional<SelectionAction> action =
-      service->BuildPrimaryAction(tab, selection);
+      BuildPrimarySelectionAction(tab, selection);
   if (!action.has_value()) {
     return;
   }
