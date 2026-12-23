@@ -486,6 +486,7 @@ constexpr auto kOptInFeatures = base::MakeFixedFlatSet<WebFeature>({
     WebFeature::kXmlCAPAlertWithXSLT,
     WebFeature::kGeolocationAccuracyModeApproximate,
     WebFeature::kBeforeInstallPromptEventPrompt,
+    WebFeature::kScriptWebBundle,
     // NOTE: before adding new use counters here, verify in UMA that
     // their emissions are very rare, e.g. <1% of page loads.
 });
