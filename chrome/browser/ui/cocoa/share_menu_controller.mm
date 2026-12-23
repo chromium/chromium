@@ -247,7 +247,11 @@ bool CanShare() {
 
 // Performs the share action using the sharing service represented by |sender|.
 - (void)performShare:(NSMenuItem*)sender {
-  CHECK(CanShare());
+  // The active window or tab may have changed or closed while the Share menu
+  // was open, after `validateMenuItem:` already enabled this item.
+  if (!CanShare()) {
+    return;
+  }
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
   CHECK(browser);
@@ -290,7 +294,11 @@ bool CanShare() {
 }
 
 - (void)emailLink:(id)sender {
-  CHECK(CanShare());
+  // The active window or tab may have changed or closed while the Share menu
+  // was open, after `validateMenuItem:` already enabled this item.
+  if (!CanShare()) {
+    return;
+  }
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
   CHECK(browser);

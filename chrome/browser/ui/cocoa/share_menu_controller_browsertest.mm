@@ -8,10 +8,13 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/test/cocoa_test_helper.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "net/base/apple/url_conversions.h"
 #include "testing/gtest_mac.h"
@@ -79,6 +82,23 @@ class ShareMenuControllerTest : public InProcessBrowserTest {
     NSMenuItem* menu_item = [controller_ menuItemForService:service];
     [NSApp sendAction:menu_item.action to:menu_item.target from:menu_item];
   }
+
+  // Create the static "Email Link" menu item without invoking ShareKit.
+  NSMenuItem* CreateEmailMenuItem() {
+    NSMenu* menu = [[NSMenu alloc] initWithTitle:@"Share"];
+    NSEvent* event = cocoa_test_event_utils::KeyEventWithKeyCode(
+        'i', 'i', NSEventTypeKeyDown,
+        NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    id ignored_target;
+    SEL ignored_action;
+    [controller_ menuHasKeyEquivalent:menu
+                             forEvent:event
+                               target:&ignored_target
+                               action:&ignored_action];
+    EXPECT_EQ(menu.numberOfItems, 1);
+    return [menu itemAtIndex:0];
+  }
+
   GURL url_;
   ShareMenuController* __strong controller_;
 };
@@ -244,4 +264,52 @@ IN_PROC_BROWSER_TEST_F(ShareMenuControllerTest, MenuHasKeyEquivalent) {
                              target:&ignored_target
                              action:&ignored_action];
   EXPECT_EQ(item, [menu itemAtIndex:0]);  // Pointer equality intended.
+}
+
+IN_PROC_BROWSER_TEST_F(ShareMenuControllerTest,
+                       ActionsNoOpWhenActiveWindowClosesToNonShareableWindow) {
+  // Navigate Window 1 to a non-shareable page (NTP).
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL(chrome::kChromeUINewTabURL)));
+
+  NSMenuItem* email_item = CreateEmailMenuItem();
+  MockSharingService* service = MakeMockSharingService();
+  NSMenuItem* share_item = [controller_ menuItemForService:service];
+  ASSERT_FALSE([controller_ validateMenuItem:email_item]);
+  ASSERT_FALSE([controller_ validateMenuItem:share_item]);
+
+  // Open Window 2 on a shareable URL so menu validation enables share items.
+  BrowserWindowInterface* second_browser = CreateBrowser(GetProfile());
+  ASSERT_TRUE(second_browser);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(second_browser, url_));
+  ASSERT_TRUE([controller_ validateMenuItem:email_item]);
+  ASSERT_TRUE([controller_ validateMenuItem:share_item]);
+
+  // Close Window 2 while the menu items are already enabled. Focus falls back
+  // to Window 1 (NTP), where `CanShare()` is now false.
+  CloseBrowserSynchronously(second_browser);
+  ASSERT_FALSE([controller_ validateMenuItem:email_item]);
+  ASSERT_FALSE([controller_ validateMenuItem:share_item]);
+
+  // Invoking the stale menu items must safely no-op rather than crashing.
+  [NSApp sendAction:email_item.action to:email_item.target from:email_item];
+  [NSApp sendAction:share_item.action to:share_item.target from:share_item];
+  EXPECT_FALSE(service.sharedItem);
+}
+
+IN_PROC_BROWSER_TEST_F(ShareMenuControllerTest,
+                       ActionsNoOpWhenAllBrowsersClosed) {
+  NSMenuItem* email_item = CreateEmailMenuItem();
+  MockSharingService* service = MakeMockSharingService();
+  NSMenuItem* share_item = [controller_ menuItemForService:service];
+  ASSERT_TRUE([controller_ validateMenuItem:email_item]);
+  ASSERT_TRUE([controller_ validateMenuItem:share_item]);
+
+  CloseBrowserSynchronously(browser());
+  ASSERT_FALSE([controller_ validateMenuItem:email_item]);
+  ASSERT_FALSE([controller_ validateMenuItem:share_item]);
+
+  [NSApp sendAction:email_item.action to:email_item.target from:email_item];
+  [NSApp sendAction:share_item.action to:share_item.target from:share_item];
+  EXPECT_FALSE(service.sharedItem);
 }
