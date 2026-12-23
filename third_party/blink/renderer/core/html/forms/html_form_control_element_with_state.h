@@ -66,6 +66,9 @@ class CORE_EXPORT HTMLFormControlElementWithState
   bool SensitiveValueFilled() const { return sensitive_value_filled_; }
   void SetSensitiveValueFilled(bool is_sensitive);
 
+  // Element:
+  bool ShouldRedactSensitiveContent() const override;
+
   void CloneNonAttributePropertiesFrom(const Element&,
                                        NodeCloningData&) override;
 

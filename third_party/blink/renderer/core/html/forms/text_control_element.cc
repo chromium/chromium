@@ -1173,7 +1173,7 @@ void TextControlElement::SetInnerEditorValue(const String& value) {
 
   if (text_is_changed) {
     MaybeSetHasBeenHeuristicCustomPasswordJS();
-    UpdatePasswordTracking();
+    UpdateSensitiveElementTracking();
 
     if (GetLayoutObject()) {
       if (AXObjectCache* cache = GetDocument().ExistingAXObjectCache()) {
@@ -1437,6 +1437,7 @@ void TextControlElement::DidUpdateValue() {
   if (SensitiveValueFilled() && Value().empty()) {
     SetSensitiveValueFilled(false);
   }
+  UpdateSensitiveElementTracking();
 }
 
 void TextControlElement::SetAutofillState(WebAutofillState autofill_state) {
@@ -1518,7 +1519,7 @@ void TextControlElement::CloneNonAttributePropertiesFrom(
   interacted_state_ = source_element.interacted_state_;
   if (source_element.has_been_heuristic_custom_password_js_) {
     has_been_heuristic_custom_password_js_ = true;
-    UpdatePasswordTracking();
+    UpdateSensitiveElementTracking();
   }
   HTMLFormControlElementWithState::CloneNonAttributePropertiesFrom(source,
                                                                    data);
@@ -1703,14 +1704,8 @@ bool TextControlElement::ShouldSkipNextSetValueAutoDiff() const {
   return skip_next_set_value_auto_diff_;
 }
 
-bool TextControlElement::ShouldTrackPassword() const {
-  // Don't track the password field for redaction if it's empty.
-  return HTMLFormControlElementWithState::ShouldTrackPassword() &&
-         !Value().empty();
-}
-
-bool TextControlElement::IsNativeOrHeuristicPassword() const {
-  return HTMLFormControlElementWithState::IsNativeOrHeuristicPassword() ||
+bool TextControlElement::ShouldRedactSensitiveContent() const {
+  return HTMLFormControlElementWithState::ShouldRedactSensitiveContent() ||
          HasBeenHeuristicCustomPasswordJS();
 }
 
@@ -1722,7 +1717,7 @@ void TextControlElement::MaybeSetHasBeenHeuristicCustomPasswordJS() {
   }
 
   has_been_heuristic_custom_password_js_ = new_value;
-  UpdatePasswordTracking();
+  UpdateSensitiveElementTracking();
 }
 
 }  // namespace blink

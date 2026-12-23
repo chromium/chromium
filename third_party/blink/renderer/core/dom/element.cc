@@ -220,6 +220,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_options_collection.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_submit_button_behavior.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/html/html_area_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
@@ -9907,18 +9908,14 @@ void Element::SetHasBeenHeuristicCustomPasswordCSS() {
   }
 
   EnsureRareData().SetHasBeenHeuristicCustomPasswordCSS();
-  UpdatePasswordTracking();
+  UpdateSensitiveElementTracking();
 }
 
-bool Element::ShouldTrackPassword() const {
-  return IsNativeOrHeuristicPassword();
-}
-
-bool Element::IsNativeOrHeuristicPassword() const {
+bool Element::ShouldRedactSensitiveContent() const {
   return HasBeenHeuristicCustomPasswordCSS();
 }
 
-void Element::UpdatePasswordTracking() {
+void Element::UpdateSensitiveElementTracking() {
   if (!RuntimeEnabledFeatures::AIPageContentTrackedElementsPasswordEnabled()) {
     return;
   }
@@ -9929,7 +9926,12 @@ void Element::UpdatePasswordTracking() {
   const TrackedElementSubRect* tracked_element =
       GetTrackedElementSubRect(tracking_feature);
 
-  const bool should_track = ShouldTrackPassword();
+  bool should_track = ShouldRedactSensitiveContent();
+  if (const auto* text_control = DynamicTo<TextControlElement>(this)) {
+    // Don't track empty text controls for screenshot redaction (e.g., an empty
+    // <input type="password"> on a login form must remain visible).
+    should_track = should_track && !text_control->Value().empty();
+  }
   if (should_track && !tracked_element) {
     SetTrackedElementSubRect(
         tracking_feature,

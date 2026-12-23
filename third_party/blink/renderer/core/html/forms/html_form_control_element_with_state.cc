@@ -431,6 +431,12 @@ void HTMLFormControlElementWithState::SetSensitiveValueFilled(
     return;
   }
   sensitive_value_filled_ = is_sensitive;
+  UpdateSensitiveElementTracking();
+}
+
+bool HTMLFormControlElementWithState::ShouldRedactSensitiveContent() const {
+  return SensitiveValueFilled() ||
+         HTMLFormControlElement::ShouldRedactSensitiveContent();
 }
 
 void HTMLFormControlElementWithState::CloneNonAttributePropertiesFrom(

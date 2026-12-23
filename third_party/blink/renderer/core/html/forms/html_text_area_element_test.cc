@@ -943,4 +943,35 @@ TEST_F(HTMLTextAreaElementTest, SensitiveValueFilledLifecycle) {
   EXPECT_FALSE(textarea.SensitiveValueFilled());
 }
 
+TEST_F(HTMLTextAreaElementTest, TrackSensitiveValueFilledElementRect) {
+  ScopedAIPageContentTrackedElementsPasswordForTest scoped_feature(true);
+  viz::TrackedElementFeature tracking_feature =
+      viz::TrackedElementFeature::kPasswordTracking;
+
+  SetBodyContent("<form id=f><textarea id=test></textarea></form>");
+  auto* form = To<HTMLFormElement>(GetElementById("f"));
+  HTMLTextAreaElement& textarea = TestElement();
+
+  EXPECT_FALSE(textarea.ShouldRedactSensitiveContent());
+  EXPECT_FALSE(textarea.GetTrackedElementSubRect(tracking_feature));
+
+  textarea.SetAutofillValue("secret", WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(textarea.ShouldRedactSensitiveContent());
+  EXPECT_TRUE(textarea.GetTrackedElementSubRect(tracking_feature));
+
+  auto& clone = To<HTMLTextAreaElement>(textarea.CloneWithoutChildren());
+  EXPECT_TRUE(clone.ShouldRedactSensitiveContent());
+  EXPECT_TRUE(clone.GetTrackedElementSubRect(tracking_feature));
+
+  textarea.SetValue("");
+  EXPECT_FALSE(textarea.GetTrackedElementSubRect(tracking_feature));
+
+  textarea.SetAutofillValue("secret", WebAutofillState::kAutofilled,
+                            IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(textarea.GetTrackedElementSubRect(tracking_feature));
+  form->reset();
+  EXPECT_FALSE(textarea.GetTrackedElementSubRect(tracking_feature));
+}
+
 }  // namespace blink

@@ -1210,11 +1210,11 @@ void HTMLInputElement::UpdateHasBeenPasswordField(
   }
 
   has_been_password_field_ = new_value;
-  UpdatePasswordTracking();
+  UpdateSensitiveElementTracking();
 }
 
-bool HTMLInputElement::IsNativeOrHeuristicPassword() const {
-  return TextControlElement::IsNativeOrHeuristicPassword() ||
+bool HTMLInputElement::ShouldRedactSensitiveContent() const {
+  return TextControlElement::ShouldRedactSensitiveContent() ||
          HasBeenPasswordField();
 }
 

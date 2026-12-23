@@ -194,6 +194,7 @@ class CORE_EXPORT TextControlElement : public HTMLFormControlElementWithState {
   bool HasBeenHeuristicCustomPasswordJS() const {
     return has_been_heuristic_custom_password_js_;
   }
+  bool ShouldRedactSensitiveContent() const override;
 
   // Set the value trimmed to the max length of the field and dispatch the input
   // and change events. If |value| is empty, the autofill state is always
@@ -260,10 +261,6 @@ class CORE_EXPORT TextControlElement : public HTMLFormControlElementWithState {
 
  protected:
   TextControlElement(const QualifiedName&, Document&);
-
-  // Element:
-  bool IsNativeOrHeuristicPassword() const override;
-  bool ShouldTrackPassword() const override;
 
   void RemovedFrom(ContainerNode&) override;
   void DisconnectAllOpaqueRanges();

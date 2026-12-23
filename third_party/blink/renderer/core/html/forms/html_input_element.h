@@ -136,6 +136,7 @@ class CORE_EXPORT HTMLInputElement
   // can be protected from memorization by autofill or keyboards.
   bool HasBeenPasswordField() const;
   void MaybeSetHasBeenPasswordField();
+  bool ShouldRedactSensitiveContent() const override;
 
   bool IsSwitch() const;
   bool IsCheckable() const;
@@ -450,9 +451,6 @@ class CORE_EXPORT HTMLInputElement
 
  private:
   enum AutoCompleteSetting { kUninitialized, kOn, kOff };
-
-  // Element:
-  bool IsNativeOrHeuristicPassword() const override;
 
   void WillChangeForm() final;
   void DidChangeForm() final;

@@ -1811,4 +1811,46 @@ TEST_F(HTMLInputElementTest, SensitiveValueFilledKillSwitch) {
   EXPECT_FALSE(input.SensitiveValueFilled());
 }
 
+TEST_F(HTMLInputElementTest, TrackSensitiveValueFilledElementRect) {
+  ScopedAIPageContentTrackedElementsPasswordForTest scoped_feature(true);
+  viz::TrackedElementFeature tracking_feature =
+      viz::TrackedElementFeature::kPasswordTracking;
+
+  SetBodyContent("<form id=f><input id=test type=text></form>");
+  auto* form = To<HTMLFormElement>(GetElementById("f"));
+  HTMLInputElement& input = TestElement();
+
+  EXPECT_FALSE(input.ShouldRedactSensitiveContent());
+  EXPECT_FALSE(input.GetTrackedElementSubRect(tracking_feature));
+
+  // Sensitive autofill registers compositor tracking.
+  input.SetAutofillValue("4111111111111111", WebAutofillState::kAutofilled,
+                         IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(input.ShouldRedactSensitiveContent());
+  EXPECT_TRUE(input.GetTrackedElementSubRect(tracking_feature));
+
+  // Tracking propagates across cloning.
+  auto& clone = To<HTMLInputElement>(input.CloneWithoutChildren());
+  EXPECT_TRUE(clone.ShouldRedactSensitiveContent());
+  EXPECT_TRUE(clone.GetTrackedElementSubRect(tracking_feature));
+
+  // Tracking survives flipping to type=submit.
+  input.setType(input_type_names::kSubmit);
+  EXPECT_TRUE(input.ShouldRedactSensitiveContent());
+  EXPECT_TRUE(input.GetTrackedElementSubRect(tracking_feature));
+
+  // Clearing to empty stops tracking (including via SetValueFromRenderer).
+  input.setType(input_type_names::kText);
+  input.SetValueFromRenderer("");
+  EXPECT_FALSE(input.ShouldRedactSensitiveContent());
+  EXPECT_FALSE(input.GetTrackedElementSubRect(tracking_feature));
+
+  // Form reset stops tracking.
+  input.SetAutofillValue("4111", WebAutofillState::kAutofilled,
+                         IsSensitiveAutofillValue(true));
+  EXPECT_TRUE(input.GetTrackedElementSubRect(tracking_feature));
+  form->reset();
+  EXPECT_FALSE(input.GetTrackedElementSubRect(tracking_feature));
+}
+
 }  // namespace blink
