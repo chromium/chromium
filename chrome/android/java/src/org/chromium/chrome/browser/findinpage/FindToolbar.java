@@ -685,7 +685,8 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
 
     /**
      * Initializes the find toolbar. Should be called just after the find toolbar is shown. If the
-     * toolbar is already showing, this just focuses the toolbar.
+     * toolbar is already showing, this just focuses the toolbar and selects any existing query
+     * text.
      */
     public final void activate() {
         ThreadUtils.checkUiThread();
@@ -827,9 +828,15 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         return mCurrentState == FindLocationBarState.SHOWN;
     }
 
-    /** Requests focus for the query input field and shows the keyboard. */
+    /**
+     * Requests focus for the query input field, selects any existing query text, and shows the
+     * keyboard.
+     */
     public void requestQueryFocus() {
         mFindQuery.requestFocus();
+        // The underlying View#requestFocus() is a no-op if already focused, so selectAllOnFocus
+        // won't trigger.
+        mFindQuery.selectAll();
         showKeyboard();
     }
 

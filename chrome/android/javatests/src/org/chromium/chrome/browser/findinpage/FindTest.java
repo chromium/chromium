@@ -163,6 +163,15 @@ public class FindTest {
                         mActivityTestRule.getTestServer().getURL(FILEPATH));
     }
 
+    private void triggerFindShortcut() {
+        KeyUtils.singleKeyEventView(
+                InstrumentationRegistry.getInstrumentation(),
+                mActivityTestRule.getActivity().getWindow().getDecorView(),
+                KeyEvent.KEYCODE_F,
+                KeyEvent.META_CTRL_ON);
+        waitForFindInPageVisibility(true);
+    }
+
     private void loadTestAndVerifyFindInPage(String query, String expectedResult) {
         loadTestPage();
         String findResults = findStringInPage(query, expectedResult);
@@ -654,6 +663,34 @@ public class FindTest {
         waitForIME(false);
         Espresso.pressBack();
         waitForFindInPageVisibility(false);
+    }
+
+    /**
+     * Verifies that triggering the Find in Page shortcut when the toolbar is already shown selects
+     * the existing query text so typing overwrites it.
+     */
+    @Test
+    @MediumTest
+    @Feature({"FindInPage"})
+    public void testFindRepeatedShortcutOverwritesQuery() {
+        loadTestAndVerifyFindInPage("pitts", "1/7");
+        EditText findQueryText = getFindQueryText();
+
+        triggerFindShortcut();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(findQueryText.hasFocus(), Matchers.is(true));
+                    Criteria.checkThat(findQueryText.getSelectionStart(), Matchers.is(0));
+                    Criteria.checkThat(findQueryText.getSelectionEnd(), Matchers.is(5));
+                });
+
+        KeyUtils.typeTextIntoView(
+                InstrumentationRegistry.getInstrumentation(), findQueryText, "it");
+        // Blink starts the replacement find from the active selection ("Pitts"), whose "it" is the
+        // 2nd of 101 matches in test.html.
+        waitForFindResults("2/101");
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> Assert.assertEquals("it", findQueryText.getText().toString()));
     }
 
     private void waitForIME(final boolean imePresent) {
