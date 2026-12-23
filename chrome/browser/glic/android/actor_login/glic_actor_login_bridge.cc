@@ -45,7 +45,8 @@ GlicActorLoginBridge::GlicActorLoginBridge(Profile* profile)
 
 GlicActorLoginBridge::~GlicActorLoginBridge() = default;
 
-void GlicActorLoginBridge::GetAllPermissions(JavaRef<jobject> jcallback) {
+void GlicActorLoginBridge::GetAllPermissions(
+    JavaRef<JCallback<JList<JActorLoginPermission>>> jcallback) {
   manager_->GetAllPermissions(
       SyncServiceFactory::GetForProfile(profile_),
       base::BindOnce(
@@ -61,7 +62,7 @@ void GlicActorLoginBridge::OnGetAllPermissionsComplete(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_permissions =
       base::ToVector(permissions, [env](const auto& permission) {
-        return Java_ActorLoginPermission_Constructor(
+        return ActorLoginPermissionJni::New(
             env, permission.domain_info.name, permission.domain_info.url,
             permission.domain_info.signon_realm, permission.username,
             permission.favicon_url);
@@ -71,9 +72,10 @@ void GlicActorLoginBridge::OnGetAllPermissionsComplete(
       jni_zero::ToJniType<JList<JActorLoginPermission>>(j_permissions));
 }
 
-void GlicActorLoginBridge::RevokePermission(const std::string& signon_realm,
-                                            const std::string& username,
-                                            JavaRef<jobject> jcallback) {
+void GlicActorLoginBridge::RevokePermission(
+    const std::string& signon_realm,
+    const std::string& username,
+    JavaRef<JCallback<JBoolean>> jcallback) {
   manager_->RevokePermission(
       signon_realm, username,
       base::BindOnce(&GlicActorLoginBridge::OnRevokePermissionComplete,
@@ -88,7 +90,7 @@ void GlicActorLoginBridge::OnRevokePermissionComplete(
 }
 
 static jni_zero::JniUniquePtr<GlicActorLoginBridge>
-JNI_GlicActorLoginBridge_Init(JNIEnv* env, Profile* profile) {
+JNI_GlicActorLoginBridge_Init(Profile* profile) {
   return jni_zero::MakeUnique<GlicActorLoginBridge>(profile);
 }
 

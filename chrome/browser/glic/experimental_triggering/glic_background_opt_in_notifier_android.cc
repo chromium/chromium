@@ -160,7 +160,7 @@ bool BackgroundOptInNotifier::Show() {
     return show_cb_for_testing_.Run();
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_GlicExperimentalOptInBridge_show(env);
+  return GlicExperimentalOptInBridgeJni::show(env);
 }
 
 void BackgroundOptInNotifier::Hide() {
@@ -169,18 +169,17 @@ void BackgroundOptInNotifier::Hide() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GlicExperimentalOptInBridge_hide(env);
+  GlicExperimentalOptInBridgeJni::hide(env);
 }
 
 // Covers a warm activity start or resume where the native browser window and
 // active tab already exist when `Activity.onStart()` / `Activity.onResume()`
 // fires.
-static void JNI_GlicExperimentalOptInBridge_OnActivityStartedOrResumed(
-    JNIEnv* env) {
+static void JNI_GlicExperimentalOptInBridge_OnActivityStartedOrResumed() {
   BackgroundOptInNotifier::Get().ScheduleForegroundNotification();
 }
 
-static void JNI_GlicExperimentalOptInBridge_OnOptInCancelled(JNIEnv* env) {
+static void JNI_GlicExperimentalOptInBridge_OnOptInCancelled() {
   BackgroundOptInNotifier::Get().Notify(
       BackgroundOptInNotifier::Event::kCancelled);
 }

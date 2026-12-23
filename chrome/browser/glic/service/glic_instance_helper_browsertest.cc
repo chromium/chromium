@@ -207,14 +207,16 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceHelperBrowserTest,
   helper->OnInstanceChanged();
   EXPECT_FALSE(helper->has_java_object_for_testing());
 
-  jni_zero::ScopedJavaLocalRef<jobject> first = helper->GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JGlicInstanceHelper> first =
+      helper->GetJavaObject();
   ASSERT_FALSE(first.is_null());
   EXPECT_TRUE(helper->has_java_object_for_testing());
 
   // Notifying an existing peer goes through JNI and must keep the same peer.
   helper->OnInstanceChanged();
 
-  jni_zero::ScopedJavaLocalRef<jobject> second = helper->GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JGlicInstanceHelper> second =
+      helper->GetJavaObject();
   ASSERT_FALSE(second.is_null());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();

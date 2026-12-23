@@ -119,12 +119,12 @@ DEFINE_JNI(GlicTestEnvironmentAndroid)
 
 void SetActivityOrientationForTesting(content::WebContents* web_contents,
                                       int orientation) {
-  Java_GlicTestEnvironmentAndroid_setActivityOrientation(
+  GlicTestEnvironmentAndroidJni::setActivityOrientation(
       jni_zero::AttachCurrentThread(), web_contents, orientation);
 }
 
 bool FocusExternalAndroidViewForTesting(content::WebContents* web_contents) {
-  return Java_GlicTestEnvironmentAndroid_focusExternalAndroidView(
+  return GlicTestEnvironmentAndroidJni::focusExternalAndroidView(
       jni_zero::AttachCurrentThread(), web_contents);
 }
 

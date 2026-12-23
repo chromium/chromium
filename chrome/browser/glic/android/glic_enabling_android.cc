@@ -27,70 +27,64 @@ GetScopedBypassStack() {
 }
 }  // namespace
 
-bool JNI_GlicEnabling_IsEnabledByFlags(JNIEnv* env) {
+bool JNI_GlicEnabling_IsEnabledByFlags() {
   return GlicEnabling::IsEnabledByGlobalCriteria();
 }
-bool JNI_GlicEnabling_IsProfileEligible(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_IsProfileEligible(Profile* profile) {
   return GlicEnabling::IsProfileEligible(profile);
 }
-bool JNI_GlicEnabling_IsEnabledForProfile(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_IsEnabledForProfile(Profile* profile) {
   return GlicEnabling::IsEnabledForProfile(profile);
 }
-bool JNI_GlicEnabling_IsEnabledAndConsentForProfile(JNIEnv* env,
-                                                    Profile* profile) {
+bool JNI_GlicEnabling_IsEnabledAndConsentForProfile(Profile* profile) {
   return GlicEnabling::IsEnabledAndConsentForProfile(profile);
 }
-bool JNI_GlicEnabling_ShouldShowSettingsPage(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_ShouldShowSettingsPage(Profile* profile) {
   return GlicEnabling::ShouldShowSettingsPage(profile);
 }
-bool JNI_GlicEnabling_IsReadyForProfile(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_IsReadyForProfile(Profile* profile) {
   return GlicEnabling::IsReadyForProfile(profile);
 }
-bool JNI_GlicEnabling_IsShareImageEnabledForProfile(JNIEnv* env,
-                                                    Profile* profile) {
+bool JNI_GlicEnabling_IsShareImageEnabledForProfile(Profile* profile) {
   return GlicEnabling::IsShareImageEnabledForProfile(profile);
 }
-bool JNI_GlicEnabling_ShouldShowWebActuationToggle(JNIEnv* env,
-                                                   Profile* profile) {
+bool JNI_GlicEnabling_ShouldShowWebActuationToggle(Profile* profile) {
   auto* glic_service =
       glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile);
   return glic_service &&
          glic_service->enabling().ShouldShowWebActuationToggle();
 }
 
-bool JNI_GlicEnabling_ShouldShowExperimentalTriggeringToggle(JNIEnv* env,
-                                                             Profile* profile) {
+bool JNI_GlicEnabling_ShouldShowExperimentalTriggeringToggle(Profile* profile) {
   auto* glic_service =
       glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile);
   return glic_service &&
          glic_service->enabling().ShouldShowExperimentalTriggeringToggle();
 }
 
-bool JNI_GlicEnabling_IsDisabledByPolicy(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_IsDisabledByPolicy(Profile* profile) {
   return GlicEnabling::EnablementForProfile(profile).DisallowedByAdmin();
 }
 
-bool JNI_GlicEnabling_ShouldUseWebActuationDisclosureCountryVariant(
-    JNIEnv* env) {
+bool JNI_GlicEnabling_ShouldUseWebActuationDisclosureCountryVariant() {
   return GlicEnabling::ShouldUseWebActuationDisclosureCountryVariant();
 }
 
-bool JNI_GlicEnabling_IsVoiceEnabled(JNIEnv* env) {
+bool JNI_GlicEnabling_IsVoiceEnabled() {
   return GlicGlobalEnabling::IsGlicVoiceEnabled();
 }
 
-bool JNI_GlicEnabling_IsProfileManaged(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_IsProfileManaged(Profile* profile) {
   policy::ManagementService* management_service =
       policy::ManagementServiceFactory::GetForProfile(profile);
   return management_service && management_service->IsManaged();
 }
 
-bool JNI_GlicEnabling_IsEnterpriseAccount(JNIEnv* env, Profile* profile) {
+bool JNI_GlicEnabling_IsEnterpriseAccount(Profile* profile) {
   return GlicEnabling::IsEnterpriseAccount(profile);
 }
 
-void JNI_GlicEnabling_SetBypassEnablementChecksForTesting(JNIEnv* env,
-                                                          bool bypass) {
+void JNI_GlicEnabling_SetBypassEnablementChecksForTesting(bool bypass) {
   auto& stack = GetScopedBypassStack();
   if (bypass) {
     stack.push_back(std::make_unique<
@@ -100,8 +94,7 @@ void JNI_GlicEnabling_SetBypassEnablementChecksForTesting(JNIEnv* env,
   }
 }
 
-jboolean JNI_GlicEnabling_ExperimentalOptInIsNeeded(JNIEnv* env,
-                                                    Profile* profile) {
+bool JNI_GlicEnabling_ExperimentalOptInIsNeeded(Profile* profile) {
   CHECK(glic::GlicEnabling::IsEnabledForProfile(profile));
 
   auto* glic_service =

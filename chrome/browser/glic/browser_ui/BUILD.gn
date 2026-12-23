@@ -44,10 +44,12 @@ source_set("modal") {
       "glic_modal_android.cc",
       "glic_modal_android.h",
     ]
-    deps += [
+    public_deps += [
       "//chrome/browser/glic/android:jni_headers",
-      "//net",
       "//third_party/jni_zero",
+    ]
+    deps += [
+      "//net",
       "//ui/android",
     ]
   }

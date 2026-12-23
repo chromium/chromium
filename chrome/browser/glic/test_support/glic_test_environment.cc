@@ -58,21 +58,19 @@ void AddTestAccountToFakeAccountManagerFacade(const std::string& email,
   // 3. Construct AccountCapabilities (empty)
   std::vector<std::string> cap_names;
   std::vector<bool> cap_values;
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_cap_names =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_cap_names =
       base::android::ToJavaArrayOfStrings(env, cap_names);
-  jni_zero::ScopedJavaLocalRef<jbooleanArray> j_cap_values =
+  jni_zero::ScopedJavaLocalRef<JArray<bool>> j_cap_values =
       base::android::ToJavaBooleanArray(env, cap_values);
-  jni_zero::ScopedJavaLocalRef<jobject> account_capabilities_obj =
-      signin::Java_AccountCapabilities_Constructor(env, j_cap_names,
-                                                   j_cap_values);
+  jni_zero::ScopedJavaLocalRef<JAccountCapabilities> account_capabilities_obj =
+      AccountCapabilitiesJni::New(env, j_cap_names, j_cap_values);
 
   // 4. Construct AccountInfo
-  jni_zero::ScopedJavaLocalRef<jobject> account_info_obj =
-      signin::Java_AccountInfo_Constructor(
-          env, core_account_id_cpp, email, gaia_id_cpp, "Test User", "Test",
-          jni_zero::ScopedJavaLocalRef<jstring>(),  // hostedDomain
-          jni_zero::ScopedJavaLocalRef<jobject>(),  // accountImage
-          account_capabilities_obj);
+  jni_zero::ScopedJavaLocalRef<JAccountInfo> account_info_obj =
+      AccountInfoJni::New(env, core_account_id_cpp, email, gaia_id_cpp,
+                          "Test User", "Test",
+                          /*hostedDomain=*/nullptr, /*accountImage=*/nullptr,
+                          account_capabilities_obj);
 
   // 5. Get AccountManagerFacadeProvider class and getInstance method
   jni_zero::ScopedJavaLocalRef<jclass> provider_class = jni_zero::GetClass(

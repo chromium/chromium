@@ -10,6 +10,7 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
+#include "chrome/browser/context_sharing/tab_bottom_sheet/public/android/jni_headers/CoBrowseComponentProvider_shared_jni.h"
 #include "chrome/browser/glic/android/jni_headers/GlicBottomSheetComponentProvider_jni.h"
 #include "chrome/browser/glic/android/jni_headers/GlicSidePanelComponentProvider_jni.h"
 #include "chrome/browser/glic/android/jni_headers/GlicUiUtils_jni.h"
@@ -47,7 +48,7 @@ GlicCoBrowseViews::GlicCoBrowseViews(base::WeakPtr<tabs::TabInterface> tab,
 
 GlicCoBrowseViews::~GlicCoBrowseViews() {
   views_bridge_.reset();
-  component_provider_.Reset();
+  bottom_sheet_provider_.Reset();
 }
 
 base::ScopedClosureRunner GlicCoBrowseViews::Configure(Params params) {
@@ -62,7 +63,7 @@ base::ScopedClosureRunner GlicCoBrowseViews::Configure(Params params) {
                      weak_ptr_factory_.GetWeakPtr(), generation));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JCoBrowseViews>
 GlicCoBrowseViews::GetOrCreateJavaCoBrowseViews() {
   EnsureBridgeCreated();
   if (!views_bridge_) {
@@ -138,7 +139,7 @@ bool GlicCoBrowseViews::HasFocus() const {
   return HasContainerFocus();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> GlicCoBrowseViews::GetContainerView()
+jni_zero::ScopedJavaLocalRef<JView> GlicCoBrowseViews::GetContainerView()
     const {
   if (!views_bridge_) {
     return nullptr;
@@ -152,8 +153,8 @@ bool GlicCoBrowseViews::RequestContainerFocus() {
   if (!container_view) {
     return false;
   }
-  return Java_GlicUiUtils_requestContainerFocus(jni_zero::AttachCurrentThread(),
-                                                container_view);
+  return GlicUiUtilsJni::requestContainerFocus(jni_zero::AttachCurrentThread(),
+                                               container_view);
 }
 
 bool GlicCoBrowseViews::HasContainerFocus() const {
@@ -161,8 +162,8 @@ bool GlicCoBrowseViews::HasContainerFocus() const {
   if (!container_view) {
     return false;
   }
-  return Java_GlicUiUtils_hasContainerFocus(jni_zero::AttachCurrentThread(),
-                                            container_view);
+  return GlicUiUtilsJni::hasContainerFocus(jni_zero::AttachCurrentThread(),
+                                           container_view);
 }
 
 void GlicCoBrowseViews::ClearContainerFocus() {
@@ -170,8 +171,8 @@ void GlicCoBrowseViews::ClearContainerFocus() {
   if (!container_view) {
     return;
   }
-  Java_GlicUiUtils_clearContainerFocus(jni_zero::AttachCurrentThread(),
-                                       container_view);
+  GlicUiUtilsJni::clearContainerFocus(jni_zero::AttachCurrentThread(),
+                                      container_view);
 }
 
 void GlicCoBrowseViews::PrepareForShow(bool show_native_fre) {
@@ -204,11 +205,11 @@ bool GlicCoBrowseViews::HasJavaWebContentsForTesting() const {
 }
 
 bool GlicCoBrowseViews::HasJavaNativeFreForTesting() const {
-  if (!component_provider_ || !is_bottom_sheet_) {
+  if (!bottom_sheet_provider_) {
     return false;
   }
-  return Java_GlicBottomSheetComponentProvider_isNativeFreShowingForTesting(  // IN-TEST
-      jni_zero::AttachCurrentThread(), component_provider_);
+  return bottom_sheet_provider_->isNativeFreShowingForTesting(  // IN-TEST
+      jni_zero::AttachCurrentThread());
 }
 
 bool GlicCoBrowseViews::IsShowingNativeFreForTesting() const {
@@ -235,24 +236,26 @@ void GlicCoBrowseViews::EnsureBridgeCreated() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (!component_provider_) {
-    if (is_bottom_sheet_) {
-      component_provider_ =
-          Java_GlicBottomSheetComponentProvider_createProvider(
-              env, profile_->GetJavaObject(), jni_zero::MakeRaw(this));
-    } else {
-      component_provider_ =
-          Java_GlicSidePanelComponentProvider_createProvider(env);
-    }
+  // Both providers implement `CoBrowseComponentProvider`; JNI mirror types have
+  // a flat hierarchy. `CoBrowseViewsBridge` retains its own global ref, so only
+  // the bottom-sheet provider is kept here for native FRE updates.
+  jni_zero::ScopedJavaLocalRef<JCoBrowseComponentProvider> component_provider;
+  if (is_bottom_sheet_) {
+    jni_zero::ScopedJavaLocalRef<JGlicBottomSheetComponentProvider> provider =
+        GlicBottomSheetComponentProviderJni::createProvider(
+            env, profile_->GetJavaObject(), jni_zero::MakeRaw(this));
+    bottom_sheet_provider_.Reset(env, provider);
+    component_provider = std::move(provider).As<JCoBrowseComponentProvider>();
+  } else {
+    component_provider = GlicSidePanelComponentProviderJni::createProvider(env)
+                             .As<JCoBrowseComponentProvider>();
   }
   const auto container_type =
       is_bottom_sheet_ ? context_sharing::CoBrowseContainerType::kBottomSheet
                        : context_sharing::CoBrowseContainerType::kSidePanel;
   views_bridge_ = std::make_unique<context_sharing::CoBrowseViewsBridge>(
       *tab_, context_sharing::TabBottomSheetClientType::kGlic, container_type,
-      // `component_provider_` holds a `CoBrowseComponentProvider` and is typed
-      // as `jobject` until `chrome/browser/glic/` is migrated.
-      component_provider_.As<JCoBrowseComponentProvider>(),
+      component_provider,
       /*enable_pinch_to_zoom=*/false, kColorGlicBackground,
       kColorGlicPlaceholderElem,
       base::BindRepeating(&GlicCoBrowseViews::OnCloseRequested,
@@ -298,7 +301,7 @@ void GlicCoBrowseViews::OnTabWillDetach(
   if (detach_reason == tabs::TabInterface::DetachReason::kDelete) {
     consent_subscription_ = {};
     views_bridge_.reset();
-    component_provider_.Reset();
+    bottom_sheet_provider_.Reset();
   }
 }
 
@@ -313,20 +316,17 @@ void GlicCoBrowseViews::UpdateJavaNativeFre() {
     return;
   }
   UpdateJavaIsLoading();
-  if (!component_provider_ || !is_bottom_sheet_) {
+  if (!bottom_sheet_provider_) {
     return;
   }
-  Java_GlicBottomSheetComponentProvider_configureNativeFre(
-      jni_zero::AttachCurrentThread(), component_provider_,
-      /*showNativeFre=*/true);
+  bottom_sheet_provider_->configureNativeFre(jni_zero::AttachCurrentThread(),
+                                             /*showNativeFre=*/true);
 }
 
 void GlicCoBrowseViews::ResetNativeFre() {
-  if (std::exchange(showing_native_fre_, false) && component_provider_ &&
-      is_bottom_sheet_) {
-    Java_GlicBottomSheetComponentProvider_configureNativeFre(
-        jni_zero::AttachCurrentThread(), component_provider_,
-        /*showNativeFre=*/false);
+  if (std::exchange(showing_native_fre_, false) && bottom_sheet_provider_) {
+    bottom_sheet_provider_->configureNativeFre(jni_zero::AttachCurrentThread(),
+                                               /*showNativeFre=*/false);
   }
   UpdateJavaIsLoading();
 }

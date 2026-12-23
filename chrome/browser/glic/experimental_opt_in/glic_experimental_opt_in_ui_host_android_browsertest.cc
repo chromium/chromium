@@ -51,7 +51,7 @@ std::string GetCurrentSnackbarText(tabs::TabInterface* tab) {
   ui::WindowAndroid* window = tab->GetContents()->GetTopLevelNativeWindow();
   CHECK(window);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_GlicUiCoordinator_getCurrentSnackbarTextForTesting(env, window);
+  return GlicUiCoordinatorJni::getCurrentSnackbarTextForTesting(env, window);
 }
 
 // Returns the single popup-type browser window, or null if there isn't exactly

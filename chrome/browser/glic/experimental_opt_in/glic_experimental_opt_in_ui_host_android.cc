@@ -138,7 +138,7 @@ void GlicExperimentalOptInUIHostAndroid::Show(
 
   if (ui::WindowAndroid* window_android = GetWindowAndroid()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_GlicUiCoordinator_onPendingActorTaskTrigger(env, window_android);
+    GlicUiCoordinatorJni::onPendingActorTaskTrigger(env, window_android);
   }
 
   OnDialogOpened();
@@ -149,7 +149,7 @@ void GlicExperimentalOptInUIHostAndroid::Close(bool accepted) {
   if (accepted) {
     if (ui::WindowAndroid* window_android = GetWindowAndroid()) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_GlicUiCoordinator_onPendingActorTaskTrigger(env, window_android);
+      GlicUiCoordinatorJni::onPendingActorTaskTrigger(env, window_android);
     }
   }
   if (!modal_) {
@@ -166,7 +166,7 @@ void GlicExperimentalOptInUIHostAndroid::OnModalClosed() {
   if (!accepted) {
     if (ui::WindowAndroid* window_android = GetWindowAndroid()) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_GlicUiCoordinator_onPendingActorTaskFailed(env, window_android);
+      GlicUiCoordinatorJni::onPendingActorTaskFailed(env, window_android);
     }
   }
   modal_.reset();

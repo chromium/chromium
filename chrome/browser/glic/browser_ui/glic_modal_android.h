@@ -9,6 +9,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
+#include "chrome/browser/glic/android/jni_headers/GlicModalCoordinator_shared_jni.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -72,7 +73,7 @@ class GlicModalAndroid : public GlicModal,
 
   // Called from Java:
   void OnDismissed();
-  void OnAvailableSizeChanged(JNIEnv* env, int width_dip, int height_dip);
+  void OnAvailableSizeChanged(int width_dip, int height_dip);
 
  private:
   class HostTabNavigationObserver;
@@ -90,7 +91,7 @@ class GlicModalAndroid : public GlicModal,
   base::RepeatingCallback<void(gfx::Size)> on_available_size_changed_;
 
   std::unique_ptr<content::WebContents> modal_web_contents_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<JGlicModalCoordinator> java_coordinator_;
   base::OnceCallback<void(content::WebUI*)> on_webui_created_;
   base::OnceClosure on_closed_;
   base::CallbackListSubscription tab_will_detach_subscription_;

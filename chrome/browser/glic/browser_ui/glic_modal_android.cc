@@ -77,7 +77,7 @@ GlicModalAndroid::~GlicModalAndroid() {
   on_closed_.Reset();
   if (java_coordinator_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_GlicModalCoordinator_onNativeDestroyed(env, java_coordinator_);
+    java_coordinator_->onNativeDestroyed(env);
     java_coordinator_.Reset();
   }
   if (modal_web_contents_) {
@@ -116,8 +116,8 @@ bool GlicModalAndroid::ShowInternal(tabs::TabInterface& tab,
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_obj =
-      Java_GlicModalCoordinator_show(
+  jni_zero::ScopedJavaLocalRef<JGlicModalCoordinator> java_obj =
+      GlicModalCoordinatorJni::show(
           env, jni_zero::MakeRaw(this), window_android,
           modal_web_contents_.get(), params.portrait_max_size_dp.width(),
           params.portrait_max_size_dp.height(),
@@ -159,7 +159,7 @@ void GlicModalAndroid::Close() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GlicModalCoordinator_dismiss(env, java_coordinator_);
+  java_coordinator_->dismiss(env);
 }
 
 void GlicModalAndroid::Activate() {}
@@ -170,7 +170,7 @@ void GlicModalAndroid::ShowContent() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GlicModalCoordinator_showContent(env, java_coordinator_);
+  java_coordinator_->showContent(env);
 }
 
 content::WebContents* GlicModalAndroid::GetWebContents() const {
@@ -183,8 +183,7 @@ void GlicModalAndroid::SimulateDismissingForTesting() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GlicModalCoordinator_simulateDismissingForTesting(  // IN-TEST
-      env, java_coordinator_);
+  java_coordinator_->simulateDismissingForTesting(env);  // IN-TEST
 }
 
 void GlicModalAndroid::ResizeDueToAutoResize(content::WebContents* source,
@@ -194,8 +193,7 @@ void GlicModalAndroid::ResizeDueToAutoResize(content::WebContents* source,
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GlicModalCoordinator_onContentSizeChanged(env, java_coordinator_,
-                                                 new_size.height());
+  java_coordinator_->onContentSizeChanged(env, new_size.height());
 }
 
 void GlicModalAndroid::CloseContents(content::WebContents* source) {
@@ -260,9 +258,7 @@ void GlicModalAndroid::OnDismissed() {
   }
 }
 
-void GlicModalAndroid::OnAvailableSizeChanged(JNIEnv* env,
-                                              int width_dip,
-                                              int height_dip) {
+void GlicModalAndroid::OnAvailableSizeChanged(int width_dip, int height_dip) {
   available_size_dip_ = gfx::Size(width_dip, height_dip);
   UpdateAutoResize(modal_web_contents_
                        ? modal_web_contents_->GetRenderWidgetHostView()

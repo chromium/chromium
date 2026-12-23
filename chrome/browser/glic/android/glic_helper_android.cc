@@ -33,8 +33,7 @@ std::optional<AndroidEntryPoint> g_android_entry_point_override_for_testing;
 }  // namespace
 
 bool CanActuateInBackground() {
-  return Java_GlicHelper_canActuateInBackground(
-      jni_zero::AttachCurrentThread());
+  return GlicHelperJni::canActuateInBackground(jni_zero::AttachCurrentThread());
 }
 
 bool IsWindowVisible(ui::WindowAndroid* window_android) {
@@ -45,8 +44,8 @@ bool IsWindowVisible(ui::WindowAndroid* window_android) {
   if (!window_android) {
     return false;
   }
-  return Java_GlicHelper_isWindowVisible(jni_zero::AttachCurrentThread(),
-                                         window_android);
+  return GlicHelperJni::isWindowVisible(jni_zero::AttachCurrentThread(),
+                                        window_android);
 }
 
 base::AutoReset<std::optional<bool>> SetWindowVisibleForTesting(bool visible) {
@@ -60,7 +59,7 @@ AndroidEntryPoint GetAndroidEntryPoint(Profile& profile) {
     CHECK_IS_TEST();
     return *g_android_entry_point_override_for_testing;
   }
-  return static_cast<AndroidEntryPoint>(Java_GlicHelper_getAndroidEntryPoint(
+  return static_cast<AndroidEntryPoint>(GlicHelperJni::getAndroidEntryPoint(
       jni_zero::AttachCurrentThread(), &profile));
 }
 
@@ -75,9 +74,9 @@ void MicPermissionUi::ShowMicPermissionDialog(
     ui::WindowAndroid* window_android,
     base::OnceCallback<void(bool)> callback) {
   if (window_android && window_android->GetJavaObject()) {
-    Java_GlicHelper_showMicPermissionDialog(jni_zero::AttachCurrentThread(),
-                                            window_android->GetJavaObject(),
-                                            std::move(callback));
+    GlicHelperJni::showMicPermissionDialog(jni_zero::AttachCurrentThread(),
+                                           window_android->GetJavaObject(),
+                                           std::move(callback));
   } else {
     std::move(callback).Run(false);
   }
@@ -92,9 +91,9 @@ void MicPermissionUi::RequestMicOsPermission(
     ui::WindowAndroid* window_android,
     base::OnceCallback<void(bool)> callback) {
   if (window_android && window_android->GetJavaObject()) {
-    Java_GlicHelper_requestMicOsPermission(jni_zero::AttachCurrentThread(),
-                                           window_android->GetJavaObject(),
-                                           std::move(callback));
+    GlicHelperJni::requestMicOsPermission(jni_zero::AttachCurrentThread(),
+                                          window_android->GetJavaObject(),
+                                          std::move(callback));
   } else {
     std::move(callback).Run(false);
   }
@@ -103,8 +102,8 @@ void MicPermissionUi::RequestMicOsPermission(
 void MicPermissionUi::ShowMicDisabledSnackbar(
     ui::WindowAndroid* window_android) {
   if (window_android && window_android->GetJavaObject()) {
-    Java_GlicHelper_showMicDisabledSnackbar(jni_zero::AttachCurrentThread(),
-                                            window_android->GetJavaObject());
+    GlicHelperJni::showMicDisabledSnackbar(jni_zero::AttachCurrentThread(),
+                                           window_android->GetJavaObject());
   }
 }
 
@@ -112,7 +111,7 @@ void MicPermissionUi::ShowCameraPermissionDialog(
     ui::WindowAndroid* window_android,
     base::OnceCallback<void(CameraDialogResult)> callback) {
   if (window_android && window_android->GetJavaObject()) {
-    Java_GlicHelper_showCameraPermissionDialog(
+    GlicHelperJni::showCameraPermissionDialog(
         jni_zero::AttachCurrentThread(), window_android->GetJavaObject(),
         base::BindOnce(
             [](base::OnceCallback<void(CameraDialogResult)> callback,
@@ -139,9 +138,9 @@ void MicPermissionUi::RequestCameraOsPermission(
     ui::WindowAndroid* window_android,
     base::OnceCallback<void(bool)> callback) {
   if (window_android && window_android->GetJavaObject()) {
-    Java_GlicHelper_requestCameraOsPermission(jni_zero::AttachCurrentThread(),
-                                              window_android->GetJavaObject(),
-                                              std::move(callback));
+    GlicHelperJni::requestCameraOsPermission(jni_zero::AttachCurrentThread(),
+                                             window_android->GetJavaObject(),
+                                             std::move(callback));
   } else {
     std::move(callback).Run(false);
   }
@@ -151,9 +150,9 @@ void MicPermissionUi::ShowCameraDisabledSnackbar(
     ui::WindowAndroid* window_android,
     bool open_glic_settings) {
   if (window_android && window_android->GetJavaObject()) {
-    Java_GlicHelper_showCameraDisabledSnackbar(jni_zero::AttachCurrentThread(),
-                                               window_android->GetJavaObject(),
-                                               open_glic_settings);
+    GlicHelperJni::showCameraDisabledSnackbar(jni_zero::AttachCurrentThread(),
+                                              window_android->GetJavaObject(),
+                                              open_glic_settings);
   }
 }
 

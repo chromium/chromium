@@ -85,7 +85,7 @@ void GlicTabPickerBridge::OpenTabPicker(
       base::BindOnce(&OnTabPickerCompleted, already_selected_tabs,
                      sharing_manager, std::move(on_complete_callback));
 
-  Java_GlicTabPickerBridge_openTabPicker(
+  GlicTabPickerBridgeJni::openTabPicker(
       env, window_android, already_selected_tabs, std::move(on_picker_done));
 }
 

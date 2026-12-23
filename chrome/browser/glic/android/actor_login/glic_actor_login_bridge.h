@@ -33,11 +33,12 @@ class GlicActorLoginBridge {
   GlicActorLoginBridge(const GlicActorLoginBridge&) = delete;
   GlicActorLoginBridge& operator=(const GlicActorLoginBridge&) = delete;
 
-  void GetAllPermissions(jni_zero::JavaRef<jobject> jcallback);
+  void GetAllPermissions(
+      jni_zero::JavaRef<JCallback<JList<JActorLoginPermission>>> jcallback);
 
   void RevokePermission(const std::string& signon_realm,
                         const std::string& username,
-                        jni_zero::JavaRef<jobject> jcallback);
+                        jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
 
  private:
   void OnGetAllPermissionsComplete(

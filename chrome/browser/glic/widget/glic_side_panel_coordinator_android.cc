@@ -80,10 +80,7 @@ void GlicSidePanelCoordinatorAndroid::Show(const ShowOptions& options) {
 
   jni_zero::ScopedJavaLocalRef<JCoBrowseViews> java_views;
   if (co_browse_views_) {
-    // `GetOrCreateJavaCoBrowseViews()` returns an untyped `jobject` until
-    // `chrome/browser/glic/` is migrated.
-    java_views =
-        co_browse_views_->GetOrCreateJavaCoBrowseViews().As<JCoBrowseViews>();
+    java_views = co_browse_views_->GetOrCreateJavaCoBrowseViews();
   }
   bool shown = tab_bottom_sheet_bridge_->Show(
       java_views,

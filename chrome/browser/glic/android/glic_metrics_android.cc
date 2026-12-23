@@ -13,8 +13,7 @@
 
 namespace glic {
 
-static std::string JNI_GlicMetrics_GetMetricsInfix(JNIEnv* env,
-                                                   Profile* profile) {
+static std::string JNI_GlicMetrics_GetMetricsInfix(Profile* profile) {
   return std::string(GetGlicProviderSpec(profile).GetMetricsInfix());
 }
 

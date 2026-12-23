@@ -221,6 +221,7 @@ source_set("glic") {
     public_deps += [
       "//chrome/browser/android:resource_mapper",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
+      "//chrome/browser/glic/android:jni_headers",
     ]
     sources += [
       "public/widget/glic_side_panel_coordinator_android.h",
@@ -228,10 +229,7 @@ source_set("glic") {
       "service/glic_instance_helper_android.cc",
     ]
 
-    deps += [
-      "//chrome/browser/android:tabs_public",
-      "//chrome/browser/glic/android:jni_headers",
-    ]
+    deps += [ "//chrome/browser/android:tabs_public" ]
   }
 
   if (use_aura) {
@@ -988,12 +986,14 @@ source_set("impl") {
       "widget/glic_side_panel_ui_android.h",
     ]
 
-    public_deps +=
-        [ "//components/embedder_support/android:web_contents_delegate" ]
+    public_deps += [
+      "//chrome/browser/context_sharing/tab_bottom_sheet/android",
+      "//chrome/browser/glic/android:jni_headers",
+      "//components/embedder_support/android:web_contents_delegate",
+    ]
 
     deps += [
       "//chrome/browser/android:variations_session",
-      "//chrome/browser/context_sharing/tab_bottom_sheet/android",
       "//chrome/browser/glic/android",
       "//chrome/browser/glic/browser_ui:impl",
       "//chrome/browser/offscreen_rendering/android",

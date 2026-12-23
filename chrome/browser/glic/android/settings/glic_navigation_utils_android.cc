@@ -20,15 +20,15 @@ namespace glic {
 
 void ShowGlicSettings(GlicSettingsPage settings_page,
                       std::string_view highlight_field) {
-  Java_GlicNavigationUtils_showGlicSettings(jni_zero::AttachCurrentThread(),
-                                            static_cast<int>(settings_page),
-                                            std::string(highlight_field));
+  GlicNavigationUtilsJni::showGlicSettings(jni_zero::AttachCurrentThread(),
+                                           static_cast<int>(settings_page),
+                                           std::string(highlight_field));
 }
 
 void ShowSignIn(Profile* profile, content::WebContents* web_contents) {
   CHECK(profile);
-  Java_GlicNavigationUtils_showSignIn(jni_zero::AttachCurrentThread(), profile,
-                                      web_contents);
+  GlicNavigationUtilsJni::showSignIn(jni_zero::AttachCurrentThread(), profile,
+                                     web_contents);
 }
 
 }  // namespace glic

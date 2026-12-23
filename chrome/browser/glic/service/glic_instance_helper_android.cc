@@ -23,8 +23,8 @@ void GlicInstanceHelper::DestroyJavaObject() {
   }
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   has_java_object_ = false;
-  Java_GlicInstanceHelper_destroy(jni_zero::AttachCurrentThread(),
-                                  reinterpret_cast<intptr_t>(this));
+  GlicInstanceHelperJni::destroy(jni_zero::AttachCurrentThread(),
+                                 reinterpret_cast<intptr_t>(this));
 }
 
 void GlicInstanceHelper::NotifyJavaInstanceChanged() {
@@ -32,28 +32,28 @@ void GlicInstanceHelper::NotifyJavaInstanceChanged() {
     return;
   }
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  Java_GlicInstanceHelper_onInstanceChanged(
+  GlicInstanceHelperJni::onInstanceChanged(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       GetConversationId().value_or(""), GetConversationTitle(),
       GetTaskId().value_or(0));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> GlicInstanceHelper::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JGlicInstanceHelper>
+GlicInstanceHelper::GetJavaObject() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   intptr_t native_ptr = reinterpret_cast<intptr_t>(this);
   if (has_java_object_) {
-    return Java_GlicInstanceHelper_getJavaObject(env, native_ptr);
+    return GlicInstanceHelperJni::getJavaObject(env, native_ptr);
   }
   has_java_object_ = true;
-  return Java_GlicInstanceHelper_createJavaObject(
+  return GlicInstanceHelperJni::createJavaObject(
       env, native_ptr, GetConversationId().value_or(""), GetConversationTitle(),
       GetTaskId().value_or(0));
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject> JNI_GlicInstanceHelper_GetForTab(
-    JNIEnv* env,
-    TabAndroid* tab) {
+static jni_zero::ScopedJavaLocalRef<JGlicInstanceHelper>
+JNI_GlicInstanceHelper_GetForTab(TabAndroid* tab) {
   if (!tab) {
     return nullptr;
   }
