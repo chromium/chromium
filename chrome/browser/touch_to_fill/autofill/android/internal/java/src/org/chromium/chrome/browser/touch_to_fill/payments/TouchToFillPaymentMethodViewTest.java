@@ -172,6 +172,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.components.autofill.AutofillSuggestion;
 import org.chromium.components.autofill.LoyaltyCard;
 import org.chromium.components.autofill.PaymentsPayload;
@@ -549,9 +550,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             CREDIT_CARD,
                                             createCardSuggestionModel(
                                                     VISA_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         View handlebar = mActivityTestRule.getActivity().findViewById(R.id.handlebar);
         assertNotNull(handlebar);
@@ -573,9 +573,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(HEADER, createHeaderModel()));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView brandingIcon =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.branding_icon);
@@ -597,9 +596,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(HEADER, createHeaderModelWithString()));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView brandingIcon =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.branding_icon);
@@ -629,9 +627,8 @@ public class TouchToFillPaymentMethodViewTest {
                             TABBED_HEADER_TITLE_ID,
                             R.string.autofill_payment_method_bottom_sheet_title);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, tabbedItems);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         View tabbedHeader =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.tabbed_header);
@@ -657,46 +654,46 @@ public class TouchToFillPaymentMethodViewTest {
                                                     VISA_SUGGESTION, mItemCollectionInfo)));
                 });
         // After setting the visibility to true, the view should exist and be visible.
-        runOnUiThreadBlocking(() -> mTouchToFillPaymentMethodModel.set(VISIBLE, true));
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
         assertThat(mTouchToFillPaymentMethodView.getContentView().isShown(), is(true));
 
         // After hiding the view, the view should still exist but be invisible.
-        runOnUiThreadBlocking(() -> mTouchToFillPaymentMethodModel.set(VISIBLE, false));
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.HIDDEN);
+        sheet.runOnUiThreadTo(() -> mTouchToFillPaymentMethodModel.set(VISIBLE, false))
+                .exitFacility();
         assertThat(mTouchToFillPaymentMethodView.getContentView().isShown(), is(false));
     }
 
     @Test
     @MediumTest
     public void testCredentialsChangedByModel() {
-        runOnUiThreadBlocking(
-                () -> {
-                    mTouchToFillPaymentMethodModel
-                            .get(SHEET_ITEMS)
-                            .add(
-                                    new ListItem(
-                                            CREDIT_CARD,
-                                            createCardSuggestionModel(
-                                                    VISA_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
-                    mTouchToFillPaymentMethodModel
-                            .get(SHEET_ITEMS)
-                            .add(
-                                    new ListItem(
-                                            CREDIT_CARD,
-                                            createCardSuggestionModel(
-                                                    MASTERCARD_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel
-                            .get(SHEET_ITEMS)
-                            .add(
-                                    new ListItem(
-                                            CREDIT_CARD,
-                                            createCardSuggestionModel(
-                                                    VIRTUAL_CARD_SUGGESTION, mItemCollectionInfo)));
-                });
-
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        mPage.runOnUiThreadTo(
+                        () -> {
+                            mTouchToFillPaymentMethodModel
+                                    .get(SHEET_ITEMS)
+                                    .add(
+                                            new ListItem(
+                                                    CREDIT_CARD,
+                                                    createCardSuggestionModel(
+                                                            VISA_SUGGESTION, mItemCollectionInfo)));
+                            mTouchToFillPaymentMethodModel.set(VISIBLE, true);
+                            mTouchToFillPaymentMethodModel
+                                    .get(SHEET_ITEMS)
+                                    .add(
+                                            new ListItem(
+                                                    CREDIT_CARD,
+                                                    createCardSuggestionModel(
+                                                            MASTERCARD_SUGGESTION,
+                                                            mItemCollectionInfo)));
+                            mTouchToFillPaymentMethodModel
+                                    .get(SHEET_ITEMS)
+                                    .add(
+                                            new ListItem(
+                                                    CREDIT_CARD,
+                                                    createCardSuggestionModel(
+                                                            VIRTUAL_CARD_SUGGESTION,
+                                                            mItemCollectionInfo)));
+                        })
+                .enterFacility(new BottomSheetFacility<>());
 
         pollUiThread(() -> Criteria.checkThat(getCreditCardSuggestions().getChildCount(), is(3)));
 
@@ -741,12 +738,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             CREDIT_CARD,
                                             createCardSuggestionModel(
                                                     VISA_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
-        // The sheet should be expanded to full height.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
 
         // Disabling the accessibility settings.
         runOnUiThreadBlocking(
@@ -767,9 +760,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             CREDIT_CARD,
                                             createCardSuggestionModel(
                                                     VISA_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // The sheet should be expanded to half height if possible, the half height state is
         // disabled on small screens.
@@ -778,7 +770,7 @@ public class TouchToFillPaymentMethodViewTest {
                 mBottomSheetController.isSmallScreen()
                         ? BottomSheetController.SheetState.FULL
                         : BottomSheetController.SheetState.HALF;
-        pollUiThread(() -> getBottomSheetState() == desiredState);
+        runOnUiThreadBlocking(() -> assertEquals(desiredState, getBottomSheetState()));
     }
 
     @Test
@@ -794,9 +786,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             CREDIT_CARD,
                                             createCardSuggestionModel(
                                                     VISA_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
         // The sheet should be expanded to the half height and scrolling suppressed, unless
         // the half height state is disabled due to the device having too small a screen.
@@ -804,12 +795,9 @@ public class TouchToFillPaymentMethodViewTest {
         assertEquals(!mBottomSheetController.isSmallScreen(), recyclerView.isLayoutSuppressed());
 
         // Expand the sheet to the full height and scrolling .
-        runOnUiThreadBlocking(
-                () ->
-                        mSheetTestSupport.setSheetState(
-                                BottomSheetController.SheetState.FULL, false));
-        BottomSheetTestSupport.waitForState(
-                mBottomSheetController, BottomSheetController.SheetState.FULL);
+        sheet.runOnUiThreadTo(() -> mSheetTestSupport.setSheetState(SheetState.FULL, false))
+                .withPossiblyAlreadyFulfilled()
+                .replaceFacility(new BottomSheetFacility<>(SheetState.FULL));
 
         assertFalse(recyclerView.isLayoutSuppressed());
     }
@@ -832,13 +820,9 @@ public class TouchToFillPaymentMethodViewTest {
                                                 createCardSuggestionModel(
                                                         VISA_SUGGESTION, mItemCollectionInfo)));
                     }
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
-        // The sheet should be in the half-open state.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.HALF);
+        showSheet(SheetState.HALF);
 
         // The header is at position 0, so the suggestions are at positions 1, 2, 3, 4, and 5.
         RecyclerView recyclerView = mTouchToFillPaymentMethodView.getSheetItemListView();
@@ -893,13 +877,9 @@ public class TouchToFillPaymentMethodViewTest {
                                                 createCardSuggestionModel(
                                                         VISA_SUGGESTION, mItemCollectionInfo)));
                     }
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
-        // The sheet should be expanded to full height.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
 
         // The header is at position 0, so the suggestions are at positions 1, 2, 3, 4, and 5.
         View fifthItem =
@@ -942,9 +922,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(FILL_BUTTON, createFillButtonModel(actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(NICKNAMED_VISA_SUGGESTION.getLabel()))
                 .perform(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -970,9 +949,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(FILL_BUTTON, createFillButtonModel(actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(getString(R.string.autofill_payment_method_continue_button)))
                 .perform(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -1001,9 +979,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             FILL_BUTTON,
                                             createFillButtonModel(
                                                     /* actionCallback= */ () -> fail())));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Make sure touch events are ignored if something is drawn on top of the bottom sheet.
         onView(withText(NICKNAMED_VISA_SUGGESTION.getLabel()))
@@ -1029,9 +1006,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             createCardSuggestionModel(
                                                     NICKNAMED_VISA_SUGGESTION,
                                                     mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView mainText =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.main_text);
@@ -1052,9 +1028,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     VISA_SUGGESTION,
                                                     new FillableItemCollectionInfo(
                                                             /* position= */ 1, /* total= */ 1))));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertContentDescriptionEquals(
                 getSuggestionFirstLineLabelAt(0), /* position= */ 1, /* total= */ 1);
@@ -1074,9 +1049,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     VIRTUAL_CARD_SUGGESTION,
                                                     new FillableItemCollectionInfo(
                                                             /* position= */ 1, /* total= */ 1))));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertContentDescriptionEquals(
                 getSuggestionFirstLineLabelAt(0), /* position= */ 1, /* total= */ 1);
@@ -1102,9 +1076,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(TERMS_LABEL, termsLabelModel));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(
                 getSuggestionMainTextAt(0).getText(),
@@ -1138,9 +1111,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             CREDIT_CARD,
                                             createCardSuggestionModel(
                                                     VISA_SUGGESTION, mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertEquals(View.GONE, getSuggestionSecondLineLabelAt(0).getVisibility());
         // The benefit terms label is omitted when there are no card benefits.
@@ -1167,9 +1139,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(TERMS_LABEL, termsLabelModel));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(
                 getSuggestionMainTextAt(0).getText(),
@@ -1205,9 +1176,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     NON_ACCEPTABLE_VIRTUAL_CARD_SUGGESTION,
                                                     new FillableItemCollectionInfo(1, 1),
                                                     CallbackUtils.emptyRunnable())));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView icon = mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.favicon);
         assertThat(icon.getAlpha(), is(GRAYED_OUT_OPACITY_ALPHA));
@@ -1237,9 +1207,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             createCardSuggestionModel(
                                                     LONG_CARD_NAME_CARD_SUGGESTION,
                                                     mItemCollectionInfo)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView mainText =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.main_text);
@@ -1265,9 +1234,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(FILL_BUTTON, createFillButtonModel(actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(LOCAL_IBAN.getLabel()))
                 .perform(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -1287,9 +1255,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(FILL_BUTTON, createFillButtonModel(actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(getString(R.string.autofill_payment_method_continue_button)))
                 .perform(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -1317,9 +1284,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             FILL_BUTTON,
                                             createFillButtonModel(
                                                     /* actionCallback= */ () -> fail())));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Make sure touch events are ignored if something is drawn on top of the bottom sheet.
         onView(withText(LOCAL_IBAN.getLabel()))
@@ -1340,9 +1306,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(IBAN, createIbanModel(LOCAL_IBAN)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView ibanPrimaryText =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.iban_primary);
@@ -1360,9 +1325,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(IBAN, createIbanModel(LOCAL_IBAN_NO_NICKNAME)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView ibanPrimaryText =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.iban_primary);
@@ -1385,9 +1349,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             LOYALTY_CARD,
                                             createLoyaltyCardModel(
                                                     CVS_LOYALTY_CARD, actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView loyaltyCardNumber =
                 mTouchToFillPaymentMethodView
@@ -1426,9 +1389,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             createButtonModel(
                                                     R.string.autofill_loyalty_card_autofill_button,
                                                     actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(getString(R.string.autofill_loyalty_card_autofill_button)))
                 .perform(createClickActionWithFlags(MotionEvent.FLAG_WINDOW_IS_OBSCURED));
@@ -1447,9 +1409,8 @@ public class TouchToFillPaymentMethodViewTest {
                                     new ListItem(
                                             ALL_LOYALTY_CARDS,
                                             createAllLoyaltyCardsItemModel(actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView allLoyaltyCardsItemTitle =
                 mTouchToFillPaymentMethodView
@@ -1477,9 +1438,8 @@ public class TouchToFillPaymentMethodViewTest {
                                     createLoyaltyCardModel(CVS_LOYALTY_CARD, actionCallback)));
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, ALL_LOYALTY_CARDS_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, allLoyaltyCards);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ViewGroup allLoyaltyCardsScreen =
                 mTouchToFillPaymentMethodView
@@ -1540,9 +1500,8 @@ public class TouchToFillPaymentMethodViewTest {
                     }
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, ALL_LOYALTY_CARDS_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, allLoyaltyCards);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ViewGroup allLoyaltyCardsScreen =
                 mTouchToFillPaymentMethodView
@@ -1573,12 +1532,8 @@ public class TouchToFillPaymentMethodViewTest {
 
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, BNPL_ISSUER_TOS_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, bnplTosScreenItems);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
-        // The sheet should be expanded to full height.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
 
         RecyclerView bnplTosScreen =
                 mTouchToFillPaymentMethodView
@@ -1608,9 +1563,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel
                             .get(SHEET_ITEMS)
                             .add(new ListItem(TOS_HEADER, createTosHeaderModel()));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView bnplTosBrandingIcon =
                 mTouchToFillPaymentMethodView
@@ -1651,11 +1605,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             cancelCallback)));
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, BNPL_ISSUER_TOS_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, bnplTosFooter);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        BottomSheetTestSupport.waitForState(
-                mBottomSheetController, BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
 
         TextView legalMessageView =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.legal_message);
@@ -1711,9 +1662,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                             /* position= */ 2, /* total= */ 2),
                                                     /* actionCallback= */ CallbackUtils
                                                             .emptyRunnable())));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         pollUiThread(() -> Criteria.checkThat(getCreditCardSuggestions().getChildCount(), is(2)));
 
@@ -1738,9 +1688,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     BNPL_SUGGESTION,
                                                     mItemCollectionInfo,
                                                     actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(BNPL_SUGGESTION.getLabel())).perform(createClickActionWithFlags(0));
         waitForEvent(actionCallback).run();
@@ -1765,9 +1714,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     mItemCollectionInfo,
                                                     /* actionCallback= */ CallbackUtils
                                                             .emptyRunnable())));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         ImageView icon =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_icon);
         assertTrue(getCreditCardSuggestions().getChildAt(0).isEnabled());
@@ -1803,9 +1751,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     mItemCollectionInfo,
                                                     /* actionCallback= */ CallbackUtils
                                                             .emptyRunnable())));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView icon =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_icon);
@@ -1834,9 +1781,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     DEACTIVATED_BNPL_SUGGESTION,
                                                     mItemCollectionInfo,
                                                     actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         onView(withText(DEACTIVATED_BNPL_SUGGESTION.getLabel()))
                 .perform(createClickActionWithFlags(0));
@@ -1858,12 +1804,8 @@ public class TouchToFillPaymentMethodViewTest {
 
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, PROGRESS_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, progressScreenItems);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
-        // The sheet should be expanded to full height.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
 
         RecyclerView bnplProgressScreen =
                 mTouchToFillPaymentMethodView
@@ -1893,9 +1835,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             createBnplSelectionProgressHeaderModel(
                                                     /* backButtonEnabled= */ false,
                                                     actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         View backButton =
                 mTouchToFillPaymentMethodView
@@ -1928,9 +1869,8 @@ public class TouchToFillPaymentMethodViewTest {
                                             createBnplSelectionProgressHeaderModel(
                                                     /* backButtonEnabled= */ true,
                                                     actionCallback)));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         View backButton =
                 mTouchToFillPaymentMethodView
@@ -1964,9 +1904,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel.set(
                             CURRENT_SCREEN, BNPL_ISSUER_SELECTION_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, bnplIssuerContexts);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         RecyclerView bnplIssuerContextsContainer =
                 mTouchToFillPaymentMethodView
@@ -1994,9 +1933,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel.set(
                             CURRENT_SCREEN, BNPL_ISSUER_SELECTION_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, bnplIssuerContexts);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         RecyclerView bnplIssuerContextsContainer =
                 mTouchToFillPaymentMethodView
@@ -2026,9 +1964,8 @@ public class TouchToFillPaymentMethodViewTest {
                     mTouchToFillPaymentMethodModel.set(
                             CURRENT_SCREEN, BNPL_ISSUER_SELECTION_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, bnplIssuerContexts);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         RecyclerView bnplIssuerContextsContainer =
                 mTouchToFillPaymentMethodView
@@ -2060,12 +1997,8 @@ public class TouchToFillPaymentMethodViewTest {
 
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, ERROR_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, errorItems);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
-        // The sheet should be expanded to full height.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
 
         RecyclerView errorListView =
                 mTouchToFillPaymentMethodView
@@ -2097,9 +2030,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     /* didShowBoldedAiTerms= */ true,
                                                     /* isProgressUi= */ true,
                                                     actionCallback));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView termsLabel =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_terms_label);
@@ -2136,9 +2068,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     /* didShowBoldedAiTerms= */ false,
                                                     /* isProgressUi= */ true,
                                                     actionCallback));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView termsLabel =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_terms_label);
@@ -2172,9 +2103,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     /* didShowBoldedAiTerms= */ false,
                                                     /* isProgressUi= */ true,
                                                     actionCallback));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView termsLabel =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_terms_label);
@@ -2209,9 +2139,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     /* didShowBoldedAiTerms= */ true,
                                                     /* isProgressUi= */ false,
                                                     actionCallback));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView termsLabel =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_terms_label);
@@ -2248,9 +2177,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     /* didShowBoldedAiTerms= */ false,
                                                     /* isProgressUi= */ false,
                                                     actionCallback));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView termsLabel =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_terms_label);
@@ -2287,9 +2215,8 @@ public class TouchToFillPaymentMethodViewTest {
                                                     /* didShowBoldedAiTerms= */ false,
                                                     /* isProgressUi= */ false,
                                                     actionCallback));
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView termsLabel =
                 mTouchToFillPaymentMethodView.getContentView().findViewById(R.id.bnpl_terms_label);
@@ -2320,9 +2247,8 @@ public class TouchToFillPaymentMethodViewTest {
                                     BNPL_TOS_TEXT, createBnplIssuerTosTextItemModelWithFlatText()));
                     mTouchToFillPaymentMethodModel.set(CURRENT_SCREEN, BNPL_ISSUER_TOS_SCREEN);
                     mTouchToFillPaymentMethodModel.set(SHEET_ITEMS, bnplTosScreenItems);
-                    mTouchToFillPaymentMethodModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet(SheetState.FULL);
         float expectedFullStateOffSet = mSheetTestSupport.getMaxOffsetPx();
         pollUiThread(() -> mSheetTestSupport.getCurrentOffsetPx() == expectedFullStateOffSet);
 
@@ -2395,6 +2321,18 @@ public class TouchToFillPaymentMethodViewTest {
         return mTouchToFillPaymentMethodView
                 .getContentView()
                 .findViewById(R.id.touch_to_fill_terms_label);
+    }
+
+    /** Shows the sheet via the model and waits for it to settle open. */
+    private BottomSheetFacility<WebPageStation> showSheet() {
+        return showSheet(SheetState.HALF, SheetState.FULL);
+    }
+
+    /** Shows the sheet via the model and waits for it to settle in one of the given states. */
+    private BottomSheetFacility<WebPageStation> showSheet(
+            @SheetState int firstExpectedState, @SheetState int... otherExpectedStates) {
+        return mPage.runOnUiThreadTo(() -> mTouchToFillPaymentMethodModel.set(VISIBLE, true))
+                .enterFacility(new BottomSheetFacility<>(firstExpectedState, otherExpectedStates));
     }
 
     private @SheetState int getBottomSheetState() {
