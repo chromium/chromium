@@ -486,7 +486,14 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
   // folded layout, 27.1+ SDK) hosts the back button outside of the navigation
   // bar.
   XCUIElement* backButton = picker.buttons[@"BackButton"];
-  GREYAssertTrue(backButton.exists, @"Expected navigation bar back button.");
+  if (!backButton.exists && !base::ios::IsRunningOnIOS26OrLater()) {
+    // iOS 18 doesn't set the "BackButton" identifier on the back button, which
+    // is then the first button of the navigation bar. Later versions
+    // (including folded iPhone Duo, where that first button is Confirm) must
+    // find it by identifier.
+    backButton = picker.navigationBars.buttons.firstMatch;
+  }
+  GREYAssertTrue(backButton.exists, @"Expected back button.");
 
   if ([ChromeEarlGrey isDuoFoldedLayout]) {
     // The skip is intentionally after the navigation above (not at the top of
