@@ -5,9 +5,9 @@
 #include "chrome/browser/webshare/win/fake_uri_runtime_class_factory.h"
 
 #include <string>
-#include <tuple>
 
 #include "base/notreached.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/win/scoped_hstring.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -129,14 +129,7 @@ FakeUriRuntimeClassFactory::CreateUri(HSTRING uri,
     return E_POINTER;
   }
 
-  // ScopedHString takes ownership of the HSTRING provided to it, but taking
-  // ownership is not an expected behavior when passing an HSTRING to a system
-  // API, so we use a temporary ScopedHString to make a copy we can safely own
-  // and release ownership of the original 'back' to the caller.
-  base::win::ScopedHString holder(uri);
-  auto uri_string = holder.GetAsUTF8();
-  std::ignore = holder.release();
-
+  std::string uri_string = base::WideToUTF8(base::win::HStringToView(uri));
   if (uri_string.empty()) {
     ADD_FAILURE() << "CreateUri called with empty uri.";
     return E_POINTER;

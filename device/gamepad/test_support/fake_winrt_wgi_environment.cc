@@ -4,6 +4,8 @@
 
 #include "device/gamepad/test_support/fake_winrt_wgi_environment.h"
 
+#include <string_view>
+
 #include "base/notimplemented.h"
 #include "base/test/bind.h"
 #include "base/win/scoped_hstring.h"
@@ -17,14 +19,14 @@ HRESULT FakeWinrtWgiEnvironment::FakeRoGetActivationFactory(
     HSTRING class_id,
     const IID& iid,
     void** out_factory) {
-  base::win::ScopedHString class_id_hstring(class_id);
+  const std::wstring_view class_id_view = base::win::HStringToView(class_id);
   HRESULT hr = S_OK;
   *out_factory = nullptr;
 
   Microsoft::WRL::ComPtr<FakeIGamepadStatics> fake_gamepad_statics =
       FakeIGamepadStatics::GetInstance();
 
-  if (class_id_hstring.Get() == RuntimeClass_Windows_Gaming_Input_Gamepad) {
+  if (class_id_view == RuntimeClass_Windows_Gaming_Input_Gamepad) {
     if (FakeWinrtWgiEnvironment::GetError() ==
         WgiTestErrorCode::kErrorWgiGamepadActivateFailed) {
       hr = E_FAIL;
@@ -36,7 +38,7 @@ HRESULT FakeWinrtWgiEnvironment::FakeRoGetActivationFactory(
     }
   }
 
-  else if (class_id_hstring.Get() ==
+  else if (class_id_view ==
            RuntimeClass_Windows_Gaming_Input_RawGameController) {
     if (FakeWinrtWgiEnvironment::GetError() ==
         WgiTestErrorCode::kErrorWgiRawGameControllerActivateFailed) {

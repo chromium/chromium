@@ -8,6 +8,7 @@
 #include <wrl/implements.h>
 
 #include "base/win/com_init_util.h"
+#include "base/win/scoped_hstring.h"
 #include "base/win/win_util.h"
 #include "chrome/browser/webshare/win/fake_data_transfer_manager_interop.h"
 #include "chrome/browser/webshare/win/show_share_ui_for_window_operation.h"
@@ -21,9 +22,8 @@ static FakeDataTransferManagerInterop* g_current_fake_interop = nullptr;
 static HRESULT FakeRoGetActivationFactory(HSTRING class_id,
                                           const IID& iid,
                                           void** out_factory) {
-  base::win::ScopedHString class_id_hstring(class_id);
-  EXPECT_STREQ(
-      class_id_hstring.Get().data(),
+  EXPECT_EQ(
+      base::win::HStringToView(class_id),
       RuntimeClass_Windows_ApplicationModel_DataTransfer_DataTransferManager);
   if (g_current_fake_interop == nullptr) {
     ADD_FAILURE();

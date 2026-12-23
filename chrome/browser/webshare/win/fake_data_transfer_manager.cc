@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/scoped_hstring.h"
 #include "base/win/vector.h"
@@ -118,8 +119,8 @@ class FakeDataPackagePropertySet final
     return S_OK;
   }
   IFACEMETHODIMP put_Title(HSTRING value) final {
-    base::win::ScopedHString wrapped_value(value);
-    data_requested_content_->title = wrapped_value.GetAsUTF8();
+    data_requested_content_->title =
+        base::WideToUTF8(base::win::HStringToView(value));
     return S_OK;
   }
 
@@ -201,8 +202,8 @@ class FakeDataPackage final
   IFACEMETHODIMP SetHtmlFormat(HSTRING value) final { return S_OK; }
   IFACEMETHODIMP SetRtf(HSTRING value) final { return S_OK; }
   IFACEMETHODIMP SetText(HSTRING value) final {
-    base::win::ScopedHString wrapped_value(value);
-    data_requested_content_->text = wrapped_value.GetAsUTF8();
+    data_requested_content_->text =
+        base::WideToUTF8(base::win::HStringToView(value));
     return S_OK;
   }
   IFACEMETHODIMP SetStorageItems(IIterable<IStorageItem*>* value,

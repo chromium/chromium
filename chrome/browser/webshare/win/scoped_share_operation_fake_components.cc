@@ -7,8 +7,11 @@
 #include <windows.storage.streams.h>
 #include <wrl/implements.h>
 
+#include <string_view>
+
 #include "base/win/com_init_util.h"
 #include "base/win/core_winrt_util.h"
+#include "base/win/scoped_hstring.h"
 #include "base/win/win_util.h"
 #include "base/win/windows_version.h"
 #include "chrome/browser/webshare/win/fake_data_writer_factory.h"
@@ -31,13 +34,12 @@ static HRESULT FakeRoGetActivationFactory(HSTRING class_id,
                                           const IID& iid,
                                           void** out_factory) {
   void* instance = nullptr;
-  base::win::ScopedHString class_id_hstring(class_id);
-  if (class_id_hstring.Get() == RuntimeClass_Windows_Storage_StorageFile) {
+  const std::wstring_view class_id_view = base::win::HStringToView(class_id);
+  if (class_id_view == RuntimeClass_Windows_Storage_StorageFile) {
     instance = g_current_fake_storage_file_statics;
-  } else if (class_id_hstring.Get() ==
-             RuntimeClass_Windows_Storage_Streams_DataWriter) {
+  } else if (class_id_view == RuntimeClass_Windows_Storage_Streams_DataWriter) {
     instance = g_current_fake_data_writer_factory;
-  } else if (class_id_hstring.Get() == RuntimeClass_Windows_Foundation_Uri) {
+  } else if (class_id_view == RuntimeClass_Windows_Foundation_Uri) {
     instance = g_current_fake_uri_runtime_class_factory;
   }
 

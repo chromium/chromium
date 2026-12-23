@@ -18,9 +18,7 @@ constexpr wchar_t kTestString[] = L"123";
 constexpr wchar_t kEmptyString[] = L"";
 
 void VerifyHSTRINGEquals(HSTRING hstring, const wchar_t* test_string) {
-  const ScopedHString scoped_hstring(hstring);
-  const std::wstring_view hstring_contents = scoped_hstring.Get();
-  EXPECT_EQ(hstring_contents.compare(test_string), 0);
+  EXPECT_EQ(HStringToView(hstring), test_string);
 }
 
 }  // namespace

@@ -8,6 +8,7 @@
 
 #include <utility>
 
+#include "base/strings/utf_string_conversions.h"
 #include "base/win/scoped_hstring.h"
 
 namespace device {
@@ -78,7 +79,8 @@ HRESULT FakeDevicePairingRequestedEventArgsWinrt::Accept() {
 }
 
 HRESULT FakeDevicePairingRequestedEventArgsWinrt::AcceptWithPin(HSTRING pin) {
-  custom_pairing_->AcceptWithPin(base::win::ScopedHString(pin).GetAsUTF8());
+  custom_pairing_->AcceptWithPin(
+      base::WideToUTF8(base::win::HStringToView(pin)));
   return S_OK;
 }
 

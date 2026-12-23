@@ -56,15 +56,18 @@ ScopedHString ScopedHString::Create(std::string_view str) {
   return Create(UTF8ToWide(str));
 }
 
-// static
 std::wstring_view ScopedHString::Get() const {
-  UINT32 length = 0;
-  const wchar_t* buffer = ::WindowsGetStringRawBuffer(get(), &length);
-  return std::wstring_view(buffer, length);
+  return HStringToView(get());
 }
 
 std::string ScopedHString::GetAsUTF8() const {
   return WideToUTF8(Get());
+}
+
+std::wstring_view HStringToView(HSTRING hstr) {
+  UINT32 length;
+  const wchar_t* buffer = ::WindowsGetStringRawBuffer(hstr, &length);
+  return std::wstring_view(buffer, length);
 }
 
 }  // namespace win

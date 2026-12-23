@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/base_export.h"
 #include "base/scoped_generic.h"
 
 namespace base {
@@ -42,7 +43,9 @@ namespace win {
 class BASE_EXPORT ScopedHString
     : public ScopedGeneric<HSTRING, base::internal::ScopedHStringTraits> {
  public:
-  // Constructs a ScopedHString from an HSTRING, and takes ownership of |hstr|.
+  // Constructs a ScopedHString from an HSTRING, and takes ownership of `hstr`.
+  // To read a caller-owned `[in] HSTRING` without taking ownership, use
+  // `HStringToView()` instead.
   explicit ScopedHString(HSTRING hstr);
 
   static ScopedHString Create(std::wstring_view str);
@@ -56,6 +59,11 @@ class BASE_EXPORT ScopedHString
   // Returns a copy of the instance as a UTF-8 string.
   std::string GetAsUTF8() const;
 };
+
+// Returns a non-owning view into the buffer backing `hstr` without taking
+// ownership. Note that `hstr` must remain valid for the lifetime of the
+// returned `std::wstring_view`. Returns an empty view if `hstr` is `nullptr`.
+BASE_EXPORT std::wstring_view HStringToView(HSTRING hstr);
 
 }  // namespace win
 }  // namespace base

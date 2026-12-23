@@ -10,10 +10,10 @@
 
 #include <memory>
 #include <string>
-#include <tuple>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/fake_iasync_operation_win.h"
@@ -58,13 +58,8 @@ class FakeStorageFile final
                   IStreamedFileDataRequestedHandler* data_requested,
                   IRandomAccessStreamReference* thumbnail)
       : streamed_file_data_requested_handler_(data_requested) {
-    // ScopedHString takes ownership of the HSTRING provided to it, but taking
-    // ownership is not an expected behavior when passing an HSTRING to a system
-    // API, so we use a temporary ScopedHString to make a copy we can safely own
-    // and release ownership of the original 'back' to the caller.
-    base::win::ScopedHString holder(display_name_with_extension);
-    display_name_with_extension_ = holder.GetAsUTF8();
-    std::ignore = holder.release();
+    display_name_with_extension_ =
+        base::WideToUTF8(base::win::HStringToView(display_name_with_extension));
   }
   FakeStorageFile(const FakeStorageFile&) = delete;
   FakeStorageFile& operator=(const FakeStorageFile&) = delete;

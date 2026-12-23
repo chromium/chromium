@@ -4,8 +4,6 @@
 
 #include "chrome/browser/media/router/discovery/test_support/win/fake_winrt_network_environment.h"
 
-#include <tuple>
-
 #include "base/notimplemented.h"
 #include "base/win/scoped_hstring.h"
 #include "chrome/browser/media/router/discovery/test_support/win/fake_connection_profile.h"
@@ -65,15 +63,12 @@ HRESULT FakeWinrtNetworkEnvironment::FakeRoGetActivationFactory(
         FakeWinrtNetworkStatus::kErrorRoGetActivationFactoryFailed);
   }
 
-  base::win::ScopedHString class_id_hstring(class_id);
-
-  if (class_id_hstring.Get() ==
+  if (base::win::HStringToView(class_id) ==
       RuntimeClass_Windows_Networking_Connectivity_NetworkInformation) {
     ComPtr<FakeNetworkInformationStatics> network_info_statics =
         Make<FakeNetworkInformationStatics>(weak_ptr_factory_.GetWeakPtr());
     *factory = network_info_statics.Detach();
   }
-  std::ignore = class_id_hstring.release();
 
   if (*factory == nullptr) {
     NOTIMPLEMENTED();
