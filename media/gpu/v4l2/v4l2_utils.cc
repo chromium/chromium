@@ -285,7 +285,8 @@ std::optional<VideoFrameLayout> V4L2FormatToVideoFrameLayout(
   }
   // For the case that #color planes > #buffers, it fills stride of color
   // plane which does not map to buffer.
-  // Right now only some pixel formats are supported: NV12, YUV420, YVU420.
+  // Right now only some pixel formats are supported: NV12, P010, YUV420,
+  // YVU420.
   if (num_color_planes > num_buffers) {
     const int32_t y_stride = UNSAFE_TODO(planes[0]).stride;
     // Note that y_stride is from v4l2 bytesperline and its type is uint32_t.
@@ -293,7 +294,8 @@ std::optional<VideoFrameLayout> V4L2FormatToVideoFrameLayout(
     const size_t y_stride_abs = static_cast<size_t>(y_stride);
     switch (pix_fmt) {
       case V4L2_PIX_FMT_NV12:
-        // The stride of UV is the same as Y in NV12.
+      case V4L2_PIX_FMT_P010:
+        // The stride of UV is the same as Y in NV12 and P010.
         // The height is half of Y plane.
         planes.emplace_back(y_stride, y_stride_abs * pix_mp.height,
                             y_stride_abs * pix_mp.height / 2);

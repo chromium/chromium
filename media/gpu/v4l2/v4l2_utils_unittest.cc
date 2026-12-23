@@ -128,6 +128,20 @@ TEST(V4L2UtilsTest, V4L2FormatToVideoFrameLayoutNV12M) {
           kNoModifierStr + ")");
 }
 
+// Test V4L2FormatToVideoFrameLayout with P010 pixelformat, which has one buffer
+// and two color planes, like NV12 with two bytes per sample.
+TEST(V4L2UtilsTest, V4L2FormatToVideoFrameLayoutP010) {
+  auto layout = V4L2FormatToVideoFrameLayout(V4L2FormatVideoOutputMplane(
+      300, 180, V4L2_PIX_FMT_P010, V4L2_FIELD_ANY, {640}, {172800}));
+  ASSERT_TRUE(layout.has_value());
+  EXPECT_EQ(PIXEL_FORMAT_P010LE, layout->format());
+  EXPECT_EQ(gfx::Size(300, 180), layout->coded_size());
+  std::vector<ColorPlaneLayout> expected_planes(
+      {{640, 0u, 172800u}, {640, 115200u, 57600u}});
+  EXPECT_EQ(expected_planes, layout->planes());
+  EXPECT_EQ(layout->is_multi_planar(), false);
+}
+
 // Test V4L2FormatToVideoFrameLayout with YUV420 pixelformat, which has one
 // buffer and three color planes.
 TEST(V4L2UtilsTest, V4L2FormatToVideoFrameLayoutYUV420) {
