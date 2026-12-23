@@ -246,11 +246,29 @@ views::TabbedPane* GetTabbedPane(views::View* view) {
   return nullptr;
 }
 
+// Must be inherited before `ChromeViewsTestBase` so `ScopedFeatureList` is
+// initialized before `BrowserTaskEnvironment` starts worker threads and
+// destroyed after `~ChromeViewsTestBase()` joins them, preventing TSan races
+// on `base::FeatureList`.
+class ScopedTranslateLanguageSearchFeature {
+ public:
+  explicit ScopedTranslateLanguageSearchFeature(
+      bool enable_language_search_ui) {
+    scoped_feature_list_.InitWithFeatureState(
+        translate::kTranslateLanguageSearchUI, enable_language_search_ui);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
 }  // namespace
 
-class TranslateBubbleViewTest : public ChromeViewsTestBase {
+class TranslateBubbleViewTest : private ScopedTranslateLanguageSearchFeature,
+                                public ChromeViewsTestBase {
  public:
-  TranslateBubbleViewTest() = default;
+  explicit TranslateBubbleViewTest(bool enable_language_search_ui = true)
+      : ScopedTranslateLanguageSearchFeature(enable_language_search_ui) {}
 
  protected:
   void SetUp() override {
@@ -333,7 +351,12 @@ class TranslateBubbleViewTest : public ChromeViewsTestBase {
   std::unique_ptr<views::Widget> anchor_widget_;
   raw_ptr<MockTranslateBubbleModel> mock_model_ = nullptr;
   raw_ptr<TranslateBubbleView> bubble_ = nullptr;
-  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class TranslateBubbleViewLegacyComboboxTest : public TranslateBubbleViewTest {
+ public:
+  TranslateBubbleViewLegacyComboboxTest()
+      : TranslateBubbleViewTest(/*enable_language_search_ui=*/false) {}
 };
 
 TEST_F(TranslateBubbleViewTest, TargetLanguageTabTriggersTranslate) {
@@ -458,8 +481,6 @@ TEST_F(TranslateBubbleViewTest, AlwaysTranslateCheckboxAndDoneButton) {
 }
 
 TEST_F(TranslateBubbleViewTest, AlwaysTranslateControlsTrackSourceLanguage) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(translate::kTranslateLanguageSearchUI);
   mock_model_->source_language_index_ = 0;
   mock_model_->SetShouldShowAlwaysTranslateShortcut(false);
   CreateAndShowBubble();
@@ -517,10 +538,7 @@ TEST_F(TranslateBubbleViewTest, SourceResetButton) {
   EXPECT_TRUE(bubble_->advanced_always_translate_checkbox_->GetChecked());
 }
 
-TEST_F(TranslateBubbleViewTest, TargetResetButton) {
-  // This test exercises the legacy target language combobox.
-  base::test::ScopedFeatureList features;
-  features.InitAndDisableFeature(translate::kTranslateLanguageSearchUI);
+TEST_F(TranslateBubbleViewLegacyComboboxTest, TargetResetButton) {
   CreateAndShowBubble();
   bubble_->SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
 
@@ -547,7 +565,6 @@ TEST_F(TranslateBubbleViewTest, TargetResetButton) {
 #define MAYBE_LazyViewInitialization LazyViewInitialization
 #endif
 TEST_F(TranslateBubbleViewTest, MAYBE_LazyViewInitialization) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
 
   // Initially on VIEW_STATE_BEFORE_TRANSLATE, advanced views should not be
@@ -567,10 +584,7 @@ TEST_F(TranslateBubbleViewTest, MAYBE_LazyViewInitialization) {
   EXPECT_NE(nullptr, advanced_view_source());
 }
 
-TEST_F(TranslateBubbleViewTest, SourceDoneButton) {
-  // This test exercises the legacy target language combobox.
-  base::test::ScopedFeatureList features;
-  features.InitAndDisableFeature(translate::kTranslateLanguageSearchUI);
+TEST_F(TranslateBubbleViewLegacyComboboxTest, SourceDoneButton) {
   CreateAndShowBubble();
   bubble_->SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
   bubble_->target_language_combobox_->SetSelectedIndex(20);
@@ -591,10 +605,7 @@ TEST_F(TranslateBubbleViewTest, SourceDoneButton) {
             bubble_->GetViewState());
 }
 
-TEST_F(TranslateBubbleViewTest, TargetDoneButton) {
-  // This test exercises the legacy target language combobox.
-  base::test::ScopedFeatureList features;
-  features.InitAndDisableFeature(translate::kTranslateLanguageSearchUI);
+TEST_F(TranslateBubbleViewLegacyComboboxTest, TargetDoneButton) {
   CreateAndShowBubble();
   bubble_->SwitchView(TranslateBubbleModel::VIEW_STATE_SOURCE_LANGUAGE);
   bubble_->source_language_combobox_->SetSelectedIndex(10);
@@ -792,9 +803,6 @@ TEST_F(TranslateBubbleViewTest, SourceLanguageTabUpdatesViewState) {
 }
 
 TEST_F(TranslateBubbleViewTest, ChangeTargetLanguageMenuHiddenWhenButtonShown) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(translate::kTranslateLanguageSearchUI);
-
   // Ensure the "Always Translate" checkbox is not shown.
   mock_model_->SetShouldShowAlwaysTranslateShortcut(false);
   CreateAndShowBubble();
@@ -810,9 +818,6 @@ TEST_F(TranslateBubbleViewTest, ChangeTargetLanguageMenuHiddenWhenButtonShown) {
 
 TEST_F(TranslateBubbleViewTest,
        ChangeTargetLanguageMenuRetainedWhenCheckboxShown) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(translate::kTranslateLanguageSearchUI);
-
   // Force the "Always Translate" checkbox to be shown.
   mock_model_->SetShouldShowAlwaysTranslateShortcut(true);
   CreateAndShowBubble();
@@ -835,7 +840,6 @@ TEST_F(TranslateBubbleViewTest,
   RecentLanguagesShowUpInSearchView
 #endif
 TEST_F(TranslateBubbleViewTest, MAYBE_RecentLanguagesShowUpInSearchView) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   // Mock some recent languages in prefs.
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       std::make_unique<translate::TranslatePrefs>(profile_.GetPrefs());
@@ -872,7 +876,6 @@ TEST_F(TranslateBubbleViewTest, MAYBE_RecentLanguagesShowUpInSearchView) {
 #endif
 TEST_F(TranslateBubbleViewTest,
        MAYBE_NoResultsMessageShowsWhenQueryHasNoMatches) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
   SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
 
@@ -913,7 +916,6 @@ TEST_F(TranslateBubbleViewTest,
 #endif
 TEST_F(TranslateBubbleViewTest,
        MAYBE_ClickingLanguageClearsListViewWithoutNoResults) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
   SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
 
@@ -948,7 +950,6 @@ TEST_F(TranslateBubbleViewTest,
 #endif
 TEST_F(TranslateBubbleViewTest,
        MAYBE_ListShowsUpAgainWhenTypingAfterLanguageSelection) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
   SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
 
@@ -1000,7 +1001,6 @@ TEST_F(TranslateBubbleViewTest,
 #define MAYBE_SearchNoResultsMessage SearchNoResultsMessage
 #endif
 TEST_F(TranslateBubbleViewTest, MAYBE_SearchNoResultsMessage) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
   SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
 
@@ -1022,7 +1022,6 @@ TEST_F(TranslateBubbleViewTest, MAYBE_SearchNoResultsMessage) {
 }
 
 TEST_F(TranslateBubbleViewTest, InitialFocus) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
 
   // The initially focused view should be the selected tab (index 0).
@@ -1043,7 +1042,6 @@ TEST_F(TranslateBubbleViewTest, InitialFocus) {
 #endif
 TEST_F(TranslateBubbleViewTest,
        MAYBE_SearchFieldFocusedOnSwitchToTargetLanguageView) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   CreateAndShowBubble();
   SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);
 
@@ -1057,7 +1055,6 @@ TEST_F(TranslateBubbleViewTest,
 }
 
 TEST_F(TranslateBubbleViewTest, ArrowKeyNavigationInSearchView) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   mock_model_->SetNumberOfTargetLanguages(2);
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       std::make_unique<translate::TranslatePrefs>(profile_.GetPrefs());
@@ -1103,7 +1100,6 @@ TEST_F(TranslateBubbleViewTest, ArrowKeyNavigationInSearchView) {
 }
 
 TEST_F(TranslateBubbleViewTest, DownArrowOnLastLanguageDoesNotMoveFocus) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   mock_model_->SetNumberOfTargetLanguages(2);
 
   CreateAndShowBubble();
@@ -1127,7 +1123,6 @@ TEST_F(TranslateBubbleViewTest, DownArrowOnLastLanguageDoesNotMoveFocus) {
 
 TEST_F(TranslateBubbleViewTest,
        UpArrowAndModifiedKeysInSearchFieldKeepFocusOnSearchField) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   mock_model_->SetNumberOfTargetLanguages(2);
 
   CreateAndShowBubble();
@@ -1171,7 +1166,6 @@ TEST_F(TranslateBubbleViewTest,
 }
 
 TEST_F(TranslateBubbleViewTest, FocusReturnsToSearchFieldOnLanguageSelection) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   mock_model_->SetNumberOfTargetLanguages(2);
 
   CreateAndShowBubble();
@@ -1207,7 +1201,6 @@ TEST_F(TranslateBubbleViewTest, FocusReturnsToSearchFieldOnLanguageSelection) {
 }
 
 TEST_F(TranslateBubbleViewTest, FocusReturnsToSearchFieldOnReset) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
   mock_model_->SetNumberOfTargetLanguages(3);
 
   CreateAndShowBubble();
@@ -1247,17 +1240,7 @@ TEST_F(TranslateBubbleViewTest, FocusReturnsToSearchFieldOnReset) {
   EXPECT_TRUE(search_field->HasFocus());
 }
 
-// TODO(crbug.com/598203038): Flaky under TSan due to ScopedFeatureList race.
-#if defined(THREAD_SANITIZER)
-#define MAYBE_SearchAndSelectLanguageWithImeComposition \
-  DISABLED_SearchAndSelectLanguageWithImeComposition
-#else
-#define MAYBE_SearchAndSelectLanguageWithImeComposition \
-  SearchAndSelectLanguageWithImeComposition
-#endif
-TEST_F(TranslateBubbleViewTest,
-       MAYBE_SearchAndSelectLanguageWithImeComposition) {
-  base::test::ScopedFeatureList features(translate::kTranslateLanguageSearchUI);
+TEST_F(TranslateBubbleViewTest, SearchAndSelectLanguageWithImeComposition) {
   mock_model_->SetNumberOfTargetLanguages(21);
   CreateAndShowBubble();
   SwitchView(TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE);

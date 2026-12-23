@@ -149,10 +149,13 @@ class TranslateBubbleView : public LocationBarBubbleDelegateView,
   FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest,
                            AlwaysTranslateControlsTrackSourceLanguage);
   FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest, SourceResetButton);
-  FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest, TargetResetButton);
+  FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewLegacyComboboxTest,
+                           TargetResetButton);
   FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest, LazyViewInitialization);
-  FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest, SourceDoneButton);
-  FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest, TargetDoneButton);
+  FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewLegacyComboboxTest,
+                           SourceDoneButton);
+  FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewLegacyComboboxTest,
+                           TargetDoneButton);
   FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest,
                            DoneButtonWithoutTranslating);
   FRIEND_TEST_ALL_PREFIXES(TranslateBubbleViewTest,
