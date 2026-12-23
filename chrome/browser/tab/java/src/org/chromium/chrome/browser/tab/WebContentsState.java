@@ -65,8 +65,8 @@ public class WebContentsState {
 
     /**
      * Metadata extracted from the serialized WebContentsState buffer. Contains essential
-     * information needed to display the tab (title, URL, incognito status) without restoring the
-     * full WebContents.
+     * information about the tab (title, URL, incognito status, and navigation entry count) without
+     * restoring the full WebContents.
      */
     public static class WebContentsStateMetadata {
         /** The display title of the tab. */
@@ -78,17 +78,23 @@ public class WebContentsState {
         /** Whether the tab is in incognito mode. */
         public final boolean isOffTheRecord;
 
+        /** The number of navigation entries in the serialized state. */
+        public final int entryCount;
+
         /**
          * Creates an instance of WebContentsStateMetadata.
          *
          * @param title The display title.
          * @param virtualUrl The virtual URL.
          * @param isOffTheRecord Whether it is incognito.
+         * @param entryCount The number of serialized navigation entries.
          */
-        public WebContentsStateMetadata(String title, String virtualUrl, boolean isOffTheRecord) {
+        public WebContentsStateMetadata(
+                String title, String virtualUrl, boolean isOffTheRecord, int entryCount) {
             this.title = title;
             this.virtualUrl = virtualUrl;
             this.isOffTheRecord = isOffTheRecord;
+            this.entryCount = entryCount;
         }
     }
 
@@ -98,14 +104,16 @@ public class WebContentsState {
      * @param title The display title.
      * @param virtualUrl The virtual URL.
      * @param isOffTheRecord Whether it is incognito.
+     * @param entryCount The number of serialized navigation entries.
      * @return A new WebContentsStateMetadata instance.
      */
     @CalledByNative
     public static WebContentsStateMetadata createMetadata(
             @JniType("std::u16string") String title,
             @JniType("std::string") String virtualUrl,
-            boolean isOffTheRecord) {
-        return new WebContentsStateMetadata(title, virtualUrl, isOffTheRecord);
+            boolean isOffTheRecord,
+            int entryCount) {
+        return new WebContentsStateMetadata(title, virtualUrl, isOffTheRecord, entryCount);
     }
 
     /**

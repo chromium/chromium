@@ -416,6 +416,7 @@ bool WebContentsState::ExtractNavigationEntries(
 bool WebContentsState::ExtractMetadata(base::span<const uint8_t> buffer,
                                        int saved_state_version,
                                        bool* is_off_the_record,
+                                       int* entry_count,
                                        std::u16string* title,
                                        std::string* virtual_url) {
   if (saved_state_version != kCurrentVersion) {
@@ -427,8 +428,6 @@ bool WebContentsState::ExtractMetadata(base::span<const uint8_t> buffer,
   if (!ReadStateHeaderFromPickle(&iter, &header)) {
     return false;
   }
-
-  *is_off_the_record = header.is_off_the_record;
 
   if (header.current_entry_index < 0 ||
       header.current_entry_index >= header.entry_count) {
@@ -456,6 +455,9 @@ bool WebContentsState::ExtractMetadata(base::span<const uint8_t> buffer,
       !tab_navigation_pickle_iterator.ReadString16(title)) {
     return false;
   }
+
+  *is_off_the_record = header.is_off_the_record;
+  *entry_count = header.entry_count;
 
   // To match the sanitization in ChromeSerializedNavigationDriver::Sanitize.
   if (!search::IsWebUiNtpEnabledForDesktopAndroid()) {
@@ -561,8 +563,8 @@ ScopedJavaLocalRef<JByteBuffer> WebContentsState::AppendPendingNavigation(
       sessions::ContentSerializedNavigationBuilder::FromNavigationEntry(
           new_entry_index, new_entry.get()));
 
-  return WriteSerializedNavigationsAsByteBuffer(
-      env, is_off_the_record, navigations, new_entry_index);
+  return WriteSerializedNavigationsAsByteBuffer(env, is_off_the_record,
+                                                navigations, new_entry_index);
 }
 
 // Static JNI methods.
@@ -646,17 +648,18 @@ JNI_WebContentsState_GetMetadata(JNIEnv* env,
       base::android::JavaByteBufferToSpan(env, state);
 
   bool is_off_the_record = false;
+  int entry_count = 0;
   std::u16string title;
   std::string virtual_url;
 
   if (!WebContentsState::ExtractMetadata(span, saved_state_version,
-                                         &is_off_the_record, &title,
-                                         &virtual_url)) {
+                                         &is_off_the_record, &entry_count,
+                                         &title, &virtual_url)) {
     return nullptr;
   }
 
   return WebContentsStateJni::createMetadata(env, title, virtual_url,
-                                             is_off_the_record);
+                                             is_off_the_record, entry_count);
 }
 
 DEFINE_JNI(WebContentsState)

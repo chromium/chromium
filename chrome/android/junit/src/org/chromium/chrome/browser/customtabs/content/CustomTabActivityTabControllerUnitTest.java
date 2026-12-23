@@ -1649,7 +1649,10 @@ public class CustomTabActivityTabControllerUnitTest {
         when(contentsState.getMetadata())
                 .thenReturn(
                         new WebContentsState.WebContentsStateMetadata(
-                                "Title", "https://frozen43.example.com/", false));
+                                "Title",
+                                "https://frozen43.example.com/",
+                                /* isOffTheRecord= */ false,
+                                1));
         when(contentsState.getVirtualUrlFromState()).thenReturn("https://frozen43.example.com/");
         when(contentsState.getDisplayTitleFromState()).thenReturn("Title");
         tabState.contentsState = contentsState;

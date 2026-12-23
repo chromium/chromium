@@ -348,6 +348,7 @@ source_set("unit_tests") {
     "tab_state_storage_updater_builder_unittest.cc",
     "tab_storage_package_unittest.cc",
     "tab_storage_util_unittest.cc",
+    "web_contents_state_unittest.cc",
   ]
   deps = [
     ":tab",

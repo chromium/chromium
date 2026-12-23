@@ -128,7 +128,10 @@ public class CustomTabAppTabModelUnitTest {
                             String[] parts = payload.split("\\|", 2);
                             if (parts.length == 2) {
                                 return new WebContentsStateMetadata(
-                                        parts[0], parts[1], /* isOffTheRecord= */ false);
+                                        parts[0],
+                                        parts[1],
+                                        /* isOffTheRecord= */ false,
+                                        /* entryCount= */ 1);
                             }
                             return null;
                         });

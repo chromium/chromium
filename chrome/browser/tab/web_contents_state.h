@@ -135,11 +135,13 @@ class WebContentsState {
       int* current_entry_index,
       std::vector<sessions::SerializedNavigationEntry>* navigations);
 
-  // Extracts only the metadata (title, virtual URL, and incognito status)
-  // of the active navigation entry, avoiding full deserialization.
+  // Extracts buffer-level metadata (incognito status and navigation entry
+  // count) plus the active navigation entry's title and virtual URL, avoiding
+  // full deserialization.
   static bool ExtractMetadata(base::span<const uint8_t> buffer,
                               int saved_state_version,
                               bool* is_off_the_record,
+                              int* entry_count,
                               std::u16string* title,
                               std::string* virtual_url);
 

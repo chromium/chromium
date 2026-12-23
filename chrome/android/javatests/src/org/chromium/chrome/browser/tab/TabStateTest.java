@@ -24,8 +24,10 @@ import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.TestTabModelDirectory;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.url.Origin;
 
 import java.io.File;
 import java.nio.ByteBuffer;
@@ -102,6 +104,7 @@ public class TabStateTest {
         Assert.assertNotNull(metadata1);
         Assert.assertEquals(info.title, metadata1.title);
         Assert.assertEquals(info.url, metadata1.virtualUrl);
+        Assert.assertEquals(1, metadata1.entryCount);
 
         // 2. Second call returns the exact same cached instance
         WebContentsState.WebContentsStateMetadata metadata2 = state.getMetadata();
@@ -167,6 +170,7 @@ public class TabStateTest {
         Assert.assertNotNull(metadata);
         Assert.assertEquals("chrome-native://newtab/", metadata.virtualUrl);
         Assert.assertEquals("New Tab", metadata.title);
+        Assert.assertEquals(1, metadata.entryCount);
     }
 
     @Test
@@ -197,5 +201,41 @@ public class TabStateTest {
         Assert.assertNotNull(metadata);
         Assert.assertEquals("chrome://newtab/", metadata.virtualUrl);
         Assert.assertEquals("New Tab", metadata.title);
+        Assert.assertEquals(1, metadata.entryCount);
+    }
+
+    @Test
+    @SmallTest
+    public void testWebContentsStateMetadataMultiEntry() throws Exception {
+        Profile profile =
+                ThreadUtils.runOnUiThreadBlocking(() -> ProfileManager.getLastUsedRegularProfile());
+        Assert.assertNotNull(profile);
+
+        WebContentsState state =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            LoadUrlParams firstParams =
+                                    new LoadUrlParams("https://www.example.com/");
+                            firstParams.setInitiatorOrigin(Origin.createOpaqueOrigin());
+                            WebContentsState initial =
+                                    WebContentsState.createSingleNavigationWebContentsState(
+                                            profile, "Example", firstParams);
+                            Assert.assertNotNull(initial);
+                            LoadUrlParams secondParams =
+                                    new LoadUrlParams("chrome-native://newtab/");
+                            secondParams.setInitiatorOrigin(Origin.createOpaqueOrigin());
+                            return initial.appendPendingNavigation(
+                                    profile,
+                                    "New Tab",
+                                    secondParams,
+                                    /* trackLastEntryWasPending= */ false);
+                        });
+        Assert.assertNotNull(state);
+
+        WebContentsState.WebContentsStateMetadata metadata = state.getMetadata();
+        Assert.assertNotNull(metadata);
+        Assert.assertEquals(2, metadata.entryCount);
+        Assert.assertEquals("New Tab", metadata.title);
+        Assert.assertEquals("chrome-native://newtab/", metadata.virtualUrl);
     }
 }
