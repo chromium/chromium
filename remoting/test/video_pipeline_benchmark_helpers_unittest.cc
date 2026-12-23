@@ -4,13 +4,22 @@
 
 #include "remoting/test/video_pipeline_benchmark_helpers.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/strings/stringprintf.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "remoting/test/video_benchmark_config.h"
@@ -249,6 +258,248 @@ TEST(VideoPipelineBenchmarkHelpersTest,
   EXPECT_GE(result->FindInt("frames_captured").value_or(0), kSmokeFrameCount);
   EXPECT_GT(result->FindInt("frames_delivered").value_or(0), 0);
   EXPECT_GT(result->FindDouble("total_encoded_bytes").value_or(0.0), 0.0);
+}
+
+TEST(VideoPipelineBenchmarkHelpersTest,
+     ResolveReportedCaptureSizePrefersCapturedFrameSize) {
+  const webrtc::DesktopSize fallback(1920, 1080);
+  VideoPipelineRunResult empty_result;
+  EXPECT_TRUE(
+      ResolveReportedCaptureSize(fallback, empty_result).equals(fallback));
+
+  VideoPipelineRunResult captured_result;
+  captured_result.last_captured_frame_size = webrtc::DesktopSize(2560, 1440);
+  EXPECT_TRUE(ResolveReportedCaptureSize(fallback, captured_result)
+                  .equals(webrtc::DesktopSize(2560, 1440)));
+}
+
+// Verifies that an action enqueued while an earlier action is pumping a
+// nestable RunLoop is queued rather than executed re-entrantly, and runs
+// immediately after the outer action completes.
+TEST(SerializedWorkflowSchedulerTest,
+     SerializesTimerFiringInsideNestedRunLoopWithoutReentrancyOrDrops) {
+  base::test::TaskEnvironment task_environment;
+
+  SerializedWorkflowScheduler scheduler;
+  std::vector<std::string> events;
+  int active_count = 0;
+  int max_active_count = 0;
+
+  scheduler.EnqueueAction(base::BindLambdaForTesting([&]() {
+    ++active_count;
+    max_active_count = std::max(max_active_count, active_count);
+    events.push_back("action1_start");
+
+    base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+    // Simulate a second phase timer firing while action 1 is still pumping its
+    // nested RunLoop.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          events.push_back("timer2_fired");
+          scheduler.EnqueueAction(base::BindLambdaForTesting([&]() {
+            ++active_count;
+            max_active_count = std::max(max_active_count, active_count);
+            events.push_back("action2_start");
+            events.push_back("action2_end");
+            --active_count;
+          }));
+        }));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, nested_loop.QuitClosure());
+    nested_loop.Run();
+
+    events.push_back("action1_end");
+    --active_count;
+  }));
+
+  EXPECT_EQ(max_active_count, 1);
+  ASSERT_EQ(events.size(), 5u);
+  EXPECT_EQ(events[0], "action1_start");
+  EXPECT_EQ(events[1], "timer2_fired");
+  EXPECT_EQ(events[2], "action1_end");
+  EXPECT_EQ(events[3], "action2_start");
+  EXPECT_EQ(events[4], "action2_end");
+}
+
+// Verifies that ScheduleDesktopWorkflowPhases fires all 5 workflow phases in
+// chronological order before the duration timer triggers stop-and-drain, and
+// records false-returning callbacks in had_action_failure().
+TEST(SerializedWorkflowSchedulerTest,
+     RunsDesktopWorkflowPhasesInOrderAndRecordsActionFailures) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  SerializedWorkflowScheduler scheduler;
+  std::vector<std::string> log;
+  std::optional<base::TimeDelta> observed_drain;
+
+  scheduler.ScheduleDesktopWorkflowPhases(
+      base::Seconds(10),
+      base::BindRepeating(
+          [](std::vector<std::string>* out, std::string_view scenario) -> bool {
+            out->push_back("nav:" + std::string(scenario));
+            return scenario != "chaos_stress";
+          },
+          &log),
+      base::BindRepeating(
+          [](std::vector<std::string>* out, double secs) -> bool {
+            out->push_back(base::StringPrintf("pause:%.2f", secs));
+            return true;
+          },
+          &log));
+  scheduler.StartDurationTimer(
+      base::Seconds(10), base::Milliseconds(250),
+      base::BindOnce([](std::optional<base::TimeDelta>* out,
+                        base::TimeDelta drain) { *out = drain; },
+                     &observed_drain));
+
+  task_environment.FastForwardBy(base::Seconds(10));
+
+  ASSERT_EQ(log.size(), 5u);
+  EXPECT_EQ(log[0], "nav:scroll_vertical");
+  EXPECT_EQ(log[1], "pause:2.50");
+  EXPECT_EQ(log[2], "nav:moving_window");
+  EXPECT_EQ(log[3], "nav:chaos_stress");
+  EXPECT_EQ(log[4], "nav:desktop_clock");
+  EXPECT_TRUE(scheduler.had_action_failure());
+  ASSERT_TRUE(observed_drain.has_value());
+  EXPECT_EQ(*observed_drain, base::Milliseconds(250));
+}
+
+// Verifies that when the duration timer fires mid-action, queued follow-up
+// phases are skipped (marking had_action_failure() true) and stop-and-drain
+// executes only after the in-flight action unwinds.
+TEST(SerializedWorkflowSchedulerTest,
+     DurationTimerMidActionSkipsQueuedPhasesAndRunsStopAfterUnwind) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  SerializedWorkflowScheduler scheduler;
+  std::vector<std::string> events;
+
+  scheduler.StartDurationTimer(
+      base::Milliseconds(50), base::Milliseconds(100),
+      base::BindOnce(
+          [](std::vector<std::string>* out, base::TimeDelta drain) {
+            out->push_back(base::StringPrintf(
+                "stop:%dms", static_cast<int>(drain.InMilliseconds())));
+          },
+          &events));
+
+  scheduler.EnqueueAction(base::BindLambdaForTesting([&]() {
+    events.push_back("inflight_start");
+    scheduler.EnqueueAction(base::BindLambdaForTesting(
+        [&]() { events.push_back("should_be_skipped"); }));
+    // FastForwardBy pumps a nestable RunLoop that fires the 50 ms duration
+    // timer while this outer action is still in flight.
+    task_environment.FastForwardBy(base::Milliseconds(100));
+    events.push_back("inflight_end");
+  }));
+
+  ASSERT_EQ(events.size(), 3u);
+  EXPECT_EQ(events[0], "inflight_start");
+  EXPECT_EQ(events[1], "inflight_end");
+  EXPECT_EQ(events[2], "stop:100ms");
+  EXPECT_TRUE(scheduler.had_action_failure());
+}
+
+// Verifies that pumping a genuinely nested RunLoop inside a scheduled phase
+// timer callback past the run duration safely clears phase_timers_ (destroying
+// the active timer), flags skipped phases, and runs stop-and-drain on unwind.
+TEST(SerializedWorkflowSchedulerTest,
+     NestedRunLoopInsidePhaseTimerDestroysTimersSafelyOnDurationElapsed) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  SerializedWorkflowScheduler scheduler;
+  std::vector<std::string> events;
+
+  scheduler.ScheduleDesktopWorkflowPhases(
+      base::Seconds(10),
+      base::BindLambdaForTesting([&](std::string_view scenario) -> bool {
+        events.push_back("nav:" + std::string(scenario) + ":start");
+        if (scenario == "scroll_vertical") {
+          // Pump a genuinely nested RunLoop inside the 20% phase timer's
+          // callback until past the 10 s duration so later phase timers queue
+          // and OnDurationElapsed() destroys all phase_timers_ (including the
+          // active timer) before this action unwinds.
+          base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+          base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+              FROM_HERE, nested_loop.QuitClosure(), base::Seconds(9));
+          nested_loop.Run();
+        }
+        events.push_back("nav:" + std::string(scenario) + ":end");
+        return true;
+      }),
+      base::BindLambdaForTesting(
+          [&](double /*benchmark_time_seconds*/) -> bool {
+            events.push_back("pause");
+            return true;
+          }));
+  scheduler.StartDurationTimer(
+      base::Seconds(10), base::Milliseconds(250),
+      base::BindLambdaForTesting([&](base::TimeDelta drain) {
+        events.push_back(base::StringPrintf(
+            "stop:%dms", static_cast<int>(drain.InMilliseconds())));
+      }));
+
+  task_environment.FastForwardBy(base::Seconds(2));
+
+  ASSERT_EQ(events.size(), 3u);
+  EXPECT_EQ(events[0], "nav:scroll_vertical:start");
+  EXPECT_EQ(events[1], "nav:scroll_vertical:end");
+  EXPECT_EQ(events[2], "stop:250ms");
+  EXPECT_TRUE(scheduler.had_action_failure());
+}
+
+// Verifies that when the final workflow phase (desktop_clock at 85% of
+// duration, with zero subsequent phases queued or unfired) overruns the
+// duration deadline, had_action_failure() is set and stop-and-drain runs after
+// the in-flight phase unwinds.
+TEST(SerializedWorkflowSchedulerTest,
+     InFlightFinalPhasePastDurationMarksActionFailure) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+
+  SerializedWorkflowScheduler scheduler;
+  std::vector<std::string> events;
+
+  scheduler.ScheduleDesktopWorkflowPhases(
+      base::Seconds(10),
+      base::BindLambdaForTesting([&](std::string_view scenario) -> bool {
+        events.push_back("nav:" + std::string(scenario));
+        if (scenario == "desktop_clock") {
+          // Pump a nested RunLoop past the 10 s duration from the final phase
+          // so no queued or unfired phases remain when OnDurationElapsed runs.
+          base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+          base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+              FROM_HERE, nested_loop.QuitClosure(), base::Seconds(2));
+          nested_loop.Run();
+        }
+        return true;
+      }),
+      base::BindLambdaForTesting(
+          [&](double /*benchmark_time_seconds*/) -> bool {
+            events.push_back("pause");
+            return true;
+          }));
+  scheduler.StartDurationTimer(
+      base::Seconds(10), base::Milliseconds(250),
+      base::BindLambdaForTesting([&](base::TimeDelta drain) {
+        events.push_back(base::StringPrintf(
+            "stop:%dms", static_cast<int>(drain.InMilliseconds())));
+      }));
+
+  task_environment.FastForwardBy(base::Seconds(9));
+
+  ASSERT_EQ(events.size(), 6u);
+  EXPECT_EQ(events[0], "nav:scroll_vertical");
+  EXPECT_EQ(events[1], "pause");
+  EXPECT_EQ(events[2], "nav:moving_window");
+  EXPECT_EQ(events[3], "nav:chaos_stress");
+  EXPECT_EQ(events[4], "nav:desktop_clock");
+  EXPECT_EQ(events[5], "stop:250ms");
+  EXPECT_TRUE(scheduler.had_action_failure());
 }
 
 }  // namespace

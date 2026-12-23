@@ -103,6 +103,8 @@ void CaptureMetricsState::BeginRecording() {
   captured_count_.store(0, std::memory_order_relaxed);
   total_pixels_.store(0, std::memory_order_relaxed);
   updated_pixels_.store(0, std::memory_order_relaxed);
+  last_captured_width_.store(0, std::memory_order_relaxed);
+  last_captured_height_.store(0, std::memory_order_relaxed);
   recording_active_.store(true, std::memory_order_release);
 }
 
@@ -117,6 +119,8 @@ bool CaptureMetricsState::IsRecording() const {
 void CaptureMetricsState::RecordCapturedFrame(
     const webrtc::DesktopFrame& frame) {
   captured_count_.fetch_add(1, std::memory_order_relaxed);
+  last_captured_width_.store(frame.size().width(), std::memory_order_relaxed);
+  last_captured_height_.store(frame.size().height(), std::memory_order_relaxed);
   total_pixels_.fetch_add(int64_t{frame.size().width()} * frame.size().height(),
                           std::memory_order_relaxed);
   updated_pixels_.fetch_add(ComputeUpdatedRegionPixels(frame.updated_region()),

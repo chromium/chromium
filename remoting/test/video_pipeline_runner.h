@@ -76,6 +76,7 @@ struct VideoPipelineRunResult {
   size_t total_encoded_bytes = 0;
   size_t max_frame_bytes = 0;
   double mean_frame_quality = 0.0;
+  webrtc::DesktopSize last_captured_frame_size;
   webrtc::DesktopSize last_rendered_frame_size;
 
   LatencyStats capture_latency;

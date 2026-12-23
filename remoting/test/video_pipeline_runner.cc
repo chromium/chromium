@@ -762,6 +762,7 @@ class SessionRunState : public protocol::Session::EventHandler,
                                      base::TimeTicks effective_end_time) {
     VideoPipelineRunResult result;
     result.session_failed = session_failed_;
+    result.last_captured_frame_size = metrics_->last_captured_size();
     result.last_rendered_frame_size =
         video_renderer_.last_rendered_frame_size();
     result.samples = video_renderer_.TakeSamples();

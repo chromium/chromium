@@ -22,6 +22,7 @@
 #include "remoting/protocol/frame_stats.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "third_party/webrtc/modules/desktop_capture/shared_memory.h"
 
 namespace remoting::test {
@@ -85,6 +86,11 @@ class CaptureMetricsState
   int64_t updated_pixels() const {
     return updated_pixels_.load(std::memory_order_relaxed);
   }
+  webrtc::DesktopSize last_captured_size() const {
+    return webrtc::DesktopSize(
+        last_captured_width_.load(std::memory_order_relaxed),
+        last_captured_height_.load(std::memory_order_relaxed));
+  }
 
  private:
   friend class base::RefCountedThreadSafe<CaptureMetricsState>;
@@ -94,6 +100,8 @@ class CaptureMetricsState
   std::atomic<size_t> captured_count_{0};
   std::atomic<int64_t> total_pixels_{0};
   std::atomic<int64_t> updated_pixels_{0};
+  std::atomic<int> last_captured_width_{0};
+  std::atomic<int> last_captured_height_{0};
 };
 
 // Wraps any `DesktopCapturer` to count captured frames and updated-region area

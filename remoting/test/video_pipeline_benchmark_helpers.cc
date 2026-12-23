@@ -12,17 +12,24 @@
 #include <string_view>
 #include <utility>
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/sequence_checker.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/values.h"
 #include "remoting/base/session_options.h"
 #include "remoting/protocol/desktop_capturer_wrapper.h"
 #include "remoting/test/synthetic_video_capturer.h"
+#include "remoting/test/video_pipeline_runner.h"
 #include "remoting/test/video_pipeline_telemetry.h"
 
 namespace remoting::test {
@@ -310,6 +317,155 @@ std::optional<base::DictValue> SummarizeAndPrintPipelineResult(
                         result);
   }
   return out;
+}
+
+webrtc::DesktopSize ResolveReportedCaptureSize(
+    const webrtc::DesktopSize& fallback_size,
+    const VideoPipelineRunResult& result) {
+  return result.last_captured_frame_size.is_empty()
+             ? fallback_size
+             : result.last_captured_frame_size;
+}
+
+SerializedWorkflowScheduler::SerializedWorkflowScheduler() = default;
+
+SerializedWorkflowScheduler::~SerializedWorkflowScheduler() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!running_action_)
+      << "SerializedWorkflowScheduler destroyed while an action is in flight.";
+  CancelAll();
+}
+
+void SerializedWorkflowScheduler::EnqueueAction(base::OnceClosure action) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (stop_requested_ || !action) {
+    return;
+  }
+  pending_actions_.push_back(std::move(action));
+  if (!running_action_) {
+    DrainQueue();
+  }
+}
+
+void SerializedWorkflowScheduler::ScheduleDesktopWorkflowPhases(
+    base::TimeDelta duration,
+    NavigateCallback navigate_cb,
+    PauseCallback pause_cb) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!stop_requested_);
+  CHECK(navigate_cb);
+  CHECK(pause_cb);
+  CHECK(duration.is_positive() && !duration.is_inf());
+  auto schedule_nav = [&](double pct, std::string_view target_html) {
+    auto timer = std::make_unique<base::OneShotTimer>();
+    timer->Start(
+        FROM_HERE, duration * pct,
+        base::BindOnce(
+            &SerializedWorkflowScheduler::EnqueueAction, base::Unretained(this),
+            base::BindOnce(
+                [](SerializedWorkflowScheduler* self, NavigateCallback cb,
+                   std::string html) {
+                  if (!cb.Run(html)) {
+                    LOG(ERROR)
+                        << "Live workflow navigation failed for scenario '"
+                        << html << "'.";
+                    self->had_action_failure_ = true;
+                  }
+                },
+                base::Unretained(this), navigate_cb,
+                std::string(target_html))));
+    phase_timers_.push_back(std::move(timer));
+  };
+
+  schedule_nav(0.20, "scroll_vertical");
+  {
+    const double scroll_secs = duration.InSecondsF() * 0.25;
+    auto pause_timer = std::make_unique<base::OneShotTimer>();
+    pause_timer->Start(
+        FROM_HERE, duration * 0.45,
+        base::BindOnce(
+            &SerializedWorkflowScheduler::EnqueueAction, base::Unretained(this),
+            base::BindOnce(
+                [](SerializedWorkflowScheduler* self, PauseCallback cb,
+                   double secs) {
+                  if (!cb.Run(secs)) {
+                    LOG(ERROR) << "Live workflow PauseAtBenchmarkTime(" << secs
+                               << ") failed.";
+                    self->had_action_failure_ = true;
+                  }
+                },
+                base::Unretained(this), std::move(pause_cb), scroll_secs)));
+    phase_timers_.push_back(std::move(pause_timer));
+  }
+  schedule_nav(0.55, "moving_window");
+  schedule_nav(0.75, "chaos_stress");
+  schedule_nav(0.85, "desktop_clock");
+}
+
+void SerializedWorkflowScheduler::StartDurationTimer(
+    base::TimeDelta duration,
+    base::TimeDelta drain_delay,
+    VideoPipelineRunner::StopAndDrainCallback stop_and_drain) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!stop_requested_);
+  CHECK(!duration_timer_.IsRunning());
+  CHECK(stop_and_drain);
+  duration_timer_.Start(
+      FROM_HERE, duration,
+      base::BindOnce(&SerializedWorkflowScheduler::OnDurationElapsed,
+                     base::Unretained(this), drain_delay,
+                     std::move(stop_and_drain)));
+}
+
+void SerializedWorkflowScheduler::CancelAll() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  stop_requested_ = true;
+  duration_timer_.Stop();
+  phase_timers_.clear();
+  pending_actions_.clear();
+  pending_stop_action_.Reset();
+}
+
+void SerializedWorkflowScheduler::OnDurationElapsed(
+    base::TimeDelta drain_delay,
+    VideoPipelineRunner::StopAndDrainCallback stop_and_drain) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  stop_requested_ = true;
+  const size_t unfired_timers = static_cast<size_t>(std::ranges::count_if(
+      phase_timers_, [](const std::unique_ptr<base::OneShotTimer>& timer) {
+        return timer && timer->IsRunning();
+      }));
+  phase_timers_.clear();
+  const size_t dropped_phases = pending_actions_.size() + unfired_timers;
+  if (dropped_phases > 0) {
+    LOG(ERROR) << "Duration elapsed with " << dropped_phases
+               << " workflow phase(s) still queued or unfired.";
+    had_action_failure_ = true;
+  }
+  if (running_action_) {
+    LOG(ERROR) << "Duration elapsed while a workflow action was still in "
+                  "flight.";
+    had_action_failure_ = true;
+  }
+  pending_actions_.clear();
+  pending_stop_action_ = base::BindOnce(std::move(stop_and_drain), drain_delay);
+  if (!running_action_) {
+    DrainQueue();
+  }
+}
+
+void SerializedWorkflowScheduler::DrainQueue() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::AutoReset<bool> running(&running_action_, true);
+  while (!stop_requested_ && !pending_actions_.empty()) {
+    base::OnceClosure next = std::move(pending_actions_.front());
+    pending_actions_.pop_front();
+    std::move(next).Run();
+  }
+  if (stop_requested_ && pending_stop_action_) {
+    base::OnceClosure stop = std::move(pending_stop_action_);
+    std::move(stop).Run();
+  }
 }
 
 std::optional<base::DictValue> RunSyntheticPipelineBenchmark(

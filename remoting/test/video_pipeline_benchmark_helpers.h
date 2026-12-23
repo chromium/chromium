@@ -6,13 +6,18 @@
 #define REMOTING_TEST_VIDEO_PIPELINE_BENCHMARK_HELPERS_H_
 
 #include <cstddef>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/span.h"
+#include "base/functional/callback.h"
+#include "base/sequence_checker.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/values.h"
 #include "remoting/test/synthetic_video_capturer.h"
 #include "remoting/test/video_benchmark_config.h"
@@ -83,6 +88,92 @@ std::optional<base::DictValue> SummarizeAndPrintPipelineResult(
     std::string_view scenario,
     const webrtc::DesktopSize& size,
     const VideoPipelineRunResult& result);
+
+// Returns `result.last_captured_frame_size` when non-empty, otherwise
+// `fallback_size`. Ensures reported dimensions reflect actual captured display
+// frames even in transport-only mode where the sink renderer is 2x2.
+webrtc::DesktopSize ResolveReportedCaptureSize(
+    const webrtc::DesktopSize& fallback_size,
+    const VideoPipelineRunResult& result);
+
+// Serializes timed browser workflow actions and the final stop-and-drain
+// callback on a single sequence. Because synchronous CDP actions pump a
+// nestable `base::RunLoop`, a later phase timer or duration timer can fire
+// while an earlier action is still in flight; queuing guarantees zero
+// re-entrancy and preserves phases that fire while another action is active.
+// If the run duration elapses while an action is still in flight or phases
+// remain queued or unfired, remaining phases are skipped, an error is logged,
+// and `had_action_failure()` is set to true. Each instance is single-use: once
+// stopped by `CancelAll()` or duration expiry, it must not be rescheduled.
+class SerializedWorkflowScheduler {
+ public:
+  using NavigateCallback = base::RepeatingCallback<bool(std::string_view)>;
+  using PauseCallback = base::RepeatingCallback<bool(double)>;
+
+  SerializedWorkflowScheduler();
+  SerializedWorkflowScheduler(const SerializedWorkflowScheduler&) = delete;
+  SerializedWorkflowScheduler& operator=(const SerializedWorkflowScheduler&) =
+      delete;
+  ~SerializedWorkflowScheduler();
+
+  // Enqueues `action` for serialized FIFO execution. If another action is
+  // currently running (e.g., inside a nested RunLoop), `action` executes
+  // immediately after the in-flight action unwinds.
+  void EnqueueAction(base::OnceClosure action);
+
+  // Schedules the `desktop_workflow` live browser phases across `duration`
+  // (20% scroll_vertical, 45% pause, 55% moving_window, 75% chaos_stress,
+  // 85% desktop_clock). `duration` must be positive and finite, both callbacks
+  // must be non-null, and the scheduler must not already be stopped.
+  void ScheduleDesktopWorkflowPhases(base::TimeDelta duration,
+                                     NavigateCallback navigate_cb,
+                                     PauseCallback pause_cb);
+
+  // Schedules `stop_and_drain(drain_delay)` at `duration`. Must be called at
+  // most once before the scheduler is stopped, with a non-null callback. When
+  // it fires, cancels any unfired/queued phase actions (recording an error in
+  // `had_action_failure()` if an action is still in flight or any phases were
+  // skipped) and invokes `stop_and_drain` once any in-flight action finishes.
+  void StartDurationTimer(
+      base::TimeDelta duration,
+      base::TimeDelta drain_delay,
+      VideoPipelineRunner::StopAndDrainCallback stop_and_drain);
+
+  // Stops all timers and clears any queued actions.
+  // - If `stop_and_drain` has not run yet, dropping it triggers
+  //   `StopCallbackGuard` in `video_pipeline_runner.cc`, ending the recording
+  //   window immediately with no drain (a mid-run cancel yields a truncated run
+  //   with `session_failed == false`).
+  // - Permanently marks the scheduler stopped (`stop_requested_`), so later
+  //   `EnqueueAction()` calls on this instance are ignored.
+  void CancelAll();
+
+  bool had_action_failure() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return had_action_failure_;
+  }
+
+ private:
+  // Cancels remaining phase timers and queued actions (recording a failure if
+  // an action is still in flight or any phases were skipped) and schedules
+  // `stop_and_drain(drain_delay)` once any in-flight action finishes.
+  void OnDurationElapsed(
+      base::TimeDelta drain_delay,
+      VideoPipelineRunner::StopAndDrainCallback stop_and_drain);
+
+  // Executes queued actions in FIFO order without re-entrancy, then invokes
+  // `pending_stop_action_` if the run duration elapsed while draining.
+  void DrainQueue();
+
+  SEQUENCE_CHECKER(sequence_checker_);
+  bool running_action_ = false;
+  bool stop_requested_ = false;
+  bool had_action_failure_ = false;
+  std::deque<base::OnceClosure> pending_actions_;
+  base::OnceClosure pending_stop_action_;
+  std::vector<std::unique_ptr<base::OneShotTimer>> phase_timers_;
+  base::OneShotTimer duration_timer_;
+};
 
 // Runs a synthetic end-to-end pipeline benchmark against `preloaded_frames`.
 // Returns `std::nullopt` if `preloaded_frames` is empty or the session fails.

@@ -274,6 +274,8 @@ TEST(MetricsRecordingDesktopCapturerTest, RecordsOnlyWhileActiveAndResets) {
   EXPECT_EQ(metrics->captured_count(), 1u);
   EXPECT_EQ(metrics->total_pixels(), 8000);
   EXPECT_EQ(metrics->updated_pixels(), 1200);
+  EXPECT_TRUE(
+      metrics->last_captured_size().equals(webrtc::DesktopSize(100, 80)));
 
   metrics->StopRecording();
   capturer.CaptureFrame();
@@ -285,6 +287,7 @@ TEST(MetricsRecordingDesktopCapturerTest, RecordsOnlyWhileActiveAndResets) {
   EXPECT_EQ(metrics->captured_count(), 0u);
   EXPECT_EQ(metrics->total_pixels(), 0);
   EXPECT_EQ(metrics->updated_pixels(), 0);
+  EXPECT_TRUE(metrics->last_captured_size().is_empty());
   capturer.CaptureFrame();
   EXPECT_EQ(metrics->captured_count(), 1u);
 }
