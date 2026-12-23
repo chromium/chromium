@@ -73,8 +73,8 @@ extern const base::FeatureParam<std::string>
 // the page.
 BASE_DECLARE_FEATURE(kClientSideDetectionClipboardCopyApi);
 extern const base::FeatureParam<double> kCsdClipboardCopyApiHCAcceptanceRate;
-extern const base::FeatureParam<int> kCsdClipboardCopyApiMaxLength;
-extern const base::FeatureParam<int> kCsdClipboardCopyApiMinLength;
+extern const base::FeatureParam<size_t> kCsdClipboardCopyApiMaxLength;
+extern const base::FeatureParam<size_t> kCsdClipboardCopyApiMinLength;
 extern const base::FeatureParam<double> kCsdClipboardCopyApiSampleRate;
 extern const base::FeatureParam<bool> kCSDClipboardCopyApiProcessPayload;
 extern const base::FeatureParam<bool> kCSDClipboardCopyApiIncludeFullPayload;

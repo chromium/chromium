@@ -1284,12 +1284,10 @@ void ClientSideDetectionHostBase::OnTextCopiedToClipboard(
   base::UmaHistogramCounts10000(
       "SBClientPhishing.ClipboardCopyApi.PayloadLength", copied_text.length());
 
-  if (copied_text.length() <
-      static_cast<size_t>(kCsdClipboardCopyApiMinLength.Get())) {
+  if (copied_text.length() < kCsdClipboardCopyApiMinLength.Get()) {
     return;
   }
-  if (copied_text.length() >
-      static_cast<size_t>(kCsdClipboardCopyApiMaxLength.Get())) {
+  if (copied_text.length() > kCsdClipboardCopyApiMaxLength.Get()) {
     return;
   }
 

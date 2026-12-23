@@ -567,6 +567,33 @@ TEST_F(ClientSideDetectionHostBaseTest, OnTextCopiedToClipboard) {
 }
 
 TEST_F(ClientSideDetectionHostBaseTest,
+       OnTextCopiedToClipboard_NegativeLengthParamsUseDefaults) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionClipboardCopyApi,
+      {{"MinLength", "-1"}, {"MaxLength", "-1"}});
+
+  SetEnhancedProtectionPrefForTests(&prefs_, true);
+
+  // Too short payload (length 8 < default 10).
+  host_->last_preclassification_request_type_.reset();
+  host_->OnTextCopiedToClipboard(u"curl abc");
+  EXPECT_FALSE(host_->last_preclassification_request_type_.has_value());
+
+  // Too long payload (length 2005 > default 1000).
+  std::u16string long_payload = u"curl " + std::u16string(2000, 'a');
+  host_->OnTextCopiedToClipboard(long_payload);
+  EXPECT_FALSE(host_->last_preclassification_request_type_.has_value());
+
+  // Valid payload. Negative MinLength should fall back to default rather than
+  // wrapping to SIZE_MAX.
+  host_->OnTextCopiedToClipboard(
+      u"curl http://malicious-link-valid-length-payload.com/");
+  ASSERT_TRUE(host_->last_preclassification_request_type_.has_value());
+  EXPECT_EQ(host_->last_preclassification_request_type_, CLIPBOARD_COPY_API);
+}
+
+TEST_F(ClientSideDetectionHostBaseTest,
        AddMiscellaneousMetadataToClientPhishingRequest) {
   base::test::ScopedFeatureList isolated_trials;
   isolated_trials.InitWithEmptyFeatureAndFieldTrialLists();

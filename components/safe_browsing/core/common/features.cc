@@ -84,10 +84,10 @@ constexpr base::FeatureParam<double> kCsdClipboardCopyApiHCAcceptanceRate{
 constexpr base::FeatureParam<double> kCsdClipboardCopyApiSampleRate{
     &kClientSideDetectionClipboardCopyApi, "SampleRate",
     /*default_value=*/1.0};
-constexpr base::FeatureParam<int> kCsdClipboardCopyApiMaxLength{
+constexpr base::FeatureParam<size_t> kCsdClipboardCopyApiMaxLength{
     &kClientSideDetectionClipboardCopyApi, "MaxLength",
     /*default_value=*/1000};
-constexpr base::FeatureParam<int> kCsdClipboardCopyApiMinLength{
+constexpr base::FeatureParam<size_t> kCsdClipboardCopyApiMinLength{
     &kClientSideDetectionClipboardCopyApi, "MinLength",
     /*default_value=*/10};
 const base::FeatureParam<bool> kCSDClipboardCopyApiProcessPayload{
