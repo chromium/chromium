@@ -345,9 +345,12 @@ source_set("unit_tests") {
       "unscoped_extension_provider_delegate_impl_unittest.cc",
     ]
     deps += [
+      "//chrome/common/extensions/api",
       "//extensions:test_support",
       "//extensions/browser",
       "//extensions/common",
+      "//ui/base/mojom",
+      "//ui/gfx",
     ]
   }
 
