@@ -4,14 +4,21 @@
 
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_tab_helper.h"
 
+#import <memory>
+#import <vector>
+
 #import "base/command_line.h"
 #import "base/memory/raw_ptr.h"
+#import "base/run_loop.h"
+#import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/optimization_guide/core/hints/hints_manager.h"
 #import "components/optimization_guide/core/hints/optimization_guide_navigation_data.h"
 #import "components/optimization_guide/core/hints/test_hints_config.h"
 #import "components/optimization_guide/core/optimization_guide_features.h"
+#import "components/optimization_guide/core/optimization_guide_permissions_util.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_test_utils.h"
@@ -171,6 +178,89 @@ TEST_F(OptimizationGuideTabHelperTest, NavigationToURLWithNoHints) {
       /*optimization_metadata=*/nullptr);
 
   EXPECT_EQ(optimization_guide::OptimizationGuideDecision::kFalse, decision);
+}
+
+TEST_F(OptimizationGuideTabHelperTest, NotifyNavigationFinishDestroysWebState) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      optimization_guide::kDisableCheckingUserPermissionsForTestingSwitch);
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      optimization_guide::
+          kDisableFetchingHintsAtNavigationStartForTestingSwitch);
+
+  optimization_guide_service_->RegisterOptimizationTypes(
+      {optimization_guide::proto::NOSCRIPT});
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetBrowserState(profile_.get());
+  OptimizationGuideTabHelper::CreateForWebState(web_state.get());
+
+  const GURL url(kNoHintsURL);
+  bool callback_called = false;
+  base::RunLoop run_loop;
+  optimization_guide_service_->GetHintsManager()->CanApplyOptimizationAsync(
+      url, optimization_guide::proto::NOSCRIPT,
+      base::BindLambdaForTesting(
+          [&](optimization_guide::OptimizationGuideDecision decision,
+              const optimization_guide::OptimizationMetadata& metadata) {
+            callback_called = true;
+            web_state.reset();
+            run_loop.Quit();
+          }));
+  EXPECT_FALSE(callback_called);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(url);
+  web_state->OnNavigationStarted(&context);
+  web_state->OnNavigationFinished(&context);
+  run_loop.Run();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(nullptr, web_state);
+}
+
+TEST_F(OptimizationGuideTabHelperTest,
+       NotifyNavigationFinishReentrantNavigation) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      optimization_guide::kDisableCheckingUserPermissionsForTestingSwitch);
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      optimization_guide::
+          kDisableFetchingHintsAtNavigationStartForTestingSwitch);
+
+  optimization_guide_service_->RegisterOptimizationTypes(
+      {optimization_guide::proto::NOSCRIPT});
+
+  const GURL url(kNoHintsURL);
+  bool callback_called = false;
+  base::RunLoop run_loop;
+  std::vector<std::unique_ptr<web::FakeNavigationContext>> reentrant_contexts;
+  optimization_guide_service_->GetHintsManager()->CanApplyOptimizationAsync(
+      url, optimization_guide::proto::NOSCRIPT,
+      base::BindLambdaForTesting(
+          [&](optimization_guide::OptimizationGuideDecision decision,
+              const optimization_guide::OptimizationMetadata& metadata) {
+            callback_called = true;
+            // Start enough new navigations to force `base::flat_map`
+            // reallocation inside `OptimizationGuideTabHelper`.
+            for (int i = 0; i < 16; ++i) {
+              auto reentrant_context =
+                  std::make_unique<web::FakeNavigationContext>();
+              reentrant_context->SetUrl(GURL(kHintsURL));
+              web_state_.OnNavigationStarted(reentrant_context.get());
+              reentrant_contexts.push_back(std::move(reentrant_context));
+            }
+            run_loop.Quit();
+          }));
+  EXPECT_FALSE(callback_called);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(url);
+  web_state_.OnNavigationStarted(&context);
+  web_state_.OnNavigationFinished(&context);
+  run_loop.Run();
+
+  EXPECT_TRUE(callback_called);
 }
 
 }  // namespace

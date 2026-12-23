@@ -139,12 +139,15 @@ void OptimizationGuideTabHelper::NotifyNavigationFinish(
     return;
   }
 
-  optimization_guide_service_->OnNavigationFinish(navigation_redirect_chain);
-
   // We keep the last navigation data around to keep track of events happening
   // for the navigation that can happen after commit, such as a fetch for the
   // navigation successfully completing (which is not guaranteed to come back
-  // before commit, if at all).
+  // before commit, if at all). Move and erase the navigation data before
+  // calling `OnNavigationFinish()`, which may synchronously invoke callbacks
+  // that destroy the `WebState` (and `this`) or start another navigation and
+  // invalidate `nav_data_iter`.
   last_navigation_data_ = std::move(nav_data_iter->second);
-  inflight_optimization_guide_navigation_datas_.erase(navigation_id);
+  inflight_optimization_guide_navigation_datas_.erase(nav_data_iter);
+
+  optimization_guide_service_->OnNavigationFinish(navigation_redirect_chain);
 }

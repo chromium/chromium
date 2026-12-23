@@ -370,14 +370,20 @@ class HintsManagerTest : public ProtoDatabaseProviderTestBase {
   }
 
   void ResetHintsManager() {
-    hints_manager_->Shutdown();
-    hints_manager_.reset();
+    DestroyHintsManager();
     tab_url_provider_.reset();
     if (top_host_provider_) {
       top_host_provider_.reset();
     }
     hint_store_.reset();
     RunUntilIdle();
+  }
+
+  void DestroyHintsManager() {
+    if (hints_manager_) {
+      hints_manager_->Shutdown();
+      hints_manager_.reset();
+    }
   }
 
   void ProcessInvalidHintsComponentInfo(const std::string& version) {
@@ -3146,6 +3152,41 @@ TEST_F(HintsManagerFetchingTest, CanApplyOptimizationAsyncReentrancy) {
   EXPECT_EQ(1, other_before_count);
   EXPECT_EQ(3, reentrant_same_url_count);
   EXPECT_EQ(1, reentrant_other_url_count);
+}
+
+TEST_F(HintsManagerFetchingTest, OnNavigationFinishDestroysHintsManager) {
+  base::CommandLine::ForCurrentProcess()->AppendSwitch(
+      kDisableCheckingUserPermissionsForTestingSwitch);
+  hints_manager()->RegisterOptimizationTypes({proto::COMPRESS_PUBLIC_IMAGES});
+  InitializeWithDefaultConfig("1.0.0.0");
+
+  const GURL url1("https://url1.example.com/");
+  const GURL url2("https://url2.example.com/");
+
+  int url1_callback_count = 0;
+  int url2_callback_count = 0;
+
+  hints_manager()->CanApplyOptimizationAsync(
+      url1, proto::COMPRESS_PUBLIC_IMAGES,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        EXPECT_EQ(OptimizationGuideDecision::kFalse, decision);
+        ++url1_callback_count;
+        DestroyHintsManager();
+      }));
+
+  hints_manager()->CanApplyOptimizationAsync(
+      url2, proto::COMPRESS_PUBLIC_IMAGES,
+      base::BindLambdaForTesting([&](OptimizationGuideDecision decision,
+                                     const OptimizationMetadata& metadata) {
+        ++url2_callback_count;
+      }));
+
+  hints_manager()->OnNavigationFinish({url1, url2});
+
+  EXPECT_EQ(1, url1_callback_count);
+  EXPECT_EQ(0, url2_callback_count);
+  EXPECT_EQ(nullptr, hints_manager());
 }
 
 TEST_F(

@@ -1915,6 +1915,7 @@ void HintsManager::OnNavigationFinish(
     const std::vector<GURL>& navigation_redirect_chain) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  base::WeakPtr<HintsManager> weak_this = weak_ptr_factory_.GetWeakPtr();
   // The callbacks will be invoked when the fetch request comes back, so it
   // will be cleaned up later.
   for (const auto& url : navigation_redirect_chain) {
@@ -1923,6 +1924,9 @@ void HintsManager::OnNavigationFinish(
     }
 
     PrepareToInvokeRegisteredCallbacks(url);
+    if (!weak_this) {
+      return;
+    }
   }
 }
 

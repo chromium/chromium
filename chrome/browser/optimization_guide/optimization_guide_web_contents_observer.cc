@@ -199,20 +199,21 @@ void OptimizationGuideWebContentsObserver::NotifyNavigationFinish(
     std::unique_ptr<OptimizationGuideNavigationData> navigation_data,
     const std::vector<GURL>& navigation_redirect_chain) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
+  // We keep the navigation data in the PageData around to keep track of events
+  // happening for the navigation that can happen after commit, such as a fetch
+  // for the navigation successfully completing (which is not guaranteed to come
+  // back before commit, if at all). Store it before calling
+  // `OnNavigationFinish()`, which may synchronously invoke callbacks that
+  // destroy `web_contents()` (and `this`).
+  if (web_contents()) {
+    PageData& page_data = GetPageData(web_contents()->GetPrimaryPage());
+    page_data.SetNavigationData(std::move(navigation_data));
+  }
+
   if (optimization_guide_keyed_service_) {
     optimization_guide_keyed_service_->OnNavigationFinish(
         navigation_redirect_chain);
   }
-
-  // We keep the navigation data in the PageData around to keep track of events
-  // happening for the navigation that can happen after commit, such as a fetch
-  // for the navigation successfully completing (which is not guaranteed to come
-  // back before commit, if at all).
-  if (!web_contents()) {
-    return;
-  }
-  PageData& page_data = GetPageData(web_contents()->GetPrimaryPage());
-  page_data.SetNavigationData(std::move(navigation_data));
 }
 
 void OptimizationGuideWebContentsObserver::FlushLastNavigationData() {
