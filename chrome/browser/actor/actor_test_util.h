@@ -447,6 +447,12 @@ class MockActorTaskDelegate : public ActorTaskDelegate {
   MockActorTaskDelegate();
   ~MockActorTaskDelegate() override;
 
+  // Allows by default.
+  MOCK_METHOD(mojom::ActionResultCode,
+              CanAddTabToTask,
+              (TaskId task_id, const tabs::TabInterface::Handle& tab_handle),
+              (override));
+
   MOCK_METHOD(void,
               OnTabAddedToTask,
               (TaskId task_id, const tabs::TabInterface::Handle& tab_handle),

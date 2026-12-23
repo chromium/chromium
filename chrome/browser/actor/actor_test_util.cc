@@ -1067,6 +1067,8 @@ ScopedExecutionEngineFactory::~ScopedExecutionEngineFactory() {
 }
 
 MockActorTaskDelegate::MockActorTaskDelegate() {
+  ON_CALL(*this, CanAddTabToTask)
+      .WillByDefault(::testing::Return(mojom::ActionResultCode::kOk));
   ON_CALL(*this, DidToolValidation)
       .WillByDefault(
           [](TaskId, const ToolRequest&, ToolValidationCallback callback) {

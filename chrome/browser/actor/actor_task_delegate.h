@@ -14,6 +14,7 @@
 #include "chrome/common/actor_webui.mojom-forward.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/tabs/public/tab_interface.h"
@@ -29,6 +30,12 @@ class ToolRequest;
 class ActorTaskDelegate {
  public:
   virtual ~ActorTaskDelegate() = default;
+
+  // Returns whether `tab_handle` can be added to the task. Any code other than
+  // `kOk` rejects the tab with that code. Returns `kOk` by default.
+  virtual mojom::ActionResultCode CanAddTabToTask(
+      TaskId task_id,
+      const tabs::TabInterface::Handle& tab_handle);
 
   // Called asynchronously when a tab is added to a task.
   virtual void OnTabAddedToTask(

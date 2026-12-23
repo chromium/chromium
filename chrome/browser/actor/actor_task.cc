@@ -1030,6 +1030,25 @@ void ActorTask::AddActorSurface(ActorSurfaceHandle actor_surface_handle,
     return;
   }
 
+  if (actor_surface->IsTab() && delegate_) {
+    const mojom::ActionResultCode code =
+        delegate_->CanAddTabToTask(id_, tab_handle);
+    if (code != mojom::ActionResultCode::kOk) {
+      journal_->Log(GURL(), id(), "ActorTask::AddTab",
+                    JournalDetailsBuilder()
+                        .Add("tab_id", tab_handle.raw_value())
+                        .Add("result_code", base::ToString(code))
+                        .AddError("Tab rejected by task delegate")
+                        .Build());
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(std::move(callback),
+                         MakeResult(code, /*requires_page_stabilization=*/false,
+                                    "The tab cannot be added to this task.")));
+      return;
+    }
+  }
+
   journal_->Log(
       GURL(), id(), "ActorTask::AddTab",
       JournalDetailsBuilder()

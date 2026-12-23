@@ -2031,6 +2031,23 @@ TEST_F(ActorTaskSurfaceTest, ControlsSurfaceWithoutTab) {
   EXPECT_FALSE(contents->IsBeingCaptured());
 }
 
+TEST_F(ActorTaskSurfaceTest,
+       AddActorSurface_AllowsHeadlessSurfaceEvenWhenDelegateRejectsTabs) {
+  ScopedHeadlessActorSurface headless = service().CreateHeadlessActorSurface();
+  const ActorSurfaceHandle actor_surface_handle =
+      headless.actor_surface_handle();
+  ON_CALL(mock_delegate_, CanAddTabToTask)
+      .WillByDefault(
+          ::testing::Return(mojom::ActionResultCode::kTabOwnedByAnotherTask));
+
+  base::test::TestFuture<mojom::ActionResultPtr> add_future;
+  task_->AddActorSurface(actor_surface_handle, /*stop_task_on_detach=*/true,
+                         add_future.GetCallback());
+
+  EXPECT_EQ(add_future.Take()->code, mojom::ActionResultCode::kOk);
+  task_->RemoveActorSurface(actor_surface_handle);
+}
+
 // A page without a tab can't close itself (e.g. window.close()), so the task
 // keeps acting on it, unlike a tab-backed surface whose tab closes.
 TEST_F(ActorTaskSurfaceTest, SurfaceWithoutTabClosingItselfKeepsTask) {
@@ -2212,6 +2229,91 @@ TEST_F(ActorTaskTest, AddTab_RejectsTabOwnedByAnotherActiveOrPausedTask) {
             mojom::ActionResultCode::kTabOwnedByAnotherTask);
   EXPECT_FALSE(
       second_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
+}
+
+TEST_F(ActorTaskTest, AddTab_RejectsWithDelegateErrorCode) {
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetProfile).WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(tab);
+  ON_CALL(mock_delegate_, CanAddTabToTask)
+      .WillByDefault(
+          ::testing::Return(mojom::ActionResultCode::kTabOwnedByAnotherTask));
+
+  EXPECT_EQ(AddTabAndGetCode(*task_, tab.GetHandle()),
+            mojom::ActionResultCode::kTabOwnedByAnotherTask);
+}
+
+TEST_F(ActorTaskTest, AddTab_DoesNotClaimTabRejectedByDelegate) {
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetProfile).WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(tab);
+  ON_CALL(mock_delegate_, CanAddTabToTask)
+      .WillByDefault(
+          ::testing::Return(mojom::ActionResultCode::kTabOwnedByAnotherTask));
+
+  AddTabAndGetCode(*task_, tab.GetHandle());
+
+  EXPECT_FALSE(
+      task_->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
+}
+
+TEST_F(ActorTaskTest, AddTab_SucceedsWhenDelegateAllows) {
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetProfile).WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(tab);
+  ON_CALL(mock_delegate_, CanAddTabToTask)
+      .WillByDefault(
+          ::testing::Return(mojom::ActionResultCode::kTabOwnedByAnotherTask));
+  ON_CALL(mock_delegate_, CanAddTabToTask(task_->id(), tab.GetHandle()))
+      .WillByDefault(::testing::Return(mojom::ActionResultCode::kOk));
+
+  EXPECT_EQ(AddTabAndGetCode(*task_, tab.GetHandle()),
+            mojom::ActionResultCode::kOk);
+}
+
+TEST_F(ActorTaskTest,
+       CreateTask_TaskIsRegisteredWhenCanAddTabToTaskRunsForInitialTab) {
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetProfile).WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(tab);
+  auto* service = ActorKeyedService::Get(profile_.get());
+  ActorTask* observed_task = nullptr;
+  ON_CALL(mock_delegate_, CanAddTabToTask)
+      .WillByDefault(
+          [&](TaskId task_id, const tabs::TabInterface::Handle& tab_handle) {
+            observed_task = service->GetTask(task_id);
+            return mojom::ActionResultCode::kOk;
+          });
+  ActorTaskOptions options;
+  options.webui_task_options = actor::webui::mojom::TaskOptions::New();
+  options.webui_task_options->actuation_tab_id =
+      ActorSurfaceHandle::From(tab.GetHandle()).raw_value();
+
+  ActorTask* created_task =
+      CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
+
+  ASSERT_NE(created_task, nullptr);
+  EXPECT_EQ(observed_task, created_task);
+}
+
+TEST_F(ActorTaskTest, CreateTask_DoesNotClaimInitialTabRejectedByDelegate) {
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetProfile).WillByDefault(::testing::Return(profile_.get()));
+  registry().OnTabCreated(tab);
+  ON_CALL(mock_delegate_, CanAddTabToTask)
+      .WillByDefault(
+          ::testing::Return(mojom::ActionResultCode::kTabOwnedByAnotherTask));
+  ActorTaskOptions options;
+  options.webui_task_options = actor::webui::mojom::TaskOptions::New();
+  options.webui_task_options->actuation_tab_id =
+      ActorSurfaceHandle::From(tab.GetHandle()).raw_value();
+
+  ActorTask* created_task =
+      CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
+
+  ASSERT_NE(created_task, nullptr);
+  EXPECT_FALSE(
+      created_task->HasActorSurface(ActorSurfaceHandle::From(tab.GetHandle())));
 }
 
 TEST_F(ActorTaskSurfaceTest,

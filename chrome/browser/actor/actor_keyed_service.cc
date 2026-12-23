@@ -860,13 +860,11 @@ TaskId ActorKeyedService::CreateTaskImpl(
     AssignAgentContainerConfig(*actor_task, *options.agent_container_config);
   }
 
+  ActorTask& task = *(active_tasks_[task_id] = std::move(actor_task));
   if (!initial_actor_surface.is_null()) {
-    actor_task->AddActorSurface(initial_actor_surface,
-                                /*stop_task_on_detach=*/true,
-                                base::DoNothing());
+    task.AddActorSurface(initial_actor_surface,
+                         /*stop_task_on_detach=*/true, base::DoNothing());
   }
-
-  active_tasks_[task_id] = std::move(actor_task);
 
 #if !BUILDFLAG(IS_ANDROID)
   ui_state_manager->LazyInitTabTracker();
