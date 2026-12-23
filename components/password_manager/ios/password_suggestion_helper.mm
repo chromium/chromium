@@ -15,7 +15,6 @@
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/autofill/ios/browser/autofill_driver_ios.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
-#import "components/password_manager/core/browser/features/password_features.h"
 #import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_form_cache.h"
 #import "components/password_manager/core/browser/password_manager_interface.h"
@@ -50,21 +49,16 @@ enum class FormExtractionStatus {
   kCompleted = 2
 };
 
-// Gets the maximal period of time the form extraction queries can be hanging
-// before timing out.
-base::TimeDelta GetFormExtractionTimeoutMs() {
-  return base::Milliseconds(
-      password_manager::features::kIosPasswordFormExtractionRequestsTimeoutMs
-          .Get());
-}
+// Maximal period of time the form extraction queries can be hanging before
+// timing out.
+constexpr base::TimeDelta kFormExtractionTimeout = base::Milliseconds(250);
 
-// Gets the period of time between the scheduled cleanup tasks that completes
-// the timed out form extraction queries. Set to be slightly more than
-// GetFormExtractionTimeoutMs() to make sure that the hanging extraction query
-// that originally triggered the cleanup task has the time to expire.
-base::TimeDelta GetCleanupTaskPeriodMs() {
-  return GetFormExtractionTimeoutMs() + base::Milliseconds(50);
-}
+// Period of time between the scheduled cleanup tasks that complete the timed
+// out form extraction queries. Set to be slightly more than
+// `kFormExtractionTimeout` to make sure that the hanging extraction query that
+// originally triggered the cleanup task has the time to expire.
+constexpr base::TimeDelta kCleanupTaskPeriod =
+    kFormExtractionTimeout + base::Milliseconds(50);
 
 // Determines the submission readiness state for the given form.
 password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
@@ -170,8 +164,7 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
 }
 
 - (BOOL)isExpired {
-  return base::TimeTicks::Now() >=
-         _creationTimestamp + GetFormExtractionTimeoutMs();
+  return base::TimeTicks::Now() >= _creationTimestamp + kFormExtractionTimeout;
 }
 
 @end
@@ -644,12 +637,9 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
 // Schedules a cleanup task to clean up the expired queries for which no
 // response was ever received within the time limit. Only schedules the task if
 // there isn't already a task scheduled and there are still pending form queries
-// that are subject to hanging. Is no op if the feature isn't enabled.
+// that are subject to hanging.
 - (void)scheduleCleanupIfNeeded {
-  if (_cleanupScheduled || _pendingFormQueries.count == 0 ||
-      !base::FeatureList::IsEnabled(
-          password_manager::features::
-              kIosCleanupHangingPasswordFormExtractionRequests)) {
+  if (_cleanupScheduled || _pendingFormQueries.count == 0) {
     return;
   }
 
@@ -663,7 +653,7 @@ password_manager::SubmissionReadinessState CalculateSubmissionReadiness(
             [strongSelf completeExpiredQueries];
           },
           weakSelf),
-      GetCleanupTaskPeriodMs());
+      kCleanupTaskPeriod);
 }
 
 // Completes all expired queries, across frames. Called by the scheduled cleanup

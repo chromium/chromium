@@ -100,19 +100,6 @@ BASE_DECLARE_FEATURE(kFetchChangePasswordUrlForPasswordChange);
 // selection, rather than autofilling on page load, with highlighting of fields.
 BASE_DECLARE_FEATURE(kFillOnAccountSelect);
 
-#if BUILDFLAG(IS_IOS)
-// Enables the clean up of hanging form extraction requests made by the
-// password suggestion helper. This is to fix the cases where the suggestions
-// pipeline is broken because the pipeline is waiting for password suggestions
-// that are never provided.
-BASE_DECLARE_FEATURE(kIosCleanupHangingPasswordFormExtractionRequests);
-
-// The feature parameter that determines the minimal period of time in
-// milliseconds before the form extraction request times out.
-extern const base::FeatureParam<int>
-    kIosPasswordFormExtractionRequestsTimeoutMs;
-#endif  // BUILDFLAG(IS_IOS)
-
 // Marks all submitted credentials as leaked, useful for testing of a password
 // leak dialog.
 BASE_DECLARE_FEATURE(kMarkAllCredentialsAsLeaked);

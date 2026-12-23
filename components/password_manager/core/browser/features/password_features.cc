@@ -101,15 +101,6 @@ BASE_FEATURE(kFillOnAccountSelect,
              "fill-on-account-select",
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_IOS)
-BASE_FEATURE(kIosCleanupHangingPasswordFormExtractionRequests,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-const base::FeatureParam<int> kIosPasswordFormExtractionRequestsTimeoutMs = {
-    &kIosCleanupHangingPasswordFormExtractionRequests,
-    /*name=*/"period-ms", /*default_value=*/250};
-#endif  // IS_IOS
-
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 BASE_FEATURE(kTrustedVaultDesktopUnlock, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
