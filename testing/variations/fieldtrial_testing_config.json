@@ -10707,6 +10707,27 @@
             ]
         }
     ],
+    "GlicAskGeminiWayfindingStudy": [
+        {
+            "platforms": [
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "show_ui": "true",
+                        "tip_variant": "click_or_shortcut"
+                    },
+                    "enable_features": [
+                        "GlicAskGeminiWayfinding",
+                        "IPH_GlicAskGeminiWayfinding"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicBottomSheetResizeAndroid": [
         {
             "platforms": [
