@@ -27,11 +27,15 @@ source_set("browser_tests") {
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
   sources = [
+    "contextual_tasks_extension_mocha_browsertest.cc",
     "contextual_tasks_messaging_browsertest.cc",
     "contextual_tasks_private_apitest.cc",
   ]
 
-  data = [ "//chrome/test/data/extensions/api_test/contextual_tasks_private/" ]
+  data = [
+    "//chrome/test/data/extensions/api_test/contextual_tasks_private/",
+    "//chrome/test/data/extensions/contextual_tasks/",
+  ]
 
   deps = [
     ":contextual_tasks_private",
@@ -42,24 +46,33 @@ source_set("browser_tests") {
     "//chrome/browser/contextual_tasks:ui",
     "//chrome/browser/contextual_tasks:user_data",
     "//chrome/browser/extensions",
+    "//chrome/browser/extensions:extension_mocha_browser_test",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search_engines",
+    "//chrome/browser/ui/tabs:page_context_eligibility_helper",
     "//chrome/common",
     "//chrome/test/base:browser_test_waiters",
     "//chrome/test/base:ui_test_utils",
+    "//components/contextual_search:public",
     "//components/contextual_tasks/public:feature_list",
     "//components/omnibox/browser:test_support",
     "//components/omnibox/common",
+    "//components/optimization_guide/content/browser:page_context_eligibility",
+    "//components/sessions",
+    "//components/tabs:public",
     "//content/test:test_support",
     "//extensions:test_support",
     "//extensions/browser",
     "//extensions/common",
+    "//net",
     "//net:test_support",
     "//services/network/public/cpp",
     "//testing/gmock",
+    "//testing/gtest",
     "//third_party/omnibox_proto",
     "//ui/base",
+    "//ui/base/mojom",
     "//url",
   ]
 }
