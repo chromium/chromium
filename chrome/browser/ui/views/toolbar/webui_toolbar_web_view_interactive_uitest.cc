@@ -4,13 +4,19 @@
 
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 
+#include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -77,6 +83,7 @@
 #include "ui/base/interaction/state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/point.h"
@@ -411,11 +418,201 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
   EXPECT_FALSE(web_view->HasFocus());
   EXPECT_TRUE(toolbar->HasPendingFocusRequestForTesting());
 
-  // Focus coming back to the WebView delivers the request.
+  // Focus coming back to the WebView delivers the request once any pending
+  // state push completes.
   web_view->SetVisible(true);
   ASSERT_TRUE(focus_manager->RestoreFocusedView());
   ASSERT_TRUE(web_view->HasFocus());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !toolbar->HasPendingFocusRequestForTesting(); }));
+}
+
+// A focus request made while a state push is pending waits for that push
+// instead of flushing synchronously, and subsequent state updates do not push
+// the already-posted push further back.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
+                       FocusRequestWaitsForPendingStatePushWithoutRedeferring) {
+  WaitForInitialWebUIToolbar(browser());
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  WebUIToolbarWebView* const toolbar = GetWebUIToolbarWebView(browser());
+  ASSERT_TRUE(toolbar);
+  views::WebView* const web_view = toolbar->GetWebViewForTesting();
+  ASSERT_TRUE(web_view);
+  auto* const delegate = static_cast<WebUIToolbarControlDelegate*>(toolbar);
+
+  web_view->RequestFocus();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return web_view->HasFocus(); }));
+  toolbar->FlushPendingToolbarState();
+  ASSERT_FALSE(toolbar->HasPendingFocusRequestForTesting());
+
+  auto toggle_aim_focus_ring = [&]() {
+    auto flags =
+        delegate->GetState().location_bar_state->location_bar_flags->Clone();
+    flags->force_aim_button_focus_ring = !flags->force_aim_button_focus_ring;
+    delegate->OnLocationBarFlagsChanged(std::move(flags));
+  };
+
+  toggle_aim_focus_ring();
+  delegate->OnFocusRequested(
+      toolbar_ui_api::mojom::FocusRequestTarget::kLocationBar);
+  EXPECT_TRUE(toolbar->HasPendingFocusRequestForTesting());
+
+  // Queue a quit task behind the already-posted state push, then trigger
+  // another state update. Because a focus request is waiting on the push, the
+  // push must not be cancelled and re-posted behind the quit task.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  toggle_aim_focus_ring();
+  EXPECT_TRUE(toolbar->HasPendingFocusRequestForTesting());
+
+  run_loop.Run();
   EXPECT_FALSE(toolbar->HasPendingFocusRequestForTesting());
+}
+
+// Switching back to a tab whose stored focus is the location bar must wait for
+// the coalesced `ToolbarState` push (including the new `tab_switch_version` and
+// post-location-bar command state such as the back button) instead of
+// synchronously flushing an intermediate state ahead of
+// `OnFocusRequested(kLocationBar)`.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
+                       FocusedTabSwitchFlushesCompleteStateBeforeFocus) {
+  WaitForInitialWebUIToolbar(browser());
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  WebUIToolbarWebView* const toolbar = GetWebUIToolbarWebView(browser());
+  ASSERT_TRUE(toolbar);
+  views::WebView* const web_view = toolbar->GetWebViewForTesting();
+  ASSERT_TRUE(web_view);
+  content::WebContents* const toolbar_contents = web_view->GetWebContents();
+  ASSERT_TRUE(toolbar_contents);
+  LocationBar* const location_bar =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetLocationBar();
+  ASSERT_TRUE(location_bar);
+  auto* const delegate = static_cast<WebUIToolbarControlDelegate*>(toolbar);
+
+  // Give tab 0 a back-navigation entry so its back button is enabled once
+  // `Browser::OnActiveTabChanged()` finishes updating commands.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title2.html")));
+  ASSERT_TRUE(delegate->GetState()
+                  .back_forward_control_state->back_button_state->enabled);
+
+  // Focus the location bar so `ChromeWebContentsViewFocusHelper::StoreFocus()`
+  // sees `IsFocusWithin()` and restores focus to `web_view` when tab 0 is
+  // reactivated.
+  location_bar->FocusLocation(/*is_user_initiated=*/false,
+                              /*clear_focus_if_failed=*/false);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return web_view->HasFocus() && location_bar->IsFocusWithin(); }));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("/title3.html"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  toolbar->FlushPendingToolbarState();
+  ASSERT_FALSE(delegate->GetState()
+                   .back_forward_control_state->back_button_state->enabled);
+
+  const uint32_t prev_version =
+      delegate->GetState()
+          .location_bar_state->omnibox_view_state->tab_switch_version;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(toolbar_contents,
+                           content::JsReplace(
+                               R"JS(
+                   (() => {
+                     const state = document.querySelector('toolbar-app')
+                         ?.shadowRoot?.querySelector('#location-bar')
+                         ?.shadowRoot?.querySelector('#omnibox')
+                         ?.browserOmniboxState;
+                     return Boolean(
+                         state && state.tabSwitchVersion === $1 &&
+                         state.formattedFullUrl.includes('title3.html'));
+                   })()
+                   )JS",
+                               base::checked_cast<int>(prev_version)))
+        .ExtractBool();
+  }));
+
+  ASSERT_TRUE(content::ExecJs(
+      toolbar_contents,
+      content::JsReplace(
+          R"JS(
+          (() => {
+            window.__tabSwitchEvents = [];
+            const proxy =
+                document.querySelector('toolbar-app').browserProxyForTesting;
+            proxy.callbackRouter.onToolbarStateChanged.addListener(
+                (_, state) => {
+                  const ov = state.locationBarState.omniboxViewState;
+                  window.__tabSwitchEvents.push({
+                    type: 'state',
+                    url: ov.formattedFullUrl,
+                    tabSwitchVersion: ov.tabSwitchVersion,
+                    backEnabled:
+                        state.backForwardControlState.backButtonState.enabled,
+                  });
+                });
+            proxy.addFocusRequestListener(target => {
+              if (target === $1) {
+                window.__tabSwitchEvents.push({type: 'focus'});
+              }
+            });
+          })()
+          )JS",
+          static_cast<int>(
+              toolbar_ui_api::mojom::FocusRequestTarget::kLocationBar))));
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_TRUE(web_view->HasFocus());
+  // The focus request waits for the posted `PushToolbarState()` rather than
+  // synchronously flushing mid-switch.
+  EXPECT_TRUE(toolbar->HasPendingFocusRequestForTesting());
+  ASSERT_TRUE(delegate->GetState()
+                  .back_forward_control_state->back_button_state->enabled);
+
+  const uint32_t expected_version =
+      delegate->GetState()
+          .location_bar_state->omnibox_view_state->tab_switch_version;
+  ASSERT_GT(expected_version, prev_version);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !toolbar->HasPendingFocusRequestForTesting() &&
+           content::EvalJs(
+               toolbar_contents,
+               "window.__tabSwitchEvents.some(e => e.type === 'focus')")
+               .ExtractBool();
+  }));
+
+  const std::string events_json =
+      content::EvalJs(toolbar_contents,
+                      "JSON.stringify(window.__tabSwitchEvents)")
+          .ExtractString();
+  EXPECT_TRUE(content::EvalJs(toolbar_contents,
+                              content::JsReplace(
+                                  R"JS(
+              (() => {
+                const events = window.__tabSwitchEvents;
+                const focusIdx = events.findIndex(e => e.type === 'focus');
+                const firstTab0Idx = events.findIndex(
+                    e => e.type === 'state' && e.url.includes('title2.html'));
+                if (firstTab0Idx < 0 || focusIdx < 0 ||
+                    firstTab0Idx >= focusIdx) {
+                  return false;
+                }
+                return events.every(
+                    e => e.type !== 'state' || !e.url.includes('title2.html') ||
+                         (e.tabSwitchVersion >= $1 && e.backEnabled === true));
+              })()
+              )JS",
+                                  base::checked_cast<int>(expected_version)))
+                  .ExtractBool())
+      << "Observed events: " << events_json;
 }
 
 // If a pending focus request was kept because `web_view` was the stored focus
@@ -551,19 +748,20 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewInteractiveTest,
 
   // `RequestFocus()` on an inactive widget stores the view and asks the widget
   // to activate. Activation may complete synchronously on some platforms, in
-  // which case the WebView is focused and the request already flushed. Either
-  // way the request must not have been dropped: it is pending exactly as long
-  // as the WebView has not gained focus yet.
-  EXPECT_EQ(toolbar->HasPendingFocusRequestForTesting(), !web_view->HasFocus());
+  // which case the WebView is focused and the request is flushed once any
+  // pending state push (such as `controls_appear_inactive`) completes. If the
+  // WebView has not gained focus yet, the request must remain pending.
   if (!web_view->HasFocus()) {
+    EXPECT_TRUE(toolbar->HasPendingFocusRequestForTesting());
     EXPECT_EQ(focus_manager->GetStoredFocusView(), web_view);
   }
 
-  // Once the window is active and the WebView gets focus, the request is
-  // delivered and no longer pending.
+  // Once the window is active, the WebView gets focus, and any pending state
+  // push runs, the request is delivered and no longer pending.
   ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
   ASSERT_TRUE(base::test::RunUntil([&]() { return web_view->HasFocus(); }));
-  EXPECT_FALSE(toolbar->HasPendingFocusRequestForTesting());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !toolbar->HasPendingFocusRequestForTesting(); }));
 }
 
 // Opening a new browser window via the new-window shortcut (Cmd-N on Mac,

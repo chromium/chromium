@@ -2067,10 +2067,11 @@ void WebUIToolbarWebView::RequestFocusForTarget(
       web_view_->RequestFocus();
     }
   }
-  // Flushes synchronously once `SetPaneFocus()` / `RequestFocus()` has updated
-  // both `web_view_` focus and `pane_has_focus_` / `keyboard_navigable` (also
+  // Flushes once `SetPaneFocus()` / `RequestFocus()` has updated both
+  // `web_view_` focus and `pane_has_focus_` / `keyboard_navigable` (also
   // covering the case where `web_view_` already held focus). Otherwise the
-  // request stays pending until the page initializes and `web_view_` focuses.
+  // request stays pending until the page initializes, `web_view_` focuses, and
+  // any pending `PushToolbarState()` runs.
   MaybeFlushPendingFocusRequest();
 }
 
@@ -2108,8 +2109,8 @@ void WebUIToolbarWebView::OnInternalWebViewFocused() {
       pending_target = pending_focus_request_;
   const bool had_pending_focus_request = pending_target.has_value();
   // Defer flushing while inside `RequestFocusForTarget()` so `SetPaneFocus()`
-  // can update `pane_has_focus_` / `keyboard_navigable` before
-  // `FlushPendingToolbarState()` runs ahead of `OnFocusRequested()`.
+  // can update `pane_has_focus_` / `keyboard_navigable` and queue any state
+  // push before `OnFocusRequested()` is sent.
   if (!in_focus_request_) {
     MaybeFlushPendingFocusRequest();
   }
@@ -2130,7 +2131,30 @@ void WebUIToolbarWebView::OnInternalWebViewFocused() {
   }
 }
 
+bool WebUIToolbarWebView::IsPendingFocusRequestReady() const {
+  return pending_focus_request_.has_value() &&
+         initialization_state_ == InitializationState::kInitialized &&
+         web_view_->HasFocus();
+}
+
 void WebUIToolbarWebView::MaybeFlushPendingFocusRequest() {
+  if (IsPendingFocusRequestReady()) {
+    if (state_push_weak_ptr_factory_.HasWeakPtrs()) {
+      // Wait for the posted `PushToolbarState()` before adjusting focus, since
+      // pending state may affect which elements are focusable (such as
+      // `keyboard_navigable`), while avoiding a synchronous flush of a
+      // partially updated `ToolbarState` mid-task. `PushToolbarState()` calls
+      // back here once the state is sent.
+      return;
+    }
+    const toolbar_ui_api::mojom::FocusRequestTarget target =
+        *std::exchange(pending_focus_request_, std::nullopt);
+    if (WebUIToolbarUI* web_ui = GetWebUIToolbarUI()) {
+      web_ui->OnFocusRequested(target);
+    }
+    return;
+  }
+
   if (!pending_focus_request_ ||
       initialization_state_ != InitializationState::kInitialized) {
     // Nothing to do, or the page can't take the request yet. Keep it pending:
@@ -2152,18 +2176,6 @@ void WebUIToolbarWebView::MaybeFlushPendingFocusRequest() {
   // arrive to undo that, leaving the edit model stuck in a focused state.
   // Mirroring Views (where `OmniboxViewViews` only learns about focus via
   // `OnFocus()`), wait for `OnInternalWebViewFocused()` instead.
-  if (web_view_->HasFocus()) {
-    const toolbar_ui_api::mojom::FocusRequestTarget target =
-        *std::exchange(pending_focus_request_, std::nullopt);
-    if (WebUIToolbarUI* web_ui = GetWebUIToolbarUI()) {
-      // We need to push out any pending state request before adjusting
-      // focus, since it may affect which things are focusable (at least
-      // via keyboard_navigable bit, but possibly other things).
-      FlushPendingToolbarState();
-      web_ui->OnFocusRequested(target);
-    }
-    return;
-  }
 
   // The page is ready but the WebView doesn't hold views focus. Keep waiting
   // only if focus is set to come back to the WebView on its own, i.e. it is
@@ -2267,7 +2279,12 @@ void WebUIToolbarWebView::PostPushToolbarState() {
   static constexpr base::TimeDelta kMaxStatePushDelay = base::Milliseconds(100);
   const base::TimeTicks now = clock_->NowTicks();
   if (state_push_weak_ptr_factory_.HasWeakPtrs()) {
-    if (now - pending_state_push_start_time_ >= kMaxStatePushDelay) {
+    // Also stop re-deferring once a focus request is ready and only waiting on
+    // this push, so repeated state updates do not delay focus up to
+    // `kMaxStatePushDelay`. The already-posted push still waits for the current
+    // task to finish.
+    if (IsPendingFocusRequestReady() ||
+        now - pending_state_push_start_time_ >= kMaxStatePushDelay) {
       return;
     }
   } else {
@@ -2291,17 +2308,21 @@ void WebUIToolbarWebView::PostPushToolbarState() {
 }
 
 void WebUIToolbarWebView::PushToolbarState() {
+  // Cancel any posted push and clear the `WeakPtr` still held by a running
+  // `OnceCallback` before calling `MaybeFlushPendingFocusRequest()`.
+  state_push_weak_ptr_factory_.InvalidateWeakPtrs();
   if (WebUIToolbarUI* web_ui = GetWebUIToolbarUI()) {
     web_ui->OnToolbarStateChanged(last_queued_state_);
   }
+  MaybeFlushPendingFocusRequest();
 }
 
 void WebUIToolbarWebView::FlushPendingToolbarState() {
   if (!state_push_weak_ptr_factory_.HasWeakPtrs()) {
     return;  // No push is pending.
   }
-  // Cancel the posted PushToolbarState() and do its work now.
-  state_push_weak_ptr_factory_.InvalidateWeakPtrs();
+  // `PushToolbarState()` invalidates pending weak pointers to cancel the posted
+  // task and sends the state now.
   PushToolbarState();
 }
 

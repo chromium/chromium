@@ -744,10 +744,15 @@ class WebUIToolbarWebView
   void RequestFocusForTarget(views::AccessiblePaneView* pane,
                              toolbar_ui_api::mojom::FocusRequestTarget target);
 
-  // Hands `pending_focus_request_` to the WebUI if the page is initialized and
-  // the WebView holds views focus. If the page is initialized but focus is
-  // elsewhere and not set to come back to the WebView on its own, the request
-  // is stale and dropped. Otherwise it is left pending.
+  // Returns whether `pending_focus_request_` is ready to be handed to the WebUI
+  // once any pending `PushToolbarState()` completes.
+  bool IsPendingFocusRequestReady() const;
+
+  // Hands `pending_focus_request_` to the WebUI if the page is initialized,
+  // the WebView holds views focus, and no `PushToolbarState()` is pending. If
+  // the page is initialized but focus is elsewhere and not set to come back to
+  // the WebView on its own, the request is stale and dropped. Otherwise it is
+  // left pending.
   void MaybeFlushPendingFocusRequest();
 
   // Releases a hold from `HoldPageInitializationForTesting()` and runs any
@@ -855,9 +860,10 @@ class WebUIToolbarWebView
   std::unique_ptr<content::ScopedAccessibilityMode> scoped_accessibility_mode_;
 
   // Focus request not yet delivered to the WebUI, because the page is not
-  // initialized yet and/or the WebView does not hold views focus yet (e.g. the
-  // widget is inactive and focus is only stored until activation). See
-  // `MaybeFlushPendingFocusRequest()` and `OnWillChangeFocus()`.
+  // initialized yet, the WebView does not hold views focus yet (e.g. the widget
+  // is inactive and focus is only stored until activation), or a state push is
+  // still pending. See `MaybeFlushPendingFocusRequest()` and
+  // `OnWillChangeFocus()`.
   std::optional<toolbar_ui_api::mojom::FocusRequestTarget>
       pending_focus_request_;
   bool in_focus_request_ = false;
