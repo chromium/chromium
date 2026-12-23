@@ -73,10 +73,10 @@ DisableFlakyFuzzTestsListener::~DisableFlakyFuzzTestsListener() = default;
 
 void DisableFlakyFuzzTestsListener::OnTestStart(
     const testing::TestInfo& test_info) {
-  if (!std::ranges::contains(flaky_tests_, KnownFlakyFuzzTest{
-                                               test_info.test_suite_name(),
-                                               test_info.name(),
-                                           })) {
+  if (std::ranges::find(flaky_tests_, KnownFlakyFuzzTest{
+                                          test_info.test_suite_name(),
+                                          test_info.name(),
+                                      }) == flaky_tests_.end()) {
     return;
   }
   const char* existing = std::getenv("FUZZTEST_FUZZ_FOR");
