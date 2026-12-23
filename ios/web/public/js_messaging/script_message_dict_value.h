@@ -81,6 +81,9 @@ class ScriptMessageDictValue {
   explicit ScriptMessageDictValue(NSDictionary* value);
   ~ScriptMessageDictValue();
 
+  // Creates a copy of this dictionary.
+  ScriptMessageDictValue Clone() const;
+
   // Returns true if there are no values in this dict and false otherwise.
   bool empty() const;
   // Returns the number of values in this dict.

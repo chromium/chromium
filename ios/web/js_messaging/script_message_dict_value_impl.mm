@@ -115,6 +115,10 @@ ScriptMessageDictValue::ScriptMessageDictValue(NSDictionary* value)
 
 ScriptMessageDictValue::~ScriptMessageDictValue() = default;
 
+ScriptMessageDictValue ScriptMessageDictValue::Clone() const {
+  return ScriptMessageDictValue([data_ copy]);
+}
+
 bool ScriptMessageDictValue::empty() const {
   return [data_ count] == 0;
 }

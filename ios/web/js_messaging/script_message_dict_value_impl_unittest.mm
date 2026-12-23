@@ -277,4 +277,50 @@ TEST_F(ScriptMessageDictValueTest, DictIterationNoStringKeys) {
   EXPECT_EQ(dict.begin(), dict.end());
 }
 
+// Tests that `Clone()` returns an empty dictionary when invoked on an empty
+// dictionary.
+TEST_F(ScriptMessageDictValueTest, CloneEmptyDict) {
+  const ScriptMessageDictValue empty_dict(@{});
+  const ScriptMessageDictValue cloned_empty = empty_dict.Clone();
+  EXPECT_TRUE(cloned_empty.empty());
+  EXPECT_EQ(0u, cloned_empty.size());
+}
+
+// Tests that `Clone()` copies dictionary contents without consuming the
+// original.
+TEST_F(ScriptMessageDictValueTest, ClonePopulatedDict) {
+  const ScriptMessageDictValue dict(@{
+    @"string" : @"value",
+    @"int" : @42,
+    @"bool" : @YES,
+    @"nested" : @{@"inner" : @"nested_value"},
+  });
+  const ScriptMessageDictValue cloned = dict.Clone();
+
+  EXPECT_EQ(4u, dict.size());
+  EXPECT_EQ(4u, cloned.size());
+  EXPECT_EQ("value", cloned.FindString("string"));
+  EXPECT_EQ(42, cloned.FindInt("int"));
+  EXPECT_EQ(true, cloned.FindBool("bool"));
+  std::optional<ScriptMessageDictValue> nested = cloned.FindDict("nested");
+  ASSERT_TRUE(nested.has_value());
+  EXPECT_EQ("nested_value", nested->FindString("inner"));
+}
+
+// Tests that `Clone()` isolates the copy from mutations to an underlying
+// mutable dictionary.
+TEST_F(ScriptMessageDictValueTest, CloneIsolatesFromMutableSource) {
+  NSMutableDictionary* mutable_dict =
+      [NSMutableDictionary dictionaryWithDictionary:@{@"key" : @"original"}];
+  const ScriptMessageDictValue from_mutable(mutable_dict);
+  const ScriptMessageDictValue cloned = from_mutable.Clone();
+
+  mutable_dict[@"key"] = @"mutated";
+  mutable_dict[@"added"] = @"extra";
+
+  EXPECT_EQ(1u, cloned.size());
+  EXPECT_EQ("original", cloned.FindString("key"));
+  EXPECT_FALSE(cloned.contains("added"));
+}
+
 }  // namespace web
