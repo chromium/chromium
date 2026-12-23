@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/save_update_address_profile_prompt_view_android.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <utility>
 
@@ -33,8 +35,7 @@ SaveUpdateAddressProfilePromptViewAndroid::
 SaveUpdateAddressProfilePromptViewAndroid::
     ~SaveUpdateAddressProfilePromptViewAndroid() {
   if (java_object_) {
-    Java_SaveUpdateAddressProfilePrompt_dismiss(jni_zero::AttachCurrentThread(),
-                                                java_object_);
+    java_object_->dismiss(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -47,8 +48,8 @@ bool SaveUpdateAddressProfilePromptViewAndroid::Show(
     return false;  // No window attached (yet or anymore).
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_controller =
-      controller->GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JSaveUpdateAddressProfilePromptController>
+      java_controller = controller->GetJavaObject();
   if (!java_controller) {
     return false;
   }
@@ -57,9 +58,9 @@ bool SaveUpdateAddressProfilePromptViewAndroid::Show(
       Profile::FromBrowserContext(web_contents_->GetBrowserContext());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_autofill_profile =
+  jni_zero::ScopedJavaLocalRef<JAutofillProfile> java_autofill_profile =
       autofill_profile.CreateJavaObject();
-  java_object_.Reset(Java_SaveUpdateAddressProfilePrompt_create(
+  java_object_.Reset(SaveUpdateAddressProfilePromptJni::create(
       env, web_contents_->GetTopLevelNativeWindow(), java_controller,
       browser_profile, java_autofill_profile, prompt_mode));
   if (!java_object_) {
@@ -68,7 +69,7 @@ bool SaveUpdateAddressProfilePromptViewAndroid::Show(
 
   SetContent(controller, IdentityManagerFactory::GetForProfile(browser_profile),
              prompt_mode);
-  Java_SaveUpdateAddressProfilePrompt_show(env, java_object_);
+  java_object_->show(env);
   return true;
 }
 
@@ -80,20 +81,20 @@ void SaveUpdateAddressProfilePromptViewAndroid::SetContent(
   CHECK(java_object_, base::NotFatalUntil::M162);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SaveUpdateAddressProfilePrompt_setDialogDetails(
-      env, java_object_, controller->GetTitle(),
-      controller->GetPositiveButtonText(), controller->GetNegativeButtonText());
-  Java_SaveUpdateAddressProfilePrompt_setRecordTypeNotice(
-      env, java_object_, controller->GetRecordTypeNotice(identity_manager));
+  java_object_->setDialogDetails(env, controller->GetTitle(),
+                                 controller->GetPositiveButtonText(),
+                                 controller->GetNegativeButtonText());
+  java_object_->setRecordTypeNotice(
+      env, controller->GetRecordTypeNotice(identity_manager));
 
   if (prompt_mode == SaveUpdateAddressProfilePromptMode::kUpdateProfile) {
-    Java_SaveUpdateAddressProfilePrompt_setUpdateDetails(
-        env, java_object_, controller->GetSubtitle(), controller->GetOldDiff(),
-        controller->GetNewDiff());
+    java_object_->setUpdateDetails(env, controller->GetSubtitle(),
+                                   controller->GetOldDiff(),
+                                   controller->GetNewDiff());
   } else {
-    Java_SaveUpdateAddressProfilePrompt_setSaveOrMigrateDetails(
-        env, java_object_, controller->GetAddress(), controller->GetEmail(),
-        controller->GetPhoneNumber());
+    java_object_->setSaveOrMigrateDetails(env, controller->GetAddress(),
+                                          controller->GetEmail(),
+                                          controller->GetPhoneNumber());
   }
 }
 

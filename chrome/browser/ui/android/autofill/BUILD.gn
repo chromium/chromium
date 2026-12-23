@@ -82,18 +82,21 @@ source_set("autofill") {
     "virtual_card_utils.cc",
     "virtual_card_utils.h",
   ]
-  public_deps = [ "//base/i18n:language_tag" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//chrome/android:chrome_jni_headers",
+    "//chrome/android/features/keyboard_accessory:jni_headers",
+    "//chrome/browser/autofill/android:jni_headers",
+    "//chrome/browser/ui/android/autofill/internal:jni_headers",
+  ]
   deps = [
     "//base",
     "//base:i18n",
-    "//chrome/android:chrome_jni_headers",
-    "//chrome/android/features/keyboard_accessory:jni_headers",
     "//chrome/app:generated_resources",
     "//chrome/browser:browser_process",
     "//chrome/browser/android:resource_mapper",
     "//chrome/browser/android:settings_navigation_helper",
     "//chrome/browser/autofill",
-    "//chrome/browser/autofill/android:jni_headers",
     "//chrome/browser/keyboard_accessory/android",
     "//chrome/browser/keyboard_accessory/android:impl",
     "//chrome/browser/keyboard_accessory/android/java:jni",
@@ -102,7 +105,6 @@ source_set("autofill") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/browser/touch_to_fill/autofill/android",
-    "//chrome/browser/ui/android/autofill/internal:jni_headers",
     "//chrome/browser/ui/android/tab_model",
     "//chrome/browser/ui/autofill",
     "//chrome/browser/ui/autofill:autofill_ai_ui_utils",

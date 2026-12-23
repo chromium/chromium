@@ -5,8 +5,7 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_WALLET_REMINDER_NOTICE_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_WALLET_REMINDER_NOTICE_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
+#include "chrome/browser/autofill/android/jni_headers/AutofillWalletReminderNoticeBottomSheetBridge_shared_jni.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -33,7 +32,8 @@ class AutofillWalletReminderNoticeBottomSheetBridge {
   virtual void RequestShowContent(LegalMessageLines legal_message_lines);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillWalletReminderNoticeBottomSheetBridge>
+      java_object_;
 };
 
 }  // namespace autofill

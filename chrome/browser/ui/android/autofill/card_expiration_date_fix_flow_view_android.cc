@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/card_expiration_date_fix_flow_view_android.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <utility>
 
@@ -27,13 +29,12 @@ CardExpirationDateFixFlowViewAndroid::CardExpirationDateFixFlowViewAndroid(
     : controller_(controller), web_contents_(web_contents) {}
 
 void CardExpirationDateFixFlowViewAndroid::OnUserAccept(
-    JNIEnv* env,
     const std::u16string& month,
     const std::u16string& year) {
   controller_->OnAccepted(month, year);
 }
 
-void CardExpirationDateFixFlowViewAndroid::OnUserDismiss(JNIEnv* env) {
+void CardExpirationDateFixFlowViewAndroid::OnUserDismiss() {
   controller_->OnDismissed();
 }
 
@@ -45,22 +46,21 @@ void CardExpirationDateFixFlowViewAndroid::Show() {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  java_object_.Reset(Java_AutofillExpirationDateFixFlowBridge_create(
+  java_object_.Reset(AutofillExpirationDateFixFlowBridgeJni::create(
       env, jni_zero::MakeUnique(base::WrapUnique(this)),
       controller_->GetTitleText(), controller_->GetSaveButtonLabel(),
       ResourceMapper::MapToJavaDrawableId(controller_->GetIconId()),
       controller_->GetCardLabel()));
 
-  Java_AutofillExpirationDateFixFlowBridge_show(
-      env, java_object_,
-      web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
+  java_object_->show(env,
+                     web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
 }
 
 void CardExpirationDateFixFlowViewAndroid::ControllerGone() {
   controller_ = nullptr;
   if (java_object_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AutofillExpirationDateFixFlowBridge_dismiss(env, java_object_);
+    java_object_->dismiss(env);
   }
 }
 

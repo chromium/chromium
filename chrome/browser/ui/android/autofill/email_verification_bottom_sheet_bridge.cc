@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/email_verification_bottom_sheet_bridge.h"
 
+#include <jni.h>
+
 #include <string>
 #include <utility>
 
@@ -29,9 +31,8 @@ EmailVerificationBottomSheetBridge::EmailVerificationBottomSheetBridge(
 
 EmailVerificationBottomSheetBridge::~EmailVerificationBottomSheetBridge() {
   if (java_email_verification_bottom_sheet_bridge_) {
-    Java_EmailVerificationBottomSheetBridge_destroy(
-        jni_zero::AttachCurrentThread(),
-        java_email_verification_bottom_sheet_bridge_);
+    java_email_verification_bottom_sheet_bridge_->destroy(
+        jni_zero::AttachCurrentThread());
   }
   on_accepted_callback_.Reset();
   on_settings_link_clicked_callback_.Reset();
@@ -82,7 +83,7 @@ void EmailVerificationBottomSheetBridge::RequestShowContent(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_email_verification_bottom_sheet_bridge_ =
-      Java_EmailVerificationBottomSheetBridge_Constructor(
+      EmailVerificationBottomSheetBridgeJni::New(
           env, jni_zero::MakeRaw(this), window_android->GetJavaObject());
 
   std::u16string title =
@@ -100,9 +101,8 @@ void EmailVerificationBottomSheetBridge::ShowJavaBottomSheet(
     int link_start,
     int link_end) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_EmailVerificationBottomSheetBridge_requestShowContent(
-      env, java_email_verification_bottom_sheet_bridge_, title, description,
-      link_start, link_end);
+  java_email_verification_bottom_sheet_bridge_->requestShowContent(
+      env, title, description, link_start, link_end);
 }
 
 void EmailVerificationBottomSheetBridge::Hide() {
@@ -113,24 +113,21 @@ void EmailVerificationBottomSheetBridge::Hide() {
 
 void EmailVerificationBottomSheetBridge::HideJavaBottomSheet() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_EmailVerificationBottomSheetBridge_hide(
-      env, java_email_verification_bottom_sheet_bridge_);
+  java_email_verification_bottom_sheet_bridge_->hide(env);
 }
 
-void EmailVerificationBottomSheetBridge::OnUiShown(JNIEnv* env) {}
+void EmailVerificationBottomSheetBridge::OnUiShown() {}
 
-void EmailVerificationBottomSheetBridge::OnUiAccepted(JNIEnv* env) {
+void EmailVerificationBottomSheetBridge::OnUiAccepted() {
   if (on_accepted_callback_) {
     std::move(on_accepted_callback_).Run();
   }
 }
 
-void EmailVerificationBottomSheetBridge::OnUiDismissed(JNIEnv* env,
-                                                       int reason) {
+void EmailVerificationBottomSheetBridge::OnUiDismissed(int reason) {
   if (java_email_verification_bottom_sheet_bridge_) {
-    Java_EmailVerificationBottomSheetBridge_destroy(
-        jni_zero::AttachCurrentThread(),
-        java_email_verification_bottom_sheet_bridge_);
+    java_email_verification_bottom_sheet_bridge_->destroy(
+        jni_zero::AttachCurrentThread());
     java_email_verification_bottom_sheet_bridge_.Reset();
   }
   on_accepted_callback_.Reset();
@@ -142,7 +139,7 @@ void EmailVerificationBottomSheetBridge::OnUiDismissed(JNIEnv* env,
   }
 }
 
-void EmailVerificationBottomSheetBridge::OnSettingsLinkClicked(JNIEnv* env) {
+void EmailVerificationBottomSheetBridge::OnSettingsLinkClicked() {
   CHECK(on_settings_link_clicked_callback_);
   // TODO(crbug.com/590890540): Record settings-link click metrics.
   on_settings_link_clicked_callback_.Run();

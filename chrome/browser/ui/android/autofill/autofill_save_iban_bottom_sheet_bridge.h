@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_SAVE_IBAN_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_SAVE_IBAN_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include <memory>
 #include <string_view>
 
+#include "chrome/android/chrome_jni_headers/AutofillSaveIbanBottomSheetBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class TabModel;
@@ -47,9 +46,9 @@ class AutofillSaveIbanBottomSheetBridge {
   // Hides the save IBAN bottom sheet.
   virtual void Hide();
 
-  void OnUiAccepted(JNIEnv* env, const std::u16string& user_provided_nickname);
-  void OnUiCanceled(JNIEnv* env);
-  void OnUiIgnored(JNIEnv* env);
+  void OnUiAccepted(const std::u16string& user_provided_nickname);
+  void OnUiCanceled();
+  void OnUiIgnored();
 
   void SetSaveIbanDelegateForTesting(
       std::unique_ptr<AutofillSaveIbanDelegate> delegate);
@@ -57,13 +56,13 @@ class AutofillSaveIbanBottomSheetBridge {
  protected:
   // Used in tests to inject dependencies.
   explicit AutofillSaveIbanBottomSheetBridge(
-      jni_zero::ScopedJavaGlobalRef<jobject>
+      jni_zero::ScopedJavaGlobalRef<JAutofillSaveIbanBottomSheetBridge>
           java_autofill_save_iban_bottom_sheet_bridge);
 
  private:
   void ResetSaveIbanDelegate();
 
-  jni_zero::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<JAutofillSaveIbanBottomSheetBridge>
       java_autofill_save_iban_bottom_sheet_bridge_;
   std::unique_ptr<AutofillSaveIbanDelegate> save_iban_delegate_;
 };

@@ -62,12 +62,11 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
 
   decision_cb_ = std::move(decision_cb);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> bridge =
-      Java_AutofillAiAttributionVerificationSheetBridge_Constructor(
+  jni_zero::ScopedJavaLocalRef<JAutofillAiAttributionVerificationSheetBridge>
+      bridge = AutofillAiAttributionVerificationSheetBridgeJni::New(
           env, jni_zero::MakeRaw(this), window_android);
   java_bridge_.Reset(bridge);
-  Java_AutofillAiAttributionVerificationSheetBridge_requestShowContent(
-      env, bridge, title, subtitle, attributes);
+  bridge->requestShowContent(env, title, subtitle, attributes);
 }
 
 void AutofillAiAttributionVerificationSheetBridge::OnDecision(
@@ -86,8 +85,7 @@ void AutofillAiAttributionVerificationSheetBridge::ResetJavaBridge() {
   if (!java_bridge_) {
     return;
   }
-  Java_AutofillAiAttributionVerificationSheetBridge_destroy(
-      jni_zero::AttachCurrentThread(), java_bridge_);
+  java_bridge_->destroy(jni_zero::AttachCurrentThread());
   java_bridge_.Reset();
 }
 

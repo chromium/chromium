@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_vcn_enroll_bottom_sheet_bridge.h"
 
+#include <jni.h>
+
 #include <utility>
 
 #include "base/android/jni_string.h"
@@ -24,12 +26,11 @@
 namespace autofill {
 
 AutofillVCNEnrollBottomSheetBridge::AutofillVCNEnrollBottomSheetBridge()
-    : java_bridge_(Java_AutofillVcnEnrollBottomSheetBridge_Constructor(
+    : java_bridge_(AutofillVcnEnrollBottomSheetBridgeJni::New(
           jni_zero::AttachCurrentThread())) {}
 
 AutofillVCNEnrollBottomSheetBridge::~AutofillVCNEnrollBottomSheetBridge() {
-  Java_AutofillVcnEnrollBottomSheetBridge_hide(jni_zero::AttachCurrentThread(),
-                                               java_bridge_);
+  java_bridge_->hide(jni_zero::AttachCurrentThread());
 }
 
 bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
@@ -40,7 +41,7 @@ bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
     return false;
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       web_contents->GetJavaWebContents();
   if (!java_web_contents) {
     return false;
@@ -50,8 +51,8 @@ bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  return Java_AutofillVcnEnrollBottomSheetBridge_requestShowContent(
-      env, java_bridge_, jni_zero::MakeRaw(this), java_web_contents,
+  return java_bridge_->requestShowContent(
+      env, jni_zero::MakeRaw(this), java_web_contents,
       delegate_->GetMessageText(), delegate_->GetDescriptionText(),
       delegate_->GetLearnMoreLinkText(),
       ResourceMapper::MapToJavaDrawableId(
@@ -62,24 +63,22 @@ bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
 }
 
 void AutofillVCNEnrollBottomSheetBridge::Hide() {
-  Java_AutofillVcnEnrollBottomSheetBridge_hide(jni_zero::AttachCurrentThread(),
-                                               java_bridge_);
+  java_bridge_->hide(jni_zero::AttachCurrentThread());
 }
 
-void AutofillVCNEnrollBottomSheetBridge::OnAccept(JNIEnv* env) {
+void AutofillVCNEnrollBottomSheetBridge::OnAccept() {
   delegate_->Accept();
 }
 
-void AutofillVCNEnrollBottomSheetBridge::OnCancel(JNIEnv* env) {
+void AutofillVCNEnrollBottomSheetBridge::OnCancel() {
   delegate_->Cancel();
 }
 
-void AutofillVCNEnrollBottomSheetBridge::OnDismiss(JNIEnv* env) {
+void AutofillVCNEnrollBottomSheetBridge::OnDismiss() {
   delegate_->OnDismiss();
 }
 
-void AutofillVCNEnrollBottomSheetBridge::RecordLinkClickMetric(JNIEnv* env,
-                                                               int link_type) {
+void AutofillVCNEnrollBottomSheetBridge::RecordLinkClickMetric(int link_type) {
   LogVirtualCardEnrollmentLinkClickedMetric(
       static_cast<VirtualCardEnrollmentLinkType>(link_type),
       delegate_->GetVirtualCardEnrollmentBubbleSource());

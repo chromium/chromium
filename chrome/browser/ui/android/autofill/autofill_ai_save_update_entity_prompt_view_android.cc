@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_ai_save_update_entity_prompt_view_android.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <utility>
 
@@ -33,8 +35,7 @@ AutofillAiSaveUpdateEntityPromptViewAndroid::
 AutofillAiSaveUpdateEntityPromptViewAndroid::
     ~AutofillAiSaveUpdateEntityPromptViewAndroid() {
   if (java_object_) {
-    Java_AutofillAiSaveUpdateEntityPrompt_dismiss(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->dismiss(jni_zero::AttachCurrentThread());
     java_object_.Reset();
   }
 }
@@ -46,13 +47,14 @@ bool AutofillAiSaveUpdateEntityPromptViewAndroid::Show(
     return false;  // No window attached (yet or anymore).
   }
 
-  ScopedJavaLocalRef<jobject> java_controller = controller->GetJavaObject();
+  ScopedJavaLocalRef<JAutofillAiSaveUpdateEntityPromptController>
+      java_controller = controller->GetJavaObject();
   if (!java_controller) {
     return false;
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_AutofillAiSaveUpdateEntityPrompt_create(
+  java_object_.Reset(AutofillAiSaveUpdateEntityPromptJni::create(
       env, web_contents_->GetTopLevelNativeWindow()->GetJavaObject(),
       java_controller, controller->MustShowEquallyWeightedButtons()));
   if (!java_object_) {
@@ -60,7 +62,7 @@ bool AutofillAiSaveUpdateEntityPromptViewAndroid::Show(
   }
 
   SetContent(controller);
-  Java_AutofillAiSaveUpdateEntityPrompt_show(env, java_object_);
+  java_object_->show(env);
   return true;
 }
 
@@ -71,25 +73,22 @@ void AutofillAiSaveUpdateEntityPromptViewAndroid::SetContent(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_AutofillAiSaveUpdateEntityPrompt_setDialogDetails(
-      env, java_object_, controller->GetTitle(),
-      controller->GetPositiveButtonText(), controller->GetNegativeButtonText(),
-      controller->IsWalletableEntity());
+  java_object_->setDialogDetails(
+      env, controller->GetTitle(), controller->GetPositiveButtonText(),
+      controller->GetNegativeButtonText(), controller->IsWalletableEntity());
 
-  Java_AutofillAiSaveUpdateEntityPrompt_setEntityUpdateDetails(
-      env, java_object_, controller->GetEntityUpdateDetails(),
-      controller->IsUpdatePrompt());
+  java_object_->setEntityUpdateDetails(
+      env, controller->GetEntityUpdateDetails(), controller->IsUpdatePrompt());
 
-  Java_AutofillAiSaveUpdateEntityPrompt_setSourceNotice(
-      env, java_object_, controller->GetSourceNotice(),
-      controller->IsWalletableEntity());
+  java_object_->setSourceNotice(env, controller->GetSourceNotice(),
+                                controller->IsWalletableEntity());
 
   if (controller->IsEligibleForWalletPassDisclosure() &&
       !controller->GetPublicPassesNotice().empty()) {
     LogWalletNoticeFunnelEvent(
         AutofillAiWalletNoticeFunnelEvents::kLegalMessageShown);
-    Java_AutofillAiSaveUpdateEntityPrompt_setPublicPassesNotice(
-        env, java_object_, controller->GetPublicPassesNotice());
+    java_object_->setPublicPassesNotice(env,
+                                        controller->GetPublicPassesNotice());
   }
 }
 

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/payments/payments_window_bridge.h"
 
+#include <jni.h>
+
 #include <string>
 
 #include "base/android/jni_string.h"
@@ -22,14 +24,14 @@ namespace autofill::payments {
 PaymentsWindowBridge::PaymentsWindowBridge(
     PaymentsWindowDelegate* payments_window_delegate)
     : payments_window_delegate_(CHECK_DEREF(payments_window_delegate)) {
-  java_payments_window_bridge_ = Java_PaymentsWindowBridge_Constructor(
+  java_payments_window_bridge_ = PaymentsWindowBridgeJni::New(
       jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this));
 }
 
 PaymentsWindowBridge::~PaymentsWindowBridge() {
   if (java_payments_window_bridge_) {
-    Java_PaymentsWindowBridge_onNativeDestroyed(jni_zero::AttachCurrentThread(),
-                                                java_payments_window_bridge_);
+    java_payments_window_bridge_->onNativeDestroyed(
+        jni_zero::AttachCurrentThread());
   }
 }
 
@@ -38,13 +40,13 @@ void PaymentsWindowBridge::OpenEphemeralTab(
     const std::u16string& title,
     content::WebContents& merchant_web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PaymentsWindowBridge_openEphemeralTab(
-      env, java_payments_window_bridge_, url, title, &merchant_web_contents);
+  java_payments_window_bridge_->openEphemeralTab(env, url, title,
+                                                 &merchant_web_contents);
 }
 
 void PaymentsWindowBridge::CloseEphemeralTab() {
-  Java_PaymentsWindowBridge_closeEphemeralTab(jni_zero::AttachCurrentThread(),
-                                              java_payments_window_bridge_);
+  java_payments_window_bridge_->closeEphemeralTab(
+      jni_zero::AttachCurrentThread());
 }
 
 void PaymentsWindowBridge::OnNavigationFinished(const GURL& clicked_url) {

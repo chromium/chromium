@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_EMAIL_VERIFICATION_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_EMAIL_VERIFICATION_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/android/chrome_jni_headers/EmailVerificationBottomSheetBridge_shared_jni.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -54,13 +53,13 @@ class EmailVerificationBottomSheetBridge {
 
   // -- JNI calls bridged from Java --
   // Called when the UI is shown.
-  void OnUiShown(JNIEnv* env);
+  void OnUiShown();
   // Called when the user clicks the accept/verify button.
-  void OnUiAccepted(JNIEnv* env);
+  void OnUiAccepted();
   // Called when the UI is dismissed/hidden.
-  void OnUiDismissed(JNIEnv* env, int reason);
+  void OnUiDismissed(int reason);
   // Called when the user clicks the settings link.
-  void OnSettingsLinkClicked(JNIEnv* env);
+  void OnSettingsLinkClicked();
 
  protected:
   // TODO(crbug.com/555673134): Avoid overriding protected methods in tests.
@@ -76,7 +75,7 @@ class EmailVerificationBottomSheetBridge {
 
  private:
   const raw_ref<content::WebContents> web_contents_;
-  jni_zero::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<JEmailVerificationBottomSheetBridge>
       java_email_verification_bottom_sheet_bridge_;
 
   base::OnceClosure on_accepted_callback_;

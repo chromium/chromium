@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/card_unmask_prompt_view_android.h"
 
+#include <jni.h>
+
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/android/resource_mapper.h"
@@ -51,16 +53,14 @@ void CardUnmaskPromptViewAndroid::Show() {
     return;
   }
 
-  Java_CardUnmaskBridge_show(env, java_object,
-                             view_android->GetWindowAndroid());
+  java_object->show(env, view_android->GetWindowAndroid());
 }
 
 void CardUnmaskPromptViewAndroid::Dismiss() {
   if (!java_object_internal_) {
     return;
   }
-  Java_CardUnmaskBridge_dismiss(jni_zero::AttachCurrentThread(),
-                                java_object_internal_);
+  java_object_internal_->dismiss(jni_zero::AttachCurrentThread());
 }
 
 bool CardUnmaskPromptViewAndroid::CheckUserInputValidity(
@@ -83,10 +83,10 @@ void CardUnmaskPromptViewAndroid::OnNewCardLinkClicked() {
     return;
   }
   controller_->NewCardLinkClicked();
-  Java_CardUnmaskBridge_update(jni_zero::AttachCurrentThread(), java_object,
-                               controller_->GetWindowTitle(),
-                               controller_->GetInstructionsMessage(),
-                               controller_->ShouldRequestExpirationDate());
+  java_object->update(jni_zero::AttachCurrentThread(),
+                      controller_->GetWindowTitle(),
+                      controller_->GetInstructionsMessage(),
+                      controller_->ShouldRequestExpirationDate());
 }
 
 int CardUnmaskPromptViewAndroid::GetExpectedCvcLength() {
@@ -104,7 +104,7 @@ void CardUnmaskPromptViewAndroid::DisableAndWaitForVerification() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CardUnmaskBridge_disableAndWaitForVerification(env, java_object);
+  java_object->disableAndWaitForVerification(env);
 }
 
 void CardUnmaskPromptViewAndroid::GotVerificationResult(
@@ -114,11 +114,11 @@ void CardUnmaskPromptViewAndroid::GotVerificationResult(
   if (!java_object) {
     return;
   }
-  Java_CardUnmaskBridge_verificationFinished(
-      jni_zero::AttachCurrentThread(), java_object, error_message, allow_retry);
+  java_object->verificationFinished(jni_zero::AttachCurrentThread(),
+                                    error_message, allow_retry);
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JCardUnmaskBridge>
 CardUnmaskPromptViewAndroid::GetOrCreateJavaObject() {
   if (java_object_internal_) {
     return java_object_internal_;
@@ -131,7 +131,7 @@ CardUnmaskPromptViewAndroid::GetOrCreateJavaObject() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
 
-  return java_object_internal_ = Java_CardUnmaskBridge_create(
+  return java_object_internal_ = CardUnmaskBridgeJni::create(
              env, jni_zero::MakeUnique(base::WrapUnique(this)),
              Profile::FromBrowserContext(web_contents_->GetBrowserContext()),
              controller_->GetWindowTitle(),

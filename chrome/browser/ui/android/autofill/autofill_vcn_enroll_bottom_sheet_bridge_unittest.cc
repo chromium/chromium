@@ -83,7 +83,7 @@ TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, DismissCallback) {
 
   EXPECT_CALL(delegate_reference, OnDismiss());
 
-  bridge.OnDismiss(/*env=*/nullptr);
+  bridge.OnDismiss();
 }
 
 TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, AcceptCallback) {
@@ -94,7 +94,7 @@ TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, AcceptCallback) {
 
   EXPECT_CALL(delegate_reference, Accept());
 
-  bridge.OnAccept(/*env=*/nullptr);
+  bridge.OnAccept();
 }
 
 TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, CancelCallback) {
@@ -105,7 +105,7 @@ TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, CancelCallback) {
 
   EXPECT_CALL(delegate_reference, Cancel());
 
-  bridge.OnCancel(/*env=*/nullptr);
+  bridge.OnCancel();
 }
 
 TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, RecordLinkClickMetric) {
@@ -114,10 +114,8 @@ TEST_F(AutofillVCNEnrollBottomSheetBridgeTest, RecordLinkClickMetric) {
   AutofillVCNEnrollBottomSheetBridge bridge;
   bridge.RequestShowContent(web_contents(), std::move(delegate));
 
-  bridge.RecordLinkClickMetric(
-      /*env=*/nullptr,
-      static_cast<int>(VirtualCardEnrollmentLinkType::
-                           VIRTUAL_CARD_ENROLLMENT_LEARN_MORE_LINK));
+  bridge.RecordLinkClickMetric(static_cast<int>(
+      VirtualCardEnrollmentLinkType::VIRTUAL_CARD_ENROLLMENT_LEARN_MORE_LINK));
 
   histogram_tester.ExpectTotalCount(
       "Autofill.VirtualCardEnroll.LinkClicked.Upstream.LearnMoreLink", 1);

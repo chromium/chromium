@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/card_name_fix_flow_view_android.h"
 
+#include <jni.h>
+
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/android/resource_mapper.h"
 #include "components/autofill/core/browser/ui/payments/card_name_fix_flow_controller.h"
@@ -23,12 +25,11 @@ CardNameFixFlowViewAndroid::CardNameFixFlowViewAndroid(
     content::WebContents* web_contents)
     : controller_(controller), web_contents_(web_contents) {}
 
-void CardNameFixFlowViewAndroid::OnUserAccept(JNIEnv* env,
-                                              const std::u16string& name) {
+void CardNameFixFlowViewAndroid::OnUserAccept(const std::u16string& name) {
   controller_->OnNameAccepted(name);
 }
 
-void CardNameFixFlowViewAndroid::OnUserDismiss(JNIEnv* env) {
+void CardNameFixFlowViewAndroid::OnUserDismiss() {
   controller_->OnDismissed();
 }
 
@@ -41,8 +42,7 @@ void CardNameFixFlowViewAndroid::Show() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
 
-  Java_AutofillNameFixFlowBridge_show(
-      env, java_object, view_android->GetWindowAndroid()->GetJavaObject());
+  java_object->show(env, view_android->GetWindowAndroid()->GetJavaObject());
 }
 
 void CardNameFixFlowViewAndroid::ControllerGone() {
@@ -50,7 +50,7 @@ void CardNameFixFlowViewAndroid::ControllerGone() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (java_object_internal_) {
     // Don't create an object just for dismiss.
-    Java_AutofillNameFixFlowBridge_dismiss(env, java_object_internal_);
+    java_object_internal_->dismiss(env);
   }
 }
 
@@ -60,7 +60,7 @@ CardNameFixFlowViewAndroid::~CardNameFixFlowViewAndroid() {
   }
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JAutofillNameFixFlowBridge>
 CardNameFixFlowViewAndroid::GetOrCreateJavaObject() {
   if (java_object_internal_) {
     return java_object_internal_;
@@ -74,7 +74,7 @@ CardNameFixFlowViewAndroid::GetOrCreateJavaObject() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
 
-  return java_object_internal_ = Java_AutofillNameFixFlowBridge_create(
+  return java_object_internal_ = AutofillNameFixFlowBridgeJni::create(
              env, jni_zero::MakeUnique(base::WrapUnique(this)),
              controller_->GetTitleText(),
              controller_->GetInferredCardholderName(),

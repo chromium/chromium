@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/otp_verification_dialog_view_android.h"
 
+#include <jni.h>
+
 #include "base/android/jni_string.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/payments/payments_view_factory.h"
@@ -26,8 +28,7 @@ OtpVerificationDialogViewAndroid::OtpVerificationDialogViewAndroid(
 
 OtpVerificationDialogViewAndroid::~OtpVerificationDialogViewAndroid() {
   if (java_object_) {
-    Java_OtpVerificationDialogBridge_clearNativePtr(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->clearNativePtr(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -41,8 +42,7 @@ void OtpVerificationDialogViewAndroid::ShowInvalidState(
     const std::u16string& invalid_label_text) {
   CHECK(java_object_, base::NotFatalUntil::M162);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OtpVerificationDialogBridge_showOtpErrorMessage(env, java_object_,
-                                                       invalid_label_text);
+  java_object_->showOtpErrorMessage(env, invalid_label_text);
 }
 
 void OtpVerificationDialogViewAndroid::Dismiss(
@@ -67,7 +67,7 @@ void OtpVerificationDialogViewAndroid::Dismiss(
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
-    Java_OtpVerificationDialogBridge_dismissDialog(env, java_object_);
+    java_object_->dismissDialog(env);
   } else {
     delete this;
   }
@@ -103,13 +103,12 @@ void OtpVerificationDialogViewAndroid::OnNewOtpRequested() {
 bool OtpVerificationDialogViewAndroid::ShowDialog(
     ui::WindowAndroid* window_android) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_OtpVerificationDialogBridge_create(
+  java_object_.Reset(OtpVerificationDialogBridgeJni::create(
       env, jni_zero::MakeRaw(this), window_android));
   if (java_object_.is_null() || !controller_) {
     return false;
   }
-  Java_OtpVerificationDialogBridge_showDialog(
-      env, java_object_, controller_->GetExpectedOtpLength());
+  java_object_->showDialog(env, controller_->GetExpectedOtpLength());
   return true;
 }
 
@@ -117,8 +116,7 @@ void OtpVerificationDialogViewAndroid::ShowConfirmationAndDismissDialog(
     std::u16string confirmation_message) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (java_object_) {
-    Java_OtpVerificationDialogBridge_showConfirmationAndDismissDialog(
-        env, java_object_, confirmation_message);
+    java_object_->showConfirmationAndDismissDialog(env, confirmation_message);
   }
 }
 

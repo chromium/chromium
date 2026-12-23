@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/dialog/autofill_dialog_view_android.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/jni_string.h"
@@ -33,10 +35,9 @@ void AutofillDialogViewAndroid::Show() {
   // Java object might be null if the context associated with the android
   // window doesn't exist.
   if (!java_object_.is_null()) {
-    Java_AutofillDialogController_show(
-        jni_zero::AttachCurrentThread(), java_object_,
-        controller_->GetTitleText(), controller_->GetDescriptionText(),
-        controller_->GetPositiveButtonText(),
+    java_object_->show(
+        jni_zero::AttachCurrentThread(), controller_->GetTitleText(),
+        controller_->GetDescriptionText(), controller_->GetPositiveButtonText(),
         controller_->GetNegativeButtonText());
   }
 }
@@ -46,9 +47,8 @@ void AutofillDialogViewAndroid::ShowLoadingDialog() {
   // Java object might be null if the context associated with the android
   // window doesn't exist.
   if (!java_object_.is_null()) {
-    Java_AutofillDialogController_showAutofillAiLoadingDialog(
-        jni_zero::AttachCurrentThread(), java_object_,
-        controller_->GetTitleText());
+    java_object_->showAutofillAiLoadingDialog(jni_zero::AttachCurrentThread(),
+                                              controller_->GetTitleText());
   }
 }
 
@@ -66,14 +66,14 @@ void AutofillDialogViewAndroid::InitJavaObject() {
     return;
   }
 
-  java_object_.Reset(Java_AutofillDialogController_create(
+  java_object_.Reset(AutofillDialogControllerJni::create(
       env, jni_zero::MakeRaw(this), window_android));
 }
 
 void AutofillDialogViewAndroid::Dismiss() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
-    Java_AutofillDialogController_dismiss(env, java_object_);
+    java_object_->dismiss(env);
   }
 }
 
@@ -91,8 +91,7 @@ void AutofillDialogViewAndroid::OnDismissed() {
 
 AutofillDialogViewAndroid::~AutofillDialogViewAndroid() {
   if (!java_object_.is_null()) {
-    Java_AutofillDialogController_clearNativePtr(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->clearNativePtr(jni_zero::AttachCurrentThread());
   }
 }
 

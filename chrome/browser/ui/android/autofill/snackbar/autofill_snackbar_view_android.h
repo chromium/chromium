@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_SNACKBAR_AUTOFILL_SNACKBAR_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_SNACKBAR_AUTOFILL_SNACKBAR_VIEW_ANDROID_H_
 
-#include <jni.h>
 #include <stddef.h>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/AutofillSnackbarController_shared_jni.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_view.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -38,7 +38,7 @@ class AutofillSnackbarViewAndroid : public AutofillSnackbarView {
  private:
   raw_ptr<AutofillSnackbarController> controller_;
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillSnackbarController> java_object_;
 };
 }  // namespace autofill
 

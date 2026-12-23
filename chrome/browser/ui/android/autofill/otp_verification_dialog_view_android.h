@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_OTP_VERIFICATION_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_OTP_VERIFICATION_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
 #include <stddef.h>
 
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/android/autofill/internal/jni_headers/OtpVerificationDialogBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_otp_input_dialog_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -50,7 +50,7 @@ class OtpVerificationDialogViewAndroid : public CardUnmaskOtpInputDialogView {
   void ShowConfirmationAndDismissDialog(std::u16string confirmation_message);
   base::WeakPtr<CardUnmaskOtpInputDialogController> controller_;
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JOtpVerificationDialogBridge> java_object_;
   base::WeakPtrFactory<OtpVerificationDialogViewAndroid> weak_ptr_factory_{
       this};
 };

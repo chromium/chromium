@@ -333,7 +333,7 @@ TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
   EXPECT_CALL(callback, Run(PaymentsUiClosedReason::kAccepted));
 
   test_api(bridge).SetCallback(callback.Get());
-  bridge.OnUiAccepted(/*env=*/nullptr);
+  bridge.OnUiAccepted();
 }
 
 TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
@@ -345,7 +345,7 @@ TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
 
   test_api(bridge).SetShowConfirmationCallback(
       show_confirmation_callback.Get());
-  bridge.OnShowConfirmation(/*env=*/nullptr);
+  bridge.OnShowConfirmation();
 }
 
 TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
@@ -356,7 +356,7 @@ TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
   EXPECT_CALL(callback, Run(PaymentsUiClosedReason::kCancelled));
 
   test_api(bridge).SetCallback(callback.Get());
-  bridge.OnUiCanceled(/*env=*/nullptr);
+  bridge.OnUiCanceled();
 }
 
 TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
@@ -367,7 +367,7 @@ TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
   EXPECT_CALL(callback, Run(PaymentsUiClosedReason::kNotInteracted));
 
   test_api(bridge).SetCallback(callback.Get());
-  bridge.OnUiDismissed(/*env=*/nullptr);
+  bridge.OnUiDismissed();
 }
 
 TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
@@ -378,7 +378,7 @@ TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
   EXPECT_CALL(callback, Run(PaymentsUiClosedReason::kUnknown));
 
   test_api(bridge).SetCallback(callback.Get());
-  bridge.OnUiNotShown(/*env=*/nullptr);
+  bridge.OnUiNotShown();
 }
 
 TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,

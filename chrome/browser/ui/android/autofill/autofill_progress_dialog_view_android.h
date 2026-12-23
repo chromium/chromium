@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_PROGRESS_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_PROGRESS_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
 #include <stddef.h>
 
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/android/autofill/internal/jni_headers/AutofillProgressDialogBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_dialog_view.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -45,7 +45,7 @@ class AutofillProgressDialogViewAndroid : public AutofillProgressDialogView {
  private:
   base::WeakPtr<AutofillProgressDialogController> controller_;
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillProgressDialogBridge> java_object_;
 
   base::WeakPtrFactory<AutofillProgressDialogViewAndroid> weak_ptr_factory_{
       this};

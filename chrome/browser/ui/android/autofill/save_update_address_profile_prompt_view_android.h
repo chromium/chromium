@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_SAVE_UPDATE_ADDRESS_PROFILE_PROMPT_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_SAVE_UPDATE_ADDRESS_PROFILE_PROMPT_VIEW_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/autofill/android/jni_headers/SaveUpdateAddressProfilePrompt_shared_jni.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_mode.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_view.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -50,7 +49,7 @@ class SaveUpdateAddressProfilePromptViewAndroid
                   SaveUpdateAddressProfilePromptMode prompt_mode);
 
   // The corresponding Java SaveUpdateAddressProfilePrompt owned by this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JSaveUpdateAddressProfilePrompt> java_object_;
   raw_ptr<content::WebContents> web_contents_;
 };
 

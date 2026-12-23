@@ -5,14 +5,15 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_KEYBOARD_ACCESSORY_VIEW_IMPL_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_KEYBOARD_ACCESSORY_VIEW_IMPL_H_
 
-#include <jni.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include <vector>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/features/keyboard_accessory/internal/jni/AutofillKeyboardAccessoryViewBridge_shared_jni.h"
 #include "chrome/browser/ui/android/autofill/autofill_keyboard_accessory_view.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -95,7 +96,8 @@ class AutofillKeyboardAccessoryViewImpl : public AutofillKeyboardAccessoryView {
   base::OnceCallback<void(bool)> autofill_ai_suppression_callback_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillKeyboardAccessoryViewBridge>
+      java_object_;
 };
 
 }  // namespace autofill

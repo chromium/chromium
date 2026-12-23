@@ -5,9 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_CREDIT_CARD_SCANNER_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_CREDIT_CARD_SCANNER_VIEW_ANDROID_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/CreditCardScannerBridge_shared_jni.h"
 #include "chrome/browser/ui/autofill/payments/credit_card_scanner_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -34,11 +35,10 @@ class CreditCardScannerViewAndroid : public CreditCardScannerView {
   ~CreditCardScannerViewAndroid() override;
 
   // Called by JNI when user cancelled credit card scan.
-  void ScanCancelled(JNIEnv* env);
+  void ScanCancelled();
 
   // Called by JNI when credit card scan completed successfully.
-  void ScanCompleted(JNIEnv* env,
-                     const std::u16string& card_holder_name,
+  void ScanCompleted(const std::u16string& card_holder_name,
                      const std::u16string& card_number,
                      int32_t expiration_month,
                      int32_t expiration_year);
@@ -51,7 +51,7 @@ class CreditCardScannerViewAndroid : public CreditCardScannerView {
   base::WeakPtr<CreditCardScannerViewDelegate> delegate_;
 
   // The corresponding Java object that uses Android APIs for scanning.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JCreditCardScannerBridge> java_object_;
 };
 
 }  // namespace autofill

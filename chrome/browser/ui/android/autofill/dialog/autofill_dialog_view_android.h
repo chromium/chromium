@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_DIALOG_AUTOFILL_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_DIALOG_AUTOFILL_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
 #include <stddef.h>
 
 #include "base/memory/raw_ref.h"
+#include "chrome/android/chrome_jni_headers/AutofillDialogController_shared_jni.h"
 #include "chrome/browser/ui/android/autofill/autofill_dialog_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_dialog_view.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -37,7 +37,7 @@ class AutofillDialogViewAndroid : public AutofillDialogView {
 
   raw_ref<AutofillDialogController> controller_;
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillDialogController> java_object_;
 };
 }  // namespace autofill
 

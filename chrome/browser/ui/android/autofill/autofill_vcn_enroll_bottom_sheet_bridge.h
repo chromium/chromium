@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_VCN_ENROLL_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_VCN_ENROLL_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include <memory>
 
+#include "chrome/android/chrome_jni_headers/AutofillVcnEnrollBottomSheetBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -41,13 +40,14 @@ class AutofillVCNEnrollBottomSheetBridge {
   // Hides the virtual card enrollment bottom sheet.
   virtual void Hide();
 
-  void OnAccept(JNIEnv* env);
-  void OnCancel(JNIEnv* env);
-  void OnDismiss(JNIEnv* env);
-  void RecordLinkClickMetric(JNIEnv* env, int link_type);
+  void OnAccept();
+  void OnCancel();
+  void OnDismiss();
+  void RecordLinkClickMetric(int link_type);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillVcnEnrollBottomSheetBridge>
+      java_bridge_;
   std::unique_ptr<AutofillVirtualCardEnrollmentBottomSheetDelegateMobile>
       delegate_;
 };

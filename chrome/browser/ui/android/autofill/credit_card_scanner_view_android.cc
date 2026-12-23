@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/credit_card_scanner_view_android.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/jni_string.h"
@@ -24,9 +26,9 @@ namespace autofill {
 // static
 bool CreditCardScannerView::CanShow() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object(
-      Java_CreditCardScannerBridge_create(env, nullptr, nullptr));
-  return Java_CreditCardScannerBridge_canScan(env, java_object);
+  return CreditCardScannerBridgeJni::create(env, /*nativeScanner=*/nullptr,
+                                            /*webContents=*/nullptr)
+      ->canScan(env);
 }
 
 // static
@@ -41,7 +43,7 @@ CreditCardScannerViewAndroid::CreditCardScannerViewAndroid(
     const base::WeakPtr<CreditCardScannerViewDelegate>& delegate,
     content::WebContents* web_contents)
     : delegate_(delegate),
-      java_object_(Java_CreditCardScannerBridge_create(
+      java_object_(CreditCardScannerBridgeJni::create(
           jni_zero::AttachCurrentThread(),
           jni_zero::MakeRaw(this),
           web_contents->GetJavaWebContents())) {}
@@ -49,16 +51,15 @@ CreditCardScannerViewAndroid::CreditCardScannerViewAndroid(
 CreditCardScannerViewAndroid::~CreditCardScannerViewAndroid() {
   if (java_object_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_CreditCardScannerBridge_destroy(env, java_object_);
+    java_object_->destroy(env);
   }
 }
 
-void CreditCardScannerViewAndroid::ScanCancelled(JNIEnv* env) {
+void CreditCardScannerViewAndroid::ScanCancelled() {
   delegate_->ScanCancelled();
 }
 
 void CreditCardScannerViewAndroid::ScanCompleted(
-    JNIEnv* env,
     const std::u16string& card_holder_name,
     const std::u16string& card_number,
     int32_t expiration_month,
@@ -73,7 +74,7 @@ void CreditCardScannerViewAndroid::ScanCompleted(
 
 void CreditCardScannerViewAndroid::Show() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CreditCardScannerBridge_scan(env, java_object_);
+  java_object_->scan(env);
 }
 
 }  // namespace autofill

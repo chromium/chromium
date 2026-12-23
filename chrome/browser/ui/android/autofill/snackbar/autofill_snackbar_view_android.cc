@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/snackbar/autofill_snackbar_view_android.h"
 
+#include <jni.h>
+
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
@@ -33,11 +35,10 @@ void AutofillSnackbarViewAndroid::Show() {
     return;
   }
 
-  java_object_.Reset(Java_AutofillSnackbarController_create(
+  java_object_.Reset(AutofillSnackbarControllerJni::create(
       env, jni_zero::MakeRaw(this), window_android));
-  Java_AutofillSnackbarController_show(
-      env, java_object_, controller_->GetMessageText(),
-      controller_->GetActionButtonText(),
+  java_object_->show(
+      env, controller_->GetMessageText(), controller_->GetActionButtonText(),
       static_cast<int>(controller_->GetDuration().InMilliseconds()),
       controller_->GetSnackbarType());
 }
@@ -45,7 +46,7 @@ void AutofillSnackbarViewAndroid::Show() {
 void AutofillSnackbarViewAndroid::Dismiss() {
   if (!java_object_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AutofillSnackbarController_dismiss(env, java_object_);
+    java_object_->dismiss(env);
   }
   delete this;
 }

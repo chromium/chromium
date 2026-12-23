@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/ui/android/autofill/internal/jni_headers/AuthenticatorSelectionDialogBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_authentication_selection_dialog.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -53,18 +54,20 @@ class AuthenticatorSelectionDialogViewAndroid
  private:
   raw_ptr<CardUnmaskAuthenticationSelectionDialogController> controller_;
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAuthenticatorSelectionDialogBridge>
+      java_object_;
 
   // Uses JNI to create and return Java AuthenticatorOptions given a vector of
   // CardUnmaskChallengeOptions.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaAuthenticatorOptions(
+  jni_zero::ScopedJavaLocalRef<JList<JAuthenticatorOption>>
+  CreateJavaAuthenticatorOptions(
       JNIEnv* env,
       const std::vector<CardUnmaskChallengeOption>& options);
 
   // Uses JNI to create and add AuthenticatorOptions to a Java List.
   void CreateJavaAuthenticatorOptionAndAddToList(
       JNIEnv* env,
-      jni_zero::ScopedJavaLocalRef<jobject> jlist,
+      jni_zero::JavaRef<JList<JAuthenticatorOption>> jlist,
       const CardUnmaskChallengeOption& option);
 };
 

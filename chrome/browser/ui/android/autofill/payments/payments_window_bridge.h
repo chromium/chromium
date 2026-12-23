@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_PAYMENTS_PAYMENTS_WINDOW_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_PAYMENTS_PAYMENTS_WINDOW_BRIDGE_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/ui/android/autofill/internal/jni_headers/PaymentsWindowBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
@@ -54,7 +53,8 @@ class PaymentsWindowBridge {
   void OnUserDeniedTabOpening();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_payments_window_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JPaymentsWindowBridge>
+      java_payments_window_bridge_;
   const raw_ref<PaymentsWindowDelegate> payments_window_delegate_;
 };
 

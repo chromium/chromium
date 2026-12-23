@@ -21,7 +21,6 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace autofill {
@@ -110,7 +109,7 @@ TEST_F(AutofillSaveIbanBottomSheetBridgeTest,
   EXPECT_FALSE(first_result.has_value());
 
   // Accepting the sheet still runs the delegate of the first (displayed) IBAN.
-  bridge().OnUiAccepted(jni_zero::AttachCurrentThread(), kNickname);
+  bridge().OnUiAccepted(kNickname);
   first_device_lock_bridge.SimulateFinishedCheckingDeviceLockRequirements(
       /*are_device_lock_requirements_met=*/true);
   EXPECT_THAT(first_result,
@@ -128,7 +127,7 @@ TEST_F(AutofillSaveIbanBottomSheetBridgeTest,
   bridge().RequestShowContent(
       AutofillSaveIbanUiInfo::CreateForLocalSave(kSecondIban),
       CreateDelegate(&second_result));
-  bridge().OnUiCanceled(jni_zero::AttachCurrentThread());
+  bridge().OnUiCanceled();
 
   EXPECT_THAT(first_result,
               testing::Optional(testing::Pair(
@@ -149,7 +148,7 @@ TEST_F(AutofillSaveIbanBottomSheetBridgeTest,
   EXPECT_FALSE(result.has_value());
 
   // Had the delegate been kept, this would run its callback with kDeclined.
-  bridge().OnUiCanceled(jni_zero::AttachCurrentThread());
+  bridge().OnUiCanceled();
   EXPECT_FALSE(result.has_value());
 }
 
@@ -162,7 +161,7 @@ TEST_F(AutofillSaveIbanBottomSheetBridgeTest, Hide_DropsPendingDelegate) {
   bridge().Hide();
   EXPECT_FALSE(result.has_value());
 
-  bridge().OnUiCanceled(jni_zero::AttachCurrentThread());
+  bridge().OnUiCanceled();
   EXPECT_FALSE(result.has_value());
 }
 
@@ -186,13 +185,13 @@ TEST_F(AutofillSaveIbanBottomSheetBridgeTest,
       InjectTestDeviceLockBridge(*delegate);
   bridge().SetSaveIbanDelegateForTesting(std::move(delegate));
 
-  bridge().OnUiAccepted(jni_zero::AttachCurrentThread(), u"");
+  bridge().OnUiAccepted(/*user_provided_nickname=*/u"");
   device_lock_bridge.SimulateFinishedCheckingDeviceLockRequirements(
       /*are_device_lock_requirements_met=*/true);
   EXPECT_TRUE(callback_run);
 
   // The delegate is gone; a late UI event must be a no-op.
-  bridge().OnUiCanceled(jni_zero::AttachCurrentThread());
+  bridge().OnUiCanceled();
 }
 
 }  // namespace

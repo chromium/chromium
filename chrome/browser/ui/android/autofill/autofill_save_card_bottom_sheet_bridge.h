@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_SAVE_CARD_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_SAVE_CARD_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include <memory>
 
+#include "chrome/android/chrome_jni_headers/AutofillSaveCardBottomSheetBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class TabModel;
@@ -65,13 +64,13 @@ class AutofillSaveCardBottomSheetBridge {
  protected:
   // Used in tests to inject dependencies.
   explicit AutofillSaveCardBottomSheetBridge(
-      jni_zero::ScopedJavaGlobalRef<jobject>
+      jni_zero::ScopedJavaGlobalRef<JAutofillSaveCardBottomSheetBridge>
           java_autofill_save_card_bottom_sheet_bridge);
 
  private:
   void ResetSaveCardDelegate();
 
-  jni_zero::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<JAutofillSaveCardBottomSheetBridge>
       java_autofill_save_card_bottom_sheet_bridge_;
   std::unique_ptr<AutofillSaveCardDelegateAndroid> save_card_delegate_;
 };

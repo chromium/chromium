@@ -5,10 +5,9 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_CARD_EXPIRATION_DATE_FIX_FLOW_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_CARD_EXPIRATION_DATE_FIX_FLOW_VIEW_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/AutofillExpirationDateFixFlowBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/card_expiration_date_fix_flow_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -34,10 +33,8 @@ class CardExpirationDateFixFlowViewAndroid
 
   ~CardExpirationDateFixFlowViewAndroid() override;
 
-  void OnUserAccept(JNIEnv* env,
-                    const std::u16string& month,
-                    const std::u16string& year);
-  void OnUserDismiss(JNIEnv* env);
+  void OnUserAccept(const std::u16string& month, const std::u16string& year);
+  void OnUserDismiss();
 
   // CardExpirationDateFixFlowView implementation.
   void Show() override;
@@ -46,7 +43,8 @@ class CardExpirationDateFixFlowViewAndroid
  private:
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillExpirationDateFixFlowBridge>
+      java_object_;
 
   raw_ptr<CardExpirationDateFixFlowController> controller_;
 

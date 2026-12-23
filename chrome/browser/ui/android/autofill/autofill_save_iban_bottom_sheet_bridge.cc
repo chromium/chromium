@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_save_iban_bottom_sheet_bridge.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/jni_string.h"
@@ -24,10 +26,9 @@ namespace autofill {
 
 namespace {
 
-static jni_zero::ScopedJavaLocalRef<jobject> ConvertUiInfoToJavaObject(
-    JNIEnv* env,
-    const AutofillSaveIbanUiInfo& ui_info) {
-  return Java_AutofillSaveIbanUiInfo_Constructor(
+static jni_zero::ScopedJavaLocalRef<JAutofillSaveIbanUiInfo>
+ConvertUiInfoToJavaObject(JNIEnv* env, const AutofillSaveIbanUiInfo& ui_info) {
+  return AutofillSaveIbanUiInfoJni::New(
       env, ui_info.accept_text, ui_info.cancel_text, ui_info.description_text,
       ui_info.iban_value, ui_info.is_server_save, ui_info.legal_message_lines,
       ResourceMapper::MapToJavaDrawableId(ui_info.logo_icon_id),
@@ -42,16 +43,15 @@ AutofillSaveIbanBottomSheetBridge::AutofillSaveIbanBottomSheetBridge(
   CHECK(window_android);
   CHECK(tab_model);
   java_autofill_save_iban_bottom_sheet_bridge_ =
-      Java_AutofillSaveIbanBottomSheetBridge_Constructor(
+      AutofillSaveIbanBottomSheetBridgeJni::New(
           jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
           window_android->GetJavaObject(), tab_model->GetJavaObject());
 }
 
 AutofillSaveIbanBottomSheetBridge::~AutofillSaveIbanBottomSheetBridge() {
   if (java_autofill_save_iban_bottom_sheet_bridge_) {
-    Java_AutofillSaveIbanBottomSheetBridge_destroy(
-        jni_zero::AttachCurrentThread(),
-        java_autofill_save_iban_bottom_sheet_bridge_);
+    java_autofill_save_iban_bottom_sheet_bridge_->destroy(
+        jni_zero::AttachCurrentThread());
   }
 }
 
@@ -73,9 +73,8 @@ void AutofillSaveIbanBottomSheetBridge::RequestShowContent(
   save_iban_delegate_ = std::move(delegate);
   // The delegate is set before the call because Java may synchronously
   // report the UI as ignored when the bottom sheet controller refuses it.
-  if (!Java_AutofillSaveIbanBottomSheetBridge_requestShowContent(
-          env, java_autofill_save_iban_bottom_sheet_bridge_,
-          ConvertUiInfoToJavaObject(env, ui_info))) {
+  if (!java_autofill_save_iban_bottom_sheet_bridge_->requestShowContent(
+          env, ConvertUiInfoToJavaObject(env, ui_info))) {
     // No prompt could be created. Drop the delegate without running its
     // callback so that later prompts are not blocked.
     ResetSaveIbanDelegate();
@@ -84,21 +83,19 @@ void AutofillSaveIbanBottomSheetBridge::RequestShowContent(
 
 void AutofillSaveIbanBottomSheetBridge::Hide() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutofillSaveIbanBottomSheetBridge_hide(
-      env, java_autofill_save_iban_bottom_sheet_bridge_);
+  java_autofill_save_iban_bottom_sheet_bridge_->hide(env);
   // Hiding dismisses whatever prompt is currently showing without a user
   // decision. Drop its delegate so that it cannot block later prompts.
   ResetSaveIbanDelegate();
 }
 
 AutofillSaveIbanBottomSheetBridge::AutofillSaveIbanBottomSheetBridge(
-    jni_zero::ScopedJavaGlobalRef<jobject>
+    jni_zero::ScopedJavaGlobalRef<JAutofillSaveIbanBottomSheetBridge>
         java_autofill_save_iban_bottom_sheet_bridge)
     : java_autofill_save_iban_bottom_sheet_bridge_(
           java_autofill_save_iban_bottom_sheet_bridge) {}
 
 void AutofillSaveIbanBottomSheetBridge::OnUiAccepted(
-    JNIEnv* env,
     const std::u16string& user_provided_nickname) {
   if (save_iban_delegate_) {
     save_iban_delegate_->OnUiAccepted(
@@ -109,14 +106,14 @@ void AutofillSaveIbanBottomSheetBridge::OnUiAccepted(
   }
 }
 
-void AutofillSaveIbanBottomSheetBridge::OnUiCanceled(JNIEnv* env) {
+void AutofillSaveIbanBottomSheetBridge::OnUiCanceled() {
   if (save_iban_delegate_) {
     save_iban_delegate_->OnUiCanceled();
   }
   ResetSaveIbanDelegate();
 }
 
-void AutofillSaveIbanBottomSheetBridge::OnUiIgnored(JNIEnv* env) {
+void AutofillSaveIbanBottomSheetBridge::OnUiIgnored() {
   if (save_iban_delegate_) {
     save_iban_delegate_->OnUiIgnored();
   }

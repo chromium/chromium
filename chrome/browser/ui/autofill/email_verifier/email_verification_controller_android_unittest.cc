@@ -46,10 +46,8 @@ class MockEmailVerificationBottomSheetBridge
       content::WebContents* web_contents)
       : EmailVerificationBottomSheetBridge(web_contents) {
     ON_CALL(*this, HideJavaBottomSheet).WillByDefault([this]() {
-      OnUiDismissed(
-          /*env=*/nullptr,
-          static_cast<int>(
-              AutofillClient::EmailVerificationPermissionUiStatus::kOther));
+      OnUiDismissed(static_cast<int>(
+          AutofillClient::EmailVerificationPermissionUiStatus::kOther));
     });
   }
   ~MockEmailVerificationBottomSheetBridge() override = default;
@@ -131,7 +129,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
   EXPECT_CALL(
       ui_callback,
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
   EXPECT_TRUE(test_api(*evp_controller_).loading_start_time().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.PermissionUi.Status",
@@ -203,10 +201,8 @@ TEST_F(EmailVerificationControllerAndroidTest,
   EXPECT_CALL(
       ui_callback,
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kDeclined));
-  bridge_->OnUiDismissed(
-      /*env=*/nullptr,
-      static_cast<int>(
-          AutofillClient::EmailVerificationPermissionUiStatus::kDeclined));
+  bridge_->OnUiDismissed(static_cast<int>(
+      AutofillClient::EmailVerificationPermissionUiStatus::kDeclined));
   EXPECT_FALSE(test_api(*evp_controller_).loading_start_time().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.PermissionUi.Status",
@@ -223,16 +219,14 @@ TEST_F(EmailVerificationControllerAndroidTest,
   base::HistogramTester histogram_tester;
   ShowPopup();
 
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
   EXPECT_TRUE(test_api(*evp_controller_).loading_start_time().has_value());
 
   // User swipes away the bottom sheet at 100ms while loading. This must not
   // record a second permission UI status sample.
   task_environment()->FastForwardBy(base::Milliseconds(100));
-  bridge_->OnUiDismissed(
-      /*env=*/nullptr,
-      static_cast<int>(
-          AutofillClient::EmailVerificationPermissionUiStatus::kUserAborted));
+  bridge_->OnUiDismissed(static_cast<int>(
+      AutofillClient::EmailVerificationPermissionUiStatus::kUserAborted));
   EXPECT_FALSE(test_api(*evp_controller_).loading_start_time().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.PermissionUi.Status",
@@ -257,7 +251,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
        BottomSheetDismissedAfterResponseFiresPendingToast) {
   ShowPopup();
 
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
 
   // Response arrives at 200ms (< 800ms), scheduling hide_popup_timer_ for the
   // remaining 600ms.
@@ -270,10 +264,8 @@ TEST_F(EmailVerificationControllerAndroidTest,
   // fires immediately instead of waiting another 500ms.
   task_environment()->FastForwardBy(base::Milliseconds(100));
   EXPECT_CALL(mock_message_controller_, Show);
-  bridge_->OnUiDismissed(
-      /*env=*/nullptr,
-      static_cast<int>(
-          AutofillClient::EmailVerificationPermissionUiStatus::kUserAborted));
+  bridge_->OnUiDismissed(static_cast<int>(
+      AutofillClient::EmailVerificationPermissionUiStatus::kUserAborted));
   EXPECT_FALSE(test_api(*evp_controller_).is_hide_popup_timer_running());
 }
 
@@ -281,16 +273,14 @@ TEST_F(EmailVerificationControllerAndroidTest,
        BottomSheetClosedUnexpectedlyClearsLoadingTimer) {
   ShowPopup();
 
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
   EXPECT_TRUE(test_api(*evp_controller_).loading_start_time().has_value());
 
   // Bottom sheet closed unexpectedly (e.g. tab backgrounded/destroyed) while
   // loading.
   task_environment()->FastForwardBy(base::Milliseconds(100));
-  bridge_->OnUiDismissed(
-      /*env=*/nullptr,
-      static_cast<int>(
-          AutofillClient::EmailVerificationPermissionUiStatus::kOther));
+  bridge_->OnUiDismissed(static_cast<int>(
+      AutofillClient::EmailVerificationPermissionUiStatus::kOther));
   EXPECT_FALSE(test_api(*evp_controller_).loading_start_time().has_value());
 
   // When response arrives, hiding does not wait and does not call Hide() again.
@@ -304,7 +294,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
        ShowPopupFlushesPendingHidePopupTimer) {
   ShowPopup();
 
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
 
   // First flow completes at 200ms (< 800ms), starting hide_popup_timer_.
   task_environment()->FastForwardBy(base::Milliseconds(200));
@@ -327,7 +317,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
   base::HistogramTester histogram_tester;
   ShowPopup();
 
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
   EXPECT_TRUE(test_api(*evp_controller_).loading_start_time().has_value());
 
   // While the first request is still in-flight at 100ms, an overlapping
@@ -389,7 +379,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
   EXPECT_CALL(
       ui_callback,
       Run(AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
 
   // Destroying the controller while loading runs the bridge destructor's
   // dismissal callback, which must not record a second status sample.
@@ -404,7 +394,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
   ShowPopup();
 
   EXPECT_CALL(open_settings_callback_, Run);
-  bridge_->OnSettingsLinkClicked(/*env=*/nullptr);
+  bridge_->OnSettingsLinkClicked();
 }
 
 TEST_F(EmailVerificationControllerAndroidTest,
@@ -451,7 +441,7 @@ TEST_F(EmailVerificationControllerAndroidTest,
        ShowVerifiedToastDelaysDisplayForMinimumLoadingDuration) {
   ShowPopup();
 
-  bridge_->OnUiAccepted(/*env=*/nullptr);
+  bridge_->OnUiAccepted();
 
   // Verification response arrives at 200ms (< 800ms).
   task_environment()->FastForwardBy(base::Milliseconds(200));

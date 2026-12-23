@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_keyboard_accessory_view_impl.h"
 
+#include <jni.h>
+
 #include <string>
 #include <utility>
 #include <variant>
@@ -125,13 +127,12 @@ bool IsSuggestionTypeEligibleForKeyboardAccessory(SuggestionType type) {
 AutofillKeyboardAccessoryViewImpl::AutofillKeyboardAccessoryViewImpl(
     base::WeakPtr<AutofillKeyboardAccessoryController> controller)
     : controller_(controller) {
-  java_object_.Reset(Java_AutofillKeyboardAccessoryViewBridge_create(
+  java_object_.Reset(AutofillKeyboardAccessoryViewBridgeJni::create(
       jni_zero::AttachCurrentThread()));
 }
 
 AutofillKeyboardAccessoryViewImpl::~AutofillKeyboardAccessoryViewImpl() {
-  Java_AutofillKeyboardAccessoryViewBridge_resetNativeViewPointer(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->resetNativeViewPointer(jni_zero::AttachCurrentThread());
 }
 
 bool AutofillKeyboardAccessoryViewImpl::Initialize() {
@@ -146,16 +147,14 @@ bool AutofillKeyboardAccessoryViewImpl::Initialize() {
   if (!window_android) {
     return false;  // The window might not be attached (yet or anymore).
   }
-  Java_AutofillKeyboardAccessoryViewBridge_init(
-      jni_zero::AttachCurrentThread(), java_object_, jni_zero::MakeRaw(this),
-      window_android);
+  java_object_->init(jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
+                     window_android);
   return true;
 }
 
 void AutofillKeyboardAccessoryViewImpl::Hide() {
   TRACE_EVENT0("passwords", "AutofillKeyboardAccessoryView::Hide");
-  Java_AutofillKeyboardAccessoryViewBridge_dismiss(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->dismiss(jni_zero::AttachCurrentThread());
 }
 
 void AutofillKeyboardAccessoryViewImpl::Show() {
@@ -214,22 +213,26 @@ void AutofillKeyboardAccessoryViewImpl::Show() {
       }
     }
 
-    ScopedJavaLocalRef<jobject> payload;
+    // Both payload classes implement `AutofillSuggestion.Payload`; JNI mirror
+    // types have a flat hierarchy.
+    ScopedJavaLocalRef<JAutofillSuggestion_Payload> payload;
     if (const Suggestion::AutofillProfilePayload* profile_payload =
             std::get_if<Suggestion::AutofillProfilePayload>(
                 &suggestion.payload)) {
-      payload = profile_payload->CreateJavaObject();
+      payload =
+          profile_payload->CreateJavaObject().As<JAutofillSuggestion_Payload>();
     } else if (const auto* ai_payload =
                    std::get_if<Suggestion::AutofillAiPayload>(
                        &suggestion.payload)) {
-      payload = ai_payload->CreateJavaObject();
+      payload =
+          ai_payload->CreateJavaObject().As<JAutofillSuggestion_Payload>();
     }
 
     auto* custom_icon_url =
         std::get_if<Suggestion::CustomIconUrl>(&suggestion.custom_icon);
 
     java_suggestions.push_back(
-        Java_AutofillKeyboardAccessoryViewBridge_createAutofillSuggestion(
+        AutofillKeyboardAccessoryViewBridgeJni::createAutofillSuggestion(
             env, label, sublabel, suggestion.voice_over.value_or(u""),
             android_icon_id, std::to_underlying(suggestion.type),
             controller_->GetRemovalConfirmationText(i, nullptr),
@@ -242,9 +245,9 @@ void AutofillKeyboardAccessoryViewImpl::Show() {
             *suggestion.is_loading, payload, i));
   }
   gfx::RectF bounds = controller_->element_bounds();
-  Java_AutofillKeyboardAccessoryViewBridge_show(
-      env, java_object_, std::move(java_suggestions),
-      Java_AutofillKeyboardAccessoryViewBridge_createFieldBounds(
+  java_object_->show(
+      env, std::move(java_suggestions),
+      AutofillKeyboardAccessoryViewBridgeJni::createFieldBounds(
           env, bounds.x(), bounds.y(), bounds.right(), bounds.bottom()));
 }
 
@@ -256,9 +259,8 @@ void AutofillKeyboardAccessoryViewImpl::ConfirmDeletion(
     base::OnceCallback<void(bool)> deletion_callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   deletion_callback_ = std::move(deletion_callback);
-  Java_AutofillKeyboardAccessoryViewBridge_confirmDeletion(
-      env, java_object_, confirmation_title, confirmation_body,
-      confirmation_body_link, confirm_button_text);
+  java_object_->confirmDeletion(env, confirmation_title, confirmation_body,
+                                confirmation_body_link, confirm_button_text);
 }
 
 void AutofillKeyboardAccessoryViewImpl::ShowAutofillAiSuggestionDetails(
@@ -271,8 +273,8 @@ void AutofillKeyboardAccessoryViewImpl::ShowAutofillAiSuggestionDetails(
     base::OnceCallback<void(bool)> suppression_callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   autofill_ai_suppression_callback_ = std::move(suppression_callback);
-  Java_AutofillKeyboardAccessoryViewBridge_showAutofillAiSuggestionDetails(
-      env, java_object_, title, body, confirm_button_text, primary_button_text,
+  java_object_->showAutofillAiSuggestionDetails(
+      env, title, body, confirm_button_text, primary_button_text,
       base::ToVector(sources, [](const auto& source) {
         return AutofillAiSourceAttributionInfo(source);
       }));

@@ -52,18 +52,15 @@ namespace {
 
 AccessorySheetField ConvertJavaUserInfoField(
     JNIEnv* env,
-    JavaRef<jobject> j_field_to_convert) {
+    JavaRef<JUserInfoField> j_field_to_convert) {
   autofill::AccessorySuggestionType suggestion_type =
-      Java_UserInfoField_getSuggestionType(env, j_field_to_convert);
-  std::u16string display_text =
-      Java_UserInfoField_getDisplayText(env, j_field_to_convert);
-  std::u16string text_to_fill =
-      Java_UserInfoField_getTextToFill(env, j_field_to_convert);
-  std::u16string a11y_description =
-      Java_UserInfoField_getA11yDescription(env, j_field_to_convert);
-  std::string id = Java_UserInfoField_getId(env, j_field_to_convert);
-  bool is_obfuscated = Java_UserInfoField_isObfuscated(env, j_field_to_convert);
-  bool selectable = Java_UserInfoField_isSelectable(env, j_field_to_convert);
+      j_field_to_convert->getSuggestionType(env);
+  std::u16string display_text = j_field_to_convert->getDisplayText(env);
+  std::u16string text_to_fill = j_field_to_convert->getTextToFill(env);
+  std::u16string a11y_description = j_field_to_convert->getA11yDescription(env);
+  std::string id = j_field_to_convert->getId(env);
+  bool is_obfuscated = j_field_to_convert->isObfuscated(env);
+  bool selectable = j_field_to_convert->isSelectable(env);
   return AccessorySheetField::Builder()
       .SetSuggestionType(suggestion_type)
       .SetDisplayText(std::move(display_text))
@@ -80,8 +77,9 @@ AccessorySheetField ConvertJavaUserInfoField(
 // the java_object can always be used, even if the controller has been
 // dismissed.
 // TODO(crbug.com/40858913): Pass a delegate/callback and not the bridge object.
-ScopedJavaGlobalRef<jobject> ConvertAccessorySheetDataToJavaObject(
-    ScopedJavaGlobalRef<jobject> java_object,
+ScopedJavaGlobalRef<JKeyboardAccessoryData_AccessorySheetData>
+ConvertAccessorySheetDataToJavaObject(
+    ScopedJavaGlobalRef<JManualFillingComponentBridge> java_object,
     AccessorySheetData tab_data) {
   // Keep the ManualFillingViewAndroid:: prefix for easier trace comparison.
   TRACE_EVENT0(
@@ -89,37 +87,37 @@ ScopedJavaGlobalRef<jobject> ConvertAccessorySheetDataToJavaObject(
       "ManualFillingViewAndroid::ConvertAccessorySheetDataToJavaObject");
   CHECK(java_object, base::NotFatalUntil::M162);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaGlobalRef<jobject> j_tab_data;
-  j_tab_data.Reset(Java_ManualFillingComponentBridge_createAccessorySheetData(
+  ScopedJavaGlobalRef<JKeyboardAccessoryData_AccessorySheetData> j_tab_data;
+  j_tab_data.Reset(ManualFillingComponentBridgeJni::createAccessorySheetData(
       env, tab_data.get_sheet_type(), tab_data.user_info_title(),
       tab_data.warning()));
 
   if (tab_data.option_toggle().has_value()) {
     const autofill::OptionToggle& toggle = tab_data.option_toggle().value();
-    Java_ManualFillingComponentBridge_addOptionToggleToAccessorySheetData(
-        env, java_object, j_tab_data, toggle.display_text(),
-        toggle.is_enabled(), toggle.accessory_action());
+    java_object->addOptionToggleToAccessorySheetData(
+        env, j_tab_data, toggle.display_text(), toggle.is_enabled(),
+        toggle.accessory_action());
   }
 
   for (const autofill::PasskeySection& passkey_section :
        tab_data.passkey_section_list()) {
-    Java_ManualFillingComponentBridge_addPasskeySectionToAccessorySheetData(
-        env, java_object, j_tab_data, tab_data.get_sheet_type(),
+    java_object->addPasskeySectionToAccessorySheetData(
+        env, j_tab_data, tab_data.get_sheet_type(),
         passkey_section.display_name(), passkey_section.passkey_id());
   }
 
   for (const UserInfo& user_info : tab_data.user_info_list()) {
-    ScopedJavaLocalRef<jobject> j_user_info =
-        Java_ManualFillingComponentBridge_addUserInfoToAccessorySheetData(
-            env, java_object, j_tab_data, user_info.origin(),
+    ScopedJavaLocalRef<JKeyboardAccessoryData_UserInfo> j_user_info =
+        java_object->addUserInfoToAccessorySheetData(
+            env, j_tab_data, user_info.origin(),
             user_info.is_exact_match().value(), user_info.icon_url(),
             user_info.is_backup_credential().value());
     for (const AccessorySheetField& field : user_info.fields()) {
-      Java_ManualFillingComponentBridge_addFieldToUserInfo(
-          env, java_object, j_user_info, tab_data.get_sheet_type(),
-          field.suggestion_type(), field.display_text(), field.text_to_fill(),
-          field.a11y_description(), field.id(), field.icon_id(),
-          field.is_obfuscated(), field.selectable());
+      java_object->addFieldToUserInfo(
+          env, j_user_info, tab_data.get_sheet_type(), field.suggestion_type(),
+          field.display_text(), field.text_to_fill(), field.a11y_description(),
+          field.id(), field.icon_id(), field.is_obfuscated(),
+          field.selectable());
     }
   }
 
@@ -127,8 +125,8 @@ ScopedJavaGlobalRef<jobject> ConvertAccessorySheetDataToJavaObject(
        tab_data.promo_code_info_list()) {
     const AccessorySheetField& promo_code = promo_code_info.promo_code();
     const std::u16string& detailsText = promo_code_info.details_text();
-    Java_ManualFillingComponentBridge_addPromoCodeInfoToAccessorySheetData(
-        env, java_object, j_tab_data, tab_data.get_sheet_type(),
+    java_object->addPromoCodeInfoToAccessorySheetData(
+        env, j_tab_data, tab_data.get_sheet_type(),
         promo_code.suggestion_type(), promo_code.display_text(),
         promo_code.text_to_fill(), promo_code.a11y_description(),
         promo_code.id(), promo_code.is_obfuscated(), detailsText);
@@ -136,24 +134,24 @@ ScopedJavaGlobalRef<jobject> ConvertAccessorySheetDataToJavaObject(
 
   for (const autofill::IbanInfo& iban_info : tab_data.iban_info_list()) {
     const AccessorySheetField& value = iban_info.value();
-    Java_ManualFillingComponentBridge_addIbanInfoToAccessorySheetData(
-        env, java_object, j_tab_data, tab_data.get_sheet_type(),
-        value.suggestion_type(), value.id(), value.display_text(),
-        value.text_to_fill(), value.selectable());
+    java_object->addIbanInfoToAccessorySheetData(
+        env, j_tab_data, tab_data.get_sheet_type(), value.suggestion_type(),
+        value.id(), value.display_text(), value.text_to_fill(),
+        value.selectable());
   }
 
   for (const autofill::LoyaltyCardInfo& loyalty_card_info :
        tab_data.loyalty_card_info_list()) {
-    Java_ManualFillingComponentBridge_addLoyaltyCardInfoToAccessorySheetData(
-        env, java_object, j_tab_data, tab_data.get_sheet_type(),
+    java_object->addLoyaltyCardInfoToAccessorySheetData(
+        env, j_tab_data, tab_data.get_sheet_type(),
         loyalty_card_info.value().suggestion_type(),
         loyalty_card_info.merchant_name(), loyalty_card_info.program_logo_url(),
         loyalty_card_info.value().display_text());
   }
 
   for (const FooterCommand& footer_command : tab_data.footer_commands()) {
-    Java_ManualFillingComponentBridge_addFooterCommandToAccessorySheetData(
-        env, java_object, j_tab_data, footer_command.display_text(),
+    java_object->addFooterCommandToAccessorySheetData(
+        env, j_tab_data, footer_command.display_text(),
         footer_command.accessory_action());
   }
   return j_tab_data;
@@ -170,8 +168,7 @@ ManualFillingViewAndroid::~ManualFillingViewAndroid() {
   if (!java_object_internal_) {
     return;  // No work to do.
   }
-  Java_ManualFillingComponentBridge_destroy(jni_zero::AttachCurrentThread(),
-                                            java_object_internal_);
+  java_object_internal_->destroy(jni_zero::AttachCurrentThread());
   java_object_internal_.Reset();
 }
 
@@ -182,22 +179,26 @@ void ManualFillingViewAndroid::OnItemsAvailable(AccessorySheetData data) {
         FROM_HERE,
         base::BindOnce(&ConvertAccessorySheetDataToJavaObject, obj,
                        std::move(data)),
-        base::BindOnce(&Java_ManualFillingComponentBridge_onItemsAvailable,
-                       jni_zero::AttachCurrentThread(), obj));
+        base::BindOnce(
+            [](ScopedJavaGlobalRef<JManualFillingComponentBridge> java_object,
+               ScopedJavaGlobalRef<JKeyboardAccessoryData_AccessorySheetData>
+                   j_tab_data) {
+              java_object->onItemsAvailable(jni_zero::AttachCurrentThread(),
+                                            j_tab_data);
+            },
+            obj));
   }
 }
 
 void ManualFillingViewAndroid::CloseAccessorySheet() {
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_closeAccessorySheet(
-        jni_zero::AttachCurrentThread(), obj);
+    obj->closeAccessorySheet(jni_zero::AttachCurrentThread());
   }
 }
 
 void ManualFillingViewAndroid::SwapSheetWithKeyboard() {
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_swapSheetWithKeyboard(
-        jni_zero::AttachCurrentThread(), obj);
+    obj->swapSheetWithKeyboard(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -206,47 +207,42 @@ void ManualFillingViewAndroid::Show(
     ShouldShowOnLargeFormFactor should_show_on_large_form_factor) {
   TRACE_EVENT0("passwords", "ManualFillingViewAndroid::Show");
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_show(
-        jni_zero::AttachCurrentThread(), obj, wait_for_keyboard.value(),
-        should_show_on_large_form_factor.value());
+    obj->show(jni_zero::AttachCurrentThread(), wait_for_keyboard.value(),
+              should_show_on_large_form_factor.value());
   }
 }
 
 void ManualFillingViewAndroid::Hide() {
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_hide(jni_zero::AttachCurrentThread(),
-                                           obj);
+    obj->hide(jni_zero::AttachCurrentThread());
   }
 }
 
 void ManualFillingViewAndroid::ShowAccessorySheetTab(
     const autofill::AccessoryTabType& tab_type) {
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_showAccessorySheetTab(
-        jni_zero::AttachCurrentThread(), obj, tab_type);
+    obj->showAccessorySheetTab(jni_zero::AttachCurrentThread(), tab_type);
   }
 }
 
 void ManualFillingViewAndroid::SetSelectedSuggestion(
     std::optional<int> suggestion_index) {
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_setSelectedSuggestion(
-        jni_zero::AttachCurrentThread(), obj, suggestion_index);
+    obj->setSelectedSuggestion(jni_zero::AttachCurrentThread(),
+                               suggestion_index);
   }
 }
 
 bool ManualFillingViewAndroid::Navigate(autofill::NavigationAction action) {
   if (auto obj = GetOrCreateJavaObject()) {
-    return Java_ManualFillingComponentBridge_navigate(
-        jni_zero::AttachCurrentThread(), obj, action);
+    return obj->navigate(jni_zero::AttachCurrentThread(), action);
   }
   return false;
 }
 
 bool ManualFillingViewAndroid::AcceptFallback() {
   if (auto obj = GetOrCreateJavaObject()) {
-    return Java_ManualFillingComponentBridge_acceptFallback(
-        jni_zero::AttachCurrentThread(), obj);
+    return obj->acceptFallback(jni_zero::AttachCurrentThread());
   }
   return false;
 }
@@ -258,15 +254,15 @@ void ManualFillingViewAndroid::OnAccessoryActionAvailabilityChanged(
     return;
   }
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_onAccessoryActionAvailabilityChanged(
-        jni_zero::AttachCurrentThread(), obj, shouldShowAction.value(), action);
+    obj->onAccessoryActionAvailabilityChanged(jni_zero::AttachCurrentThread(),
+                                              shouldShowAction.value(), action);
   }
 }
 
 void ManualFillingViewAndroid::OnFillingTriggered(
     JNIEnv* env,
     autofill::AccessoryTabType tab_type,
-    JavaRef<jobject> j_user_info_field) {
+    JavaRef<JUserInfoField> j_user_info_field) {
   controller_->OnFillingTriggered(
       tab_type, ConvertJavaUserInfoField(env, j_user_info_field));
 }
@@ -301,7 +297,8 @@ void ManualFillingViewAndroid::OnViewDestroyed() {
   java_object_internal_.Reset();
 }
 
-ScopedJavaGlobalRef<jobject> ManualFillingViewAndroid::GetOrCreateJavaObject() {
+ScopedJavaGlobalRef<JManualFillingComponentBridge>
+ManualFillingViewAndroid::GetOrCreateJavaObject() {
   if (java_object_internal_) {
     return java_object_internal_;
   }
@@ -309,7 +306,7 @@ ScopedJavaGlobalRef<jobject> ManualFillingViewAndroid::GetOrCreateJavaObject() {
       controller_->container_view()->GetWindowAndroid() == nullptr) {
     return nullptr;  // No window attached (yet or anymore).
   }
-  java_object_internal_.Reset(Java_ManualFillingComponentBridge_create(
+  java_object_internal_.Reset(ManualFillingComponentBridgeJni::create(
       jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
       controller_->container_view()->GetWindowAndroid(), web_contents_));
   return java_object_internal_;

@@ -5,9 +5,8 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_PAYMENTS_CHURNED_USERS_BOTTOM_SHEET_BRIDGE_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_PAYMENTS_CHURNED_USERS_BOTTOM_SHEET_BRIDGE_H_
 
-#include <jni.h>
-
 #include "base/functional/callback.h"
+#include "chrome/browser/autofill/android/jni_headers/AutofillPaymentsChurnedUsersBottomSheetBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -36,16 +35,17 @@ class AutofillPaymentsChurnedUsersBottomSheetBridge {
       base::OnceClosure show_confirmation_callback);
 
   // -- JNI calls bridged from Java --
-  void OnUiAccepted(JNIEnv* env);
-  void OnShowConfirmation(JNIEnv* env);
-  void OnUiCanceled(JNIEnv* env);
-  void OnUiDismissed(JNIEnv* env);
-  void OnUiNotShown(JNIEnv* env);
+  void OnUiAccepted();
+  void OnShowConfirmation();
+  void OnUiCanceled();
+  void OnUiDismissed();
+  void OnUiNotShown();
 
  private:
   friend class AutofillPaymentsChurnedUsersBottomSheetBridgeTestApi;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillPaymentsChurnedUsersBottomSheetBridge>
+      java_object_;
   base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback_;
   base::OnceClosure show_confirmation_callback_;
 };

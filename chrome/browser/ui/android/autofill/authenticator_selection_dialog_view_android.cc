@@ -38,8 +38,7 @@ AuthenticatorSelectionDialogViewAndroid::
 AuthenticatorSelectionDialogViewAndroid::
     ~AuthenticatorSelectionDialogViewAndroid() {
   if (java_object_) {
-    Java_AuthenticatorSelectionDialogBridge_clearNativePtr(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->clearNativePtr(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -51,7 +50,7 @@ void AuthenticatorSelectionDialogViewAndroid::Dismiss(bool user_closed_dialog,
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (java_object_) {
-    Java_AuthenticatorSelectionDialogBridge_dismiss(env, java_object_);
+    java_object_->dismiss(env);
   } else {
     delete this;
   }
@@ -85,27 +84,26 @@ bool AuthenticatorSelectionDialogViewAndroid::ShowDialog(
 
   std::vector<CardUnmaskChallengeOption> options =
       controller_->GetChallengeOptions();
-  ScopedJavaLocalRef<jobject> authOptions =
+  ScopedJavaLocalRef<JList<JAuthenticatorOption>> authOptions =
       CreateJavaAuthenticatorOptions(env, options);
 
-  java_object_.Reset(Java_AuthenticatorSelectionDialogBridge_create(
+  java_object_.Reset(AuthenticatorSelectionDialogBridgeJni::create(
       env, jni_zero::MakeRaw(this), window_android));
 
   if (java_object_.is_null()) {
     return false;
   }
 
-  Java_AuthenticatorSelectionDialogBridge_show(env, java_object_, authOptions);
+  java_object_->show(env, authOptions);
   return true;
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JList<JAuthenticatorOption>>
 AuthenticatorSelectionDialogViewAndroid::CreateJavaAuthenticatorOptions(
     JNIEnv* env,
     const std::vector<CardUnmaskChallengeOption>& options) {
-  ScopedJavaLocalRef<jobject> jlist =
-      Java_AuthenticatorSelectionDialogBridge_createAuthenticatorOptionList(
-          env);
+  ScopedJavaLocalRef<JList<JAuthenticatorOption>> jlist =
+      AuthenticatorSelectionDialogBridgeJni::createAuthenticatorOptionList(env);
 
   for (const auto& option : options) {
     CreateJavaAuthenticatorOptionAndAddToList(env, jlist, option);
@@ -117,10 +115,10 @@ AuthenticatorSelectionDialogViewAndroid::CreateJavaAuthenticatorOptions(
 void AuthenticatorSelectionDialogViewAndroid::
     CreateJavaAuthenticatorOptionAndAddToList(
         JNIEnv* env,
-        ScopedJavaLocalRef<jobject> jlist,
+        jni_zero::JavaRef<JList<JAuthenticatorOption>> jlist,
         const CardUnmaskChallengeOption& option) {
   std::u16string title = controller_->GetAuthenticationModeLabel(option);
-  Java_AuthenticatorSelectionDialogBridge_createAuthenticatorOptionAndAddToList(
+  AuthenticatorSelectionDialogBridgeJni::createAuthenticatorOptionAndAddToList(
       env, jlist, title, option.id.value(), option.challenge_info,
       static_cast<int>(option.type));
 }

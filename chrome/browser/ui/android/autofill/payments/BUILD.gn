@@ -8,9 +8,9 @@ source_set("payments") {
     "payments_window_bridge.h",
     "payments_window_delegate.h",
   ]
+  public_deps = [ "//chrome/browser/ui/android/autofill/internal:jni_headers" ]
   deps = [
     "//base",
-    "//chrome/browser/ui/android/autofill/internal:jni_headers",
     "//content/public/browser",
     "//url",
   ]

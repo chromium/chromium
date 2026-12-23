@@ -5,15 +5,14 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_VIRTUAL_CARD_UTILS_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_VIRTUAL_CARD_UTILS_H_
 
-#include <jni.h>
-
+#include "chrome/android/chrome_jni_headers/VirtualCardEnrollmentFields_shared_jni.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
 // Converts VirtualCardEnrollmentFields native object to it's Java counterpart.
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JVirtualCardEnrollmentFields>
 CreateVirtualCardEnrollmentFieldsJavaObject(
     VirtualCardEnrollmentFields* virtual_card_enrollment_fields);
 

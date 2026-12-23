@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
 
+#include <jni.h>
+
 #include "components/autofill/android/payments/legal_message_line_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -18,9 +20,8 @@ AutofillWalletReminderNoticeBottomSheetBridge::
         ui::WindowAndroid* window_android) {
   if (window_android && window_android->GetJavaObject()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_object_ =
-        Java_AutofillWalletReminderNoticeBottomSheetBridge_Constructor(
-            env, window_android->GetJavaObject());
+    java_object_ = AutofillWalletReminderNoticeBottomSheetBridgeJni::New(
+        env, window_android->GetJavaObject());
   }
 }
 
@@ -28,8 +29,7 @@ AutofillWalletReminderNoticeBottomSheetBridge::
     ~AutofillWalletReminderNoticeBottomSheetBridge() {
   if (java_object_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AutofillWalletReminderNoticeBottomSheetBridge_destroy(env,
-                                                               java_object_);
+    java_object_->destroy(env);
   }
 }
 
@@ -37,8 +37,7 @@ void AutofillWalletReminderNoticeBottomSheetBridge::RequestShowContent(
     LegalMessageLines legal_message_lines) {
   if (java_object_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AutofillWalletReminderNoticeBottomSheetBridge_requestShowContent(
-        env, java_object_, legal_message_lines);
+    java_object_->requestShowContent(env, legal_message_lines);
   }
 }
 

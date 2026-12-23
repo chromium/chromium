@@ -28,8 +28,7 @@ AutofillProgressDialogViewAndroid::AutofillProgressDialogViewAndroid(
 
 AutofillProgressDialogViewAndroid::~AutofillProgressDialogViewAndroid() {
   if (!java_object_.is_null()) {
-    Java_AutofillProgressDialogBridge_destroy(jni_zero::AttachCurrentThread(),
-                                              java_object_);
+    java_object_->destroy(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -49,7 +48,8 @@ void AutofillProgressDialogViewAndroid::Dismiss(
 
   // Keep a local referenze to `java_object_` since calling OnDismissed()
   // below will destroy `this`.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object = java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillProgressDialogBridge> java_object =
+      java_object_;
 
   if (controller_) {
     // Call to OnDismissed will destroy `this`.
@@ -59,7 +59,7 @@ void AutofillProgressDialogViewAndroid::Dismiss(
   // Don't "touch" `this` from here on.
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object.is_null()) {
-    Java_AutofillProgressDialogBridge_dismiss(env, java_object);
+    java_object->dismiss(env);
   }
 }
 
@@ -89,13 +89,13 @@ bool AutofillProgressDialogViewAndroid::ShowDialog(
     return false;
   }
 
-  java_object_.Reset(Java_AutofillProgressDialogBridge_create(
+  java_object_.Reset(AutofillProgressDialogBridgeJni::create(
       env, jni_zero::MakeRaw(this), window_android));
 
   if (controller_) {
-    Java_AutofillProgressDialogBridge_showDialog(
-        env, java_object_, controller_->GetLoadingTitle(),
-        controller_->GetLoadingMessage(), controller_->GetCancelButtonLabel());
+    java_object_->showDialog(env, controller_->GetLoadingTitle(),
+                             controller_->GetLoadingMessage(),
+                             controller_->GetCancelButtonLabel());
     return true;
   }
   return false;
@@ -105,8 +105,7 @@ void AutofillProgressDialogViewAndroid::ShowConfirmation(
     std::u16string confirmation_message) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
-    Java_AutofillProgressDialogBridge_showConfirmation(env, java_object_,
-                                                       confirmation_message);
+    java_object_->showConfirmation(env, confirmation_message);
   }
 }
 

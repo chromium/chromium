@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_CARD_UNMASK_PROMPT_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_CARD_UNMASK_PROMPT_VIEW_ANDROID_H_
 
-#include <jni.h>
-
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/android/chrome_jni_headers/CardUnmaskBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_prompt_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -54,10 +53,10 @@ class CardUnmaskPromptViewAndroid : public CardUnmaskPromptView {
   // a is_null() reference if the creation failed. By using this method, the
   // bridge will try to recreate the java object if it failed previously (e.g.
   // because there was no native window available).
-  jni_zero::ScopedJavaGlobalRef<jobject> GetOrCreateJavaObject();
+  jni_zero::ScopedJavaGlobalRef<JCardUnmaskBridge> GetOrCreateJavaObject();
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_internal_;
+  jni_zero::ScopedJavaGlobalRef<JCardUnmaskBridge> java_object_internal_;
 
   raw_ptr<CardUnmaskPromptController> controller_;
   raw_ptr<content::WebContents> web_contents_;

@@ -29,15 +29,14 @@ AutofillErrorDialogViewAndroid::AutofillErrorDialogViewAndroid(
 
 AutofillErrorDialogViewAndroid::~AutofillErrorDialogViewAndroid() {
   if (java_object_) {
-    Java_AutofillErrorDialogBridge_clearNativePtr(
-        jni_zero::AttachCurrentThread(), java_object_);
+    java_object_->clearNativePtr(jni_zero::AttachCurrentThread());
   }
 }
 
 void AutofillErrorDialogViewAndroid::Dismiss() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
-    Java_AutofillErrorDialogBridge_dismiss(env, java_object_);
+    java_object_->dismiss(env);
   } else {
     OnDismissed();
   }
@@ -71,12 +70,12 @@ void AutofillErrorDialogViewAndroid::Show(content::WebContents* web_contents) {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_AutofillErrorDialogBridge_create(
+  java_object_.Reset(AutofillErrorDialogBridgeJni::create(
       env, jni_zero::MakeRaw(this), window_android));
 
-  Java_AutofillErrorDialogBridge_show(
-      env, java_object_, controller_->GetTitle(), controller_->GetDescription(),
-      controller_->GetButtonLabel());
+  java_object_->show(env, controller_->GetTitle(),
+                     controller_->GetDescription(),
+                     controller_->GetButtonLabel());
 }
 
 base::WeakPtr<AutofillErrorDialogView> CreateAndShowAutofillErrorDialog(

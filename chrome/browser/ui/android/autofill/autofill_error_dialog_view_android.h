@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_ERROR_DIALOG_VIEW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_AUTOFILL_AUTOFILL_ERROR_DIALOG_VIEW_ANDROID_H_
 
-#include <jni.h>
 #include <stddef.h>
 
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/android/autofill/internal/jni_headers/AutofillErrorDialogBridge_shared_jni.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_view.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -42,7 +42,7 @@ class AutofillErrorDialogViewAndroid : public AutofillErrorDialogView {
   base::WeakPtr<AutofillErrorDialogController> controller_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillErrorDialogBridge> java_object_;
 
   base::WeakPtrFactory<AutofillErrorDialogViewAndroid> weak_ptr_factory_{this};
 };

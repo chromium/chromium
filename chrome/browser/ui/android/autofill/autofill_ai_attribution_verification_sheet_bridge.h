@@ -10,6 +10,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/autofill/android/jni_headers/AutofillAiAttributionVerificationSheetBridge_shared_jni.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -57,7 +58,8 @@ class AutofillAiAttributionVerificationSheetBridge {
   void ResetJavaBridge();
 
   const raw_ref<content::WebContents> web_contents_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JAutofillAiAttributionVerificationSheetBridge>
+      java_bridge_;
   AutofillClient::AutofillAiVerificationDecisionCallback decision_cb_;
 };
 
