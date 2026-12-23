@@ -37,13 +37,6 @@ message ModelConfig {
   ModelMode model = 1 [deprecated = true];
 
   // The 4 fields below control how the model itself is rendered in the menu.
-  // They are labeled in the following screenshots:
-  // Expanded menu, pre-selection:
-  // desktop: https://screenshot.corp.google.com/3vaadchclpgd0
-  // mobile: https://screenshot.corp.google.com/3dorcanm7oj6o
-  // Post-selection: https://screenshot.corp.google.com/6amjnnjrecjc8
-  // The tooltip is optional and is rendered on hover:
-  // https://screenshot.corp.google.com/1sqgc42b0mrp8
   // The rendered label for the model in a menu.
   string menu_label = 2;
   // The label for the model in a chip when the model is selected.
