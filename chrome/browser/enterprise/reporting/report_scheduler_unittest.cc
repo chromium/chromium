@@ -4,8 +4,11 @@
 
 #include "components/enterprise/browser/reporting/report_scheduler.h"
 
+#include <initializer_list>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -40,6 +43,7 @@
 #include "components/enterprise/browser/reporting/report_request.h"
 #include "components/enterprise/browser/reporting/reporting_features.h"
 #include "components/enterprise/browser/reporting/security_signals_service.h"
+#include "components/enterprise/browser/reporting/user_security_signals_service.h"
 #include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/prefs/pref_service.h"
@@ -50,6 +54,7 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/version_info/version_info.h"
 #include "content/public/test/browser_task_environment.h"
+#include "net/cookies/cookie_change_dispatcher.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -91,6 +96,32 @@ constexpr char kUploadTriggerMetricName[] =
     "Enterprise.CloudReportingUploadTrigger";
 constexpr char kSignalsReportingModeMetricName[] =
     "Enterprise.SecurityReport.User.Mode";
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Profile security signals are not supported on ChromeOS.
+class TestProfileReportSchedulerDelegate
+#if BUILDFLAG(IS_ANDROID)
+    : public ReportSchedulerAndroid {
+#else
+    : public ReportSchedulerDesktop {
+#endif  // BUILDFLAG(IS_ANDROID)
+ public:
+#if BUILDFLAG(IS_ANDROID)
+  using Base = ReportSchedulerAndroid;
+#else
+  using Base = ReportSchedulerDesktop;
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  explicit TestProfileReportSchedulerDelegate(Profile* profile)
+      : Base(profile) {}
+
+  void NotifyCookieChange(net::CookieChangeCause cause) {
+    net::CookieChangeInfo change;
+    change.cause = cause;
+    user_security_signals_service_->OnCookieChange(change);
+  }
+};
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 
@@ -263,17 +294,21 @@ class ReportSchedulerTest : public ::testing::Test {
 
   void CreateSchedulerForProfileReporting(
       Profile* profile,
-      std::unique_ptr<ChromeProfileRequestGenerator>
-          profile_request_generator) {
+      std::unique_ptr<ChromeProfileRequestGenerator> profile_request_generator,
+      std::unique_ptr<ReportScheduler::Delegate> delegate = nullptr) {
     ReportScheduler::CreateParams params;
     params.client = client_;
     client_->SetDMToken("dm-token");
-    params.delegate =
+    if (delegate) {
+      params.delegate = std::move(delegate);
+    } else {
+      params.delegate =
 #if BUILDFLAG(IS_ANDROID)
-        std::make_unique<ReportSchedulerAndroid>(profile);
+          std::make_unique<ReportSchedulerAndroid>(profile);
 #else
-        std::make_unique<ReportSchedulerDesktop>(profile);
+          std::make_unique<ReportSchedulerDesktop>(profile);
 #endif  // BUILDFLAG(IS_ANDROID)
+    }
     if (params.delegate->GetPrefService()
             ->GetTime(kLastUploadTimestamp)
             .is_null()) {
@@ -1139,7 +1174,6 @@ TEST_F(ReportSchedulerTest, UploadReportSucceededForProfileReporting) {
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_CHROMEOS)
-// Profile security signals are not supported on ChromeOS.
 class UploadReportOnProfileOpenReportSchedulerTest
     : public ReportSchedulerTest {
  protected:
@@ -1194,11 +1228,12 @@ class EnabledProfileSecuritySignalsReportSchedulerTest
   // Configures a client certificate selector policy on `profile` so report
   // generation fetches a device attestation challenge, and returns the list.
   base::ListValue SetClientCertificatesSelectorsPolicy(
-      TestingProfile* profile) {
+      TestingProfile* profile,
+      std::string_view issuer_cn = "IssuerCN") {
     base::ListValue cert_selectors;
     base::DictValue selector;
     base::DictValue issuer;
-    issuer.Set("CN", "IssuerCN");
+    issuer.Set("CN", issuer_cn);
     selector.Set("ISSUER", std::move(issuer));
     cert_selectors.Append(std::move(selector));
     profile->GetTestingPrefService()->SetManagedPref(
@@ -1253,25 +1288,209 @@ class EnabledProfileSecuritySignalsReportSchedulerTest
     return requests;
   }
 
-  // Returns the config expected for a profile report without cookies.
+  // Returns the config expected for a profile report.
   static ReportGenerationConfig ProfileReportConfig(
       ReportTrigger trigger,
-      SecuritySignalsMode security_signals_mode) {
-    return ReportGenerationConfig(trigger, ReportType::kProfileReport,
-                                  security_signals_mode,
-                                  /*use_cookies=*/false);
+      SecuritySignalsMode security_signals_mode,
+      bool use_cookies = false,
+      std::optional<std::string> challenge = std::nullopt,
+      base::ListValue cert_selectors = {},
+      bool is_retrying = false) {
+    return ReportGenerationConfig(
+        trigger, ReportType::kProfileReport, security_signals_mode, use_cookies,
+        std::move(challenge), std::move(cert_selectors), is_retrying);
+  }
+
+  // Returns the config expected for a signals-only profile report.
+  static ReportGenerationConfig SignalsOnlyConfig(
+      ReportTrigger trigger,
+      std::optional<std::string> challenge = std::nullopt,
+      base::ListValue cert_selectors = {},
+      bool is_retrying = false,
+      bool use_cookies = false) {
+    return ProfileReportConfig(trigger, SecuritySignalsMode::kSignalsOnly,
+                               use_cookies, std::move(challenge),
+                               std::move(cert_selectors), is_retrying);
+  }
+
+  MockReportUploader& QueueUploader() {
+    auto uploader = std::make_unique<MockReportUploader>();
+    MockReportUploader& uploader_ref = *uploader;
+    scheduler_->QueueReportUploaderForTesting(std::move(uploader));
+    return uploader_ref;
+  }
+
+  void ExpectProfileGenerations(int count) {
+    EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+        .Times(count)
+        .WillRepeatedly(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  }
+
+  void ExpectFollowUpUpload(ReportGenerationConfig config) {
+    MockReportUploader& second_uploader = QueueUploader();
+    EXPECT_CALL(second_uploader, SetRequestAndUpload(std::move(config), _, _))
+        .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+  }
+
+  void StartInFlightReport(TestingProfile* profile,
+                           ReportGenerationConfig config,
+                           int expected_generations,
+                           ReportUploader::ReportCallback& upload_callback) {
+    ExpectProfileGenerations(expected_generations);
+    ExpectUploadAndCaptureCallback(std::move(config), upload_callback);
+    CreateSchedulerForProfileReporting(profile);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    ASSERT_TRUE(upload_callback);
+  }
+
+  void FinishUploadAndExpectIdle(
+      ReportUploader::ReportCallback upload_callback,
+      ReportUploader::ReportStatus status = ReportUploader::kSuccess) {
+    std::move(upload_callback).Run(status);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+              ReportTrigger::kTriggerNone);
+  }
+
+  void ExpectChallengeSuccess(
+      std::initializer_list<std::string_view> challenges) {
+    auto& expectation =
+        EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_));
+    for (std::string_view challenge : challenges) {
+      expectation.WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_SUCCESS,
+                             CreateChallengeResponse(std::string(challenge))));
+    }
+  }
+
+  void StartInFlightChallengeFetch(
+      TestingProfile* profile,
+      int expected_generations,
+      policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback&
+          challenge_callback,
+      std::optional<std::string_view> follow_up_challenge = std::nullopt) {
+    auto& expectation = EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+                            .WillOnce(MoveArg<0>(&challenge_callback));
+    if (follow_up_challenge) {
+      expectation.WillOnce(RunOnceCallback<0>(
+          policy::DM_STATUS_SUCCESS,
+          CreateChallengeResponse(std::string(*follow_up_challenge))));
+    }
+    ExpectProfileGenerations(expected_generations);
+    CreateSchedulerForProfileReporting(profile);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    ASSERT_TRUE(challenge_callback);
+  }
+
+  void InsertCookieAndFlush(TestProfileReportSchedulerDelegate& delegate) {
+    delegate.NotifyCookieChange(net::CookieChangeCause::INSERTED);
+    // Flush the posted `kCookieChange` task so `kTriggerSecurity` is queued.
+    task_environment_.FastForwardBy(base::TimeDelta());
+  }
+
+  void ExpectSecurityTriggerKeptWhenSelectorsChangedDuringUnusableChallenge(
+      policy::DeviceManagementStatus status,
+      std::optional<std::string_view> response_challenge) {
+    TestingProfile* profile = CreateSignalsOnlyProfile();
+    SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+    policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+        challenge_callback;
+    ASSERT_NO_FATAL_FAILURE(StartInFlightChallengeFetch(
+        profile, /*expected_generations=*/2, challenge_callback,
+        /*follow_up_challenge=*/"challenge_b"));
+
+    base::ListValue selectors_b =
+        SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+    TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+    std::optional<std::string> expected_challenge =
+        response_challenge
+            ? std::make_optional(std::string(*response_challenge))
+            : std::nullopt;
+    ExpectUploadWithStatus(
+        SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened,
+                          std::move(expected_challenge), selectors_b.Clone()),
+        ReportUploader::kSuccess);
+    ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                           "challenge_b", selectors_b.Clone()));
+    std::move(challenge_callback)
+        .Run(status,
+             response_challenge
+                 ? CreateChallengeResponse(std::string(*response_challenge))
+                 : em::GenerateChromeProfileChallengeResponse());
+    task_environment_.FastForwardBy(base::TimeDelta());
+    EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+              ReportTrigger::kTriggerNone);
+  }
+
+  void ExpectSecurityTriggerDroppedWhenSelectorsClearedDuringChallengeFetch(
+      policy::DeviceManagementStatus status,
+      std::optional<std::string_view> response_challenge) {
+    TestingProfile* profile = CreateSignalsOnlyProfile();
+    SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+    policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+        challenge_callback;
+    ASSERT_NO_FATAL_FAILURE(StartInFlightChallengeFetch(
+        profile, /*expected_generations=*/1, challenge_callback));
+
+    profile->GetTestingPrefService()->RemoveManagedPref(
+        kSecuritySignalsClientCertificatesSelectors);
+    TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+    ExpectUploadWithStatus(
+        SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened),
+        ReportUploader::kSuccess);
+    std::move(challenge_callback)
+        .Run(status,
+             response_challenge
+                 ? CreateChallengeResponse(std::string(*response_challenge))
+                 : em::GenerateChromeProfileChallengeResponse());
+    task_environment_.FastForwardBy(base::TimeDelta());
+    EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+              ReportTrigger::kTriggerNone);
+  }
+
+  void ExpectSecurityTriggerDroppedOnUploadError(
+      ReportUploader::ReportStatus status) {
+    TestingProfile* profile = CreateSignalsOnlyProfile();
+    base::ListValue selectors_a =
+        SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+    ExpectChallengeSuccess({"challenge_a"});
+    ReportUploader::ReportCallback upload_callback;
+    ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+        profile,
+        SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_a",
+                          selectors_a.Clone()),
+        /*expected_generations=*/1, upload_callback));
+
+    SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+    TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+    FinishUploadAndExpectIdle(std::move(upload_callback), status);
+  }
+
+  TestProfileReportSchedulerDelegate& CreateSchedulerForProfileWithTestDelegate(
+      TestingProfile* profile) {
+    auto delegate =
+        std::make_unique<TestProfileReportSchedulerDelegate>(profile);
+    TestProfileReportSchedulerDelegate& delegate_ref = *delegate;
+    CreateSchedulerForProfileReporting(
+        profile, std::move(profile_request_generator_ptr_),
+        std::move(delegate));
+    return delegate_ref;
   }
 
   // Triggers a security signals report, as the user security signals service
-  // does periodically.
-  void TriggerSecurityReport() {
+  // does periodically or on events.
+  void TriggerSecurityReport(
+      SecurityReportTrigger trigger = SecurityReportTrigger::kTimer) {
     auto* delegate = scheduler_->GetDelegateForTesting();
 #if BUILDFLAG(IS_ANDROID)
     static_cast<ReportSchedulerAndroid*>(delegate)->OnReportEventTriggered(
-        SecurityReportTrigger::kTimer);
+        trigger);
 #else
     static_cast<ReportSchedulerDesktop*>(delegate)->OnReportEventTriggered(
-        SecurityReportTrigger::kTimer);
+        trigger);
 #endif  // BUILDFLAG(IS_ANDROID)
   }
 };
@@ -2654,6 +2873,547 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
   std::move(security_generator_callback)
       .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/1));
   EXPECT_TRUE(manual_report_future.IsReady());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsAddedMidReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  ExpectChallengeSuccess({"challenge_b"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile, SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened),
+      /*expected_generations=*/2, upload_callback));
+
+  // Multiple selector updates and triggers coalesce into one follow-up.
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         "challenge_b", selectors_b.Clone()));
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsChangedMidReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a", "challenge_b"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_a",
+                        selectors_a.Clone()),
+      /*expected_generations=*/2, upload_callback));
+
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         "challenge_b", selectors_b.Clone()));
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsClearedMidReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  // Only the first report fetches a challenge; the follow-up has no selectors.
+  ExpectChallengeSuccess({"challenge_a"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_a",
+                        selectors_a.Clone()),
+      /*expected_generations=*/2, upload_callback));
+
+  profile->GetTestingPrefService()->RemoveManagedPref(
+      kSecuritySignalsClientCertificatesSelectors);
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity));
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenSelectorsChangedDuringChallengeFetch) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightChallengeFetch(
+      profile, /*expected_generations=*/1, challenge_callback));
+
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectUploadWithStatus(SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened,
+                                           "challenge_ab", selectors_b.Clone()),
+                         ReportUploader::kSuccess);
+  std::move(challenge_callback)
+      .Run(policy::DM_STATUS_SUCCESS, CreateChallengeResponse("challenge_ab"));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsChangedDuringFailedChallengeFetch) {
+  ExpectSecurityTriggerKeptWhenSelectorsChangedDuringUnusableChallenge(
+      policy::DM_STATUS_REQUEST_FAILED, /*response_challenge=*/std::nullopt);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsChangedDuringEmptyChallengeFetch) {
+  ExpectSecurityTriggerKeptWhenSelectorsChangedDuringUnusableChallenge(
+      policy::DM_STATUS_SUCCESS, /*response_challenge=*/"");
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenSelectorsClearedDuringChallengeFetch) {
+  ExpectSecurityTriggerDroppedWhenSelectorsClearedDuringChallengeFetch(
+      policy::DM_STATUS_SUCCESS, /*response_challenge=*/"challenge_a");
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenSelectorsClearedDuringFailedChallengeFetch) {
+  ExpectSecurityTriggerDroppedWhenSelectorsClearedDuringChallengeFetch(
+      policy::DM_STATUS_REQUEST_FAILED, /*response_challenge=*/std::nullopt);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsReaddedAfterClearedDuringFailedFetch) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ReportUploader::ReportCallback upload_callback;
+  ExpectUploadAndCaptureCallback(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened), upload_callback);
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightChallengeFetch(
+      profile, /*expected_generations=*/2, challenge_callback,
+      /*follow_up_challenge=*/"challenge_a2"));
+
+  // The selectors are cleared while the challenge fetch is in flight and the
+  // fetch fails, so the report collects no certificates.
+  profile->GetTestingPrefService()->RemoveManagedPref(
+      kSecuritySignalsClientCertificatesSelectors);
+  std::move(challenge_callback)
+      .Run(policy::DM_STATUS_REQUEST_FAILED,
+           em::GenerateChromeProfileChallengeResponse());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(upload_callback);
+
+  // Re-adding the original selectors during the upload still needs a follow-up
+  // that collects certificates.
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         "challenge_a2", selectors_a.Clone()));
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenSelectorsRevertedMidReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_a",
+                        selectors_a.Clone()),
+      /*expected_generations=*/1, upload_callback));
+
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenInputsUnchanged) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_a",
+                        selectors_a.Clone()),
+      /*expected_generations=*/1, upload_callback));
+
+  // Queue a policy-change trigger without changing selectors or cookies.
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenChallengeFetchFailsAndSelectorsUnchanged) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectUploadWithStatus(SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened,
+                                           std::nullopt, selectors_a.Clone()),
+                         ReportUploader::kSuccess);
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightChallengeFetch(
+      profile, /*expected_generations=*/1, challenge_callback));
+
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  std::move(challenge_callback)
+      .Run(policy::DM_STATUS_REQUEST_FAILED,
+           em::GenerateChromeProfileChallengeResponse());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedOnTransientError) {
+  ExpectSecurityTriggerDroppedOnUploadError(ReportUploader::kTransientError);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedOnPersistentError) {
+  ExpectSecurityTriggerDroppedOnUploadError(ReportUploader::kPersistentError);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       RetryRefreshesSelectorsSnapshot) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a", "challenge_b"});
+  ExpectProfileGenerations(2);
+  ReportGenerationConfig initial_config = SignalsOnlyConfig(
+      ReportTrigger::kTriggerProfileOpened, "challenge_a", selectors_a.Clone());
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_b",
+                        selectors_b.Clone(), /*is_retrying=*/true),
+      ReportUploader::kSuccess);
+  uploader_->NotifyReportWillRetry(initial_config);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       RetryRefreshesSelectorsSnapshotWhenRetryFetchFails) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(RunOnceCallback<0>(policy::DM_STATUS_SUCCESS,
+                                   CreateChallengeResponse("challenge_a")))
+      .WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_REQUEST_INVALID,
+                             em::GenerateChromeProfileChallengeResponse()));
+  ExpectProfileGenerations(2);
+  ReportGenerationConfig initial_config = SignalsOnlyConfig(
+      ReportTrigger::kTriggerProfileOpened, "challenge_a", selectors_a.Clone());
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // The selectors change during the first upload, before the retry starts.
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  ReportUploader::ReportCallback retry_upload_callback;
+  ExpectUploadAndCaptureCallback(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt,
+                        selectors_b.Clone(), /*is_retrying=*/true),
+      retry_upload_callback);
+  uploader_->NotifyReportWillRetry(initial_config);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(retry_upload_callback);
+
+  // The retry's challenge fetch failed, so the retry keeps the snapshot taken
+  // when it started, and a trigger without a further selector change does not
+  // need a follow-up.
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+  FinishUploadAndExpectIdle(std::move(retry_upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsRevertedAfterRetryStarts) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a", "challenge_b", "challenge_a2"});
+  ExpectProfileGenerations(3);
+  ReportGenerationConfig initial_config = SignalsOnlyConfig(
+      ReportTrigger::kTriggerProfileOpened, "challenge_a", selectors_a.Clone());
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  ReportUploader::ReportCallback retry_upload_callback;
+  ExpectUploadAndCaptureCallback(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_b",
+                        selectors_b.Clone(), /*is_retrying=*/true),
+      retry_upload_callback);
+  uploader_->NotifyReportWillRetry(initial_config);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(retry_upload_callback);
+
+  // Reverting back to `selectors_a` only triggers a follow-up if the retry
+  // replaced the initial snapshot with `selectors_b`.
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         "challenge_a2", selectors_a.Clone()));
+  FinishUploadAndExpectIdle(std::move(retry_upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerNotSynthesizedWithoutPendingTrigger) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, "challenge_a",
+                        selectors_a.Clone()),
+      /*expected_generations=*/1, upload_callback));
+
+  // Change selectors without queueing `kTriggerSecurity`.
+  SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenSelectorsChangedMidAttachedSignalsReport) {
+  TestingProfile* profile = CreateStatusAndSignalsProfile();
+  base::ListValue selectors_a =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerA");
+  ExpectChallengeSuccess({"challenge_a", "challenge_b"});
+  ReportUploader::ReportCallback upload_callback;
+  ASSERT_NO_FATAL_FAILURE(StartInFlightReport(
+      profile,
+      ProfileReportConfig(ReportTrigger::kTriggerProfileOpened,
+                          SecuritySignalsMode::kSignalsAttached,
+                          /*use_cookies=*/false, "challenge_a",
+                          selectors_a.Clone()),
+      /*expected_generations=*/2, upload_callback));
+
+  base::ListValue selectors_b =
+      SetClientCertificatesSelectorsPolicy(profile, "IssuerB");
+  TriggerSecurityReport(SecurityReportTrigger::kPolicyChange);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         "challenge_b", selectors_b.Clone()));
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenCookieInsertedMidReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true, /*use_cookies=*/true);
+  ExpectProfileGenerations(2);
+  ReportUploader::ReportCallback upload_callback;
+  ExpectUploadAndCaptureCallback(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/false, /*use_cookies=*/true),
+      upload_callback);
+
+  TestProfileReportSchedulerDelegate& delegate =
+      CreateSchedulerForProfileWithTestDelegate(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(upload_callback);
+
+  InsertCookieAndFlush(delegate);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         std::nullopt, {},
+                                         /*is_retrying=*/false,
+                                         /*use_cookies=*/true));
+  FinishUploadAndExpectIdle(std::move(upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenCookieGenerationMatchesActiveSnapshot) {
+  // Keep `use_cookies` disabled so `OnReportGenerated()` does not overwrite the
+  // snapshot taken by `StartReportGeneration()`.
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  ChromeProfileRequestGenerator::ReportCallback generator_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()))
+      .WillOnce(MoveArg<0>(&generator_callback));
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened),
+      ReportUploader::kSuccess);
+
+  TestProfileReportSchedulerDelegate& delegate =
+      CreateSchedulerForProfileWithTestDelegate(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity));
+
+  // The cookie insertion advances the generation synchronously and posts its
+  // trigger task. Start the report before that posted task runs, so the
+  // report's snapshot already includes the new generation.
+  delegate.NotifyCookieChange(net::CookieChangeCause::INSERTED);
+  EXPECT_EQ(delegate.GetCookieChangeGeneration(), 1u);
+  TriggerSecurityReport(SecurityReportTrigger::kTimer);
+  ASSERT_TRUE(generator_callback);
+
+  // Deliver the posted `kCookieChange` trigger while the report is active.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  std::move(generator_callback)
+      .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/0));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerDroppedWhenCookieInsertedBeforeUploadIsSent) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true, /*use_cookies=*/true);
+  ChromeProfileRequestGenerator::ReportCallback generator_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(MoveArg<0>(&generator_callback));
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/false, /*use_cookies=*/true),
+      ReportUploader::kSuccess);
+
+  TestProfileReportSchedulerDelegate& delegate =
+      CreateSchedulerForProfileWithTestDelegate(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(generator_callback);
+
+  // A sign-in while signals are still being collected queues
+  // `kTriggerSecurity`, but the upload sent afterwards already carries the new
+  // cookie, so no follow-up report is needed.
+  InsertCookieAndFlush(delegate);
+  std::move(generator_callback)
+      .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/0));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       RetryRefreshesCookieGenerationSnapshot) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true, /*use_cookies=*/true);
+  ExpectProfileGenerations(2);
+  ReportGenerationConfig initial_config =
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/false, /*use_cookies=*/true);
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  TestProfileReportSchedulerDelegate& delegate =
+      CreateSchedulerForProfileWithTestDelegate(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // A sign-in during the first upload queues `kTriggerSecurity`. The retry
+  // resends the report with the new cookie, so it covers the sign-in.
+  InsertCookieAndFlush(delegate);
+
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/true, /*use_cookies=*/true),
+      ReportUploader::kSuccess);
+  uploader_->NotifyReportWillRetry(initial_config);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
+            ReportTrigger::kTriggerNone);
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenCookieInsertedAfterRetryIsSent) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true, /*use_cookies=*/true);
+  ExpectProfileGenerations(3);
+  ReportGenerationConfig initial_config =
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/false, /*use_cookies=*/true);
+  EXPECT_CALL(*uploader_, SetRequestAndUpload(initial_config, _, _));
+
+  TestProfileReportSchedulerDelegate& delegate =
+      CreateSchedulerForProfileWithTestDelegate(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  ReportUploader::ReportCallback retry_upload_callback;
+  ExpectUploadAndCaptureCallback(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened, std::nullopt, {},
+                        /*is_retrying=*/true, /*use_cookies=*/true),
+      retry_upload_callback);
+  uploader_->NotifyReportWillRetry(initial_config);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(retry_upload_callback);
+
+  // A sign-in after the retry was sent is not covered by it.
+  InsertCookieAndFlush(delegate);
+
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity,
+                                         std::nullopt, {},
+                                         /*is_retrying=*/false,
+                                         /*use_cookies=*/true));
+  FinishUploadAndExpectIdle(std::move(retry_upload_callback));
+}
+
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SecurityTriggerKeptWhenCookieInsertedDuringCookielessReport) {
+  TestingProfile* profile = CreateSignalsOnlyProfile();
+  ChromeProfileRequestGenerator::ReportCallback generator_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(MoveArg<0>(&generator_callback))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  ExpectUploadWithStatus(
+      SignalsOnlyConfig(ReportTrigger::kTriggerProfileOpened),
+      ReportUploader::kSuccess);
+
+  TestProfileReportSchedulerDelegate& delegate =
+      CreateSchedulerForProfileWithTestDelegate(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(generator_callback);
+
+  // The upload does not send cookies, so a sign-in during signal collection is
+  // not covered by it and still needs a follow-up report.
+  InsertCookieAndFlush(delegate);
+  ExpectFollowUpUpload(SignalsOnlyConfig(ReportTrigger::kTriggerSecurity));
+  std::move(generator_callback)
+      .Run(CreateProfileRequestWithCertificates(/*certificates_count=*/0));
+  task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(scheduler_->GetActiveTriggerForTesting(),
             ReportTrigger::kTriggerNone);
 }

@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_ENTERPRISE_BROWSER_REPORTING_USER_SECURITY_SIGNALS_SERVICE_H_
 #define COMPONENTS_ENTERPRISE_BROWSER_REPORTING_USER_SECURITY_SIGNALS_SERVICE_H_
 
+#include <cstdint>
+
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -55,6 +57,12 @@ class UserSecuritySignalsService : public SecuritySignalsService,
   // Returns the time delta representing the cadence at which security reports
   // will be triggered.
   static base::TimeDelta GetSecurityUploadCadence();
+
+  // Returns a monotonically increasing count of Gaia sign-in cookie insertions
+  // observed by this service.
+  uint64_t cookie_change_generation() const {
+    return cookie_change_generation_;
+  }
 
   // SecuritySignalsService:
   void Start() override;
@@ -109,6 +117,7 @@ class UserSecuritySignalsService : public SecuritySignalsService,
   bool initialized_{false};
   bool is_observing_policy_service_{false};
   bool can_upload_signals_{true};
+  uint64_t cookie_change_generation_{0};
 
   // Connection to the CookieManager that signals when the GAIA cookies change.
   mojo::Receiver<network::mojom::CookieChangeListener>

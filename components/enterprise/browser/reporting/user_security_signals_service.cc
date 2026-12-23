@@ -91,6 +91,7 @@ void UserSecuritySignalsService::OnCookieChange(
   // Only trigger a new upload if the cookie change could result in a new or
   // updated session.
   if (change.cause == net::CookieChangeCause::INSERTED) {
+    ++cookie_change_generation_;
     if (!can_upload_signals_) {
       can_upload_signals_ = true;
       StartPolicyObservation();

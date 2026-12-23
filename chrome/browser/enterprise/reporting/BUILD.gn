@@ -44,6 +44,7 @@ source_set("unit_tests") {
     "//components/sync_preferences",
     "//components/sync_preferences:test_support",
     "//content/test:test_support",
+    "//net",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/metrics_proto",

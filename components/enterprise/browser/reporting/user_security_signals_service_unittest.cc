@@ -4,11 +4,15 @@
 
 #include "components/enterprise/browser/reporting/user_security_signals_service.h"
 
+#include <array>
+#include <string>
+
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/enterprise/browser/reporting/common_pref_names.h"
 #include "components/enterprise/browser/reporting/report_util.h"
 #include "components/enterprise/browser/reporting/reporting_features.h"
@@ -675,6 +679,68 @@ TEST_F(UserSecuritySignalsServiceTest,
   delegate.reset();
 
   task_environment_.RunUntilIdle();
+}
+
+TEST_F(UserSecuritySignalsServiceTest,
+       CookieChangeGenerationIncrementsOnlyOnInsert) {
+  SetEnabledPolicy(true);
+  SetUseAuthPolicy(true);
+
+  CreateAndRunSignalsService(/*expect_reporting_enabled=*/true,
+                             /*expect_using_cookie=*/true);
+  Mock::VerifyAndClearExpectations(&delegate_);
+  EXPECT_EQ(service_->cookie_change_generation(), 0u);
+
+  // Timer triggers do not advance the generation.
+  EXPECT_CALL(delegate_, OnReportEventTriggered(SecurityReportTrigger::kTimer))
+      .Times(1);
+  FastForwardTimeToTrigger();
+  EXPECT_EQ(service_->cookie_change_generation(), 0u);
+
+  // Policy updates do not advance the generation.
+  policy::PolicyNamespace ns(policy::POLICY_DOMAIN_CHROME, std::string());
+  policy::PolicyMap previous;
+  policy::PolicyMap current;
+  current.Set(kFakePolicyName, policy::POLICY_LEVEL_MANDATORY,
+              policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
+              base::Value(true), nullptr);
+  base::RunLoop policy_run_loop;
+  EXPECT_CALL(delegate_,
+              OnReportEventTriggered(SecurityReportTrigger::kPolicyChange))
+      .WillOnce([&policy_run_loop]() { policy_run_loop.Quit(); });
+  service_->OnPolicyUpdated(ns, previous, current);
+  policy_run_loop.Run();
+  EXPECT_EQ(service_->cookie_change_generation(), 0u);
+
+  // Non-INSERTED cookie events do not advance the generation.
+  constexpr auto kNonInsertCauses = std::to_array<net::CookieChangeCause>({
+      net::CookieChangeCause::EXPLICIT,
+      net::CookieChangeCause::OVERWRITE,
+      net::CookieChangeCause::INSERTED_NO_CHANGE_OVERWRITE,
+  });
+  for (net::CookieChangeCause cause : kNonInsertCauses) {
+    test_cookie_manager_.DispatchCookieChange(net::CookieChangeInfo(
+        GetTestCookie(GaiaUrls::GetInstance()->secure_google_url(),
+                      GaiaConstants::kGaiaSigninCookieName),
+        net::CookieAccessResult(), cause));
+  }
+  FlushForTesting();
+  EXPECT_EQ(service_->cookie_change_generation(), 0u);
+
+  // Each INSERTED event increments the generation monotonically.
+  base::RunLoop cookie_run_loop;
+  EXPECT_CALL(delegate_,
+              OnReportEventTriggered(SecurityReportTrigger::kCookieChange))
+      .WillOnce(Return())
+      .WillOnce([&cookie_run_loop]() { cookie_run_loop.Quit(); });
+  TriggerValidCookieInsert();
+  FlushForTesting();
+  EXPECT_EQ(service_->cookie_change_generation(), 1u);
+
+  TriggerValidCookieInsert();
+  FlushForTesting();
+  EXPECT_EQ(service_->cookie_change_generation(), 2u);
+  cookie_run_loop.Run();
 }
 
 }  // namespace enterprise_reporting
