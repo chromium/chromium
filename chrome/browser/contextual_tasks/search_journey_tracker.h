@@ -313,9 +313,10 @@ class SearchJourneyTracker : public KeyedService,
 
   // Returns the journey whose Tab A is `source_tab_id` if its AI Overview can
   // be restored: the journey hasn't expired, Tab A is still on `nav_entry_id`,
-  // Tab B's results page registered restore parameters, and the query meets
-  // `GetABASearchJourneysMinWordsWithoutHint()` (or has a query hint).
-  // Otherwise, returns nullptr.
+  // Tab B's results page registered restore parameters, the query meets
+  // `GetABASearchJourneysMinWordsWithoutHint()` (or has a query hint), and
+  // (when `ShouldSuppressABASearchJourneysWhenSearchTabClosed()` is true) Tab B
+  // wasn't closed before the cue showed. Otherwise, returns nullptr.
   const JourneyState* GetRestorableJourney(SessionID source_tab_id,
                                            int nav_entry_id) const;
 

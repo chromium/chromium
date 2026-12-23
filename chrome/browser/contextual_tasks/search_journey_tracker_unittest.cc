@@ -822,6 +822,50 @@ TEST_F(SearchJourneyTrackerTest, MinWordsWithoutHintGate) {
   EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
 }
 
+TEST_F(SearchJourneyTrackerTest, SuppressWhenSearchTabClosedDisabledByDefault) {
+  EXPECT_FALSE(ShouldSuppressABASearchJourneysWhenSearchTabClosed());
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+
+  tracker_.OnTabDestroyed(kSearchTab1);
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+}
+
+TEST_F(SearchJourneyTrackerTest, SuppressWhenSearchTabClosedGate) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kABASearchJourneys,
+      {{"aba_search_journeys_suppress_when_search_tab_closed", "true"}});
+  EXPECT_TRUE(ShouldSuppressABASearchJourneysWhenSearchTabClosed());
+
+  // While Tab B is open, the journey is restorable.
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(
+      kSearchTab1, u"quantum computing", CreatePromoParams(), {}));
+  ASSERT_TRUE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // Closing Tab B before the cue shows suppresses restoration while keeping the
+  // journey tracked.
+  tracker_.OnTabDestroyed(kSearchTab1);
+  ASSERT_TRUE(GetJourney(kSourceTab1));
+  EXPECT_TRUE(GetJourney(kSourceTab1)->search_tab_closed);
+  EXPECT_FALSE(tracker_.GetRestorableJourney(kSourceTab1, kNavEntryId));
+
+  // If the cue already showed before Tab B closed, the journey remains
+  // restorable so clicking the visible cue still works.
+  StartJourney(kSourceTab2, kSearchTab1, u"quantum physics");
+  ASSERT_TRUE(tracker_.OnAimPromoParamsReceived(kSearchTab1, u"quantum physics",
+                                                CreatePromoParams(), {}));
+  ASSERT_TRUE(tracker_.OnTabActivated(kSourceTab2, kNavEntryId));
+  tracker_.OnJourneyCueShown(kSourceTab2, /*is_anchored_message=*/true);
+  tracker_.OnTabDestroyed(kSearchTab1);
+  ASSERT_TRUE(GetJourney(kSourceTab2));
+  EXPECT_TRUE(GetJourney(kSourceTab2)->search_tab_closed);
+  EXPECT_TRUE(tracker_.GetRestorableJourney(kSourceTab2, kNavEntryId));
+}
+
 TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
@@ -2118,6 +2162,7 @@ TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
   EXPECT_EQ(GetABASearchJourneysMinQueryMatchLength(), 0u);
   EXPECT_EQ(GetABASearchJourneysMinWordsWithoutHint(), 0u);
   EXPECT_FALSE(ShouldAllowABASearchJourneysIntermediateTabs());
+  EXPECT_FALSE(ShouldSuppressABASearchJourneysWhenSearchTabClosed());
   EXPECT_FALSE(IsABASearchJourneysPartialCopyMatchEnabled());
   EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 0);
   EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 0u);

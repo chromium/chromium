@@ -481,6 +481,11 @@ const base::FeatureParam<size_t> kABASearchJourneysMinWordsWithoutHint(
     "aba_search_journeys_min_words_without_hint",
     0);
 
+const base::FeatureParam<bool> kABASearchJourneysSuppressWhenSearchTabClosed(
+    &kABASearchJourneys,
+    "aba_search_journeys_suppress_when_search_tab_closed",
+    false);
+
 bool IsABASearchJourneysEnabled() {
   return base::FeatureList::IsEnabled(kABASearchJourneys);
 }
@@ -518,6 +523,11 @@ size_t GetABASearchJourneysMinWordsWithoutHint() {
     return 0;
   }
   return kABASearchJourneysMinWordsWithoutHint.Get();
+}
+
+bool ShouldSuppressABASearchJourneysWhenSearchTabClosed() {
+  return IsABASearchJourneysEnabled() &&
+         kABASearchJourneysSuppressWhenSearchTabClosed.Get();
 }
 
 const base::FeatureParam<bool> kABASearchJourneysPartialCopyMatch(

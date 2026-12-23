@@ -733,6 +733,10 @@ const JourneyState* SearchJourneyTracker::GetRestorableJourney(
       !journey.promo_params.has_value()) {
     return nullptr;
   }
+  if (journey.search_tab_closed && !journey.cue_shown &&
+      ShouldSuppressABASearchJourneysWhenSearchTabClosed()) {
+    return nullptr;
+  }
   const size_t min_words_without_hint =
       GetABASearchJourneysMinWordsWithoutHint();
   if (min_words_without_hint > 0 && journey.query_hints.empty() &&

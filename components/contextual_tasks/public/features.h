@@ -258,6 +258,8 @@ extern const base::FeatureParam<size_t> kABASearchJourneysMaxRingBufferSize;
 extern const base::FeatureParam<size_t> kABASearchJourneysMinQueryMatchLength;
 extern const base::FeatureParam<bool> kABASearchJourneysAllowIntermediateTabs;
 extern const base::FeatureParam<size_t> kABASearchJourneysMinWordsWithoutHint;
+extern const base::FeatureParam<bool>
+    kABASearchJourneysSuppressWhenSearchTabClosed;
 
 bool IsABASearchJourneysEnabled();
 
@@ -276,6 +278,11 @@ bool ShouldAllowABASearchJourneysIntermediateTabs();
 // results page didn't register any `AimPromoQueryHint`s. `0` (the default)
 // allows queries of any length.
 size_t GetABASearchJourneysMinWordsWithoutHint();
+
+// Returns whether ABA search journey cues should be suppressed when the user
+// closed the search tab (Tab B) before returning to the source tab (Tab A). Off
+// by default, so closing Tab B keeps the journey eligible for a cue.
+bool ShouldSuppressABASearchJourneysWhenSearchTabClosed();
 
 // When true (alongside `kABASearchJourneys`), labels a search query as a
 // partial copy match when a recent copy appears verbatim inside a longer query

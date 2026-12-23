@@ -11,7 +11,9 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -1421,6 +1423,120 @@ IN_PROC_BROWSER_TEST_F(SearchJourneyCueBrowserTest,
   template_url_service()->SetUserSelectedDefaultSearchProvider(other);
 
   EXPECT_FALSE(observer.GetCurrentPageActionState().showing);
+  EXPECT_TRUE(tracker()->GetActiveJourneysForTesting().empty());
+}
+
+class SearchJourneySuppressWhenSearchTabClosedBrowserTest
+    : public SearchJourneyCueBrowserTest {
+ public:
+  SearchJourneySuppressWhenSearchTabClosedBrowserTest() {
+    suppress_feature_list_.InitAndEnableFeatureWithParameters(
+        kABASearchJourneys,
+        {{"aba_search_journeys_suppress_when_search_tab_closed", "true"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList suppress_feature_list_;
+};
+
+// Tests that closing Tab B before returning to Tab A suppresses cue eligibility
+// and evaluation when `aba_search_journeys_suppress_when_search_tab_closed` is
+// enabled, verifying `TabStripModel` tears down Tab B's feature before Tab A
+// activates.
+IN_PROC_BROWSER_TEST_F(SearchJourneySuppressWhenSearchTabClosedBrowserTest,
+                       SuppressesCueWhenSearchTabClosesBeforeReturn) {
+  ASSERT_TRUE(ShouldSuppressABASearchJourneysWhenSearchTabClosed());
+  tabs::TabInterface* source_tab = StartJourney(CreatePromoParams());
+  ASSERT_TRUE(source_tab);
+  tabs::TabInterface* search_tab = tab_list()->GetActiveTab();
+  ASSERT_TRUE(search_tab);
+  ASSERT_NE(search_tab, source_tab);
+
+  page_actions::PageActionController* page_action_controller =
+      page_actions::PageActionController::From(source_tab);
+  ASSERT_TRUE(page_action_controller);
+  page_actions::PageActionObserver observer(kActionAnchoredContextualCue);
+  observer.RegisterAsPageActionObserver(*page_action_controller);
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  tab_list()->CloseTab(search_tab->GetHandle());
+  ASSERT_EQ(tab_list()->GetActiveTab(), source_tab);
+
+  const SessionID source_tab_id =
+      sessions::SessionTabHelper::IdForTab(source_tab->GetContents());
+  const auto& journeys = tracker()->GetActiveJourneysForTesting();
+  auto it = journeys.find(source_tab_id);
+  ASSERT_NE(it, journeys.end());
+  EXPECT_TRUE(it->second.search_tab_closed);
+  contextual_cueing::CueTarget* cue_target = GetCueTarget(source_tab);
+  ASSERT_TRUE(cue_target);
+  EXPECT_FALSE(cue_target->IsEligible());
+  EXPECT_FALSE(SearchJourneyTabFeature::From(source_tab)
+                   ->CanRestoreJourneyInSidePanel());
+
+  // Flush any tasks already posted to the current UI sequence (such as an
+  // unexpected `AbaSearchJourneyCueTarget::CheckEligibility()` `PostTask`)
+  // before asserting no cue or decision was recorded.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_FALSE(observer.GetCurrentPageActionState().showing);
+  histogram_tester.ExpectTotalCount("ContextualCueing.V2.Decision", 0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.ReturnedToSourceTab"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Eligible"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Cue.Shown"),
+            0);
+}
+
+// Tests that closing Tab B after the cue has already shown on Tab A keeps the
+// visible cue restorable when clicked.
+IN_PROC_BROWSER_TEST_F(SearchJourneySuppressWhenSearchTabClosedBrowserTest,
+                       KeepsShownCueRestorableWhenSearchTabClosesLater) {
+  ASSERT_TRUE(ShouldSuppressABASearchJourneysWhenSearchTabClosed());
+  tabs::TabInterface* source_tab = StartJourney(CreatePromoParams());
+  ASSERT_TRUE(source_tab);
+  tabs::TabInterface* search_tab = tab_list()->GetActiveTab();
+  ASSERT_TRUE(search_tab);
+  ASSERT_NE(search_tab, source_tab);
+
+  page_actions::PageActionController* page_action_controller =
+      page_actions::PageActionController::From(source_tab);
+  ASSERT_TRUE(page_action_controller);
+  page_actions::PageActionObserver observer(kActionAnchoredContextualCue);
+  observer.RegisterAsPageActionObserver(*page_action_controller);
+
+  tab_list()->ActivateTab(source_tab->GetHandle());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return observer.GetCurrentPageActionState().anchored_message_showing;
+  }));
+
+  tab_list()->CloseTab(search_tab->GetHandle());
+  const SessionID source_tab_id =
+      sessions::SessionTabHelper::IdForTab(source_tab->GetContents());
+  const auto& journeys = tracker()->GetActiveJourneysForTesting();
+  auto it = journeys.find(source_tab_id);
+  ASSERT_NE(it, journeys.end());
+  EXPECT_TRUE(it->second.search_tab_closed);
+  EXPECT_TRUE(observer.GetCurrentPageActionState().showing);
+  EXPECT_TRUE(SearchJourneyTabFeature::From(source_tab)
+                  ->CanRestoreJourneyInSidePanel());
+
+  EXPECT_CALL(*ui_service(),
+              StartTaskUiInSidePanelImpl(testing::_, source_tab, testing::_,
+                                         testing::_, testing::_));
+  actions::ActionItem* action = actions::ActionManager::Get().FindAction(
+      kActionAnchoredContextualCue,
+      BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(action);
+  action->InvokeAction();
   EXPECT_TRUE(tracker()->GetActiveJourneysForTesting().empty());
 }
 
