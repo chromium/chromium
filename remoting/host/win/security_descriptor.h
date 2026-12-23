@@ -15,7 +15,8 @@ namespace remoting {
 
 // SDDL for `paired-clients\secrets`: grants Generic All (GA) access only to
 // Built-in Administrators (BA) and LocalSystem (SY), with a protected DACL (P)
-// to block inheritance from parent keys so standard users cannot read secrets.
+// to block inheritance from parent keys so standard users cannot read secrets
+// (matching `remoting_pairing_secrets_acl` in chromoting.wxs).
 inline constexpr char kPairingRegistrySecretsSddl[] =
     "O:BAG:BAD:P(A;;GA;;;BA)(A;;GA;;;SY)";
 
@@ -49,7 +50,8 @@ inline constexpr wchar_t kUnprivilegedHostConfigFileSddl[] =
 // `FILE_TRAVERSE` (0x20) to Built-in Users (BU). The BU ACE does not allow
 // listing the directory; it only lets standard users reach
 // `host_unprivileged.json` (which carries its own explicit read ACE) when
-// "Bypass traverse checking" has been removed from them by policy.
+// "Bypass traverse checking" has been removed from them by policy (matching
+// `config_files_dir_acl` in chromoting.wxs).
 inline constexpr wchar_t kHostConfigDirSddl[] =
     L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;0x20;;;BU)";
 

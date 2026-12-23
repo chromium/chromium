@@ -98,13 +98,9 @@
     <Package Comments="$(var.ChromotingHost) Package"
              Compressed="yes"
              Description="$(var.ChromotingHost) Package"
-             InstallerVersion="200"
+             InstallerVersion="500"
              Manufacturer="$(var.Manufacturer)"
              InstallScope="perMachine"/>
-
-    <PropertyRef Id="WIX_ACCOUNT_LOCALSYSTEM" />
-    <PropertyRef Id="WIX_ACCOUNT_ADMINISTRATORS" />
-    <PropertyRef Id="WIX_ACCOUNT_USERS" />
 
     <!-- Note that Windows10 reports its version as 6.3 rather than 10.0 via
         the VersionNT WXS var for back-compat reasons. -->
@@ -621,20 +617,11 @@
                      Action="create">
           <RegistryKey Key="clients" Action="create"/>
           <RegistryKey Key="secrets" Action="create">
-            <!-- Gives full access to SYSTEM only. -->
-            <!-- Cannot use the builtin PermissionEx element because it maps
-                 to the MsiLockPermissionsEx table which is not supported on
-                 Windows Installer version 4.5 or lower. Also cannot use
-                 PermissionEx in WixUtilExtension because it automatically
-                 inherits all the ACLs from the parent. -->
-            <Permission User="[WIX_ACCOUNT_LOCALSYSTEM]"
-                        GenericAll="yes"
-                        ChangePermission="yes"
-                        TakeOwnership="yes"/>
-            <Permission User="[WIX_ACCOUNT_ADMINISTRATORS]"
-                        GenericAll="yes"
-                        ChangePermission="yes"
-                        TakeOwnership="yes"/>
+            <!-- Matches `kPairingRegistrySecretsSddl` in
+                 remoting/host/win/security_descriptor.h (uses MSI 5.0
+                 MsiLockPermissionsEx). -->
+            <PermissionEx Id="remoting_pairing_secrets_acl"
+                          Sddl="O:BAG:BAD:P(A;;GA;;;BA)(A;;GA;;;SY)"/>
           </RegistryKey>
         </RegistryKey>
         <CreateFolder/>
@@ -762,13 +749,11 @@
     <DirectoryRef Id="config_files">
       <Component Id="config_files_dir" Guid="72f0991d-068a-4db3-bc12-f0896faea886">
         <CreateFolder>
-          <Permission User="[WIX_ACCOUNT_LOCALSYSTEM]"
-                      GenericAll="yes" />
-          <Permission User="[WIX_ACCOUNT_ADMINISTRATORS]"
-                      GenericAll="yes" />
-          <Permission User="[WIX_ACCOUNT_USERS]"
-                      GenericRead="yes"
-                      GenericExecute="yes" />
+          <!-- Matches `kHostConfigDirSddl` in
+               remoting/host/win/security_descriptor.h (uses MSI 5.0
+               MsiLockPermissionsEx). -->
+          <PermissionEx Id="config_files_dir_acl"
+                        Sddl="O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;0x20;;;BU)"/>
         </CreateFolder>
       </Component>
     </DirectoryRef>
