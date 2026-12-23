@@ -168,10 +168,11 @@ class StubXrJavaCoordinator : public XrJavaCoordinator {
     jmethodID getApplication = env->GetMethodID(
         activityThread, "getApplication", "()Landroid/app/Application;");
     jobject context = env->CallObjectMethod(at, getApplication);
-    return jni_zero::AdoptRef(env, context);
+    // `Application` extends `Context`, and `AdoptRef` returns an untyped ref.
+    return jni_zero::AdoptRef(env, context).As<JContext>();
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
+  jni_zero::ScopedJavaLocalRef<JContext> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) override {
     return nullptr;

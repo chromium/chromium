@@ -45,7 +45,7 @@ void RemoveShellView(JavaRef<JShell> shell_view) {
   g_global_state.Get().j_shell_manager->removeShell(env, shell_view);
 }
 
-static void JNI_ShellManager_Init(JavaRef<jobject> obj) {
+static void JNI_ShellManager_Init(JavaRef<JShellManager> obj) {
   g_global_state.Get().j_shell_manager.Reset(obj);
 }
 

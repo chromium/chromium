@@ -1811,11 +1811,11 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private void setSystemGestureExclusionRectsInternal() {
-        Object[] handleRects = getTouchHandleRects();
+        Rect[] handleRects = getTouchHandleRects();
         if (handleRects == null) return;
 
-        Rect start = (Rect) handleRects[0];
-        Rect end = (Rect) handleRects[1];
+        Rect start = handleRects[0];
+        Rect end = handleRects[1];
         float deviceScale = mWebContents.getRenderCoordinates().getDeviceScaleFactor();
 
         Rect startHandleRect = getScaledRect(start, deviceScale);
@@ -2217,11 +2217,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
     }
 
     @CalledByNative
-    private static Rect createJavaRect(int x, int y, int right, int bottom) {
-        return new Rect(x, y, right, bottom);
-    }
-
-    @CalledByNative
     private long getNativePtr() {
         return mNativeSelectionPopupController;
     }
@@ -2229,10 +2224,10 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
     /**
      * Gets the current touch handle rects.
      *
-     * @return current touch handle rects object array.
+     * @return current touch handle rects array.
      */
     @VisibleForTesting
-    Object @Nullable [] getTouchHandleRects() {
+    Rect @Nullable [] getTouchHandleRects() {
         if (mNativeSelectionPopupController == 0) return null;
         return SelectionPopupControllerImplJni.get()
                 .getTouchHandleRects(mNativeSelectionPopupController);
@@ -2249,6 +2244,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
         void setTextHandlesHiddenForDropdownMenu(
                 long nativeSelectionPopupController, boolean hidden);
 
-        Object[] getTouchHandleRects(long nativeSelectionPopupController);
+        Rect @Nullable [] getTouchHandleRects(long nativeSelectionPopupController);
     }
 }

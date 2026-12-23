@@ -195,7 +195,6 @@ bool NetworkChangeNotifierDelegateAndroid::IsDefaultNetworkActive() {
 }
 
 void NetworkChangeNotifierDelegateAndroid::NotifyConnectionCostChanged(
-    JNIEnv* env,
     int32_t new_connection_cost) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   const ConnectionCost actual_connection_cost =
@@ -207,7 +206,6 @@ void NetworkChangeNotifierDelegateAndroid::NotifyConnectionCostChanged(
 }
 
 void NetworkChangeNotifierDelegateAndroid::NotifyConnectionTypeChanged(
-    JNIEnv* env,
     int32_t new_connection_type,
     int64_t default_netid) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
@@ -243,7 +241,6 @@ void NetworkChangeNotifierDelegateAndroid::NotifyConnectionTypeChanged(
 }
 
 void NetworkChangeNotifierDelegateAndroid::NotifyConnectionSubtypeChanged(
-    JNIEnv* env,
     int32_t subtype) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   double new_max_bandwidth =

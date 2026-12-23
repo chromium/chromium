@@ -231,11 +231,14 @@ ScopedJavaLocalRef<JContext> XrSessionCoordinator::GetCurrentActivityContext() {
   return XrSessionCoordinatorJni::getCurrentActivityContext(env);
 }
 
-ScopedJavaLocalRef<jobject> XrSessionCoordinator::GetActivityFrom(
+ScopedJavaLocalRef<JContext> XrSessionCoordinator::GetActivityFrom(
     network::RendererProcessId render_process_id,
     int render_frame_id) {
+  // `Activity` extends `Context`.
   return GetActivity(webxr::GetJavaWebContents(content::GlobalRenderFrameHostId(
-      content::ToChildProcessId(render_process_id), render_frame_id)));
+                         content::ToChildProcessId(render_process_id),
+                         render_frame_id)))
+      .As<JContext>();
 }
 
 // static

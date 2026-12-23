@@ -91,7 +91,8 @@ class CONTENT_EXPORT NavigationControllerAndroid {
                                                                  int index);
   jni_zero::ScopedJavaLocalRef<JNavigationEntry> GetVisibleEntry(JNIEnv* env);
   jni_zero::ScopedJavaLocalRef<JNavigationEntry> GetPendingEntry(JNIEnv* env);
-  int GetNavigationHistory(JNIEnv* env, jni_zero::JavaRef<jobject> history);
+  int GetNavigationHistory(JNIEnv* env,
+                           jni_zero::JavaRef<JNavigationHistory> history);
   void GetDirectedNavigationHistory(
       JNIEnv* env,
       jni_zero::JavaRef<JNavigationHistory> history,

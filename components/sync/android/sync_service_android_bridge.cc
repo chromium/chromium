@@ -206,25 +206,23 @@ std::vector<int32_t> SyncServiceAndroidBridge::GetSelectedTypes() {
 }
 
 void SyncServiceAndroidBridge::GetTypesWithUnsyncedData(
-    JNIEnv* env,
     JavaRef<JCallback<JSet<JInteger>>> callback) {
   native_sync_service_->GetTypesWithUnsyncedData(
       TypesRequiringUnsyncedDataCheckOnSignout(),
-      base::BindOnce(&NativeGetTypesWithUnsyncedDataCallback,
-                     jni_zero::ScopedJavaGlobalRef<JCallback<JSet<JInteger>>>(
-                         env, callback)));
+      base::BindOnce(
+          &NativeGetTypesWithUnsyncedDataCallback,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JSet<JInteger>>>(callback)));
 }
 
 void SyncServiceAndroidBridge::GetLocalDataDescriptions(
-    JNIEnv* env,
     const std::vector<int32_t>& types,
     JavaRef<JCallback<JMap<JInteger, JLocalDataDescription>>> callback) {
   native_sync_service_->GetLocalDataDescriptions(
       VectorToDataTypeSet(types),
-      base::BindOnce(&NativeGetLocalDataDescriptionsCallback,
-                     jni_zero::ScopedJavaGlobalRef<
-                         JCallback<JMap<JInteger, JLocalDataDescription>>>(
-                         env, callback)));
+      base::BindOnce(
+          &NativeGetLocalDataDescriptionsCallback,
+          jni_zero::ScopedJavaGlobalRef<
+              JCallback<JMap<JInteger, JLocalDataDescription>>>(callback)));
 }
 
 void SyncServiceAndroidBridge::TriggerLocalDataMigration(
@@ -324,11 +322,10 @@ int64_t SyncServiceAndroidBridge::GetExplicitPassphraseTime() {
 }
 
 void SyncServiceAndroidBridge::GetAllNodes(
-    JNIEnv* env,
     JavaRef<JCallback<JJSONArray>> callback) {
   native_sync_service_->GetAllNodesForDebugging(base::BindOnce(
       &NativeGetAllNodesCallback,
-      jni_zero::ScopedJavaGlobalRef<JCallback<JJSONArray>>(env, callback)));
+      jni_zero::ScopedJavaGlobalRef<JCallback<JJSONArray>>(callback)));
 }
 
 GoogleServiceAuthError SyncServiceAndroidBridge::GetAuthError() {

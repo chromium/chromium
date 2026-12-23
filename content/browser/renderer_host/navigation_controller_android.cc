@@ -82,7 +82,7 @@ JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
 
 static void JNI_NavigationControllerImpl_AddNavigationEntryToHistory(
     JNIEnv* env,
-    JavaRef<jobject> history,
+    JavaRef<JNavigationHistory> history,
     content::NavigationEntry* entry,
     int index) {
   NavigationControllerImplJni::addToNavigationHistory(
@@ -365,7 +365,7 @@ void NavigationControllerAndroid::ClearHistory() {
 
 int32_t NavigationControllerAndroid::GetNavigationHistory(
     JNIEnv* env,
-    JavaRef<jobject> history) {
+    JavaRef<JNavigationHistory> history) {
   // Iterate through navigation entries to populate the list
   int count = navigation_controller_->GetEntryCount();
   for (int i = 0; i < count; ++i) {

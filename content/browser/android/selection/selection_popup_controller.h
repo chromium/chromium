@@ -46,8 +46,9 @@ class SelectionPopupController : public RenderWidgetHostConnector {
 
   void SetTextHandlesTemporarilyHidden(bool hidden);
 
-  jni_zero::ScopedJavaLocalRef<JArray<jobject>> GetTouchHandleRects(
-      JNIEnv* env);
+  // Qualified to avoid colliding with org.chromium.gfx.mojom.Rect.
+  jni_zero::ScopedJavaLocalRef<JArray<::JNI::android::graphics::JRect>>
+  GetTouchHandleRects(JNIEnv* env);
 
   void SetDelegate(
       std::unique_ptr<SelectionPopupDelegate> selection_popup_delegate) {

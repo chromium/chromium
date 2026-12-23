@@ -3413,6 +3413,7 @@ source_set("browser") {
       "//ui/accessibility/mojom",
       "//ui/accessibility/mojom:ax_assistant_mojom",
       "//ui/android",
+      "//ui/android:ui_jar_jni",
       "//ui/compositor",
       "//ui/events:motionevent_jni_headers",
       "//ui/gfx/animation/keyframe",

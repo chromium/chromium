@@ -392,8 +392,9 @@ public class NavigationControllerImpl implements NavigationController {
     }
 
     @CalledByNative
-    private static void addToNavigationHistory(Object history, Object navigationEntry) {
-        ((NavigationHistory) history).addEntry((NavigationEntry) navigationEntry);
+    private static void addToNavigationHistory(
+            NavigationHistory history, NavigationEntry navigationEntry) {
+        history.addEntry(navigationEntry);
     }
 
     @CalledByNative
@@ -480,7 +481,7 @@ public class NavigationControllerImpl implements NavigationController {
 
         void clearHistory(long nativeNavigationControllerAndroid);
 
-        int getNavigationHistory(long nativeNavigationControllerAndroid, Object history);
+        int getNavigationHistory(long nativeNavigationControllerAndroid, NavigationHistory history);
 
         void getDirectedNavigationHistory(
                 long nativeNavigationControllerAndroid,

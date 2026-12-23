@@ -59,10 +59,8 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   std::vector<int32_t> GetActiveDataTypes();
   std::vector<int32_t> GetSelectedTypes();
   void GetTypesWithUnsyncedData(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JSet<JInteger>>> callback);
   void GetLocalDataDescriptions(
-      JNIEnv* env,
       const std::vector<int32_t>& types,
       jni_zero::JavaRef<JCallback<JMap<JInteger, JLocalDataDescription>>>
           callback);
@@ -84,8 +82,7 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   bool SetDecryptionPassphrase(const std::string& passphrase);
   // Returns 0 if there's no passphrase time.
   int64_t GetExplicitPassphraseTime();
-  void GetAllNodes(JNIEnv* env,
-                   jni_zero::JavaRef<JCallback<JJSONArray>> callback);
+  void GetAllNodes(jni_zero::JavaRef<JCallback<JJSONArray>> callback);
   GoogleServiceAuthError GetAuthError();
   jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> GetAccountInfo(JNIEnv* env);
   bool IsPassphrasePromptMutedForCurrentProductVersion();

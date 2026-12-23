@@ -1352,12 +1352,10 @@ public class SelectionPopupControllerTest {
         when(mRenderCoordinates.getDeviceScaleFactor()).thenReturn(1.0f);
         when(mRenderCoordinates.getContentOffsetTopPix()).thenReturn(0.0f);
         ReflectionHelpers.setStaticField(Build.VERSION.class, "SDK_INT", 29);
-        Object[] handleRects = new Rect[2];
+        Rect[] handleRects = new Rect[2];
         handleRects[0] = new Rect(0, 0, 10, 10);
         handleRects[1] = new Rect(10, 10, 20, 20);
-        List<Rect> rects = new ArrayList<>();
-        rects.add((Rect) handleRects[0]);
-        rects.add((Rect) handleRects[1]);
+        List<Rect> rects = List.of(handleRects);
         when(mockController.getTouchHandleRects()).thenReturn(handleRects);
         mockController.onSelectionEvent(
                 SelectionEventType.SELECTION_HANDLE_DRAG_STOPPED, 0, 0, 0, 0);

@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_WEBXR_ANDROID_XR_SESSION_COORDINATOR_H_
 #define COMPONENTS_WEBXR_ANDROID_XR_SESSION_COORDINATOR_H_
 
-#include <jni.h>
 #include <stdint.h>
 
 #include "base/functional/callback.h"
@@ -53,7 +52,7 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
   void EndSession(device::JavaShutdownCallback destroyed_callback) override;
   bool EnsureARCoreLoaded() override;
   jni_zero::ScopedJavaLocalRef<JContext> GetCurrentActivityContext() override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
+  jni_zero::ScopedJavaLocalRef<JContext> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) override;
 

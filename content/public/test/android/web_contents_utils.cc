@@ -119,7 +119,6 @@ static void JNI_WebContentsUtils_NotifyCopyableViewInWebContents(
 }
 
 static void JNI_WebContentsUtils_NotifyReadyForInputInWebContents(
-    JNIEnv* env,
     WebContents* web_contents,
     base::OnceClosure done_callback) {
   CHECK(web_contents);

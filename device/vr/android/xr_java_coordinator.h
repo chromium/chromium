@@ -58,7 +58,7 @@ class XrJavaCoordinator {
   virtual bool EnsureARCoreLoaded() = 0;
   virtual jni_zero::ScopedJavaLocalRef<JContext>
   GetCurrentActivityContext() = 0;
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
+  virtual jni_zero::ScopedJavaLocalRef<JContext> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) = 0;
   virtual void RequestArSession(

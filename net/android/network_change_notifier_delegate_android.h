@@ -82,22 +82,21 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   // the connection type changes. This updates the current connection type seen
   // by this class and forwards the notification to the observers that
   // subscribed through RegisterObserver().
-  void NotifyConnectionTypeChanged(JNIEnv* env,
-                                   int32_t new_connection_type,
+  void NotifyConnectionTypeChanged(int32_t new_connection_type,
                                    int64_t default_netid);
 
   // Called from NetworkChangeNotifier.java on the JNI thread whenever
   // the connection cost changes. This updates the current connection cost seen
   // by this class and forwards the notification to the observers that
   // subscribed through RegisterObserver().
-  void NotifyConnectionCostChanged(JNIEnv* env, int32_t new_connection_cost);
+  void NotifyConnectionCostChanged(int32_t new_connection_cost);
 
   // Called from NetworkChangeNotifier.java on the JNI thread whenever
   // the connection subtype changes. This updates the current
   // max bandwidth and connection subtype seen by this class and forwards the
   // max bandwidth change to the observers that subscribed through
   // RegisterObserver().
-  void NotifyConnectionSubtypeChanged(JNIEnv* env, int32_t subtype);
+  void NotifyConnectionSubtypeChanged(int32_t subtype);
 
   // Called from NetworkChangeNotifier.java on the JNI thread to push
   // down notifications of network connectivity events. These functions in

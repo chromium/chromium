@@ -30,6 +30,7 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SelectionPopupControllerImpl_jni.h"
+#include "ui/android/ui_jar_jni/Rect_jni.h"
 
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
@@ -143,7 +144,7 @@ void SelectionPopupController::SetTextHandlesTemporarilyHidden(bool hidden) {
   }
 }
 
-ScopedJavaLocalRef<JArray<jobject>>
+ScopedJavaLocalRef<JArray<::JNI::android::graphics::JRect>>
 SelectionPopupController::GetTouchHandleRects(JNIEnv* env) {
   if (!rwhva_ || !rwhva_->touch_selection_controller()) {
     return nullptr;
@@ -152,14 +153,13 @@ SelectionPopupController::GetTouchHandleRects(JNIEnv* env) {
       rwhva_->touch_selection_controller()->GetStartHandleRect();
   gfx::RectF end_handle =
       rwhva_->touch_selection_controller()->GetEndHandleRect();
-  std::vector<ScopedJavaLocalRef<jobject>> handle_rects;
-  handle_rects.push_back(SelectionPopupControllerImplJni::createJavaRect(
-      env, start_handle.x(), start_handle.y(), start_handle.right(),
-      start_handle.bottom()));
-  handle_rects.push_back(SelectionPopupControllerImplJni::createJavaRect(
-      env, end_handle.x(), end_handle.y(), end_handle.right(),
-      end_handle.bottom()));
-  return base::android::ToJavaArrayOfObjects(env, handle_rects);
+  return jni_zero::NewArray(
+      env,
+      {RectJni::New(env, start_handle.x(), start_handle.y(),
+                    start_handle.right(), start_handle.bottom()),
+       RectJni::New(env, end_handle.x(), end_handle.y(), end_handle.right(),
+                    end_handle.bottom())},
+      android_graphics_Rect_clazz(env));
 }
 
 std::unique_ptr<ui::TouchHandleDrawable>

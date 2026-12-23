@@ -144,7 +144,7 @@ public class ShellManager extends FrameLayout {
 
     @NativeMethods
     interface Natives {
-        void init(Object shellManagerInstance);
+        void init(ShellManager shellManagerInstance);
 
         void launchShell(String url);
     }
