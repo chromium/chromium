@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -11,16 +12,22 @@
 #include "base/functional/bind.h"
 #include "base/path_service.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/extension_mocha_browser_test.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
+#include "components/contextual_tasks/public/contextual_task.h"
+#include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -45,6 +52,11 @@
 namespace extensions {
 
 namespace {
+
+// A 1x1 PNG used as a stand-in Lens region crop.
+constexpr char kCropDataUri[] =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0"
+    "lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
 // Serves stand-in pages for Search, sample browsed articles, and webfont
 // stylesheets requested by tab_picker_font.js.
@@ -182,18 +194,101 @@ class ContextualTasksExtensionMochaTest : public ExtensionMochaBrowserTest {
                          GURL("https://www.google.com/search?q=test"));
   }
 
+  // Opens an eligible article tab and a Search results tab, then attaches the
+  // article as a pending delayed tab on the Search tab's session.
+  [[nodiscard]] bool OpenSearchPageWithPreselectedArticle() {
+    const GURL article_url("https://example.com/article1");
+    content::WebContents* article_contents = OpenForegroundTab(article_url);
+    if (!article_contents) {
+      return false;
+    }
+    tabs::TabInterface* article_tab =
+        tabs::TabInterface::GetFromContents(article_contents);
+    if (!article_tab) {
+      return false;
+    }
+    const tabs::TabHandle tab_handle = article_tab->GetHandle();
+    const SessionID session_tab_id =
+        sessions::SessionTabHelper::IdForTab(article_contents);
+
+    content::WebContents* search_contents =
+        OpenForegroundTab(GURL("https://www.google.com/search?q=test"));
+    if (!search_contents) {
+      return false;
+    }
+
+    auto* user_data = contextual_tasks::ContextualTasksWebContentsUserData::
+        GetOrCreateForWebContents(search_contents);
+    user_data->RecordTabIdMapping(tab_handle, session_tab_id);
+    contextual_search::ContextualSearchSessionHandle* session_handle =
+        user_data->GetOrCreateContextualSessionHandle();
+    if (!session_handle) {
+      return false;
+    }
+    session_handle->AddPendingDelayedTab(session_tab_id, article_url,
+                                         "First Article");
+    return true;
+  }
+
+  // Creates a WebContents navigated to the stand-in Search results page and
+  // transfers it into the Contextual Tasks side panel for a new task
+  // associated with the active tab. Returns the panel WebContents, or null on
+  // failure.
+  content::WebContents* OpenSearchPageInSidePanel() {
+    content::WebContents* active_contents = GetActiveWebContents();
+    auto* tasks_service =
+        contextual_tasks::ContextualTasksServiceFactory::GetForProfile(
+            profile());
+    auto* panel_controller =
+        contextual_tasks::ContextualTasksPanelController::From(
+            browser_window_interface());
+    if (!active_contents || !tasks_service || !panel_controller) {
+      return nullptr;
+    }
+    contextual_tasks::ContextualTask task = tasks_service->CreateTask();
+    tasks_service->AssociateTabWithTask(
+        task.GetTaskId(),
+        sessions::SessionTabHelper::IdForTab(active_contents));
+
+    auto panel_contents = content::WebContents::Create(
+        content::WebContents::CreateParams(profile()));
+    // Navigate before transferring into the side panel, as a real tab transfer
+    // does, so the side-panel navigation throttle does not cancel and rewrite
+    // the initial stand-in Search navigation.
+    if (!content::NavigateToURL(panel_contents.get(),
+                                GURL("https://www.google.com/search?q=test"))) {
+      return nullptr;
+    }
+    content::WebContents* raw_panel_contents = panel_contents.get();
+    panel_controller->TransferWebContentsFromTab(task.GetTaskId(),
+                                                 std::move(panel_contents));
+    if (!contextual_tasks::ContextualTasksPanelController::IsWebContentsInPanel(
+            raw_panel_contents)) {
+      return nullptr;
+    }
+    return raw_panel_contents;
+  }
+
+  // Loads `page_with_query` from the extension in `web_contents`'s Search page
+  // iframe. Returns the iframe, or null on failure.
+  content::RenderFrameHost* LoadInWebContentsWithQuery(
+      content::WebContents* web_contents,
+      const std::string& page_with_query) {
+    const Extension* extension = GetContextualTasksExtension();
+    if (!extension || !web_contents ||
+        !content::NavigateIframeToURL(
+            web_contents, "extension-page",
+            extension->GetResourceURL(page_with_query))) {
+      return nullptr;
+    }
+    return content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  }
+
   // Loads `page_with_query` from the extension in the Search page's iframe.
   // Returns the iframe, or null on failure.
   content::RenderFrameHost* LoadInSearchPageWithQuery(
       const std::string& page_with_query) {
-    const Extension* extension = GetContextualTasksExtension();
-    content::WebContents* web_contents = GetActiveWebContents();
-    if (!extension || !content::NavigateIframeToURL(
-                          web_contents, "extension-page",
-                          extension->GetResourceURL(page_with_query))) {
-      return nullptr;
-    }
-    return content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+    return LoadInWebContentsWithQuery(GetActiveWebContents(), page_with_query);
   }
 
   // Loads `page` from the extension in the Search page's iframe, with the cs=1
@@ -209,6 +304,23 @@ class ContextualTasksExtensionMochaTest : public ExtensionMochaBrowserTest {
       const std::string& test_file,
       const std::string& trigger = "mocha.run()") {
     return RunMochaTestsInFrame(frame, test_file, trigger);
+  }
+
+  // Opens the Search page, loads `page` in it, and runs the tests in
+  // `test_file` that `trigger` selects.
+  [[nodiscard]] testing::AssertionResult RunTestsInSearchPage(
+      const std::string& page,
+      const std::string& test_file,
+      const std::string& trigger = "mocha.run()") {
+    if (!OpenSearchPage()) {
+      return testing::AssertionFailure() << "Couldn't open the Search page.";
+    }
+    content::RenderFrameHost* frame = LoadInSearchPage(page);
+    if (!frame) {
+      return testing::AssertionFailure()
+             << "Couldn't load " << page << " in the Search page.";
+    }
+    return RunTests(frame, test_file, trigger);
   }
 
  private:
@@ -291,28 +403,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest,
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest,
                        TabPickerReflectsPreselectedTabFromBrowser) {
-  const GURL article_url("https://example.com/article1");
-  content::WebContents* article_contents = OpenForegroundTab(article_url);
-  ASSERT_TRUE(article_contents);
-  tabs::TabInterface* article_tab =
-      tabs::TabInterface::GetFromContents(article_contents);
-  ASSERT_TRUE(article_tab);
-  const tabs::TabHandle tab_handle = article_tab->GetHandle();
-  const SessionID session_tab_id =
-      sessions::SessionTabHelper::IdForTab(article_contents);
-
-  content::WebContents* search_contents =
-      OpenForegroundTab(GURL("https://www.google.com/search?q=test"));
-  ASSERT_TRUE(search_contents);
-
-  auto* user_data = contextual_tasks::ContextualTasksWebContentsUserData::
-      GetOrCreateForWebContents(search_contents);
-  user_data->RecordTabIdMapping(tab_handle, session_tab_id);
-  contextual_search::ContextualSearchSessionHandle* session_handle =
-      user_data->GetOrCreateContextualSessionHandle();
-  ASSERT_TRUE(session_handle);
-  session_handle->AddPendingDelayedTab(session_tab_id, article_url,
-                                       "First Article");
+  ASSERT_TRUE(OpenSearchPageWithPreselectedArticle());
 
   content::RenderFrameHost* tab_picker = LoadInSearchPage("tab_picker.html");
   ASSERT_TRUE(tab_picker);
@@ -335,6 +426,87 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest,
   ASSERT_TRUE(tab_picker);
   EXPECT_TRUE(RunTests(tab_picker, "tab_picker_test.js",
                        "runMochaSuite('TabPickerRejectsUnknownFont')"));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest, LensButton) {
+  EXPECT_TRUE(RunTestsInSearchPage("lens_button.html", "lens_button_test.js",
+                                   "runMochaSuite('LensButtonInSearchPage')"));
+}
+
+// ContextualTasksExtensionHandler::HandleLensButtonClick() returns early
+// outside the side panel, so host the Search page in a side-panel WebContents
+// to verify the click reaches the browser handler over the live Mojo pipe.
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest,
+                       LensButtonClickTriggersMojoHandler) {
+  content::WebContents* panel_contents = OpenSearchPageInSidePanel();
+  ASSERT_TRUE(panel_contents);
+  content::RenderFrameHost* lens_button =
+      LoadInWebContentsWithQuery(panel_contents, "lens_button.html?cs=1");
+  ASSERT_TRUE(lens_button);
+
+  static constexpr char kLensButtonClickedHistogram[] =
+      "ContextualTasks.Composebox.UserAction.LensButtonClicked";
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(RunTests(lens_button, "lens_button_test.js",
+                       "runMochaSuite('LensButtonClick')"));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(kLensButtonClickedHistogram, true) >=
+           1;
+  }));
+  histogram_tester.ExpectUniqueSample(kLensButtonClickedHistogram, true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest, LensChip) {
+  EXPECT_TRUE(RunTestsInSearchPage("lens_chip.html", "lens_chip_test.js",
+                                   "runMochaSuite('LensChipWithoutCrop')"));
+}
+
+// When the user selects a region of the page with Lens, the browser keeps the
+// crop for the chip to show.
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest, LensChipWithCrop) {
+  ASSERT_TRUE(OpenSearchPage());
+  contextual_tasks::ContextualTasksWebContentsUserData::
+      GetOrCreateForWebContents(GetActiveWebContents())
+          ->OnLensThumbnailCreated(kCropDataUri);
+  content::RenderFrameHost* lens_chip = LoadInSearchPage("lens_chip.html");
+  ASSERT_TRUE(lens_chip);
+
+  EXPECT_TRUE(RunTests(lens_chip, "lens_chip_test.js",
+                       "runMochaSuite('LensChipWithCrop')"));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest,
+                       LensChipDismissesCrop) {
+  ASSERT_TRUE(OpenSearchPage());
+  contextual_tasks::ContextualTasksWebContentsUserData::
+      GetOrCreateForWebContents(GetActiveWebContents())
+          ->OnLensThumbnailCreated(kCropDataUri);
+  content::RenderFrameHost* lens_chip = LoadInSearchPage("lens_chip.html");
+  ASSERT_TRUE(lens_chip);
+
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(RunTests(lens_chip, "lens_chip_test.js",
+                       "runMochaSuite('LensChipDismissesCrop')"));
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.LensRegionChip.Dismissed", true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest, ContextLibrary) {
+  EXPECT_TRUE(
+      RunTestsInSearchPage("context_library.html", "context_library_test.js",
+                           "runMochaSuite('ContextLibraryInSearchPage')"));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMochaTest,
+                       ContextLibraryReflectsPreselectedTabFromBrowser) {
+  ASSERT_TRUE(OpenSearchPageWithPreselectedArticle());
+  content::RenderFrameHost* context_library =
+      LoadInSearchPage("context_library.html");
+  ASSERT_TRUE(context_library);
+
+  EXPECT_TRUE(RunTests(context_library, "context_library_test.js",
+                       "runMochaSuite('ContextLibraryPreselectedTab')"));
 }
 
 }  // namespace extensions
