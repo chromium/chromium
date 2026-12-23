@@ -72,6 +72,31 @@ TEST_F(PowerBookmarkUtilsTest, TestAddAndDelete) {
   EXPECT_EQ(nullptr, fetched_meta.get());
 }
 
+TEST_F(PowerBookmarkUtilsTest,
+       GetNodePowerBookmarkMetaCorruptBase64DeletesMeta) {
+  const bookmarks::BookmarkNode* node = model()->AddURL(
+      model()->bookmark_bar_node(), 0, kExampleTitle, GURL(kExampleUrl));
+  model()->SetNodeMetaInfo(node, kPowerBookmarkMetaKey, "!!!not-base64!!!");
+
+  EXPECT_EQ(nullptr, GetNodePowerBookmarkMeta(model(), node).get());
+
+  std::string raw_meta;
+  EXPECT_FALSE(node->GetMetaInfo(kPowerBookmarkMetaKey, &raw_meta));
+}
+
+TEST_F(PowerBookmarkUtilsTest,
+       GetNodePowerBookmarkMetaInvalidProtoDeletesMeta) {
+  const bookmarks::BookmarkNode* node = model()->AddURL(
+      model()->bookmark_bar_node(), 0, kExampleTitle, GURL(kExampleUrl));
+  // Valid base64 that decodes to 0xff bytes (invalid protobuf wire format).
+  model()->SetNodeMetaInfo(node, kPowerBookmarkMetaKey, "//////8=");
+
+  EXPECT_EQ(nullptr, GetNodePowerBookmarkMeta(model(), node).get());
+
+  std::string raw_meta;
+  EXPECT_FALSE(node->GetMetaInfo(kPowerBookmarkMetaKey, &raw_meta));
+}
+
 TEST_F(PowerBookmarkUtilsTest, GetBookmarksMatchingPropertiesFilterTags) {
   const bookmarks::BookmarkNode* node1 = model()->AddURL(
       model()->other_node(), 0, u"foo bar", GURL("http://www.google.com"));

@@ -55,8 +55,8 @@ std::unique_ptr<PowerBookmarkMeta> GetNodePowerBookmarkMeta(
   std::unique_ptr<PowerBookmarkMeta> meta =
       std::make_unique<PowerBookmarkMeta>();
   if (!DecodeMetaFromStorage(raw_meta, meta.get())) {
-    meta.reset();
     DeleteNodePowerBookmarkMeta(model, node);
+    return nullptr;
   }
 
   BackfillShoppingSpecifics(meta.get());
