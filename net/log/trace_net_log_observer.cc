@@ -18,6 +18,7 @@
 #include "base/values.h"
 #include "net/log/net_log_entry.h"
 #include "net/log/net_log_event_type.h"
+#include "third_party/perfetto/include/perfetto/tracing/internal/track_event_interned_fields.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event.h"
 
 namespace net {
@@ -88,6 +89,19 @@ perfetto::StaticString SourceTypeToStaticString(NetLogSourceType source_type) {
   return perfetto::StaticString(NetLog::SourceTypeToString(source_type));
 }
 
+// Interns and attaches the event name to TYPE_SLICE_END via `name_iid` so
+// Perfetto's SliceTracker matches END events by name instead of blindly
+// popping the top of the track stack on unbalanced NetLog spans. Uses
+// `perfetto::internal::InternedEventName` to share TRACE_EVENT_BEGIN's
+// interning table without repeating uninterned strings via `set_name()`.
+void SetEndEventName(perfetto::EventContext& event_context,
+                     perfetto::StaticString entry_type_string) {
+  CHECK(entry_type_string.value);
+  event_context.event()->set_name_iid(
+      perfetto::internal::InternedEventName::Get(&event_context,
+                                                 entry_type_string.value));
+}
+
 }  // namespace
 
 TraceNetLogObserver::TraceNetLogObserver(Options options)
@@ -144,8 +158,12 @@ void TraceNetLogObserver::AddEntry(const NetLogEntry& entry,
                         std::make_unique<TracedValue>(std::move(params)));
       break;
     case NetLogEventPhase::END:
-      TRACE_EVENT_END(kNetLogTracingCategory, track, "params",
-                      std::make_unique<TracedValue>(std::move(params)));
+      TRACE_EVENT_END(
+          kNetLogTracingCategory, track,
+          [&](perfetto::EventContext& event_context) {
+            SetEndEventName(event_context, entry_type_string);
+          },
+          "params", std::make_unique<TracedValue>(std::move(params)));
       break;
     case NetLogEventPhase::NONE:
       TRACE_EVENT_INSTANT(kNetLogTracingCategory, entry_type_string, track,
@@ -284,6 +302,9 @@ void TraceNetLogObserver::AddEntryVerbose(
   const auto set_event_fields = [&](perfetto::EventContext& event_context) {
     add_thread_flow(event_context);
     maybe_add_source_dependency_flow(event_context);
+    if (entry.phase == NetLogEventPhase::END) {
+      SetEndEventName(event_context, entry_type_string);
+    }
   };
 
   switch (entry.phase) {

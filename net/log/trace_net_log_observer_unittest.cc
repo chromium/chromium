@@ -20,6 +20,8 @@
 #include "base/test/task_environment.h"
 #include "base/test/tracing/test_trace_processor.h"
 #include "base/test/tracing/trace_test_utils.h"
+#include "base/threading/platform_thread.h"
+#include "base/time/time.h"
 #include "base/trace_event/trace_buffer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_event_impl.h"
@@ -651,6 +653,154 @@ TEST_F(TraceNetLogObserverVerboseTest,
               testing::ElementsAre(QueryRow{"slice_count", "track_count"},
                                    QueryRow{"4", "2"}));
 }
+
+class TraceNetLogObserverModeTest : public TestWithTaskEnvironment,
+                                    public testing::WithParamInterface<bool> {
+ protected:
+  bool verbose() const { return GetParam(); }
+  TraceNetLogObserver::Options MakeOptions() const {
+    return {.verbose = verbose()};
+  }
+
+  base::test::TracingEnvironment tracing_environment_;
+};
+
+TEST_P(TraceNetLogObserverModeTest, UnbalancedEventsMatchByName) {
+  ScopedTraceNetLogObserver observer(MakeOptions());
+  base::test::TestTraceProcessor ttp;
+  StartTraceAndWait(ttp, kNetLogTracingCategory);
+
+  // Source 1: unclosed inner span + orphaned END must not block closing outer.
+  auto req1 =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+  req1.BeginEvent(NetLogEventType::REQUEST_ALIVE);
+  req1.BeginEvent(NetLogEventType::HTTP_STREAM_REQUEST);  // Unclosed.
+  req1.EndEventWithIntParams(NetLogEventType::DNS_TRANSACTION, "end_id", 99);
+  req1.EndEventWithIntParams(NetLogEventType::REQUEST_ALIVE, "end_id", 1);
+
+  // Source 2: nested same-name spans still close in LIFO order.
+  auto req2 =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+  req2.BeginEventWithIntParams(NetLogEventType::URL_REQUEST_START_JOB,
+                               "begin_id", 1);
+  req2.BeginEventWithIntParams(NetLogEventType::URL_REQUEST_START_JOB,
+                               "begin_id", 2);
+  req2.EndEventWithIntParams(NetLogEventType::URL_REQUEST_START_JOB, "end_id",
+                             1);
+  req2.EndEventWithIntParams(NetLogEventType::URL_REQUEST_START_JOB, "end_id",
+                             2);
+
+  ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+  observer.Stop();
+
+  auto result = ttp.RunQuery(R"(
+    SELECT name, depth, dur >= 0 AS closed,
+           COALESCE(EXTRACT_ARG(arg_set_id, 'debug.params.begin_id'), -1)
+             AS begin_id,
+           COALESCE(EXTRACT_ARG(arg_set_id, 'debug.params.end_id'), -1)
+             AS end_id
+    FROM slice
+    WHERE category = 'netlog'
+      AND track_id NOT IN (SELECT id FROM thread_track)
+      AND name IN ('REQUEST_ALIVE', 'HTTP_STREAM_REQUEST',
+                   'URL_REQUEST_START_JOB')
+    ORDER BY name, depth
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(*result,
+              testing::ElementsAre(
+                  QueryRow{"name", "depth", "closed", "begin_id", "end_id"},
+                  QueryRow{"HTTP_STREAM_REQUEST", "1", "0", "-1", "-1"},
+                  QueryRow{"REQUEST_ALIVE", "0", "1", "-1", "1"},
+                  QueryRow{"URL_REQUEST_START_JOB", "0", "1", "1", "2"},
+                  QueryRow{"URL_REQUEST_START_JOB", "1", "1", "2", "1"}));
+}
+
+TEST_P(TraceNetLogObserverModeTest, SubsequentEventUnwindsUnclosedInnerSpan) {
+  ScopedTraceNetLogObserver observer(MakeOptions());
+  base::test::TestTraceProcessor ttp;
+  StartTraceAndWait(ttp, kNetLogTracingCategory);
+
+  auto req =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+  req.BeginEvent(NetLogEventType::REQUEST_ALIVE);
+  req.BeginEvent(NetLogEventType::HTTP_STREAM_REQUEST);  // Unclosed.
+  req.EndEvent(NetLogEventType::REQUEST_ALIVE);
+
+  // Ensure the follow-up event has a strictly greater trace timestamp so
+  // Perfetto's SliceTracker truncates and pops the unclosed inner span instead
+  // of nesting the new event beneath it.
+  const base::TimeTicks end_time = base::TimeTicks::Now();
+  while (base::TimeTicks::Now() <= end_time + base::Milliseconds(1)) {
+    base::PlatformThread::Sleep(base::Milliseconds(1));
+  }
+  req.AddEvent(NetLogEventType::CANCELLED);
+
+  ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+  observer.Stop();
+
+  auto result = ttp.RunQuery(R"(
+    SELECT name, depth, dur >= 0 AS closed,
+           ts + dur = (SELECT ts + dur FROM slice
+                       WHERE category = 'netlog'
+                         AND track_id NOT IN (SELECT id FROM thread_track)
+                         AND name = 'REQUEST_ALIVE') AS ended_at_outer_end
+    FROM slice
+    WHERE category = 'netlog'
+      AND track_id NOT IN (SELECT id FROM thread_track)
+      AND name IN ('REQUEST_ALIVE', 'HTTP_STREAM_REQUEST', 'CANCELLED')
+    ORDER BY name
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(*result,
+              testing::ElementsAre(
+                  QueryRow{"name", "depth", "closed", "ended_at_outer_end"},
+                  QueryRow{"CANCELLED", "0", "1", "0"},
+                  QueryRow{"HTTP_STREAM_REQUEST", "1", "1", "1"},
+                  QueryRow{"REQUEST_ALIVE", "0", "1", "1"}));
+
+  auto stats = ttp.RunQuery(R"(
+    SELECT value FROM stats WHERE name = 'misplaced_end_event'
+  )");
+  ASSERT_TRUE(stats.has_value()) << stats.error();
+  EXPECT_THAT(*stats, testing::ElementsAre(QueryRow{"value"}, QueryRow{"1"}));
+}
+
+TEST_P(TraceNetLogObserverModeTest, EndEventNamePreservedWithPrivacyFiltering) {
+  ScopedTraceNetLogObserver observer(MakeOptions());
+  base::test::TestTraceProcessor ttp;
+  StartTraceAndWait(ttp, kNetLogTracingCategory, /*privacy_filtering=*/true);
+
+  auto source =
+      NetLogWithSource::Make(NetLog::Get(), NetLogSourceType::URL_REQUEST);
+  source.BeginEvent(NetLogEventType::REQUEST_ALIVE);
+  source.BeginEvent(NetLogEventType::HTTP_STREAM_REQUEST);
+  source.EndEvent(NetLogEventType::REQUEST_ALIVE);
+
+  ASSERT_TRUE(ttp.StopAndParseTrace().ok());
+  observer.Stop();
+
+  auto result = ttp.RunQuery(R"(
+    SELECT name, dur >= 0 AS closed
+    FROM slice
+    WHERE category = 'netlog'
+      AND track_id NOT IN (SELECT id FROM thread_track)
+      AND name IN ('REQUEST_ALIVE', 'HTTP_STREAM_REQUEST')
+    ORDER BY name
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(*result,
+              testing::ElementsAre(QueryRow{"name", "closed"},
+                                   QueryRow{"HTTP_STREAM_REQUEST", "0"},
+                                   QueryRow{"REQUEST_ALIVE", "1"}));
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         TraceNetLogObserverModeTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Verbose" : "NonVerbose";
+                         });
 
 #endif  // defined(TEST_TRACE_PROCESSOR_ENABLED)
 
