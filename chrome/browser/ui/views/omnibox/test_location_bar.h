@@ -16,6 +16,7 @@
 
 class CommandUpdater;
 class LocationBarModel;
+class OmniboxPopupPresenterDelegate;
 class OmniboxViewViews;
 class Profile;
 
@@ -28,6 +29,9 @@ class TestLocationBar : public LocationBar {
   ~TestLocationBar() override;
 
   void set_omnibox_view(OmniboxViewViews* view) { omnibox_view_ = view; }
+  void set_presenter_delegate(OmniboxPopupPresenterDelegate* delegate) {
+    presenter_delegate_ = delegate;
+  }
   void set_profile(Profile* profile) { profile_ = profile; }
   void set_web_contents(content::WebContents* web_contents) {
     web_contents_ = web_contents;
@@ -46,6 +50,7 @@ class TestLocationBar : public LocationBar {
   void Revert() override;
   OmniboxView* GetOmniboxView() override;
   OmniboxPopupView* GetOmniboxPopupView() override;
+  OmniboxPopupPresenterDelegate* GetPresenterDelegate() override;
   OmniboxController* GetOmniboxController() override;
   bool ShouldCloseOmniboxPopup(ui::MouseEvent* event) override;
   ChipController* GetChipController() override;
@@ -79,6 +84,7 @@ class TestLocationBar : public LocationBar {
  private:
   raw_ptr<LocationBarModel> location_bar_model_ = nullptr;
   raw_ptr<OmniboxViewViews> omnibox_view_ = nullptr;
+  raw_ptr<OmniboxPopupPresenterDelegate> presenter_delegate_ = nullptr;
   raw_ptr<Profile> profile_ = nullptr;
   raw_ptr<content::WebContents> web_contents_ = nullptr;
   gfx::Rect bounds_{0, 0, 800, 34};

@@ -33,6 +33,10 @@ OmniboxPopupView* TestLocationBar::GetOmniboxPopupView() {
   return nullptr;
 }
 
+OmniboxPopupPresenterDelegate* TestLocationBar::GetPresenterDelegate() {
+  return presenter_delegate_;
+}
+
 OmniboxController* TestLocationBar::GetOmniboxController() {
   return nullptr;
 }

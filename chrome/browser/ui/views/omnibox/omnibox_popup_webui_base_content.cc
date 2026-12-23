@@ -6,7 +6,10 @@
 
 #include <string_view>
 
+#include "base/auto_reset.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
@@ -62,65 +65,102 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/focus/focus_search.h"
 #include "ui/views/layout/layout_provider.h"
-#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
 
-// Finds the next or previous focusable view in `widget` outside of
-// `starting_view` by traversing up and out of its subtree using
-// `TraversalDirection::kUp`.
-views::View* GetNextFocusableViewPast(views::View* starting_view,
-                                      views::Widget* widget,
-                                      bool reverse) {
-  if (!starting_view || !widget || !widget->GetFocusTraversable()) {
+// Searches past the location bar view in its widget so
+// `FocusManager::AdvanceFocus()` leaves the Full WebUI omnibox cleanly in both
+// hosting modes: skipping covered children inside `LocationBarView` when
+// hosted there, and leaving the separate popup widget when hosted in one.
+class OmniboxPopupFocusTraversable : public views::FocusTraversable,
+                                     public views::FocusSearch {
+ public:
+  explicit OmniboxPopupFocusTraversable(
+      OmniboxPopupPresenterDelegate* presenter_delegate)
+      : views::FocusSearch(/*root=*/nullptr,
+                           /*cycle=*/false,
+                           /*accessibility_mode=*/false),
+        presenter_delegate_(CHECK_DEREF(presenter_delegate)) {}
+  OmniboxPopupFocusTraversable(const OmniboxPopupFocusTraversable&) = delete;
+  OmniboxPopupFocusTraversable& operator=(const OmniboxPopupFocusTraversable&) =
+      delete;
+  ~OmniboxPopupFocusTraversable() override = default;
+
+  // views::FocusTraversable:
+  views::FocusSearch* GetFocusSearch() override { return this; }
+  views::FocusTraversable* GetFocusTraversableParent() override {
+    return nullptr;
+  }
+  views::View* GetFocusTraversableParentView() override {
+    // Wrap around in the top-level browser widget rather than a child overlay
+    // widget (e.g. `OverlayWidgetMac` in macOS fullscreen), whose
+    // `focus_traverses_out()` would otherwise loop back into a separate popup
+    // widget's own `FocusManager`.
+    views::Widget* location_bar_widget =
+        presenter_delegate_->GetLocationBarWidget();
+    views::Widget* top_level_widget =
+        location_bar_widget ? location_bar_widget->GetTopLevelWidget()
+                            : nullptr;
+    return top_level_widget ? top_level_widget->GetRootView() : nullptr;
+  }
+
+  // views::FocusSearch:
+  views::View* FindNextFocusableView(
+      views::View* starting_view,
+      SearchDirection search_direction,
+      TraversalDirection traversal_direction,
+      StartingViewPolicy check_starting_view,
+      AnchoredDialogPolicy can_go_into_anchored_dialog,
+      views::FocusTraversable** focus_traversable,
+      views::View** focus_traversable_view) override {
+    *focus_traversable = nullptr;
+    *focus_traversable_view = nullptr;
+
+    views::Widget* location_bar_widget =
+        presenter_delegate_->GetLocationBarWidget();
+    views::View* location_bar_view =
+        presenter_delegate_->GetLocationBarFocusRestoreView();
+    if (!location_bar_widget || !location_bar_widget->GetFocusTraversable() ||
+        !location_bar_view) {
+      return nullptr;
+    }
+
+    views::FocusTraversable* location_bar_traversable =
+        location_bar_widget->GetFocusTraversable();
+    views::View* next_view =
+        location_bar_traversable->GetFocusSearch()->FindNextFocusableView(
+            location_bar_view, search_direction, TraversalDirection::kUp,
+            StartingViewPolicy::kSkipStartingView,
+            AnchoredDialogPolicy::kCanGoIntoAnchoredDialog, focus_traversable,
+            focus_traversable_view);
+    if (next_view || *focus_traversable) {
+      return next_view;
+    }
+
+    // Chain through `location_bar_widget`'s parent traversable (e.g.
+    // `ImmersiveModeControllerMac` in macOS fullscreen) using its own parent
+    // view (`overlay_view_`). `FocusTraversable` exposes only one parent view,
+    // which `GetFocusTraversableParentView()` above uses for top-level
+    // wrap-around instead of the overlay widget.
+    views::FocusTraversable* parent_traversable =
+        location_bar_traversable->GetFocusTraversableParent();
+    views::View* parent_view =
+        location_bar_traversable->GetFocusTraversableParentView();
+    if (parent_traversable && parent_traversable->GetFocusSearch() &&
+        parent_view) {
+      return parent_traversable->GetFocusSearch()->FindNextFocusableView(
+          parent_view, search_direction, TraversalDirection::kUp,
+          StartingViewPolicy::kSkipStartingView,
+          AnchoredDialogPolicy::kSkipAnchoredDialog, focus_traversable,
+          focus_traversable_view);
+    }
     return nullptr;
   }
 
-  views::FocusTraversable* focus_traversable = nullptr;
-  views::View* focus_traversable_view = nullptr;
-  views::View* next_view =
-      widget->GetFocusTraversable()->GetFocusSearch()->FindNextFocusableView(
-          starting_view,
-          reverse ? views::FocusSearch::SearchDirection::kBackwards
-                  : views::FocusSearch::SearchDirection::kForwards,
-          views::FocusSearch::TraversalDirection::kUp,
-          views::FocusSearch::StartingViewPolicy::kSkipStartingView,
-          views::FocusSearch::AnchoredDialogPolicy::kCanGoIntoAnchoredDialog,
-          &focus_traversable, &focus_traversable_view);
-
-  views::FocusManager* focus_manager = widget->GetFocusManager();
-  if (focus_traversable && focus_traversable_view && focus_manager) {
-    next_view = focus_manager->GetNextFocusableView(
-        focus_traversable_view, nullptr, reverse, /*dont_loop=*/false);
-  }
-
-  if (!next_view && focus_manager) {
-    next_view = focus_manager->GetNextFocusableView(nullptr, nullptr, reverse,
-                                                    /*dont_loop=*/false);
-  }
-
-  return next_view;
-}
-
-// Transfers focus to `target_view` within `widget` using focus traversal.
-void TransferFocusToView(views::View* target_view,
-                         views::FocusManager* focus_manager,
-                         views::Widget* widget,
-                         bool reverse) {
-  views::ViewTracker tracker(target_view);
-  views::View* view = tracker.view();
-  if (!view || !focus_manager) {
-    return;
-  }
-  focus_manager->SetStoredFocusView(view);
-  view->AboutToRequestFocusFromTabTraversal(reverse);
-  focus_manager->SetFocusedViewWithReason(
-      view, views::FocusManager::FocusChangeReason::kFocusTraversal);
-  if (widget) {
-    widget->Activate();
-  }
-}
+ private:
+  const raw_ref<OmniboxPopupPresenterDelegate> presenter_delegate_;
+};
 
 }  // namespace
 
@@ -225,6 +265,12 @@ void OmniboxPopupWebUIBaseContent::AddedToWidget() {
   holder()->SetNativeViewCornerRadii(ShouldDrawShadowInWebUI()
                                          ? gfx::RoundedCornersF()
                                          : GetRoundedCornerRadii());
+}
+
+views::FocusTraversable*
+OmniboxPopupWebUIBaseContent::GetPaneFocusTraversable() {
+  return exit_focus_traversable_ ? exit_focus_traversable_.get()
+                                 : views::WebView::GetPaneFocusTraversable();
 }
 
 gfx::RoundedCornersF OmniboxPopupWebUIBaseContent::GetRoundedCornerRadii()
@@ -574,18 +620,11 @@ bool OmniboxPopupWebUIBaseContent::HandleKeyboardEvent(
 }
 
 void OmniboxPopupWebUIBaseContent::AdvanceFocus(bool reverse) {
-  if (!presenter_delegate_) {
-    return;
-  }
-
-  views::Widget* browser_widget = presenter_delegate_->GetLocationBarWidget();
-  if (!browser_widget) {
-    return;
-  }
-
-  views::FocusManager* browser_focus_manager =
-      browser_widget->GetFocusManager();
-  if (!browser_focus_manager) {
+  views::FocusManager* focus_manager = GetFocusManager();
+  // Ignore stale async Mojo requests if focus already left this view (or it is
+  // not in a widget).
+  if (!presenter_delegate_ || !focus_manager ||
+      focus_manager->GetFocusedView() != this) {
     return;
   }
 
@@ -595,12 +634,21 @@ void OmniboxPopupWebUIBaseContent::AdvanceFocus(bool reverse) {
     return;
   }
 
-  views::View* next_view =
-      GetNextFocusableViewPast(location_bar_view, browser_widget, reverse);
-  if (next_view && next_view != location_bar_view &&
-      !location_bar_view->Contains(next_view)) {
-    TransferFocusToView(next_view, browser_focus_manager, browser_widget,
-                        reverse);
+  {
+    OmniboxPopupFocusTraversable exit_traversable(presenter_delegate_.get());
+    base::AutoReset<raw_ptr<views::FocusTraversable>> reset(
+        &exit_focus_traversable_, &exit_traversable);
+    // Keep focus in the omnibox when nothing outside the location bar can take
+    // focus (e.g. a crashed tab on macOS with keyboard navigation off), so
+    // wrap-around neither refocuses `location_bar_view` nor runs Tab-out
+    // teardown.
+    views::View* next_view = focus_manager->GetNextFocusableView(
+        this, nullptr, reverse, /*dont_loop=*/false);
+    if (!next_view || next_view == this ||
+        location_bar_view->Contains(next_view)) {
+      return;
+    }
+    focus_manager->AdvanceFocus(reverse);
   }
 
   // Tabbing out keeps the user's draft, like `BlurOmnibox()`, e.g. an inline
