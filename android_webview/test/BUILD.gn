@@ -890,6 +890,7 @@ test("android_webview_unittests") {
     "../browser/aw_cookie_access_policy_unittest.cc",
     "../browser/aw_crash_keys_unittest.cc",
     "../browser/aw_field_trials_unittest.cc",
+    "../browser/aw_media_capture_controller_unittest.cc",
     "../browser/aw_navigation_ui_data_unittest.cc",
     "../browser/aw_pac_processor_unittest.cc",
     "../browser/aw_permission_manager_unittest.cc",
