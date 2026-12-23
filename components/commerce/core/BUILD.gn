@@ -28,6 +28,7 @@ source_set("feature_list") {
     "flag_descriptions.cc",
     "flag_descriptions.h",
   ]
+  public_deps = [ "//base/i18n:language_tag" ]
   deps = [
     ":commerce_heuristics_data",
     ":pref_names",
@@ -266,6 +267,7 @@ static_library("shopping_service") {
     ":account_checker",
     ":commerce_types",
     ":feature_utils",
+    "//base/i18n:language_tag",
     "//components/commerce/core/subscriptions",
     "//services/data_decoder/public/cpp",
   ]
@@ -304,6 +306,7 @@ source_set("shopping_service_test_support") {
     ":shopping_service",
     ":utils",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",
@@ -411,7 +414,10 @@ source_set("account_checker") {
     "//url",
   ]
 
-  public_deps = [ "//services/data_decoder/public/cpp" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//services/data_decoder/public/cpp",
+  ]
 }
 
 source_set("account_checker_test_support") {
@@ -422,8 +428,12 @@ source_set("account_checker_test_support") {
     "mock_account_checker.h",
   ]
 
-  deps = [
+  public_deps = [
     ":account_checker",
+    "//base/i18n:language_tag",
+  ]
+
+  deps = [
     ":pref_names",
     ":prefs",
     "//base",

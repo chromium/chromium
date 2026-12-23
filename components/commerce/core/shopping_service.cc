@@ -89,7 +89,7 @@ const uint64_t kProductInfoLocalExtractionDelayMs = 2000;
 
 ShoppingService::ShoppingService(
     const std::string& country_on_startup,
-    const std::string& locale_on_startup,
+    const base::i18n::LanguageTag& locale_on_startup,
     bookmarks::BookmarkModel* bookmark_model,
     optimization_guide::OptimizationGuideDecider* opt_guide,
     PrefService* pref_service,

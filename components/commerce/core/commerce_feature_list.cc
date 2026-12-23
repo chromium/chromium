@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
@@ -264,7 +265,7 @@ bool IsEnabledForCountryAndLocale(const base::Feature& feature,
 
 bool IsRegionLockedFeatureEnabled(const base::Feature& feature,
                                   const std::string& country_code,
-                                  const std::string& locale) {
+                                  const base::i18n::LanguageTag& locale) {
   auto* feature_list = base::FeatureList::GetInstance();
 
   // If the feature has a server-side config, this check will ensure that
@@ -279,7 +280,7 @@ bool IsRegionLockedFeatureEnabled(const base::Feature& feature,
 
   bool flag_enabled = base::FeatureList::IsEnabled(feature);
   bool region_launched =
-      IsEnabledForCountryAndLocale(feature, country_code, locale);
+      IsEnabledForCountryAndLocale(feature, country_code, locale.tag_string());
   return flag_enabled || region_launched;
 }
 

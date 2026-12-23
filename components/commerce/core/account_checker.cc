@@ -43,7 +43,7 @@ const char kNotificationsPrefUrl[] =
 
 AccountChecker::AccountChecker(
     std::string country,
-    std::string locale,
+    const base::i18n::LanguageTag& locale,
     PrefService* pref_service,
     signin::IdentityManager* identity_manager,
     syncer::SyncService* sync_service,
@@ -130,7 +130,7 @@ std::string AccountChecker::GetCountry() {
   return country_;
 }
 
-std::string AccountChecker::GetLocale() {
+base::i18n::LanguageTag AccountChecker::GetLocale() {
   return locale_;
 }
 

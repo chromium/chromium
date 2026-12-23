@@ -229,7 +229,7 @@ std::vector<shared::mojom::BookmarkProductInfoPtr>
 PriceTrackingHandler::BookmarkListToMojoList(
     bookmarks::BookmarkModel& model,
     const std::vector<const bookmarks::BookmarkNode*>& bookmarks,
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   std::vector<shared::mojom::BookmarkProductInfoPtr> info_list;
 
   for (const bookmarks::BookmarkNode* node : bookmarks) {

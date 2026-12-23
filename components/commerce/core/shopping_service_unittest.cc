@@ -10,6 +10,7 @@
 #include <type_traits>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -85,7 +86,8 @@ const bool kHasReturnPolicy = true;
 const bool kContainsSensitiveContent = false;
 
 const char kEligibleCountry[] = "US";
-const char kEligibleLocale[] = "en-us";
+constexpr auto kEligibleLocale = base::i18n::GetKnownLanguageTag("en-US");
+constexpr auto kIneligibleLocale = base::i18n::GetKnownLanguageTag("und");
 
 const char kPriceInsightsUrl[] = "http://example.com/price_insight";
 const int64_t kLowTypicalPrice = 2000;
@@ -1628,7 +1630,7 @@ TEST_F(ShoppingServiceTest, TestShoppingListEligible_CountryAndLocale) {
   ASSERT_TRUE(IsShoppingListEligible(&checker));
 
   checker.SetCountry("ZZ");
-  checker.SetLocale("zz-zz");
+  checker.SetLocale(kIneligibleLocale);
 
   // This should continue to work since we can assume, for the sake of the test,
   // that the experiment config includes the ZZ country and zz-zz locale.
@@ -1651,7 +1653,7 @@ TEST_F(ShoppingServiceTest,
   ASSERT_TRUE(IsShoppingListEligible(&checker));
 
   checker.SetCountry("ZZ");
-  checker.SetLocale("zz-zz");
+  checker.SetLocale(kIneligibleLocale);
 
   // Same as the previous test, this should still work since, presumably, the
   // experiment config for "ShoppingList" includes these.
@@ -1670,7 +1672,7 @@ TEST_F(ShoppingServiceTest, TestShoppingListEligible_CountryAndLocale_NoFlags) {
   ASSERT_FALSE(IsShoppingListEligible(&checker));
 
   checker.SetCountry("ZZ");
-  checker.SetLocale("zz-zz");
+  checker.SetLocale(kIneligibleLocale);
 
   ASSERT_FALSE(IsShoppingListEligible(&checker));
 }
@@ -1692,12 +1694,12 @@ TEST_F(ShoppingServiceTest,
 
   // This is well-established as a launched region.
   checker.SetCountry("US");
-  checker.SetLocale("en-us");
+  checker.SetLocale(base::i18n::GetKnownLanguageTag("en-US"));
 
   ASSERT_TRUE(IsShoppingListEligible(&checker));
 
   checker.SetCountry("ZZ");
-  checker.SetLocale("zz-zz");
+  checker.SetLocale(kIneligibleLocale);
 
   // If we only have the region flag enabled, we should be restricted to
   // specific countries and locales. The fake country and locale below should
@@ -1723,12 +1725,12 @@ TEST_F(ShoppingServiceTest,
 
   // This is well-established as a launched region.
   checker.SetCountry("US");
-  checker.SetLocale("en-us");
+  checker.SetLocale(base::i18n::GetKnownLanguageTag("en-US"));
 
   ASSERT_FALSE(IsShoppingListEligible(&checker));
 
   checker.SetCountry("ZZ");
-  checker.SetLocale("zz-zz");
+  checker.SetLocale(kIneligibleLocale);
 
   // If we only have the region flag enabled, we should be restricted to
   // specific countries and locales. The fake country and locale below should

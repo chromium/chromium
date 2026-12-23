@@ -6,7 +6,9 @@
 #define COMPONENTS_COMMERCE_CORE_MOCK_ACCOUNT_CHECKER_H_
 
 #include <string>
+#include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "components/commerce/core/account_checker.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/sync/base/data_type.h"
@@ -42,7 +44,7 @@ class MockAccountChecker : public AccountChecker {
 
   MOCK_METHOD(std::string, GetCountry, (), (override));
 
-  MOCK_METHOD(std::string, GetLocale, (), (override));
+  MOCK_METHOD(base::i18n::LanguageTag, GetLocale, (), (override));
 
   MOCK_METHOD(PrefService*, GetPrefs, (), (override));
 
@@ -60,7 +62,10 @@ class MockAccountChecker : public AccountChecker {
 
   void SetCountry(std::string country);
 
-  void SetLocale(std::string locale);
+  void SetLocale(const base::i18n::LanguageTag& locale);
+  // TODO(crbug.com/598677291): Migrate remaining callers to LanguageTag and
+  // remove this overload.
+  void SetLocale(std::string_view locale);
 
   void SetPrefs(PrefService* prefs);
 

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/commerce/price_tracking_handler.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -100,7 +101,7 @@ class PriceTrackingHandlerTest : public testing::Test {
   void SetUp() override {
     web_ui_ = std::make_unique<content::TestWebUI>();
     account_checker_ = std::make_unique<MockAccountChecker>();
-    account_checker_->SetLocale("en-us");
+    account_checker_->SetLocale(base::i18n::GetKnownLanguageTag("en-US"));
     pref_service_ = std::make_unique<TestingPrefServiceSimple>();
     MockAccountChecker::RegisterCommercePrefs(pref_service_->registry());
     SetTabCompareEnterprisePolicyPref(pref_service_.get(), 0);
@@ -158,8 +159,9 @@ TEST_F(PriceTrackingHandlerTest, ConvertToMojoTypes) {
   bookmark_list.push_back(product);
 
   std::vector<shared::mojom::BookmarkProductInfoPtr> mojo_list =
-      PriceTrackingHandler::BookmarkListToMojoList(*bookmark_model_,
-                                                   bookmark_list, "en-us");
+      PriceTrackingHandler::BookmarkListToMojoList(
+          *bookmark_model_, bookmark_list,
+          base::i18n::GetKnownLanguageTag("en-US"));
 
   EXPECT_EQ(mojo_list[0]->bookmark_id, product->id());
   EXPECT_EQ(mojo_list[0]->info->current_price, "$1.23");
@@ -193,8 +195,9 @@ TEST_F(PriceTrackingHandlerTest, ConvertToMojoTypes_PriceIncrease) {
   bookmark_list.push_back(product);
 
   std::vector<shared::mojom::BookmarkProductInfoPtr> mojo_list =
-      PriceTrackingHandler::BookmarkListToMojoList(*bookmark_model_,
-                                                   bookmark_list, "en-us");
+      PriceTrackingHandler::BookmarkListToMojoList(
+          *bookmark_model_, bookmark_list,
+          base::i18n::GetKnownLanguageTag("en-US"));
 
   EXPECT_EQ(mojo_list[0]->bookmark_id, product->id());
   EXPECT_EQ(mojo_list[0]->info->current_price, "$1.23");
@@ -369,8 +372,9 @@ TEST_F(PriceTrackingHandlerTest, TestGetProductInfo_FeatureEnabled) {
   shopping_service_->SetGetAllShoppingBookmarksValue(bookmark_list);
 
   std::vector<shared::mojom::BookmarkProductInfoPtr> mojo_list =
-      PriceTrackingHandler::BookmarkListToMojoList(*bookmark_model_,
-                                                   bookmark_list, "en-us");
+      PriceTrackingHandler::BookmarkListToMojoList(
+          *bookmark_model_, bookmark_list,
+          base::i18n::GetKnownLanguageTag("en-US"));
 
   handler_->GetAllPriceTrackedBookmarkProductInfo(base::BindOnce(
       &AssertEqualProductInfoLists, base::DoNothing(), std::move(mojo_list)));
@@ -412,8 +416,9 @@ TEST_F(PriceTrackingHandlerTest, TestGetAllShoppingInfo_FeatureEnabled) {
   shopping_service_->SetGetAllShoppingBookmarksValue(bookmark_list);
 
   std::vector<shared::mojom::BookmarkProductInfoPtr> mojo_list =
-      PriceTrackingHandler::BookmarkListToMojoList(*bookmark_model_,
-                                                   bookmark_list, "en-us");
+      PriceTrackingHandler::BookmarkListToMojoList(
+          *bookmark_model_, bookmark_list,
+          base::i18n::GetKnownLanguageTag("en-US"));
 
   handler_->GetAllShoppingBookmarkProductInfo(
       base::BindOnce(&AssertEqualProductInfoLists, run_loop.QuitClosure(),

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/commerce/price_tracking_handler.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/test/bind.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -75,7 +76,7 @@ class PriceTrackingHandlerBrowserTest : public InProcessBrowserTest {
     web_ui_ = std::make_unique<content::TestWebUI>();
     web_ui_->set_web_contents(web_contents());
     account_checker_ = std::make_unique<MockAccountChecker>();
-    account_checker_->SetLocale("en-us");
+    account_checker_->SetLocale(base::i18n::GetKnownLanguageTag("en-US"));
     pref_service_ = std::make_unique<TestingPrefServiceSimple>();
     MockAccountChecker::RegisterCommercePrefs(pref_service_->registry());
     SetTabCompareEnterprisePolicyPref(pref_service_.get(), 0);

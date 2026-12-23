@@ -8,6 +8,7 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -82,7 +83,7 @@ class ShoppingServiceHandlerTest : public testing::Test {
     bookmark_model_ =
         bookmarks::TestBookmarkClient::CreateModelWithClient(std::move(client));
     account_checker_ = std::make_unique<MockAccountChecker>();
-    account_checker_->SetLocale("en-us");
+    account_checker_->SetLocale(base::i18n::GetKnownLanguageTag("en-US"));
     shopping_service_ = std::make_unique<MockShoppingService>();
     shopping_service_->SetAccountChecker(account_checker_.get());
     pref_service_ = std::make_unique<TestingPrefServiceSimple>();
@@ -553,7 +554,7 @@ class ShoppingServiceHandlerFeatureDisableTest : public testing::Test {
   void SetUp() override {
     bookmark_model_ = bookmarks::TestBookmarkClient::CreateModel();
     account_checker_ = std::make_unique<MockAccountChecker>();
-    account_checker_->SetLocale("en-us");
+    account_checker_->SetLocale(base::i18n::GetKnownLanguageTag("en-US"));
     shopping_service_ = std::make_unique<MockShoppingService>();
     shopping_service_->SetAccountChecker(account_checker_.get());
     handler_ = std::make_unique<commerce::ShoppingServiceHandler>(

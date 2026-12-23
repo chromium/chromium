@@ -17,6 +17,7 @@ source_set("impl") {
   deps = [
     ":commerce",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser/bookmarks",
     "//chrome/browser/commerce/in_stock_notification",
     "//chrome/browser/history",
@@ -27,6 +28,7 @@ source_set("impl") {
     "//chrome/browser/signin",
     "//chrome/browser/sync",
     "//chrome/common:chrome_features",
+    "//components/application_locale_storage",
     "//components/commerce/content/browser",
     "//components/commerce/core:commerce_constants",
     "//components/commerce/core:commerce_subscription_db_content_proto",

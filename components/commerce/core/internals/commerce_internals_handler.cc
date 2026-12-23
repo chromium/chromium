@@ -7,7 +7,6 @@
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/i18n/language_tag.h"
-#include "base/i18n/tag_converters.h"
 #include "base/i18n/time_formatting.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -167,10 +166,7 @@ void CommerceInternalsHandler::GetProductInfoForUrl(
             }
 
             std::move(callback).Run(ProductInfoToMojoProduct(
-                url, info,
-                base::i18n::GetLanguageTagFromString(
-                    service->locale_on_startup_)
-                    .value_or(base::i18n::GetKnownLanguageTag("und"))));
+                url, info, service->locale_on_startup_));
           },
           std::move(callback), shopping_service_->AsWeakPtr()));
 }
@@ -194,9 +190,7 @@ void CommerceInternalsHandler::GetSubscriptionDetails(
                 bookmark_model.get(), locale_on_startup, subscriptions));
           },
           std::move(callback), shopping_service_->bookmark_model_->AsWeakPtr(),
-          base::i18n::GetLanguageTagFromString(
-              shopping_service_->locale_on_startup_)
-              .value_or(base::i18n::GetKnownLanguageTag("und"))));
+          shopping_service_->locale_on_startup_));
 }
 
 void CommerceInternalsHandler::GetShoppingEligibilityDetails(
@@ -231,7 +225,7 @@ void CommerceInternalsHandler::GetShoppingEligibilityDetails(
   }
 
   details->country = account_checker->GetCountry();
-  details->locale = account_checker->GetLocale();
+  details->locale = std::string(account_checker->GetLocale().tag_string());
 
   details->details.push_back(mojom::EligibilityDetail::New(
       "IsSignedIn", account_checker->IsSignedIn(), /*expected_value=*/true));

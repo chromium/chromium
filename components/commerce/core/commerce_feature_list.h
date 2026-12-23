@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
 #include "build/buildflag.h"
@@ -168,7 +169,7 @@ bool IsEnabledForCountryAndLocale(const base::Feature& feature,
 // country and locale.
 bool IsRegionLockedFeatureEnabled(const base::Feature& feature,
                                   const std::string& country_code,
-                                  const std::string& locale);
+                                  const base::i18n::LanguageTag& locale);
 
 #if !BUILDFLAG(IS_ANDROID)
 // Get the time delay between discount fetches.

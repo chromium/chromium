@@ -28,7 +28,7 @@ shared::mojom::ProductInfoPtr ProductInfoToMojoProduct(
 shared::mojom::BookmarkProductInfoPtr BookmarkNodeToMojoProduct(
     bookmarks::BookmarkModel& model,
     const bookmarks::BookmarkNode* node,
-    const std::string& locale);
+    const base::i18n::LanguageTag& locale);
 
 }  // namespace commerce
 

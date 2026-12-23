@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "components/bookmarks/browser/base_bookmark_model_observer.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -70,7 +71,7 @@ class PriceTrackingHandler : public price_tracking::mojom::PriceTrackingHandler,
   BookmarkListToMojoList(
       bookmarks::BookmarkModel& model,
       const std::vector<const bookmarks::BookmarkNode*>& bookmarks,
-      const std::string& locale);
+      const base::i18n::LanguageTag& locale);
 
  private:
   std::optional<GURL> GetCurrentTabUrl();
@@ -89,7 +90,7 @@ class PriceTrackingHandler : public price_tracking::mojom::PriceTrackingHandler,
   mojo::Remote<price_tracking::mojom::Page> remote_page_;
   mojo::Receiver<price_tracking::mojom::PriceTrackingHandler> receiver_;
 
-  std::string locale_;
+  base::i18n::LanguageTag locale_ = base::i18n::GetKnownLanguageTag("und");
   raw_ptr<content::WebUI> web_ui_;
   raw_ptr<feature_engagement::Tracker> tracker_;
   raw_ptr<bookmarks::BookmarkModel> bookmark_model_;

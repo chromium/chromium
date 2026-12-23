@@ -5,6 +5,7 @@
 #include "components/commerce/core/mock_shopping_service.h"
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/sync/test/mock_data_type_local_change_processor.h"
 
@@ -17,7 +18,7 @@ std::unique_ptr<KeyedService> MockShoppingService::Build() {
 
 MockShoppingService::MockShoppingService()
     : commerce::ShoppingService("us",
-                                "en-us",
+                                base::i18n::GetKnownLanguageTag("en-US"),
                                 nullptr,
                                 nullptr,
                                 nullptr,
@@ -32,8 +33,7 @@ MockShoppingService::MockShoppingService()
                                 nullptr,
                                 nullptr,
                                 nullptr,
-                                nullptr) {
-}
+                                nullptr) {}
 
 MockShoppingService::~MockShoppingService() = default;
 

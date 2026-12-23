@@ -9,7 +9,6 @@
 
 #include "base/check_is_test.h"
 #include "base/i18n/language_tag.h"
-#include "base/i18n/tag_converters.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -169,9 +168,7 @@ ShoppingServiceHandler::ShoppingServiceHandler(
   shopping_service_->ScheduleSavedProductUpdate();
 
   if (shopping_service_->GetAccountChecker()) {
-    locale_ = base::i18n::GetLanguageTagFromString(
-                  shopping_service_->GetAccountChecker()->GetLocale())
-                  .value_or(base::i18n::GetKnownLanguageTag("und"));
+    locale_ = shopping_service_->GetAccountChecker()->GetLocale();
   }
 }
 

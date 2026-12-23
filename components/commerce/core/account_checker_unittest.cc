@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -56,7 +57,7 @@ class SpyAccountChecker : public AccountChecker {
       syncer::SyncService* sync_service,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
       : AccountChecker("us",
-                       "en-us",
+                       base::i18n::GetKnownLanguageTag("en-US"),
                        pref_service,
                        identity_manager,
                        sync_service,

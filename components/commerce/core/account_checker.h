@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/endpoint_fetcher/endpoint_fetcher.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -58,8 +59,8 @@ class AccountChecker {
   // Gets the user's country as determined at startup.
   virtual std::string GetCountry();
 
-  // Gets the user's locale as determine at startup.
-  virtual std::string GetLocale();
+  // Gets the user's locale as determined at startup.
+  virtual base::i18n::LanguageTag GetLocale();
 
   virtual PrefService* GetPrefs();
 
@@ -70,7 +71,7 @@ class AccountChecker {
   // This class should only be initialized in ShoppingService.
   AccountChecker(
       std::string country,
-      std::string locale,
+      const base::i18n::LanguageTag& locale,
       PrefService* pref_service,
       signin::IdentityManager* identity_manager,
       syncer::SyncService* sync_service,
@@ -113,7 +114,7 @@ class AccountChecker {
 
   std::string country_;
 
-  std::string locale_;
+  base::i18n::LanguageTag locale_;
 
   raw_ptr<PrefService> pref_service_;
 

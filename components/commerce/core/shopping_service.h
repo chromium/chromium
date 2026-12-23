@@ -17,6 +17,7 @@
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -200,7 +201,7 @@ class ShoppingService : public KeyedService,
  public:
   ShoppingService(
       const std::string& country_on_startup,
-      const std::string& locale_on_startup,
+      const base::i18n::LanguageTag& locale_on_startup,
       bookmarks::BookmarkModel* bookmark_model,
       optimization_guide::OptimizationGuideDecider* opt_guide,
       PrefService* pref_service,
@@ -584,7 +585,7 @@ class ShoppingService : public KeyedService,
   std::string country_on_startup_;
 
   // The locale as detected on startup.
-  std::string locale_on_startup_;
+  base::i18n::LanguageTag locale_on_startup_;
 
   // A handle to optimization guide for information about URLs that have
   // recently been navigated to.

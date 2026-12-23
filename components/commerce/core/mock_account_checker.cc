@@ -4,6 +4,9 @@
 
 #include "components/commerce/core/mock_account_checker.h"
 
+#include <string_view>
+
+#include "base/i18n/tag_converters.h"
 #include "components/commerce/core/pref_names.h"
 #include "components/commerce/core/prefs.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
@@ -14,7 +17,12 @@
 namespace commerce {
 
 MockAccountChecker::MockAccountChecker()
-    : AccountChecker("", "", nullptr, nullptr, nullptr, nullptr) {
+    : AccountChecker("",
+                     base::i18n::GetKnownLanguageTag("und"),
+                     nullptr,
+                     nullptr,
+                     nullptr,
+                     nullptr) {
   // Default to an account checker with the fewest restrictions.
   SetSignedIn(true);
   SetAllSyncTypesEnabled(true);
@@ -22,6 +30,7 @@ MockAccountChecker::MockAccountChecker()
   SetIsSubjectToParentalControls(false);
   SetCanUseModelExecutionFeatures(true);
   SetSyncAvailable(true);
+  SetLocale(base::i18n::GetKnownLanguageTag("und"));
   // Default pref service can be overwritten by SetPrefs below.
   default_pref_service_ = std::make_unique<TestingPrefServiceSimple>();
   RegisterCommercePrefs(default_pref_service_->registry());
@@ -63,8 +72,13 @@ void MockAccountChecker::SetCountry(std::string country) {
   ON_CALL(*this, GetCountry).WillByDefault(testing::Return(country));
 }
 
-void MockAccountChecker::SetLocale(std::string locale) {
+void MockAccountChecker::SetLocale(const base::i18n::LanguageTag& locale) {
   ON_CALL(*this, GetLocale).WillByDefault(testing::Return(locale));
+}
+
+void MockAccountChecker::SetLocale(std::string_view locale) {
+  SetLocale(base::i18n::GetLanguageTagFromString(locale).value_or(
+      base::i18n::GetKnownLanguageTag("und")));
 }
 
 void MockAccountChecker::SetPrefs(PrefService* prefs) {

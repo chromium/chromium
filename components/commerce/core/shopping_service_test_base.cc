@@ -9,6 +9,7 @@
 
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/ref_counted.h"
 #include "base/notreached.h"
@@ -469,9 +470,9 @@ ShoppingServiceTestBase::~ShoppingServiceTestBase() = default;
 
 void ShoppingServiceTestBase::SetUp() {
   shopping_service_ = std::make_unique<ShoppingService>(
-      "us", "en-us", bookmark_model_.get(), opt_guide_.get(),
-      pref_service_.get(), identity_test_env_->identity_manager(),
-      sync_service_.get(),
+      "us", base::i18n::GetKnownLanguageTag("en-US"), bookmark_model_.get(),
+      opt_guide_.get(), pref_service_.get(),
+      identity_test_env_->identity_manager(), sync_service_.get(),
       base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
           test_url_loader_factory_.get()),
       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
