@@ -493,14 +493,12 @@ void HTMLSelectElement::ParseAttribute(
 
 void HTMLSelectElement::DisabledAttributeChanged(DisabledChangedReason reason) {
   HTMLFormControlElementWithState::DisabledAttributeChanged(reason);
-  if (RuntimeEnabledFeatures::OptionDisablednessCheckAncestorsEnabled()) {
-    for (auto& item : GetListItems()) {
-      // This will unnecessarily call PseudoStateChanged on <hr> elements, but
-      // that is preferable to checking whether the item is an option or
-      // optgroup.
-      item->PseudoStateChanged(CSSSelector::kPseudoDisabled);
-      item->PseudoStateChanged(CSSSelector::kPseudoEnabled);
-    }
+  for (auto& item : GetListItems()) {
+    // This will unnecessarily call PseudoStateChanged on <hr> elements, but
+    // that is preferable to checking whether the item is an option or
+    // optgroup.
+    item->PseudoStateChanged(CSSSelector::kPseudoDisabled);
+    item->PseudoStateChanged(CSSSelector::kPseudoEnabled);
   }
 }
 

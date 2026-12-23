@@ -232,15 +232,9 @@ bool HTMLOptionElement::MatchesDefaultPseudoClass() const {
 // selectors depend on whether the ancestor select is disabled, but the internal
 // state does not. See https://github.com/w3c/csswg-drafts/issues/13383
 bool HTMLOptionElement::MatchesEnabledPseudoClass() const {
-  if (!RuntimeEnabledFeatures::OptionDisablednessCheckAncestorsEnabled()) {
-    return !IsDisabledFormControl();
-  }
   return !MatchesDisabledPseudoClass();
 }
 bool HTMLOptionElement::MatchesDisabledPseudoClass() const {
-  if (!RuntimeEnabledFeatures::OptionDisablednessCheckAncestorsEnabled()) {
-    return IsDisabledFormControl();
-  }
   if (IsDisabledFormControl()) {
     return true;
   }
