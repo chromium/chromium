@@ -50,6 +50,7 @@ import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager.ScrimClient;
 import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
 import org.chromium.ui.edge_to_edge.StatusBarColorUtils;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -277,6 +278,12 @@ public class BookmarkActivity extends SnackbarActivity {
     /** Returns the {@link BookmarkManagerCoordinator} for testing purposes. */
     public @Nullable BookmarkManagerCoordinator getManagerForTesting() {
         return mBookmarkManagerCoordinator;
+    }
+
+    /** Returns the {@link KeyboardVisibilityDelegate} for testing purposes. */
+    @VisibleForTesting
+    KeyboardVisibilityDelegate getKeyboardDelegateForTesting() {
+        return getWindowAndroid().getKeyboardDelegate();
     }
 
     private void applyScrimToStatusBar(@ColorInt int scrimColor) {

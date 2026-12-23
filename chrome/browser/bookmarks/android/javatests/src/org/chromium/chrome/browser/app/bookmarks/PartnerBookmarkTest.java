@@ -4,8 +4,17 @@
 
 package org.chromium.chrome.browser.app.bookmarks;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -28,24 +37,26 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.CallbackUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.BookmarkDelegate;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerCoordinator;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerTestingDelegate;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
+import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRow;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactoryJni;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.BookmarkTestRule;
+import org.chromium.chrome.test.util.BookmarkTestUtil;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
@@ -56,6 +67,8 @@ import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.listmenu.ListMenuButton;
+import org.chromium.url.GURL;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -98,8 +111,8 @@ public class PartnerBookmarkTest {
                             BookmarkModel.getForProfile(
                                     mActivityTestRule.getProfile(/* incognito= */ false));
                     mBookmarkModel.loadFakePartnerBookmarkShimForTesting();
-                    mBookmarkModel.finishLoadingBookmarkModel(CallbackUtils.emptyRunnable());
                 });
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         mBookmarkManagerCoordinator =
                 mBookmarkTestRule.showBookmarkManager(mActivityTestRule.getActivity());
@@ -170,6 +183,45 @@ public class PartnerBookmarkTest {
         View partnerBookmarkView2 = mBookmarkManagerTestingDelegate.getBookmarkRowByPosition(1);
         View more2 = partnerBookmarkView2.findViewById(R.id.more);
         assertEquals(View.GONE, more2.getVisibility());
+    }
+
+    @Test
+    @MediumTest
+    @Restriction(DeviceFormFactor.PHONE)
+    public void testMoveDownGoneForBottomElement() {
+        runOnUiThreadBlocking(
+                () -> {
+                    mBookmarkModel.addBookmark(
+                            mBookmarkTestRule.getMobileFolder(),
+                            0,
+                            "The Google",
+                            new GURL("http://a.com"));
+                    mBookmarkModel.addFolder(mBookmarkTestRule.getMobileFolder(), 0, "Test folder");
+                });
+        mBookmarkTestRule.openFolder(mBookmarkTestRule.getMobileFolder());
+
+        runOnUiThreadBlocking(
+                () -> {
+                    assertEquals(3, mBookmarkManagerTestingDelegate.getBookmarkCount());
+                    BookmarkId partnerId =
+                            mBookmarkManagerTestingDelegate.getBookmarkIdByPositionForTesting(2);
+                    assertNotNull(partnerId);
+                    assertEquals(BookmarkType.PARTNER, partnerId.getType());
+
+                    ImprovedBookmarkRow google =
+                            mBookmarkManagerTestingDelegate.getBookmarkRowByPosition(1);
+                    assertNotNull(google);
+                    assertEquals(
+                            "Wrong bookmark item selected.",
+                            "The Google",
+                            google.getTitleForTesting());
+                    ListMenuButton more = google.findViewById(R.id.more);
+                    assertTrue(more.isAttachedToWindow());
+                    more.callOnClick();
+                    assertTrue(more.getHost().isMenuShowing());
+                });
+        onView(withId(R.id.menu_list)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
+        onView(withText("Move down")).inRoot(isPlatformPopup()).check(doesNotExist());
     }
 
     @Test
