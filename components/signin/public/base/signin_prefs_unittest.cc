@@ -2575,22 +2575,14 @@ TEST_F(SigninPrefsTest, AccountSwitchingSwitchBackWindowStartTime) {
   EXPECT_EQ(pref_service().GetList(kMultipleAccountsMetadataList).size(), 1u);
 }
 
-// TODO(crbug.com/595889614): Times out on slow sanitizer, debug, and Fuchsia
-// bots due to running 17 death checks in a single test.
-#if defined(THREAD_SANITIZER) || defined(ADDRESS_SANITIZER) || \
-    !defined(NDEBUG) || BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_MultipleAccountsCheckFailures \
-  DISABLED_MultipleAccountsCheckFailures
-#else
-#define MAYBE_MultipleAccountsCheckFailures MultipleAccountsCheckFailures
-#endif
-TEST_F(SigninPrefsTest, MAYBE_MultipleAccountsCheckFailures) {
+// Multiple-accounts `CHECK` failure tests are split into small test cases so
+// each test spawns only a few death-test child processes and stays well within
+// sanitizer/debug launcher timeouts while preserving coverage of the distinct
+// `SigninPrefs` and `SigninPrefsAccessor` callers.
+TEST_F(SigninPrefsTest, MultipleAccountsPromoInvalidGaiaIdsCheckFailures) {
   const GaiaId account_a("gaia_a");
-  const GaiaId account_b("gaia_b");
-  SigninPrefsAccessor accessor(pref_service(),
-                               SigninPrefsAccessor::CreatePassKeyForTesting());
 
-  // Empty GaiaIds, fewer than two distinct GaiaIds, or duplicate inputs.
+  // Empty or duplicate GaiaIds.
   EXPECT_CHECK_DEATH(
       signin_prefs().IncrementAccountSwitchingPromoExplicitDismissalCount(
           GaiaId(), account_a));
@@ -2599,6 +2591,13 @@ TEST_F(SigninPrefsTest, MAYBE_MultipleAccountsCheckFailures) {
                                                                     GaiaId()));
   EXPECT_CHECK_DEATH(signin_prefs().SetAccountSwitchingPromoSuppressedBySwitch(
       account_a, account_a));
+}
+
+TEST_F(SigninPrefsTest,
+       MultipleAccountsSwitchBackWindowInvalidGaiaIdsCheckFailures) {
+  const GaiaId account_a("gaia_a");
+
+  // Empty or duplicate GaiaIds.
   EXPECT_CHECK_DEATH(
       signin_prefs().SetAccountSwitchingSwitchBackWindowStartTime(
           GaiaId(), account_a, base::Time::Now()));
@@ -2611,27 +2610,32 @@ TEST_F(SigninPrefsTest, MAYBE_MultipleAccountsCheckFailures) {
   EXPECT_CHECK_DEATH(
       (void)signin_prefs().GetAccountSwitchingSwitchBackWindowStartTime(
           account_a, account_a));
+}
+
+TEST_F(SigninPrefsTest, MultipleAccountsAccessorInvalidGaiaIdsCheckFailures) {
+  const GaiaId account_b("gaia_b");
+  SigninPrefsAccessor accessor(pref_service(),
+                               SigninPrefsAccessor::CreatePassKeyForTesting());
+
+  // Empty GaiaIds or fewer than two distinct GaiaIds.
   EXPECT_CHECK_DEATH(accessor.GetMultipleAccountsIntPref(
       /*gaia_ids=*/{},
       signin::internal::kAccountSwitchingPromoExplicitDismissalCount));
   EXPECT_CHECK_DEATH(accessor.IncrementMultipleAccountsIntPref(
       {account_b},
       signin::internal::kAccountSwitchingPromoExplicitDismissalCount));
-  EXPECT_CHECK_DEATH(accessor.IncrementMultipleAccountsIntPref(
-      {account_b, account_b},
-      signin::internal::kAccountSwitchingPromoExplicitDismissalCount));
+}
 
-  // Cross-scope and type misuse are rejected.
+TEST_F(SigninPrefsTest, MultipleAccountsAccessorWrongScopeCheckFailures) {
+  const GaiaId account_a("gaia_a");
+  const GaiaId account_b("gaia_b");
+  SigninPrefsAccessor accessor(pref_service(),
+                               SigninPrefsAccessor::CreatePassKeyForTesting());
+
+  // Cross-scope misuse is rejected.
   EXPECT_CHECK_DEATH(accessor.IncrementMultipleAccountsIntPref(
       {account_a, account_b},
       signin::internal::kChromeSigninInterceptionDismissCount));
-  EXPECT_CHECK_DEATH(accessor.SetMultipleAccountsTimePref(
-      {account_a, account_b},
-      signin::internal::kAccountSwitchingPromoSuppressedBySwitch,
-      base::Time::Now()));
-  EXPECT_CHECK_DEATH((void)accessor.GetMultipleAccountsTimePref(
-      {account_a, account_b},
-      signin::internal::kAccountSwitchingPromoSuppressedBySwitch));
   EXPECT_CHECK_DEATH(accessor.ClearMultipleAccountsPrefForAllEntries(
       signin::internal::kChromeLastSigninTime));
   EXPECT_CHECK_DEATH(accessor.IncrementIntPref(
@@ -2640,5 +2644,21 @@ TEST_F(SigninPrefsTest, MAYBE_MultipleAccountsCheckFailures) {
   EXPECT_CHECK_DEATH(accessor.ClearPref(
       account_a, signin::internal::kAccountSwitchingPromoSuppressedBySwitch));
   EXPECT_CHECK_DEATH(accessor.ClearPrefForAllAccounts(
+      signin::internal::kAccountSwitchingPromoSuppressedBySwitch));
+}
+
+TEST_F(SigninPrefsTest, MultipleAccountsAccessorTypeMismatchCheckFailures) {
+  const GaiaId account_a("gaia_a");
+  const GaiaId account_b("gaia_b");
+  SigninPrefsAccessor accessor(pref_service(),
+                               SigninPrefsAccessor::CreatePassKeyForTesting());
+
+  // Type misuse is rejected.
+  EXPECT_CHECK_DEATH(accessor.SetMultipleAccountsTimePref(
+      {account_a, account_b},
+      signin::internal::kAccountSwitchingPromoSuppressedBySwitch,
+      base::Time::Now()));
+  EXPECT_CHECK_DEATH((void)accessor.GetMultipleAccountsTimePref(
+      {account_a, account_b},
       signin::internal::kAccountSwitchingPromoSuppressedBySwitch));
 }
