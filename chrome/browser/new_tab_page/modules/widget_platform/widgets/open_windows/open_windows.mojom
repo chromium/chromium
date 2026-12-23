@@ -4,15 +4,40 @@
 
 module ntp.open_windows.mojom;
 
+// Open window details shown in the NTP Open Windows widget.
+struct OpenWindow {
+  // "This window" when `is_current` is true; otherwise, user-defined window
+  // title if named (not available on Android Desktop), or active tab title.
+  string title;
+  // Formatted tab and tab group counts.
+  string subtitle;
+  // Whether this window hosts the New Tab Page displaying the widget.
+  bool is_current;
+};
+
 // Used by WebUI pages to create a `PageHandler`.
 interface PageHandlerFactory {
-  // Creates a browser-side `PageHandler` bound to `handler` to serve requests
-  // from the NTP Open Windows widget.
-  CreatePageHandler(pending_receiver<PageHandler> handler);
+  // Creates a browser-side `PageHandler` bound to `handler` and `page` to
+  // serve requests from and push updates to the NTP Open Windows widget.
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
 };
 
 // Browser-side handler for requests from the NTP Open Windows widget.
 interface PageHandler {
   // Creates a new normal browser window for the current profile.
   OpenNewWindow();
+
+  // Triggers `Page.SetOpenWindows()` with the current profile's open normal
+  // browser windows.
+  UpdateOpenWindows();
+};
+
+// WebUI-side handler for updates from the browser to the NTP Open Windows
+// widget.
+interface Page {
+  // Called by `UpdateOpenWindows()` and whenever open windows, tabs, or tab
+  // groups change. Only called while the NTP is visible; updates while hidden
+  // or occluded are deferred until the NTP becomes visible again.
+  SetOpenWindows(array<OpenWindow> windows);
 };

@@ -79,6 +79,17 @@ int NumTabGroups(TabListInterface* tab_list,
   return count;
 }
 
+std::string FormatWindowSubtitle(int tab_count, int group_count) {
+  const std::u16string tabs_text = l10n_util::GetPluralStringFUTF16(
+      IDS_NTP_WIDGET_OPEN_WINDOWS_TAB_COUNT, tab_count);
+  if (group_count <= 0) {
+    return base::UTF16ToUTF8(tabs_text);
+  }
+  const std::u16string groups_text = l10n_util::GetPluralStringFUTF16(
+      IDS_NTP_WIDGET_OPEN_WINDOWS_GROUP_COUNT, group_count);
+  return l10n_util::GetStringFUTF8(IDS_NTP_WIDGET_OPEN_WINDOWS_TABS_AND_GROUPS,
+                                   tabs_text, groups_text);
+}
 }  // namespace
 
 // Observes title changes on a single window's active `WebContents`.
@@ -216,16 +227,16 @@ class OpenWindowPageHandler::TabGroupObserver : public TabStripModelObserver {
 OpenWindowPageHandler::OpenWindowPageHandler(
     mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
         pending_page_handler,
+    mojo::PendingRemote<ntp::open_windows::mojom::Page> pending_page,
     BrowserCollection* browser_collection,
     BrowserWindowGetter current_browser_getter,
     Profile* profile,
-    content::WebContents* web_contents,
-    WindowsChangedCallback on_windows_changed)
+    content::WebContents* web_contents)
     : content::WebContentsObserver(web_contents),
       browser_collection_(browser_collection),
       current_browser_getter_(std::move(current_browser_getter)),
       profile_(profile),
-      on_windows_changed_(std::move(on_windows_changed)),
+      page_(std::move(pending_page)),
       page_handler_(this, std::move(pending_page_handler)),
       tab_group_observer_(std::make_unique<TabGroupObserver>(
           base::BindRepeating(&OpenWindowPageHandler::NotifyWindowsChanged,
@@ -256,15 +267,14 @@ void OpenWindowPageHandler::OpenNewWindow() {
 #endif
 }
 
-std::vector<OpenWindowPageHandler::OpenWindow>
-OpenWindowPageHandler::GetOpenWindows() const {
-  return BuildWindows();
+void OpenWindowPageHandler::UpdateOpenWindows() {
+  NotifyWindowsChanged();
 }
 
-std::vector<OpenWindowPageHandler::OpenWindow>
+std::vector<ntp::open_windows::mojom::OpenWindowPtr>
 OpenWindowPageHandler::BuildWindows(
     std::optional<tab_groups::TabGroupId> closing_group_id) const {
-  std::vector<OpenWindow> results;
+  std::vector<ntp::open_windows::mojom::OpenWindowPtr> results;
   if (!browser_collection_) {
     return results;
   }
@@ -272,8 +282,8 @@ OpenWindowPageHandler::BuildWindows(
   BrowserWindowInterface* current_browser =
       current_browser_getter_ ? current_browser_getter_.Run() : nullptr;
 
-  std::optional<OpenWindow> current_window;
-  std::vector<OpenWindow> other_windows;
+  ntp::open_windows::mojom::OpenWindowPtr current_window;
+  std::vector<ntp::open_windows::mojom::OpenWindowPtr> other_windows;
 
   browser_collection_->ForEach(
       [&](BrowserWindowInterface* browser) {
@@ -286,11 +296,11 @@ OpenWindowPageHandler::BuildWindows(
         }
 
         const bool is_current = (browser == current_browser);
-        OpenWindow item;
-        item.title = GetWindowTitle(browser, tab_list, is_current);
-        item.tab_count = tab_list->GetTabCount();
-        item.group_count = NumTabGroups(tab_list, closing_group_id);
-        item.is_current = is_current;
+        auto item = ntp::open_windows::mojom::OpenWindow::New();
+        item->title = GetWindowTitle(browser, tab_list, is_current);
+        item->subtitle = FormatWindowSubtitle(
+            tab_list->GetTabCount(), NumTabGroups(tab_list, closing_group_id));
+        item->is_current = is_current;
 
         if (is_current) {
           current_window = std::move(item);
@@ -303,7 +313,7 @@ OpenWindowPageHandler::BuildWindows(
 
   results.reserve((current_window ? 1 : 0) + other_windows.size());
   if (current_window) {
-    results.push_back(std::move(*current_window));
+    results.push_back(std::move(current_window));
   }
   for (auto& window : other_windows) {
     results.push_back(std::move(window));
@@ -313,16 +323,13 @@ OpenWindowPageHandler::BuildWindows(
 
 void OpenWindowPageHandler::NotifyWindowsChanged(
     std::optional<tab_groups::TabGroupId> closing_group_id) {
-  if (!on_windows_changed_) {
-    return;
-  }
   if (web_contents() &&
       web_contents()->GetVisibility() != content::Visibility::VISIBLE) {
     has_pending_update_ = true;
     return;
   }
   has_pending_update_ = false;
-  on_windows_changed_.Run(BuildWindows(closing_group_id));
+  page_->SetOpenWindows(BuildWindows(closing_group_id));
 }
 
 void OpenWindowPageHandler::ObserveBrowser(BrowserWindowInterface* browser) {

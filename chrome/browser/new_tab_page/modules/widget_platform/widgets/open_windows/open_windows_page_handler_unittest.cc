@@ -6,11 +6,13 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "build/build_config.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows.mojom.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -22,6 +24,8 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -47,12 +51,61 @@
 
 namespace {
 
-using OpenWindow = OpenWindowPageHandler::OpenWindow;
+using ntp::open_windows::mojom::OpenWindow;
+using ntp::open_windows::mojom::OpenWindowPtr;
+using testing::AllOf;
 using testing::ElementsAre;
+using testing::Field;
 using testing::IsEmpty;
 using testing::NiceMock;
+using testing::Pointee;
 using testing::Return;
 using testing::ReturnRef;
+
+auto MatchesWindow(std::string_view title,
+                   std::string_view subtitle,
+                   bool is_current) {
+  return Pointee(AllOf(Field(&OpenWindow::title, std::string(title)),
+                       Field(&OpenWindow::subtitle, std::string(subtitle)),
+                       Field(&OpenWindow::is_current, is_current)));
+}
+
+class FakePage : public ntp::open_windows::mojom::Page {
+ public:
+  FakePage() = default;
+  ~FakePage() override = default;
+
+  mojo::PendingRemote<ntp::open_windows::mojom::Page> BindAndGetRemote() {
+    receiver_.reset();
+    last_windows_.clear();
+    push_count_ = 0;
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void Reset() {
+    receiver_.reset();
+    last_windows_.clear();
+    push_count_ = 0;
+  }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  // ntp::open_windows::mojom::Page:
+  void SetOpenWindows(std::vector<OpenWindowPtr> windows) override {
+    ++push_count_;
+    last_windows_ = std::move(windows);
+  }
+
+  const std::vector<OpenWindowPtr>& last_windows() const {
+    return last_windows_;
+  }
+  int push_count() const { return push_count_; }
+
+ private:
+  mojo::Receiver<ntp::open_windows::mojom::Page> receiver_{this};
+  std::vector<OpenWindowPtr> last_windows_;
+  int push_count_ = 0;
+};
 
 class TestBrowserCollection : public BrowserCollection {
  public:
@@ -316,15 +369,7 @@ class FakeBrowserWindow {
 
 class OpenWindowsPageHandlerTest : public testing::Test {
  public:
-  void SetUp() override {
-    handler_ = std::make_unique<OpenWindowPageHandler>(
-        remote_.BindNewPipeAndPassReceiver(), &collection_,
-        base::BindRepeating(&OpenWindowsPageHandlerTest::GetCurrentBrowser,
-                            base::Unretained(this)),
-        &profile_, /*web_contents=*/nullptr,
-        base::BindRepeating(&OpenWindowsPageHandlerTest::OnWindowsChanged,
-                            base::Unretained(this)));
-  }
+  void SetUp() override { CreateHandler(&collection_, nullptr); }
 
   FakeBrowserWindow* CreateWindow(const std::string& user_title = "",
                                   BrowserWindowInterface::Type type =
@@ -338,21 +383,20 @@ class OpenWindowsPageHandlerTest : public testing::Test {
   void CreateHandler(BrowserCollection* collection,
                      BrowserWindowInterface* current_browser,
                      content::WebContents* web_contents = nullptr) {
+    handler_.reset();
     current_browser_ = current_browser;
-    last_pushed_windows_.clear();
-    push_count_ = 0;
     remote_.reset();
     handler_ = std::make_unique<OpenWindowPageHandler>(
-        remote_.BindNewPipeAndPassReceiver(), collection,
+        remote_.BindNewPipeAndPassReceiver(), page_.BindAndGetRemote(),
+        collection,
         base::BindRepeating(&OpenWindowsPageHandlerTest::GetCurrentBrowser,
                             base::Unretained(this)),
-        &profile_, web_contents,
-        base::BindRepeating(&OpenWindowsPageHandlerTest::OnWindowsChanged,
-                            base::Unretained(this)));
+        &profile_, web_contents);
   }
 
   void TearDown() override {
     handler_.reset();
+    page_.Reset();
     remote_.reset();
     current_browser_ = nullptr;
     collection_.Clear();
@@ -366,17 +410,24 @@ class OpenWindowsPageHandlerTest : public testing::Test {
   TestingProfile* profile() { return &profile_; }
   TestBrowserCollection& collection() { return collection_; }
   OpenWindowPageHandler& handler() { return *handler_; }
-  const std::vector<OpenWindow>& last_pushed_windows() const {
-    return last_pushed_windows_;
+
+  const std::vector<OpenWindowPtr>& FetchOpenWindows() {
+    handler_->UpdateOpenWindows();
+    page_.FlushForTesting();
+    return page_.last_windows();
   }
-  int push_count() const { return push_count_; }
+
+  const std::vector<OpenWindowPtr>& FlushAndGetPushedWindows() {
+    page_.FlushForTesting();
+    return page_.last_windows();
+  }
+
+  int FlushAndGetPushCount() {
+    page_.FlushForTesting();
+    return page_.push_count();
+  }
 
  private:
-  void OnWindowsChanged(std::vector<OpenWindow> windows) {
-    ++push_count_;
-    last_pushed_windows_ = std::move(windows);
-  }
-
   content::BrowserTaskEnvironment task_environment_;
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   TestingProfile profile_;
@@ -386,14 +437,13 @@ class OpenWindowsPageHandlerTest : public testing::Test {
   std::vector<std::unique_ptr<FakeBrowserWindow>> windows_;
   TestBrowserCollection collection_;
   raw_ptr<BrowserWindowInterface> current_browser_ = nullptr;
+  FakePage page_;
   mojo::Remote<ntp::open_windows::mojom::PageHandler> remote_;
   std::unique_ptr<OpenWindowPageHandler> handler_;
-  std::vector<OpenWindow> last_pushed_windows_;
-  int push_count_ = 0;
 };
 
 TEST_F(OpenWindowsPageHandlerTest,
-       GetOpenWindows_OrdersCurrentWindowFirstThenByActivation) {
+       UpdateOpenWindows_OrdersCurrentWindowFirstThenByActivation) {
   FakeBrowserWindow* oldest = CreateWindow();
   oldest->AppendTab(u"Iceland trip");
 
@@ -416,29 +466,16 @@ TEST_F(OpenWindowsPageHandlerTest,
 
   set_current_browser(current->browser_window_interface());
 
-  EXPECT_THAT(handler().GetOpenWindows(), ElementsAre(
-                                              OpenWindow{
-                                                  .title = "This window",
-                                                  .tab_count = 2,
-                                                  .group_count = 1,
-                                                  .is_current = true,
-                                              },
-                                              OpenWindow{
-                                                  .title = "Drive",
-                                                  .tab_count = 3,
-                                                  .group_count = 2,
-                                                  .is_current = false,
-                                              },
-                                              OpenWindow{
-                                                  .title = "Iceland trip",
-                                                  .tab_count = 1,
-                                                  .group_count = 0,
-                                                  .is_current = false,
-                                              }));
+  EXPECT_THAT(
+      FetchOpenWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "2 tabs · 1 group", /*is_current=*/true),
+          MatchesWindow("Drive", "3 tabs · 2 groups", /*is_current=*/false),
+          MatchesWindow("Iceland trip", "1 tab", /*is_current=*/false)));
 }
 
 TEST_F(OpenWindowsPageHandlerTest,
-       GetOpenWindows_FiltersNonNormalClosingAndEmptyWindows) {
+       UpdateOpenWindows_FiltersNonNormalClosingAndEmptyWindows) {
   FakeBrowserWindow* normal = CreateWindow();
   normal->AppendTab(u"Normal");
 
@@ -459,23 +496,16 @@ TEST_F(OpenWindowsPageHandlerTest,
 
   set_current_browser(normal->browser_window_interface());
 
-  EXPECT_THAT(handler().GetOpenWindows(), ElementsAre(OpenWindow{
-                                              .title = "This window",
-                                              .tab_count = 1,
-                                              .group_count = 0,
-                                              .is_current = true,
-                                          }));
+  EXPECT_THAT(
+      FetchOpenWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true)));
 }
 
 TEST_F(OpenWindowsPageHandlerTest,
-       GetOpenWindows_NullBrowserCollectionReturnsEmpty) {
-  mojo::Remote<ntp::open_windows::mojom::PageHandler> remote;
-  OpenWindowPageHandler null_collection_handler(
-      remote.BindNewPipeAndPassReceiver(), /*browser_collection=*/nullptr,
-      OpenWindowPageHandler::BrowserWindowGetter(), profile(),
-      /*web_contents=*/nullptr);
+       UpdateOpenWindows_NullBrowserCollectionReturnsEmpty) {
+  CreateHandler(/*collection=*/nullptr, /*current_browser=*/nullptr);
 
-  EXPECT_THAT(null_collection_handler.GetOpenWindows(), IsEmpty());
+  EXPECT_THAT(FetchOpenWindows(), IsEmpty());
 }
 
 TEST_F(OpenWindowsPageHandlerTest, ObservesBrowserCreateActivateAndClose) {
@@ -484,36 +514,44 @@ TEST_F(OpenWindowsPageHandlerTest, ObservesBrowserCreateActivateAndClose) {
   collection().AddBrowser(current->browser_window_interface());
 
   CreateHandler(&collection(), current->browser_window_interface());
-  EXPECT_THAT(last_pushed_windows(), IsEmpty());
+  EXPECT_THAT(FlushAndGetPushedWindows(), IsEmpty());
 
   // Opening new windows pushes updates immediately.
   FakeBrowserWindow* second = CreateWindow();
   second->AppendTab(u"Second");
   collection().AddBrowser(second->browser_window_interface(), /*notify=*/true);
 
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Second", last_pushed_windows()[1].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Second", "1 tab", /*is_current=*/false)));
 
   FakeBrowserWindow* third = CreateWindow();
   third->AppendTab(u"Third");
   collection().AddBrowser(third->browser_window_interface(), /*notify=*/true);
 
-  ASSERT_EQ(3u, last_pushed_windows().size());
-  EXPECT_EQ("Third", last_pushed_windows()[1].title);
-  EXPECT_EQ("Second", last_pushed_windows()[2].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Third", "1 tab", /*is_current=*/false),
+                  MatchesWindow("Second", "1 tab", /*is_current=*/false)));
 
   // Activating `second` moves it ahead of `third`.
   collection().ActivateBrowser(second->browser_window_interface());
 
-  ASSERT_EQ(3u, last_pushed_windows().size());
-  EXPECT_EQ("Second", last_pushed_windows()[1].title);
-  EXPECT_EQ("Third", last_pushed_windows()[2].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Second", "1 tab", /*is_current=*/false),
+                  MatchesWindow("Third", "1 tab", /*is_current=*/false)));
 
   // Closing `second` removes it from the list.
   collection().CloseBrowser(second->browser_window_interface());
 
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Third", last_pushed_windows()[1].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Third", "1 tab", /*is_current=*/false)));
 }
 
 TEST_F(OpenWindowsPageHandlerTest,
@@ -531,35 +569,49 @@ TEST_F(OpenWindowsPageHandlerTest,
 
   // Adding a foreground tab increases tab count and updates active title.
   other->AppendTab(u"Second", /*foreground=*/true);
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Second", last_pushed_windows()[1].title);
-  EXPECT_EQ(2, last_pushed_windows()[1].tab_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Second", "2 tabs", /*is_current=*/false)));
 
   // Switching active tab updates the title without changing count.
   other->ActivateTabAt(0);
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("First", last_pushed_windows()[1].title);
-  EXPECT_EQ(2, last_pushed_windows()[1].tab_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("First", "2 tabs", /*is_current=*/false)));
 
   // Renaming the active tab pushes a title update via `TitleWasSet`.
   other->RenameTabAt(0, u"Renamed First");
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Renamed First", last_pushed_windows()[1].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Renamed First", "2 tabs", /*is_current=*/false)));
 
   // Replacing the active tab's WebContents updates title and continues
   // observing title changes on the new WebContents.
   other->ReplaceWebContentsAt(0, u"Replaced Tab");
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Replaced Tab", last_pushed_windows()[1].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Replaced Tab", "2 tabs", /*is_current=*/false)));
 
   other->RenameTabAt(0, u"Renamed Replaced");
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Renamed Replaced", last_pushed_windows()[1].title);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Renamed Replaced", "2 tabs", /*is_current=*/false)));
 
   // Closing a tab decreases tab count.
   other->RemoveTabAt(1);
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ(1, last_pushed_windows()[1].tab_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Renamed Replaced", "1 tab", /*is_current=*/false)));
 }
 
 TEST_F(OpenWindowsPageHandlerTest, DefersUpdatesWhileHiddenOrOccluded) {
@@ -580,29 +632,32 @@ TEST_F(OpenWindowsPageHandlerTest, DefersUpdatesWhileHiddenOrOccluded) {
   ntp_contents->WasHidden();
   other->AppendTab(u"Second", /*foreground=*/true);
   other->RenameTabAt(1, u"Renamed Second");
-  EXPECT_EQ(0, push_count());
+  EXPECT_EQ(0, FlushAndGetPushCount());
 
   ntp_contents->WasShown();
-  EXPECT_EQ(1, push_count());
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Renamed Second", last_pushed_windows()[1].title);
-  EXPECT_EQ(2, last_pushed_windows()[1].tab_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Renamed Second", "2 tabs", /*is_current=*/false)));
+  EXPECT_EQ(1, FlushAndGetPushCount());
 
   // Changes while occluded are also deferred until visible.
   ntp_contents->WasOccluded();
   other->AppendTab(u"Third", /*foreground=*/true);
-  EXPECT_EQ(1, push_count());
+  EXPECT_EQ(1, FlushAndGetPushCount());
 
   ntp_contents->WasShown();
-  EXPECT_EQ(2, push_count());
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ("Third", last_pushed_windows()[1].title);
-  EXPECT_EQ(3, last_pushed_windows()[1].tab_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Third", "3 tabs", /*is_current=*/false)));
+  EXPECT_EQ(2, FlushAndGetPushCount());
 
   // Returning to visible with no pending changes does not push.
   ntp_contents->WasHidden();
   ntp_contents->WasShown();
-  EXPECT_EQ(2, push_count());
+  EXPECT_EQ(2, FlushAndGetPushCount());
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -623,25 +678,12 @@ TEST_F(OpenWindowsPageHandlerTest, UsesDesktopUserTitleOverActiveTabTitle) {
 
   set_current_browser(current_named->browser_window_interface());
 
-  EXPECT_THAT(handler().GetOpenWindows(), ElementsAre(
-                                              OpenWindow{
-                                                  .title = "This window",
-                                                  .tab_count = 1,
-                                                  .group_count = 0,
-                                                  .is_current = true,
-                                              },
-                                              OpenWindow{
-                                                  .title = "Q4 Roadmap",
-                                                  .tab_count = 1,
-                                                  .group_count = 0,
-                                                  .is_current = false,
-                                              },
-                                              OpenWindow{
-                                                  .title = "Iceland trip",
-                                                  .tab_count = 1,
-                                                  .group_count = 0,
-                                                  .is_current = false,
-                                              }));
+  EXPECT_THAT(
+      FetchOpenWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Q4 Roadmap", "1 tab", /*is_current=*/false),
+          MatchesWindow("Iceland trip", "1 tab", /*is_current=*/false)));
 }
 
 TEST_F(OpenWindowsPageHandlerTest, ObservesTabGroupCreateAndClose) {
@@ -659,16 +701,20 @@ TEST_F(OpenWindowsPageHandlerTest, ObservesTabGroupCreateAndClose) {
 
   // Creating a tab group increments `group_count`.
   other->AddTabToNewGroup(0);
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ(2, last_pushed_windows()[1].tab_count);
-  EXPECT_EQ(1, last_pushed_windows()[1].group_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(
+          MatchesWindow("This window", "1 tab", /*is_current=*/true),
+          MatchesWindow("Second", "2 tabs · 1 group", /*is_current=*/false)));
 
   // Removing the last tab from the group closes it without off-by-one.
   other->RemoveTabFromGroup(0);
-  ASSERT_EQ(2u, last_pushed_windows().size());
-  EXPECT_EQ(2, last_pushed_windows()[1].tab_count);
-  EXPECT_EQ(0, last_pushed_windows()[1].group_count);
+  EXPECT_THAT(
+      FlushAndGetPushedWindows(),
+      ElementsAre(MatchesWindow("This window", "1 tab", /*is_current=*/true),
+                  MatchesWindow("Second", "2 tabs", /*is_current=*/false)));
 }
+
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

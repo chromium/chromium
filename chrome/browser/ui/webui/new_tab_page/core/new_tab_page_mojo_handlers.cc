@@ -498,10 +498,11 @@ void NewTabPageMojoHandlers::CreatePageHandler(
 }
 
 void NewTabPageMojoHandlers::CreatePageHandler(
+    mojo::PendingRemote<ntp::open_windows::mojom::Page> pending_page,
     mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
         pending_page_handler) {
   open_windows_handler_ = std::make_unique<OpenWindowPageHandler>(
-      std::move(pending_page_handler),
+      std::move(pending_page_handler), std::move(pending_page),
       ProfileBrowserCollection::GetForProfile(profile_),
       base::BindRepeating(&webui::GetBrowserWindowInterface,
                           base::Unretained(web_contents_)),

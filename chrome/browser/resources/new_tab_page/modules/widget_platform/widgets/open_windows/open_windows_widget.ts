@@ -7,18 +7,13 @@ import '../../../module_header.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../../../i18n_setup.js';
+import type {OpenWindow} from '../../../../open_windows.mojom-webui.js';
 import {browserProxyFactory} from '../../../../open_windows.mojom-webui.js';
 import {ModuleDescriptor} from '../../../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../../../module_header.js';
 
 import {getCss} from './open_windows_widget.css.js';
 import {getHtml} from './open_windows_widget.html.js';
-
-export interface OpenWindow {
-  title: string;
-  subtitle: string;
-  isCurrent: boolean;
-}
 
 export interface OpenWindowsWidgetElement {
   $: {
@@ -54,6 +49,27 @@ export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
   }
 
   accessor windows: OpenWindow[] = [];
+
+  private setOpenWindowsListenerId_: number|null = null;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    const {callbackRouter, handler} = browserProxyFactory.getInstance();
+    this.setOpenWindowsListenerId_ =
+        callbackRouter.setOpenWindows.addListener((windows: OpenWindow[]) => {
+          this.windows = windows;
+        });
+    handler.updateOpenWindows();
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.setOpenWindowsListenerId_ !== null) {
+      browserProxyFactory.getInstance().callbackRouter.removeListener(
+          this.setOpenWindowsListenerId_);
+      this.setOpenWindowsListenerId_ = null;
+    }
+  }
 
   protected getMenuItems_(): MenuItem[] {
     return [

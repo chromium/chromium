@@ -5,6 +5,7 @@
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows_page_handler.h"
 
 #include <cstddef>
+#include <vector>
 
 #include "base/scoped_observation.h"
 #include "base/test/test_future.h"
@@ -16,6 +17,8 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "content/public/test/browser_test.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -24,6 +27,20 @@
 #endif
 
 namespace {
+
+class FakePage : public ntp::open_windows::mojom::Page {
+ public:
+  mojo::PendingRemote<ntp::open_windows::mojom::Page> BindAndGetRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  // ntp::open_windows::mojom::Page:
+  void SetOpenWindows(
+      std::vector<ntp::open_windows::mojom::OpenWindowPtr> windows) override {}
+
+ private:
+  mojo::Receiver<ntp::open_windows::mojom::Page> receiver_{this};
+};
 
 class BrowserCreatedWaiter : public BrowserCollectionObserver {
  public:
@@ -65,9 +82,11 @@ IN_PROC_BROWSER_TEST_F(OpenWindowPageHandlerBrowserTest, OpenNewWindow) {
       GlobalBrowserCollection::GetInstance()->GetSize();
   BrowserCreatedWaiter waiter;
 
+  FakePage page;
   mojo::Remote<ntp::open_windows::mojom::PageHandler> remote;
   OpenWindowPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), /*browser_collection=*/nullptr,
+      remote.BindNewPipeAndPassReceiver(), page.BindAndGetRemote(),
+      /*browser_collection=*/nullptr,
       OpenWindowPageHandler::BrowserWindowGetter(), GetProfile(),
       /*web_contents=*/nullptr);
 

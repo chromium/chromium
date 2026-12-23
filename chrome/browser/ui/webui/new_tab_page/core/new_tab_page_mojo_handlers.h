@@ -279,6 +279,7 @@ class NewTabPageMojoHandlers
 
   // ntp::open_windows::mojom::PageHandlerFactory:
   void CreatePageHandler(
+      mojo::PendingRemote<ntp::open_windows::mojom::Page> pending_page,
       mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
           pending_page_handler) override;
 

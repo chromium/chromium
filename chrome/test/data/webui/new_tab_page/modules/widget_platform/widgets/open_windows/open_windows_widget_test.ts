@@ -2,8 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {DisableModuleEvent, OpenWindow, OpenWindowsWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {DisableModuleEvent, OpenWindowsWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ModuleRegistry, openWindowsDescriptor} from 'chrome://new-tab-page/lazy_load.js';
+import type {OpenWindow, OpenWindowsPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {OpenWindowsPageHandlerRemote, openWindowsProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -11,13 +12,16 @@ import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
+  let callbackRemote: OpenWindowsPageRemote;
   let handler: TestMock<OpenWindowsPageHandlerRemote>&
       OpenWindowsPageHandlerRemote;
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = TestMock.fromClass(OpenWindowsPageHandlerRemote);
-    openWindowsProxyFactory.setInstance({handler});
+    const {instance, remote} = openWindowsProxyFactory.createForTest(handler);
+    callbackRemote = remote;
+    openWindowsProxyFactory.setInstance(instance);
   });
 
   async function createOpenWindowsWidget(): Promise<OpenWindowsWidgetElement> {
@@ -65,6 +69,8 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
 
   test('renders window cards in grid', async () => {
     const widget = await createOpenWindowsWidget();
+    assertEquals(1, handler.getCallCount('updateOpenWindows'));
+
     const sampleWindows: OpenWindow[] = [
       {title: 'This window', subtitle: '20 tabs', isCurrent: true},
       {
@@ -73,7 +79,8 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
         isCurrent: false,
       },
     ];
-    widget.windows = sampleWindows;
+    callbackRemote.setOpenWindows(sampleWindows);
+    await callbackRemote.$.flushForTesting();
     await microtasksFinished();
 
     const cards = widget.$.windowsGrid.querySelectorAll<HTMLButtonElement>(

@@ -7,12 +7,10 @@
 
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
@@ -25,7 +23,9 @@
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 
 class BrowserWindowInterface;
 class Profile;
@@ -40,36 +40,18 @@ class OpenWindowPageHandler : public ntp::open_windows::mojom::PageHandler,
                               public TabListInterfaceObserver,
                               public content::WebContentsObserver {
  public:
-  struct OpenWindow {
-    // "This window" when `is_current` is true; otherwise, user-defined window
-    // title if named (not available on Android Desktop), or active tab title.
-    std::string title;
-    // Number of open tabs in the window.
-    int tab_count = 0;
-    // Number of open tab groups in the window.
-    int group_count = 0;
-    // Whether this window hosts the New Tab Page displaying the widget.
-    bool is_current = false;
-
-    bool operator==(const OpenWindow&) const = default;
-  };
-
   using BrowserWindowGetter =
       base::RepeatingCallback<BrowserWindowInterface*()>;
-  using WindowsChangedCallback =
-      base::RepeatingCallback<void(std::vector<OpenWindow>)>;
 
   // `browser_collection` may be null (e.g., if unavailable for a profile).
-  // `on_windows_changed` is invoked whenever open windows, tabs, or tab groups
-  // change, if non-null.
   OpenWindowPageHandler(
       mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
           pending_page_handler,
+      mojo::PendingRemote<ntp::open_windows::mojom::Page> pending_page,
       BrowserCollection* browser_collection,
       BrowserWindowGetter current_browser_getter,
       Profile* profile,
-      content::WebContents* web_contents,
-      WindowsChangedCallback on_windows_changed = base::NullCallback());
+      content::WebContents* web_contents);
 
   OpenWindowPageHandler(const OpenWindowPageHandler&) = delete;
   OpenWindowPageHandler& operator=(const OpenWindowPageHandler&) = delete;
@@ -78,17 +60,13 @@ class OpenWindowPageHandler : public ntp::open_windows::mojom::PageHandler,
 
   // ntp::open_windows::mojom::PageHandler:
   void OpenNewWindow() override;
-
-  // Returns the current profile's open normal browser windows, with the
-  // hosting window first followed by other windows ordered from most recently
-  // to least recently active.
-  std::vector<OpenWindow> GetOpenWindows() const;
+  void UpdateOpenWindows() override;
 
  private:
   class ActiveTabTitleObserver;
   class TabGroupObserver;
 
-  std::vector<OpenWindow> BuildWindows(
+  std::vector<ntp::open_windows::mojom::OpenWindowPtr> BuildWindows(
       std::optional<tab_groups::TabGroupId> closing_group_id =
           std::nullopt) const;
   void NotifyWindowsChanged(
@@ -126,7 +104,7 @@ class OpenWindowPageHandler : public ntp::open_windows::mojom::PageHandler,
   // Outlives `this`, which is owned by `NewTabPageMojoHandlers` and tied to
   // the `WebContents` lifetime.
   const raw_ptr<Profile> profile_;
-  WindowsChangedCallback on_windows_changed_;
+  mojo::Remote<ntp::open_windows::mojom::Page> page_;
   mojo::Receiver<ntp::open_windows::mojom::PageHandler> page_handler_;
   base::ScopedObservation<BrowserCollection, BrowserCollectionObserver>
       browser_collection_observation_{this};
