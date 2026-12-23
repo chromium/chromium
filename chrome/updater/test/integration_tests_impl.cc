@@ -1220,7 +1220,7 @@ void CheckForUpdate(UpdaterScope scope, const std::string& app_id) {
       UpdateService::PolicySameVersionUpdate::kNotAllowed,
       /*language=*/{}, base::DoNothing(),
       base::BindLambdaForTesting(
-          [&loop](UpdateService::Result result_unused) { loop.Quit(); }));
+          [&loop](UpdateService::Result) { loop.Quit(); }));
   loop.Run();
 }
 
@@ -1272,12 +1272,12 @@ void Update(UpdaterScope scope,
   scoped_refptr<UpdateService> update_service = CreateUpdateServiceProxy(scope);
   base::RunLoop loop;
   ScopedAppInstallTimeout runloop_timeout;
-  update_service->Update(
-      app_id, install_data_index, UpdateService::Priority::kForeground,
-      UpdateService::PolicySameVersionUpdate::kNotAllowed,
-      /*language=*/{}, base::DoNothing(),
-      base::BindLambdaForTesting(
-          [&loop](UpdateService::Result result_unused) { loop.Quit(); }));
+  update_service->Update(app_id, install_data_index,
+                         UpdateService::Priority::kForeground,
+                         UpdateService::PolicySameVersionUpdate::kNotAllowed,
+                         /*language=*/{}, base::DoNothing(),
+                         base::BindLambdaForTesting(
+                             [&loop](UpdateService::Result) { loop.Quit(); }));
   loop.Run();
 }
 
@@ -1286,9 +1286,8 @@ void UpdateAll(UpdaterScope scope) {
   base::RunLoop loop;
   ScopedAppInstallTimeout runloop_timeout;
   update_service->UpdateAll(
-      base::DoNothing(),
-      base::BindLambdaForTesting(
-          [&loop](UpdateService::Result result_unused) { loop.Quit(); }));
+      base::DoNothing(), base::BindLambdaForTesting(
+                             [&loop](UpdateService::Result) { loop.Quit(); }));
   loop.Run();
 }
 

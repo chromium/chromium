@@ -539,7 +539,7 @@ class DMClientImpl : public DMClient, policy::CloudPolicyClient::Observer {
   // without reading back from disk.
   void UpdateCachedPolicyInfoFromPolicies(
       const device_management_storage::DMPolicyMap& policy_map) {
-    for (const auto& [policy_type, policy_value] : policy_map) {
+    for (const auto& [_, policy_value] : policy_map) {
       auto new_info =
           std::make_unique<device_management_storage::CachedPolicyInfo>();
       if (new_info->Populate(policy_value) && !new_info->public_key().empty()) {

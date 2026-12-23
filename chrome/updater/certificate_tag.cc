@@ -542,8 +542,8 @@ PEBinary::PEBinary() = default;
 
 bool PEBinary::ParseTag() {
   return std::visit(absl::Overload{
-                        [](FailedParse unused) { return false; },
-                        [](SuccessfulEmptyParse unused) { return true; },
+                        [](FailedParse) { return false; },
+                        [](SuccessfulEmptyParse) { return true; },
                         [this](SuccessfulParse tag) {
                           tag_ = base::ToVector(tag);
                           return true;
@@ -1006,8 +1006,8 @@ std::optional<std::vector<uint8_t>> MSIBinary::SetTag(
 
 bool MSIBinary::ParseTag() {
   return std::visit(absl::Overload{
-                        [](FailedParse unused) { return false; },
-                        [](SuccessfulEmptyParse unused) { return true; },
+                        [](FailedParse) { return false; },
+                        [](SuccessfulEmptyParse) { return true; },
                         [this](SuccessfulParse tag) {
                           tag_ = base::ToVector(tag);
                           return true;

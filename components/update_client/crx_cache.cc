@@ -152,7 +152,7 @@ CrxCacheImpl::CrxCacheImpl(const base::FilePath& cache_root)
 
   absl::flat_hash_set<std::string> expected_hashes;
   absl::flat_hash_set<std::string> found_hashes;
-  for (const auto [hash, value] : *hashes_dict) {
+  for (const auto [hash, _] : *hashes_dict) {
     expected_hashes.insert(hash);
   }
 
@@ -312,7 +312,7 @@ void CrxCacheImpl::RemoveIfNot(const std::vector<std::string>& app_ids) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   absl::flat_hash_set<std::string> retained_ids(app_ids.begin(), app_ids.end());
   bool removed = false;
-  for (const auto& [id, hash] : ListHashesByAppId()) {
+  for (const auto& [id, _] : ListHashesByAppId()) {
     if (!retained_ids.contains(id)) {
       removed |= RemoveAllInternal(id);
     }

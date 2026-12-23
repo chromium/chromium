@@ -250,7 +250,7 @@ bool CrxUpdateService::RegisterComponent(
 
   // Create an initial state for this component. The state is mutated in
   // response to events from the UpdateClient instance.
-  const auto [unused, inserted] = component_states_.insert(std::make_pair(
+  const auto [_, inserted] = component_states_.insert(std::make_pair(
       component.app_id, CrxUpdateItem{.id = component.app_id,
                                       .component = ToCrxComponent(component)}));
   CHECK(inserted);
@@ -326,7 +326,7 @@ bool CrxUpdateService::DoUnregisterComponent(const std::string& id) {
 std::vector<std::string> CrxUpdateService::GetComponentIDs() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<std::string> ids;
-  for (const auto& [app_id, registration] : components_) {
+  for (const auto& [app_id, _] : components_) {
     ids.push_back(app_id);
   }
   return ids;

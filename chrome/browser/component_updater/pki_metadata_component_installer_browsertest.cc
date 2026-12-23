@@ -906,7 +906,7 @@ IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
   {
     // We reject empty CRS updates, so create a new cert root that doesn't match
     // what the test server uses.
-    auto [leaf, root] = net::CertBuilder::CreateSimpleChain2();
+    auto [_, root] = net::CertBuilder::CreateSimpleChain2();
     InstallCRSUpdate({root->GetDER()});
   }
 
@@ -972,7 +972,7 @@ IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
   {
     // We reject empty CRS updates, so create a new cert root that doesn't match
     // what the test server uses.
-    auto [leaf, root] = net::CertBuilder::CreateSimpleChain2();
+    auto [_, root] = net::CertBuilder::CreateSimpleChain2();
     InstallCRSUpdate({root->GetDER()});
   }
 
@@ -2523,7 +2523,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
 
   // We reject empty CRS proto updates, so create a new cert root that doesn't
   // match what the test server uses.
-  auto [leaf, root] = net::CertBuilder::CreateSimpleChain2();
+  auto [_, root] = net::CertBuilder::CreateSimpleChain2();
   chrome_root_store::RootStore root_store_proto;
   root_store_proto.set_version_major(++crs_version);
   root_store_proto.add_trust_anchors()->set_der(root->GetDER());
@@ -2725,7 +2725,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
     // it's not otherwise used by the test.
     chrome_root_store::TrustAnchor* anchor =
         root_store_proto.add_trust_anchors();
-    auto [unused_leaf, legacy_root] = net::CertBuilder::CreateSimpleChain2();
+    auto [_, legacy_root] = net::CertBuilder::CreateSimpleChain2();
     anchor->set_der(legacy_root->GetDER());
 
     chrome_root_store::MtcConfig mtc_config;

@@ -162,7 +162,7 @@ void RequiredComponentsController::CheckComponentsReady() {
 
 std::string RequiredComponentsController::GetRequestedComponentNames() const {
   base::flat_set<std::string> names;
-  for (const auto& [id, name] : requested_components_) {
+  for (const auto& [_, name] : requested_components_) {
     names.insert(name);
   }
 

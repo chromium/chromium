@@ -131,7 +131,7 @@ Matcher GetPathMatcher(const std::string& expected_path_regex) {
 
 Matcher GetHeaderMatcher(
     const base::flat_map<std::string, std::string>& expected_headers) {
-  for (const auto& [header_name, expected_header_regex] : expected_headers) {
+  for (const auto& [_, expected_header_regex] : expected_headers) {
     CheckValidRegex(expected_header_regex, CaseInsensitiveOptions());
   }
   return base::BindLambdaForTesting(

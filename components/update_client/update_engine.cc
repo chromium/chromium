@@ -172,7 +172,7 @@ base::RepeatingClosure UpdateEngine::InvokeOperation(
           is_update_check_only);
   CHECK(!update_context->session_id.empty());
 
-  const auto [unused, inserted] = update_contexts_.insert(
+  const auto [_, inserted] = update_contexts_.insert(
       std::make_pair(update_context->session_id, update_context));
   CHECK(inserted);
 
@@ -194,7 +194,7 @@ base::RepeatingClosure UpdateEngine::InvokeOperation(
 
 void UpdateEngine::Cancel(const std::string& id, CancelMode mode) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (const auto& [session_id, context] : update_contexts_) {
+  for (const auto& [_, context] : update_contexts_) {
     for (const auto& [component_id, component] : context->components) {
       if (base::EqualsCaseInsensitiveASCII(component_id, id)) {
         component->Cancel(mode);
@@ -479,7 +479,7 @@ void UpdateEngine::UpdateComplete(scoped_refptr<UpdateContext> update_context,
 bool UpdateEngine::GetUpdateState(const std::string& id,
                                   CrxUpdateItem* update_item) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (const auto& [session_id, context] : update_contexts_) {
+  for (const auto& [_, context] : update_contexts_) {
     for (const auto& [component_id, component] : context->components) {
       if (base::EqualsCaseInsensitiveASCII(component_id, id)) {
         *update_item = component->GetCrxUpdateItem();

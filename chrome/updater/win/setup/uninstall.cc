@@ -84,7 +84,7 @@ void DeleteComService(bool uninstall_all) {
 }
 
 void DeleteComInterfaces(UpdaterScope scope, bool uninstall_all) {
-  for (const auto& [iid, interface_name] : JoinVectors(
+  for (const auto& [iid, _] : JoinVectors(
            GetSideBySideInterfaces(scope),
            uninstall_all ? GetActiveInterfaces(scope)
                          : std::vector<std::pair<IID, std::wstring>>())) {

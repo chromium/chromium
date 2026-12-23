@@ -120,7 +120,7 @@ base::flat_set<base::FilePath::StringType> CollectProtectedHashes(
     const std::string& id) {
   std::vector<base::FilePath::StringType> keys;
   keys.reserve(download_targets.size() + protected_download_hashes.size());
-  for (const auto& [key, unused_size] : download_targets) {
+  for (const auto& [key, _] : download_targets) {
     keys.push_back(key);
   }
   for (const std::string& hash : protected_download_hashes) {

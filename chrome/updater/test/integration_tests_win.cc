@@ -854,7 +854,7 @@ void Clean(UpdaterScope scope) {
            return {scope};
          }
        }()) {
-    for (const auto& [iid, interface_name] :
+    for (const auto& [iid, _] :
          JoinVectors(GetSideBySideInterfaces(interface_scope),
                      GetActiveInterfaces(interface_scope))) {
       const HKEY interface_root = UpdaterScopeToHKeyRoot(interface_scope);
