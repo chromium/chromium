@@ -57,6 +57,14 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
     return uninstalled_models_;
   }
 
+  std::optional<ModelSet> last_get_models_set() const {
+    return last_get_models_set_;
+  }
+
+  std::optional<ModelSet> last_get_model_status_set() const {
+    return last_get_model_status_set_;
+  }
+
   // OnDeviceModelControl:
   void UninstallModels() override { models_.clear(); }
 
@@ -74,14 +82,29 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
     }
   }
 
-  void GetModels(ModelsCallback callback) override {
-    std::move(callback).Run(models_);
+  void GetModels(ModelSet model_set, ModelsCallback callback) override {
+    last_get_models_set_ = model_set;
+    std::vector<ModelInfo> result;
+    for (const auto& model : models_) {
+      if (model_set == ModelSet::kInstalledOrInProgress &&
+          model.status == ModelStatus::kDownloadable) {
+        continue;
+      }
+      result.push_back(model);
+    }
+    std::move(callback).Run(std::move(result));
   }
 
   std::optional<ModelStatus> GetModelStatus(
+      ModelSet model_set,
       OnDeviceBaseModel base_model) const override {
+    last_get_model_status_set_ = model_set;
     for (const auto& model : models_) {
       if (model.base_model == base_model) {
+        if (model_set == ModelSet::kInstalledOrInProgress &&
+            model.status == ModelStatus::kDownloadable) {
+          return std::nullopt;
+        }
         return model.status;
       }
     }
@@ -107,6 +130,7 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
   void AddObserver(Observer* observer) override {}
   void RemoveObserver(Observer* observer) override {}
   base::CallbackListSubscription AddModelsChangedCallback(
+      ModelSet model_set,
       base::RepeatingClosure callback) override {
     return {};
   }
@@ -115,6 +139,8 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
   std::vector<ModelInfo> models_;
   std::vector<OnDeviceBaseModel> uninstall_calls_;
   std::vector<OnDeviceBaseModel> uninstalled_models_;
+  std::optional<ModelSet> last_get_models_set_;
+  mutable std::optional<ModelSet> last_get_model_status_set_;
 };
 
 class TestingOnDeviceAiSettingsHandler
@@ -341,6 +367,8 @@ TEST_F(OnDeviceAiSettingsHandlerTest,
   args.Append("callback_id");
   handler()->HandleGetOnDeviceAiCapabilities(args);
 
+  EXPECT_EQ(fake_control.last_get_models_set(),
+            OnDeviceModelControl::ModelSet::kInstalledOrInProgress);
   ASSERT_EQ(1u, test_web_ui()->call_data().size());
   const content::TestWebUI::CallData& call_data =
       *test_web_ui()->call_data()[0];
@@ -438,12 +466,18 @@ TEST_F(OnDeviceAiSettingsHandlerTest,
           OnDeviceModelControl::ModelStatus::kUpdating,
           /*size_bytes=*/0, OnDeviceModelCategory::kLiveTranscription,
           "Gemma 500M"),
+      OnDeviceModelControl::ModelInfo(
+          OnDeviceBaseModel::kProofreaderSmallExpert,
+          OnDeviceModelControl::ModelStatus::kDownloadable,
+          /*size_bytes=*/0, OnDeviceModelCategory::kProofreading, "Gemma 197M"),
   });
 
   base::ListValue args;
   args.Append("callback_id");
   handler()->HandleGetOnDeviceAiCapabilities(args);
 
+  EXPECT_EQ(fake_control.last_get_models_set(),
+            OnDeviceModelControl::ModelSet::kInstalledOrInProgress);
   ASSERT_EQ(1u, test_web_ui()->call_data().size());
   const content::TestWebUI::CallData& call_data =
       *test_web_ui()->call_data()[0];
@@ -522,6 +556,10 @@ TEST_F(OnDeviceAiSettingsHandlerTest, HandleDeleteOnDeviceAiCapability) {
 
   ASSERT_EQ(1u, fake_control.uninstalled_models().size());
   EXPECT_EQ(OnDeviceBaseModel::kGemma4, fake_control.uninstalled_models()[0]);
+  EXPECT_EQ(fake_control.last_get_model_status_set(),
+            OnDeviceModelControl::ModelSet::kInstalledOrInProgress);
+  EXPECT_EQ(fake_control.last_get_models_set(),
+            OnDeviceModelControl::ModelSet::kInstalledOrInProgress);
 
   ASSERT_EQ(1u, test_web_ui()->call_data().size());
   const content::TestWebUI::CallData& call_data =
@@ -531,17 +569,11 @@ TEST_F(OnDeviceAiSettingsHandlerTest, HandleDeleteOnDeviceAiCapability) {
   EXPECT_TRUE(call_data.arg2()->GetBool());
 
   const base::ListValue& capabilities = call_data.arg3()->GetList();
-  ASSERT_EQ(2u, capabilities.size());
+  ASSERT_EQ(1u, capabilities.size());
   EXPECT_EQ(static_cast<int>(OnDeviceBaseModel::kV3NanoGpu),
             capabilities[0].GetDict().FindInt("id"));
   EXPECT_EQ(static_cast<int>(OnDeviceModelControl::ModelStatus::kReady),
             capabilities[0].GetDict().FindInt("status"));
-  EXPECT_EQ(static_cast<int>(OnDeviceBaseModel::kGemma4),
-            capabilities[1].GetDict().FindInt("id"));
-  EXPECT_EQ(static_cast<int>(OnDeviceModelControl::ModelStatus::kDownloadable),
-            capabilities[1].GetDict().FindInt("status"));
-  EXPECT_EQ(base::UTF16ToUTF8(ui::FormatBytes(base::ByteSize(0))),
-            *capabilities[1].GetDict().FindString("size"));
 }
 
 TEST_F(OnDeviceAiSettingsHandlerTest,
@@ -797,6 +829,8 @@ TEST_F(OnDeviceAiSettingsHandlerTest,
     handler()->HandleDeleteOnDeviceAiCapability(args);
   }
 
+  EXPECT_EQ(fake_control.last_get_model_status_set(),
+            OnDeviceModelControl::ModelSet::kInstalledOrInProgress);
   EXPECT_EQ((std::vector<OnDeviceBaseModel>{
                 OnDeviceBaseModel::kGemma4, OnDeviceBaseModel::kV3NanoGpu,
                 OnDeviceBaseModel::kProofreaderSmallExpert}),

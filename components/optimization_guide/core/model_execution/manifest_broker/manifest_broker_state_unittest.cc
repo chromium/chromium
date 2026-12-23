@@ -929,7 +929,9 @@ TEST_F(ManifestBrokerStateTest, GetModelsBeforeManifestLoaded) {
   ASSERT_NE(model_control, nullptr);
 
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  model_control->GetModels(future.GetCallback());
+  model_control->GetModels(
+      OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+      future.GetCallback());
 
   std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
   ASSERT_EQ(models.size(), 1u);
@@ -955,6 +957,7 @@ TEST_F(ManifestBrokerStateTest,
   int count = 0;
   base::CallbackListSubscription subscription =
       model_control->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++count; }));
 
   // Trigger initialization and pause while registration is still pending.
@@ -1001,7 +1004,8 @@ TEST_F(ManifestBrokerStateTest, GetModelsInstallAndUninstall) {
 
   {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    model_control->GetModels(future.GetCallback());
+    model_control->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                             future.GetCallback());
     std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
     ASSERT_EQ(models.size(), 2u);
 
@@ -1015,12 +1019,13 @@ TEST_F(ManifestBrokerStateTest, GetModelsInstallAndUninstall) {
   }
 
   // Uninstalling nano_v3_gpu_component should immediately transition it to
-  // `kDownloadable`.
+  // `kDownloadable` under `kAll` and omit it under `kInstalledOrInProgress`.
   model_control->UninstallCapability(OnDeviceBaseModel::kV3NanoGpu);
 
   {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    model_control->GetModels(future.GetCallback());
+    model_control->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                             future.GetCallback());
     std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
     ASSERT_EQ(models.size(), 2u);
     EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kV3NanoGpu);
@@ -1030,6 +1035,16 @@ TEST_F(ManifestBrokerStateTest, GetModelsInstallAndUninstall) {
 
     EXPECT_EQ(models[1].base_model, OnDeviceBaseModel::kGemma4);
     EXPECT_EQ(models[1].status, OnDeviceModelControl::ModelStatus::kReady);
+  }
+  {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    model_control->GetModels(
+        OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+        future.GetCallback());
+    std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
   }
 
   // Wait for the delayed uninstall to finish, then re-install via
@@ -1046,7 +1061,9 @@ TEST_F(ManifestBrokerStateTest, GetModelsInstallAndUninstall) {
 
   {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    model_control->GetModels(future.GetCallback());
+    model_control->GetModels(
+        OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+        future.GetCallback());
     std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
     ASSERT_EQ(models.size(), 2u);
     EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kV3NanoGpu);
@@ -1068,17 +1085,29 @@ TEST_F(ManifestBrokerStateTest, GetModelStatusReturnsNulloptBeforeInit) {
 
   OnDeviceModelControl* model_control = fake_.state().GetModelControl();
   ASSERT_NE(model_control, nullptr);
-  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceModelControl::ModelSet::kAll,
+                                          OnDeviceBaseModel::kGemma4),
+            std::nullopt);
+  EXPECT_EQ(model_control->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+                OnDeviceBaseModel::kGemma4),
             std::nullopt);
 
   fake_.component_state().RunPendingRegistrations();
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  model_control->GetModels(future.GetCallback());
+  model_control->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                           future.GetCallback());
   ASSERT_TRUE(future.Wait());
 
-  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceModelControl::ModelSet::kAll,
+                                          OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelStatus::kReady);
-  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kV3NanoGpu),
+  EXPECT_EQ(model_control->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+                OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kReady);
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceModelControl::ModelSet::kAll,
+                                          OnDeviceBaseModel::kV3NanoGpu),
             std::nullopt);
 }
 
@@ -1096,9 +1125,15 @@ TEST_F(ManifestBrokerStateTest,
   OnDeviceModelControl* model_control = fake_.state().GetModelControl();
   ASSERT_NE(model_control, nullptr);
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  model_control->GetModels(future.GetCallback());
+  model_control->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                           future.GetCallback());
   ASSERT_TRUE(future.Wait());
-  ASSERT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+  ASSERT_EQ(model_control->GetModelStatus(OnDeviceModelControl::ModelSet::kAll,
+                                          OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kReady);
+  ASSERT_EQ(model_control->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+                OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelStatus::kReady);
 
   // Expire the 10-second DiskSpaceStatus freshness TTL so UpdateRegistrations()
@@ -1106,8 +1141,13 @@ TEST_F(ManifestBrokerStateTest,
   task_environment_.FastForwardBy(base::Seconds(15));
 
   model_control->UninstallCapability(OnDeviceBaseModel::kGemma4);
-  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceModelControl::ModelSet::kAll,
+                                          OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelStatus::kDownloadable);
+  EXPECT_EQ(model_control->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+                OnDeviceBaseModel::kGemma4),
+            std::nullopt);
 }
 
 TEST_F(
@@ -1223,7 +1263,9 @@ TEST_F(ManifestBrokerStateTest,
   // 35s later at t=40s.
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>>
       models_future;
-  fake_.state().GetModelControl()->GetModels(models_future.GetCallback());
+  fake_.state().GetModelControl()->GetModels(
+      OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+      models_future.GetCallback());
   EXPECT_EQ(
       fake_.state().GetOnDeviceModelEligibility(mojom::OnDeviceFeature::kTest),
       OnDeviceModelEligibilityReason::kUnknown);
@@ -1283,7 +1325,9 @@ TEST_F(ManifestBrokerStateTest,
   task_environment_.FastForwardBy(base::Seconds(12));
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>>
       models_future;
-  fake_.state().GetModelControl()->GetModels(models_future.GetCallback());
+  fake_.state().GetModelControl()->GetModels(
+      OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+      models_future.GetCallback());
   ASSERT_TRUE(models_future.Wait());
 
   histogram_tester.ExpectTotalCount(

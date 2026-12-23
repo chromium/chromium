@@ -442,15 +442,18 @@ void ManifestBrokerState::UninstallModels() {
       weak_ptr_factory_.GetWeakPtr()));
 }
 
-ManifestBrokerState::CapabilityList
-ManifestBrokerState::GetVisibleCapabilities() const {
+ManifestBrokerState::CapabilityList ManifestBrokerState::GetVisibleCapabilities(
+    ModelSet model_set) const {
   if (!asset_manager_) {
     return {};
   }
   auto models = asset_manager_->GetCapabilities();
   std::erase_if(models, [&](const auto& entry) {
-    return entry.first.status ==
-               OnDeviceModelControl::ModelStatus::kDownloadable &&
+    if (entry.first.status !=
+        OnDeviceModelControl::ModelStatus::kDownloadable) {
+      return false;
+    }
+    return model_set == ModelSet::kInstalledOrInProgress ||
            !is_model_enabled_.Run(entry.first.base_model, entry.first.category);
   });
   return models;
@@ -461,7 +464,7 @@ void ManifestBrokerState::InstallCapability(OnDeviceBaseModel base_model) {
       [](base::WeakPtr<ManifestBrokerState> self, OnDeviceBaseModel base_model,
          const on_device_model::Capabilities&) {
         if (self && self->asset_manager_ &&
-            self->GetModelStatus(base_model).has_value()) {
+            self->GetModelStatus(ModelSet::kAll, base_model).has_value()) {
           self->asset_manager_->InstallCapability(base_model);
         }
       },
@@ -473,22 +476,24 @@ void ManifestBrokerState::UninstallCapability(OnDeviceBaseModel base_model) {
       [](base::WeakPtr<ManifestBrokerState> self, OnDeviceBaseModel base_model,
          const on_device_model::Capabilities&) {
         if (self && self->asset_manager_ &&
-            self->GetModelStatus(base_model).has_value()) {
+            self->GetModelStatus(ModelSet::kInstalledOrInProgress, base_model)
+                .has_value()) {
           self->asset_manager_->UninstallCapability(base_model);
         }
       },
       weak_ptr_factory_.GetWeakPtr(), base_model));
 }
 
-void ManifestBrokerState::GetModels(ModelsCallback callback) {
+void ManifestBrokerState::GetModels(ModelSet model_set,
+                                    ModelsCallback callback) {
   EnsureInitialization(base::BindOnce(
-      [](base::WeakPtr<ManifestBrokerState> self, ModelsCallback callback,
-         const on_device_model::Capabilities&) {
-        std::vector<std::pair<ModelInfo, base::FilePath>> models_with_paths;
+      [](base::WeakPtr<ManifestBrokerState> self, ModelSet model_set,
+         ModelsCallback callback, const on_device_model::Capabilities&) {
+        CapabilityList models_with_paths;
         if (self) {
-          models_with_paths = self->GetVisibleCapabilities();
-          self->models_changed_notifier_.ResetBaselineIfChangedWhilePaused(
-              models_with_paths);
+          models_with_paths = self->GetVisibleCapabilities(model_set);
+          self->GetModelsChangedNotifier(model_set)
+              .ResetBaselineIfChangedWhilePaused(models_with_paths);
         }
         base::ThreadPool::PostTaskAndReplyWithResult(
             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
@@ -509,15 +514,16 @@ void ManifestBrokerState::GetModels(ModelsCallback callback) {
                 std::move(models_with_paths)),
             std::move(callback));
       },
-      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+      weak_ptr_factory_.GetWeakPtr(), model_set, std::move(callback)));
 }
 
 std::optional<OnDeviceModelControl::ModelStatus>
-ManifestBrokerState::GetModelStatus(OnDeviceBaseModel base_model) const {
+ManifestBrokerState::GetModelStatus(ModelSet model_set,
+                                    OnDeviceBaseModel base_model) const {
   if (!broker_init_.is_complete()) {
     return std::nullopt;
   }
-  for (const auto& [model_info, _] : GetVisibleCapabilities()) {
+  for (const auto& [model_info, _] : GetVisibleCapabilities(model_set)) {
     if (model_info.base_model == base_model) {
       return model_info.status;
     }
@@ -541,8 +547,9 @@ void ManifestBrokerState::RemoveObserver(
 }
 
 ManifestBrokerState::ModelsChangedNotifier::ModelsChangedNotifier(
-    const ManifestBrokerState& state)
-    : state_(state) {
+    const ManifestBrokerState& state,
+    ModelSet model_set)
+    : state_(state), model_set_(model_set) {
   callbacks_.set_removal_callback(base::BindRepeating(
       &ModelsChangedNotifier::OnCallbackRemoved, base::Unretained(this)));
 }
@@ -555,7 +562,7 @@ ManifestBrokerState::ModelsChangedNotifier::AddCallback(
   const bool was_empty = callbacks_.empty();
   auto subscription = callbacks_.Add(std::move(callback));
   if (was_empty && state_->CanNotifyModelsChanged()) {
-    last_notified_capabilities_ = state_->GetVisibleCapabilities();
+    last_notified_capabilities_ = state_->GetVisibleCapabilities(model_set_);
   }
   return subscription;
 }
@@ -585,7 +592,7 @@ void ManifestBrokerState::ModelsChangedNotifier::Flush() {
   if (callbacks_.empty() || !state_->CanNotifyModelsChanged()) {
     return;
   }
-  CapabilityList current = state_->GetVisibleCapabilities();
+  CapabilityList current = state_->GetVisibleCapabilities(model_set_);
   if (last_notified_capabilities_.has_value() &&
       current == *last_notified_capabilities_) {
     return;
@@ -600,9 +607,20 @@ void ManifestBrokerState::ModelsChangedNotifier::OnCallbackRemoved() {
   }
 }
 
+ManifestBrokerState::ModelsChangedNotifier&
+ManifestBrokerState::GetModelsChangedNotifier(ModelSet model_set) {
+  switch (model_set) {
+    case ModelSet::kInstalledOrInProgress:
+      return installed_models_changed_notifier_;
+    case ModelSet::kAll:
+      return all_models_changed_notifier_;
+  }
+}
+
 base::CallbackListSubscription ManifestBrokerState::AddModelsChangedCallback(
+    ModelSet model_set,
     base::RepeatingClosure callback) {
-  return models_changed_notifier_.AddCallback(std::move(callback));
+  return GetModelsChangedNotifier(model_set).AddCallback(std::move(callback));
 }
 
 bool ManifestBrokerState::CanNotifyModelsChanged() const {
@@ -612,7 +630,8 @@ bool ManifestBrokerState::CanNotifyModelsChanged() const {
 }
 
 void ManifestBrokerState::ScheduleModelsChangedCheck() {
-  models_changed_notifier_.ScheduleCheck();
+  installed_models_changed_notifier_.ScheduleCheck();
+  all_models_changed_notifier_.ScheduleCheck();
 }
 
 void ManifestBrokerState::ResetModelCrashCount() {

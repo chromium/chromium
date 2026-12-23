@@ -84,14 +84,16 @@ class ManifestBrokerState final : public OnDeviceCapability,
   // OnDeviceModelControl
   void InstallCapability(OnDeviceBaseModel base_model) override;
   void UninstallCapability(OnDeviceBaseModel base_model) override;
-  void GetModels(ModelsCallback callback) override;
+  void GetModels(ModelSet model_set, ModelsCallback callback) override;
   std::optional<ModelStatus> GetModelStatus(
+      ModelSet model_set,
       OnDeviceBaseModel base_model) const override;
   ModelInstallState GetModelInstallState(
       OnDeviceBaseModel base_model) const override;
   void AddObserver(OnDeviceModelControl::Observer* observer) override;
   void RemoveObserver(OnDeviceModelControl::Observer* observer) override;
   base::CallbackListSubscription AddModelsChangedCallback(
+      ModelSet model_set,
       base::RepeatingClosure callback) override;
 
   // mojom::ModelBrokerDebug, OnDeviceModelControl
@@ -151,11 +153,12 @@ class ManifestBrokerState final : public OnDeviceCapability,
   using CapabilityList =
       std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>;
 
-  // Coalesces and deduplicates `AddModelsChangedCallback()` notifications,
-  // keeping a cached snapshot only while at least one subscriber is active.
+  // Coalesces and deduplicates `AddModelsChangedCallback()` notifications for a
+  // single `ModelSet`, keeping a cached snapshot only while at least one
+  // subscriber for that set is active.
   class ModelsChangedNotifier {
    public:
-    explicit ModelsChangedNotifier(const ManifestBrokerState& state);
+    ModelsChangedNotifier(const ManifestBrokerState& state, ModelSet model_set);
     ~ModelsChangedNotifier();
     ModelsChangedNotifier(const ModelsChangedNotifier&) = delete;
     ModelsChangedNotifier& operator=(const ModelsChangedNotifier&) = delete;
@@ -172,16 +175,19 @@ class ManifestBrokerState final : public OnDeviceCapability,
     void OnCallbackRemoved();
 
     const raw_ref<const ManifestBrokerState> state_;
+    const ModelSet model_set_;
     base::RepeatingClosureList callbacks_;
     std::optional<CapabilityList> last_notified_capabilities_;
     bool check_pending_ = false;
     base::WeakPtrFactory<ModelsChangedNotifier> weak_ptr_factory_{this};
   };
 
-  // Returns `asset_manager_` capabilities, filtering out `kDownloadable`
-  // models that are disabled by `is_model_enabled_`.
-  CapabilityList GetVisibleCapabilities() const;
+  // Returns `asset_manager_` capabilities in `model_set`, omitting
+  // `kDownloadable` models under `ModelSet::kInstalledOrInProgress` (without
+  // calling `is_model_enabled_`) or when disabled by `is_model_enabled_`.
+  CapabilityList GetVisibleCapabilities(ModelSet model_set) const;
 
+  ModelsChangedNotifier& GetModelsChangedNotifier(ModelSet model_set);
   bool CanNotifyModelsChanged() const;
   void ScheduleModelsChangedCheck();
 
@@ -212,7 +218,9 @@ class ManifestBrokerState final : public OnDeviceCapability,
   ManifestMonitor manifest_monitor_;
   ManifestValidator manifest_validator_;
   base::ObserverList<OnDeviceModelControl::Observer> model_observers_;
-  ModelsChangedNotifier models_changed_notifier_{*this};
+  ModelsChangedNotifier installed_models_changed_notifier_{
+      *this, ModelSet::kInstalledOrInProgress};
+  ModelsChangedNotifier all_models_changed_notifier_{*this, ModelSet::kAll};
   AssetLedger ledger_{*local_state_};
   std::unique_ptr<ManifestAssetManager> asset_manager_;
   mojo::ReceiverSet<ModelBrokerDebug> receivers_;

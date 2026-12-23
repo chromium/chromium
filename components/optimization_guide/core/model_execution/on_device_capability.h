@@ -381,6 +381,19 @@ class OnDeviceModelControl {
   };
   // LINT.ThenChange(//chrome/browser/resources/settings/ai_page/on_device_ai_browser_proxy.ts:OnDeviceModelStatus)
 
+  // Identifies the set of user-visible base models that `GetModels()`,
+  // `GetModelStatus()`, and `AddModelsChangedCallback()` operate on.
+  enum class ModelSet {
+    // Only models that are currently installed or in progress (`kReady`,
+    // `kDownloading`, `kUpdating`). Skips feature-flag checks on
+    // `kDownloadable` models.
+    kInstalledOrInProgress,
+
+    // Installed or in-progress models plus `kDownloadable` models enabled by
+    // client-side feature flags.
+    kAll,
+  };
+
   // Information about a user-visible base model in the manifest.
   struct ModelInfo {
     ModelInfo(OnDeviceBaseModel base_model,
@@ -430,17 +443,19 @@ class OnDeviceModelControl {
 
   // Waits for broker initialization (raising manifest load priority), then
   // replies on the calling sequence with user-visible base models (those with
-  // complete manifest UI metadata), their status, and their sizes (for `kReady`
-  // models) already computed. Installed or in-progress models (`kReady`,
-  // `kDownloading`, `kUpdating`) are always included; `kDownloadable` models
-  // are gated by feature flags.
-  virtual void GetModels(ModelsCallback callback) = 0;
+  // complete manifest UI metadata) in `model_set`, their status, and their
+  // sizes (for `kReady` models) already computed. Installed or in-progress
+  // models (`kReady`, `kDownloading`, `kUpdating`) are always included;
+  // `kDownloadable` models are only included under `ModelSet::kAll` when
+  // enabled by client-side feature flags.
+  virtual void GetModels(ModelSet model_set, ModelsCallback callback) = 0;
 
   // Synchronously returns the live operational status of `base_model` if the
-  // broker has finished initialization and the model is user-visible (matching
-  // `GetModels()`), or `std::nullopt` otherwise. Does not promote broker
-  // initialization or compute disk sizes.
+  // broker has finished initialization and the model is in `model_set`
+  // (consistent with `GetModels(model_set, ...)`), or `std::nullopt`
+  // otherwise. Does not promote broker initialization or compute disk sizes.
   virtual std::optional<ModelStatus> GetModelStatus(
+      ModelSet model_set,
       OnDeviceBaseModel base_model) const = 0;
 
   // Returns the persisted ledger install history for `base_model` without
@@ -453,11 +468,15 @@ class OnDeviceModelControl {
   virtual void AddObserver(Observer* observer) = 0;
   virtual void RemoveObserver(Observer* observer) = 0;
 
-  // Registers `callback` to be invoked when the list of user-visible models or
-  // any model's status, metadata, or installed version returned by
-  // `GetModels()` changes. Does not replay history; callers should call
-  // `GetModels()` for the initial state.
+  // Registers `callback` to run when `GetModels(model_set, ...)` changes: a
+  // model enters or leaves `model_set` (e.g., `kDownloadable` ->
+  // `kDownloading` or `kReady` -> `kDownloadable` for
+  // `kInstalledOrInProgress`), or changes status, metadata, or installed
+  // version within it. Does not replay history; pass the same `model_set` to
+  // `GetModels()` for the initial fetch and refreshes so updates stay aligned
+  // across manifest reloads.
   virtual base::CallbackListSubscription AddModelsChangedCallback(
+      ModelSet model_set,
       base::RepeatingClosure callback) = 0;
 };
 

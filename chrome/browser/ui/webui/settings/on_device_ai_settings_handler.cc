@@ -214,7 +214,10 @@ void OnDeviceAiSettingsHandler::HandleDeleteOnDeviceAiCapability(
       *base_model != optimization_guide::OnDeviceBaseModel::kUnknown) {
     if (optimization_guide::OnDeviceModelControl* model_control =
             GetModelControl()) {
-      if (model_control->GetModelStatus(*base_model) ==
+      if (model_control->GetModelStatus(
+              optimization_guide::OnDeviceModelControl::ModelSet::
+                  kInstalledOrInProgress,
+              *base_model) ==
           optimization_guide::OnDeviceModelControl::ModelStatus::kReady) {
         // Track per-model deletions from Settings separately from global
         // setting toggles because deleting one capability leaves the global
@@ -252,6 +255,8 @@ void OnDeviceAiSettingsHandler::QueryAndResolveCapabilities(
     return;
   }
   model_control->GetModels(
+      optimization_guide::OnDeviceModelControl::ModelSet::
+          kInstalledOrInProgress,
       base::BindOnce(&OnDeviceAiSettingsHandler::OnCapabilitiesLoaded,
                      weak_ptr_factory_.GetWeakPtr(), callback_id));
 }

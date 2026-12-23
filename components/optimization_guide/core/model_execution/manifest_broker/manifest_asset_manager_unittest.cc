@@ -252,9 +252,11 @@ class ManifestAssetManagerTest : public testing::Test {
     return std::move(future.Take()->assets);
   }
 
-  std::vector<OnDeviceModelControl::ModelInfo> GetModels() {
+  std::vector<OnDeviceModelControl::ModelInfo> GetModels(
+      OnDeviceModelControl::ModelSet model_set =
+          OnDeviceModelControl::ModelSet::kAll) {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(model_set, future.GetCallback());
     return future.Take();
   }
 
@@ -2257,13 +2259,15 @@ TEST_F(ManifestAssetManagerTest, GetModelsReflectsComponentStates) {
   EXPECT_TRUE(component_state_.WaitForRegistration(
       downloading_asset.ToInstallTarget()));
 
-  auto get_models = [&]() {
+  auto get_models = [&](OnDeviceModelControl::ModelSet model_set =
+                            OnDeviceModelControl::ModelSet::kAll) {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(model_set, future.GetCallback());
     return future.Take();
   };
 
-  // Known models in the manifest are returned with `kReady` or `kDownloadable`;
+  // Known models in the manifest are returned with `kReady` or `kDownloadable`
+  // under `kAll`; `kInstalledOrInProgress` returns only `kReady`;
   // `unknown_ready_asset` (OnDeviceBaseModel::kUnknown) is excluded.
   {
     auto models = get_models();
@@ -2281,6 +2285,13 @@ TEST_F(ManifestAssetManagerTest, GetModelsReflectsComponentStates) {
     EXPECT_EQ(models[2].base_model, OnDeviceBaseModel::kGemma4);
     EXPECT_EQ(models[2].status, OnDeviceModelControl::ModelStatus::kReady);
     EXPECT_GT(models[2].size_bytes, 0u);
+
+    auto active_models =
+        get_models(OnDeviceModelControl::ModelSet::kInstalledOrInProgress);
+    ASSERT_EQ(active_models.size(), 1u);
+    EXPECT_EQ(active_models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(active_models[0].status,
+              OnDeviceModelControl::ModelStatus::kReady);
   }
 
   // Once component updater starts downloading `downloading_asset`, it
@@ -2411,7 +2422,8 @@ TEST_F(ManifestAssetManagerTest, GetModelsEmptyOnUninstallManifest) {
 
   {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                      future.GetCallback());
     ASSERT_EQ(future.Get().size(), 1u);
     EXPECT_EQ(future.Get()[0].base_model, OnDeviceBaseModel::kGemma4);
     EXPECT_EQ(future.Get()[0].status,
@@ -2425,7 +2437,8 @@ TEST_F(ManifestAssetManagerTest, GetModelsEmptyOnUninstallManifest) {
       false);
 
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  manifest_broker_state_->GetModels(future.GetCallback());
+  manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                    future.GetCallback());
   EXPECT_TRUE(future.Get().empty());
 }
 
@@ -2502,7 +2515,8 @@ TEST_F(ManifestAssetManagerTest,
       ready_adapt_asset.ToInstallTarget()));
 
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  manifest_broker_state_->GetModels(future.GetCallback());
+  manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                    future.GetCallback());
   std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
 
   ASSERT_EQ(models.size(), 1u);
@@ -2607,7 +2621,8 @@ TEST_F(ManifestAssetManagerTest, GetModelsReadsManifestModelIdAndUiMetadata) {
       future_enum_asset.ToInstallTarget()));
 
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  manifest_broker_state_->GetModels(future.GetCallback());
+  manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                    future.GetCallback());
   std::vector<OnDeviceModelControl::ModelInfo> models = future.Take();
 
   EXPECT_THAT(models,
@@ -2734,17 +2749,20 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesDownloadableOnly) {
       component_state_.WaitForRegistration(nano_asset.ToInstallTarget()));
 
   // Proofreading is `kDownloadable` and disabled by the predicate: hidden from
-  // `GetModels()` / `GetModelStatus()` and `InstallCapability()` is a no-op.
+  // `GetModels(kAll)` / `GetModelStatus(kAll, ...)` and `InstallCapability()`
+  // is a no-op.
   {
     predicate_calls = 0;
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                      future.GetCallback());
     EXPECT_THAT(future.Take(), testing::ElementsAre(testing::Field(
                                    &OnDeviceModelControl::ModelInfo::base_model,
                                    OnDeviceBaseModel::kV3NanoGpu)));
     // Only the `kDownloadable` model consults `is_model_enabled`.
     EXPECT_EQ(predicate_calls, 1);
     EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  OnDeviceModelControl::ModelSet::kAll,
                   OnDeviceBaseModel::kProofreaderSmallExpert),
               std::nullopt);
   }
@@ -2753,12 +2771,30 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesDownloadableOnly) {
   task_environment_.FastForwardBy(base::Seconds(2));
   EXPECT_FALSE(component_state_.IsRegistered(proofreader_asset.public_key));
 
-  // Enabling proofreading exposes it in `GetModels()` / `GetModelStatus()` and
-  // allows `InstallCapability()`.
+  // Enabling proofreading exposes it in `GetModels(kAll)` /
+  // `GetModelStatus(kAll, ...)` and allows `InstallCapability()`, while
+  // `kInstalledOrInProgress` still omits it without invoking
+  // `is_model_enabled`.
   proofreading_enabled = true;
   {
+    predicate_calls = 0;
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(
+        OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+        future.GetCallback());
+    EXPECT_THAT(future.Take(), testing::ElementsAre(testing::Field(
+                                   &OnDeviceModelControl::ModelInfo::base_model,
+                                   OnDeviceBaseModel::kV3NanoGpu)));
+    EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+                  OnDeviceBaseModel::kProofreaderSmallExpert),
+              std::nullopt);
+    EXPECT_EQ(predicate_calls, 0);
+  }
+  {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                      future.GetCallback());
     EXPECT_THAT(
         future.Take(),
         testing::UnorderedElementsAre(
@@ -2767,6 +2803,7 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesDownloadableOnly) {
             testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
                            OnDeviceBaseModel::kProofreaderSmallExpert)));
     EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  OnDeviceModelControl::ModelSet::kAll,
                   OnDeviceBaseModel::kProofreaderSmallExpert),
               OnDeviceModelControl::ModelStatus::kDownloadable);
   }
@@ -2781,7 +2818,8 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesDownloadableOnly) {
   predicate_calls = 0;
   {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                      future.GetCallback());
     EXPECT_THAT(
         future.Take(),
         testing::UnorderedElementsAre(
@@ -2791,6 +2829,11 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesDownloadableOnly) {
                            OnDeviceBaseModel::kProofreaderSmallExpert)));
   }
   EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kAll,
+                OnDeviceBaseModel::kProofreaderSmallExpert),
+            OnDeviceModelControl::ModelStatus::kReady);
+  EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
                 OnDeviceBaseModel::kProofreaderSmallExpert),
             OnDeviceModelControl::ModelStatus::kReady);
   EXPECT_EQ(predicate_calls, 0);
@@ -2839,9 +2882,11 @@ TEST_F(ManifestAssetManagerTest,
                                           1000);
 
   predicate_calls = 0;
-  {
+  for (auto model_set :
+       {OnDeviceModelControl::ModelSet::kAll,
+        OnDeviceModelControl::ModelSet::kInstalledOrInProgress}) {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-    manifest_broker_state_->GetModels(future.GetCallback());
+    manifest_broker_state_->GetModels(model_set, future.GetCallback());
     EXPECT_THAT(
         future.Take(),
         testing::UnorderedElementsAre(
@@ -2856,12 +2901,13 @@ TEST_F(ManifestAssetManagerTest,
                                OnDeviceBaseModel::kGemma4),
                 testing::Field(&OnDeviceModelControl::ModelInfo::status,
                                OnDeviceModelControl::ModelStatus::kUpdating))));
+    EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  model_set, OnDeviceBaseModel::kV3NanoCpu),
+              OnDeviceModelControl::ModelStatus::kDownloading);
+    EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  model_set, OnDeviceBaseModel::kGemma4),
+              OnDeviceModelControl::ModelStatus::kUpdating);
   }
-  EXPECT_EQ(
-      manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kV3NanoCpu),
-      OnDeviceModelControl::ModelStatus::kDownloading);
-  EXPECT_EQ(manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kGemma4),
-            OnDeviceModelControl::ModelStatus::kUpdating);
   EXPECT_EQ(predicate_calls, 0);
 }
 
@@ -2871,21 +2917,37 @@ TEST_F(ManifestAssetManagerTest, GetModelStatusRespectsIsModelEnabled) {
       .AddUnsafeSolution("test", "gemma4_component")
       .Finish();
   bool model_enabled = false;
-  Startup(
-      base::BindRepeating([](bool* model_enabled, OnDeviceBaseModel,
-                             OnDeviceModelCategory) { return *model_enabled; },
-                          base::Unretained(&model_enabled)));
+  int predicate_calls = 0;
+  Startup(base::BindRepeating(
+      [](bool* model_enabled, int* predicate_calls, OnDeviceBaseModel,
+         OnDeviceModelCategory) {
+        ++(*predicate_calls);
+        return *model_enabled;
+      },
+      base::Unretained(&model_enabled), base::Unretained(&predicate_calls)));
 
   base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
-  manifest_broker_state_->GetModels(future.GetCallback());
+  manifest_broker_state_->GetModels(OnDeviceModelControl::ModelSet::kAll,
+                                    future.GetCallback());
   ASSERT_TRUE(future.Wait());
 
-  EXPECT_EQ(manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kGemma4),
-            std::nullopt);
+  EXPECT_EQ(
+      manifest_broker_state_->GetModelStatus(
+          OnDeviceModelControl::ModelSet::kAll, OnDeviceBaseModel::kGemma4),
+      std::nullopt);
 
   model_enabled = true;
-  EXPECT_EQ(manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kGemma4),
-            OnDeviceModelControl::ModelStatus::kDownloadable);
+  EXPECT_EQ(
+      manifest_broker_state_->GetModelStatus(
+          OnDeviceModelControl::ModelSet::kAll, OnDeviceBaseModel::kGemma4),
+      OnDeviceModelControl::ModelStatus::kDownloadable);
+
+  predicate_calls = 0;
+  EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                OnDeviceModelControl::ModelSet::kInstalledOrInProgress,
+                OnDeviceBaseModel::kGemma4),
+            std::nullopt);
+  EXPECT_EQ(predicate_calls, 0);
 }
 
 class TestModelControlObserver : public OnDeviceModelControl::Observer {
@@ -3036,6 +3098,7 @@ TEST_F(ManifestAssetManagerTest,
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // Subscribing after initialization does not replay a notification.
@@ -3122,6 +3185,7 @@ TEST_F(ManifestAssetManagerTest,
   task_environment_.FastForwardBy(base::Seconds(2));
 
   subscription = manifest_broker_state_->AddModelsChangedCallback(
+      OnDeviceModelControl::ModelSet::kAll,
       base::BindLambdaForTesting([&]() { ++models_changed_count; }));
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(models_changed_count, 0);
@@ -3146,6 +3210,7 @@ TEST_F(ManifestAssetManagerTest, ModelsChangedCallbackWithMultipleSubscribers) {
   int first_count = 0;
   base::CallbackListSubscription first_subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++first_count; }));
 
   manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
@@ -3159,6 +3224,7 @@ TEST_F(ManifestAssetManagerTest, ModelsChangedCallbackWithMultipleSubscribers) {
   int second_count = 0;
   base::CallbackListSubscription second_subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++second_count; }));
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(first_count, 1);
@@ -3182,6 +3248,7 @@ TEST_F(ManifestAssetManagerTest, ModelsChangedCallbackWithMultipleSubscribers) {
 
   second_count = 0;
   second_subscription = manifest_broker_state_->AddModelsChangedCallback(
+      OnDeviceModelControl::ModelSet::kAll,
       base::BindLambdaForTesting([&]() { ++second_count; }));
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(second_count, 0);
@@ -3207,6 +3274,7 @@ TEST_F(ManifestAssetManagerTest, ModelsChangedCallbackWithMultipleSubscribers) {
   int third_count = 0;
   base::CallbackListSubscription third_subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++third_count; }));
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(third_count, 0);
@@ -3239,6 +3307,7 @@ TEST_F(
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // 1. A no-op manifest update (same models and versions) does not notify.
@@ -3323,6 +3392,7 @@ TEST_F(ManifestAssetManagerTest,
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // Start registering `v2` (not yet installable) and pause registration
@@ -3414,6 +3484,7 @@ TEST_F(ManifestAssetManagerTest,
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // Enabling auto-removal invokes `UpdateRegistrations()` directly via
@@ -3464,6 +3535,7 @@ TEST_F(ManifestAssetManagerTest,
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // 1. `UninstallCapability()` with stale disk space (> 10s) and deferred disk
@@ -3559,6 +3631,7 @@ TEST_F(ManifestAssetManagerTest,
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // Turning off `kOnDeviceAiUserSettingsEnabled` switches to an uninstall
@@ -3687,6 +3760,7 @@ TEST_F(ManifestAssetManagerTest,
   int models_changed_count = 0;
   base::CallbackListSubscription subscription =
       manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll,
           base::BindLambdaForTesting([&]() { ++models_changed_count; }));
 
   // Installing and uninstalling a hidden model does not notify.
@@ -3805,10 +3879,12 @@ TEST_F(ManifestAssetManagerTest,
               testing::ElementsAre(OnDeviceBaseModel::kGemma4));
   EXPECT_EQ(is_model_enabled_calls, 0);
 
-  // Adding a models-changed subscriber evaluates `is_model_enabled_` to seed
-  // the baseline; once unsubscribed, subsequent transitions stop evaluating it.
+  // Adding a `kAll` models-changed subscriber evaluates `is_model_enabled_` to
+  // seed the baseline; once unsubscribed, subsequent transitions stop
+  // evaluating it.
   base::CallbackListSubscription subscription =
-      manifest_broker_state_->AddModelsChangedCallback(base::DoNothing());
+      manifest_broker_state_->AddModelsChangedCallback(
+          OnDeviceModelControl::ModelSet::kAll, base::DoNothing());
   EXPECT_GT(is_model_enabled_calls, 0);
 
   subscription = {};
@@ -3819,6 +3895,160 @@ TEST_F(ManifestAssetManagerTest,
   ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(is_model_enabled_calls, 0);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackInstalledOrInProgressSkipsDownloadableAndFlags) {
+  using ModelSet = OnDeviceModelControl::ModelSet;
+  DummyAsset gemma4 =
+      DummyAsset::For("compose").WithAssetId("gemma4_component");
+  DummyAsset nano =
+      DummyAsset::For("test").WithAssetId("nano_v3_gpu_component");
+  UpdateManifest(DummyManifest().Add(gemma4));
+
+  int is_model_enabled_calls = 0;
+  Startup(
+      base::BindLambdaForTesting([&](OnDeviceBaseModel, OnDeviceModelCategory) {
+        ++is_model_enabled_calls;
+        return true;
+      }));
+  ASSERT_TRUE(GetModels(ModelSet::kInstalledOrInProgress).empty());
+  ASSERT_EQ(is_model_enabled_calls, 0);
+
+  int installed_count = 0;
+  base::CallbackListSubscription installed_sub =
+      manifest_broker_state_->AddModelsChangedCallback(
+          ModelSet::kInstalledOrInProgress,
+          base::BindLambdaForTesting([&]() { ++installed_count; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(installed_count, 0);
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  // Adding and removing a `kDownloadable`-only model never invokes
+  // `is_model_enabled_` or notifies a `kInstalledOrInProgress` subscriber.
+  const OnDeviceModelEligibilityReason initial_test_eligibility =
+      manifest_broker_state_->GetOnDeviceModelEligibility(
+          mojom::OnDeviceFeature::kTest);
+  UpdateManifest(DummyManifest().Add(gemma4).Add(nano));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) != initial_test_eligibility;
+  }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(GetBrokerAssets().size(), 2u);
+  EXPECT_EQ(installed_count, 0);
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  UpdateManifest(DummyManifest().Add(gemma4));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) == initial_test_eligibility;
+  }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(GetBrokerAssets().size(), 1u);
+  EXPECT_EQ(installed_count, 0);
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  // `kDownloadable -> kReady` and `kReady -> kDownloadable` still notify the
+  // `kInstalledOrInProgress` subscriber without calling `is_model_enabled_`.
+  manifest_broker_state_->SetUseCaseRequested(gemma4.use_case, true);
+  ASSERT_TRUE(component_state_.WaitForRegistration(gemma4.ToInstallTarget()));
+  MakeAssetInstallable(gemma4);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return installed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(installed_count, 1);
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  manifest_broker_state_->SetUseCaseRequested(gemma4.use_case, false);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return installed_count == 2; }));
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(installed_count, 2);
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  // With a simultaneous `kAll` subscriber, `kDownloadable`-only additions and
+  // removals notify only the `kAll` subscriber.
+  installed_count = 0;
+  int all_count = 0;
+  base::CallbackListSubscription all_sub =
+      manifest_broker_state_->AddModelsChangedCallback(
+          ModelSet::kAll, base::BindLambdaForTesting([&]() { ++all_count; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(all_count, 0);
+
+  UpdateManifest(DummyManifest().Add(gemma4).Add(nano));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return all_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(all_count, 1);
+  EXPECT_EQ(installed_count, 0);
+
+  UpdateManifest(DummyManifest().Add(gemma4));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return all_count == 2; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(all_count, 2);
+  EXPECT_EQ(installed_count, 0);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackPausedBaselineResetIsScopedByModelSet) {
+  using ModelSet = OnDeviceModelControl::ModelSet;
+  DummyAsset gemma4_v1 = DummyAsset::For("compose")
+                             .WithAssetId("gemma4_component")
+                             .WithVersion("1.0.0.0");
+  DummyAsset nano =
+      DummyAsset::For("test").WithAssetId("nano_v3_gpu_component");
+  usage_tracker_.RaisePriority(gemma4_v1.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetInstallable(gemma4_v1);
+  UpdateManifest(DummyManifest().Add(gemma4_v1).Add(nano));
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  int installed_count = 0;
+  base::CallbackListSubscription installed_sub =
+      manifest_broker_state_->AddModelsChangedCallback(
+          ModelSet::kInstalledOrInProgress,
+          base::BindLambdaForTesting([&]() { ++installed_count; }));
+  int all_count = 0;
+  base::CallbackListSubscription all_sub =
+      manifest_broker_state_->AddModelsChangedCallback(
+          ModelSet::kAll, base::BindLambdaForTesting([&]() { ++all_count; }));
+
+  // Pause registration during a `v1 -> v2` manifest bump (v2 not installable)
+  // so `gemma4` temporarily drops out of `kInstalledOrInProgress`.
+  component_state_.SetDeferRegistrationCallbacks(true);
+  DummyAsset gemma4_v2 = gemma4_v1.WithVersion("2.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v2).Add(nano));
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(installed_count, 0);
+  EXPECT_EQ(all_count, 0);
+
+  // Pulling `kInstalledOrInProgress` mid-registration observes empty state and
+  // resets only the `kInstalledOrInProgress` baseline, not the `kAll` baseline.
+  EXPECT_TRUE(GetModels(ModelSet::kInstalledOrInProgress).empty());
+  EXPECT_EQ(installed_count, 0);
+  EXPECT_EQ(all_count, 0);
+
+  component_state_.SetDeferRegistrationCallbacks(false);
+  component_state_.RunPendingRegistrations();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return installed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_THAT(GetBrokerAssets(),
+              testing::Contains(testing::Pointee(testing::AllOf(
+                  testing::Field(&mojom::BrokerAssetInfo::version, "2.0.0.0"),
+                  testing::Field(
+                      &mojom::BrokerAssetInfo::state,
+                      testing::Ne(mojom::BrokerAssetState::kRegistering))))));
+  EXPECT_EQ(installed_count, 1);
+  EXPECT_EQ(all_count, 0);
+
+  auto models = GetModels(ModelSet::kInstalledOrInProgress);
+  ASSERT_EQ(models.size(), 1u);
+  EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+  EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
 }
 
 TEST_F(ManifestAssetManagerTest, ModelInstallStateFromExistingPrefs) {
