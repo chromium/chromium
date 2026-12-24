@@ -84,17 +84,19 @@ ManifestBrokerState::ManifestBrokerState(
           base::BindRepeating(&DiskSpaceStatus::EnsureEvaluated,
                               base::Unretained(&disk_space_status_))),
       performance_classifier_(&local_state, service_client_.GetSafeRef()),
-      manifest_monitor_(local_state, performance_classifier_, *delegate_),
+      manifest_monitor_(
+          local_state,
+          performance_classifier_,
+          disk_space_status_,
+          *delegate_,
+          base::BindRepeating(&ManifestBrokerState::OnManifestUpdated,
+                              base::Unretained(this))),
       manifest_validator_(access_controller_, model_broker_impl_) {
   CHECK(is_model_enabled_);
   service_disconnect_subscription_ = service_client_.AddOnDisconnectCallback(
       base::BindRepeating(&ManifestBrokerState::OnServiceDisconnected,
                           weak_ptr_factory_.GetWeakPtr()));
-  // Load persistent state from the ledger before registering the manifest
-  // callback, which can synchronously construct `ManifestAssetManager`.
   ledger_.Load();
-  manifest_monitor_.SetCallback(base::BindRepeating(
-      &ManifestBrokerState::OnManifestUpdated, weak_ptr_factory_.GetWeakPtr()));
   base::UmaHistogramBoolean(
       "OptimizationGuide.OnDeviceModel.ManifestBrokerInstantiated", true);
 }
@@ -286,10 +288,6 @@ void ManifestBrokerState::OnManifestUpdated(std::optional<Manifest> manifest) {
           &ManifestBrokerState::NotifyObserversOfBrokerStateChange,
           weak_ptr_factory_.GetWeakPtr()));
   if (!asset_manager_) {
-    // Evaluate disk space before constructing `asset_manager_` so synchronous
-    // `GetFreeDiskSpace()` implementations populate freshness before
-    // `ManifestAssetManager::UpdateRegistrations()` runs in the constructor.
-    disk_space_status_.EnsureEvaluated();
     asset_manager_ = std::make_unique<ManifestAssetManager>(
         *local_state_, usage_tracker_, ledger_, disk_space_status_, *delegate_,
         component_update_service_, model_observers_, std::move(manifest_state),

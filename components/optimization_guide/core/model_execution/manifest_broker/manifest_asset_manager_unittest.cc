@@ -784,6 +784,85 @@ TEST_F(ManifestAssetManagerTest, UninstallsWhenRunningOutOfDiskSpace) {
       Manifest::UninstallReason::kInsufficientDisk, 1);
 }
 
+TEST_F(ManifestAssetManagerTest, LowDiskEvictionDoesNotRedownloadInSameSession) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  SimulateShutdown();
+
+  base::HistogramTester histogram_tester;
+  // 5 GiB is the default in `IsFreeDiskSpaceTooLowForOnDeviceModelInstall`.
+  component_state_.SetFreeDiskSpace(base::GiB(5) - base::ByteSizeDelta(1));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+
+  // Even if free disk space recovers and `DiskSpaceStatus` refreshes later in
+  // the same session, `ManifestMonitor` keeps gating on the startup reading
+  // so models evicted for low disk space are not redownloaded in-session.
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+  const int disk_checks_before = component_state_.free_disk_space_call_count();
+  EXPECT_EQ(WaitForEligibility(mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
+  EXPECT_GT(component_state_.free_disk_space_call_count(), disk_checks_before);
+
+  UpdateManifest(DummyManifest().Add(asset));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(component_state_.IsRegistered(asset.ToInstallTarget()));
+  EXPECT_EQ(WaitForEligibility(mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome", 0);
+}
+
+TEST_F(ManifestAssetManagerTest, StartupDiskSpaceErrorDoesNotEvictOrHangInit) {
+  DummyAsset installed_asset = DummyAsset::For("compose");
+  DummyAsset unrequested_asset =
+      DummyAsset::For("test").WithPublicKey("test_key");
+  usage_tracker_.RaisePriority(installed_asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(
+      DummyManifest().Add(installed_asset).Add(unrequested_asset));
+  Startup();
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(installed_asset.ToInstallTarget()));
+  SimulateShutdown();
+
+  // Simulate `GetFreeDiskSpace()` failing (`std::nullopt`) on restart.
+  // `ManifestMonitor` must not evict installed models or hang initialization:
+  // the already-installed model stays usable while net-new downloads remain
+  // blocked by unknown/insufficient disk space.
+  usage_tracker_.RaisePriority(unrequested_asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  component_state_.SetFreeDiskSpace(std::nullopt);
+  Startup();
+  EXPECT_EQ(WaitForEligibility(mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+  EXPECT_FALSE(
+      component_state_.WasUninstallRequested(installed_asset.public_key));
+  EXPECT_EQ(WaitForEligibility(mojom::OnDeviceFeature::kTest),
+            OnDeviceModelEligibilityReason::kInsufficientDiskSpace);
+  EXPECT_FALSE(component_state_.IsRegistered(unrequested_asset.public_key));
+
+  // Once the freshness TTL expires and free disk space recovers, the blocked
+  // download recovers and registers normally.
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+  component_state_.SetFreeDiskSpace(base::GiB(25));
+  manifest_broker_state_->SetUseCaseRequested(unrequested_asset.use_case, true);
+  EXPECT_TRUE(component_state_.WaitForRegistration(
+      unrequested_asset.ToInstallTarget()));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) ==
+           OnDeviceModelEligibilityReason::kSuccess;
+  }));
+}
+
 TEST_F(ManifestAssetManagerTest, DoesNotUninstallOnManifestParseError) {
   DummyAsset asset = DummyAsset::For("compose");
   usage_tracker_.RaisePriority(asset.use_case,
@@ -4443,6 +4522,11 @@ TEST_F(ManifestAssetManagerTest,
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.OnDeviceModel.StagingFreeDiskSpace",
       base::GiB(7).InMiB(), 1);
+
+  // `ManifestMonitor` and `ManifestAssetManager` share `DiskSpaceStatus`, so
+  // startup performs only a single `GetFreeDiskSpace()` query.
+  WaitForEligibility(mojom::OnDeviceFeature::kCompose);
+  EXPECT_EQ(component_state_.free_disk_space_call_count(), 1);
 }
 
 struct DemandedInstallStagingSpaceTestCase {
@@ -4727,8 +4811,9 @@ TEST_F(ManifestAssetManagerMidSessionLowDiskTest, IgnoresStartupLowDisk) {
   SimulateShutdown();
 
   // Restart with deferred disk-space callbacks so `ManifestMonitor` observes
-  // > 5 GiB while `ManifestAssetManager`'s initial evaluation observes 4 GiB.
-  // This avoids loading the uninstall manifest on startup.
+  // > 5 GiB, then expire the `DiskSpaceStatus` freshness TTL while
+  // `Manifest::Load()` is in flight so `ManifestAssetManager` starts with
+  // stale disk space and its initial evaluation observes 4 GiB.
   base::HistogramTester histogram_tester;
   component_state_.SetDeferDiskSpaceCallbacks(true);
   component_state_.SetFreeDiskSpace(base::GiB(25));
@@ -4736,6 +4821,8 @@ TEST_F(ManifestAssetManagerMidSessionLowDiskTest, IgnoresStartupLowDisk) {
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return component_state_.pending_disk_space_checks() == 1u; }));
   component_state_.RunPendingDiskSpaceCallbacks();
+  task_environment_.AdvanceClock(kDiskSpaceFreshnessThreshold +
+                                 base::Seconds(1));
 
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return component_state_.pending_disk_space_checks() == 1u; }));

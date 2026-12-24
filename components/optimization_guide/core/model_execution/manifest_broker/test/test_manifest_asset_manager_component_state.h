@@ -113,7 +113,7 @@ class TestManifestAssetManagerComponentState final {
   // Behavior configuration  //
   /////////////////////////////
 
-  void SetFreeDiskSpace(base::ByteSize free_space_bytes) {
+  void SetFreeDiskSpace(std::optional<base::ByteSize> free_space_bytes) {
     free_disk_space_ = free_space_bytes;
   }
 
@@ -261,8 +261,9 @@ class TestManifestAssetManagerComponentState final {
   absl::flat_hash_map<InstallTarget, InstallableComponent>
       installable_components_;
 
-  // The amount of free disk space we are pretending is available.
-  base::ByteSize free_disk_space_ = base::GiB(30);
+  // The amount of free disk space we are pretending is available (`std::nullopt`
+  // simulates a disk-space query failure).
+  std::optional<base::ByteSize> free_disk_space_ = base::GiB(30);
   // The amount of staging free disk space we are pretending is available.
   base::ByteSize staging_free_disk_space_ = base::GiB(30);
   // Effective disk-check priority changes, in order.

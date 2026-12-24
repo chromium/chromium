@@ -14,6 +14,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 
@@ -58,6 +60,23 @@ inline constexpr base::TimeDelta kDiskSpaceFreshnessThreshold =
 // evaluation callbacks.
 class DiskSpaceStatus {
  public:
+  // Point-in-time snapshot of disk-space freshness and free space, captured
+  // once per policy evaluation pass so every asset observes the same clock
+  // read.
+  struct Snapshot {
+    bool is_fresh = false;
+    std::optional<base::ByteSize> free_space;
+
+    // Compares against the last known `free_space` reading regardless of
+    // `is_fresh`, matching `DiskSpaceStatus::IsSufficientForOnDemandInstall()`.
+    // Callers gating new downloads should check `is_fresh` first.
+    constexpr bool HasAtLeast(base::ByteSize required) const {
+      return free_space.has_value() && *free_space >= required;
+    }
+
+    friend bool operator==(const Snapshot&, const Snapshot&) = default;
+  };
+
   explicit DiskSpaceStatus(
       const ManifestMonitorDelegate& delegate,
       base::RepeatingClosure on_refreshed = base::DoNothing());
@@ -73,19 +92,24 @@ class DiskSpaceStatus {
   void EnsureEvaluated(base::OnceClosure on_complete = base::OnceClosure());
 
   bool IsFresh() const;
-  bool IsEvaluationPending() const { return evaluation_pending_; }
+  bool IsEvaluationPending() const;
   bool IsSufficientForOnDemandInstall() const;
-  std::optional<base::ByteSize> free_space() const { return free_space_; }
+  Snapshot GetSnapshot() const;
+  std::optional<base::ByteSize> free_space() const;
 
  private:
   void OnDiskSpaceEvaluated(std::optional<base::ByteSize> free_space);
 
   const raw_ref<const ManifestMonitorDelegate> delegate_;
-  base::RepeatingClosure on_refreshed_;
-  std::optional<base::ByteSize> free_space_;
-  base::Time last_evaluated_;
-  bool evaluation_pending_ = false;
-  std::vector<base::OnceClosure> callbacks_;
+  base::RepeatingClosure on_refreshed_ GUARDED_BY_CONTEXT(sequence_checker_);
+  std::optional<base::ByteSize> free_space_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  base::TimeTicks last_evaluated_ GUARDED_BY_CONTEXT(sequence_checker_);
+  bool evaluation_pending_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool requesting_disk_space_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  std::vector<base::OnceClosure> callbacks_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<DiskSpaceStatus> weak_ptr_factory_{this};
 };
 

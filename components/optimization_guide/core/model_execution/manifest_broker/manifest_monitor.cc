@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -103,12 +104,18 @@ ManifestMonitor::LoadOutcome ToLoadOutcome(
 
 ManifestMonitor::ManifestMonitor(PrefService& local_state,
                                  PerformanceClassifier& performance_classifier,
-                                 ManifestMonitorDelegate& delegate)
+                                 DiskSpaceStatus& disk_space_status,
+                                 ManifestMonitorDelegate& delegate,
+                                 ManifestCallback on_manifest_changed)
     : performance_classifier_(performance_classifier),
       local_state_(local_state),
+      disk_space_status_(disk_space_status),
+      on_manifest_changed_(std::move(on_manifest_changed)),
       load_task_runner_(CreateLoadTaskRunner()) {
   TRACE_EVENT("optimization_guide", "ManifestMonitor::ManifestMonitor",
               perfetto::Flow::FromPointer(this));
+  CHECK(on_manifest_changed_);
+  CHECK(!disk_space_status_->IsFresh());
   pref_change_registrar_.Init(&local_state_.get());
   pref_change_registrar_.Add(
       model_execution::prefs::localstate::
@@ -127,7 +134,10 @@ ManifestMonitor::ManifestMonitor(PrefService& local_state,
   performance_classifier_->ListenForPerformanceClassAvailable(base::BindOnce(
       &ManifestMonitor::OnInputsChanged, weak_ptr_factory_.GetWeakPtr()));
 
-  delegate.GetFreeDiskSpace(base::BindOnce(
+  // `GetFreeDiskSpace()` is guaranteed asynchronous, so neither
+  // `OnDiskSpaceEvaluated()` nor `on_manifest_changed_` runs synchronously
+  // during construction.
+  disk_space_status_->EnsureEvaluated(base::BindOnce(
       &ManifestMonitor::OnDiskSpaceEvaluated, weak_ptr_factory_.GetWeakPtr()));
   delegate.GetStagingFreeDiskSpace(
       base::BindOnce(&ManifestMonitor::OnStagingDiskSpaceEvaluated,
@@ -138,23 +148,18 @@ ManifestMonitor::~ManifestMonitor() {
               perfetto::TerminatingFlow::FromPointer(this));
 }
 
-void ManifestMonitor::SetCallback(ManifestCallback on_manifest_changed) {
-  on_manifest_changed_ = std::move(on_manifest_changed);
-  OnInputsChanged();
-}
-
 void ManifestMonitor::RaiseLoadPriority() {
   load_task_runner_->UpdatePriority(base::TaskPriority::USER_VISIBLE);
 }
 
-void ManifestMonitor::OnDiskSpaceEvaluated(
-    std::optional<base::ByteSize> free_space) {
+void ManifestMonitor::OnDiskSpaceEvaluated() {
   TRACE_EVENT("optimization_guide", "ManifestMonitor::OnDiskSpaceEvaluated",
               perfetto::Flow::FromPointer(this));
-  free_space_ = free_space;
-  if (free_space.has_value()) {
+  initial_disk_space_evaluated_ = true;
+  initial_free_space_ = disk_space_status_->free_space();
+  if (initial_free_space_.has_value()) {
     base::UmaHistogramCounts10M("OptimizationGuide.OnDeviceModel.FreeDiskSpace",
-                                free_space->InMiB());
+                                initial_free_space_->InMiB());
   }
   OnInputsChanged();
 }
@@ -190,9 +195,11 @@ void ManifestMonitor::OnManifestReady(
 void ManifestMonitor::OnInputsChanged() {
   TRACE_EVENT("optimization_guide", "ManifestMonitor::OnInputsChanged",
               perfetto::Flow::FromPointer(this));
-  // Don't select a manifest (or complete `BrokerInit`) before perf class.
-  if (!on_manifest_changed_ ||
-      !performance_classifier_->IsPerformanceClassAvailable()) {
+  // Always wait for perf class and the initial disk-space evaluation before
+  // selecting any manifest (including uninstall manifests), so `DiskSpaceStatus`
+  // is guaranteed to have been evaluated before the first manifest arrives.
+  if (!performance_classifier_->IsPerformanceClassAvailable() ||
+      !initial_disk_space_evaluated_) {
     return;
   }
   if (!IsAllowedByPolicy(*local_state_)) {
@@ -207,8 +214,8 @@ void ManifestMonitor::OnInputsChanged() {
     UseUninstallManifest(Manifest::UninstallReason::kDeviceNotCapable);
     return;
   }
-  if (free_space_.has_value() &&
-      IsFreeDiskSpaceTooLowForOnDeviceModelInstall(*free_space_)) {
+  if (initial_free_space_.has_value() &&
+      IsFreeDiskSpaceTooLowForOnDeviceModelInstall(*initial_free_space_)) {
     UseUninstallManifest(Manifest::UninstallReason::kInsufficientDisk);
     return;
   }
@@ -216,10 +223,6 @@ void ManifestMonitor::OnInputsChanged() {
     if (std::exchange(notify_manifest_missing_, false) && !manifest_) {
       on_manifest_changed_.Run(std::nullopt);
     }
-    return;
-  }
-  if (!free_space_.has_value()) {
-    // We are not ready to load the manifest yet.
     return;
   }
   Manifest::Load(*load_task_runner_, *manifest_dir_,
@@ -284,17 +287,17 @@ std::vector<mojom::BrokerPropertyInfoPtr> ManifestMonitor::GetBrokerProperties()
 
   std::string disk_space_install_string = "N/A";
   std::string disk_space_retain_string = "N/A";
-  if (free_space_.has_value()) {
+  if (initial_free_space_.has_value()) {
     base::ByteSize disk_space_install_required =
         kDiskSpaceRequiredForOnDeviceModelInstall;
     base::ByteSize disk_space_retain_required =
         kDiskSpaceRequiredForOnDeviceModelRetain;
-    base::ByteSize disk_space_available = *free_space_;
+    base::ByteSize disk_space_available = *initial_free_space_;
 
     bool is_install_available =
-        IsFreeDiskSpaceSufficientForOnDeviceModelInstall(*free_space_);
+        IsFreeDiskSpaceSufficientForOnDeviceModelInstall(*initial_free_space_);
     bool is_retain_available =
-        !IsFreeDiskSpaceTooLowForOnDeviceModelInstall(*free_space_);
+        !IsFreeDiskSpaceTooLowForOnDeviceModelInstall(*initial_free_space_);
 
     disk_space_install_string = base::StrCat(
         {is_install_available ? "true" : "false", " (",

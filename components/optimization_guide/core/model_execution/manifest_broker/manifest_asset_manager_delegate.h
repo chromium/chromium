@@ -41,7 +41,7 @@ class ManifestMonitorDelegate : public ManifestProvider {
   ~ManifestMonitorDelegate() override = default;
 
   // Gets the free disk space in the install directory, or `std::nullopt` if
-  // unknown. The callback may run synchronously.
+  // unknown. The callback must be invoked asynchronously.
   virtual void GetFreeDiskSpace(
       base::OnceCallback<void(std::optional<base::ByteSize>)> callback)
       const = 0;

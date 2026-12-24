@@ -166,7 +166,7 @@ class TestManifestAssetManagerComponentState::DelegateImpl final
               }
             },
             state_, std::move(callback),
-            state_ ? state_->free_disk_space_ : base::ByteSize(0)));
+            state_ ? state_->free_disk_space_ : std::nullopt));
   }
 
   void GetStagingFreeDiskSpace(

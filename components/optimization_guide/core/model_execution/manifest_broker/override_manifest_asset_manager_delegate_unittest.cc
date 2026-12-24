@@ -91,9 +91,10 @@ TEST_F(OverrideManifestAssetManagerDelegateTest, ParsesConfigAndNotifies) {
   EXPECT_EQ(manifest_future.Get(),
             base::FilePath(FILE_PATH_LITERAL("/test/manifest/dir")));
 
-  // Verify GetFreeDiskSpace
+  // Verify GetFreeDiskSpace resolves asynchronously.
   base::test::TestFuture<std::optional<base::ByteSize>> disk_space_future;
   delegate.GetFreeDiskSpace(disk_space_future.GetCallback());
+  EXPECT_FALSE(disk_space_future.IsReady());
   EXPECT_EQ(disk_space_future.Get(), base::GiB(100));
 }
 

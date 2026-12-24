@@ -1150,23 +1150,32 @@ TEST_F(ManifestBrokerStateTest,
             std::nullopt);
 }
 
-TEST_F(
-    ManifestBrokerStateTest,
-    InitLatencyRecordedForConstructorSyncUninstallManifestAndSingleEmissionOnReload) {
+TEST_F(ManifestBrokerStateTest,
+       InitLatencyRecordedForUninstallManifestAndSingleEmissionOnReload) {
   ScenarioBuilder::MinimalTestScenario(fake_.component_state());
 
-  // Cached performance class + disabled user setting runs
-  // `UseUninstallManifest()` -> `OnManifestUpdated()` ->
-  // `OnSolutionFactoryInit()` synchronously inside `ManifestBrokerState`'s
-  // constructor.
+  // Even with cached performance class and disabled user settings,
+  // initialization waits for the initial disk-space evaluation before
+  // selecting the uninstall manifest.
   UpdatePerformanceClassPref(&fake_.local_state(),
                              OnDeviceModelPerformanceClass::kHigh);
   fake_.local_state().SetBoolean(
       model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
       false);
+  fake_.component_state().SetDeferDiskSpaceCallbacks(true);
 
   base::HistogramTester histogram_tester;
   fake_.Startup();
+
+  EXPECT_EQ(fake_.component_state().pending_disk_space_checks(), 1u);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.ManifestBrokerInitLatency."
+      "UninstallManifest",
+      0);
+
+  fake_.component_state().SetDeferDiskSpaceCallbacks(false);
+  fake_.component_state().RunPendingDiskSpaceCallbacks();
+  EXPECT_EQ(fake_.component_state().free_disk_space_call_count(), 1);
 
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.OnDeviceModel.ManifestBrokerInitLatency."

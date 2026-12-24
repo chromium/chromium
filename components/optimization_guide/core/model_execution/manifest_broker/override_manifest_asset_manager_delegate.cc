@@ -66,7 +66,8 @@ OverrideManifestAssetManagerDelegate::ListenForManifestReady(
 
 void OverrideManifestAssetManagerDelegate::GetFreeDiskSpace(
     base::OnceCallback<void(std::optional<base::ByteSize>)> callback) const {
-  std::move(callback).Run(base::GiB(100));
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), base::GiB(100)));
 }
 
 void OverrideManifestAssetManagerDelegate::GetStagingFreeDiskSpace(

@@ -12,6 +12,7 @@
 #include "base/byte_size.h"
 #include "base/functional/callback.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -67,6 +68,13 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   EXPECT_FALSE(status.IsEvaluationPending());
   EXPECT_FALSE(status.IsSufficientForOnDemandInstall());
   EXPECT_EQ(status.free_space(), std::nullopt);
+  {
+    DiskSpaceStatus::Snapshot snapshot = status.GetSnapshot();
+    EXPECT_FALSE(snapshot.is_fresh);
+    EXPECT_EQ(snapshot.free_space, std::nullopt);
+    EXPECT_FALSE(
+        snapshot.HasAtLeast(kDiskSpaceRequiredForOnDeviceModelInstall));
+  }
 
   status.EnsureEvaluated(
       base::BindLambdaForTesting([&]() { events.push_back("cb1"); }));
@@ -82,6 +90,14 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   EXPECT_FALSE(status.IsEvaluationPending());
   EXPECT_TRUE(status.IsSufficientForOnDemandInstall());
   EXPECT_EQ(status.free_space(), base::GiB(25));
+  {
+    DiskSpaceStatus::Snapshot snapshot = status.GetSnapshot();
+    EXPECT_TRUE(snapshot.is_fresh);
+    EXPECT_EQ(snapshot.free_space, base::GiB(25));
+    EXPECT_TRUE(snapshot.HasAtLeast(kDiskSpaceRequiredForOnDeviceModelInstall));
+    EXPECT_TRUE(snapshot.HasAtLeast(base::GiB(25)));
+    EXPECT_FALSE(snapshot.HasAtLeast(base::GiB(25) + base::ByteSize(1)));
+  }
   EXPECT_EQ(events, (std::vector<std::string>{"refreshed", "cb1", "cb2"}));
 
   // While fresh (< 10s), EnsureEvaluated() runs immediately without querying
@@ -96,6 +112,12 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   // a `std::nullopt` result is treated as fresh for the next 10s window.
   task_environment.FastForwardBy(base::Seconds(11));
   EXPECT_FALSE(status.IsFresh());
+  {
+    DiskSpaceStatus::Snapshot snapshot = status.GetSnapshot();
+    EXPECT_FALSE(snapshot.is_fresh);
+    EXPECT_EQ(snapshot.free_space, base::GiB(25));
+    EXPECT_TRUE(snapshot.HasAtLeast(kDiskSpaceRequiredForOnDeviceModelInstall));
+  }
 
   base::test::TestFuture<void> nullopt_future;
   status.EnsureEvaluated(nullopt_future.GetCallback());
@@ -105,6 +127,12 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   EXPECT_TRUE(status.IsFresh());
   EXPECT_FALSE(status.IsSufficientForOnDemandInstall());
   EXPECT_EQ(status.free_space(), std::nullopt);
+  {
+    DiskSpaceStatus::Snapshot snapshot = status.GetSnapshot();
+    EXPECT_TRUE(snapshot.is_fresh);
+    EXPECT_EQ(snapshot.free_space, std::nullopt);
+    EXPECT_FALSE(snapshot.HasAtLeast(base::ByteSize(0)));
+  }
 }
 
 TEST(DiskSpaceStatusTest, CachesBuildDiskSpaceCheckDisabled) {
@@ -125,6 +153,48 @@ TEST(DiskSpaceStatusTest, CachesBuildDiskSpaceCheckCustomParam) {
       IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(base::MiB(2048)));
   EXPECT_FALSE(IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
       base::MiB(2048) + base::ByteSize(1)));
+}
+
+TEST(DiskSpaceStatusTest, SnapshotEquality) {
+  constexpr DiskSpaceStatus::Snapshot a{.is_fresh = true,
+                                        .free_space = base::GiB(20)};
+  constexpr DiskSpaceStatus::Snapshot b{.is_fresh = true,
+                                        .free_space = base::GiB(20)};
+  constexpr DiskSpaceStatus::Snapshot c{.is_fresh = false,
+                                        .free_space = base::GiB(20)};
+  constexpr DiskSpaceStatus::Snapshot d{.is_fresh = true,
+                                        .free_space = base::GiB(10)};
+  constexpr DiskSpaceStatus::Snapshot e{.is_fresh = true,
+                                        .free_space = std::nullopt};
+  EXPECT_EQ(a, b);
+  EXPECT_NE(a, c);
+  EXPECT_NE(a, d);
+  EXPECT_NE(a, e);
+}
+
+TEST(DiskSpaceStatusDeathTest, SynchronousDelegateCrashes) {
+  class SyncDelegate : public ManifestMonitorDelegate {
+   public:
+    base::CallbackListSubscription ListenForManifestReady(
+        ReadyCallback on_ready) override {
+      return base::CallbackListSubscription();
+    }
+    void GetFreeDiskSpace(
+        base::OnceCallback<void(std::optional<base::ByteSize>)> callback)
+        const override {
+      std::move(callback).Run(base::GiB(25));
+    }
+    void GetStagingFreeDiskSpace(
+        base::OnceCallback<void(std::optional<base::ByteSize>)> callback)
+        const override {
+      std::move(callback).Run(std::nullopt);
+    }
+  };
+
+  base::test::TaskEnvironment task_environment;
+  SyncDelegate delegate;
+  DiskSpaceStatus status(delegate);
+  EXPECT_CHECK_DEATH(status.EnsureEvaluated());
 }
 
 }  // namespace

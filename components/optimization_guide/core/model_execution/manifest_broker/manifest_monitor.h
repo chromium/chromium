@@ -13,7 +13,7 @@
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -31,6 +31,8 @@
 class PrefService;
 
 namespace optimization_guide {
+
+class DiskSpaceStatus;
 
 // Selects the Manifests of Model components this device should use.
 // Notifies an observer when the manifest changes.
@@ -58,20 +60,16 @@ class ManifestMonitor {
 
   ManifestMonitor(PrefService& local_state,
                   PerformanceClassifier& performance_classifier,
-                  ManifestMonitorDelegate& delegate);
+                  DiskSpaceStatus& disk_space_status,
+                  ManifestMonitorDelegate& delegate,
+                  ManifestCallback on_manifest_changed);
   ~ManifestMonitor();
-
-  // Sets the callback to be called when the manifest changes or is unavailable.
-  // This is called once the ManifestBrokerState is fully constructed.
-  void SetCallback(ManifestCallback on_manifest_changed);
 
   // Increases the task priority for loading the manifest.
   void RaiseLoadPriority();
 
   // Returns the current manifest, once selected.
   const std::optional<Manifest>& manifest() const { return manifest_; }
-  // Returns the amount of free disk space found at initialization.
-  std::optional<base::ByteSize> free_space() const { return free_space_; }
   // Returns the base install directory for on-demand models.
   std::optional<base::FilePath> manifest_dir() const { return manifest_dir_; }
 
@@ -79,8 +77,8 @@ class ManifestMonitor {
   std::vector<mojom::BrokerPropertyInfoPtr> GetBrokerProperties() const;
 
  private:
-  // This should be called once during initialization.
-  void OnDiskSpaceEvaluated(std::optional<base::ByteSize> free_space);
+  // Called once when the initial disk-space evaluation completes.
+  void OnDiskSpaceEvaluated();
   void OnStagingDiskSpaceEvaluated(std::optional<base::ByteSize> free_space);
 
   // Called when the manifest is ready, updated, or missing (`std::nullopt`).
@@ -100,7 +98,13 @@ class ManifestMonitor {
   // Inputs:
   const raw_ref<PerformanceClassifier> performance_classifier_;
   const raw_ref<PrefService> local_state_;
-  std::optional<base::ByteSize> free_space_;
+  const raw_ref<DiskSpaceStatus> disk_space_status_;
+  // Free disk space captured once at startup. Intentionally not refreshed
+  // mid-session so models evicted for low disk space are not redownloaded
+  // within the same session. `initial_disk_space_evaluated_` distinguishes a
+  // pending startup check from a completed check that failed (`std::nullopt`).
+  bool initial_disk_space_evaluated_ = false;
+  std::optional<base::ByteSize> initial_free_space_;
   std::optional<base::FilePath> manifest_dir_;
   bool notify_manifest_missing_ = false;
 
