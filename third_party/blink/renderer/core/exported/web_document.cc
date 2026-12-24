@@ -436,10 +436,11 @@ std::unique_ptr<WebScriptToolDeclaration> MakeWebScriptToolDeclaration(
   web_tool_declaration->output_schema =
       WebString(natural_language_properties->output_schema);
   if (const auto& annotations = natural_language_properties->annotations) {
-    web_tool_declaration->read_only = annotations->read_only;
-    web_tool_declaration->untrusted_content = annotations->untrusted_content;
-    web_tool_declaration->consequential = annotations->consequential;
-    web_tool_declaration->debugging = annotations->debugging;
+    web_tool_declaration->annotations = WebScriptToolAnnotations{
+        .effect = annotations->effect,
+        .output_trust = annotations->output_trust,
+        .audience = annotations->audience,
+    };
   }
   return web_tool_declaration;
 }

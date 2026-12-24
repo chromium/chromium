@@ -16,15 +16,20 @@
           },
           required: ["text"]
         };
+        const outputSchema = { type: "string" };
         async function echo(obj) { return obj.text; }
-        const initial_imperative_tool = {
+        window.initialController = new AbortController();
+        window.toolManager.registerTool({
           execute: echo,
           name: "initial_imperative_tool",
-          description: "An imperative WebMCP tool",
-          annotations: { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false, debugging: false },
-        };
-        window.initialController = new AbortController();
-        document.modelContext.registerTool(initial_imperative_tool, { signal: window.initialController.signal });
+          naturalLanguageProperties: {
+            description: "An imperative WebMCP tool",
+            inputSchema,
+            outputSchema,
+            annotations: { effectHint: "none", outputTrustHint: "trusted", audienceHint: "user" },
+          },
+          signal: window.initialController.signal,
+        });
 
         window.registerNewTools = function() {
             window.sameNameController = new AbortController();
@@ -33,12 +38,15 @@
               name: "same_name_tool",
               description: "The first tool with this name",
             }, { signal: window.sameNameController.signal });
-            document.modelContext.registerTool({
+            window.toolManager.registerTool({
               execute: echo,
               name: "new_imperative_tool",
-              description: "Another imperative tool",
-              inputSchema,
-              annotations: { readOnlyHint: false, untrustedContentHint: false, consequentialHint: false, debugging: false },
+              naturalLanguageProperties: {
+                description: "Another imperative tool",
+                inputSchema,
+                outputSchema,
+                annotations: { effectHint: "consequential", outputTrustHint: "untrusted", audienceHint: "developer" },
+              },
             });
             const form = document.createElement("form");
             form.id = "new_declarative";

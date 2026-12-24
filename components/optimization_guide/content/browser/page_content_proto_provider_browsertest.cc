@@ -2120,13 +2120,13 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestPaidContentDisabled,
 
 // Registers a tool named `name` in `rfh` with `window.toolManager`, and
 // waits until the browser has registered it, which is when `registerTool()`'s
-// promise resolves. The tool is annotated with `debugging: true` if `debugging`
-// is true. It can be composed under any ancestor, so that only the
+// promise resolves. The tool is annotated with `audience` as its
+// `audienceHint`. It can be composed under any ancestor, so that only the
 // `tool-composition` permissions policy decides whether a subframe's tools are
 // included.
 [[nodiscard]] bool RegisterScriptTool(content::RenderFrameHost* rfh,
                                       std::string_view name,
-                                      bool debugging = false) {
+                                      std::string_view audience = "user") {
   return content::ExecJs(rfh, content::JsReplace(R"(
     window.toolManager.registerTool({
       name: $1,
@@ -2135,12 +2135,12 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestPaidContentDisabled,
         description: $1,
         inputSchema: {type: 'object'},
         outputSchema: {type: 'object'},
-        annotations: {debugging: $2},
+        annotations: {audienceHint: $2},
       },
       composedUnderAncestorOrigins: ['*'],
     });
   )",
-                                                 name, debugging));
+                                                 name, audience));
 }
 
 class PageContentProtoProviderBrowserTestScriptTools
@@ -2172,7 +2172,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools, Basic) {
   EXPECT_EQ(tool.input_schema(),
             "{\"type\":\"object\",\"properties\":{\"text\":{\"description\":"
             "\"Value to echo\",\"type\":\"string\"}},\"required\":[\"text\"]}");
-  EXPECT_FALSE(tool.has_output_schema());
+  EXPECT_EQ(tool.output_schema(), "{\"type\":\"string\"}");
   EXPECT_TRUE(tool.annotations().read_only());
 }
 
@@ -2276,15 +2276,14 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
   EXPECT_EQ(allowed_tools[0].name(), "subframe_tool");
 }
 
-// Tools annotated with `debugging: true` are not included.
+// Tools annotated with `audienceHint: "developer"` are not included.
 IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
                        DebuggingToolsExcluded) {
   LoadPage(https_server()->GetURL("/title1.html"), nullptr);
 
   content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
   ASSERT_TRUE(RegisterScriptTool(main_rfh, "regular_tool"));
-  ASSERT_TRUE(
-      RegisterScriptTool(main_rfh, "debugging_tool", /*debugging=*/true));
+  ASSERT_TRUE(RegisterScriptTool(main_rfh, "debugging_tool", "developer"));
 
   LoadData();
 

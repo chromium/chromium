@@ -9,23 +9,27 @@
       return obj.text;
     }
 
-    document.modelContext.registerTool({
+    window.toolManager.registerTool({
       execute: echo,
       name: "echo",
-      description: "echo input",
-      inputSchema: {
-          type: "object",
-          properties: {
-              "text": {
-                  description: "Value to echo",
-                  type: "string",
-              }
-          },
-          required: ["text"]
+      naturalLanguageProperties: {
+        description: "echo input",
+        inputSchema: {
+            type: "object",
+            properties: {
+                "text": {
+                    description: "Value to echo",
+                    type: "string",
+                }
+            },
+            required: ["text"]
+        },
+        outputSchema: {type: "string"},
+        annotations: {
+          effectHint: "none"
+        },
       },
-      annotations: {
-        readOnlyHint: "true"
-      },
+      compositionUnderAncestors: ['*'],
     });
   </script>
 </body>

@@ -1180,8 +1180,11 @@ void ConvertScriptTool(
   }
 
   if (natural_language_properties->annotations) {
+    // TODO(crbug.com/600177617): Propagate all the annotations instead of only
+    // converting the effect to `read_only`.
     proto_script_tool->mutable_annotations()->set_read_only(
-        natural_language_properties->annotations->read_only);
+        natural_language_properties->annotations->effect ==
+        blink::mojom::ToolEffect::kNone);
   }
 }
 
@@ -1251,11 +1254,12 @@ void ConvertFrameData(
     // Guaranteed by `RenderFrameHost::GetScriptToolsForHostedAgents()`.
     CHECK(tool->natural_language_properties);
     CHECK(tool->tool_id);
-    // Tools annotated with `debugging: true` are intended for developer tooling
-    // only, and must not be exposed to AI consumers such as the actor.
-    // Developer tooling introspects them via the WebMCP CDP domain.
+    // Tools annotated with `audienceHint: "developer"` are intended for
+    // developer tooling only, and must not be exposed to AI consumers such as
+    // the actor. Developer tooling introspects them via the WebMCP CDP domain.
     const auto& annotations = tool->natural_language_properties->annotations;
-    if (annotations && annotations->debugging) {
+    if (annotations &&
+        annotations->audience == blink::mojom::ToolAudience::kDeveloper) {
       continue;
     }
     ConvertScriptTool(*tool, proto_frame_data->add_script_tools());

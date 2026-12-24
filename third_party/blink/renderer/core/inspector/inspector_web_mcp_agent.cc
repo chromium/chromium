@@ -76,10 +76,33 @@ std::unique_ptr<protocol::WebMCP::Annotation> BuildAnnotations(
   auto builder = protocol::WebMCP::Annotation::create();
   bool has_annotations = false;
   if (annotations) {
-    builder.setReadOnly(annotations->read_only);
-    builder.setUntrustedContent(annotations->untrusted_content);
-    builder.setConsequential(annotations->consequential);
-    builder.setDebugging(annotations->debugging);
+    // TODO(crbug.com/600177617): Expose the annotation enums in the protocol
+    // instead of converting them to booleans. Until then, an "unknown" value
+    // leaves the corresponding booleans unset.
+    switch (annotations->effect) {
+      case mojom::blink::ToolEffect::kUnknown:
+        break;
+      case mojom::blink::ToolEffect::kNone:
+        builder.setReadOnly(true);
+        builder.setConsequential(false);
+        break;
+      case mojom::blink::ToolEffect::kModifies:
+        builder.setReadOnly(false);
+        builder.setConsequential(false);
+        break;
+      case mojom::blink::ToolEffect::kConsequential:
+        builder.setReadOnly(false);
+        builder.setConsequential(true);
+        break;
+    }
+    if (annotations->output_trust != mojom::blink::ToolOutputTrust::kUnknown) {
+      builder.setUntrustedContent(annotations->output_trust ==
+                                  mojom::blink::ToolOutputTrust::kUntrusted);
+    }
+    if (annotations->audience != mojom::blink::ToolAudience::kUnknown) {
+      builder.setDebugging(annotations->audience ==
+                           mojom::blink::ToolAudience::kDeveloper);
+    }
     has_annotations = true;
   }
   if (element && element->FastHasAttribute(html_names::kToolautosubmitAttr)) {

@@ -31,13 +31,27 @@ Adding {
             }
             description : An imperative WebMCP tool
             frameId : <string>
+            inputSchema : {
+                properties : {
+                    text : {
+                        type : string
+                    }
+                }
+                required : [
+                    [0] : text
+                ]
+                type : object
+            }
             name : initial_imperative_tool
+            outputSchema : {
+                type : string
+            }
             stackTrace : {
                 callFrames : [
                     [0] : {
-                        columnNumber : 30
+                        columnNumber : 27
                         functionName :
-                        lineNumber : 16
+                        lineNumber : 11
                         scriptId : <string>
                         url :
                     }
@@ -59,7 +73,7 @@ Adding {
                     [0] : {
                         columnNumber : 34
                         functionName : window.registerNewTools
-                        lineNumber : 20
+                        lineNumber : 25
                         scriptId : <string>
                         url :
                     }
@@ -73,10 +87,10 @@ Adding {
     tools : [
         [0] : {
             annotations : {
-                consequential : false
-                debugging : false
+                consequential : true
+                debugging : true
                 readOnly : false
-                untrustedContent : false
+                untrustedContent : true
             }
             description : Another imperative tool
             frameId : <string>
@@ -92,12 +106,15 @@ Adding {
                 type : object
             }
             name : new_imperative_tool
+            outputSchema : {
+                type : string
+            }
             stackTrace : {
                 callFrames : [
                     [0] : {
-                        columnNumber : 34
+                        columnNumber : 31
                         functionName : window.registerNewTools
-                        lineNumber : 25
+                        lineNumber : 30
                         scriptId : <string>
                         url :
                     }
@@ -171,7 +188,7 @@ Adding {
                     [0] : {
                         columnNumber : 34
                         functionName : window.reRegisterSameName
-                        lineNumber : 55
+                        lineNumber : 63
                         scriptId : <string>
                         url :
                     }

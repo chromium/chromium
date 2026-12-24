@@ -23,6 +23,49 @@
 
 namespace blink {
 
+namespace {
+
+V8ToolEffect ToV8ToolEffect(mojom::blink::ToolEffect effect) {
+  switch (effect) {
+    case mojom::blink::ToolEffect::kUnknown:
+      return V8ToolEffect(V8ToolEffect::Enum::kUnknown);
+    case mojom::blink::ToolEffect::kNone:
+      return V8ToolEffect(V8ToolEffect::Enum::kNone);
+    case mojom::blink::ToolEffect::kModifies:
+      return V8ToolEffect(V8ToolEffect::Enum::kModifies);
+    case mojom::blink::ToolEffect::kConsequential:
+      return V8ToolEffect(V8ToolEffect::Enum::kConsequential);
+  }
+  NOTREACHED();
+}
+
+V8ToolOutputTrust ToV8ToolOutputTrust(
+    mojom::blink::ToolOutputTrust output_trust) {
+  switch (output_trust) {
+    case mojom::blink::ToolOutputTrust::kUnknown:
+      return V8ToolOutputTrust(V8ToolOutputTrust::Enum::kUnknown);
+    case mojom::blink::ToolOutputTrust::kTrusted:
+      return V8ToolOutputTrust(V8ToolOutputTrust::Enum::kTrusted);
+    case mojom::blink::ToolOutputTrust::kUntrusted:
+      return V8ToolOutputTrust(V8ToolOutputTrust::Enum::kUntrusted);
+  }
+  NOTREACHED();
+}
+
+V8ToolAudience ToV8ToolAudience(mojom::blink::ToolAudience audience) {
+  switch (audience) {
+    case mojom::blink::ToolAudience::kUnknown:
+      return V8ToolAudience(V8ToolAudience::Enum::kUnknown);
+    case mojom::blink::ToolAudience::kUser:
+      return V8ToolAudience(V8ToolAudience::Enum::kUser);
+    case mojom::blink::ToolAudience::kDeveloper:
+      return V8ToolAudience(V8ToolAudience::Enum::kDeveloper);
+  }
+  NOTREACHED();
+}
+
+}  // namespace
+
 // static
 Tool* Tool::TryCreate(ScriptState& script_state,
                       const mojom::blink::ExposedScriptTool& exposed_tool) {
@@ -176,11 +219,11 @@ ScriptObject Tool::annotations(ScriptState* script_state) const {
   const mojom::blink::ScriptToolAnnotations& script_tool_annotations =
       *natural_language_properties->annotations;
   auto* annotations = ToolAnnotations::Create();
-  annotations->setReadOnlyHint(script_tool_annotations.read_only);
-  annotations->setUntrustedContentHint(
-      script_tool_annotations.untrusted_content);
-  annotations->setConsequentialHint(script_tool_annotations.consequential);
-  annotations->setDebugging(script_tool_annotations.debugging);
+  annotations->setEffectHint(ToV8ToolEffect(script_tool_annotations.effect));
+  annotations->setOutputTrustHint(
+      ToV8ToolOutputTrust(script_tool_annotations.output_trust));
+  annotations->setAudienceHint(
+      ToV8ToolAudience(script_tool_annotations.audience));
   return ScriptObject::From(script_state, annotations);
 }
 

@@ -25,3 +25,32 @@ dictionary NaturalLanguageProperties {
   required object outputSchema;
   ToolAnnotations annotations;
 };
+
+enum ToolEffect {
+  "unknown",
+  "none",
+  "modifies",
+  "consequential"
+};
+
+enum ToolOutputTrust {
+  "unknown",
+  "trusted",
+  "untrusted"
+};
+
+enum ToolAudience {
+  "unknown",
+  "user",
+  "developer"
+};
+
+// `[ConvertibleToObject]` so that `Tool.annotations` can expose this dictionary
+// back to script. Since that attribute is typed as `object?` (dictionaries
+// can't be attribute types), the bindings generator can't otherwise tell that
+// this dictionary needs a conversion to a script value.
+[ConvertibleToObject] dictionary ToolAnnotations {
+  ToolEffect effectHint = "unknown";
+  ToolOutputTrust outputTrustHint = "unknown";
+  ToolAudience audienceHint = "unknown";
+};

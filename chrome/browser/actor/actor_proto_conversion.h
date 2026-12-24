@@ -198,8 +198,11 @@ void CopyScriptToolResults(
               natural_language_properties->input_schema.value());
         }
         if (natural_language_properties->annotations) {
+          // TODO(crbug.com/600177617): Propagate all the annotations instead
+          // of only converting the effect to `read_only`.
           tool->mutable_annotations()->set_read_only(
-              natural_language_properties->annotations->read_only);
+              natural_language_properties->annotations->effect ==
+              blink::mojom::ToolEffect::kNone);
         }
       }
     }

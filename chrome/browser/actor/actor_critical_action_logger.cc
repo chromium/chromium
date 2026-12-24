@@ -102,12 +102,29 @@ std::string GetWebMcpToolMetadata(const mojom::ActionResult& result) {
                                  kMaxWebMcpToolDescriptionLength));
 
     if (const auto& annotations = natural_language_properties->annotations) {
-      dict.Set("annotations",
-               base::DictValue()
-                   .Set("consequential", annotations->consequential)
-                   .Set("read_only", annotations->read_only)
-                   .Set("untrusted_content", annotations->untrusted_content)
-                   .Set("debugging", annotations->debugging));
+      // TODO(crbug.com/600177617): Log the annotation enums instead of
+      // converting them to booleans. Until then, an "unknown" value leaves the
+      // corresponding booleans unset.
+      base::DictValue annotations_dict;
+      if (annotations->effect != blink::mojom::ToolEffect::kUnknown) {
+        annotations_dict.Set(
+            "consequential",
+            annotations->effect == blink::mojom::ToolEffect::kConsequential);
+        annotations_dict.Set("read_only", annotations->effect ==
+                                              blink::mojom::ToolEffect::kNone);
+      }
+      if (annotations->output_trust !=
+          blink::mojom::ToolOutputTrust::kUnknown) {
+        annotations_dict.Set("untrusted_content",
+                             annotations->output_trust ==
+                                 blink::mojom::ToolOutputTrust::kUntrusted);
+      }
+      if (annotations->audience != blink::mojom::ToolAudience::kUnknown) {
+        annotations_dict.Set(
+            "debugging",
+            annotations->audience == blink::mojom::ToolAudience::kDeveloper);
+      }
+      dict.Set("annotations", std::move(annotations_dict));
     }
   }
 

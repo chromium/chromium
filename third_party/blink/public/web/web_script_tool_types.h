@@ -11,6 +11,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/types/expected.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-shared.h"
 #include "third_party/blink/public/platform/web_common.h"
 #include "third_party/blink/public/platform/web_string.h"
 
@@ -40,14 +41,18 @@ struct WebScriptToolError {
   }
 };
 
+struct WebScriptToolAnnotations {
+  mojom::ToolEffect effect = mojom::ToolEffect::kUnknown;
+  mojom::ToolOutputTrust output_trust = mojom::ToolOutputTrust::kUnknown;
+  mojom::ToolAudience audience = mojom::ToolAudience::kUnknown;
+};
+
 struct WebScriptToolDeclaration {
   WebString description;
   WebString input_schema;
   WebString output_schema;
-  std::optional<bool> read_only;
-  std::optional<bool> untrusted_content;
-  std::optional<bool> consequential;
-  std::optional<bool> debugging;
+  // Null if the tool was registered without annotations.
+  std::optional<WebScriptToolAnnotations> annotations;
 };
 
 // Selects a script tool by its internal ID or by its name.

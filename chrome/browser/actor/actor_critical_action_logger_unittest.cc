@@ -520,9 +520,10 @@ TEST_F(ActorCriticalActionLoggerTest, LogsWebMcpToolAction) {
   natural_language_properties->description =
       "Searches and books flight tickets";
   natural_language_properties->annotations =
-      blink::mojom::ScriptToolAnnotations::New();
-  natural_language_properties->annotations->consequential = true;
-  natural_language_properties->annotations->read_only = false;
+      blink::mojom::ScriptToolAnnotations::New(
+          blink::mojom::ToolEffect::kConsequential,
+          blink::mojom::ToolOutputTrust::kUnknown,
+          blink::mojom::ToolAudience::kUnknown);
   result->script_tool_response->tool->natural_language_properties =
       std::move(natural_language_properties);
 
@@ -546,6 +547,9 @@ TEST_F(ActorCriticalActionLoggerTest, LogsWebMcpToolAction) {
       HasSubstr("\"tool_description\":\"Searches and books flight tickets\""));
   EXPECT_THAT(logged_actions[0].metadata, HasSubstr("\"consequential\":true"));
   EXPECT_THAT(logged_actions[0].metadata, HasSubstr("\"read_only\":false"));
+  // Unknown annotations aren't logged.
+  EXPECT_THAT(logged_actions[0].metadata, Not(HasSubstr("untrusted_content")));
+  EXPECT_THAT(logged_actions[0].metadata, Not(HasSubstr("debugging")));
   EXPECT_THAT(logged_actions[0].metadata, Not(HasSubstr("input_arguments")));
 
   actor_service().StopTaskForTesting(
@@ -580,11 +584,10 @@ TEST_F(ActorCriticalActionLoggerTest,
   natural_language_properties->title = oversized_title;
   natural_language_properties->description = oversized_description;
   natural_language_properties->annotations =
-      blink::mojom::ScriptToolAnnotations::New();
-  natural_language_properties->annotations->consequential = true;
-  natural_language_properties->annotations->read_only = false;
-  natural_language_properties->annotations->untrusted_content = true;
-  natural_language_properties->annotations->debugging = false;
+      blink::mojom::ScriptToolAnnotations::New(
+          blink::mojom::ToolEffect::kConsequential,
+          blink::mojom::ToolOutputTrust::kUntrusted,
+          blink::mojom::ToolAudience::kUser);
   result->script_tool_response->tool->natural_language_properties =
       std::move(natural_language_properties);
 
@@ -650,9 +653,10 @@ TEST_F(ActorCriticalActionLoggerTest,
   // kMaxMetadataLength (4096) even after per-field truncation.
   natural_language_properties->description = std::string(1024, '\x01');
   natural_language_properties->annotations =
-      blink::mojom::ScriptToolAnnotations::New();
-  natural_language_properties->annotations->consequential = true;
-  natural_language_properties->annotations->read_only = true;
+      blink::mojom::ScriptToolAnnotations::New(
+          blink::mojom::ToolEffect::kNone,
+          blink::mojom::ToolOutputTrust::kUnknown,
+          blink::mojom::ToolAudience::kUnknown);
   result->script_tool_response->tool->natural_language_properties =
       std::move(natural_language_properties);
 
@@ -675,7 +679,7 @@ TEST_F(ActorCriticalActionLoggerTest,
   EXPECT_EQ(parsed->FindStr("tool_title"), "Escaped Tool");
   const base::DictValue* annotations = parsed->FindDict("annotations");
   ASSERT_NE(annotations, nullptr);
-  EXPECT_EQ(annotations->FindBool("consequential"), true);
+  EXPECT_EQ(annotations->FindBool("consequential"), false);
   EXPECT_EQ(annotations->FindBool("read_only"), true);
 
   actor_service().StopTaskForTesting(

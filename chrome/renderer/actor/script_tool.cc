@@ -64,22 +64,11 @@ mojom::ActionResultPtr OnToolExecuted(
   natural_language_properties->description = tool->description.Utf8();
   natural_language_properties->input_schema = tool->input_schema.Utf8();
   natural_language_properties->output_schema = tool->output_schema.Utf8();
-  if (tool->read_only.has_value() || tool->untrusted_content.has_value() ||
-      tool->consequential.has_value() || tool->debugging.has_value()) {
-    auto annotations = blink::mojom::ScriptToolAnnotations::New();
-    if (tool->read_only.has_value()) {
-      annotations->read_only = tool->read_only.value();
-    }
-    if (tool->untrusted_content.has_value()) {
-      annotations->untrusted_content = tool->untrusted_content.value();
-    }
-    if (tool->consequential.has_value()) {
-      annotations->consequential = tool->consequential.value();
-    }
-    if (tool->debugging.has_value()) {
-      annotations->debugging = tool->debugging.value();
-    }
-    natural_language_properties->annotations = std::move(annotations);
+  if (tool->annotations) {
+    natural_language_properties->annotations =
+        blink::mojom::ScriptToolAnnotations::New(
+            tool->annotations->effect, tool->annotations->output_trust,
+            tool->annotations->audience);
   }
   script_tool_response->tool->natural_language_properties =
       std::move(natural_language_properties);

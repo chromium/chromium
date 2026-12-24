@@ -3880,7 +3880,9 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolPrerenderTest,
 class DevToolsProtocolWebMCPTest : public DevToolsProtocolTest {
  public:
   DevToolsProtocolWebMCPTest() {
-    feature_list_.InitAndEnableFeature(blink::features::kWebMCP);
+    // `kWebMCPv2` for `window.toolManager`.
+    feature_list_.InitWithFeatures(
+        {blink::features::kWebMCP, blink::features::kWebMCPv2}, {});
   }
 
  protected:
@@ -3920,16 +3922,26 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolWebMCPTest,
       web_contents(), embedded_test_server()->GetURL("/empty.html")));
   ASSERT_TRUE(content::ExecJs(web_contents(), R"JS(
     (async () => {
-      await document.modelContext.registerTool({
+      const naturalLanguageProperties = {
+        inputSchema: {type: "object"},
+        outputSchema: {type: "object"},
+      };
+      await window.toolManager.registerTool({
         name: "regular_tool",
-        description: "A regular tool",
         execute: () => {},
+        naturalLanguageProperties: {
+          ...naturalLanguageProperties,
+          description: "A regular tool",
+        },
       });
-      await document.modelContext.registerTool({
+      await window.toolManager.registerTool({
         name: "debugging_tool",
-        description: "A tool for developer debugging",
-        annotations: {debugging: true},
         execute: () => {},
+        naturalLanguageProperties: {
+          ...naturalLanguageProperties,
+          description: "A tool for developer debugging",
+          annotations: {audienceHint: "developer"},
+        },
       });
     })()
   )JS"));

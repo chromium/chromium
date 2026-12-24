@@ -60,8 +60,11 @@ namespace actor {
 class ActorToolsTestScriptTool : public ActorToolsTest {
  public:
   ActorToolsTestScriptTool() {
+    // `kWebMCPv2` for `window.toolManager`, which the test pages use to
+    // register annotated tools.
     features_.InitWithFeatures(
-        {blink::features::kWebMCP, actor::kGlicActorEnableScriptTools,
+        {blink::features::kWebMCP, blink::features::kWebMCPv2,
+         actor::kGlicActorEnableScriptTools,
          actor::kActorScriptToolTransientUserActivation},
         {});
   }
@@ -171,8 +174,9 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, Basic) {
   ASSERT_TRUE(response->tool->natural_language_properties);
   EXPECT_EQ(response->tool->natural_language_properties->description,
             "echo input");
-  EXPECT_EQ(response->tool->natural_language_properties->annotations->read_only,
-            true);
+  ASSERT_TRUE(response->tool->natural_language_properties->annotations);
+  EXPECT_EQ(response->tool->natural_language_properties->annotations->effect,
+            blink::mojom::ToolEffect::kNone);
   EXPECT_TRUE(action_result->requires_page_stabilization);
 
   const std::string expected_input_schema =

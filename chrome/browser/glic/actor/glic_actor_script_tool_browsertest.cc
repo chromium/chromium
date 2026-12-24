@@ -23,8 +23,11 @@ using apc::Actions;
 class GlicActorWithScriptToolsTest : public GlicActorUiTest {
  public:
   GlicActorWithScriptToolsTest() {
+    // `kWebMCPv2` for `window.toolManager`, which actor/script_tool.html uses.
     scoped_feature_list_.InitWithFeatures(
-        {blink::features::kWebMCP, actor::kGlicActorEnableScriptTools}, {});
+        {blink::features::kWebMCP, blink::features::kWebMCPv2,
+         actor::kGlicActorEnableScriptTools},
+        {});
   }
   ~GlicActorWithScriptToolsTest() override = default;
 

@@ -169,19 +169,51 @@ String ValidateAndStringifyValue(ScriptState* script_state,
   return result;
 }
 
+mojom::blink::ToolEffect ToMojoToolEffect(const V8ToolEffect& effect) {
+  switch (effect.AsEnum()) {
+    case V8ToolEffect::Enum::kUnknown:
+      return mojom::blink::ToolEffect::kUnknown;
+    case V8ToolEffect::Enum::kNone:
+      return mojom::blink::ToolEffect::kNone;
+    case V8ToolEffect::Enum::kModifies:
+      return mojom::blink::ToolEffect::kModifies;
+    case V8ToolEffect::Enum::kConsequential:
+      return mojom::blink::ToolEffect::kConsequential;
+  }
+  NOTREACHED();
+}
+
+mojom::blink::ToolOutputTrust ToMojoToolOutputTrust(
+    const V8ToolOutputTrust& output_trust) {
+  switch (output_trust.AsEnum()) {
+    case V8ToolOutputTrust::Enum::kUnknown:
+      return mojom::blink::ToolOutputTrust::kUnknown;
+    case V8ToolOutputTrust::Enum::kTrusted:
+      return mojom::blink::ToolOutputTrust::kTrusted;
+    case V8ToolOutputTrust::Enum::kUntrusted:
+      return mojom::blink::ToolOutputTrust::kUntrusted;
+  }
+  NOTREACHED();
+}
+
+mojom::blink::ToolAudience ToMojoToolAudience(const V8ToolAudience& audience) {
+  switch (audience.AsEnum()) {
+    case V8ToolAudience::Enum::kUnknown:
+      return mojom::blink::ToolAudience::kUnknown;
+    case V8ToolAudience::Enum::kUser:
+      return mojom::blink::ToolAudience::kUser;
+    case V8ToolAudience::Enum::kDeveloper:
+      return mojom::blink::ToolAudience::kDeveloper;
+  }
+  NOTREACHED();
+}
+
 mojom::blink::ScriptToolAnnotationsPtr ToMojoAnnotations(
     const ToolAnnotations& annotations) {
-  auto script_tool_annotations = mojom::blink::ScriptToolAnnotations::New();
-  CHECK(annotations.hasReadOnlyHint());
-  script_tool_annotations->read_only = annotations.readOnlyHint();
-  CHECK(annotations.hasUntrustedContentHint());
-  script_tool_annotations->untrusted_content =
-      annotations.untrustedContentHint();
-  CHECK(annotations.hasConsequentialHint());
-  script_tool_annotations->consequential = annotations.consequentialHint();
-  CHECK(annotations.hasDebugging());
-  script_tool_annotations->debugging = annotations.debugging();
-  return script_tool_annotations;
+  return mojom::blink::ScriptToolAnnotations::New(
+      ToMojoToolEffect(annotations.effectHint()),
+      ToMojoToolOutputTrust(annotations.outputTrustHint()),
+      ToMojoToolAudience(annotations.audienceHint()));
 }
 
 // Returns whether `input_schema`, the JSON serialization of a tool's
@@ -1012,10 +1044,6 @@ ScriptPromise<IDLUndefined> ModelContext::LegacyRegisterTool(
   natural_language_properties->description = tool->description();
   natural_language_properties->input_schema = input_schema;
   natural_language_properties->output_schema = output_schema;
-  if (tool->hasAnnotations()) {
-    natural_language_properties->annotations =
-        ToMojoAnnotations(*tool->annotations());
-  }
   return FinishRegisteringTool(
       script_state, name, std::move(natural_language_properties),
       tool->execute(), exposed_to,

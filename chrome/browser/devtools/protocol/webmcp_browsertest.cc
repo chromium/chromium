@@ -131,8 +131,10 @@ class DevToolsScriptToolTest : public actor::ActorToolsTest,
                                public testing::WithParamInterface<bool> {
  public:
   DevToolsScriptToolTest() {
+    // `kWebMCPv2` for `window.toolManager`, which actor/script_tool.html uses.
     std::vector<base::test::FeatureRef> enabled_features = {
-        blink::features::kWebMCP, actor::kGlicActorEnableScriptTools};
+        blink::features::kWebMCP, blink::features::kWebMCPv2,
+        actor::kGlicActorEnableScriptTools};
     std::vector<base::test::FeatureRef> disabled_features;
 
     if (GetParam()) {

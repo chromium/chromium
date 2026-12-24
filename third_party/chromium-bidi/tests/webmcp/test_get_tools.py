@@ -17,7 +17,6 @@ async (name) => {
       name,
       description: `Description of ${name}`,
       inputSchema: {type: 'object', properties: {text: {type: 'string'}}},
-      annotations: {readOnlyHint: true},
       execute: async (input) => ({echo: input.text}),
     },
     {signal: window.toolControllers[name].signal},
@@ -79,11 +78,9 @@ async def test_get_tools_returns_registered_tool(websocket, context_id, html):
                 "type": "object",
                 "properties": {"text": {"type": "string"}},
             },
-            "annotations": ANY_DICT,
             "stackTrace": ANY_DICT,
         }
     ]
-    assert tools[0]["annotations"]["readOnly"] is True
 
 
 @pytest.mark.asyncio

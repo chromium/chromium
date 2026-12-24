@@ -63,6 +63,8 @@ class GlicActorChatLinkoutFromHistoryBrowserTest
     scoped_feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
         {{blink::features::kWebMCP, {}},
+         // For `window.toolManager`, which actor/script_tool.html uses.
+         {blink::features::kWebMCPv2, {}},
          {::actor::kGlicActorEnableScriptTools, {}},
          {critical_actions::features::kCriticalActionHistory,
           {{"enable_action_level_chat_linkouts", "true"}}}},
