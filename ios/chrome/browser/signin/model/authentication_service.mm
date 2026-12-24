@@ -5,13 +5,16 @@
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 
 #import "base/auto_reset.h"
+#import "base/check.h"
 #import "base/check_is_test.h"
+#import "base/check_op.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/location.h"
 #import "base/logging.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
+#import "base/not_fatal_until.h"
 #import "base/task/single_thread_task_runner.h"
 #import "components/device_signals/core/browser/pref_names.h"
 #import "components/pref_registry/pref_registry_syncable.h"
@@ -26,6 +29,7 @@
 #import "components/signin/public/identity_manager/tribool.h"
 #import "components/sync/service/sync_service.h"
 #import "components/sync/service/sync_user_settings.h"
+#import "google_apis/gaia/core_account_id.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
@@ -88,10 +92,10 @@ AuthenticationService::AuthenticationService(
       identity_manager_(identity_manager),
       sync_service_(sync_service),
       weak_pointer_factory_(this) {
-  DCHECK(profile_);
-  DCHECK(pref_service_);
-  DCHECK(identity_manager_);
-  DCHECK(sync_service_);
+  CHECK(profile_);
+  CHECK(pref_service_);
+  CHECK(identity_manager_);
+  CHECK(sync_service_);
 }
 
 AuthenticationService::~AuthenticationService() = default;
@@ -186,8 +190,9 @@ void AuthenticationService::Initialize() {
   OnApplicationWillEnterForeground();
   bool has_primary_account_after_initialize =
       identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin);
-  DCHECK(!has_primary_account_after_initialize ||
-         has_primary_account_before_initialize);
+  CHECK(!has_primary_account_after_initialize ||
+            has_primary_account_before_initialize,
+        base::NotFatalUntil::M166);
   if (device_restore_session == signin::Tribool::kTrue) {
     // Records device restore histograms.
     if (has_primary_account_before_initialize) {
@@ -350,7 +355,8 @@ void AuthenticationService::SignIn(id<SystemIdentity> identity,
                                    signin_metrics::AccessPoint access_point) {
   CHECK(SigninEnabled()) << "Service status "
                          << static_cast<int>(GetServiceStatus());
-  DCHECK(account_manager_service_->IsValidIdentity(identity.gaiaId));
+  const GaiaId gaia_id = identity.gaiaId;
+  CHECK(account_manager_service_->IsValidIdentity(gaia_id));
 
   primary_account_was_restricted_ = false;
 
@@ -365,7 +371,7 @@ void AuthenticationService::SignIn(id<SystemIdentity> identity,
   identity_manager_->GetDeviceAccountsSynchronizer()
       ->ReloadAllAccountsFromSystemWithPrimaryAccount(CoreAccountId());
 
-  const CoreAccountId account_id = CoreAccountId::FromGaiaId(identity.gaiaId);
+  const CoreAccountId account_id = CoreAccountId::FromGaiaId(gaia_id);
 
   // Ensure that the account the user is trying to sign into has been loaded
   // from the SSO library.
@@ -379,9 +385,11 @@ void AuthenticationService::SignIn(id<SystemIdentity> identity,
   // account or that the new signed in account matches the old one to avoid a
   // mismatch between the old and the new authenticated accounts.
   if (!identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    DCHECK(identity_manager_->GetPrimaryAccountMutator());
+    signin::PrimaryAccountMutator* account_mutator =
+        identity_manager_->GetPrimaryAccountMutator();
+    CHECK(account_mutator);
     signin::PrimaryAccountMutator::PrimaryAccountError error =
-        identity_manager_->GetPrimaryAccountMutator()->SetPrimaryAccount(
+        account_mutator->SetPrimaryAccount(
             account_id, signin::ConsentLevel::kSignin, access_point);
     CHECK_EQ(signin::PrimaryAccountMutator::PrimaryAccountError::kNoError,
              error);
@@ -428,7 +436,7 @@ void AuthenticationService::SignOut(
 
   auto* account_mutator = identity_manager_->GetPrimaryAccountMutator();
   // GetPrimaryAccountMutator() returns nullptr on ChromeOS only.
-  DCHECK(account_mutator);
+  CHECK(account_mutator);
 
   account_mutator->ClearPrimaryAccount(signout_source);
   crash_keys::SetCurrentlySignedIn(false);
@@ -777,7 +785,7 @@ void AuthenticationService::FirePrimaryAccountRestricted() {
 }
 
 void AuthenticationService::OnSigninAllowedChanged(const std::string& name) {
-  DCHECK_EQ(prefs::kSigninAllowed, name);
+  CHECK_EQ(prefs::kSigninAllowed, name, base::NotFatalUntil::M166);
   GetApplicationContext()->GetLocalState()->SetBoolean(
       prefs::kSigninAllowedOnDevice,
       pref_service_->GetBoolean(prefs::kSigninAllowed));
@@ -785,7 +793,7 @@ void AuthenticationService::OnSigninAllowedChanged(const std::string& name) {
 
 void AuthenticationService::OnSigninAllowedOnDeviceChanged(
     const std::string& name) {
-  DCHECK_EQ(prefs::kSigninAllowedOnDevice, name);
+  CHECK_EQ(prefs::kSigninAllowedOnDevice, name, base::NotFatalUntil::M166);
   pref_service_->SetBoolean(
       prefs::kSigninAllowed,
       GetApplicationContext()->GetLocalState()->GetBoolean(
@@ -795,7 +803,7 @@ void AuthenticationService::OnSigninAllowedOnDeviceChanged(
 
 void AuthenticationService::OnBrowserSigninPolicyChanged(
     const std::string& name) {
-  DCHECK_EQ(prefs::kBrowserSigninPolicy, name);
+  CHECK_EQ(prefs::kBrowserSigninPolicy, name, base::NotFatalUntil::M166);
   FireServiceStatusNotification();
 }
 
