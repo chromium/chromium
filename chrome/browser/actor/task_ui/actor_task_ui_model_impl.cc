@@ -25,6 +25,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"

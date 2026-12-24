@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <memory>
 #include <numeric>
@@ -22,6 +24,7 @@
 #include "chrome/browser/ui/views/infobars/batch_progress_tracker.h"
 #include "chrome/browser/ui/views/infobars/infobar_view.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"

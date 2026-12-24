@@ -4,8 +4,9 @@
 
 #include "components/stream_transport/internal/client_session_start_recorder.h"
 
+#include <stdint.h>
+
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>

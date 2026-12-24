@@ -5,7 +5,10 @@
 #ifndef COMPONENTS_BREADCRUMBS_CORE_BREADCRUMB_MANAGER_H_
 #define COMPONENTS_BREADCRUMBS_CORE_BREADCRUMB_MANAGER_H_
 
+#include <stddef.h>
+
 #include <string>
+#include <vector>
 
 #include "base/containers/circular_deque.h"
 #include "base/no_destructor.h"

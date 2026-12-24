@@ -7,8 +7,8 @@
 #include <windows.h>
 
 #include <aclapi.h>
+#include <stdint.h>
 
-#include <cstdint>
 #include <initializer_list>
 #include <optional>
 #include <string>

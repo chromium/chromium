@@ -4,6 +4,8 @@
 
 #include "extensions/browser/api/web_request/extension_web_request_event_router.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <set>

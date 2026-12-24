@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/tools/get_pointer/pointer_hit_test.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>

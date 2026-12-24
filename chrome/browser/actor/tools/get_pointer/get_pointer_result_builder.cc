@@ -22,6 +22,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "chrome/browser/actor/tool_result_data.h"
+#include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_result.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_crop_geometry.h"

@@ -10,8 +10,10 @@
 #include <vector>
 
 #include "base/containers/adapters.h"
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/launchpad/features.h"
+#include "chrome/browser/launchpad/launchpad_task.h"
 
 namespace launchpad {
 

@@ -4,6 +4,8 @@
 
 #include "services/network/network_context.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -34,7 +36,6 @@
 #include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
-#include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
@@ -102,7 +103,9 @@
 #include "net/dns/mapped_host_resolver.h"
 #include "net/extras/sqlite/cookie_crypto_delegate.h"
 #include "net/extras/sqlite/sqlite_persistent_cookie_store.h"
+#include "net/http/alternative_service.h"
 #include "net/http/http_auth.h"
+#include "net/http/http_auth_cache.h"
 #include "net/http/http_auth_handler_factory.h"
 #include "net/http/http_auth_preferences.h"
 #include "net/http/http_auth_scheme.h"
@@ -120,11 +123,15 @@
 #include "net/proxy_resolution/proxy_config.h"
 #include "net/shared_dictionary/shared_dictionary_isolation_key.h"
 #include "net/shared_dictionary/shared_dictionary_network_transaction_factory.h"
+#include "net/socket/client_socket_factory.h"
 #include "net/socket/delayed_client_socket_factory.h"
+#include "net/socket/delayed_socket_config.h"
+#include "net/socket/next_proto.h"
 #include "net/socket/ssl_client_socket.h"
 #include "net/ssl/ech_mode_getter.h"
 #include "net/ssl/ssl_config_service.h"
 #include "net/storage_access_api/status.h"
+#include "net/third_party/quiche/src/quiche/quic/core/quic_versions.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/isolated_http_network_session.h"
 #include "net/url_request/static_http_user_agent_settings.h"

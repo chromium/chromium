@@ -4,7 +4,12 @@
 
 #include "components/breadcrumbs/core/breadcrumb_manager.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"

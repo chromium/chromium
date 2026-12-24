@@ -16,6 +16,7 @@
 #include "chrome/installer/util/delete_tree_work_item.h"
 #include "chrome/installer/util/move_tree_work_item.h"
 #include "chrome/installer/util/set_reg_value_work_item.h"
+#include "chrome/installer/util/work_item.h"
 
 WorkItemList::~WorkItemList() {
   // Delete the items in the opposite order of addition.

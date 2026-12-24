@@ -4,9 +4,10 @@
 
 #include "components/stream_transport/internal/session_stream_recorder.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>

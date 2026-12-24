@@ -21,6 +21,7 @@
 #include "base/base_paths_win.h"
 #include "base/containers/adapters.h"
 #include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/location.h"
 #include "base/logging.h"

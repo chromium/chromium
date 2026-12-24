@@ -6,6 +6,8 @@
 
 #include <windows.h>
 
+#include <stddef.h>
+
 #include <array>
 #include <initializer_list>
 #include <optional>
