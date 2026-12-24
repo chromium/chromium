@@ -1,0 +1,30 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/android/rules.gni")
+
+android_library("java") {
+  sources = [
+    "java/src/org/chromium/components/browser_ui/bubble/BubbleOverlayView.java",
+  ]
+  deps = [ "//build/android:build_java" ]
+}
+
+android_resources("java_resources") {
+  sources = [ "java/res/layout/bubble_overlay.xml" ]
+}
+
+robolectric_library("junit") {
+  testonly = true
+  resources_package = "org.chromium.components.browser_ui.bubble"
+  sources = [ "java/src/org/chromium/components/browser_ui/bubble/BubbleOverlayViewUnitTest.java" ]
+  deps = [
+    ":java",
+    ":java_resources",
+    "//base:base_junit_test_support",
+    "//components/browser_ui/theme/android:java_resources",
+    "//third_party/android_deps:org_mockito_mockito_core_java",
+    "//third_party/junit",
+  ]
+}
