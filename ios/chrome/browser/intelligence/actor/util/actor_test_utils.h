@@ -21,8 +21,11 @@
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/origin_gating/core/origin_gating_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
+#import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "url/gurl.h"
@@ -31,10 +34,41 @@
 namespace web {
 class BrowserState;
 class FakeNavigationContext;
-class FakeWebState;
 }  // namespace web
 
 namespace actor {
+
+// A `FakeWebState` subclass with configurable sustained page mode reload
+// simulation and a callback fired after `SetSustainedPageMode()`.
+class ActorFakeWebState : public web::FakeWebState {
+ public:
+  ActorFakeWebState();
+  ~ActorFakeWebState() override;
+
+  // Configures whether changing the sustained page mode on a realized fake with
+  // web usage enabled and no opener starts loading and returns true.
+  void SetSustainedPageModeChangeReloads(bool reloads) {
+    sustained_page_mode_change_reloads_ = reloads;
+  }
+
+  // Returns the mode last set with `SetSustainedPageMode()`.
+  web::SustainedPageMode sustained_page_mode() const {
+    return sustained_page_mode_;
+  }
+
+  // Configures a one-shot callback invoked at the end of
+  // `SetSustainedPageMode()`.
+  void SetOnSetSustainedPageMode(base::OnceClosure callback);
+
+  // web::FakeWebState:
+  bool SetSustainedPageMode(web::SustainedPageMode mode) override;
+
+ private:
+  base::OnceClosure on_set_sustained_page_mode_;
+  web::SustainedPageMode sustained_page_mode_ =
+      web::SustainedPageMode::kDefault;
+  bool sustained_page_mode_change_reloads_ = false;
+};
 
 // A `FakeNavigationManager` that automatically simulates navigation start and
 // completion on `web_state` when `LoadURLWithParams()`, `GoBack()`, or
@@ -234,6 +268,56 @@ void FlushCurrentSequence();
 // they post in turn, e.g. to observe an intermediate state. Same guarantees as
 // `FlushCurrentSequence()`.
 void RunAlreadyPostedTasks();
+
+// `web::NavigationItem` delegating to `web::NavigationItem::Create()` with a
+// configurable `HasPostData()` override for unit tests.
+// TODO(crbug.com/587358758): Replace this wrapper with a factory for navigation
+// items with POST data in the web test support library.
+class TestNavigationItem : public web::NavigationItem {
+ public:
+  explicit TestNavigationItem(const GURL& url, bool has_post_data = false);
+  ~TestNavigationItem() override;
+
+  // web::NavigationItem:
+  int GetUniqueID() const override;
+  void SetOriginalRequestURL(const GURL& url) override;
+  const GURL& GetOriginalRequestURL() const override;
+  void SetURL(const GURL& url) override;
+  const GURL& GetURL() const override;
+  void SetReferrer(const web::Referrer& referrer) override;
+  const web::Referrer& GetReferrer() const override;
+  void SetVirtualURL(const GURL& url) override;
+  const GURL& GetVirtualURL() const override;
+  void SetTitle(const std::u16string& title) override;
+  const std::u16string& GetTitle() const override;
+  void SetInternalScrollToTextFragment(
+      const std::optional<std::string>& internal_scroll_to_text_fragment)
+      override;
+  const std::optional<std::string>& GetInternalScrollToTextFragment()
+      const override;
+  const std::u16string& GetTitleForDisplay() const override;
+  void SetTransitionType(ui::PageTransition transition_type) override;
+  ui::PageTransition GetTransitionType() const override;
+  const web::FaviconStatus& GetFaviconStatus() const override;
+  void SetFaviconStatus(const web::FaviconStatus& favicon_status) override;
+  const web::SSLStatus& GetSSL() const override;
+  web::SSLStatus& GetSSL() override;
+  void SetTimestamp(base::Time timestamp) override;
+  base::Time GetTimestamp() const override;
+  void SetUserAgentType(web::UserAgentType type) override;
+  web::UserAgentType GetUserAgentType() const override;
+  void SetSecurityScopedFileResource(NSData* data) override;
+  NSData* GetSecurityScopedFileResource() override;
+  bool HasPostData() const override;
+  HttpRequestHeaders* GetHttpRequestHeaders() const override;
+  void AddHttpRequestHeaders(HttpRequestHeaders* additional_headers) override;
+  web::HttpsUpgradeType GetHttpsUpgradeType() const override;
+  void SetHttpsUpgradeType(web::HttpsUpgradeType https_upgrade_type) override;
+
+ private:
+  std::unique_ptr<web::NavigationItem> delegate_;
+  bool has_post_data_ = false;
+};
 
 }  // namespace actor
 

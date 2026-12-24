@@ -502,6 +502,11 @@ class ActorTaskTest : public PlatformTest {
     task_->RemoveControlledWebState(web_state);
   }
 
+  // Simulates a reload notification from the task's background worker.
+  void NotifyControlledWebStateReloaded(web::WebState* web_state) {
+    task_->OnControlledWebStateReloaded(web_state);
+  }
+
   const std::vector<base::WeakPtr<web::WebState>>& GetControlledWebStates()
       const {
     return task_->controlled_web_states_;
@@ -6417,7 +6422,7 @@ TEST_F(ActorTaskToolInterruptTest,
   ASSERT_NO_FATAL_FAILURE(StartActionAndWaitForExecuting(future.GetCallback()));
 
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
   FlushCurrentSequence();
 
   EXPECT_FALSE(future.IsReady());
@@ -6432,7 +6437,7 @@ TEST_F(ActorTaskToolInterruptTest,
 
 // Tests that a missing tab cannot invalidate the next action batch.
 TEST_F(ActorTaskTest, ReloadForNullWebStateIsIgnored) {
-  task_->OnControlledWebStateReloaded(nullptr);
+  NotifyControlledWebStateReloaded(nullptr);
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
@@ -6452,7 +6457,7 @@ TEST_F(ActorTaskTest, ControlledWebStateReloadWhileReflectingFailsNextActOnce) {
   SetTaskState(ActorTaskState::kReflecting);
 
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
@@ -6490,7 +6495,7 @@ TEST_F(ActorTaskTest, ControlledWebStateReloadWhileInitFailsFirstActOnce) {
   task_->AddControlledWebState(&web_state);
   ASSERT_EQ(task_->GetState(), ActorTaskState::kInit);
 
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
@@ -6527,7 +6532,7 @@ TEST_F(ActorTaskTest,
   task_->Act(std::move(actions), "Foo", future.GetCallback());
 
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
   FlushCurrentSequence();
   EXPECT_FALSE(future.IsReady());
 
@@ -6557,7 +6562,7 @@ TEST_F(ActorTaskTest, DeferredActWaitsForReloadAndKeepsResults) {
   ASSERT_FALSE(future.IsReady());
 
   idle_tab.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&idle_tab);
+  NotifyControlledWebStateReloaded(&idle_tab);
 
   loading_tab.SetLoading(false);
   FlushCurrentSequence();
@@ -6586,7 +6591,7 @@ TEST_F(ActorTaskTest, ReloadKeepsOriginalPageLoadDeadline) {
   ASSERT_FALSE(future.IsReady());
 
   reloading_tab.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&reloading_tab);
+  NotifyControlledWebStateReloaded(&reloading_tab);
   EXPECT_FALSE(future.IsReady());
   task_environment_.FastForwardBy(kTimeRemaining);
   EXPECT_TRUE(future.IsReady());
@@ -6610,7 +6615,7 @@ TEST_F(ActorTaskToolInterruptTest,
             context.decision_future.Get());
   ASSERT_EQ(task_->GetState(), ActorTaskState::kActing);
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
   FlushCurrentSequence();
   EXPECT_FALSE(act_future.IsReady());
 
@@ -6635,7 +6640,7 @@ TEST_F(ActorTaskTest,
   ASSERT_EQ(task_->GetState(), ActorTaskState::kReflecting);
 
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
 
   std::vector<std::unique_ptr<ActorToolRequest>> first_actions;
   first_actions.push_back(MakeSuccessfulActorToolRequest());
@@ -6671,7 +6676,7 @@ TEST_F(ActorTaskTest, ReloadDuringObservationPreservesPauseNotice) {
   ASSERT_NO_FATAL_FAILURE(StartActPendingObservation(first_future));
 
   web_state->SetLoading(true);
-  task_->OnControlledWebStateReloaded(web_state.get());
+  NotifyControlledWebStateReloaded(web_state.get());
   EXPECT_FALSE(HasPendingObservation());
   web_state->SetLoading(false);
   EXPECT_TRUE(HasPendingObservation());
@@ -6703,7 +6708,7 @@ TEST_F(ActorTaskTest, ControlledWebStateReloadEmptyActObservesWithoutFailure) {
   SetTaskState(ActorTaskState::kReflecting);
 
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
 
   base::test::TestFuture<PerformActionsResult> first_future;
   task_->Act(/*actions=*/{}, "Foo", first_future.GetCallback());
@@ -6732,7 +6737,7 @@ TEST_F(ActorTaskTest, ReloadRestartsObservationForEmptyAct) {
   web::FakeWebState web_state;
   web_state.SetNavigationItemCount(1);
   task_->AddControlledWebState(&web_state);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
   web_state.SetLoading(true);
   base::test::TestFuture<PerformActionsResult> future;
   task_->Act(/*actions=*/{}, "Foo", future.GetCallback());
@@ -6741,7 +6746,7 @@ TEST_F(ActorTaskTest, ReloadRestartsObservationForEmptyAct) {
   ASSERT_TRUE(HasPendingObservation());
 
   web_state.SetLoading(true);
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
   FlushCurrentSequence();
   EXPECT_FALSE(future.IsReady());
   web_state.SetLoading(false);
@@ -6768,7 +6773,7 @@ TEST_F(ActorTaskTest, ReloadDuringFailedInterruptSkipsNextBatch) {
   task_->Interrupt(MakeConfirmation("Foo"), interrupt.GetCallback());
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
 
-  task_->OnControlledWebStateReloaded(&web_state);
+  NotifyControlledWebStateReloaded(&web_state);
   [delegate
       failUserInterventionWithError:InterventionDelegateError::kUnsupported];
   ASSERT_FALSE(interrupt.Get().has_value());
@@ -6790,13 +6795,13 @@ TEST_F(ActorTaskTest, ReloadRestartsInterruptObservation) {
   std::unique_ptr<web::FakeWebState> web_state = AttachHangingWebState();
   FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
   SetTaskState(ActorTaskState::kReflecting);
-  task_->OnControlledWebStateReloaded(web_state.get());
+  NotifyControlledWebStateReloaded(web_state.get());
   InterruptFuture future;
   ASSERT_NO_FATAL_FAILURE(
       StartConfirmedInterruptPendingObservation(delegate, future));
 
   web_state->SetLoading(true);
-  task_->OnControlledWebStateReloaded(web_state.get());
+  NotifyControlledWebStateReloaded(web_state.get());
   EXPECT_FALSE(HasPendingObservation());
   web_state->SetLoading(false);
   EXPECT_TRUE(HasPendingObservation());

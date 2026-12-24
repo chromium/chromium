@@ -192,11 +192,10 @@ class ActorTask : public web::WebStateObserver,
       web::WebState* initiator_web_state,
       CreateActorWebStateOptions options);
 
-  // Stops stale actions and restarts any pending observation after a sustained
-  // page mode reload. Skips the next non-empty batch unless the client gets
-  // a new observation first. Ignored for completed or user-paused tasks, or
-  // if `web_state` is null or not controlled by the task.
-  void OnControlledWebStateReloaded(web::WebState* web_state);
+  // Synchronously forwards background entry in tab acquisition order.
+  // `get_status` reports whether this task is active and the profile is
+  // still in the background.
+  void OnProfileEnteredBackground(TaskBackgroundStatusQuery get_status);
 
   // Stops the task, cancels any pending actions or observations, and runs
   // `on_stopped`. No-op if the task is already stopped.
@@ -237,7 +236,7 @@ class ActorTask : public web::WebStateObserver,
 
   // Returns whether this task's underlying engine is actively controlling
   // or observing the given WebState.
-  bool IsControllingWebState(web::WebState* web_state) const;
+  bool IsControllingWebState(web::WebState* web_state) const override;
 
   // Returns the journal used for logging.
   AggregatedJournal& GetJournal() const;
@@ -423,6 +422,10 @@ class ActorTask : public web::WebStateObserver,
   ActorTaskState GetTaskState() const override;
   const std::string& GetTaskTitle() const override;
   const std::string& GetLastTaskUpdate() const override;
+
+  // Stops stale actions and restarts any pending observation. Ignores tabs
+  // outside the task and tasks that are complete or owe a pause notice.
+  void OnControlledWebStateReloaded(web::WebState* web_state) override;
 
   // Returns the Browser associated with the given `window_id`.
   Browser* GetBrowserForWindowId(int32_t window_id) const;

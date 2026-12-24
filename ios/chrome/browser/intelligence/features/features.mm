@@ -867,12 +867,35 @@ bool IsActorSkipPreapprovedSensitiveSiteConfirmationEnabled() {
 
 BASE_FEATURE(kActorSustainedPageMode, base::FEATURE_DISABLED_BY_DEFAULT);
 
+constexpr base::FeatureParam<ActorSustainedPageModeEntryTiming>::Option
+    kActorSustainedPageModeEntryTimingOptions[] = {
+        {ActorSustainedPageModeEntryTiming::kOnSceneBackground,
+         kActorSustainedPageModeEntryTimingOnSceneBackground},
+        {ActorSustainedPageModeEntryTiming::kNever,
+         kActorSustainedPageModeEntryTimingNever},
+};
+
+BASE_FEATURE_ENUM_PARAM(ActorSustainedPageModeEntryTiming,
+                        kActorSustainedPageModeEntryTiming,
+                        &kActorSustainedPageMode,
+                        kActorSustainedPageModeEntryTimingParam,
+                        ActorSustainedPageModeEntryTiming::kOnSceneBackground,
+                        &kActorSustainedPageModeEntryTimingOptions);
+
 bool IsActorSustainedPageModeEnabled() {
   // The web feature is checked last so that only clients with the actor
   // features enabled activate its field trial.
   return IsActorEnabled() &&
          base::FeatureList::IsEnabled(kActorSustainedPageMode) &&
          web::features::IsSustainedPageModeEnabled();
+}
+
+ActorSustainedPageModeEntryTiming GetActorSustainedPageModeEntryTiming() {
+  if (!IsActorSustainedPageModeEnabled()) {
+    return ActorSustainedPageModeEntryTiming::kNever;
+  }
+
+  return kActorSustainedPageModeEntryTiming.Get();
 }
 
 BASE_FEATURE(kModelBasedPageClassification, base::FEATURE_DISABLED_BY_DEFAULT);

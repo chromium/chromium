@@ -10,6 +10,7 @@
 #import <string_view>
 #import <vector>
 
+#import "base/functional/function_ref.h"
 #import "base/memory/weak_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -21,14 +22,19 @@
 #import "ios/chrome/app/background_task/features.h"
 #import "ios/chrome/browser/intelligence/actor/metrics/actor_background_task_metrics.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_id.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -49,15 +55,22 @@ constexpr char kBackgroundTaskFinalizedEvent[] =
     "ActorTaskBackgroundWorker::FinalizeBackgroundTask";
 
 // Fake delegate exposing settable task state to the worker.
-class FakeTaskStateDelegate
+struct FakeTaskStateDelegate
     : public ActorTaskBackgroundWorker::TaskStateDelegate {
- public:
   ActorTaskState GetTaskState() const override { return state; }
   const std::string& GetTaskTitle() const override { return title; }
   const std::string& GetLastTaskUpdate() const override {
     return last_task_update;
   }
 
+  bool IsControllingWebState(web::WebState* web_state) const override {
+    return true;
+  }
+  void OnControlledWebStateReloaded(web::WebState* web_state) override {
+    reloaded_tabs.push_back(web_state->GetUniqueIdentifier());
+  }
+
+  std::vector<web::WebStateID> reloaded_tabs;
   ActorTaskState state = ActorTaskState::kInit;
   std::string title = "Test Task";
   std::string last_task_update;
@@ -109,12 +122,15 @@ int CountHeartbeatPingFailures(AggregatedJournal& journal) {
 // foreground active unless a test says otherwise.
 class ActorTaskBackgroundWorkerTest : public PlatformTest {
  protected:
+  explicit ActorTaskBackgroundWorkerTest(
+      const std::vector<base::test::FeatureRef>& enabled =
+          {kPageActionMenu, kActorTools, kGeminiActor,
+           kEnableBackgroundContinuedProcessing},
+      const std::vector<base::test::FeatureRef>& disabled = {})
+      : scoped_feature_list_(enabled, disabled) {}
+
   void SetUp() override {
     PlatformTest::SetUp();
-    scoped_feature_list_.InitWithFeatures(
-        {kPageActionMenu, kActorTools, kGeminiActor,
-         kEnableBackgroundContinuedProcessing},
-        {});
     worker_ = std::make_unique<ActorTaskBackgroundWorker>(
         &delegate_, ActorTaskId(1), journal_);
   }
@@ -206,6 +222,38 @@ class ActorTaskBackgroundWorkerBackgroundingTest
     }
   }
 };
+
+#pragma mark - Profile background entry
+
+// Enables sustained page mode independently of OS background processing.
+class ActorTaskBackgroundWorkerSustainedPageModeTest
+    : public ActorTaskBackgroundWorkerTest {
+ protected:
+  ActorTaskBackgroundWorkerSustainedPageModeTest()
+      : ActorTaskBackgroundWorkerTest(
+            {kActorTools, web::features::kSustainedPageMode,
+             kActorSustainedPageMode},
+            {kEnableBackgroundContinuedProcessing}) {}
+};
+
+// Tests that losing foreground activity alone does not reload a tab, and
+// background entry reloads it without a continued processing task or grant.
+TEST_F(ActorTaskBackgroundWorkerSustainedPageModeTest,
+       ProfileBackgroundEntryNeedsNoGrant) {
+  ActorFakeWebState tab;
+  tab.SetSustainedPageModeChangeReloads(true);
+  AddControlledWebState(&tab);
+
+  worker_->SetAllScenesForegroundActive(false);
+  EXPECT_EQ(tab.sustained_page_mode(), web::SustainedPageMode::kDefault);
+
+  worker_->OnProfileEnteredBackground(
+      {tab.GetWeakPtr()}, [] { return TaskBackgroundStatus::kBackground; });
+  EXPECT_EQ(tab.sustained_page_mode(), web::SustainedPageMode::kActive);
+  EXPECT_TRUE(tab.IsLoading());
+  ASSERT_EQ(delegate_.reloaded_tabs.size(), 1u);
+  EXPECT_EQ(delegate_.reloaded_tabs[0], tab.GetUniqueIdentifier());
+}
 
 #pragma mark - Background task context
 

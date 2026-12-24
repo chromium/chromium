@@ -12,6 +12,7 @@
 
 #import "base/check.h"
 #import "base/functional/bind.h"
+#import "base/functional/function_ref.h"
 #import "base/location.h"
 #import "base/notreached.h"
 #import "base/task/sequenced_task_runner.h"
@@ -26,7 +27,6 @@
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
-#import "ios/chrome/browser/intelligence/actor/model/actor_sustained_page_mode_manager.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/model/posted_observer_list.h"
@@ -152,8 +152,6 @@ ActorService::ActorService(ProfileIOS* profile,
       profile_context_resolver_(
           std::make_unique<ProfileContextResolver>(profile)),
       journal_(std::make_unique<AggregatedJournal>()),
-      sustained_page_mode_manager_(
-          std::make_unique<ActorSustainedPageModeManager>()),
       lifecycle_observers_([[PostedObserverList alloc]
           initWithProtocol:@protocol(ActorTaskLifecycleObserver)]) {
   CHECK(tool_factory_);
@@ -376,17 +374,46 @@ ActorTaskId ActorService::GetTaskControllingWebStateForTesting(
 
 void ActorService::OnProfileEnteredBackground() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  sustained_page_mode_manager_->OnProfileEnteredBackground();
+  const bool ignore_transition = IsShutDown() || profile_in_background_;
+  if (ignore_transition) {
+    return;
+  }
+  profile_in_background_ = true;
+
+  // Replacing a web view can synchronously stop tasks or shut down the
+  // service. Snapshot IDs, not iterators, and recheck active membership:
+  // `StopTask()` hides a task before its worker is destroyed.
+  std::vector<ActorTaskId> active_ids;
+  active_ids.reserve(tasks_.size());
+  for (const auto& [task_id, entry] : tasks_) {
+    if (entry.is_active()) {
+      active_ids.push_back(task_id);
+    }
+  }
+
+  const base::WeakPtr<ActorService> service = weak_this_;
+  for (ActorTaskId task_id : active_ids) {
+    const bool still_in_background = service && service->profile_in_background_;
+    if (!still_in_background) {
+      return;
+    }
+    if (ActorTask* task = service->FindTask(task_id)) {
+      task->OnProfileEnteredBackground([service, task_id] {
+        return service ? service->GetTaskBackgroundStatus(task_id)
+                       : TaskBackgroundStatus::kInactive;
+      });
+    }
+  }
 }
 
 void ActorService::OnProfileEnteredForeground() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  sustained_page_mode_manager_->OnProfileEnteredForeground();
+  profile_in_background_ = false;
 }
 
 bool ActorService::IsProfileInBackgroundForTesting() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return sustained_page_mode_manager_->is_profile_in_background();
+  return profile_in_background_;
 }
 
 #pragma mark - Private
@@ -455,6 +482,17 @@ ActorTask* ActorService::FindTask(ActorTaskId task_id) {
     return nullptr;
   }
   return it->second.task();
+}
+
+TaskBackgroundStatus ActorService::GetTaskBackgroundStatus(
+    ActorTaskId task_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!FindTask(task_id)) {
+    return TaskBackgroundStatus::kInactive;
+  }
+
+  return profile_in_background_ ? TaskBackgroundStatus::kBackground
+                                : TaskBackgroundStatus::kForeground;
 }
 
 ActorTaskId ActorService::GetTaskControllingWebState(
@@ -659,7 +697,8 @@ void ActorService::DoPerformActions(
 
   // Resolve and register target WebStates from requests before execution.
   // TODO(crbug.com/568338837): Skip both for requests held while paused or
-  // replied `kTaskPaused`, as their actions are not executed.
+  // replied `kTaskPaused` or `kFrameWentAway` for a pending reload notice, as
+  // their actions are not executed.
   AddControlledWebStates(task, tool_requests);
 
   task->engine().AddWritableMainframeOrigins(added_writable_mainframe_origins);

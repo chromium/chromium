@@ -12,6 +12,7 @@
 #import "base/check_op.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/functional/function_ref.h"
 #import "base/ios/block_types.h"
 #import "base/location.h"
 #import "base/notreached.h"
@@ -458,6 +459,12 @@ void ActorTask::RemoveControlledWebState(web::WebState* web_state) {
   // Before the release, which may get the task stopped.
   background_worker_->OnWebStateRemoved(web_state);
   ReleaseWebState(web_state);
+}
+
+void ActorTask::OnProfileEnteredBackground(
+    TaskBackgroundStatusQuery get_status) {
+  background_worker_->OnProfileEnteredBackground(controlled_web_states_,
+                                                 get_status);
 }
 
 void ActorTask::OnControlledWebStateReloaded(web::WebState* web_state) {

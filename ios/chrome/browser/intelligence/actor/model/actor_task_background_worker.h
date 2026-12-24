@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 #import <string>
+#import <vector>
 
 #import "base/memory/raw_ptr.h"
 #import "base/memory/raw_ref.h"
@@ -16,6 +17,7 @@
 #import "base/time/time.h"
 #import "base/timer/timer.h"
 #import "ios/chrome/browser/intelligence/actor/metrics/actor_background_task_metrics.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_sustained_page_mode_manager.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/web/public/web_state_observer.h"
 
@@ -35,21 +37,16 @@ namespace actor {
 
 class AggregatedJournal;
 
-// Owns the background work of an `ActorTask`: the background continued
-// processing task context and the JavaScript heartbeat that keeps controlled
-// WebContent processes alive when they are hidden. Owned by the task, which
-// forwards its events.
+// Owns an `ActorTask`'s background processing context, JavaScript heartbeat
+// and sustained page mode entry. The task owns the worker and forwards its
+// events. Profile background entry is independent of heartbeat visibility and
+// of a grant of background execution time.
 class ActorTaskBackgroundWorker : public web::WebStateObserver {
  public:
-  // Delegate interface through which the worker reads the owning
-  // `ActorTask`'s current state: its lifecycle state, title and latest task
-  // update.
-  class TaskStateDelegate {
+  // The owning task supplies its current state and handles reloads directly.
+  class TaskStateDelegate : public ActorSustainedPageModeManager::Delegate {
    public:
-    virtual ~TaskStateDelegate() = default;
-
-    // Returns the task's current state.
-    virtual ActorTaskState GetTaskState() const = 0;
+    ~TaskStateDelegate() override = default;
 
     // Returns the task's title.
     virtual const std::string& GetTaskTitle() const = 0;
@@ -94,6 +91,13 @@ class ActorTaskBackgroundWorker : public web::WebStateObserver {
   // Called when `web_state` is removed from the task's controlled WebStates.
   // The worker stops observing it.
   void OnWebStateRemoved(web::WebState* web_state);
+
+  // Handles the transition to zero foreground scenes. Takes an ordered copy
+  // because replacing a web view can mutate the controlled tabs. `get_status`
+  // synchronously checks the task and profile across each replacement.
+  void OnProfileEnteredBackground(
+      std::vector<base::WeakPtr<web::WebState>> web_states,
+      TaskBackgroundStatusQuery get_status);
 
   // Sets whether every scene of the profile is foreground active.
   void SetAllScenesForegroundActive(bool all_scenes_foreground_active);
@@ -160,6 +164,9 @@ class ActorTaskBackgroundWorker : public web::WebStateObserver {
 
   // The journal used for logging heartbeat failures.
   const raw_ref<AggregatedJournal> journal_;
+
+  // Evaluates background entry for this task's tabs only.
+  ActorSustainedPageModeManager sustained_page_mode_manager_;
 
   // Whether all scenes of the profile are currently active in the foreground.
   bool all_scenes_foreground_active_ = true;

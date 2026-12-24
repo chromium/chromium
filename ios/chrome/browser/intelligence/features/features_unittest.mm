@@ -596,16 +596,97 @@ TEST_F(ActorFeaturesTest, SustainedPageModeRequiresActorTools) {
 // Fixture without a task environment so sustained-page feature tests can scope
 // `base::test::ScopedFeatureList` overrides directly without racing worker
 // threads.
-class ActorSustainedPageModeFeaturesTest : public PlatformTest {};
+class ActorSustainedPageModeFeaturesTest : public PlatformTest {
+ protected:
+  // Returns the actor feature and its entry timing override.
+  static base::test::FeatureRefAndParams WithEntryTiming(const char* timing) {
+    return {kActorSustainedPageMode,
+            {{kActorSustainedPageModeEntryTimingParam, timing}}};
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+};
 
 // Tests that `IsActorSustainedPageModeEnabled()` returns false
 // when `web::features::kSustainedPageMode` is disabled.
 TEST_F(ActorSustainedPageModeFeaturesTest,
        SustainedPageModeRequiresWebFeature) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kActorTools, kActorSustainedPageMode},
-                                       {web::features::kSustainedPageMode});
+  feature_list_.InitWithFeatures({kActorTools, kActorSustainedPageMode},
+                                 {web::features::kSustainedPageMode});
   EXPECT_FALSE(IsActorSustainedPageModeEnabled());
+}
+
+// Tests that background entry is disabled by default.
+TEST_F(ActorSustainedPageModeFeaturesTest, EntryTimingDisabledByDefault) {
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kNever,
+            GetActorSustainedPageModeEntryTiming());
+}
+
+// Tests that enabled tabs enter on backgrounding unless configured otherwise.
+TEST_F(ActorSustainedPageModeFeaturesTest,
+       EntryTimingDefaultsToOnSceneBackgroundWhenEnabled) {
+  feature_list_.InitWithFeatures(
+      {web::features::kSustainedPageMode, kActorTools, kActorSustainedPageMode},
+      {});
+
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kOnSceneBackground,
+            GetActorSustainedPageModeEntryTiming());
+}
+
+// Tests that `on_scene_background` selects background entry.
+TEST_F(ActorSustainedPageModeFeaturesTest, EntryTimingOnSceneBackground) {
+  feature_list_.InitWithFeaturesAndParameters(
+      {{web::features::kSustainedPageMode, {}},
+       {kActorTools, {}},
+       WithEntryTiming(kActorSustainedPageModeEntryTimingOnSceneBackground)},
+      {});
+
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kOnSceneBackground,
+            GetActorSustainedPageModeEntryTiming());
+}
+
+// Tests that `never` prevents entry even when all features are enabled.
+TEST_F(ActorSustainedPageModeFeaturesTest, EntryTimingNever) {
+  feature_list_.InitWithFeaturesAndParameters(
+      {{web::features::kSustainedPageMode, {}},
+       {kActorTools, {}},
+       WithEntryTiming(kActorSustainedPageModeEntryTimingNever)},
+      {});
+
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kNever,
+            GetActorSustainedPageModeEntryTiming());
+}
+
+// Tests that the background entry option has no effect without actor tools.
+TEST_F(ActorSustainedPageModeFeaturesTest, EntryTimingRequiresActorTools) {
+  feature_list_.InitWithFeaturesAndParameters(
+      {{web::features::kSustainedPageMode, {}},
+       WithEntryTiming(kActorSustainedPageModeEntryTimingOnSceneBackground)},
+      {kActorTools});
+
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kNever,
+            GetActorSustainedPageModeEntryTiming());
+}
+
+// Tests that enabling only the web feature and actor tools prevents entry.
+TEST_F(ActorSustainedPageModeFeaturesTest, EntryTimingRequiresActorFeature) {
+  feature_list_.InitWithFeatures(
+      {web::features::kSustainedPageMode, kActorTools},
+      {kActorSustainedPageMode});
+
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kNever,
+            GetActorSustainedPageModeEntryTiming());
+}
+
+// Tests that the background entry option has no effect without the web feature.
+TEST_F(ActorSustainedPageModeFeaturesTest, EntryTimingRequiresWebFeature) {
+  feature_list_.InitWithFeaturesAndParameters(
+      {{kActorTools, {}},
+       WithEntryTiming(kActorSustainedPageModeEntryTimingOnSceneBackground)},
+      {web::features::kSustainedPageMode});
+
+  EXPECT_EQ(ActorSustainedPageModeEntryTiming::kNever,
+            GetActorSustainedPageModeEntryTiming());
 }
 
 // Tests that `IsActorSustainedPageModeEnabled()` returns true when

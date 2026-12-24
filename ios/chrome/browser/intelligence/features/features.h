@@ -336,6 +336,25 @@ BASE_DECLARE_FEATURE(kActorSustainedPageMode);
 // `kActorTools`, and `kActorSustainedPageMode`).
 bool IsActorSustainedPageModeEnabled();
 
+// Parameter name and values controlling when an already-open controlled tab
+// enters sustained page mode.
+inline constexpr char kActorSustainedPageModeEntryTimingParam[] =
+    "entry_timing";
+inline constexpr char kActorSustainedPageModeEntryTimingOnSceneBackground[] =
+    "on_scene_background";
+inline constexpr char kActorSustainedPageModeEntryTimingNever[] = "never";
+
+// When an already-open controlled tab in `kDefault` mode is reloaded into the
+// sustained page mode.
+enum class ActorSustainedPageModeEntryTiming {
+  kOnSceneBackground,
+  kNever,
+};
+
+// Returns when an already-open controlled tab is reloaded into the sustained
+// page mode, or `kNever` when the feature is disabled.
+ActorSustainedPageModeEntryTiming GetActorSustainedPageModeEntryTiming();
+
 // Feature flag for Model based page classification experiment.
 BASE_DECLARE_FEATURE(kModelBasedPageClassification);
 

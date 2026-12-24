@@ -8,7 +8,9 @@
 #import <string_view>
 
 #import "base/check.h"
+#import "base/check_deref.h"
 #import "base/functional/bind.h"
+#import "base/functional/function_ref.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
@@ -109,9 +111,10 @@ ActorTaskBackgroundWorker::ActorTaskBackgroundWorker(
     TaskStateDelegate* delegate,
     ActorTaskId task_id,
     AggregatedJournal& journal)
-    : delegate_(delegate), task_id_(task_id), journal_(journal) {
-  CHECK(delegate_);
-}
+    : delegate_(delegate),
+      task_id_(task_id),
+      journal_(journal),
+      sustained_page_mode_manager_(CHECK_DEREF(delegate)) {}
 
 ActorTaskBackgroundWorker::~ActorTaskBackgroundWorker() {
   heartbeat_timer_.Stop();
@@ -161,6 +164,13 @@ void ActorTaskBackgroundWorker::OnWebStateRemoved(web::WebState* web_state) {
     web_state_observations_.RemoveObservation(web_state);
   }
   UpdateHeartbeatTimer();
+}
+
+void ActorTaskBackgroundWorker::OnProfileEnteredBackground(
+    std::vector<base::WeakPtr<web::WebState>> web_states,
+    TaskBackgroundStatusQuery get_status) {
+  sustained_page_mode_manager_.OnProfileEnteredBackground(web_states,
+                                                          get_status);
 }
 
 void ActorTaskBackgroundWorker::SetAllScenesForegroundActive(

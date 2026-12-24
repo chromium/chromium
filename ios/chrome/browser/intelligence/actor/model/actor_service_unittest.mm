@@ -80,7 +80,9 @@
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -434,23 +436,37 @@ class ActivationRecorder : public WebStateListObserver {
       this};
 };
 
+// Returns `base_features` with `extra_features` appended.
+std::vector<base::test::FeatureRef> MergeFeatures(
+    std::vector<base::test::FeatureRef> base_features,
+    const std::vector<base::test::FeatureRef>& extra_features) {
+  base_features.insert(base_features.end(), extra_features.begin(),
+                       extra_features.end());
+
+  return base_features;
+}
+
 }  // namespace
 
 class ActorServiceTest : public PlatformTest {
  public:
+  // Backgrounding is disabled so that these tests do not exercise it; the
+  // worker and profile agent tests cover it.
   explicit ActorServiceTest(
       base::test::TaskEnvironment::TimeSource time_source =
-          base::test::TaskEnvironment::TimeSource::DEFAULT)
-      : task_environment_(time_source),
+          base::test::TaskEnvironment::TimeSource::DEFAULT,
+      std::vector<base::test::FeatureRef> extra_enabled_features = {},
+      std::vector<base::test::FeatureRef> extra_disabled_features = {})
+      : scoped_feature_list_(
+            MergeFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                          extra_enabled_features),
+            MergeFeatures({kEnableBackgroundContinuedProcessing},
+                          extra_disabled_features)),
+        task_environment_(time_source),
         web_client_(std::make_unique<web::FakeWebClient>()) {}
 
   void SetUp() override {
     PlatformTest::SetUp();
-    // Backgrounding is disabled so that these tests do not exercise it; the
-    // worker and profile agent tests cover it.
-    scoped_feature_list_.InitWithFeatures(
-        {kPageActionMenu, kActorTools, kGeminiActor},
-        {kEnableBackgroundContinuedProcessing});
 
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
@@ -698,6 +714,8 @@ class ActorServiceTest : public PlatformTest {
     return false;
   }
 
+  // Declared and initialized before `task_environment_` so feature overrides
+  // are active before thread-pool startup and outlive its shutdown.
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   NullEnterprisePolicyChecker null_policy_checker_;
@@ -5137,6 +5155,448 @@ TEST_F(ActorServiceTest, CloseTabActionOnOnlyControlledWebStateStopsTask) {
       base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
 
   browser_list->RemoveBrowser(test_browser.get());
+}
+
+// Fixture for the sustained page mode of controlled tabs.
+class ActorServiceSustainedPageModeTest : public ActorServiceTest {
+ protected:
+  explicit ActorServiceSustainedPageModeTest(
+      std::vector<base::test::FeatureRef> extra_enabled_features =
+          {web::features::kSustainedPageMode, kActorSustainedPageMode},
+      std::vector<base::test::FeatureRef> extra_disabled_features = {})
+      : ActorServiceTest(base::test::TaskEnvironment::TimeSource::DEFAULT,
+                         std::move(extra_enabled_features),
+                         std::move(extra_disabled_features)) {}
+
+  void SetUp() override {
+    ActorServiceTest::SetUp();
+    service_ = ActorServiceFactory::GetForProfile(profile_.get());
+    ASSERT_NE(service_, nullptr);
+  }
+
+  void TearDown() override {
+    service_ = nullptr;
+    ActorServiceTest::TearDown();
+    web_states_.clear();
+  }
+
+  // Creates a fake tab with `ActorTabHelper` that reloads when its mode
+  // changes, controlled by `task_id`. The fixture owns the tab.
+  ActorFakeWebState* AddControlledTab(ActorTaskId task_id) {
+    auto web_state = std::make_unique<ActorFakeWebState>();
+    ActorTabHelper::CreateForWebState(web_state.get());
+    web_state->SetSustainedPageModeChangeReloads(true);
+    ActorFakeWebState* web_state_ptr = web_state.get();
+    AddControlledWebState(service_, task_id, web_state_ptr);
+    web_states_.push_back(std::move(web_state));
+
+    return web_state_ptr;
+  }
+
+  // Tabs visited in order: two belonging to `task_id` and one to another task.
+  struct BackgroundTabs {
+    ActorTaskId task_id;
+    raw_ptr<ActorFakeWebState> first;
+    raw_ptr<ActorFakeWebState> second;
+    raw_ptr<ActorFakeWebState> other;
+  };
+
+  // Creates two active tasks to exercise reentrancy within and across tasks.
+  BackgroundTabs CreateBackgroundTabs() {
+    const ActorTaskId task_id = CreateTask(service_);
+
+    return {.task_id = task_id,
+            .first = AddControlledTab(task_id),
+            .second = AddControlledTab(task_id),
+            .other = AddControlledTab(CreateTask(service_))};
+  }
+
+  raw_ptr<ActorService> service_ = nullptr;
+  std::vector<std::unique_ptr<ActorFakeWebState>> web_states_;
+};
+
+// Fixture for controlled-tab sustained page mode with Chrome's feature
+// disabled while the web feature is enabled.
+class ActorServiceSustainedPageModeDisabledTest
+    : public ActorServiceSustainedPageModeTest {
+ protected:
+  ActorServiceSustainedPageModeDisabledTest()
+      : ActorServiceSustainedPageModeTest({web::features::kSustainedPageMode},
+                                          {kActorSustainedPageMode}) {}
+};
+
+// Tests that stopping the task during its first reload spares its remaining
+// tab without blocking a different active task.
+TEST_F(ActorServiceSustainedPageModeTest, StopDuringReloadSkipsRestOfTask) {
+  const BackgroundTabs tabs = CreateBackgroundTabs();
+  tabs.first->SetOnSetSustainedPageMode(
+      base::BindOnce(&ActorService::StopTask, service_->GetWeakPtr(),
+                     tabs.task_id, ActorTaskStoppedReason::kStoppedByUser));
+
+  service_->OnProfileEnteredBackground();
+
+  EXPECT_TRUE(tabs.first->IsLoading());
+  EXPECT_EQ(tabs.second->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+  EXPECT_TRUE(tabs.other->IsLoading());
+}
+
+// Tests that foregrounding during a reload cancels further reloads, but the
+// task still rejects actions based on the replaced page.
+TEST_F(ActorServiceSustainedPageModeTest, ForegroundDuringReloadStopsEntry) {
+  const BackgroundTabs tabs = CreateBackgroundTabs();
+  tabs.first->SetNavigationItemCount(1);
+  tabs.first->SetOnSetSustainedPageMode(base::BindOnce(
+      &ActorService::OnProfileEnteredForeground, service_->GetWeakPtr()));
+
+  service_->OnProfileEnteredBackground();
+
+  EXPECT_TRUE(tabs.first->IsLoading());
+  ASSERT_EQ(tabs.second->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+  EXPECT_EQ(tabs.other->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+  tabs.first->SetLoading(false);
+  const PerformActionsResult result =
+      PerformActions(service_, tabs.task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kFrameWentAway);
+}
+
+// Tests that shutting down the service during a reload ends the pass, even
+// when tabs outlive the workers that controlled them.
+TEST_F(ActorServiceSustainedPageModeTest, ShutdownDuringReloadStopsEntry) {
+  const BackgroundTabs tabs = CreateBackgroundTabs();
+  tabs.first->SetOnSetSustainedPageMode(
+      base::BindOnce(&ActorService::Shutdown, service_->GetWeakPtr()));
+
+  service_->OnProfileEnteredBackground();
+
+  EXPECT_TRUE(tabs.first->IsLoading());
+  EXPECT_EQ(tabs.second->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+  EXPECT_EQ(tabs.other->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+}
+
+// Tests that the transition is consumed even when a task controls no tabs.
+// A tab acquired in the background must wait for the next transition.
+TEST_F(ActorServiceSustainedPageModeTest, EmptyTaskWaitsForNextTransition) {
+  const ActorTaskId task_id = CreateTask(service_);
+  service_->OnProfileEnteredBackground();
+  EXPECT_TRUE(service_->IsProfileInBackgroundForTesting());
+
+  ActorFakeWebState* tab = AddControlledTab(task_id);
+  EXPECT_FALSE(tab->IsLoading());
+  service_->OnProfileEnteredBackground();
+  EXPECT_EQ(tab->sustained_page_mode(), web::SustainedPageMode::kDefault);
+
+  service_->OnProfileEnteredForeground();
+  service_->OnProfileEnteredBackground();
+  EXPECT_TRUE(tab->IsLoading());
+}
+
+// Tests that entering background while a task is stopping (before stop cleanup
+// drains) ignores its tab without reloading or changing its mode.
+TEST_F(ActorServiceSustainedPageModeTest, StoppedTaskTabIgnoredOnBackground) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+
+  service_->StopTask(task_id, ActorTaskStoppedReason::kTaskComplete);
+  ASSERT_TRUE(HasTask(service_, task_id));
+
+  service_->OnProfileEnteredBackground();
+  EXPECT_TRUE(service_->IsProfileInBackgroundForTesting());
+  EXPECT_FALSE(web_state->IsLoading());
+  EXPECT_EQ(web_state->sustained_page_mode(), web::SustainedPageMode::kDefault);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service_, task_id); }));
+}
+
+// Tests that entering background while a task is still being created (before
+// activation drains) ignores its initial tab while still reloading an active
+// task's tab.
+TEST_F(ActorServiceSustainedPageModeTest, CreatingTaskTabIgnoredOnBackground) {
+  ScopedTestBrowser test_browser(profile_.get());
+  auto pending_web_state = std::make_unique<ActorFakeWebState>();
+  ActorTabHelper::CreateForWebState(pending_web_state.get());
+  pending_web_state->SetSustainedPageModeChangeReloads(true);
+  ActorFakeWebState* pending_tab = pending_web_state.get();
+  test_browser.web_state_list()->InsertWebState(std::move(pending_web_state));
+
+  const ActorTaskId active_task = CreateTask(service_, "Foo");
+  ActorFakeWebState* active_tab = AddControlledTab(active_task);
+
+  const ActorTaskId creating_task =
+      EnqueueCreateTask(service_, "Bar", /*callback=*/{}, pending_tab);
+  ASSERT_TRUE(HasTask(service_, creating_task));
+
+  service_->OnProfileEnteredBackground();
+  EXPECT_FALSE(pending_tab->IsLoading());
+  EXPECT_EQ(pending_tab->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+  EXPECT_TRUE(active_tab->IsLoading());
+  EXPECT_EQ(active_tab->sustained_page_mode(), web::SustainedPageMode::kActive);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetTask(service_, creating_task) != nullptr; }));
+}
+
+// Tests that entering background with Chrome's feature disabled (and the web
+// flag enabled) does not change the tab's mode, reload it, or fail the
+// task's next action batch.
+TEST_F(ActorServiceSustainedPageModeDisabledTest,
+       BackgroundWithFeatureDisabledDoesNotTouchTab) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+
+  const PerformActionsResult initial_result =
+      PerformActions(service_, task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(initial_result.action_results.size(), 1u);
+  ASSERT_EQ(initial_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kOk);
+  ASSERT_EQ(service_->GetActiveTaskState(), ActorTaskState::kReflecting);
+
+  service_->OnProfileEnteredBackground();
+
+  EXPECT_TRUE(service_->IsProfileInBackgroundForTesting());
+  EXPECT_FALSE(web_state->IsLoading());
+  EXPECT_EQ(web_state->sustained_page_mode(), web::SustainedPageMode::kDefault);
+
+  const PerformActionsResult next_result =
+      PerformActions(service_, task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(next_result.action_results.size(), 1u);
+  EXPECT_EQ(next_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kOk);
+}
+
+// Tests that reloading a controlled tab on background entry while a task is
+// `kReflecting` causes the next `PerformActions()` to wait for the reload
+// and reply `kFrameWentAway` with a fresh tab observation.
+TEST_F(
+    ActorServiceSustainedPageModeTest,
+    BackgroundReloadWhileReflectingRepliesFrameWentAwayWithFreshObservation) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+  web_state->SetNavigationItemCount(1);
+
+  // Move the task to `kReflecting` via an initial action batch.
+  const PerformActionsResult initial_result = PerformActions(service_, task_id);
+  ASSERT_EQ(initial_result.page_contexts.size(), 1u);
+  ASSERT_EQ(service_->GetActiveTaskState(), ActorTaskState::kReflecting);
+
+  service_->OnProfileEnteredBackground();
+  ASSERT_EQ(web_state->sustained_page_mode(), web::SustainedPageMode::kActive);
+  ASSERT_TRUE(web_state->IsLoading());
+
+  base::test::TestFuture<PerformActionsResult> reload_future;
+  service_->PerformActions(task_id, {MakeSuccessfulActorAction()}, "Stale act",
+                           /*added_writable_mainframe_origins=*/{},
+                           reload_future.GetCallback());
+  FlushCurrentSequence();
+  EXPECT_FALSE(reload_future.IsReady());
+
+  web_state->SetLoading(false);
+  const PerformActionsResult& reload_result = reload_future.Get();
+  ASSERT_EQ(reload_result.action_results.size(), 1u);
+  EXPECT_EQ(reload_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kFrameWentAway);
+  ASSERT_EQ(reload_result.page_contexts.size(), 1u);
+  ASSERT_NE(reload_result.page_contexts[0], nullptr);
+  EXPECT_EQ(reload_result.page_contexts[0]->tab_id,
+            web_state->GetUniqueIdentifier());
+}
+
+// Tests that reloading a controlled tab on background entry mid-action fails
+// the in-flight batch with `kFrameWentAway`, waits for the reload, and returns
+// a fresh tab observation.
+TEST_F(ActorServiceSustainedPageModeTest,
+       BackgroundReloadMidActionRepliesFrameWentAwayWithFreshObservation) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+  web_state->SetNavigationItemCount(1);
+
+  optimization_guide::proto::Action long_wait_action;
+  long_wait_action.mutable_wait()->set_wait_time_ms(5000);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service_->PerformActions(task_id, {long_wait_action}, "In-flight",
+                           /*added_writable_mainframe_origins=*/{},
+                           act_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service_->GetActiveTaskState() == ActorTaskState::kActing;
+  }));
+
+  service_->OnProfileEnteredBackground();
+  ASSERT_EQ(web_state->sustained_page_mode(), web::SustainedPageMode::kActive);
+  ASSERT_TRUE(web_state->IsLoading());
+  FlushCurrentSequence();
+  EXPECT_FALSE(act_future.IsReady());
+
+  web_state->SetLoading(false);
+  const PerformActionsResult& act_result = act_future.Get();
+  ASSERT_EQ(act_result.action_results.size(), 1u);
+  EXPECT_EQ(act_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kFrameWentAway);
+  ASSERT_EQ(act_result.page_contexts.size(), 1u);
+  ASSERT_NE(act_result.page_contexts[0], nullptr);
+  EXPECT_EQ(act_result.page_contexts[0]->tab_id,
+            web_state->GetUniqueIdentifier());
+}
+
+// Tests that a tab controlled by a task waiting on the user is not reloaded on
+// background entry.
+TEST_F(ActorServiceSustainedPageModeTest,
+       WaitingOnUserTaskBlocksBackgroundReload) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+
+  // Move the task into `kReflecting`, then `kWaitingOnUser`.
+  const PerformActionsResult initial_result =
+      PerformActions(service_, task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(initial_result.action_results.size(), 1u);
+  ASSERT_EQ(initial_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kOk);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  service_->SetTaskInterventionDelegate(task_id, delegate);
+  InterruptFuture interrupt_future;
+  RequestConfirmation(service_, task_id, "Confirm", interrupt_future);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.requestConfirmationCalled; }));
+  ASSERT_EQ(GetTask(service_, task_id)->GetState(),
+            ActorTaskState::kWaitingOnUser);
+
+  service_->OnProfileEnteredBackground();
+
+  EXPECT_FALSE(web_state->IsLoading());
+  EXPECT_EQ(web_state->sustained_page_mode(), web::SustainedPageMode::kDefault);
+}
+
+// Tests that the tab of a user-paused task is not reloaded on background entry,
+// while the tab of another, unpaused task is.
+TEST_F(ActorServiceSustainedPageModeTest,
+       PausedTaskTabSkippedAndActiveTaskTabReloaded) {
+  const ActorTaskId paused_task = CreateTask(service_);
+  const ActorTaskId active_task = CreateTask(service_);
+  ActorFakeWebState* paused_tab = AddControlledTab(paused_task);
+  ActorFakeWebState* active_tab = AddControlledTab(active_task);
+
+  const PerformActionsResult initial_result =
+      PerformActions(service_, paused_task, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(initial_result.action_results.size(), 1u);
+  ASSERT_EQ(initial_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kOk);
+  service_->PauseTask(paused_task);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return GetTask(service_, paused_task)->GetState() ==
+           ActorTaskState::kPausedByUser;
+  }));
+
+  service_->OnProfileEnteredBackground();
+
+  EXPECT_FALSE(paused_tab->IsLoading());
+  EXPECT_EQ(paused_tab->sustained_page_mode(),
+            web::SustainedPageMode::kDefault);
+  EXPECT_TRUE(active_tab->IsLoading());
+  EXPECT_EQ(active_tab->sustained_page_mode(), web::SustainedPageMode::kActive);
+}
+
+// Tests that when a tab already controlled by a `kInit` task reloads on
+// background entry, the first `PerformActions()` fails once with
+// `kFrameWentAway` (because the client's initial observation came from before
+// the reload) and the following batch runs normally.
+TEST_F(ActorServiceSustainedPageModeTest,
+       BackgroundReloadInInitFailsFirstActWithFrameWentAwayOnce) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ASSERT_EQ(service_->GetActiveTaskState(), ActorTaskState::kInit);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+  web_state->SetNavigationItemCount(1);
+
+  service_->OnProfileEnteredBackground();
+  ASSERT_TRUE(web_state->IsLoading());
+  web_state->SetLoading(false);
+
+  const PerformActionsResult first_result =
+      PerformActions(service_, task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(first_result.action_results.size(), 1u);
+  EXPECT_EQ(first_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kFrameWentAway);
+
+  const PerformActionsResult second_result =
+      PerformActions(service_, task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(second_result.action_results.size(), 1u);
+  EXPECT_EQ(second_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kOk);
+}
+
+// Tests that a tab controlled by a task in direct user takeover
+// (`kPausedByActor`) is not reloaded on background entry.
+TEST_F(ActorServiceSustainedPageModeTest, TakeoverTaskBlocksBackgroundReload) {
+  const ActorTaskId task_id = CreateTask(service_);
+  ActorFakeWebState* web_state = AddControlledTab(task_id);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  service_->SetTaskInterventionDelegate(task_id, delegate);
+
+  InterruptFuture interrupt_future;
+  service_->InterruptTask(task_id, TakeoverInterrupt{.message = "Foo"},
+                          interrupt_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.requestUserTakeoverCalled; }));
+  [delegate runUserTakeoverStarted];
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return GetTask(service_, task_id)->GetState() ==
+           ActorTaskState::kPausedByActor;
+  }));
+
+  service_->OnProfileEnteredBackground();
+  EXPECT_FALSE(web_state->IsLoading());
+  EXPECT_EQ(web_state->sustained_page_mode(), web::SustainedPageMode::kDefault);
+
+  [delegate runUserTakeoverCompletion];
+  ASSERT_TRUE(interrupt_future.Get().has_value());
+}
+
+// Tests that after a `kInit` reload of the initial tab, replacing the initiator
+// and sending an empty `PerformActions()` batch (the single-CreateTab route)
+// succeeds with an observation and no manufactured failed action result, and
+// lets the following non-empty batch succeed.
+TEST_F(ActorServiceSustainedPageModeTest,
+       CreateTabMoveAfterInitReloadThenEmptyActionsSucceeds) {
+  ScopedTestBrowser test_browser(profile_.get());
+  auto initiator_owned = std::make_unique<ActorFakeWebState>();
+  initiator_owned->SetBrowserState(profile_.get());
+  ActorTabHelper::CreateForWebState(initiator_owned.get());
+  initiator_owned->SetSustainedPageModeChangeReloads(true);
+  initiator_owned->SetNavigationItemCount(1);
+  ActorFakeWebState* initiator = initiator_owned.get();
+  test_browser.web_state_list()->InsertWebState(
+      std::move(initiator_owned),
+      WebStateList::InsertionParams::AtIndex(0).Activate());
+
+  const ActorTaskId task_id = CreateTask(service_, "Foo", initiator);
+  ASSERT_EQ(service_->GetActiveTaskState(), ActorTaskState::kInit);
+
+  service_->OnProfileEnteredBackground();
+  ASSERT_TRUE(initiator->IsLoading());
+  initiator->SetLoading(false);
+
+  web::WebState* new_web_state = CreateActorWebState(
+      service_, task_id, initiator, {.replace_initiator = true});
+  ASSERT_NE(new_web_state, nullptr);
+
+  const PerformActionsResult empty_result = PerformActions(service_, task_id);
+  EXPECT_TRUE(empty_result.action_results.empty());
+  EXPECT_EQ(empty_result.page_contexts.size(), 1u);
+
+  const PerformActionsResult next_result =
+      PerformActions(service_, task_id, {MakeSuccessfulActorAction()});
+  ASSERT_EQ(next_result.action_results.size(), 1u);
+  EXPECT_EQ(next_result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kOk);
 }
 
 }  // namespace actor

@@ -28,6 +28,32 @@
 
 namespace actor {
 
+ActorFakeWebState::ActorFakeWebState() = default;
+
+ActorFakeWebState::~ActorFakeWebState() = default;
+
+void ActorFakeWebState::SetOnSetSustainedPageMode(base::OnceClosure callback) {
+  on_set_sustained_page_mode_ = std::move(callback);
+}
+
+bool ActorFakeWebState::SetSustainedPageMode(web::SustainedPageMode mode) {
+  const bool mode_changed = sustained_page_mode_ != mode;
+  sustained_page_mode_ = mode;
+  const bool should_reload = mode_changed && IsRealized() &&
+                             IsWebUsageEnabled() && !HasOpener() &&
+                             sustained_page_mode_change_reloads_;
+  if (should_reload) {
+    SetLoading(true);
+  }
+
+  if (on_set_sustained_page_mode_) {
+    base::OnceClosure callback = std::move(on_set_sustained_page_mode_);
+    std::move(callback).Run();
+  }
+
+  return should_reload;
+}
+
 CompletingFakeNavigationManager::CompletingFakeNavigationManager(
     web::FakeWebState* web_state)
     : web_state_(web_state) {}
@@ -349,6 +375,143 @@ void RunAlreadyPostedTasks() {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, run_loop.QuitClosure());
   run_loop.Run();
+}
+
+TestNavigationItem::TestNavigationItem(const GURL& url, bool has_post_data)
+    : delegate_(web::NavigationItem::Create()), has_post_data_(has_post_data) {
+  delegate_->SetURL(url);
+}
+
+TestNavigationItem::~TestNavigationItem() = default;
+
+int TestNavigationItem::GetUniqueID() const {
+  return delegate_->GetUniqueID();
+}
+
+void TestNavigationItem::SetOriginalRequestURL(const GURL& url) {
+  delegate_->SetOriginalRequestURL(url);
+}
+
+const GURL& TestNavigationItem::GetOriginalRequestURL() const {
+  return delegate_->GetOriginalRequestURL();
+}
+
+void TestNavigationItem::SetURL(const GURL& url) {
+  delegate_->SetURL(url);
+}
+
+const GURL& TestNavigationItem::GetURL() const {
+  return delegate_->GetURL();
+}
+
+void TestNavigationItem::SetReferrer(const web::Referrer& referrer) {
+  delegate_->SetReferrer(referrer);
+}
+
+const web::Referrer& TestNavigationItem::GetReferrer() const {
+  return delegate_->GetReferrer();
+}
+
+void TestNavigationItem::SetVirtualURL(const GURL& url) {
+  delegate_->SetVirtualURL(url);
+}
+
+const GURL& TestNavigationItem::GetVirtualURL() const {
+  return delegate_->GetVirtualURL();
+}
+
+void TestNavigationItem::SetTitle(const std::u16string& title) {
+  delegate_->SetTitle(title);
+}
+
+const std::u16string& TestNavigationItem::GetTitle() const {
+  return delegate_->GetTitle();
+}
+
+void TestNavigationItem::SetInternalScrollToTextFragment(
+    const std::optional<std::string>& internal_scroll_to_text_fragment) {
+  delegate_->SetInternalScrollToTextFragment(internal_scroll_to_text_fragment);
+}
+
+const std::optional<std::string>&
+TestNavigationItem::GetInternalScrollToTextFragment() const {
+  return delegate_->GetInternalScrollToTextFragment();
+}
+
+const std::u16string& TestNavigationItem::GetTitleForDisplay() const {
+  return delegate_->GetTitleForDisplay();
+}
+
+void TestNavigationItem::SetTransitionType(ui::PageTransition transition_type) {
+  delegate_->SetTransitionType(transition_type);
+}
+
+ui::PageTransition TestNavigationItem::GetTransitionType() const {
+  return delegate_->GetTransitionType();
+}
+
+const web::FaviconStatus& TestNavigationItem::GetFaviconStatus() const {
+  return delegate_->GetFaviconStatus();
+}
+
+void TestNavigationItem::SetFaviconStatus(
+    const web::FaviconStatus& favicon_status) {
+  delegate_->SetFaviconStatus(favicon_status);
+}
+
+const web::SSLStatus& TestNavigationItem::GetSSL() const {
+  return delegate_->GetSSL();
+}
+
+web::SSLStatus& TestNavigationItem::GetSSL() {
+  return delegate_->GetSSL();
+}
+
+void TestNavigationItem::SetTimestamp(base::Time timestamp) {
+  delegate_->SetTimestamp(timestamp);
+}
+
+base::Time TestNavigationItem::GetTimestamp() const {
+  return delegate_->GetTimestamp();
+}
+
+void TestNavigationItem::SetUserAgentType(web::UserAgentType type) {
+  delegate_->SetUserAgentType(type);
+}
+
+web::UserAgentType TestNavigationItem::GetUserAgentType() const {
+  return delegate_->GetUserAgentType();
+}
+
+void TestNavigationItem::SetSecurityScopedFileResource(NSData* data) {
+  delegate_->SetSecurityScopedFileResource(data);
+}
+
+NSData* TestNavigationItem::GetSecurityScopedFileResource() {
+  return delegate_->GetSecurityScopedFileResource();
+}
+
+bool TestNavigationItem::HasPostData() const {
+  return has_post_data_;
+}
+
+web::NavigationItem::HttpRequestHeaders*
+TestNavigationItem::GetHttpRequestHeaders() const {
+  return delegate_->GetHttpRequestHeaders();
+}
+
+void TestNavigationItem::AddHttpRequestHeaders(
+    HttpRequestHeaders* additional_headers) {
+  delegate_->AddHttpRequestHeaders(additional_headers);
+}
+
+web::HttpsUpgradeType TestNavigationItem::GetHttpsUpgradeType() const {
+  return delegate_->GetHttpsUpgradeType();
+}
+
+void TestNavigationItem::SetHttpsUpgradeType(
+    web::HttpsUpgradeType https_upgrade_type) {
+  delegate_->SetHttpsUpgradeType(https_upgrade_type);
 }
 
 }  // namespace actor

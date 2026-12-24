@@ -41,7 +41,6 @@ class WebState;
 
 namespace actor {
 
-class ActorSustainedPageModeManager;
 class ActorTask;
 class ActorTaskBackgroundWorker;
 class ActorToolRequest;
@@ -49,12 +48,13 @@ class ActorToolFactory;
 class AggregatedJournal;
 class ProfileContextResolver;
 struct ActorTaskOptions;
+enum class TaskBackgroundStatus;
 
 // Manages Actor task lifecycles and command dispatch on a single sequence.
 // Any method may be called from anywhere on that sequence, including observer,
 // delegate, and reply callbacks.
 //
-// Execution contract. Every method falls into one of four kinds:
+// Execution contract. Every method falls into one of five kinds:
 //
 // COMMANDS: async, FIFO per task, never run on the caller's stack.
 //   `CreateTask`, `CreateActorWebState`, `PerformActions`, `InterruptTask`,
@@ -77,10 +77,15 @@ struct ActorTaskOptions;
 //   Removed or cleared targets are never invoked again. `Add*Observer()`
 //   rejects nil; `Remove*Observer()` ignores nil.
 //
+// PROFILE LIFECYCLE: sync, bypasses the command queue.
+//   `OnProfileEnteredBackground`, `OnProfileEnteredForeground`.
+//   Background entry may reload controlled tabs and notify their tasks before
+//   returning. This does not wait for a grant of background execution time.
+//
 // GETTERS: sync, reflect only applied state (lag queued commands).
 //   Don't poll. Sequence via commands, react via callbacks and observers.
 //
-// Replies and notifications (all kinds): posted in causal order, run at most
+// Replies and observer notifications: posted in causal order, run at most
 // once, dropped on `Shutdown()`. Release reply-keyed state in your own
 // teardown, which precedes `Shutdown()`.
 //
@@ -141,6 +146,12 @@ class ActorService : public KeyedService,
   // similarly holds the reply in `kPausedByActor` until the user returns
   // control and replies `kTaskPaused` with a fresh observation (or the tool's
   // fallback error if no supporting intervention delegate is available).
+  // A sustained page mode reload during a batch preserves tool results queued
+  // for or held by the engine and stops remaining work with `kFrameWentAway`.
+  // The last action can succeed even if the reload loses page state. A reload
+  // between operations skips the next non-empty batch with one `kFrameWentAway`
+  // result, unless a pause notice takes precedence. An intervening observation
+  // from an empty batch or an interrupt consumes the reload notice.
   void PerformActions(
       ActorTaskId task_id,
       std::vector<optimization_guide::proto::Action> actions,
@@ -248,6 +259,9 @@ class ActorService : public KeyedService,
   GetWeakTaskBackgroundWorkers();
 
   // Notifies the service that the profile has no foreground scenes left.
+  // A reload restarts any pending action or interrupt observation. The task
+  // waits for loads it can already see, subject to the page-load timeout;
+  // the observation may precede a delayed load or see an incomplete page.
   void OnProfileEnteredBackground();
 
   // Notifies the service that a scene of the profile reached the foreground.
@@ -293,9 +307,6 @@ class ActorService : public KeyedService,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
 
-  // Tracks whether the profile is in the background.
-  std::unique_ptr<ActorSustainedPageModeManager> sustained_page_mode_manager_;
-
   // Task entries (creating, active, and stopping), keyed by task ID.
   std::map<ActorTaskId, ActorTaskEntry> tasks_;
 
@@ -305,6 +316,10 @@ class ActorService : public KeyedService,
   // Observers notified of task start and stop, held weakly.
   __strong PostedObserverList<id<ActorTaskLifecycleObserver>>*
       lifecycle_observers_;
+
+  // Whether the profile has no foreground scenes. Even an empty profile
+  // consumes the transition; tasks activated later wait for the next one.
+  bool profile_in_background_ = false;
 
   // Enqueues an active-only command (e.g. `PauseTask`, `ResumeTask`) for
   // `task_id`. Dropped immediately if `task_id` is unknown or already stopping.
@@ -399,6 +414,9 @@ class ActorService : public KeyedService,
   // Returns the active (not creating or stopping) task for `task_id`, or
   // nullptr.
   ActorTask* FindTask(ActorTaskId task_id);
+
+  // Returns the active membership and current profile visibility for `task_id`.
+  TaskBackgroundStatus GetTaskBackgroundStatus(ActorTaskId task_id);
 
   // Returns the ID of the task controlling `web_state`, or a null ID. Reflects
   // applied state only (lags queued commands) and includes stopping tasks until
