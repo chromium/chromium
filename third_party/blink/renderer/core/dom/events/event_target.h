@@ -307,6 +307,7 @@ class CORE_EXPORT EventTarget : public ScriptWrappable {
   DEFINE_ATTRIBUTE_EVENT_LISTENER(loadedmetadata, kLoadedmetadata)
   DEFINE_ATTRIBUTE_EVENT_LISTENER(loadstart, kLoadstart)
   DEFINE_ATTRIBUTE_EVENT_LISTENER(lostpointercapture, kLostpointercapture)
+  DEFINE_ATTRIBUTE_EVENT_LISTENER(monetization, kMonetization)
   DEFINE_ATTRIBUTE_EVENT_LISTENER(mousedown, kMousedown)
   DEFINE_ATTRIBUTE_EVENT_LISTENER(mouseenter, kMouseenter)
   DEFINE_ATTRIBUTE_EVENT_LISTENER(mouseleave, kMouseleave)

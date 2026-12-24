@@ -2020,6 +2020,7 @@ interface Document : Node
     getter onloadedmetadata
     getter onloadstart
     getter onlostpointercapture
+    getter onmonetization
     getter onmousedown
     getter onmouseenter
     getter onmouseleave
@@ -2255,6 +2256,7 @@ interface Document : Node
     setter onloadedmetadata
     setter onloadstart
     setter onlostpointercapture
+    setter onmonetization
     setter onmousedown
     setter onmouseenter
     setter onmouseleave
@@ -3949,6 +3951,7 @@ interface HTMLElement : Element
     getter onloadedmetadata
     getter onloadstart
     getter onlostpointercapture
+    getter onmonetization
     getter onmousedown
     getter onmouseenter
     getter onmouseleave
@@ -4100,6 +4103,7 @@ interface HTMLElement : Element
     setter onloadedmetadata
     setter onloadstart
     setter onlostpointercapture
+    setter onmonetization
     setter onmousedown
     setter onmouseenter
     setter onmouseleave
@@ -6039,6 +6043,7 @@ interface MathMLElement : Element
     getter onloadedmetadata
     getter onloadstart
     getter onlostpointercapture
+    getter onmonetization
     getter onmousedown
     getter onmouseenter
     getter onmouseleave
@@ -6159,6 +6164,7 @@ interface MathMLElement : Element
     setter onloadedmetadata
     setter onloadstart
     setter onlostpointercapture
+    setter onmonetization
     setter onmousedown
     setter onmouseenter
     setter onmouseleave
@@ -8458,6 +8464,7 @@ interface SVGElement : Element
     getter onloadedmetadata
     getter onloadstart
     getter onlostpointercapture
+    getter onmonetization
     getter onmousedown
     getter onmouseenter
     getter onmouseleave
@@ -8580,6 +8587,7 @@ interface SVGElement : Element
     setter onloadedmetadata
     setter onloadstart
     setter onlostpointercapture
+    setter onmonetization
     setter onmousedown
     setter onmouseenter
     setter onmouseleave
@@ -12719,6 +12727,7 @@ namespace console
     getter onlostpointercapture
     getter onmessage
     getter onmessageerror
+    getter onmonetization
     getter onmousedown
     getter onmouseenter
     getter onmouseleave
@@ -12949,6 +12958,7 @@ namespace console
     setter onlostpointercapture
     setter onmessage
     setter onmessageerror
+    setter onmonetization
     setter onmousedown
     setter onmouseenter
     setter onmouseleave

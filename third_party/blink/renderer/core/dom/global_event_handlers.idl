@@ -73,6 +73,7 @@ interface mixin GlobalEventHandlers {
   attribute EventHandler onloadeddata;
   attribute EventHandler onloadedmetadata;
   attribute EventHandler onloadstart;
+  [RuntimeEnabled=Monetization] attribute EventHandler onmonetization;
   attribute EventHandler onmousedown;
   [LegacyLenientThis] attribute EventHandler onmouseenter;
   [LegacyLenientThis] attribute EventHandler onmouseleave;
