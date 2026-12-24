@@ -35,6 +35,7 @@
 #include "base/test/test_future.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "media/base/audio_timestamp_helper.h"
 #include "media/base/container_names.h"
 #include "media/base/data_source.h"
 #include "media/base/decoder_buffer.h"
@@ -791,8 +792,6 @@ TEST_F(SymphoniaDemuxerTest, StopAbortsPendingRead) {
 // Like `FFmpegDemuxer`, a read error in the middle of the stream ends the
 // stream instead of failing playback, so a truncated file plays up to the point
 // where its data stops.
-// TODO(crbug.com/584374580): Also cover truncated FLAC, which Symphonia
-// currently reports as an empty stream.
 TEST_F(SymphoniaDemuxerTest, TruncatedFileEndsStreamAtReadError) {
   std::string contents;
   ASSERT_TRUE(
@@ -812,6 +811,39 @@ TEST_F(SymphoniaDemuxerTest, TruncatedFileEndsStreamAtReadError) {
   histogram_tester_.ExpectUniqueSample(
       "Media.Symphonia.Demuxer.ReadStatus.WAV",
       SymphoniaDemuxer::ReadOutcome::kTruncatedParseError, 1);
+}
+
+TEST_F(SymphoniaDemuxerTest, TruncatedFlacPlaysCompleteFrames) {
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(
+      GetTestDataFilePath("sine-s32-stereo.flac"), &contents));
+  // Cut the file in the third of its four frames. The first two frames are
+  // complete, so they should still play. A partial frame can't be decoded
+  // because its checksum is at the end, so it is dropped, like FFmpegDemuxer.
+  CreateDemuxerWithContents(
+      std::string_view(contents).substr(0, contents.size() * 2 / 3));
+
+  EXPECT_CALL(media_log_, DoAddLogRecordLogString(_)).Times(AnyNumber());
+  InitializeDemuxer();
+
+  SymphoniaDemuxerStream* stream = GetStream(DemuxerStream::AUDIO);
+  ASSERT_NE(stream, nullptr);
+  std::vector<base::TimeDelta> timestamps;
+  while (true) {
+    scoped_refptr<DecoderBuffer> buffer = ReadBuffer(stream);
+    ASSERT_NE(buffer, nullptr);
+    if (buffer->end_of_stream()) {
+      break;
+    }
+    timestamps.push_back(buffer->timestamp());
+  }
+  // `host_` is a `StrictMock`, so this also checks that no demuxer error is
+  // reported.
+  ASSERT_EQ(timestamps.size(), 2u);
+  EXPECT_EQ(timestamps[0], base::TimeDelta());
+  EXPECT_EQ(timestamps[1],
+            AudioTimestampHelper::FramesToTime(
+                4096, stream->audio_decoder_config().samples_per_second()));
 }
 
 // Going over the demuxer memory limit logs a message, ends the stream early
