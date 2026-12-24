@@ -4,8 +4,9 @@
 
 #include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 
-#include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
+#include <memory>
+#include <utility>
+
 #include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "cc/slim/layer.h"
@@ -21,6 +22,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace offscreen_rendering {
 
@@ -123,22 +125,16 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
           .ExtractDouble(),
       80.0);
 
-  auto offscreen_window = ui::WindowAndroid::CreateForTesting();
-  OffscreenRenderingManagerAndroid manager(offscreen_window->get(), 800, 600);
   scoped_refptr<cc::slim::Layer> original_parent =
       web_contents()->GetNativeView()->GetLayer()->parent();
+  ui::WindowAndroid* original_window =
+      web_contents()->GetTopLevelNativeWindow();
 
-  // 2. Start offscreen rendering -> Viz throttles BeginFrame to ~200ms cadence.
-  manager.StartOffscreenRendering(web_contents(), 800, 600);
-  base::ScopedClosureRunner restore_layer(base::BindOnce(
-      [](OffscreenRenderingManagerAndroid* mgr, content::WebContents* contents,
-         scoped_refptr<cc::slim::Layer> parent) {
-        mgr->StopOffscreenRendering(contents);
-        if (parent) {
-          parent->AddChild(contents->GetNativeView()->GetLayer());
-        }
-      },
-      &manager, web_contents(), original_parent));
+  // 2. Acquire offscreen rendering hold -> Viz throttles BeginFrame to ~200ms
+  // cadence.
+  ScopedOffscreenRenderingHold hold =
+      AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600));
+  ASSERT_TRUE(hold.IsActive());
 
   EXPECT_GE(content::EvalJs(web_contents(), kMeasureMinFrameIntervalScript)
                 .ExtractDouble(),
@@ -156,13 +152,121 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
                 .ExtractDouble(),
             150.0);
 
-  // 4. Stopping offscreen rendering and restoring the layer to the foreground
-  // compositor immediately restores unthrottled VSync rate.
-  restore_layer.RunAndReset();
+  // 4. Releasing the hold restores the original window and layer parent and
+  // immediately restores unthrottled VSync rate.
+  hold.Release();
+  EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
+  EXPECT_EQ(web_contents()->GetNativeView()->GetLayer()->parent(),
+            original_parent);
   EXPECT_LT(
       content::EvalJs(web_contents(), kWaitForUnthrottledFrameIntervalScript)
           .ExtractDouble(),
       80.0);
+}
+
+IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
+                       ScopedHoldLifecycleMoveAndLegacyShims) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+  ui::WindowAndroid* original_window =
+      web_contents()->GetTopLevelNativeWindow();
+  ASSERT_NE(original_window, nullptr);
+
+  // Default-constructed and null-WebContents holds are inactive.
+  ScopedOffscreenRenderingHold empty_hold;
+  EXPECT_FALSE(empty_hold.IsActive());
+  EXPECT_FALSE(static_cast<bool>(empty_hold));
+  EXPECT_EQ(empty_hold.web_contents(), nullptr);
+  empty_hold.Release();
+
+  ScopedOffscreenRenderingHold null_hold =
+      AcquireOffscreenRenderingHold(nullptr, gfx::Size(800, 600));
+  EXPECT_FALSE(null_hold.IsActive());
+
+  // Move construction and move assignment transfer ownership cleanly.
+  {
+    ScopedOffscreenRenderingHold hold1 =
+        AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600));
+    ASSERT_TRUE(hold1.IsActive());
+    EXPECT_EQ(hold1.web_contents(), web_contents());
+    EXPECT_NE(web_contents()->GetTopLevelNativeWindow(), original_window);
+    EXPECT_EQ(web_contents()->GetNativeView()->GetPhysicalBackingSize(),
+              gfx::Size(800, 600));
+
+    ScopedOffscreenRenderingHold moved_constructed(std::move(hold1));
+    EXPECT_FALSE(hold1.IsActive());  // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(hold1.web_contents(),  // NOLINT(bugprone-use-after-move)
+              nullptr);
+    EXPECT_TRUE(moved_constructed.IsActive());
+    EXPECT_EQ(moved_constructed.web_contents(), web_contents());
+
+    ScopedOffscreenRenderingHold hold2 =
+        AcquireOffscreenRenderingHold(web_contents(), gfx::Size(640, 480));
+    ASSERT_TRUE(hold2.IsActive());
+    EXPECT_EQ(web_contents()->GetNativeView()->GetPhysicalBackingSize(),
+              gfx::Size(640, 480));
+
+    hold2 = std::move(moved_constructed);
+    EXPECT_FALSE(
+        moved_constructed.IsActive());  // NOLINT(bugprone-use-after-move)
+    EXPECT_EQ(
+        moved_constructed.web_contents(),  // NOLINT(bugprone-use-after-move)
+        nullptr);
+    EXPECT_TRUE(hold2.IsActive());
+    EXPECT_EQ(hold2.web_contents(), web_contents());
+    EXPECT_EQ(web_contents()->GetNativeView()->GetPhysicalBackingSize(),
+              gfx::Size(800, 600));
+  }
+  // Scope exit releases the final hold and restores the original window.
+  EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
+
+  // Explicit Release() is idempotent and clears active state immediately.
+  ScopedOffscreenRenderingHold hold3 =
+      AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600));
+  ASSERT_TRUE(hold3.IsActive());
+  hold3.Release();
+  EXPECT_FALSE(hold3.IsActive());
+  EXPECT_EQ(hold3.web_contents(), nullptr);
+  EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
+  hold3.Release();
+
+  // Destroying a standalone WebContents auto-revokes its active hold.
+  {
+    std::unique_ptr<content::WebContents> standalone_contents =
+        content::WebContents::Create(content::WebContents::CreateParams(
+            web_contents()->GetBrowserContext()));
+    ScopedOffscreenRenderingHold standalone_hold =
+        AcquireOffscreenRenderingHold(standalone_contents.get(),
+                                      gfx::Size(800, 600));
+    ASSERT_TRUE(standalone_hold.IsActive());
+    EXPECT_EQ(standalone_hold.web_contents(), standalone_contents.get());
+
+    standalone_contents.reset();
+    EXPECT_FALSE(standalone_hold.IsActive());
+    EXPECT_FALSE(static_cast<bool>(standalone_hold));
+    EXPECT_EQ(standalone_hold.web_contents(), nullptr);
+  }
+
+  // Legacy shims are null-safe, idempotent, and release on Stop or WebContents
+  // destruction.
+  StartOffscreenRenderingForWebContents(nullptr);
+  StopOffscreenRenderingForWebContents(nullptr);
+
+  StartOffscreenRenderingForWebContents(web_contents());
+  EXPECT_NE(web_contents()->GetTopLevelNativeWindow(), original_window);
+  StartOffscreenRenderingForWebContents(web_contents());
+  EXPECT_NE(web_contents()->GetTopLevelNativeWindow(), original_window);
+
+  StopOffscreenRenderingForWebContents(web_contents());
+  EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
+  StopOffscreenRenderingForWebContents(web_contents());
+
+  std::unique_ptr<content::WebContents> legacy_standalone_contents =
+      content::WebContents::Create(content::WebContents::CreateParams(
+          web_contents()->GetBrowserContext()));
+  StartOffscreenRenderingForWebContents(legacy_standalone_contents.get());
+  EXPECT_NE(legacy_standalone_contents->GetTopLevelNativeWindow(), nullptr);
+  legacy_standalone_contents.reset();
 }
 
 }  // namespace offscreen_rendering

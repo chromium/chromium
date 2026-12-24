@@ -8,10 +8,12 @@
 #include <memory>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "cc/slim/layer.h"
 #include "chrome/browser/offscreen_rendering/android/offscreen_frame_rate_throttler.h"
 #include "content/public/browser/android/compositor.h"
 #include "content/public/browser/android/compositor_client.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -20,14 +22,65 @@ class WebContents;
 
 namespace ui {
 class WindowAndroid;
-}
+}  // namespace ui
 
 namespace offscreen_rendering {
 
-// Starts offscreen rendering for a standalone WebContents (e.g. Glic).
-void StartOffscreenRenderingForWebContents(content::WebContents* web_contents);
+// Move-only RAII token that keeps a WebContents attached to Android's shared
+// offscreen compositor until released, destroyed, or the page dies.
+// Acquiring, querying (`IsActive()`, `operator bool()`, `web_contents()`),
+// releasing, and destroying unreleased holds (including auto-revoked holds)
+// must run on `content::BrowserThread::UI`. Empty, moved-from, or released
+// holds may be destroyed on any thread.
+class ScopedOffscreenRenderingHold {
+ public:
+  ScopedOffscreenRenderingHold();
+  ScopedOffscreenRenderingHold(ScopedOffscreenRenderingHold&& other) noexcept;
+  ScopedOffscreenRenderingHold& operator=(ScopedOffscreenRenderingHold&& other);
+  ScopedOffscreenRenderingHold(const ScopedOffscreenRenderingHold&) = delete;
+  ScopedOffscreenRenderingHold& operator=(const ScopedOffscreenRenderingHold&) =
+      delete;
+  ~ScopedOffscreenRenderingHold();
 
-// Stops offscreen rendering for a standalone WebContents.
+  // Releases this caller's hold early. Safe to call multiple times.
+  void Release();
+
+  // Returns true if the underlying Java Hold is still active. Returns false if
+  // released, revoked, or Java is unavailable.
+  bool IsActive() const;
+
+  explicit operator bool() const;
+
+  // Returns the WebContents originally passed to AcquireOffscreenRenderingHold,
+  // or null if released or if that WebContents was destroyed.
+  content::WebContents* web_contents() const { return web_contents_.get(); }
+
+ private:
+  friend ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
+      content::WebContents* web_contents,
+      const gfx::Size& size);
+
+  ScopedOffscreenRenderingHold(
+      jni_zero::ScopedJavaGlobalRef<jobject> java_hold,
+      base::WeakPtr<content::WebContents> web_contents);
+
+  // TODO(crbug.com/560179581): Investigate alternatives to a JNI global ref per
+  // active hold (51,200 app-wide limit).
+  jni_zero::ScopedJavaGlobalRef<jobject> java_hold_;
+  base::WeakPtr<content::WebContents> web_contents_;
+};
+
+// Acquires a scoped offscreen rendering hold for `web_contents`.
+// If `size` is empty (width <= 0 or height <= 0), Java falls back to the
+// current display metrics size. Returns an inactive hold if `web_contents` is
+// null, destroyed, or Java is unavailable.
+ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
+    content::WebContents* web_contents,
+    const gfx::Size& size);
+
+// TODO(crbug.com/560179581): Remove once callers migrate to
+// AcquireOffscreenRenderingHold().
+void StartOffscreenRenderingForWebContents(content::WebContents* web_contents);
 void StopOffscreenRenderingForWebContents(content::WebContents* web_contents);
 
 // Manages an offscreen compositor and window for rendering WebContents

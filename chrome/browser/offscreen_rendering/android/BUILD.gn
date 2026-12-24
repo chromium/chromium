@@ -79,6 +79,7 @@ source_set("browser_tests") {
     "//net:test_support",
     "//testing/gtest",
     "//ui/android",
+    "//ui/gfx/geometry",
   ]
 }
 

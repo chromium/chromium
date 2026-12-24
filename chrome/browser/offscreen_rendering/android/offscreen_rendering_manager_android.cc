@@ -6,32 +6,165 @@
 
 #include <stdint.h>
 
+#include <memory>
+#include <utility>
+
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/supports_user_data.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_jni.h"
 #include "content/public/browser/android/compositor.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace offscreen_rendering {
 
+namespace {
+
+const void* const kLegacyOffscreenHoldUserDataKey =
+    &kLegacyOffscreenHoldUserDataKey;
+
+class LegacyOffscreenHoldData : public base::SupportsUserData::Data {
+ public:
+  explicit LegacyOffscreenHoldData(ScopedOffscreenRenderingHold hold)
+      : hold_(std::move(hold)) {}
+  ~LegacyOffscreenHoldData() override = default;
+
+  bool IsActive() const { return hold_.IsActive(); }
+
+ private:
+  ScopedOffscreenRenderingHold hold_;
+};
+
+}  // namespace
+
+ScopedOffscreenRenderingHold::ScopedOffscreenRenderingHold() = default;
+
+ScopedOffscreenRenderingHold::ScopedOffscreenRenderingHold(
+    jni_zero::ScopedJavaGlobalRef<jobject> java_hold,
+    base::WeakPtr<content::WebContents> web_contents)
+    : java_hold_(std::move(java_hold)),
+      web_contents_(std::move(web_contents)) {}
+
+ScopedOffscreenRenderingHold::ScopedOffscreenRenderingHold(
+    ScopedOffscreenRenderingHold&& other) noexcept
+    : java_hold_(std::move(other.java_hold_)),
+      web_contents_(std::move(other.web_contents_)) {
+  other.web_contents_.reset();
+}
+
+ScopedOffscreenRenderingHold& ScopedOffscreenRenderingHold::operator=(
+    ScopedOffscreenRenderingHold&& other) {
+  if (this != &other) {
+    ScopedOffscreenRenderingHold old(std::move(*this));
+    java_hold_ = std::move(other.java_hold_);
+    web_contents_ = std::move(other.web_contents_);
+    other.web_contents_.reset();
+  }
+  return *this;
+}
+
+ScopedOffscreenRenderingHold::~ScopedOffscreenRenderingHold() {
+  Release();
+}
+
+void ScopedOffscreenRenderingHold::Release() {
+  if (!java_hold_ && !web_contents_) {
+    return;
+  }
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  jni_zero::ScopedJavaGlobalRef<jobject> hold = std::move(java_hold_);
+  web_contents_.reset();
+  if (hold) {
+    if (jni_zero::GetVM() != nullptr) {
+      Java_OffscreenRenderingManager_releaseHoldFromNative(
+          jni_zero::AttachCurrentThread(), hold);
+    } else {
+      hold.Release();
+    }
+  }
+}
+
+bool ScopedOffscreenRenderingHold::IsActive() const {
+  if (!java_hold_ || jni_zero::GetVM() == nullptr) {
+    return false;
+  }
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  return Java_OffscreenRenderingManager_isHoldActiveFromNative(
+      jni_zero::AttachCurrentThread(), java_hold_);
+}
+
+ScopedOffscreenRenderingHold::operator bool() const {
+  return IsActive();
+}
+
+ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
+    content::WebContents* web_contents,
+    const gfx::Size& size) {
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!web_contents || web_contents->IsBeingDestroyed() ||
+      jni_zero::GetVM() == nullptr) {
+    return ScopedOffscreenRenderingHold();
+  }
+  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+      web_contents->GetJavaWebContents();
+  if (!java_web_contents) {
+    return ScopedOffscreenRenderingHold();
+  }
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      web_contents->GetWeakPtr();
+
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> local_hold =
+      Java_OffscreenRenderingManager_acquireHoldFromNative(
+          env, java_web_contents, size.width(), size.height());
+  if (!local_hold) {
+    return ScopedOffscreenRenderingHold();
+  }
+
+  return ScopedOffscreenRenderingHold(
+      jni_zero::ScopedJavaGlobalRef<jobject>(env, local_hold),
+      std::move(weak_web_contents));
+}
+
 void StartOffscreenRenderingForWebContents(content::WebContents* web_contents) {
-  if (web_contents && jni_zero::GetVM() != nullptr &&
-      web_contents->GetJavaWebContents()) {
-    OffscreenRenderingManagerJni::startOffscreenRenderingForWebContents(
-        jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!web_contents) {
+    return;
+  }
+  auto* existing = static_cast<LegacyOffscreenHoldData*>(
+      web_contents->GetUserData(kLegacyOffscreenHoldUserDataKey));
+  if (existing && existing->IsActive()) {
+    return;
+  }
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      web_contents->GetWeakPtr();
+  ScopedOffscreenRenderingHold hold =
+      AcquireOffscreenRenderingHold(web_contents, gfx::Size());
+  if (!weak_web_contents) {
+    return;
+  }
+  if (hold) {
+    weak_web_contents->SetUserData(
+        kLegacyOffscreenHoldUserDataKey,
+        std::make_unique<LegacyOffscreenHoldData>(std::move(hold)));
+  } else {
+    weak_web_contents->RemoveUserData(kLegacyOffscreenHoldUserDataKey);
   }
 }
 
 void StopOffscreenRenderingForWebContents(content::WebContents* web_contents) {
-  if (web_contents && jni_zero::GetVM() != nullptr &&
-      web_contents->GetJavaWebContents()) {
-    OffscreenRenderingManagerJni::stopOffscreenRenderingForWebContents(
-        jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
+  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!web_contents) {
+    return;
   }
+  web_contents->RemoveUserData(kLegacyOffscreenHoldUserDataKey);
 }
 
 OffscreenRenderingManagerAndroid::OffscreenRenderingManagerAndroid(

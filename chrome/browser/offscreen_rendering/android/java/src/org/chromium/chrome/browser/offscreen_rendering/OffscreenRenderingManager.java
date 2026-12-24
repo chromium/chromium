@@ -45,10 +45,11 @@ import java.util.Map;
  * UI-thread singleton that manages offscreen compositing for Android {@link WebContents}.
  *
  * <p>Callers request offscreen rendering by acquiring a scoped {@link Hold} via {@link #acquire}
- * and must call {@link Hold#close} when done. Multiple callers can hold the same {@link
- * WebContents} at once. The page stays attached until the last hold closes, and the newest active
- * hold controls the viewport size. Closing that hold restores the previous active hold's size.
- * Destroying the {@link WebContents} or owning {@link Tab} revokes all active holds for that page.
+ * (or {@code AcquireOffscreenRenderingHold} in C++) and must call {@link Hold#close} when done.
+ * Multiple callers can hold the same {@link WebContents} at once. The page stays attached until the
+ * last hold closes, and the newest active hold controls the viewport size. Closing that hold
+ * restores the previous active hold's size. Destroying the {@link WebContents} or owning {@link
+ * Tab} revokes all active holds for that page.
  *
  * <p>Callers pass a {@link WebContents} without checking whether a {@link Tab} owns it:
  *
@@ -144,30 +145,6 @@ public class OffscreenRenderingManager {
             sInstance = new OffscreenRenderingManager();
         }
         return sInstance;
-    }
-
-    /**
-     * Starts offscreen rendering for a standalone WebContents (e.g. Glic WebContents).
-     *
-     * @param webContents The WebContents to render offscreen.
-     */
-    @CalledByNative
-    public static void startOffscreenRenderingForWebContents(WebContents webContents) {
-        DisplayMetrics displayMetrics =
-                ContextUtils.getApplicationContext().getResources().getDisplayMetrics();
-        getInstance()
-                .startOffscreenRenderingForWebContents(
-                        webContents, displayMetrics.widthPixels, displayMetrics.heightPixels);
-    }
-
-    /**
-     * Stops offscreen rendering for a standalone WebContents.
-     *
-     * @param webContents The WebContents to stop rendering offscreen.
-     */
-    @CalledByNative
-    public static void stopOffscreenRenderingForWebContents(WebContents webContents) {
-        getInstance().stopOffscreenRendering(webContents);
     }
 
     /**
@@ -305,6 +282,24 @@ public class OffscreenRenderingManager {
         ensureOffscreenWindowInitialized();
         assert mOffscreenWindow != null;
         return mOffscreenWindow;
+    }
+
+    @CalledByNative
+    private static @Nullable Hold acquireHoldFromNative(
+            WebContents webContents, int width, int height) {
+        return getInstance().acquire(webContents, width, height);
+    }
+
+    @CalledByNative
+    private static void releaseHoldFromNative(@Nullable Hold hold) {
+        if (hold != null) {
+            hold.close();
+        }
+    }
+
+    @CalledByNative
+    private static boolean isHoldActiveFromNative(@Nullable Hold hold) {
+        return hold != null && hold.isActive();
     }
 
     private void ensureOffscreenWindowInitialized() {
