@@ -2556,6 +2556,21 @@ Keep consistent with active providers. Doesn't need to include every provider in
                  Unlike the Views variant, which waits for the next frame
                  that's presented, it's dropped if that frame isn't
                  presented."/>
+    <variant name="Views"
+        summary="Views omnibox input (native textfield), in the default mode
+                 (WebUI dropdown), classic Views (Views dropdown), or when a
+                 screen reader disables the Full WebUI omnibox
+                 (DisableFullWebuiOmniboxForScreenreaderUsers), recorded by
+                 the browser. End: the presentation time that
+                 ui::Compositor::RequestSuccessfulPresentationTimeForNextFrame()
+                 reports for the first frame that the window's compositor
+                 successfully presents after the omnibox is auto-focused with
+                 its caret. Dropped if the omnibox is blurred before that
+                 frame, as when the window is deactivated, minimized or
+                 hidden; if the window's compositor is hidden before that
+                 frame, as on macOS for a window on a Space that isn't
+                 visible; or if the window isn't shown or is closed when it's
+                 presented."/>
   </token>
 </histogram>
 

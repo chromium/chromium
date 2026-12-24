@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "base/metrics/histogram_base.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -1137,7 +1139,98 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
   }
 }
 
+TEST_F(OmniboxLatencyTrackerTest, RecordJourneyRecordsTimeUntilEnd) {
+  // Arrange
+  base::HistogramTester histograms;
+  const base::TimeTicks end = base::TimeTicks::Now();
+  const EndingJourney journey{.histogram_name = kViewsActivationToReady,
+                              .start_time = end - base::Seconds(25)};
+
+  // Act
+  OmniboxLatencyTracker::RecordJourney(journey, end);
+
+  // Assert: uses the same 1 ms to 1 hour, 100-bucket LongTimes100 layout as
+  // `MetricsReporter::OnUmaReportLongTimeSpan()`.
+  const std::vector<base::Bucket> buckets =
+      histograms.GetAllSamples(kViewsActivationToReady);
+  ASSERT_EQ(buckets.size(), 1u);
+  EXPECT_EQ(buckets[0].count, 1);
+  EXPECT_GT(buckets[0].min, base::Seconds(10).InMilliseconds());
+  EXPECT_LE(buckets[0].min, base::Seconds(25).InMilliseconds());
+  const base::HistogramBase* histogram =
+      base::StatisticsRecorder::FindHistogram(kViewsActivationToReady);
+  ASSERT_TRUE(histogram);
+  EXPECT_TRUE(histogram->HasConstructionArguments(
+      /*expected_minimum=*/1, /*expected_maximum=*/3'600'000,
+      /*expected_bucket_count=*/100));
+}
+
+TEST_F(OmniboxLatencyTrackerTest, RecordJourneyRecordsZeroDuration) {
+  // Arrange
+  base::HistogramTester histograms;
+  const base::TimeTicks start = base::TimeTicks::Now();
+  const EndingJourney journey{.histogram_name = kViewsActivationToReady,
+                              .start_time = start};
+
+  // Act
+  OmniboxLatencyTracker::RecordJourney(journey, start);
+
+  // Assert
+  histograms.ExpectUniqueTimeSample(kViewsActivationToReady, base::TimeDelta(),
+                                    1);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, RecordJourneyDropsInvalidSpans) {
+  // Arrange: spans with no start or that end before they start aren't real, and
+  // `MetricsReporter` drops both too.
+  base::HistogramTester histograms;
+  const base::TimeTicks now = base::TimeTicks::Now();
+
+  // Act
+  OmniboxLatencyTracker::RecordJourney(
+      EndingJourney{.histogram_name = kViewsActivationToReady,
+                    .start_time = now},
+      now - base::Milliseconds(1));
+  OmniboxLatencyTracker::RecordJourney(
+      EndingJourney{.histogram_name = kViewsActivationToReady,
+                    .start_time = base::TimeTicks()},
+      now);
+
+  // Assert
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+}
+
 #if defined(TEST_TRACE_PROCESSOR_ENABLED)
+TEST(OmniboxLatencyTrackerTraceTest, RecordJourneyTracesSlice) {
+  // Arrange
+  content::BrowserTaskEnvironment task_environment;
+  base::test::TracingEnvironment tracing_environment;
+  base::test::TestTraceProcessor trace_processor;
+  trace_processor.StartTrace("ui");
+  const base::TimeTicks end = base::TimeTicks::Now();
+  const EndingJourney journey{.histogram_name = kViewsActivationToReady,
+                              .start_time = end - base::Milliseconds(30)};
+
+  // Act
+  OmniboxLatencyTracker::RecordJourney(journey, end);
+
+  // Assert
+  const absl::Status status = trace_processor.StopAndParseTrace();
+  ASSERT_TRUE(status.ok()) << status.message();
+  const auto result = trace_processor.RunQuery(R"(
+    SELECT slice.name, track.name AS track_name, slice.dur
+    FROM slice JOIN track ON slice.track_id = track.id
+    WHERE slice.name = 'Omnibox.Latency.ActivationToReady.Views'
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(
+      result.value(),
+      testing::ElementsAre(
+          std::vector<std::string>{"name", "track_name", "dur"},
+          std::vector<std::string>{kViewsActivationToReady,
+                                   kViewsActivationToReady, "30000000"}));
+}
+
 TEST(OmniboxLatencyTrackerTraceTest, TransitionsTraceStatesAndDropReason) {
   // Arrange: an unshown startup window.
   content::BrowserTaskEnvironment task_environment;

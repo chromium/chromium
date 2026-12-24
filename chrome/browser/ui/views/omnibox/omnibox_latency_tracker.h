@@ -28,9 +28,9 @@ class WebContents;
 // focus, before that focus restore is over or, with the Full WebUI omnibox, at
 // the handoff once that's ready. So time before the activation, e.g. while the
 // window waits behind another app, isn't measured. The UI then records the
-// journey with the next presented frame that shows the omnibox focused (the
-// browser for Views, or the popup page for Full WebUI), and drops it if the
-// omnibox is blurred or the window isn't shown before that frame.
+// journey with the next presented frame that shows the omnibox focused (with
+// `RecordJourney()` for Views, or in the popup page for Full WebUI), and drops
+// it if the omnibox is blurred or the window isn't shown before that frame.
 //
 // The journey is a state machine. Each change goes through one transition,
 // which is traced with its drop reason, if any:
@@ -149,6 +149,14 @@ class OmniboxLatencyTracker {
       BrowserWindowInterface* browser,
       Ui ui,
       content::WebContents* contents);
+
+  // Records `journey`, which ended at `end`, the way
+  // `MetricsReporter::OnUmaReportLongTimeSpan()` records the Full WebUI
+  // omnibox's journeys: with the same buckets, and with a trace slice named
+  // after the histogram. Like it, drops spans with a null start or that end
+  // before they start.
+  // TODO(b/578627841): Share one implementation with `MetricsReporter`.
+  static void RecordJourney(const EndingJourney& journey, base::TimeTicks end);
 
   State GetStateForTesting() const { return state_; }
   // Returns why the journey was dropped, e.g. "not_auto_focused", or null if it

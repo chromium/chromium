@@ -3,14 +3,16 @@
 // found in the LICENSE file.
 
 // Tests how `OmniboxLatencyTracker` follows browser windows and records the
-// Full WebUI omnibox's ActivationToReady latency metric when the popup page
-// presents the frame showing its focused input state.
+// omnibox's ActivationToReady latency metrics: the Views omnibox's, which the
+// browser records, and the Full WebUI omnibox's, which the popup page records
+// when it presents the frame showing its focused input state.
 
 #include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check_deref.h"
 #include "base/functional/function_ref.h"
@@ -24,6 +26,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -48,6 +51,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/viz/common/frame_timing_details.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -56,9 +60,13 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/compositor/compositor.h"
+#include "ui/compositor/test/test_utils.h"
 #include "ui/events/event.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 namespace {
@@ -67,6 +75,8 @@ using State = OmniboxLatencyTracker::State;
 
 constexpr char kFullWebUIActivationToReady[] =
     "Omnibox.Latency.ActivationToReady.FullWebUI";
+constexpr char kViewsActivationToReady[] =
+    "Omnibox.Latency.ActivationToReady.Views";
 
 LocationBarView* GetLocationBarView(BrowserWindowInterface* browser) {
   return BrowserView::GetBrowserViewForBrowser(browser)->GetLocationBarView();
@@ -203,6 +213,18 @@ void WaitForJourneyToEnd(const base::HistogramTester& histograms,
         FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(50));
     run_loop.Run();
   }
+}
+
+// Waits until process-wide `histogram` has a sample, logging `browser`'s
+// latency state on failure.
+void WaitForSample(const base::HistogramTester& histograms,
+                   const std::string& histogram,
+                   BrowserWindowInterface* browser) {
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return histograms.GetHistogramSamplesSinceCreation(histogram)
+               ->TotalCount() > 0;
+  })) << histogram
+      << ": " << DescribeLatencyState(browser);
 }
 
 // Waits until a page gets direct user input, e.g. a click's mouse press.
@@ -406,6 +428,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIStartupTest,
 
   // Assert: no sample beyond the startup's, if it recorded one.
   histograms_.ExpectTotalCount(kFullWebUIActivationToReady, startup_samples);
+  histograms_.ExpectTotalCount(kViewsActivationToReady, 0);
   EXPECT_EQ(OmniboxLatencyTracker::From(browser())->GetStateForTesting(),
             State::kEnded);
   if (!recorded) {
@@ -595,7 +618,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIHandoffTest,
     ASSERT_NO_FATAL_FAILURE(LoadNewPopupPage());
   });
 
-  // Assert: `HandOffUntilRecorded()` checked the sample.
+  // Assert: `HandOffUntilRecorded()` checked the sample, and the Views omnibox
+  // recorded none.
+  histograms_.ExpectTotalCount(kViewsActivationToReady, 0);
   EXPECT_EQ(tracker->GetStateForTesting(), State::kEnded);
 }
 
@@ -645,6 +670,146 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIHandoffTest,
 
   // Assert: `HandOffUntilRecorded()` checked the sample.
   EXPECT_EQ(tracker->GetStateForTesting(), State::kEnded);
+}
+
+// Uses the Views omnibox (`webui_dropdown` selects the default WebUI dropdown
+// vs. classic Views). The test harness's first window is the startup window,
+// and opens an NTP.
+class OmniboxLatencyTrackerViewsStartupTestBase : public InProcessBrowserTest {
+ public:
+  explicit OmniboxLatencyTrackerViewsStartupTestBase(bool webui_dropdown) {
+    std::vector<base::test::FeatureRef> enabled_features;
+    std::vector<base::test::FeatureRef> disabled_features = {
+        omnibox::internal::kWebUIOmniboxFullPopup,
+        // Windows with the WebUI location bar, which replaces
+        // `LocationBarView`, have no tracker.
+        features::kWebUILocationBar,
+        features::kWebUIToolbar,
+        // Unused here. Creating its status icon after startup can hang the
+        // browser on macOS.
+        omnibox::kOmniboxEverywhere,
+    };
+    if (webui_dropdown) {
+      enabled_features.push_back(omnibox::internal::kWebUIOmniboxPopup);
+    } else {
+      disabled_features.push_back(omnibox::internal::kWebUIOmniboxPopup);
+    }
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+    // Open the startup page, an NTP, instead of about:blank.
+    set_open_about_blank_on_browser_launch(false);
+  }
+
+ protected:
+  // Clears the focus and opens another NTP in the startup window, which
+  // focuses the Views omnibox again, then waits for the next presented frame,
+  // which would record a second sample if that focus ended a journey.
+  void FocusOmniboxForSecondNtp() {
+    BrowserView* browser_view =
+        BrowserView::GetBrowserViewForBrowser(browser());
+    browser_view->GetFocusManager()->ClearFocus();
+    chrome::AddTabAt(browser(), GURL(), /*index=*/-1, /*foreground=*/true);
+    ASSERT_TRUE(GetLocationBarView(browser())->omnibox_view()->HasFocus());
+    browser_view->SchedulePaint();
+    ASSERT_TRUE(ui::WaitForNextFrameToBePresented(
+        browser_view->GetWidget()->GetCompositor()));
+  }
+
+  // Created before the browser starts, so that it sees the startup's samples.
+  base::HistogramTester histograms_;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class OmniboxLatencyTrackerViewsStartupTest
+    : public OmniboxLatencyTrackerViewsStartupTestBase {
+ public:
+  OmniboxLatencyTrackerViewsStartupTest()
+      : OmniboxLatencyTrackerViewsStartupTestBase(/*webui_dropdown=*/true) {}
+};
+
+class OmniboxLatencyTrackerClassicViewsStartupTest
+    : public OmniboxLatencyTrackerViewsStartupTestBase {
+ public:
+  OmniboxLatencyTrackerClassicViewsStartupTest()
+      : OmniboxLatencyTrackerViewsStartupTestBase(/*webui_dropdown=*/false) {}
+};
+
+// The startup window focuses the Views omnibox for its NTP and records
+// ActivationToReady once, without recording again when another NTP focuses it.
+IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerViewsStartupTest,
+                       StartupWindowRecordsActivationToReadyOnce) {
+  // Arrange: the test harness opened the startup window with an NTP, and
+  // activated it, which auto-focuses its omnibox.
+  WaitForSample(histograms_, kViewsActivationToReady, browser());
+  histograms_.ExpectTotalCount(kViewsActivationToReady, 1);
+
+  // Act: clear focus and open a second NTP, which focuses and presents the
+  // Views omnibox again.
+  ASSERT_NO_FATAL_FAILURE(FocusOmniboxForSecondNtp());
+
+  // Assert: still only the single startup sample.
+  histograms_.ExpectTotalCount(kViewsActivationToReady, 1);
+  histograms_.ExpectTotalCount(kFullWebUIActivationToReady, 0);
+  EXPECT_EQ(OmniboxLatencyTracker::From(browser())->GetStateForTesting(),
+            State::kEnded);
+}
+
+// Classic Views (`kWebUIOmniboxPopup` disabled) also records
+// `Omnibox.Latency.ActivationToReady.Views` once on startup, without recording
+// again when another NTP focuses the omnibox.
+IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerClassicViewsStartupTest,
+                       StartupWindowRecordsActivationToReadyOnce) {
+  // Arrange: the test harness opened the startup window with an NTP, and
+  // activated it, which auto-focuses its omnibox.
+  WaitForSample(histograms_, kViewsActivationToReady, browser());
+  histograms_.ExpectTotalCount(kViewsActivationToReady, 1);
+
+  // Act: clear focus and open a second NTP, which focuses and presents the
+  // Views omnibox again.
+  ASSERT_NO_FATAL_FAILURE(FocusOmniboxForSecondNtp());
+
+  // Assert: still only the single startup sample.
+  histograms_.ExpectTotalCount(kViewsActivationToReady, 1);
+  histograms_.ExpectTotalCount(kFullWebUIActivationToReady, 0);
+  EXPECT_EQ(OmniboxLatencyTracker::From(browser())->GetStateForTesting(),
+            State::kEnded);
+}
+
+// The journey is dropped if the omnibox is blurred before the frame that shows
+// its focus is presented, as when the window is deactivated, minimized or
+// hidden. The test clears the focus directly.
+IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerViewsStartupTest,
+                       BlurBeforeFramePresentedDropsJourney) {
+  // Arrange: the startup's journey has ended, nothing is focused, and a new
+  // journey with a start strictly before any in-flight frame is waiting.
+  WaitForSample(histograms_, kViewsActivationToReady, browser());
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  OmniboxViewViews* omnibox_view =
+      GetLocationBarView(browser())->omnibox_view();
+  browser_view->GetFocusManager()->ClearFocus();
+  OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(browser());
+  ASSERT_TRUE(tracker);
+  tracker->RestartJourneyForTesting(base::TimeTicks::Now() - base::Seconds(1));
+  base::HistogramTester histograms;
+
+  // Act: the omnibox is focused for the NTP, which ends the journey and hands
+  // it to `OmniboxViewViews`, and the omnibox is blurred before the next frame.
+  omnibox_view->RequestFocus();
+  ASSERT_TRUE(omnibox_view->HasFocus());
+  ASSERT_EQ(tracker->GetStateForTesting(), State::kEnded);
+  ASSERT_TRUE(omnibox_view->HasPendingLatencyJourneyForTesting());
+  browser_view->GetFocusManager()->ClearFocus();
+  EXPECT_FALSE(omnibox_view->HasPendingLatencyJourneyForTesting());
+
+  // Assert: the next presented frame records nothing.
+  base::test::TestFuture<const viz::FrameTimingDetails&> presented;
+  browser_view->GetWidget()
+      ->GetCompositor()
+      ->RequestSuccessfulPresentationTimeForNextFrame(presented.GetCallback());
+  browser_view->SchedulePaint();
+  ASSERT_TRUE(presented.Wait());
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
 }
 
 // Opens windows after the test harness's startup window.

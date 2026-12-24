@@ -11,11 +11,14 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
+#include "base/trace_event/trace_id_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/startup_metric_utils/browser/startup_metric_utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "third_party/perfetto/include/perfetto/tracing/string_helpers.h"
+#include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace {
 
@@ -191,6 +194,27 @@ OmniboxLatencyTracker::OnOmniboxFocused(BrowserWindowInterface* browser,
                                         content::WebContents* contents) {
   OmniboxLatencyTracker* tracker = From(browser);
   return tracker ? tracker->OnOmniboxFocused(ui, contents) : std::nullopt;
+}
+
+// static
+void OmniboxLatencyTracker::RecordJourney(const EndingJourney& journey,
+                                          base::TimeTicks end) {
+  CHECK(journey.histogram_name);
+  if (journey.start_time.is_null() || end < journey.start_time) {
+    return;
+  }
+  const base::TimeDelta time = end - journey.start_time;
+  base::UmaHistogramLongTimes100(journey.histogram_name, time);
+
+  // Each journey gets its own track, named after the histogram, so that
+  // overlapping journeys can't mis-nest.
+  const perfetto::NamedTrack track(
+      perfetto::DynamicString(journey.histogram_name),
+      base::trace_event::GetNextGlobalTraceId());
+  TRACE_EVENT_BEGIN("ui", perfetto::DynamicString(journey.histogram_name),
+                    track, journey.start_time, "latency_ms",
+                    time.InMillisecondsF());
+  TRACE_EVENT_END("ui", track, end);
 }
 
 void OmniboxLatencyTracker::SetHasApplicationStartForTesting(

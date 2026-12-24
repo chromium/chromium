@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -93,6 +94,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/url_fixer.h"
 #include "components/url_formatter/url_formatter.h"
+#include "components/viz/common/frame_timing_details.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/focused_node_details.h"
@@ -1894,17 +1896,29 @@ void OmniboxViewViews::OnFocus() {
     location_bar_view_->OnOmniboxFocused();
   }
 
-  // In Full WebUI mode, this textfield only holds the focus until the Full
-  // WebUI omnibox is ready, and the latency journey ends at the handoff once
-  // that one shows the focus.
-  if (location_bar_view_ && IsFullWebUIOmnibox() &&
-      !IsFullWebUIOmniboxReady()) {
-    // TODO(b/578627841): Rename the held-focus inputs in
-    // omnibox_latency_tracker.h, such as `OnFocusHeldForFullWebUI()` and
-    // `OnHeldFocusLost()`, to say "temporary focus", along with their callers
-    // and tests.
-    OmniboxLatencyTracker::OnFocusHeldForFullWebUI(
-        location_bar_view_->GetBrowser(), location_bar_view_->GetWebContents());
+  // The omnibox is now focused with its caret, which
+  // `OmniboxEditModel::OnSetFocus()` above made visible, so it can end a
+  // latency journey. In Full WebUI mode, this textfield only holds the focus
+  // until the Full WebUI omnibox is ready, and the journey ends at the handoff
+  // once that one shows the focus.
+  if (location_bar_view_) {
+    if (IsFullWebUIOmnibox()) {
+      if (!IsFullWebUIOmniboxReady()) {
+        // TODO(b/578627841): Rename the held-focus inputs in
+        // omnibox_latency_tracker.h, such as `OnFocusHeldForFullWebUI()`
+        // and `OnHeldFocusLost()`, to say "temporary focus", along with
+        // their callers and tests.
+        OmniboxLatencyTracker::OnFocusHeldForFullWebUI(
+            location_bar_view_->GetBrowser(),
+            location_bar_view_->GetWebContents());
+      }
+    } else if (const std::optional<OmniboxLatencyTracker::EndingJourney>
+                   journey = OmniboxLatencyTracker::OnOmniboxFocused(
+                       location_bar_view_->GetBrowser(),
+                       OmniboxLatencyTracker::Ui::kViews,
+                       location_bar_view_->GetWebContents())) {
+      RecordLatencyJourneyOnNextPresentation(*journey);
+    }
   }
 
   // When navigated to via Tab or Shift+Tab, open and focus the full WebUI
@@ -1917,6 +1931,14 @@ void OmniboxViewViews::OnFocus() {
 }
 
 void OmniboxViewViews::OnBlur() {
+  // The frame that a pending latency journey ends on would no longer show the
+  // omnibox focused. Deactivating, minimizing or hiding the window all blur
+  // it, and its compositor may not present again until the window is shown.
+  if (latency_journey_weak_factory_.HasWeakPtrs()) {
+    TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
+                        "reason", "omnibox_blurred");
+    latency_journey_weak_factory_.InvalidateWeakPtrs();
+  }
   views::Textfield::OnBlur();
   is_user_initiated_focus_ = false;
 
@@ -2101,6 +2123,49 @@ void OmniboxViewViews::ElideAndResetScrollPosition() {
   // whitespace to the left of the elision point.
   render_text->SetWhitespaceElision(false);
   render_text->SetDisplayOffset(0);
+}
+
+void OmniboxViewViews::RecordLatencyJourneyOnNextPresentation(
+    const OmniboxLatencyTracker::EndingJourney& journey) {
+  views::Widget* const widget = GetWidget();
+  ui::Compositor* const compositor = widget ? widget->GetCompositor() : nullptr;
+  if (!compositor) {
+    TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
+                        "histogram", journey.histogram_name, "reason",
+                        "no_compositor");
+    return;
+  }
+  // A hidden compositor produces no frames until it's shown again, which can be
+  // much later, as on macOS for a window on a Space that isn't visible, so the
+  // sample would include that wait.
+  if (!compositor->IsVisible()) {
+    TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
+                        "histogram", journey.histogram_name, "reason",
+                        "compositor_hidden");
+    return;
+  }
+  // Make sure that a frame is produced even if nothing visibly changed.
+  SchedulePaint();
+  compositor->RequestSuccessfulPresentationTimeForNextFrame(
+      base::BindOnce(&OmniboxViewViews::OnLatencyJourneyFramePresented,
+                     latency_journey_weak_factory_.GetWeakPtr(), journey));
+}
+
+void OmniboxViewViews::OnLatencyJourneyFramePresented(
+    const OmniboxLatencyTracker::EndingJourney& journey,
+    const viz::FrameTimingDetails& frame_timing_details) {
+  // The window can stop being shown without blurring the omnibox first, e.g.
+  // when it's closed.
+  const views::Widget* const widget = GetWidget();
+  if (!widget || widget->IsClosed() || !widget->IsVisible() ||
+      widget->IsMinimized()) {
+    TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
+                        "histogram", journey.histogram_name, "reason",
+                        "window_not_shown");
+    return;
+  }
+  OmniboxLatencyTracker::RecordJourney(
+      journey, frame_timing_details.presentation_feedback.timestamp);
 }
 
 bool OmniboxViewViews::SupportsEmoji() const {
@@ -2673,6 +2738,19 @@ void OmniboxViewViews::OnDidPresentCompositorFrame(
 
 void OmniboxViewViews::OnCompositingShuttingDown(ui::Compositor* compositor) {
   scoped_compositor_observation_.Reset();
+}
+
+void OmniboxViewViews::OnCompositorVisibilityChanged(ui::Compositor* compositor,
+                                                     bool visible) {
+  // Hiding the compositor stops its frames without blurring the omnibox, as on
+  // macOS when the window's Space stops being visible. The frame that a pending
+  // latency journey waits for would only come once the compositor is shown
+  // again.
+  if (!visible && latency_journey_weak_factory_.HasWeakPtrs()) {
+    TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
+                        "reason", "compositor_hidden");
+    latency_journey_weak_factory_.InvalidateWeakPtrs();
+  }
 }
 
 void OmniboxViewViews::OnTemplateURLServiceChanged() {

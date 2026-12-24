@@ -15,6 +15,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
 #include "base/time/time.h"
@@ -23,6 +24,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_context_menu_mixin.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_observer.h"
@@ -58,6 +60,10 @@ namespace ui {
 class InputMethod;
 class OSExchangeData;
 }  // namespace ui
+
+namespace viz {
+class FrameTimingDetails;
+}  // namespace viz
 
 // Stores omnibox state for each tab.
 struct OmniboxState : public base::SupportsUserData::Data {
@@ -221,6 +227,10 @@ class OmniboxViewViews
   const gfx::FontList& FontListForContextMenu() const override;
   bool IsContextMenuTextEditingCommandEnabled(int command_id) const override;
 
+  bool HasPendingLatencyJourneyForTesting() const {
+    return latency_journey_weak_factory_.HasWeakPtrs();
+  }
+
  protected:
   // OmniboxView:
   void UpdateSchemeStyle(const gfx::Range& range) override;
@@ -315,6 +325,19 @@ class OmniboxViewViews
   // Tail-elides the text and resets the scroll position, for when the
   // textfield stops being where the user edits text.
   void ElideAndResetScrollPosition();
+
+  // Records `journey`, which this textfield's focus ended, with the
+  // presentation time of the next frame that the window's compositor
+  // successfully presents, which shows that focus. The journey is dropped if
+  // the omnibox is blurred first, as when the window is deactivated, minimized
+  // or hidden; if the compositor is hidden first, which stops its frames, as on
+  // macOS for a window on a Space that isn't visible; or if the window isn't
+  // shown or is closed when that frame is presented.
+  void RecordLatencyJourneyOnNextPresentation(
+      const OmniboxLatencyTracker::EndingJourney& journey);
+  void OnLatencyJourneyFramePresented(
+      const OmniboxLatencyTracker::EndingJourney& journey,
+      const viz::FrameTimingDetails& frame_timing_details);
 
   void SetAccessibilityLabel(const std::u16string& display_text,
                              const AutocompleteMatch& match,
@@ -423,6 +446,8 @@ class OmniboxViewViews
       uint32_t frame_token,
       const gfx::PresentationFeedback& feedback) override;
   void OnCompositingShuttingDown(ui::Compositor* compositor) override;
+  void OnCompositorVisibilityChanged(ui::Compositor* compositor,
+                                     bool visible) override;
 
   // TemplateURLServiceObserver:
   void OnTemplateURLServiceChanged() override;
@@ -569,6 +594,10 @@ class OmniboxViewViews
 
   PrefChangeRegistrar pref_change_registrar_;
 
+  // Invalidated when the omnibox is blurred or its compositor is hidden, which
+  // drops the latency journey whose frame is pending. Do not bind non-journey
+  // callbacks to this factory.
+  base::WeakPtrFactory<OmniboxViewViews> latency_journey_weak_factory_{this};
   base::WeakPtrFactory<OmniboxViewViews> weak_factory_{this};
 };
 

@@ -20,6 +20,7 @@
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "build/build_config.h"
@@ -42,6 +43,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/omnibox/browser/test_location_bar_model.h"
+#include "components/viz/common/frame_timing_details.h"
 #include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/test/test_renderer_host.h"
@@ -57,6 +59,8 @@
 #include "ui/base/ime/input_method.h"
 #include "ui/base/ime/text_edit_commands.h"
 #include "ui/base/interaction/element_tracker.h"
+#include "ui/compositor/compositor.h"
+#include "ui/compositor/test/test_utils.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/gfx/geometry/rect.h"
@@ -139,6 +143,8 @@ class TestingOmniboxView : public OmniboxViewViews {
 
   using OmniboxView::OnInlineAutocompleteTextMaybeChanged;
 
+  using OmniboxViewViews::OnLatencyJourneyFramePresented;
+  using OmniboxViewViews::RecordLatencyJourneyOnNextPresentation;
   using OmniboxViewViews::SetTextAndSelectedRange;
   using OmniboxViewViews::SkipDefaultKeyEventProcessing;
   using OmniboxViewViews::UpdateSelectionClipboard;
@@ -2477,4 +2483,231 @@ TEST_F(OmniboxViewViewsTest,
 
   EXPECT_FALSE(omnibox_view()->HasFocus());
   EXPECT_FALSE(omnibox_controller()->edit_model()->has_focus());
+}
+
+namespace {
+
+constexpr char kViewsActivationToReady[] =
+    "Omnibox.Latency.ActivationToReady.Views";
+
+// A Views journey that started a second ago.
+OmniboxLatencyTracker::EndingJourney MakeViewsJourney() {
+  return {.histogram_name = kViewsActivationToReady,
+          .start_time = base::TimeTicks::Now() - base::Seconds(1)};
+}
+
+// A frame presented 25 ms after `journey` started.
+viz::FrameTimingDetails MakePresentedFrame(
+    const OmniboxLatencyTracker::EndingJourney& journey) {
+  viz::FrameTimingDetails details;
+  details.presentation_feedback.timestamp =
+      journey.start_time + base::Milliseconds(25);
+  return details;
+}
+
+}  // namespace
+
+// Without a widget, there's no compositor to wait on, and a frame reported
+// anyway records nothing.
+TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWithoutWidget) {
+  // Arrange
+  base::HistogramTester histograms;
+  const OmniboxLatencyTracker::EndingJourney journey = MakeViewsJourney();
+  OmniboxController detached_controller(std::make_unique<ChromeOmniboxClient>(
+      location_bar(), nullptr, profile()));
+  TestingOmniboxView detached_view(/*popup_window_mode=*/false,
+                                   &detached_controller);
+  detached_view.Init();
+
+  // Act
+  detached_view.RecordLatencyJourneyOnNextPresentation(journey);
+  const bool pending = detached_view.HasPendingLatencyJourneyForTesting();
+  detached_view.OnLatencyJourneyFramePresented(journey,
+                                               MakePresentedFrame(journey));
+
+  // Assert
+  EXPECT_FALSE(pending);
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+}
+
+// A frame presented while the window is hidden records nothing.
+TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenWidgetHidden) {
+  // Arrange
+  base::HistogramTester histograms;
+  const OmniboxLatencyTracker::EndingJourney journey = MakeViewsJourney();
+  views::Widget* widget = omnibox_view()->GetWidget();
+  ASSERT_TRUE(widget);
+  widget->Hide();
+  ASSERT_FALSE(widget->IsVisible());
+
+  // Act
+  omnibox_view()->OnLatencyJourneyFramePresented(journey,
+                                                 MakePresentedFrame(journey));
+
+  // Assert
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+}
+
+// A frame presented while the window is minimized records nothing.
+TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenWidgetMinimized) {
+#if BUILDFLAG(IS_MAC)
+  GTEST_SKIP() << "Widget::Minimize() is asynchronous on macOS, a round trip "
+                  "with the Dock. A minimized window isn't visible there, so "
+                  "RecordLatencyJourneyDropsWhenWidgetHidden covers its drop.";
+#else
+  // Arrange
+  base::HistogramTester histograms;
+  const OmniboxLatencyTracker::EndingJourney journey = MakeViewsJourney();
+  views::Widget* widget = omnibox_view()->GetWidget();
+  ASSERT_TRUE(widget);
+  widget->Minimize();
+  ASSERT_TRUE(widget->IsMinimized());
+
+  // Act
+  omnibox_view()->OnLatencyJourneyFramePresented(journey,
+                                                 MakePresentedFrame(journey));
+
+  // Assert
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+#endif
+}
+
+// A frame presented after the window is closed records nothing.
+TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenWidgetClosed) {
+  // Arrange
+  base::HistogramTester histograms;
+  const OmniboxLatencyTracker::EndingJourney journey = MakeViewsJourney();
+  views::Widget* widget = omnibox_view()->GetWidget();
+  ASSERT_TRUE(widget);
+  widget->Close();
+  ASSERT_TRUE(widget->IsClosed());
+
+  // Act
+  omnibox_view()->OnLatencyJourneyFramePresented(journey,
+                                                 MakePresentedFrame(journey));
+
+  // Assert
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+}
+
+// A compositor that's hidden before the frame, as on macOS when the window's
+// Space stops being visible, drops the journey rather than recording the wait
+// until the compositor is shown again.
+TEST_F(OmniboxViewViewsTest,
+       RecordLatencyJourneyDropsWhenCompositorHiddenBeforeFrame) {
+  // Arrange
+  base::HistogramTester histograms;
+  ui::Compositor* compositor = omnibox_view()->GetWidget()->GetCompositor();
+  omnibox_view()->RecordLatencyJourneyOnNextPresentation(MakeViewsJourney());
+  ASSERT_TRUE(omnibox_view()->HasPendingLatencyJourneyForTesting());
+
+  // Act: hide the compositor before its next frame, then show it again and
+  // present a frame. No timeout: with this fixture's mock time, a timeout's
+  // timer would fire as soon as the main thread is idle.
+  compositor->SetVisible(false);
+  const bool pending_while_hidden =
+      omnibox_view()->HasPendingLatencyJourneyForTesting();
+  compositor->SetVisible(true);
+  omnibox_view()->SchedulePaint();
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(compositor));
+
+  // Assert
+  EXPECT_FALSE(pending_while_hidden);
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+}
+
+// A journey that ends while the compositor is hidden doesn't wait for the
+// frame after the compositor is shown again.
+TEST_F(OmniboxViewViewsTest,
+       RecordLatencyJourneyDropsWhenCompositorAlreadyHidden) {
+  // Arrange
+  base::HistogramTester histograms;
+  ui::Compositor* compositor = omnibox_view()->GetWidget()->GetCompositor();
+  compositor->SetVisible(false);
+
+  // Act
+  omnibox_view()->RecordLatencyJourneyOnNextPresentation(MakeViewsJourney());
+  const bool pending = omnibox_view()->HasPendingLatencyJourneyForTesting();
+  compositor->SetVisible(true);
+  omnibox_view()->SchedulePaint();
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(compositor));
+
+  // Assert
+  EXPECT_FALSE(pending);
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+}
+
+TEST_F(OmniboxViewViewsTest,
+       RecordLatencyJourneyDropsWhenViewDestroyedBeforeFrame) {
+  // Arrange
+  constexpr char kHistogram[] = "Omnibox.Latency.ActivationToReady.Views";
+  base::HistogramTester histograms;
+  const OmniboxLatencyTracker::EndingJourney journey{
+      .histogram_name = kHistogram,
+      .start_time = base::TimeTicks::Now() - base::Seconds(1)};
+  OmniboxController extra_controller(std::make_unique<ChromeOmniboxClient>(
+      location_bar(), nullptr, profile()));
+  std::unique_ptr<views::Widget> extra_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  extra_widget->Show();
+  TestingOmniboxView* extra_view =
+      extra_widget->SetContentsView(std::make_unique<TestingOmniboxView>(
+          /*popup_window_mode=*/false, &extra_controller));
+  extra_view->Init();
+  extra_view->RecordLatencyJourneyOnNextPresentation(journey);
+  ASSERT_TRUE(extra_view->HasPendingLatencyJourneyForTesting());
+
+  // Act: destroy `extra_view` before `extra_widget` presents its next frame.
+  if (extra_view->GetInputMethod()) {
+    extra_view->GetInputMethod()->DetachTextInputClient(extra_view);
+  }
+  extra_widget->SetContentsView(std::make_unique<views::View>());
+  extra_widget->GetContentsView()->SchedulePaint();
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(extra_widget->GetCompositor()));
+  extra_widget.reset();
+
+  // Assert
+  histograms.ExpectTotalCount(kHistogram, 0);
+}
+
+TEST_F(OmniboxViewViewsTest,
+       RecordLatencyJourneyUsesPresentationFeedbackTimestamp) {
+  // Arrange
+  constexpr char kHistogram[] = "Omnibox.Latency.ActivationToReady.Views";
+  base::HistogramTester histograms;
+  const base::TimeTicks start = base::TimeTicks::Now() - base::Seconds(10);
+  const OmniboxLatencyTracker::EndingJourney journey{
+      .histogram_name = kHistogram, .start_time = start};
+  viz::FrameTimingDetails details;
+  details.presentation_feedback.timestamp = start + base::Milliseconds(42);
+
+  // Act
+  omnibox_view()->OnLatencyJourneyFramePresented(journey, details);
+
+  // Assert: records 42 ms from `presentation_feedback.timestamp`, not `Now()`.
+  histograms.ExpectUniqueTimeSample(kHistogram, base::Milliseconds(42), 1);
+}
+
+TEST_F(OmniboxViewViewsTest,
+       RecordLatencyJourneySchedulesPaintWhenCompositorIdle) {
+  // Arrange: settle the initial widget show frame so the compositor is idle.
+  constexpr char kHistogram[] = "Omnibox.Latency.ActivationToReady.Views";
+  views::Widget* widget = omnibox_view()->GetWidget();
+  ASSERT_TRUE(widget);
+  widget->GetContentsView()->SchedulePaint();
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(widget->GetCompositor()));
+
+  base::HistogramTester histograms;
+  const OmniboxLatencyTracker::EndingJourney journey{
+      .histogram_name = kHistogram,
+      .start_time = base::TimeTicks::Now() - base::Seconds(1)};
+
+  // Act: arm presentation recording without any external `SchedulePaint()`.
+  // No timeout: with this fixture's mock time, a timeout's timer would fire as
+  // soon as the main thread is idle, before the frame is presented.
+  omnibox_view()->RecordLatencyJourneyOnNextPresentation(journey);
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(widget->GetCompositor()));
+
+  // Assert
+  histograms.ExpectTotalCount(kHistogram, 1);
 }
