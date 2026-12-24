@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "components/pdf/renderer/pdf_accessibility_layout_heuristics.h"
+#include "components/pdf/renderer/pdf_accessibility_list_detector.h"
 #include "components/pdf/renderer/pdf_accessibility_table_detector.h"
 #include "pdf/accessibility_structs.h"
 #include "services/screen_ai/buildflags/buildflags.h"
@@ -34,68 +35,6 @@ struct AXNodeData;
 namespace pdf {
 
 class PdfAccessibilityTreeBuilder;
-struct ListMarkerKind;
-
-// The type of an ordered list marker. Markers of different types (e.g. "1." and
-// "(1)") don't join the same list.
-struct OrderedMarkerType {
-  enum class CounterStyle {
-    // "1", "2", "3", ...
-    kDecimal,
-    // ASCII "a", "b", "c", ...
-    kLowerAlpha,
-    // ASCII "i", "ii", "iii", ...
-    kLowerRoman,
-  };
-
-  friend bool operator==(const OrderedMarkerType&,
-                         const OrderedMarkerType&) = default;
-
-  CounterStyle counter_style = CounterStyle::kDecimal;
-  // Whether the marker is wrapped in parentheses, e.g. "(1)".
-  //
-  // If not, the marker ends with a delimiter instead, e.g. "1." or "1)". All
-  // delimiters count as the same type.
-  bool parenthesized = false;
-};
-
-// An ordered list marker.
-struct OrderedMarker {
-  // The marker's position in its list, not its text, e.g. 2 for "2.", "b)" or
-  // "ii.".
-  int value = 0;
-  OrderedMarkerType type;
-};
-
-// One nesting level of the list being built: the top-level list, or a sublist
-// inside an item of the level above. A level stays active, accepting new items,
-// until a marker outdents past it or a non-list block ends the list.
-//
-// Levels are determined only by marker indentation, not by glyph, so a marker
-// whose glyph changes (e.g. "•" to "‣") at the same indent is a sibling item.
-struct ListLevel {
-  raw_ptr<ui::AXNodeData> list;
-  // The x-coordinate, in page pixels, of this level's first marker. Only
-  // markers that start a new line are compared against it; mid-line bullets
-  // stay in the current item's text.
-  float marker_x = 0.0f;
-  // The most recent `kListItem` at this level. A deeper marker opens a
-  // nested list inside it.
-  raw_ptr<ui::AXNodeData> last_item;
-  // The x-coordinate, in page pixels, where `last_item`'s text starts.
-  float item_text_x = 0.0f;
-  // Page character index where `last_item`'s text starts, after its marker.
-  size_t last_item_start_char_index = 0;
-  // Character counts of this level's ended items, excluding markers and
-  // nested lists.
-  std::vector<size_t> item_char_counts;
-  // The most recent item's marker if this is an ordered list; unset for an
-  // unordered list. A marker of another type can't join this level.
-  std::optional<OrderedMarker> last_ordered_marker;
-  // Deepest level count reached under this list, including itself. Only
-  // tracked on the top-level list.
-  size_t max_nesting_depth = 1;
-};
 
 // Heuristic-based accessibility tree building for untagged PDFs.
 //

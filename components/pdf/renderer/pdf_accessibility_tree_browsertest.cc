@@ -6589,31 +6589,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicUnorderedListPrivateUseMarkerNames) {
       {"• ", "▪ ", "● ", "• "});
 }
 
-TEST_F(PdfAccessibilityTreeTest, HeuristicUnorderedListArrowAndShapeMarkers) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"▶", "Item 1", "►", "Item 2", "◆", "Item 3", "◗ Item 4"},
-      {
-          gfx::RectF(30.0f, 44.0f, 4.0f, 4.0f),
-          gfx::RectF(45.0f, 40.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 57.0f, 4.0f, 4.0f),
-          gfx::RectF(45.0f, 53.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 70.0f, 4.0f, 4.0f),
-          gfx::RectF(45.0f, 66.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 79.0f, 80.0f, 12.0f),
-      });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckUnorderedList(page->GetChildAtIndex(0u),
-                     {"Item 1", "Item 2", "Item 3", "Item 4"},
-                     {"▶ ", "► ", "◆ ", "◗ "});
-}
-
 // Uses run positions from an Italian LaTeX document, with placeholder text.
 //
 // LaTeX can draw the grave accent of "È" as its own tiny "`" run. PDFium emits
@@ -6896,25 +6871,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicUnorderedListRtlIgnored) {
   ASSERT_EQ(1u, page->GetChildCount());
 
   CheckParagraph(page->GetChildAtIndex(0u), "•Item 1");
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicUnorderedListConsecutiveMarkers) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // A row of markers with no item text is decorative, not a list.
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"•", "•", "•"}, {
-                           gfx::RectF(30.0f, 44.0f, 4.0f, 4.0f),
-                           gfx::RectF(40.0f, 44.0f, 4.0f, 4.0f),
-                           gfx::RectF(50.0f, 44.0f, 4.0f, 4.0f),
-                       });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u), "•••");
 }
 
 TEST_F(PdfAccessibilityTreeTest,
@@ -7258,92 +7214,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelWingdingsBullet) {
       ListStartReason::kUnorderedMarker, 1);
 }
 
-// InDesign's Wingdings square bullet may extract as "§" U+00A7.
-TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelWingdingsSectionSignBullet) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  chrome_pdf::AccessibilityTextStyleInfo wingdings_style = CreateNormalStyle();
-  wingdings_style.font_name = "ABCDEF+Wingdings-Regular";
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"§", "Item 1", "§", "Item 2"},
-      {
-          gfx::RectF(30.0f, 44.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 40.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 61.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 57.0f, 80.0f, 12.0f),
-      },
-      /*directions=*/{},
-      {wingdings_style, normal_style, wingdings_style, normal_style});
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckUnorderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2"}, "▪ ");
-}
-
-// Wingdings private-use code points are mapped by their low byte.
-TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelWingdingsPrivateUseBullet) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  chrome_pdf::AccessibilityTextStyleInfo wingdings_style = CreateNormalStyle();
-  wingdings_style.font_name = "Wingdings";
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"\uF0D8", "Item 1", "\uF0D8", "Item 2"},
-      {
-          gfx::RectF(30.0f, 44.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 40.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 61.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 57.0f, 80.0f, 12.0f),
-      },
-      /*directions=*/{},
-      {wingdings_style, normal_style, wingdings_style, normal_style});
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckUnorderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2"}, "➢ ");
-}
-
-// InDesign's Wingdings subsets can extract square bullets as the control
-// characters U+0083 and U+0084. Wingdings' round bullet is U+F09F.
-TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelWingdingsSubsetBullets) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  chrome_pdf::AccessibilityTextStyleInfo wingdings_style = CreateNormalStyle();
-  wingdings_style.font_name = "ABCDEF+Wingdings-Regular";
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"\xC2\x83", "Item 1", "\xC2\x84", "Item 2", "\uF09F", "Item 3"},
-      {
-          gfx::RectF(30.0f, 44.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 40.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 61.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 57.0f, 80.0f, 12.0f),
-          gfx::RectF(30.0f, 78.0f, 6.0f, 6.0f),
-          gfx::RectF(45.0f, 74.0f, 80.0f, 12.0f),
-      },
-      /*directions=*/{},
-      {wingdings_style, normal_style, wingdings_style, normal_style,
-       wingdings_style, normal_style});
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckUnorderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2", "Item 3"},
-                     {"▪ ", "▪ ", "• "});
-}
-
 // The Symbol font's bullet, extracted as "·" U+00B7, is named "• ".
 TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelSymbolBullet) {
   base::test::ScopedFeatureList feature_list;
@@ -7369,70 +7239,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelSymbolBullet) {
   ASSERT_EQ(1u, page->GetChildCount());
 
   CheckUnorderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2"}, "• ");
-}
-
-// Other Symbol characters, such as Greek letters, are not bullets, even η
-// U+03B7, which shares the low byte of the Symbol bullet glyph. Wingdings
-// bullets combined with text in one run are not markers.
-TEST_F(PdfAccessibilityTreeTest, HeuristicSymbolFontMarkersIgnoredWhenInvalid) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  chrome_pdf::AccessibilityTextStyleInfo symbol_style = CreateNormalStyle();
-  symbol_style.font_name = "Symbol";
-  chrome_pdf::AccessibilityTextStyleInfo wingdings_style = CreateNormalStyle();
-  wingdings_style.font_name = "Wingdings";
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"α", "is the angle", "η", "is the efficiency", "l Combined Wingdings"},
-      {
-          gfx::RectF(30.0f, 40.0f, 10.0f, 12.0f),
-          gfx::RectF(45.0f, 40.0f, 120.0f, 12.0f),
-          gfx::RectF(30.0f, 60.0f, 10.0f, 12.0f),
-          gfx::RectF(45.0f, 60.0f, 170.0f, 12.0f),
-          gfx::RectF(30.0f, 80.0f, 200.0f, 12.0f),
-      },
-      /*directions=*/{},
-      {symbol_style, normal_style, symbol_style, normal_style,
-       wingdings_style});
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(3u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u), "αis the angle");
-  CheckParagraph(page->GetChildAtIndex(1u), "ηis the efficiency");
-  CheckParagraph(page->GetChildAtIndex(2u), "l Combined Wingdings");
-}
-
-// Wingdings icons that are not common bullets, such as '*' (✉) and '(' (☎),
-// don't start a top-level list.
-TEST_F(PdfAccessibilityTreeTest, HeuristicTopLevelWingdingsIconIgnored) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  chrome_pdf::AccessibilityTextStyleInfo wingdings_style = CreateNormalStyle();
-  wingdings_style.font_name = "Wingdings";
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"*", "name@example.com", "(", "555 1234"},
-      {
-          gfx::RectF(30.0f, 40.0f, 10.0f, 12.0f),
-          gfx::RectF(45.0f, 40.0f, 160.0f, 12.0f),
-          gfx::RectF(30.0f, 60.0f, 10.0f, 12.0f),
-          gfx::RectF(45.0f, 60.0f, 80.0f, 12.0f),
-      },
-      /*directions=*/{},
-      {wingdings_style, normal_style, wingdings_style, normal_style});
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(2u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u), "*name@example.com");
-  CheckParagraph(page->GetChildAtIndex(1u), "(555 1234");
 }
 
 // Like `HeuristicNestedUnorderedListSmallMarkerFont`, but for a nested-only
@@ -7923,169 +7729,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListCombinedRunWrapsLine) {
       "Accessibility.PdfHeuristics.OrderedListLookaheadLines", 1, 1);
 }
 
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicOrderedListCombinedDotParenDelimiter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"1.) First", "2.) Second"}, {
-                                       gfx::RectF(30.0f, 40.0f, 90.0f, 12.0f),
-                                       gfx::RectF(30.0f, 57.0f, 100.0f, 12.0f),
-                                   });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"First", "Second"},
-                   {"1.) ", "2.) "});
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicOrderedListCombinedWithoutTextNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // A marker followed only by punctuation is not a list item.
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"1. ------", "2. ------"}, {
-                                      gfx::RectF(30.0f, 40.0f, 90.0f, 12.0f),
-                                      gfx::RectF(30.0f, 53.0f, 90.0f, 12.0f),
-                                  });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u), "1. ------2. ------");
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListParenDelimiter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"1)", "Item 1", "2)", "Item 2"},
-                                {
-                                    gfx::RectF(30.0f, 40.0f, 10.0f, 12.0f),
-                                    gfx::RectF(45.0f, 40.0f, 80.0f, 12.0f),
-                                    gfx::RectF(30.0f, 57.0f, 10.0f, 12.0f),
-                                    gfx::RectF(45.0f, 57.0f, 80.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2"},
-                   {"1) ", "2) "});
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListDotParenDelimiter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"1.)", "Item 1", "2.)", "Item 2"},
-                                {
-                                    gfx::RectF(30.0f, 40.0f, 12.0f, 12.0f),
-                                    gfx::RectF(47.0f, 40.0f, 80.0f, 12.0f),
-                                    gfx::RectF(30.0f, 57.0f, 12.0f, 12.0f),
-                                    gfx::RectF(47.0f, 57.0f, 80.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2"},
-                   {"1.) ", "2.) "});
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListParenColonDelimiter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"1):", "Item 1", "2):", "Item 2"},
-                                {
-                                    gfx::RectF(30.0f, 40.0f, 12.0f, 12.0f),
-                                    gfx::RectF(47.0f, 40.0f, 80.0f, 12.0f),
-                                    gfx::RectF(30.0f, 57.0f, 12.0f, 12.0f),
-                                    gfx::RectF(47.0f, 57.0f, 80.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"Item 1", "Item 2"},
-                   {"1): ", "2): "});
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicOrderedListOrdinalIndicatorDelimiter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"1º", "Texto", "2º", "Texto"},
-                                {
-                                    gfx::RectF(30.0f, 40.0f, 10.0f, 12.0f),
-                                    gfx::RectF(45.0f, 40.0f, 80.0f, 12.0f),
-                                    gfx::RectF(30.0f, 57.0f, 10.0f, 12.0f),
-                                    gfx::RectF(45.0f, 57.0f, 80.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"Texto", "Texto"},
-                   {"1º ", "2º "});
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicOrderedListDotOrdinalIndicatorDelimiter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"1.º Texto", "2.º Texto"}, {
-                                      gfx::RectF(30.0f, 40.0f, 90.0f, 12.0f),
-                                      gfx::RectF(30.0f, 57.0f, 90.0f, 12.0f),
-                                  });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"Texto", "Texto"},
-                   {"1.º ", "2.º "});
-}
-
-// A date with a degree-sign ordinal (e.g. "1° agosto") is not a list without a
-// following "2°" marker.
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListDegreeDateNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"1° agosto 2023", "La reunión tuvo lugar."},
-                                {
-                                    gfx::RectF(30.0f, 40.0f, 140.0f, 12.0f),
-                                    gfx::RectF(30.0f, 53.0f, 220.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u),
-                 "1° agosto 2023La reunión tuvo lugar.");
-}
-
 // Parenthesized markers with wrapped lines returning to the margin, as in
 // legal text.
 TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListParenthesizedMarkers) {
@@ -8232,28 +7875,6 @@ TEST_F(PdfAccessibilityTreeTest,
       top_list->GetChildAtIndex(0u), "Item 1", "1. ", "ol");
   CheckOrderedList(nested_list, {"Subitem 1", "Subitem 2"}, {"(1) ", "(2) "});
   CheckListItem(top_list->GetChildAtIndex(1u), "Item 2", "2. ");
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicOrderedListMalformedParenthesizedMarkersNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"(1 Item one", "(2 Item two", "(1). Item one", "(2). Item two"},
-      {
-          gfx::RectF(30.0f, 20.0f, 110.0f, 12.0f),
-          gfx::RectF(30.0f, 33.0f, 110.0f, 12.0f),
-          gfx::RectF(30.0f, 70.0f, 130.0f, 12.0f),
-          gfx::RectF(30.0f, 83.0f, 130.0f, 12.0f),
-      });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(2u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u), "(1 Item one(2 Item two");
-  CheckParagraph(page->GetChildAtIndex(1u), "(1). Item one(2). Item two");
 }
 
 // A wrapped line starting with "(2)" stays in a "1." item.
@@ -8479,50 +8100,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListLowerAlphaStartsAtI) {
       ListStartReason::kLowerAlphaStartsAboveA, 1);
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.OrderedListLookaheadLines", 0, 1);
-}
-
-// A lone letter followed by a period (e.g. "v." in a case name) needs the next
-// letter to confirm a list, and abbreviations such as "e.g." aren't markers.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicOrderedListLetterAbbreviationsNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"v. Wade was decided", "e.g. in that case", "i.e. not a list"},
-      {
-          gfx::RectF(30.0f, 20.0f, 190.0f, 12.0f),
-          gfx::RectF(30.0f, 33.0f, 170.0f, 12.0f),
-          gfx::RectF(30.0f, 46.0f, 170.0f, 12.0f),
-      });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u),
-                 "v. Wade was decidede.g. in that casei.e. not a list");
-}
-
-// Uppercase letter markers are ambiguous with initials, so they're ignored.
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListUpperAlphaNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"A.", "Founded", "B.", "Expanded"},
-                                {
-                                    gfx::RectF(30.0f, 20.0f, 20.0f, 12.0f),
-                                    gfx::RectF(55.0f, 20.0f, 60.0f, 12.0f),
-                                    gfx::RectF(30.0f, 35.0f, 20.0f, 12.0f),
-                                    gfx::RectF(55.0f, 35.0f, 60.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  for (size_t i = 0; i < page->GetChildCount(); ++i) {
-    EXPECT_NE(ax::mojom::Role::kList, page->GetChildAtIndex(i)->GetRole());
-  }
 }
 
 // A wrapped line starting with "a)" stays in a "1." item.
@@ -8895,28 +8472,6 @@ TEST_F(PdfAccessibilityTreeTest,
   CheckListItem(top_list->GetChildAtIndex(1u), "Item v", "v. ");
 }
 
-// Non-standard numerals aren't markers, and a lone "vi." needs "vii." to
-// confirm a list.
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListLowerRomanNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"iiii. Not a list", "vx. Not a list", "vi. Not a list"},
-      {
-          gfx::RectF(30.0f, 20.0f, 160.0f, 12.0f),
-          gfx::RectF(30.0f, 33.0f, 140.0f, 12.0f),
-          gfx::RectF(30.0f, 46.0f, 140.0f, 12.0f),
-      });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u),
-                 "iiii. Not a listvx. Not a listvi. Not a list");
-}
-
 // An out-of-sequence Roman numeral ends the item instead of being absorbed as
 // wrapped text, like "4." after "2.".
 TEST_F(PdfAccessibilityTreeTest,
@@ -8946,51 +8501,6 @@ TEST_F(PdfAccessibilityTreeTest,
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.ListEndReason",
       ListEndReason::kOutOfSequenceMarker, 1);
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListThreeDigitMarkers) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  const ui::AXNode* page = SetUpUniformHeuristicPage(
-      {"99.", "Item A", "100.", "Item B", "101.", "Item C"},
-      {
-          gfx::RectF(30.0f, 20.0f, 15.0f, 12.0f),
-          gfx::RectF(50.0f, 20.0f, 60.0f, 12.0f),
-          gfx::RectF(30.0f, 35.0f, 15.0f, 12.0f),
-          gfx::RectF(50.0f, 35.0f, 60.0f, 12.0f),
-          gfx::RectF(30.0f, 50.0f, 15.0f, 12.0f),
-          gfx::RectF(50.0f, 50.0f, 60.0f, 12.0f),
-      });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
-
-  CheckOrderedList(page->GetChildAtIndex(0u), {"Item A", "Item B", "Item C"},
-                   {"99. ", "100. ", "101. "});
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListFourDigitNumbersNotList) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // Sequential years are not list markers.
-  const ui::AXNode* page =
-      SetUpUniformHeuristicPage({"2023.", "Founded", "2024.", "Expanded"},
-                                {
-                                    gfx::RectF(30.0f, 20.0f, 20.0f, 12.0f),
-                                    gfx::RectF(55.0f, 20.0f, 60.0f, 12.0f),
-                                    gfx::RectF(30.0f, 35.0f, 20.0f, 12.0f),
-                                    gfx::RectF(55.0f, 35.0f, 60.0f, 12.0f),
-                                });
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(2u, page->GetChildCount());
-
-  CheckParagraph(page->GetChildAtIndex(0u), "2023.Founded");
-  CheckParagraph(page->GetChildAtIndex(1u), "2024.Expanded");
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicOrderedListDecimalNumbersNotList) {

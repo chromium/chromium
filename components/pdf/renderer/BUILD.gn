@@ -23,6 +23,8 @@ static_library("renderer") {
     "internal_plugin_renderer_helpers.cc",
     "pdf_accessibility_layout_heuristics.cc",
     "pdf_accessibility_layout_heuristics.h",
+    "pdf_accessibility_list_detector.cc",
+    "pdf_accessibility_list_detector.h",
     "pdf_accessibility_reading_order.cc",
     "pdf_accessibility_reading_order.h",
     "pdf_accessibility_run_geometry.cc",
@@ -54,7 +56,6 @@ static_library("renderer") {
     "//net",
     "//pdf:accessibility",
     "//pdf:buildflags",
-    "//pdf:features",
     "//pdf:pdf_accessibility_constants_helper",
     "//pdf:pdf_view_web_plugin",
     "//printing:printing_base",
@@ -94,6 +95,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "pdf_accessibility_layout_heuristics_unittest.cc",
+    "pdf_accessibility_list_detector_unittest.cc",
     "pdf_accessibility_reading_order_unittest.cc",
     "pdf_accessibility_run_geometry_unittest.cc",
     "pdf_accessibility_table_detector_unittest.cc",
