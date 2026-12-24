@@ -21,8 +21,8 @@
             "full_remote_path": "perfetto-luci-artifacts/47f93842b0639db5ecc73c4733ec2c64777a77d6/mac-arm64/trace_processor_shell"
         },
         "linux": {
-            "hash": "7ebfdb98c842fd0cada287f8800d34b548c0a2c8",
-            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/linux/50d32e29143aad7c86f33339dd0f8107b2e3d70c/trace_processor_shell"
+            "hash": "845789655b1a2f9b85659164a176ec8cab71be1e",
+            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/linux/1203dab58b0dc230e8281771281e43bfcd334bea/trace_processor_shell"
         }
     },
     "power_profile.sql": {
