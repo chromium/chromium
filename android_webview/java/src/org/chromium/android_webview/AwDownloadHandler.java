@@ -20,4 +20,15 @@ public interface AwDownloadHandler {
      * returns.
      */
     void onDownloadRequested(AwWebDownload download);
+
+    /**
+     * Called on the UI thread for a download flagged as dangerous. The default implementation
+     * cancels the download immediately. If overridden, the handler must eventually call either
+     * {@link AwWebDownload#saveTo} or {@link AwWebDownload#cancel()}, and may do so after this
+     * method returns.
+     */
+    default void onDangerousDownloadRequested(
+            AwWebDownload download, @AwWebDownloadDangerType int dangerType) {
+        download.cancel();
+    }
 }

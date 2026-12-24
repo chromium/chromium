@@ -59,6 +59,18 @@ class AwWebDownload final : public download::DownloadItem::Observer {
     kErrorServerAccessDenied = 6,
   };
 
+  // Classification of why a download was flagged as dangerous before being
+  // handed to AwDownloadHandler.
+  // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.android_webview
+  // GENERATED_JAVA_CLASS_NAME_OVERRIDE: AwWebDownloadDangerType
+  enum class DangerType {
+    // The download was not flagged as dangerous.
+    kNone = 0,
+    // The download was delivered over an insecure connection (for example, HTTP
+    // or mixed content).
+    kInsecure = 1,
+  };
+
   AwWebDownload(download::DownloadItem* item,
                 download::DownloadTargetCallback target_callback);
 

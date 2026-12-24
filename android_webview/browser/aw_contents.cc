@@ -1835,7 +1835,8 @@ void AwContents::OnDownloadRequested(std::unique_ptr<AwWebDownload> download,
                                      const std::string& suggested_filename,
                                      bool is_explicit_download,
                                      bool is_for_main_frame,
-                                     bool has_gesture) {
+                                     bool has_gesture,
+                                     AwWebDownload::DangerType danger_type) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JAwContents> obj = java_ref_.get(env);
@@ -1848,7 +1849,7 @@ void AwContents::OnDownloadRequested(std::unique_ptr<AwWebDownload> download,
   obj->onDownloadRequested(env, jni_zero::MakeUnique(std::move(download)),
                            url.spec(), mime_type, content_length,
                            suggested_filename, is_explicit_download,
-                           is_for_main_frame, has_gesture);
+                           is_for_main_frame, has_gesture, danger_type);
 }
 
 void AwContents::TrimMemory(int32_t level, bool visible) {

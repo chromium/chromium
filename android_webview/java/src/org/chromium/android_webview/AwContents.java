@@ -4622,7 +4622,9 @@ public class AwContents implements SmartClipProvider {
             @JniType("std::string") String suggestedFilename,
             boolean isExplicitDownload,
             boolean isForMainFrame,
-            boolean hasGesture) {
+            boolean hasGesture,
+            @JniType("::android_webview::AwWebDownload::DangerType") @AwWebDownloadDangerType
+                    int dangerType) {
         AwWebDownload download =
                 new AwWebDownload(
                         nativeAwWebDownload,
@@ -4638,9 +4640,11 @@ public class AwContents implements SmartClipProvider {
             download.cancel();
             return;
         }
-        // TODO(crbug.com/41474845): Block dangerous downloads by default instead of routing them
-        // to the embedder's handler.
-        handler.onDownloadRequested(download);
+        if (dangerType == AwWebDownloadDangerType.NONE) {
+            handler.onDownloadRequested(download);
+        } else {
+            handler.onDangerousDownloadRequested(download, dangerType);
+        }
     }
 
     @CalledByNative

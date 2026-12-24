@@ -15,6 +15,7 @@
 #include "android_webview/browser/aw_browser_permission_request_delegate.h"
 #include "android_webview/browser/aw_navigation_client.h"
 #include "android_webview/browser/aw_render_process_gone_delegate.h"
+#include "android_webview/browser/aw_web_download.h"
 #include "android_webview/browser/find_helper.h"
 #include "android_webview/browser/gfx/browser_view_renderer.h"
 #include "android_webview/browser/gfx/browser_view_renderer_client.h"
@@ -60,7 +61,6 @@ namespace android_webview {
 class AwContentsClientBridge;
 class AwPdfExporter;
 class AwPicture;
-class AwWebDownload;
 class AwWebContentsDelegate;
 class PermissionRequestHandler;
 
@@ -367,7 +367,8 @@ class AwContents : public FindHelper::Listener,
                            const std::string& suggested_filename,
                            bool is_explicit_download,
                            bool is_for_main_frame,
-                           bool has_gesture);
+                           bool has_gesture,
+                           AwWebDownload::DangerType danger_type);
 
   void TrimMemory(int32_t level, bool visible);
 

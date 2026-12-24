@@ -166,7 +166,7 @@ bool AwDownloadManagerDelegate::DetermineDownloadTarget(
   aw_contents->OnDownloadRequested(
       std::move(download), item->GetURL(), item->GetMimeType(), content_length,
       file_name.value(), IsExplicitDownload(*item), IsForMainFrame(*item),
-      item->HasUserGesture());
+      item->HasUserGesture(), AwWebDownload::DangerType::kNone);
   return true;
 }
 
