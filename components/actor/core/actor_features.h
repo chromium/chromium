@@ -290,6 +290,20 @@ extern const base::FeatureParam<base::TimeDelta> kActorClickDelayParam;
 BASE_DECLARE_FEATURE(kActorTypeToolEnterDelay);
 extern const base::FeatureParam<base::TimeDelta> kActorTypeToolEnterDelayParam;
 
+// When enabled, TypeTool dispatches a renderer-local platform Select-All
+// keyboard chord (Ctrl+A / Cmd+A) instead of ExecuteCommand("SelectAll") when
+// clearing existing text in kDeleteExisting mode for eligible editable targets,
+// allowing virtual-model editors with hidden proxy inputs to clear their model.
+BASE_DECLARE_FEATURE(kActorTypeToolKeyboardSelectAll);
+
+enum class ActorTypeToolKeyboardSelectAllScope {
+  kProxyOrVirtual,
+  kAllEditable,
+};
+
+extern const base::FeatureParam<ActorTypeToolKeyboardSelectAllScope>
+    kActorTypeToolKeyboardSelectAllScope;
+
 // Throttles frame delivery for offscreen-rendered pages on Android to
 // `kActorOffscreenFrameInterval`.
 BASE_DECLARE_FEATURE(kActorThrottleOffscreenFrameRate);

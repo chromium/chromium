@@ -6,16 +6,24 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
+#include "base/feature_list.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
+#include "build/build_config.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/browser/actor/tools/type_tool_request.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -1096,6 +1104,881 @@ IN_PROC_BROWSER_TEST_F(ActorTypeToolIncrementalTypingBrowserTest,
 
   // Check the delay between keydown and keyup.
   EXPECT_GE(x_up_to_enter_down_delta, kActorTypeToolEnterDelayParam.Get());
+}
+
+// Verifies kActorTypeToolKeyboardSelectAll is disabled by default and virtual
+// editors do not receive a Select-All keyboard chord when the flag is off.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest,
+                       TypeTool_KeyboardSelectAllDisabledByDefault) {
+  EXPECT_FALSE(base::FeatureList::IsEnabled(kActorTypeToolKeyboardSelectAll));
+
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_virtual_editor.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  std::optional<int> editor_id = GetDOMNodeId(*main_frame(), "#ve-empty");
+  ASSERT_TRUE(editor_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), *editor_id, "new",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ("initialnew line",
+            EvalJs(web_contents(), "window.editors.empty.modelText"));
+}
+
+class ActorTypeToolKeyboardSelectAllBrowserTest
+    : public ActorTypeToolBrowserTest {
+ public:
+  ActorTypeToolKeyboardSelectAllBrowserTest() {
+    feature_list_.InitAndEnableFeature(kActorTypeToolKeyboardSelectAll);
+  }
+  ~ActorTypeToolKeyboardSelectAllBrowserTest() override = default;
+
+ protected:
+  void NavigateToVirtualEditor() {
+    const GURL url = embedded_https_test_server().GetURL(
+        "example.com", "/actor/type_virtual_editor.html");
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  }
+
+  gfx::Point CenterOf(const std::string& id) {
+    return gfx::ToFlooredPoint(
+        GetCenterCoordinatesOfElementWithId(web_contents(), id));
+  }
+
+  void TypeAtNode(const std::string& selector,
+                  std::string_view text,
+                  bool follow_by_enter = false) {
+    std::optional<int> node_id = GetDOMNodeId(*main_frame(), selector);
+    ASSERT_TRUE(node_id) << selector;
+    std::unique_ptr<ToolRequest> action =
+        MakeTypeRequest(*main_frame(), *node_id, text, follow_by_enter);
+    ActResultFuture result;
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+  }
+
+  void TypeAtCoord(const std::string& id,
+                   std::string_view text,
+                   bool follow_by_enter = false) {
+    std::unique_ptr<ToolRequest> action =
+        MakeTypeRequest(*active_tab(), CenterOf(id), text, follow_by_enter);
+    ActResultFuture result;
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+  }
+
+  void ExpectChordEvent(const base::DictValue& event,
+                        std::string_view expected_type) {
+#if BUILDFLAG(IS_MAC)
+    constexpr bool kExpectMeta = true;
+    constexpr bool kExpectCtrl = false;
+#else
+    constexpr bool kExpectMeta = false;
+    constexpr bool kExpectCtrl = true;
+#endif
+    EXPECT_EQ(expected_type, event.FindStr("type"));
+    EXPECT_EQ("a", event.FindStr("key"));
+    EXPECT_EQ("KeyA", event.FindStr("code"));
+    EXPECT_EQ(65, event.FindInt("keyCode"));
+    EXPECT_EQ(kExpectMeta, event.FindBool("metaKey"));
+    EXPECT_EQ(kExpectCtrl, event.FindBool("ctrlKey"));
+    EXPECT_EQ(false, event.FindBool("shiftKey"));
+    EXPECT_EQ(false, event.FindBool("altKey"));
+    EXPECT_EQ(true, event.FindBool("isTrusted"));
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// 1. Typed replace via coordinate and container DOMNodeId, verifying exact
+// chord event properties, zero chord keypress events, and no stray 'a'.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       TypedReplaceAndExactChordEvents) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  // Coordinate target.
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("ve-empty-line", "hi"));
+  EXPECT_EQ("hi", EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ(0,
+            EvalJs(web_contents(), "window.editors.empty.chordKeypressCount"));
+
+  base::ListValue log = EvalJs(web_contents(), "window.editors.empty.keyLog")
+                            .TakeValue()
+                            .TakeList();
+  ASSERT_GE(log.size(), 4u);
+  ASSERT_TRUE(log[0].is_dict());
+  ASSERT_TRUE(log[1].is_dict());
+  ASSERT_TRUE(log[2].is_dict());
+  ExpectChordEvent(log[0].GetDict(), "keydown");
+  ExpectChordEvent(log[1].GetDict(), "keyup");
+  // No keypress between chord keydown/keyup and the prepended Backspace.
+  EXPECT_EQ("keydown", log[2].GetDict().FindStr("type"));
+  EXPECT_EQ("Backspace", log[2].GetDict().FindStr("key"));
+
+  // Container DOMNodeId target.
+  ASSERT_TRUE(
+      ExecJs(web_contents(), "window.editors.empty.reset('second text', 4)"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", "ok"));
+  EXPECT_EQ("ok", EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ(0,
+            EvalJs(web_contents(), "window.editors.empty.chordKeypressCount"));
+}
+
+// 2. Multiline and >200-char PasteTextFallback sends chord -> Backspace ->
+// synthetic paste and replaces the entire virtual model instead of splicing.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       PasteTextFallbackMultilineAndLongText) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  const std::string multiline = "sequenceDiagram\n  A->>B: hi\n  B-->>A: bye";
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", multiline));
+  EXPECT_EQ(multiline,
+            EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.pasteCount"));
+  EXPECT_EQ("",
+            EvalJs(web_contents(), "window.editors.empty.modelWhenPasteSeen"));
+  EXPECT_EQ("keydown:a,keyup:a,keydown:Backspace,keyup:Backspace,paste",
+            EvalJs(web_contents(),
+                   "window.editors.empty.keyLog.map(e => e.type === 'paste' ? "
+                   "'paste' : `${e.type}:${e.key}`).join(',')"));
+
+  // >200-char single-line text also routes through PasteTextFallback.
+  ASSERT_TRUE(
+      ExecJs(web_contents(), "window.editors.empty.reset('flowchart TD', 5)"));
+  const std::string long_text(
+      features::kGlicActorIncrementalTypingLongTextPasteThreshold.Get() + 20,
+      'x');
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", long_text));
+  EXPECT_EQ(long_text,
+            EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.pasteCount"));
+  EXPECT_EQ("",
+            EvalJs(web_contents(), "window.editors.empty.modelWhenPasteSeen"));
+}
+
+// 3. Empty string "" and single space " " clear the virtual model with no
+// spurious post-clear re-click on the empty-proxy editor.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       EmptyAndSpaceTextClear) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", ""));
+  EXPECT_EQ("", EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.clickCount"));
+
+  ASSERT_TRUE(
+      ExecJs(web_contents(), "window.editors.empty.reset('initial line', 4)"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", " "));
+  EXPECT_EQ(" ", EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.clickCount"));
+}
+
+// 4. Command-trigger prefix ("\math-container"): Backspace clears the model
+// before '\' is delivered.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       CommandTriggerBackslashPrefix) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_TRUE(
+      ExecJs(web_contents(), "window.editors.empty.reset('Powerful', 2)"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("ve-empty-line", "\\math-container"));
+  EXPECT_EQ(false, EvalJs(web_contents(),
+                          "window.editors.empty.backslashSawNonEmpty"));
+  EXPECT_EQ("", EvalJs(web_contents(),
+                       "window.editors.empty.modelWhenBackslashSeen"));
+  EXPECT_EQ("\\math-container",
+            EvalJs(web_contents(), "window.editors.empty.modelText"));
+}
+
+// 5. Non-empty hidden <textarea> proxy (CodeMirror 5 shape): replaces full
+// model with no spurious pre-chord or fallback SelectAll on the textarea.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       NonEmptyHiddenTextareaProxy) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-nonempty", "<p>new</p>"));
+  EXPECT_EQ("<p>new</p>",
+            EvalJs(web_contents(), "window.editors.nonempty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.nonempty.chordCount"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.nonempty.selectCount"));
+  EXPECT_EQ(0,
+            EvalJs(web_contents(), "window.editors.nonempty.selectStartCount"));
+  EXPECT_EQ(false, EvalJs(web_contents(),
+                          "window.editors.nonempty.proxySelectedDuringChord"));
+  EXPECT_EQ(false,
+            EvalJs(web_contents(),
+                   "window.editors.nonempty.proxySelectedBeforeBackspace"));
+}
+
+// 6. Clicking a line <span> that detaches/re-renders on mousedown still sends
+// the chord and replaces the virtual model.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       DetachedClickedLineSpanOnMousedown) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("ve-detach-line", "fresh"));
+  EXPECT_EQ(true, EvalJs(web_contents(), "window.editors.detach.detachedLine"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.detach.chordCount"));
+  EXPECT_EQ("fresh", EvalJs(web_contents(), "window.editors.detach.modelText"));
+}
+
+// 7. kAppend and kPrepend modes skip the chord and preserve the existing
+// virtual model.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       AppendAndPrependSkipChord) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  for (TypeToolRequest::Mode mode :
+       {TypeToolRequest::Mode::kAppend, TypeToolRequest::Mode::kPrepend}) {
+    ASSERT_TRUE(
+        ExecJs(web_contents(), "window.editors.empty.reset('keep', 4)"));
+    std::unique_ptr<ToolRequest> action = std::make_unique<TypeToolRequest>(
+        ActorSurfaceHandle::From(active_tab()->GetHandle()),
+        PageTarget(CenterOf("ve-empty-line")), "!", /*follow_by_enter=*/false,
+        mode);
+    ActResultFuture result;
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+
+    EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+    EXPECT_EQ("keep!",
+              EvalJs(web_contents(), "window.editors.empty.modelText"));
+  }
+}
+
+// 8. Plain /actor/input.html #input and #keyHandlingInput, plus directly
+// clicked <textarea> and contenteditable, receive no chord in default
+// proxy_or_virtual scope.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       PlainInputsAndDirectEditablesUnchanged) {
+  const GURL input_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), input_url));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#input", "ab", /*follow_by_enter=*/true));
+  EXPECT_EQ(
+      "keydown,input,keyup,"
+      "keydown,input,keyup,"
+      "keydown,click,keyup",
+      EvalJs(web_contents(), "getStableEventLog()"));
+
+  ASSERT_TRUE(ExecJs(web_contents(), "input_event_log = []"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#input", "c", /*follow_by_enter=*/false));
+  EXPECT_EQ(
+      "keydown,input,keyup,"
+      "keydown,input,keyup",
+      EvalJs(web_contents(), "getStableEventLog()"));
+  EXPECT_EQ("c",
+            EvalJs(web_contents(), "document.getElementById('input').value"));
+
+  // #keyHandlingInput appends e.key on every keydown; no 'a' chord or Backspace
+  // should be delivered.
+  ASSERT_NO_FATAL_FAILURE(
+      TypeAtNode("#keyHandlingInput", "abc", /*follow_by_enter=*/true));
+  EXPECT_EQ("abcEnter",
+            EvalJs(web_contents(),
+                   "document.getElementById('keyHandlingInput').value"));
+
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#direct-textarea", "new ta"));
+  EXPECT_EQ(0,
+            EvalJs(web_contents(), "window.directChords['direct-textarea']"));
+  EXPECT_EQ("new ta",
+            EvalJs(web_contents(),
+                   "document.getElementById('direct-textarea').value"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#direct-ce", "new ce"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.directChords['direct-ce']"));
+  EXPECT_EQ("new ce",
+            EvalJs(web_contents(),
+                   "document.getElementById('direct-ce').textContent"));
+}
+
+// 9a. <canvas> surfaces skip the chord (via coordinate and wrapper DOMNodeId).
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       CanvasSurfaceGuards) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("canvas-surface", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.canvasState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.canvasState.cells"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#canvas-wrapper", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.canvasState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.canvasState.cells"));
+}
+
+// 9b. ARIA grid/gridcell surfaces skip the chord, including when a gridcell
+// child <span> detaches on mousedown (targeted by coordinate so the resolved
+// node also detaches).
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       GridSurfaceGuards) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("grid-only-span", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.gridState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.gridState.cells"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#grid-cell", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.gridState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.gridState.cells"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("grid-detach-span", "z"));
+  EXPECT_EQ(true, EvalJs(web_contents(), "window.gridState.detachedSpan"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.gridState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.gridState.cells"));
+
+  // Multi-token ARIA role lists (both fallback and leading matching tokens).
+  ASSERT_TRUE(
+      ExecJs(web_contents(),
+             "document.getElementById('grid-surface').setAttribute('role', "
+             "'custom grid');"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtCoord("grid-only-span", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.gridState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.gridState.cells"));
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    document.getElementById('grid-surface').removeAttribute('role');
+    document.getElementById('grid-cell').setAttribute('role', 'gridcell cell');
+  )JS"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#grid-cell", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.gridState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.gridState.cells"));
+}
+
+// 9c. Cross-frame iframe focus and wrapper <div>s landing on an inner <input>
+// skip the chord, while a legacy <table><td>-wrapped virtual editor still
+// receives it.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       CrossFrameWrapperAndTableGuards) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  // Cross-frame same-origin iframe focus (Docs-style proxy).
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#cross-frame-surface", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.crossFrameState.chordCount"));
+  EXPECT_EQ("doc text",
+            EvalJs(web_contents(), "window.crossFrameState.modelText"));
+  EXPECT_EQ("z",
+            EvalJs(web_contents(),
+                   "document.getElementById('cross-frame-iframe')"
+                   ".contentDocument.getElementById('inner-ce').textContent"));
+
+  // Wrapper <div> whose click lands directly on its inner <input>.
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#input-wrapper", "new"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.directChords['wrapped-input']"));
+  EXPECT_EQ("new", EvalJs(web_contents(),
+                          "document.getElementById('wrapped-input').value"));
+
+  // Legacy <table><tr><td>-wrapped virtual editor is NOT excluded.
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-table", "replaced"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.table.chordCount"));
+  EXPECT_EQ("replaced",
+            EvalJs(web_contents(), "window.editors.table.modelText"));
+}
+
+// 9d. Readonly, <input readonly role="textbox">, and disabled inputs skip the
+// chord.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       ReadonlyAndDisabledGuards) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#readonly-input", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.directChords['readonly-input']"));
+  EXPECT_EQ("keep", EvalJs(web_contents(),
+                           "document.getElementById('readonly-input').value"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#readonly-role-textbox", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(),
+                      "window.directChords['readonly-role-textbox']"));
+  EXPECT_EQ("keep",
+            EvalJs(web_contents(),
+                   "document.getElementById('readonly-role-textbox').value"));
+
+  std::optional<int> disabled_id =
+      GetDOMNodeId(*main_frame(), "#disabled-input");
+  ASSERT_TRUE(disabled_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), *disabled_id, "z",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kElementDisabled);
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.directChords['disabled-input']"));
+  EXPECT_EQ("keep", EvalJs(web_contents(),
+                           "document.getElementById('disabled-input').value"));
+}
+
+// 10. Handlerless hidden <textarea> proxy clears cleanly with no stray 'a',
+// and <label> -> naive digit-only <input> clears via the kHandledApplication
+// SelectAll fallback.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       HandlerlessProxyAndDigitOnlyLabelFallback) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#handlerless-surface", "new"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.handlerlessState.chordCount"));
+  EXPECT_EQ("new",
+            EvalJs(web_contents(),
+                   "document.getElementById('handlerless-proxy').value"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#digit-label", "678"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.digitState.chordCount"));
+  EXPECT_EQ(true, EvalJs(web_contents(), "window.digitState.preventedChord"));
+  EXPECT_EQ("678", EvalJs(web_contents(),
+                          "document.getElementById('digit-input').value"));
+}
+
+// 11. Directly-clicked non-contenteditable role="textbox": handled replace and
+// "" clear (no whole-page selection, no post-clear re-click), unhandled
+// Unselect cleanup, and multiline skip so PasteText cannot wipe the editor.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       NonContentEditableRoleTextbox) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  // (a) Handled replace and "" clear (including when chord creates a DOM
+  // selection so the post_is_native_editable guard on click_after_clear runs).
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#role-tb-handled", "updated"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.roleTbHandled.chordCount"));
+  EXPECT_EQ("updated",
+            EvalJs(web_contents(), "window.roleTbHandled.modelText"));
+  EXPECT_EQ("", EvalJs(web_contents(), "window.getSelection().toString()"));
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    window.roleTbHandled.clickCount = 0;
+    window.roleTbHandled.selectDomOnChord = true;
+  )JS"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#role-tb-handled", ""));
+  EXPECT_EQ("", EvalJs(web_contents(), "window.roleTbHandled.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.roleTbHandled.clickCount"));
+  EXPECT_EQ("", EvalJs(web_contents(), "window.getSelection().toString()"));
+
+  // (b) Unhandled Ctrl+A/Cmd+A leaves no lingering whole-page DOM selection.
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#role-tb-unhandled", "x"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.roleTbUnhandled.chordCount"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.roleTbUnhandled.backspaceCount"));
+  EXPECT_EQ("", EvalJs(web_contents(), "window.getSelection().toString()"));
+  EXPECT_EQ(true, EvalJs(web_contents(), "window.getSelection().isCollapsed"));
+
+  // (c) Multiline text (!can_simulate_typing) skips the chord and does not wipe
+  // the non-contenteditable role="textbox".
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    window.roleTbHandled.modelText = 'preserve me';
+    window.roleTbHandled.chordCount = 0;
+    window.roleTbHandled.selectDomOnChord = false;
+    document.getElementById('role-tb-handled').textContent = 'preserve me';
+  )JS"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#role-tb-handled", "line1\nline2"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.roleTbHandled.chordCount"));
+  EXPECT_EQ("preserve me",
+            EvalJs(web_contents(), "window.roleTbHandled.modelText"));
+}
+
+// 12. Post-chord focus changes:
+// (a) chord keydown moves focus to non-editable with had_selection == true ->
+//     no Backspace prepended;
+// (b) chord keydown moves focus to a second <textarea> during PasteTextFallback
+//     -> paste lands in second <textarea>;
+// (c) Backspace keydown blurs to body during PasteTextFallback -> returns
+//     kTypeUnsupportedCharacters cleanly;
+// (d) chord keydown moves focus to a non-contenteditable role="textbox" during
+//     PasteTextFallback -> returns kTypeUnsupportedCharacters without wiping
+//     the textbox.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       PostChordFocusChanges) {
+  // (a) Blur to non-editable sink while keeping a non-empty DOM selection.
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    window.sawBackspace = false;
+    window.sinkKeys = [];
+    const proxy = document.getElementById('ve-empty-proxy');
+    const sink = document.getElementById('non-editable-sink');
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Backspace') window.sawBackspace = true;
+    }, true);
+    sink.addEventListener('keydown', e => window.sinkKeys.push(e.key));
+    proxy.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        sink.focus();
+        window.getSelection().selectAllChildren(
+            document.getElementById('selection-text'));
+      }
+    });
+  )JS"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", "xy"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ("selectable",
+            EvalJs(web_contents(), "window.getSelection().toString()"));
+  EXPECT_EQ(false, EvalJs(web_contents(), "window.sawBackspace"));
+  EXPECT_EQ("x,y", EvalJs(web_contents(), "window.sinkKeys.join(',')"));
+
+  // (b) Chord keydown moves focus to #second-textarea during PasteTextFallback.
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const proxy = document.getElementById('ve-empty-proxy');
+    const second = document.getElementById('second-textarea');
+    proxy.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        second.focus();
+      }
+    });
+  )JS"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-empty", "line1\nline2"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.empty.pasteCount"));
+  EXPECT_EQ("line1\nline2",
+            EvalJs(web_contents(),
+                   "document.getElementById('second-textarea').value"));
+
+  // (c) Backspace keydown blurs to body during PasteTextFallback.
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const proxy = document.getElementById('ve-empty-proxy');
+    proxy.addEventListener('keydown', e => {
+      if (e.key === 'Backspace') {
+        proxy.blur();
+      }
+    });
+  )JS"));
+  std::optional<int> editor_id = GetDOMNodeId(*main_frame(), "#ve-empty");
+  ASSERT_TRUE(editor_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), *editor_id, "line1\nline2",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kTypeUnsupportedCharacters);
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.empty.pasteCount"));
+
+  // (d) Chord keydown moves focus to a non-contenteditable role="textbox"
+  // during PasteTextFallback.
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const proxy = document.getElementById('ve-empty-proxy');
+    const roleTb = document.getElementById('role-tb-handled');
+    proxy.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        roleTb.focus();
+      }
+    });
+  )JS"));
+  std::optional<int> role_tb_editor_id =
+      GetDOMNodeId(*main_frame(), "#ve-empty");
+  ASSERT_TRUE(role_tb_editor_id);
+  std::unique_ptr<ToolRequest> role_tb_action =
+      MakeTypeRequest(*main_frame(), *role_tb_editor_id, "line1\nline2",
+                      /*follow_by_enter=*/false);
+  ActResultFuture role_tb_result;
+  actor_task().Act(ToRequestList(role_tb_action), role_tb_result.GetCallback());
+  ExpectErrorResult(role_tb_result,
+                    mojom::ActionResultCode::kTypeUnsupportedCharacters);
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.empty.pasteCount"));
+  EXPECT_EQ("hello world",
+            EvalJs(web_contents(), "window.roleTbHandled.modelText"));
+}
+
+// Hidden-proxy EditContext editor: Blink forces user-modify: read-write on
+// EditContext hosts, so IsNativeEditable() returns true. Under
+// proxy_or_virtual, the hidden proxy receives the chord for both typed replace
+// and multiline PasteTextFallback (chord -> Backspace -> synthetic paste).
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       EditContextProxyEditor) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-editcontext", "ok"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editContextEditor.chordCount"));
+  EXPECT_EQ("ok", EvalJs(web_contents(), "window.editContextEditor.modelText"));
+
+  ASSERT_TRUE(ExecJs(web_contents(),
+                     "window.editContextEditor.reset('initial ec', 7)"));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#ve-editcontext", "line1\nline2"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editContextEditor.chordCount"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editContextEditor.pasteCount"));
+  EXPECT_EQ("", EvalJs(web_contents(),
+                       "window.editContextEditor.modelWhenPasteSeen"));
+  EXPECT_EQ("line1\nline2",
+            EvalJs(web_contents(), "window.editContextEditor.modelText"));
+}
+
+// Directly-clicked EditContext host: Blink sets user-modify: read-write on
+// EditContext hosts (so IsNativeEditable() returns true and PasteTextFallback
+// remains enabled), but GetKeyboardSelectAllSkipReason() exempts active
+// EditContext hosts from "directly_targeted_native" under proxy_or_virtual.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       EditContextDirectEditor) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#direct-editcontext", "ok"));
+  EXPECT_EQ("direct-editcontext",
+            EvalJs(web_contents(), "document.activeElement.id"));
+  EXPECT_EQ(
+      1, EvalJs(web_contents(), "window.directEditContextEditor.chordCount"));
+  EXPECT_EQ("ok",
+            EvalJs(web_contents(), "window.directEditContextEditor.modelText"));
+
+  ASSERT_TRUE(
+      ExecJs(web_contents(),
+             "window.directEditContextEditor.reset('initial direct ec', 7)"));
+  ASSERT_NO_FATAL_FAILURE(
+      TypeAtCoord("direct-editcontext-line", "line1\nline2"));
+  EXPECT_EQ("direct-editcontext",
+            EvalJs(web_contents(), "document.activeElement.id"));
+  EXPECT_EQ(
+      1, EvalJs(web_contents(), "window.directEditContextEditor.chordCount"));
+  EXPECT_EQ(
+      1, EvalJs(web_contents(), "window.directEditContextEditor.pasteCount"));
+  EXPECT_EQ("", EvalJs(web_contents(),
+                       "window.directEditContextEditor.modelWhenPasteSeen"));
+  EXPECT_EQ("line1\nline2",
+            EvalJs(web_contents(), "window.directEditContextEditor.modelText"));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+// An open PagePopup skips the chord with reason "page_popup_open". Because
+// WebFrameWidgetImpl cancels pre-existing popups on left mousedown and routes
+// key events to an open popup, open a date picker from the focusing click's
+// `click` handler and assert the journal entry directly (not just chordCount).
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllBrowserTest,
+                       OpenPagePopupSkipsChord) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToVirtualEditor());
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const dateInput = document.createElement('input');
+    dateInput.type = 'date';
+    dateInput.id = 'popup-date';
+    document.body.appendChild(dateInput);
+    window.showPickerError = null;
+    document.getElementById('ve-empty').addEventListener('click', () => {
+      try {
+        dateInput.showPicker();
+      } catch (err) {
+        window.showPickerError = String(err);
+      }
+    });
+  )JS"));
+
+  ActorJournalRecorder journal_recorder(actor_keyed_service().GetJournal());
+  std::optional<int> editor_id = GetDOMNodeId(*main_frame(), "#ve-empty");
+  ASSERT_TRUE(editor_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), *editor_id, "z",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ASSERT_TRUE(result.Wait());
+
+  EXPECT_EQ(base::Value(), EvalJs(web_contents(), "window.showPickerError"));
+  EXPECT_EQ("ve-empty-proxy",
+            EvalJs(web_contents(), "document.activeElement.id"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !journal_recorder
+                .GetEntries("TypeTool::Execute::KeyboardSelectAllSkipped")
+                .empty() ||
+           !journal_recorder.GetEntries("TypeTool::Execute::KeyboardSelectAll")
+                .empty() ||
+           !journal_recorder
+                .GetEntries("TypeTool::Execute::FocusElementNotEditable")
+                .empty() ||
+           !journal_recorder.GetEntries("TypeTool::Execute::NoFocusElement")
+                .empty();
+  }));
+  EXPECT_TRUE(
+      journal_recorder.GetEntries("TypeTool::Execute::KeyboardSelectAll")
+          .empty());
+  const std::vector<ActorJournalRecorder::Entry> skipped =
+      journal_recorder.GetEntries(
+          "TypeTool::Execute::KeyboardSelectAllSkipped");
+  ASSERT_EQ(1u, skipped.size());
+  auto reason_it = skipped[0].details.find("reason");
+  ASSERT_NE(reason_it, skipped[0].details.end());
+  EXPECT_EQ("page_popup_open", reason_it->second);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+class ActorTypeToolKeyboardSelectAllAllEditableBrowserTest
+    : public ActorTypeToolBrowserTest {
+ public:
+  ActorTypeToolKeyboardSelectAllAllEditableBrowserTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        kActorTypeToolKeyboardSelectAll,
+        {{kActorTypeToolKeyboardSelectAllScope.name, "all_editable"}});
+  }
+  ~ActorTypeToolKeyboardSelectAllAllEditableBrowserTest() override = default;
+
+ protected:
+  void TypeAtNode(const std::string& selector, std::string_view text) {
+    std::optional<int> id = GetDOMNodeId(*main_frame(), selector);
+    ASSERT_TRUE(id) << selector;
+    std::unique_ptr<ToolRequest> action =
+        MakeTypeRequest(*main_frame(), *id, text, /*follow_by_enter=*/false);
+    ActResultFuture result;
+    actor_task().Act(ToRequestList(action), result.GetCallback());
+    ExpectOkResult(result);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// 13a. scope=all_editable sends the chord to directly-clicked native editables.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllAllEditableBrowserTest,
+                       SendsChordToDirectEditables) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_virtual_editor.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#direct-input", "in"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.directChords['direct-input']"));
+  EXPECT_EQ("in", EvalJs(web_contents(),
+                         "document.getElementById('direct-input').value"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#direct-textarea", "ta"));
+  EXPECT_EQ(1,
+            EvalJs(web_contents(), "window.directChords['direct-textarea']"));
+  EXPECT_EQ("ta", EvalJs(web_contents(),
+                         "document.getElementById('direct-textarea').value"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#direct-ce", "ce"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.directChords['direct-ce']"));
+  EXPECT_EQ("ce", EvalJs(web_contents(),
+                         "document.getElementById('direct-ce').textContent"));
+}
+
+// 13b. scope=all_editable still skips readonly, <input readonly
+// role="textbox">, and non-editable #focusableDiv.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllAllEditableBrowserTest,
+                       SkipsReadonlyAndNonEditable) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_virtual_editor.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#readonly-input", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.directChords['readonly-input']"));
+  EXPECT_EQ("keep", EvalJs(web_contents(),
+                           "document.getElementById('readonly-input').value"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#readonly-role-textbox", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(),
+                      "window.directChords['readonly-role-textbox']"));
+  EXPECT_EQ("keep",
+            EvalJs(web_contents(),
+                   "document.getElementById('readonly-role-textbox').value"));
+
+  const GURL non_input_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_non_input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), non_input_url));
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#focusableDiv", "xy"));
+  EXPECT_EQ(
+      "keydown[x],keypress[x],keyup[x],"
+      "keydown[y],keypress[y],keyup[y]",
+      EvalJs(web_contents(), "input_event_log.join(',')"));
+}
+
+// 13c. scope=all_editable still skips <canvas> and ARIA grid/gridcell surfaces.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolKeyboardSelectAllAllEditableBrowserTest,
+                       SkipsExcludedSurfaces) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_virtual_editor.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#canvas-wrapper", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.canvasState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.canvasState.cells"));
+
+  ASSERT_NO_FATAL_FAILURE(TypeAtNode("#grid-cell", "z"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.gridState.chordCount"));
+  EXPECT_EQ("A1,B1", EvalJs(web_contents(), "window.gridState.cells"));
+}
+
+class ActorTypeToolKeyboardSelectAllIncrementalTypingBrowserTest
+    : public ActorTypeToolBrowserTest {
+ public:
+  ActorTypeToolKeyboardSelectAllIncrementalTypingBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{kActorTypeToolKeyboardSelectAll, {}},
+         {features::kGlicActorIncrementalTyping,
+          {{features::kGlicActorIncrementalTypingClearAutoSelection.name,
+            "true"}}}},
+        {});
+  }
+  ~ActorTypeToolKeyboardSelectAllIncrementalTypingBrowserTest() override =
+      default;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// 14. Incremental typing with ClearAutoSelection=true replaces the virtual
+// editor cleanly with Backspace kept as the first dispatched key after the
+// synchronous Select-All chord.
+IN_PROC_BROWSER_TEST_F(
+    ActorTypeToolKeyboardSelectAllIncrementalTypingBrowserTest,
+    ReplacesVirtualEditorCleanly) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_virtual_editor.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  std::optional<int> editor_id = GetDOMNodeId(*main_frame(), "#ve-empty");
+  ASSERT_TRUE(editor_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), *editor_id, "ok",
+                      /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ("ok", EvalJs(web_contents(), "window.editors.empty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.empty.chordCount"));
+  EXPECT_EQ("a,Backspace,o,k",
+            EvalJs(web_contents(),
+                   "window.editors.empty.keyLog.filter(e => e.type === "
+                   "'keydown').map(e => e.key).join(',')"));
+}
+
+// 14b. Coordinate-targeting a sibling line <span> inside a non-empty hidden
+// <textarea> proxy under incremental typing must not trigger
+// KeyDispatcher::ShouldRestartOnFocusSwap() to run SelectAll on the proxy.
+IN_PROC_BROWSER_TEST_F(
+    ActorTypeToolKeyboardSelectAllIncrementalTypingBrowserTest,
+    CoordinateTargetDoesNotSelectProxy) {
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/type_virtual_editor.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  const gfx::Point target = gfx::ToFlooredPoint(
+      GetCenterCoordinatesOfElementWithId(web_contents(), "ve-nonempty-line"));
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*active_tab(), target, "ok", /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ("ok", EvalJs(web_contents(), "window.editors.nonempty.modelText"));
+  EXPECT_EQ(1, EvalJs(web_contents(), "window.editors.nonempty.chordCount"));
+  EXPECT_EQ(0, EvalJs(web_contents(), "window.editors.nonempty.selectCount"));
+  EXPECT_EQ(0,
+            EvalJs(web_contents(), "window.editors.nonempty.selectStartCount"));
+  EXPECT_EQ(false, EvalJs(web_contents(),
+                          "window.editors.nonempty.proxySelectedDuringChord"));
+  EXPECT_EQ(false,
+            EvalJs(web_contents(),
+                   "window.editors.nonempty.proxySelectedBeforeBackspace"));
+  EXPECT_EQ("a,Backspace,o,k",
+            EvalJs(web_contents(),
+                   "window.editors.nonempty.keyLog.filter(e => e.type === "
+                   "'keydown').map(e => e.key).join(',')"));
 }
 
 }  // namespace

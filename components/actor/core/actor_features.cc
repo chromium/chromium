@@ -301,6 +301,22 @@ const base::FeatureParam<base::TimeDelta> kActorTypeToolEnterDelayParam{
     &kActorTypeToolEnterDelay, "actor-type-tool-enter-delay",
     base::Milliseconds(600)};
 
+BASE_FEATURE(kActorTypeToolKeyboardSelectAll,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+constexpr base::FeatureParam<ActorTypeToolKeyboardSelectAllScope>::Option
+    kActorTypeToolKeyboardSelectAllScopeOptions[] = {
+        {ActorTypeToolKeyboardSelectAllScope::kProxyOrVirtual,
+         "proxy_or_virtual"},
+        {ActorTypeToolKeyboardSelectAllScope::kAllEditable, "all_editable"},
+};
+
+const base::FeatureParam<ActorTypeToolKeyboardSelectAllScope>
+    kActorTypeToolKeyboardSelectAllScope{
+        &kActorTypeToolKeyboardSelectAll, "scope",
+        ActorTypeToolKeyboardSelectAllScope::kProxyOrVirtual,
+        &kActorTypeToolKeyboardSelectAllScopeOptions};
+
 BASE_FEATURE(kActorThrottleOffscreenFrameRate,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

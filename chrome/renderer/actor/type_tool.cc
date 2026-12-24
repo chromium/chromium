@@ -4,20 +4,28 @@
 
 #include "chrome/renderer/actor/type_tool.h"
 
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/char_iterator.h"
+#include "base/memory/stack_allocated.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/notimplemented.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
+#include "build/build_config.h"
 #include "chrome/common/actor.mojom-shared.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/chrome_features.h"
@@ -25,6 +33,7 @@
 #include "chrome/renderer/actor/click_tool.h"
 #include "chrome/renderer/actor/key_dispatcher.h"
 #include "chrome/renderer/actor/tool_utils.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_logging.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -34,12 +43,16 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/platform/web_input_event_result.h"
+#include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
+#include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_frame_widget.h"
 #include "third_party/blink/public/web/web_hit_test_result.h"
 #include "third_party/blink/public/web/web_input_element.h"
+#include "third_party/blink/public/web/web_input_method_controller.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_node.h"
+#include "third_party/blink/public/web/web_view.h"
 #include "third_party/blink/public/web/web_widget.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
@@ -222,6 +235,116 @@ bool PrepareTargetForMode(WebLocalFrame& frame, mojom::TypeAction::Mode mode) {
   return true;
 }
 
+WebNode NormalizeHitNode(WebNode node) {
+  while (!node.IsNull() && node.IsPseudoElement()) {
+    node = node.ParentOrShadowHostNode();
+  }
+  return node;
+}
+
+bool IsDisabledOrReadOnlyFormControl(const WebElement& element) {
+  if (element.IsNull()) {
+    return false;
+  }
+  blink::WebFormControlElement form_control =
+      element.DynamicTo<blink::WebFormControlElement>();
+  return !form_control.IsNull() &&
+         (!form_control.IsEnabled() || form_control.IsReadOnly());
+}
+
+// Returns true for natively editable elements (contenteditable, <textarea>, and
+// text-field <input>) that are neither disabled nor readonly. Note that
+// IsContentEditable() also returns true for elements with an attached
+// EditContext (Blink's StyleAdjuster::AdjustStyleForEditing() forces
+// -webkit-user-modify: read-write), where WebElement::PasteText() still
+// dispatches paste/beforeinput before skipping DOM mutation. Excludes
+// non-contenteditable role="textbox" elements, which WebElement::IsEditable()
+// accepts but where SelectAll selects the whole document and PasteText no-ops.
+bool IsNativeEditable(const WebElement& element) {
+  if (element.IsNull() || IsDisabledOrReadOnlyFormControl(element)) {
+    return false;
+  }
+  if (element.IsContentEditable() || element.HasHTMLTagName("textarea")) {
+    return true;
+  }
+  blink::WebInputElement input = element.DynamicTo<blink::WebInputElement>();
+  return !input.IsNull() && input.IsTextField();
+}
+
+// Returns true if `node` or one of its ancestors (up to 32 steps) is a <canvas>
+// or an ARIA grid surface where Ctrl+A/Cmd+A could select beyond a single text
+// field (e.g., an entire spreadsheet).
+bool IsExcludedSurface(WebNode node) {
+  constexpr int kMaxAncestorDepth = 32;
+  WebNode cur = NormalizeHitNode(node);
+  for (int depth = 0; !cur.IsNull() && depth <= kMaxAncestorDepth; ++depth) {
+    WebElement element = cur.DynamicTo<WebElement>();
+    if (!element.IsNull()) {
+      if (element.HasHTMLTagName("canvas")) {
+        return true;
+      }
+      WebString role_attr = element.GetAttribute("role");
+      if (!role_attr.IsEmpty()) {
+        std::string role_utf8 = role_attr.Utf8();
+        for (std::string_view role : base::SplitStringPiece(
+                 role_utf8, base::kWhitespaceASCII, base::TRIM_WHITESPACE,
+                 base::SPLIT_WANT_NONEMPTY)) {
+          if (base::EqualsCaseInsensitiveASCII(role, "grid") ||
+              base::EqualsCaseInsensitiveASCII(role, "treegrid") ||
+              base::EqualsCaseInsensitiveASCII(role, "gridcell")) {
+            return true;
+          }
+        }
+      }
+    }
+    // FlatTreeTraversal forbids shadow roots; restrict ParentInFlatTree() to
+    // connected, non-pseudo element and text nodes.
+    cur = (cur.IsConnected() && !cur.IsPseudoElement() &&
+           (cur.IsElementNode() || cur.IsTextNode()))
+              ? cur.ParentInFlatTree()
+              : cur.ParentOrShadowHostNode();
+  }
+  return false;
+}
+
+bool HasOpenPagePopup(WebLocalFrame* web_frame) {
+  return web_frame && web_frame->View() &&
+         web_frame->View()->GetPagePopup() != nullptr;
+}
+
+struct FocusState {
+  STACK_ALLOCATED();
+
+ public:
+  WebLocalFrame* web_frame = nullptr;
+  blink::WebFrameWidget* frame_widget = nullptr;
+  WebLocalFrame* focused_frame = nullptr;
+  WebElement focused_element;
+};
+
+FocusState GetFocusState(content::RenderFrame& frame) {
+  FocusState state;
+  state.web_frame = frame.GetWebFrame();
+  state.frame_widget =
+      state.web_frame ? state.web_frame->FrameWidget() : nullptr;
+  state.focused_frame = state.frame_widget
+                            ? state.frame_widget->FocusedWebLocalFrameInWidget()
+                            : nullptr;
+  if (state.focused_frame) {
+    state.focused_element = state.focused_frame->GetDocument().FocusedElement();
+  }
+  return state;
+}
+
+std::string_view ScopeToString(ActorTypeToolKeyboardSelectAllScope scope) {
+  switch (scope) {
+    case ActorTypeToolKeyboardSelectAllScope::kProxyOrVirtual:
+      return "proxy_or_virtual";
+    case ActorTypeToolKeyboardSelectAllScope::kAllEditable:
+      return "all_editable";
+  }
+}
+
 }  // namespace
 
 TypeTool::TypeTool(content::RenderFrame& frame,
@@ -260,6 +383,25 @@ KeyDispatcher::KeyParams TypeTool::GetBackspaceKeyParams() const {
   params.dom_key = "Backspace";
   params.text = ui::VKEY_BACK;
   params.unmodified_text = ui::VKEY_BACK;
+  return params;
+}
+
+KeyDispatcher::KeyParams TypeTool::GetSelectAllKeyParams() const {
+  KeyDispatcher::KeyParams params;
+  params.windows_key_code = ui::VKEY_A;
+  params.native_key_code =
+      ui::KeycodeConverter::DomCodeToNativeKeycode(ui::DomCode::US_A);
+  params.dom_code = "KeyA";
+  params.dom_key = "a";
+#if BUILDFLAG(IS_MAC)
+  params.modifiers = WebInputEvent::kMetaKey;
+#else
+  params.modifiers = WebInputEvent::kControlKey;
+#endif
+  // Leave `text` empty and omit kChar when dispatching so platforms such as
+  // Windows never insert a stray 'a' on Ctrl+A.
+  params.text = u'\0';
+  params.unmodified_text = u'a';
   return params;
 }
 
@@ -447,6 +589,198 @@ mojom::ActionResultPtr TypeTool::SimulateKeyPress(
   return MakeOkResult();
 }
 
+std::optional<std::string_view> TypeTool::GetKeyboardSelectAllSkipReason(
+    WebLocalFrame& focused_frame,
+    const WebElement& focused_element,
+    const WebNode& click_hit_node,
+    bool click_excluded_surface,
+    bool is_native_editable,
+    bool can_simulate_typing) const {
+  CHECK(resolved_target_.has_value());
+  CHECK(base::FeatureList::IsEnabled(kActorTypeToolKeyboardSelectAll));
+  CHECK(action_->mode == mojom::TypeAction::Mode::kDeleteExisting);
+  CHECK(!resolved_target_->popup_handle.has_value());
+  CHECK(!focused_element.IsNull());
+  if (HasOpenPagePopup(frame_->GetWebFrame())) {
+    return "page_popup_open";
+  }
+  if (IsDisabledOrReadOnlyFormControl(focused_element)) {
+    return "disabled_or_readonly";
+  }
+  // Avoid wiping a non-contenteditable role="textbox" when falling back to
+  // WebElement::PasteText(), which silently no-ops there.
+  if (!can_simulate_typing && !is_native_editable) {
+    return "paste_unsupported_non_native";
+  }
+  if (click_excluded_surface) {
+    return "excluded_surface";
+  }
+
+  if (kActorTypeToolKeyboardSelectAllScope.Get() ==
+      ActorTypeToolKeyboardSelectAllScope::kAllEditable) {
+    return std::nullopt;
+  }
+
+  if (click_hit_node.IsNull()) {
+    return "null_hit_node";
+  }
+  if (click_hit_node.GetDocument().IsNull() ||
+      click_hit_node.GetDocument().GetFrame() != &focused_frame) {
+    return "cross_frame_focus";
+  }
+
+  const WebNode resolved_node = NormalizeHitNode(resolved_target_->node);
+  const auto is_contained_in_focus = [&](const WebNode& candidate) {
+    return !candidate.IsNull() && candidate.IsConnected() &&
+           (candidate.IsElementNode() || candidate.IsTextNode()) &&
+           focused_element.ContainsViaFlatTree(&candidate);
+  };
+  const bool is_directly_targeted = is_contained_in_focus(click_hit_node) ||
+                                    is_contained_in_focus(resolved_node);
+  // Active EditContext hosts report IsContentEditable() == true (via Blink's
+  // StyleAdjuster), so IsNativeEditable() stays true (preserving
+  // PasteTextFallback synthetic paste), yet they manage text in JS and still
+  // need the chord when clicked directly. Blink activates an EditContext only
+  // while its host is focused_frame's focused element.
+  if (is_directly_targeted && is_native_editable &&
+      !focused_frame.GetInputMethodController()->IsEditContextActive()) {
+    return "directly_targeted_native";
+  }
+  return std::nullopt;
+}
+
+base::expected<bool, mojom::ActionResultPtr> TypeTool::DispatchSelectAllChord(
+    bool is_native_editable) {
+  CHECK(resolved_target_.has_value());
+  const std::string_view scope_str =
+      ScopeToString(kActorTypeToolKeyboardSelectAllScope.Get());
+
+  WebWidget* widget = resolved_target_->GetWidget(*this);
+  if (!widget) {
+    return base::unexpected(MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                                       /*requires_page_stabilization=*/true,
+                                       "No widget before select-all key down"));
+  }
+
+  base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
+  const KeyDispatcher::KeyParams params = GetSelectAllKeyParams();
+  WebInputEventResult down_result = CreateAndDispatchKeyEvent(
+      *widget, WebInputEvent::Type::kRawKeyDown, params);
+  if (!weak_this) {
+    return false;
+  }
+
+  std::string_view fallback = "none";
+  if (down_result == WebInputEventResult::kNotHandled ||
+      down_result == WebInputEventResult::kHandledSuppressed) {
+    FocusState post = GetFocusState(*frame_);
+    if (!post.frame_widget) {
+      return base::unexpected(
+          MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                     /*requires_page_stabilization=*/true,
+                     "No widget after select-all key down"));
+    }
+    // On macOS, renderer-injected Cmd+A has no default Blink editing binding
+    // and returns kNotHandled when JS does not intercept it. Run SelectAll
+    // before kKeyUp (without gating on !HasSelection() so partial selections
+    // expand to full) to match non-Mac default-handler timing.
+    if (!HasOpenPagePopup(post.web_frame) && post.focused_frame &&
+        IsNativeEditable(post.focused_element)) {
+      post.focused_frame->ExecuteCommand(WebString("SelectAll"));
+      fallback = "select_all_unhandled";
+      if (!weak_this) {
+        return false;
+      }
+    }
+    if (down_result == WebInputEventResult::kHandledSuppressed) {
+      journal_->Log(task_id_, "TypeTool::Execute::KeyboardSelectAll",
+                    JournalDetailsBuilder()
+                        .Add("scope", scope_str)
+                        .Add("result", WebInputEventResultToString(down_result))
+                        .Add("handled_by_page", false)
+                        .Add("fallback", fallback)
+                        .Build());
+      return false;
+    }
+  }
+
+  widget = resolved_target_->GetWidget(*this);
+  if (!widget) {
+    return base::unexpected(MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                                       /*requires_page_stabilization=*/true,
+                                       "No widget before select-all key up"));
+  }
+
+  WebInputEventResult up_result =
+      CreateAndDispatchKeyEvent(*widget, WebInputEvent::Type::kKeyUp, params);
+  if (!weak_this) {
+    return false;
+  }
+  if (up_result == WebInputEventResult::kHandledSuppressed) {
+    ACTOR_LOG() << "Warning: KeyUp event for key " << params.dom_key
+                << " suppressed.";
+  }
+
+  FocusState post = GetFocusState(*frame_);
+  if (!post.frame_widget) {
+    return base::unexpected(MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                                       /*requires_page_stabilization=*/true,
+                                       "No widget after select-all key up"));
+  }
+  if (!HasOpenPagePopup(post.web_frame) && post.focused_frame) {
+    if (down_result == WebInputEventResult::kHandledApplication) {
+      const bool has_selection = post.focused_frame->HasSelection();
+      if (!weak_this) {
+        return false;
+      }
+      if (!has_selection) {
+        // Re-read after HasSelection() since it runs UpdateStyleAndLayout().
+        post = GetFocusState(*frame_);
+        if (!post.frame_widget) {
+          return base::unexpected(
+              MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                         /*requires_page_stabilization=*/true,
+                         "No widget after select-all selection check"));
+        }
+        // Protect naive masked/digit-only <input>s that preventDefault() 'a'
+        // without checking modifier keys. Skip <textarea>, contenteditable, and
+        // role="textbox" so virtual-editor proxy buffers are not disturbed.
+        blink::WebInputElement input =
+            post.focused_element.DynamicTo<blink::WebInputElement>();
+        if (!HasOpenPagePopup(post.web_frame) && post.focused_frame &&
+            !input.IsNull() && input.IsTextField() && input.IsEnabled() &&
+            !input.IsReadOnly() && !input.Value().IsEmpty()) {
+          post.focused_frame->ExecuteCommand(WebString("SelectAll"));
+          fallback = "select_all_input_prevented";
+          if (!weak_this) {
+            return false;
+          }
+        }
+      }
+    } else if (down_result == WebInputEventResult::kHandledSystem &&
+               !is_native_editable && !IsNativeEditable(post.focused_element)) {
+      // Unhandled non-Mac Ctrl+A on a non-contenteditable role="textbox"
+      // selects the entire document; clear that accidental selection.
+      post.focused_frame->ExecuteCommand(WebString("Unselect"));
+      fallback = "unselect_non_native";
+      if (!weak_this) {
+        return false;
+      }
+    }
+  }
+
+  const bool handled_by_page =
+      down_result == WebInputEventResult::kHandledApplication;
+  journal_->Log(task_id_, "TypeTool::Execute::KeyboardSelectAll",
+                JournalDetailsBuilder()
+                    .Add("scope", scope_str)
+                    .Add("result", WebInputEventResultToString(down_result))
+                    .Add("handled_by_page", handled_by_page)
+                    .Add("fallback", fallback)
+                    .Build());
+  return handled_by_page;
+}
+
 void TypeTool::Execute(ToolFinishedCallback callback) {
   CHECK(resolved_target_.has_value())
       << "Execute tool was called before validation";
@@ -455,11 +789,35 @@ void TypeTool::Execute(ToolFinishedCallback callback) {
                 JournalDetailsBuilder()
                     .Add("coord", resolved_target_->widget_point)
                     .Build());
+  WebNode click_hit_node;
+  bool click_excluded_surface = false;
+  if (base::FeatureList::IsEnabled(kActorTypeToolKeyboardSelectAll) &&
+      action_->mode == mojom::TypeAction::Mode::kDeleteExisting &&
+      !resolved_target_->popup_handle.has_value()) {
+    WebLocalFrame* web_frame = frame_->GetWebFrame();
+    blink::WebFrameWidget* frame_widget =
+        web_frame ? web_frame->FrameWidget() : nullptr;
+    if (frame_widget) {
+      base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
+      WebNode hit =
+          frame_widget->HitTestResultAt(resolved_target_->widget_point)
+              .GetNodeOrPseudoNode();
+      if (!weak_this) {
+        return;
+      }
+      click_hit_node = NormalizeHitNode(hit);
+      // Evaluate pre-click so a click handler that detaches a child inside an
+      // excluded surface (e.g. role="gridcell") cannot bypass the guard.
+      click_excluded_surface = IsExcludedSurface(click_hit_node) ||
+                               IsExcludedSurface(resolved_target_->node);
+    }
+  }
   CHECK(!click_dispatcher_);
   click_dispatcher_.emplace(
       blink::WebMouseEvent::Button::kLeft, 1, *resolved_target_, *this,
       base::BindOnce(&TypeTool::OnFocusingClickComplete,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(click_hit_node),
+                     click_excluded_surface, std::move(callback)));
   click_dispatcher_->Start();
 }
 
@@ -485,7 +843,9 @@ void TypeTool::Cancel() {
   }
 }
 
-void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
+void TypeTool::OnFocusingClickComplete(WebNode click_hit_node,
+                                       bool click_excluded_surface,
+                                       ToolFinishedCallback callback,
                                        mojom::ActionResultPtr click_result) {
   CHECK(resolved_target_.has_value());
   click_dispatcher_.reset();
@@ -523,36 +883,107 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
   // Only prepare target if the click resulted in focusing an editable.
   // TODO(crbug.com/421133798): If the target isn't editable, the existing
   // TypeAction modes don't make sense.
-  WebLocalFrame* focused_frame = is_for_popup
-                                     ? nullptr
-                                     : frame_->GetWebFrame()
-                                           ->FrameWidget()
-                                           ->FocusedWebLocalFrameInWidget();
-  WebElement focused_element =
-      focused_frame ? focused_frame->GetDocument().FocusedElement()
-                    : WebElement();
+  FocusState focus = is_for_popup ? FocusState() : GetFocusState(*frame_);
+  WebLocalFrame* focused_frame = focus.focused_frame;
+  WebElement focused_element = focus.focused_element;
   bool in_editing_context = focused_element && focused_element.IsEditable();
+
+  const bool is_delete_existing =
+      action_->mode == mojom::TypeAction::Mode::kDeleteExisting;
+  const bool keyboard_select_all_enabled =
+      base::FeatureList::IsEnabled(kActorTypeToolKeyboardSelectAll);
+
+  // Pre-compute whether the text can be simulated as key events so
+  // GetKeyboardSelectAllSkipReason() can avoid clearing a non-native
+  // role="textbox" before PasteTextFallback (which no-ops there).
+  std::vector<KeyDispatcher::KeyParams> text_key_sequence;
+  bool can_simulate_typing = false;
+  if (action_->text.empty()) {
+    can_simulate_typing = true;
+  } else {
+    // Reserve two space per letter in text in case of composition keys.
+    text_key_sequence.reserve(2 * action_->text.length() +
+                              (action_->follow_by_enter ? 1 : 0));
+    can_simulate_typing = ProcessInputText(text_key_sequence);
+  }
+
   bool had_selection = false;
+  std::optional<ChordOutcome> chord_outcome;
   WebElement cleared_element;
   if (in_editing_context) {
     journal_->Log(
         task_id_, "TypeTool::Execute::FocusElementEditable",
         JournalDetailsBuilder().Add("focus", focused_element).Build());
+    bool use_chord = false;
+    bool is_native_editable = false;
+    if (keyboard_select_all_enabled && is_delete_existing) {
+      is_native_editable = IsNativeEditable(focused_element);
+      std::optional<std::string_view> skip_reason =
+          GetKeyboardSelectAllSkipReason(
+              *focused_frame, focused_element, click_hit_node,
+              click_excluded_surface, is_native_editable, can_simulate_typing);
+      if (skip_reason.has_value()) {
+        journal_->Log(
+            task_id_, "TypeTool::Execute::KeyboardSelectAllSkipped",
+            JournalDetailsBuilder()
+                .Add("scope",
+                     ScopeToString(kActorTypeToolKeyboardSelectAllScope.Get()))
+                .Add("reason", *skip_reason)
+                .Add("focus", focused_element)
+                .Build());
+      } else {
+        use_chord = true;
+      }
+    }
     base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
-    PrepareTargetForMode(*focused_frame, action_->mode);
-    if (!weak_this) {
+    if (use_chord) {
+      base::expected<bool, mojom::ActionResultPtr> chord_result =
+          DispatchSelectAllChord(is_native_editable);
+      if (!weak_this) {
+        return;
+      }
+      if (!chord_result.has_value()) {
+        std::move(callback).Run(std::move(chord_result.error()));
+        return;
+      }
+      chord_outcome = ChordOutcome{.handled_by_page = *chord_result};
+    } else {
+      PrepareTargetForMode(*focused_frame, action_->mode);
+      if (!weak_this) {
+        return;
+      }
+    }
+    FocusState post_prepare = GetFocusState(*frame_);
+    if (chord_outcome && !post_prepare.frame_widget) {
+      std::move(callback).Run(MakeResult(
+          mojom::ActionResultCode::kFrameWentAway,
+          /*requires_page_stabilization=*/true, "No widget after select-all"));
       return;
     }
-    WebLocalFrame* web_frame = frame_->GetWebFrame();
-    blink::WebFrameWidget* post_prepare_widget =
-        web_frame ? web_frame->FrameWidget() : nullptr;
-    WebLocalFrame* post_prepare_frame =
-        post_prepare_widget
-            ? post_prepare_widget->FocusedWebLocalFrameInWidget()
-            : nullptr;
-    had_selection = post_prepare_frame && post_prepare_frame->HasSelection();
-    if (post_prepare_frame) {
-      cleared_element = post_prepare_frame->GetDocument().FocusedElement();
+    had_selection = post_prepare.focused_frame &&
+                    post_prepare.focused_frame->HasSelection();
+    if (chord_outcome) {
+      if (!weak_this) {
+        return;
+      }
+      // Re-read after HasSelection() since it runs UpdateStyleAndLayout().
+      post_prepare = GetFocusState(*frame_);
+      if (!post_prepare.frame_widget) {
+        std::move(callback).Run(
+            MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                       /*requires_page_stabilization=*/true,
+                       "No widget after select-all"));
+        return;
+      }
+      cleared_element = post_prepare.focused_element;
+      chord_outcome->post_editable =
+          !cleared_element.IsNull() && cleared_element.IsEditable() &&
+          !IsDisabledOrReadOnlyFormControl(cleared_element);
+      chord_outcome->post_is_native_editable =
+          IsNativeEditable(cleared_element);
+    } else if (post_prepare.focused_frame) {
+      cleared_element =
+          post_prepare.focused_frame->GetDocument().FocusedElement();
     }
   } else {
     if (focused_element) {
@@ -573,33 +1004,35 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
     }
   }
 
-  const bool is_delete_existing =
-      action_->mode == mojom::TypeAction::Mode::kDeleteExisting;
-  const bool click_after_clear = action_->text.empty() &&
-                                 !action_->follow_by_enter && had_selection &&
-                                 is_delete_existing;
+  const bool click_after_clear =
+      action_->text.empty() && !action_->follow_by_enter && had_selection &&
+      is_delete_existing &&
+      (!chord_outcome || chord_outcome->post_is_native_editable);
 
-  bool can_simulate_typing = false;
   // Empty text is used to simulate clearing the existing text with Backspace.
   if (action_->text.empty()) {
-    can_simulate_typing = true;
     key_sequence_.reserve(action_->follow_by_enter ? 2 : 1);
     key_sequence_.push_back(GetBackspaceKeyParams());
     if (action_->follow_by_enter) {
       key_sequence_.push_back(GetEnterKeyParams());
     }
-  } else {
+  } else if (can_simulate_typing) {
     // Prepend Backspace when replacing non-empty text so the input transitions
-    // through "" before typing new characters.
-    const bool prepend_backspace = had_selection && is_delete_existing;
-    // Reserve two space per letter in text in case of composition keys.
-    key_sequence_.reserve(2 * action_->text.length() +
-                          (prepend_backspace ? 1 : 0) +
-                          (action_->follow_by_enter ? 1 : 0));
+    // through "" before typing new characters, or when a virtual editor handled
+    // the Select-All chord with an invisible model selection.
+    const bool prepend_backspace =
+        is_delete_existing &&
+        (!chord_outcome || chord_outcome->post_editable) &&
+        (had_selection || (chord_outcome && chord_outcome->handled_by_page));
     if (prepend_backspace) {
+      key_sequence_.reserve(text_key_sequence.size() + 1);
       key_sequence_.push_back(GetBackspaceKeyParams());
+      key_sequence_.insert(key_sequence_.end(),
+                           std::make_move_iterator(text_key_sequence.begin()),
+                           std::make_move_iterator(text_key_sequence.end()));
+    } else {
+      key_sequence_ = std::move(text_key_sequence);
     }
-    can_simulate_typing = ProcessInputText(key_sequence_);
   }
 
   if (can_simulate_typing) {
@@ -632,43 +1065,89 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
       CHECK(resolved_target_);
       key_dispatcher_.emplace(std::move(key_sequence_), std::move(action_),
                               *resolved_target_, *this,
-                              std::move(finish_callback), task_id_, *journal_);
+                              std::move(finish_callback), task_id_, *journal_,
+                              chord_outcome ? cleared_element : WebElement());
     }
     return;
   }
   // Fallback to using PasteText when we can't simulate typing.
-  if (in_editing_context) {
-    journal_->Log(task_id_, "TypeTool::Execute::PasteTextFallback",
-                  JournalDetailsBuilder()
-                      .Add("text", action_->text)
-                      .Add("focus", focused_element)
-                      .Build());
-    base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
-    focused_element.PasteText(WebString::FromUtf8(action_->text),
-                              /*replace_all=*/false, /*smart_replace=*/true);
-    if (!weak_this) {
-      return;
-    }
-    if (action_->follow_by_enter) {
-      mojom::ActionResultPtr result = SimulateKeyPress(GetEnterKeyParams());
-      if (!weak_this) {
-        return;
-      }
-      if (!IsOk(*result)) {
-        // The initial click and paste may have changed the page.
-        result->requires_page_stabilization = true;
-      }
-      std::move(callback).Run(std::move(result));
-      return;
-    }
-    std::move(callback).Run(MakeOkResult());
-  } else {
+  PasteTextFallback(in_editing_context, focused_element, chord_outcome,
+                    had_selection, std::move(callback));
+}
+
+void TypeTool::PasteTextFallback(
+    bool in_editing_context,
+    const WebElement& focused_element,
+    const std::optional<ChordOutcome>& chord_outcome,
+    bool had_selection,
+    ToolFinishedCallback callback) {
+  if (!in_editing_context) {
     std::move(callback).Run(MakeResult(
         mojom::ActionResultCode::kTypeUnsupportedCharacters,
         /*requires_page_stabilization=*/false,
         "Cannot paste text with unsupported characters because no editable "
         "element is focused after click."));
+    return;
   }
+  WebElement paste_target = focused_element;
+  if (chord_outcome) {
+    CHECK(action_->mode == mojom::TypeAction::Mode::kDeleteExisting);
+    if (chord_outcome->post_is_native_editable &&
+        (had_selection || chord_outcome->handled_by_page)) {
+      base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
+      mojom::ActionResultPtr backspace_result =
+          SimulateKeyPress(GetBackspaceKeyParams());
+      if (!weak_this) {
+        return;
+      }
+      if (!IsOk(*backspace_result)) {
+        backspace_result->requires_page_stabilization = true;
+        std::move(callback).Run(std::move(backspace_result));
+        return;
+      }
+    }
+    FocusState paste_focus = GetFocusState(*frame_);
+    if (!paste_focus.frame_widget) {
+      std::move(callback).Run(
+          MakeResult(mojom::ActionResultCode::kFrameWentAway,
+                     /*requires_page_stabilization=*/true,
+                     "No widget before paste fallback"));
+      return;
+    }
+    paste_target = paste_focus.focused_element;
+    if (!IsNativeEditable(paste_target)) {
+      std::move(callback).Run(MakeResult(
+          mojom::ActionResultCode::kTypeUnsupportedCharacters,
+          /*requires_page_stabilization=*/true,
+          "Cannot paste text because no natively editable element is focused "
+          "after clearing."));
+      return;
+    }
+  }
+  journal_->Log(task_id_, "TypeTool::Execute::PasteTextFallback",
+                JournalDetailsBuilder()
+                    .Add("text", action_->text)
+                    .Add("focus", paste_target)
+                    .Build());
+  base::WeakPtr<TypeTool> weak_this = weak_ptr_factory_.GetWeakPtr();
+  paste_target.PasteText(WebString::FromUtf8(action_->text),
+                         /*replace_all=*/false, /*smart_replace=*/true);
+  if (!weak_this) {
+    return;
+  }
+  if (action_->follow_by_enter) {
+    mojom::ActionResultPtr result = SimulateKeyPress(GetEnterKeyParams());
+    if (!weak_this) {
+      return;
+    }
+    if (!IsOk(*result)) {
+      // The initial click and paste may have changed the page.
+      result->requires_page_stabilization = true;
+    }
+    std::move(callback).Run(std::move(result));
+    return;
+  }
+  std::move(callback).Run(MakeOkResult());
 }
 
 void TypeTool::OnClearComplete(blink::WebElement cleared_element,

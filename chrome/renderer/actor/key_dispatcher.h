@@ -20,6 +20,7 @@
 #include "components/actor/core/task_id.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/platform/web_input_event_result.h"
+#include "third_party/blink/public/web/web_element.h"
 
 namespace blink {
 
@@ -65,13 +66,18 @@ class KeyDispatcher {
   //
   // `on_complete` is always called asynchronously, but isn't invoked if
   // Cancel() is invoked first.
+  //
+  // When `initial_focused_element` is non-null, ShouldRestartOnFocusSwap()
+  // does not treat it as a focus swap (e.g., when a virtual editor already
+  // shifted focus to a hidden proxy element before typing started).
   KeyDispatcher(std::vector<KeyParams> key_sequence,
                 mojom::TypeActionPtr action,
                 const ResolvedTarget& resolved_target,
                 const TypeTool& type_tool,
                 ToolBase::ToolFinishedCallback on_complete,
                 TaskId task_id,
-                Journal& journal);
+                Journal& journal,
+                blink::WebElement initial_focused_element);
   ~KeyDispatcher();
 
   // Cancels future dispatching, with the exception that if a key is in a down
@@ -130,6 +136,11 @@ class KeyDispatcher {
 
   TaskId task_id_;
   base::raw_ref<Journal> journal_;
+
+  // Optional element already focused before incremental typing began; if
+  // non-null, keeping focus on this element does not trigger a focus-swap
+  // restart.
+  const blink::WebElement initial_focused_element_;
 
   // Tracks if we have already retried the typing sequence due to a focused
   // element change.
