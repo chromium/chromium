@@ -779,5 +779,6 @@ fuzzer_test("media_bit_reader_fuzzer") {
   deps = [
     "//base",
     "//media:test_support",
+    "//testing/libfuzzer:libfuzzer_base_wrappers",
   ]
 }

@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <stddef.h>
 #include <stdint.h>
 
-#include "base/compiler_specific.h"
 #include "base/containers/buffer_iterator.h"
 #include "base/containers/span.h"
 #include "base/numerics/safe_conversions.h"
 #include "media/base/bit_reader.h"
 #include "media/base/test_random.h"
+#include "testing/libfuzzer/libfuzzer_base_wrappers.h"
 
 // Entry point for LibFuzzer.
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
-  UNSAFE_TODO(base::BufferIterator<const uint8_t> iterator(data, size));
+DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(base::span<const uint8_t> data) {
+  base::BufferIterator<const uint8_t> iterator(data);
 
   const uint32_t* random_seed = iterator.Object<uint32_t>();
   if (!random_seed) {

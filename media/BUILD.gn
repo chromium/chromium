@@ -364,6 +364,7 @@ fuzzer_test("media_vpx_video_decoder_fuzzer") {
     ":media",
     "//base",
     "//base/test:test_support",
+    "//testing/libfuzzer:libfuzzer_base_wrappers",
   ]
   libfuzzer_options = [ "max_len = 400000" ]
   seed_corpus = "//media/test/data"
