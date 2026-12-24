@@ -1553,6 +1553,9 @@ public class CustomTabsConnection {
     /**
      * Whether the account mismatch notification UI should be shown.
      *
+     * <p>Transitional stub kept until the internal override is removed. Callers should use {@link
+     * MismatchNotificationController#shouldShowAccountMismatchNotification}.
+     *
      * @param intentDataProvider The {@link BrowserServicesIntentDataProvider} for the custom tab.
      * @param profile The current profile object.
      * @param accountId Account ID to be used to access notification data.

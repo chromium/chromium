@@ -7,8 +7,11 @@ package org.chromium.chrome.browser.customtabs;
 import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.content.Context;
+import android.os.SystemClock;
 
 import androidx.annotation.IntDef;
+import androidx.annotation.MainThread;
+import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -17,9 +20,13 @@ import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
+import org.chromium.chrome.browser.customtabs.features.branding.MismatchNotificationData;
 import org.chromium.chrome.browser.customtabs.features.branding.MismatchNotificationSigninDelegate;
 import org.chromium.chrome.browser.customtabs.features.branding.proto.AccountMismatchData.CloseType;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
@@ -48,6 +55,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.concurrent.TimeUnit;
 
 /** A controller for the account mismatched notice message. */
 @NullMarked
@@ -87,6 +95,16 @@ public class MismatchNotificationController implements SigninManager.SignInState
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:SuppressedReason)
+
+    // This should match {@link BrandingChecker#BRANDING_TIME_NOT_FOUND}.
+    @VisibleForTesting static final long INVALID_LAST_SHOW_TIME = -1;
+
+    @VisibleForTesting
+    static final long MISMATCH_NOTIFICATION_CADENCE_MS = TimeUnit.DAYS.toMillis(14);
+
+    @VisibleForTesting static final int MISMATCH_NOTIFICATION_SHOW_LIMIT = 2;
+    @VisibleForTesting static final int MISMATCH_NOTIFICATION_USER_ACT_COUNT = 2;
+
     private final WindowAndroid mWindowAndroid;
     private final Profile mProfile;
     private final String mAppAccountEmail;
@@ -155,6 +173,135 @@ public class MismatchNotificationController implements SigninManager.SignInState
                 "Signin.CctAccountMismatchNoticeSuppressed",
                 suppressedReason,
                 SuppressedReason.MAX);
+    }
+
+    /**
+     * Returns whether the account mismatch notification UI should be shown.
+     *
+     * @param intentDataProvider The {@link BrowserServicesIntentDataProvider} for the custom tab.
+     * @param profile The current regular (non-OTR) profile.
+     * @param appId The ID of the app that launched the custom tab.
+     * @param accountId Account ID to be used to access notification data.
+     * @param lastShownTime The last time the notification was shown to the user.
+     * @param data Mismatch notification data, or null if none is stored yet.
+     */
+    @MainThread
+    public static boolean shouldShowAccountMismatchNotification(
+            BrowserServicesIntentDataProvider intentDataProvider,
+            Profile profile,
+            String appId,
+            String accountId,
+            long lastShownTime,
+            @Nullable MismatchNotificationData data) {
+        CustomTabsConnection connection = CustomTabsConnection.getInstance();
+        if (!connection.isAppForAccountMismatchNotification(intentDataProvider)) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.APP_IS_NOT_ALLOWED);
+            return false;
+        }
+
+        // Do not display the notice if the process to fetch the accounts from the device has not
+        // completed yet, or if it has failed, or if there are no accounts on the device.
+        if (SigninFeatureMap.isEnabled(
+                SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2)) {
+            final IdentityManager identityManager =
+                    assertNonNull(IdentityServicesProvider.get().getIdentityManager(profile));
+            if (identityManager.getRefreshTokensLoadingState()
+                            != RefreshTokensLoadingState.SUCCEEDED
+                    || identityManager
+                            .getExtendedAccountInfoForAccountsWithRefreshToken()
+                            .isEmpty()) {
+                recordMismatchNoticeSuppressedHistogram(
+                        SuppressedReason.ACCOUNT_LIST_NOT_YET_AVAILABLE);
+                return false;
+            }
+        } else {
+            final AccountManagerFacade accountManagerFacade =
+                    AccountManagerFacadeProvider.getInstance();
+            var accountsPromise = accountManagerFacade.getAccounts();
+            if (!accountsPromise.isFulfilled()
+                    || !accountManagerFacade.didAccountFetchSucceed()
+                    || accountsPromise.getResult().isEmpty()) {
+                recordMismatchNoticeSuppressedHistogram(
+                        SuppressedReason.ACCOUNT_LIST_NOT_YET_AVAILABLE);
+                return false;
+            }
+        }
+
+        final SigninManager signinManager =
+                assertNonNull(IdentityServicesProvider.get().getSigninManager(profile));
+        if (!signinManager.isSigninAllowed()) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.SIGNIN_NOT_ALLOWED);
+            return false;
+        }
+
+        final IdentityManager identityManager =
+                assertNonNull(IdentityServicesProvider.get().getIdentityManager(profile));
+        @Nullable String appAccountName = connection.getAppAccountName(intentDataProvider);
+        @Nullable String chromeAccountName =
+                AccountInfo.getEmailFrom(identityManager.getPrimaryAccountInfo());
+        // Only show the notice when the user is signed in to the 1P app and signed out of Chrome.
+        if (appAccountName == null
+                || appAccountName.isEmpty()
+                || (chromeAccountName != null && !chromeAccountName.isEmpty())) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.WRONG_MISMATCH_TYPE);
+            return false;
+        }
+
+        // TODO(crbug.com/600330087): Handle `appAccountName` absent from `IdentityManager` (also
+        // when `ANDROID_MULTIPROFILE` is disabled); returning true from this method crashes the
+        // `MismatchNotificationController` constructor on `assert accountInfo != null`.
+        // TODO(crbug.com/565219205): Offer to open the CCT in the profile of the app account.
+        if (isAppAccountSignedInToOtherProfile(identityManager, appAccountName)) {
+            recordMismatchNoticeSuppressedHistogram(
+                    SuppressedReason.APP_ACCOUNT_SIGNED_IN_TO_OTHER_PROFILE);
+            return false;
+        }
+
+        long currentTs = SystemClock.elapsedRealtime();
+        // TODO(crbug.com/600078701): Skip the cadence check when `lastShownTime` is
+        // `INVALID_LAST_SHOW_TIME` (-1), which currently suppresses first-time notices when device
+        // uptime is under 14 days.
+        if (currentTs - lastShownTime <= MISMATCH_NOTIFICATION_CADENCE_MS) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.NOTICE_DISPLAYED_RECENTLY);
+            return false;
+        }
+
+        // Show UI if this is the first time to run the UI (no data found from the storage).
+        if ((lastShownTime == INVALID_LAST_SHOW_TIME) || (data == null)) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.NOT_SUPPRESSED);
+            return true;
+        }
+        var appData = data.getAppData(accountId, appId);
+        if (appData.isEmpty()) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.NOT_SUPPRESSED);
+            return true;
+        }
+
+        if (appData.userActCount >= MISMATCH_NOTIFICATION_USER_ACT_COUNT) {
+            recordMismatchNoticeSuppressedHistogram(
+                    SuppressedReason.NOTICE_DISMISSED_MULTIPLE_TIMES);
+            return false;
+        }
+
+        if (appData.showCount >= MISMATCH_NOTIFICATION_SHOW_LIMIT) {
+            recordMismatchNoticeSuppressedHistogram(SuppressedReason.NOTICE_DISPLAY_LIMIT_MET);
+            return false;
+        }
+        recordMismatchNoticeSuppressedHistogram(SuppressedReason.NOT_SUPPRESSED);
+        return true;
+    }
+
+    /**
+     * Returns whether the account of the app that launched the CCT is the primary account of
+     * another profile. Must only be called when the current profile is signed out.
+     */
+    private static boolean isAppAccountSignedInToOtherProfile(
+            IdentityManager identityManager, String appAccountName) {
+        if (!ChromeFeatureList.sAndroidMultiprofile.isEnabled()) return false;
+        @Nullable AccountInfo appAccount =
+                identityManager.findExtendedAccountInfoByEmailAddress(appAccountName);
+        return appAccount != null
+                && ProfileAttributesStorage.get().isPrimaryAccountForAnyProfile(appAccount.getId());
     }
 
     @Initializer

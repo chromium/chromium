@@ -20,6 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.format.DateUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -68,6 +69,7 @@ import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityTabController;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityTabProvider;
+import org.chromium.chrome.browser.customtabs.features.branding.MismatchNotificationData;
 import org.chromium.chrome.browser.customtabs.features.minimizedcustomtab.CustomTabMinimizeDelegate;
 import org.chromium.chrome.browser.customtabs.features.partialcustomtab.PartialCustomTabBaseStrategy.PartialCustomTabType;
 import org.chromium.chrome.browser.customtabs.features.partialcustomtab.PartialCustomTabDisplayManager;
@@ -93,6 +95,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
@@ -127,6 +130,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
+import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
@@ -136,6 +140,7 @@ import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.lang.ref.WeakReference;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -602,6 +607,52 @@ public final class BaseCustomTabRootUiCoordinatorUnitTest {
                 "Should NOT create checker for an OTR session",
                 mBaseCustomTabRootUiCoordinator.createMismatchNotificationChecker("app-id"));
         mismatchNoticeSuppressedWatcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT,
+        SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS_PART2,
+    })
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testCreateMismatchNotificationChecker_delegatesToController() {
+        CustomTabsConnection connection = Mockito.mock(CustomTabsConnection.class);
+        CustomTabsConnection.setInstanceForTesting(connection);
+        when(connection.isAppForAccountMismatchNotification(mBrowserServicesIntentDataProvider))
+                .thenReturn(true);
+        when(connection.getAppAccountName(mBrowserServicesIntentDataProvider))
+                .thenReturn(TestAccounts.ACCOUNT1.getEmail());
+        mProfileSupplier.set(mProfile);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+
+        when(mIdentityManager.getRefreshTokensLoadingState())
+                .thenReturn(IdentityManager.RefreshTokensLoadingState.SUCCEEDED);
+        when(mIdentityManager.getExtendedAccountInfoForAccountsWithRefreshToken())
+                .thenReturn(List.of(TestAccounts.ACCOUNT1));
+        SigninManager signinManager = Mockito.mock(SigninManager.class);
+        when(mIdentityServicesProvider.getSigninManager(mProfile)).thenReturn(signinManager);
+        when(signinManager.isSigninAllowed()).thenReturn(true);
+
+        var mimData = new MismatchNotificationData();
+        var appData = new MismatchNotificationData.AppUiData();
+        appData.showCount = MismatchNotificationController.MISMATCH_NOTIFICATION_SHOW_LIMIT;
+        mimData.setAppData(/* accountId= */ "", /* appId= */ "app-id", appData);
+
+        long expiredLastShowTime =
+                SystemClock.elapsedRealtime()
+                        - MismatchNotificationController.MISMATCH_NOTIFICATION_CADENCE_MS
+                        - 1;
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.CctAccountMismatchNoticeSuppressed",
+                        MismatchNotificationController.SuppressedReason.NOTICE_DISPLAY_LIMIT_MET);
+
+        var checker = mBaseCustomTabRootUiCoordinator.createMismatchNotificationChecker("app-id");
+        assertNotNull(checker);
+        assertFalse(checker.maybeShow("app-id", expiredLastShowTime, mimData, data -> {}));
+        watcher.assertExpected();
+        verify(connection, never())
+                .shouldShowAccountMismatchNotification(any(), any(), any(), anyLong(), any());
     }
 
     @Test
