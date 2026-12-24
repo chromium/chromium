@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
@@ -196,7 +198,8 @@ void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIPreservingMatches() {
 
 void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl(
     omnibox_popup::mojom::MatchesUpdate matches_update,
-    bool show_full_url) {
+    bool show_full_url,
+    bool end_latency_journey) {
   TRACE_EVENT("omnibox", "OmniboxPopupViewFullWebUI::SyncNativeStateToWebUI",
               "matches_update", matches_update);
   auto* edit_model = controller()->edit_model();
@@ -319,6 +322,32 @@ void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl(
         CreateInputKeywordModel(
             edit_model->keyword_state(), edit_model->keyword(),
             controller()->client()->GetTemplateURLService());
+    // Only `OnFocus()` passes `end_latency_journey` = true: sending the focus
+    // from `OnFocus()` while the popup is open (`OmniboxPopupState::kFull`)
+    // ends the latency journey that `OnFocus()` just started, and the page
+    // records it with the first frame after this state once its document is
+    // visible and has focus. Non-`OnFocus()` syncs (such as
+    // `OmniboxViewViews::Update()` or `RequestInputState()`) leave any pending
+    // journey alone, e.g. if `OnTabChanged()` already opened the popup before
+    // activation or if the page requests its state while the popup is closed.
+    // Check the popup state rather than `IsOpen()` (widget visibility): on
+    // macOS, a popup opened while its window is off the active Space is only
+    // shown once that Space is active.
+    // This state is for `web_contents()`, which can still be the previous tab
+    // during a tab change: focus can be restored before `OnTabChanged()`
+    // observes the new tab.
+    omnibox_popup::mojom::LatencyJourneyPtr latency_journey;
+    if (end_latency_journey && focus && location_bar() &&
+        controller()->popup_state_manager()->popup_state() ==
+            OmniboxPopupState::kFull) {
+      if (const std::optional<OmniboxLatencyTracker::EndingJourney> journey =
+              OmniboxLatencyTracker::OnOmniboxFocused(
+                  location_bar()->GetBrowser(),
+                  OmniboxLatencyTracker::Ui::kFullWebUI, web_contents())) {
+        latency_journey = omnibox_popup::mojom::LatencyJourney::New(
+            journey->histogram_name, journey->start_time);
+      }
+    }
     // TODO(crbug.com/497883783): Consider adding a dedicated
     // `SetSelectionRange` IPC method so that when only the selection
     // changes (e.g. during double clicks or mouse dragging), we do not push
@@ -327,7 +356,8 @@ void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl(
         base::UTF16ToUTF8(text), selection, user_input_in_progress,
         base::UTF16ToUTF8(full_url), edit_model->has_focus(),
         base::UTF16ToUTF8(permanent_display_text), should_show_full_url,
-        matches_update, std::move(keyword_model), /*is_tab_switch=*/false);
+        matches_update, std::move(keyword_model), /*is_tab_switch=*/false,
+        std::move(latency_journey));
     last_sent_text_ = text;
     last_sent_focus_ = focus;
   }
@@ -632,8 +662,21 @@ void OmniboxPopupViewFullWebUI::OnFocus(bool query_zps,
   }
   const bool restore_saved_selection =
       saved_selection_for_focus_change_.IsValid();
-  bool changed = controller()->popup_state_manager()->popup_state() !=
-                 OmniboxPopupState::kFull;
+  const bool changed = controller()->popup_state_manager()->popup_state() !=
+                       OmniboxPopupState::kFull;
+  const bool will_sync_state =
+      changed || restore_saved_selection || !last_sent_text_;
+  if (location_bar()) {
+    if (will_sync_state) {
+      // Starts the latency journey before `SetPopupState()` below opens the
+      // popup (see `OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing()`).
+      OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing(
+          location_bar()->GetBrowser(), web_contents());
+    } else {
+      OmniboxLatencyTracker::OnFullWebUIOmniboxAlreadyOpen(
+          location_bar()->GetBrowser(), web_contents());
+    }
+  }
 
   if (changed || restore_saved_selection) {
     last_sent_text_.reset();
@@ -659,11 +702,11 @@ void OmniboxPopupViewFullWebUI::OnFocus(bool query_zps,
   // keyboard events route to the WebUI input field.
   popup_host()->RequestFocus();
 
-  if (changed || restore_saved_selection || !last_sent_text_) {
+  if (will_sync_state) {
     SyncNativeStateToWebUIImpl(
         query_zps ? omnibox_popup::mojom::MatchesUpdate::kQueryZps
                   : omnibox_popup::mojom::MatchesUpdate::kDefault,
-        show_full_url);
+        show_full_url, /*end_latency_journey=*/true);
   } else if (auto* popup_handler = GetPopupHandler()) {
     // If the popup was already open (`!changed`), explicitly send
     // `SetFocus(true, query_zps, select_all, show_full_url)` via IPC to ensure

@@ -2501,6 +2501,64 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </token>
 </histogram>
 
+<histogram name="Omnibox.Latency.ActivationToReady.{UI}" units="ms"
+    expires_after="2027-10-22">
+  <owner>ryanakiyama@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Time from the startup window's first activation to the first presented frame
+    (viz presentation feedback) that shows its omnibox focused with its caret,
+    i.e. ready for input.
+
+    Start: the omnibox's first focus for an NTP in the startup window, which
+    normally comes from the focus restore on the window's first activation
+    (during Show() on Windows and ChromeOS). Time before that activation, e.g.
+    while the window waits behind another app, isn't included.
+    Omnibox.Latency.ShowToActivation records the time from Show() to that
+    activation.
+
+    Recorded at most once per browser process, for the first browser window
+    shown, and only if that's a normal browser window shown active whose omnibox
+    is focused for an NTP during the startup: before or during the focus
+    restored on the window's first activation or, with the Full WebUI omnibox,
+    when the Views omnibox hands that focus off to it once it's ready. Not
+    recorded if the first browser window is shown inactive or isn't a normal
+    browser window (e.g. a popup or app window), if that focus restore ends
+    without focusing the omnibox, if the Full WebUI popup was already open
+    before that focus, if the Views omnibox loses that focus before the Full
+    WebUI omnibox is ready or the handoff doesn't show the Full WebUI omnibox
+    focused, if other UI, e.g. the profile picker, the first run UI or a message
+    box, interrupted the startup, if the startup has no application start (as on
+    ChromeOS without a browser window restore), or with the WebUI location bar
+    (including the WebUI toolbar). Only the Full WebUI variant waits for its
+    omnibox to become ready after the activation, so only it can lose slow
+    startups to these rules. It also drops a startup whose frame isn't
+    presented, while the Views variant ends it with the next frame that is. Keep
+    both in mind when comparing the variants.
+
+    {UI}
+  </summary>
+  <token key="UI">
+    <variant name="FullWebUI"
+        summary="Full WebUI omnibox (WebUI input and dropdown), reported by
+                 the popup page. End: the chrome.requestPresentationTime()
+                 time of the first frame of the popup's WebContents that
+                 shows the WebUI input focused with its caret, once the popup
+                 is opened for the NTP. If the popup document is hidden or
+                 doesn't have focus then, or is hidden or loses focus before
+                 that frame, the journey waits for the first frame after it's
+                 visible and has focus again, since Blink only paints the
+                 caret in a focused document. The sample is dropped if the
+                 browser replaces the state before that frame (by another
+                 journey's state, a blur, another tab's state, the start of
+                 user input, the keyword mode shortcut or a popup clear).
+                 Unlike the Views variant, which waits for the next frame
+                 that's presented, it's dropped if that frame isn't
+                 presented."/>
+  </token>
+</histogram>
+
 <histogram name="Omnibox.Latency.ShowToActivation" units="ms"
     expires_after="2027-10-22">
   <owner>ryanakiyama@chromium.org</owner>

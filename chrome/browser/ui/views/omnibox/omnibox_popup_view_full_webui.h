@@ -171,10 +171,13 @@ class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
   // Implements `SyncNativeStateToWebUI()` and
   // `SyncNativeStateToWebUIPreservingMatches()`. For
   // `MatchesUpdate::kPreserveMatches`, the input state is sent even if
-  // unchanged, so that WebUI stops any in-flight query.
+  // unchanged, so that WebUI stops any in-flight query. When
+  // `end_latency_journey` is true (only from `OnFocus()`), a focused state sent
+  // while the popup is open can end the active `OmniboxLatencyTracker` journey.
   void SyncNativeStateToWebUIImpl(
       omnibox_popup::mojom::MatchesUpdate matches_update,
-      bool show_full_url);
+      bool show_full_url,
+      bool end_latency_journey = false);
 
   // Caches the last text string sent to the WebUI to avoid redundant IPCs.
   // Null after a state reset (e.g., tab switch).

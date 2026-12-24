@@ -167,6 +167,24 @@ void OmniboxLatencyTracker::OnFullWebUIOmniboxReady(
 }
 
 // static
+void OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing(
+    BrowserWindowInterface* browser,
+    content::WebContents* contents) {
+  if (OmniboxLatencyTracker* tracker = From(browser)) {
+    tracker->OnFullWebUIOmniboxFocusing(contents);
+  }
+}
+
+// static
+void OmniboxLatencyTracker::OnFullWebUIOmniboxAlreadyOpen(
+    BrowserWindowInterface* browser,
+    content::WebContents* contents) {
+  if (OmniboxLatencyTracker* tracker = From(browser)) {
+    tracker->OnFullWebUIOmniboxAlreadyOpen(contents);
+  }
+}
+
+// static
 std::optional<OmniboxLatencyTracker::EndingJourney>
 OmniboxLatencyTracker::OnOmniboxFocused(BrowserWindowInterface* browser,
                                         Ui ui,
@@ -272,6 +290,24 @@ void OmniboxLatencyTracker::OnFullWebUIOmniboxReady() {
   if (state_ == State::kAwaitingFullWebUIHandoff) {
     TransitionTo(State::kDropped, "no_focus_handoff");
   }
+}
+
+void OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing(
+    content::WebContents* contents) {
+  // Only starts the journey. The state that shows the focus ends it.
+  AcceptFocus(contents);
+}
+
+void OmniboxLatencyTracker::OnFullWebUIOmniboxAlreadyOpen(
+    content::WebContents* contents) {
+  if (state_ != State::kAwaitingAutoFocus || !IsActiveTab(contents)) {
+    return;
+  }
+  if (!IsNtp(contents)) {
+    TransitionTo(State::kDropped, "not_ntp");
+    return;
+  }
+  TransitionTo(State::kDropped, "popup_already_open");
 }
 
 std::optional<OmniboxLatencyTracker::EndingJourney>

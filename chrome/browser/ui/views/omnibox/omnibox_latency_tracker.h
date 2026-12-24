@@ -44,8 +44,8 @@ class WebContents;
 //     -> kEnded                     the omnibox shows focus for the NTP
 //     -> kAwaitingFullWebUIHandoff  the Views omnibox holds the focus for the
 //                                   Full WebUI omnibox
-//     -> kDropped                   not_auto_focused, not_ntp,
-//                                   startup_interrupted
+//     -> kDropped                   not_auto_focused, popup_already_open,
+//                                   not_ntp, startup_interrupted
 //   kAwaitingFullWebUIHandoff
 //     -> kEnded                     the handoff shows the Full WebUI omnibox
 //                                   focused for the NTP
@@ -129,6 +129,19 @@ class OmniboxLatencyTracker {
   static void OnHeldFocusLost(BrowserWindowInterface* browser);
   // `LocationBarView::OnFullWebUiOmniboxReady()`, after any handoff.
   static void OnFullWebUIOmniboxReady(BrowserWindowInterface* browser);
+  // `OmniboxPopupViewFullWebUI::OnFocus()`, before it opens the popup: the Full
+  // WebUI omnibox takes the focus for `contents`. Starts the journey if this is
+  // the first focus for an NTP, so that it covers opening the popup, as the
+  // journey of a focus that the Views omnibox holds does. The focused state
+  // that `OnFocus()` then sends ends it with `OnOmniboxFocused()`.
+  static void OnFullWebUIOmniboxFocusing(BrowserWindowInterface* browser,
+                                         content::WebContents* contents);
+  // `OmniboxPopupViewFullWebUI::OnFocus()`, when the popup was already open
+  // and synced before this focus, so `OnFocus()` sends `SetFocus()` instead of
+  // a focused state that can end the journey. Drops an awaiting journey for an
+  // NTP as `popup_already_open`.
+  static void OnFullWebUIOmniboxAlreadyOpen(BrowserWindowInterface* browser,
+                                            content::WebContents* contents);
   // The omnibox shows focus with its caret for `contents`. Returns the journey
   // that this ends, if any, for `ui` to record with the presentation time of
   // the next frame that shows it.
@@ -143,13 +156,16 @@ class OmniboxLatencyTracker {
   const char* GetLastDropReasonForTesting() const {
     return last_drop_reason_for_testing_;
   }
+  // Returns when the journey started, or null if it hasn't.
+  base::TimeTicks GetStartTimeForTesting() const { return start_time_; }
   // Overrides whether the process has an application start, which unit tests
   // don't have.
   void SetHasApplicationStartForTesting(bool has_application_start);
   // Puts the tracker back in `kAwaitingAutoFocus`, with a journey that started
-  // at `start_time`, so that a test can measure again in a shown window. Unlike
-  // the inputs, it sets the state directly, so it can also restart a journey
-  // that already ended or was dropped.
+  // at `start_time`, so that a test can measure again in a shown window. A null
+  // `start_time` lets the next focus start it. Unlike the inputs, it sets the
+  // state directly, so it can also restart a journey that already ended or was
+  // dropped.
   void RestartJourneyForTesting(base::TimeTicks start_time);
   static void ResetStartupWindowForTesting();
 
@@ -161,6 +177,8 @@ class OmniboxLatencyTracker {
   void OnFocusHeldForFullWebUI(content::WebContents* contents);
   void OnHeldFocusLost();
   void OnFullWebUIOmniboxReady();
+  void OnFullWebUIOmniboxFocusing(content::WebContents* contents);
+  void OnFullWebUIOmniboxAlreadyOpen(content::WebContents* contents);
   std::optional<EndingJourney> OnOmniboxFocused(Ui ui,
                                                 content::WebContents* contents);
 

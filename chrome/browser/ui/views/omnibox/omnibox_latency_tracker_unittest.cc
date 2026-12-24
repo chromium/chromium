@@ -187,6 +187,9 @@ TEST_F(OmniboxLatencyTrackerTest, InputsOnlyReachTheirWindowsTracker) {
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&popup_window, page_.get());
   OmniboxLatencyTracker::OnHeldFocusLost(&popup_window);
   OmniboxLatencyTracker::OnFullWebUIOmniboxReady(&popup_window);
+  OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing(&popup_window, page_.get());
+  OmniboxLatencyTracker::OnFullWebUIOmniboxAlreadyOpen(&popup_window,
+                                                       page_.get());
   const std::optional<EndingJourney> popup_journey =
       OmniboxLatencyTracker::OnOmniboxFocused(&popup_window, Ui::kFullWebUI,
                                               page_.get());
@@ -456,6 +459,41 @@ TEST_F(OmniboxLatencyTrackerTest, ReadyBeforeActivationKeepsJourney) {
 
   // Assert
   EXPECT_TRUE(journey);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, FullWebUIOmniboxFocusingStartsJourney) {
+  // Arrange: the first activation focuses the ready Full WebUI omnibox.
+  ShowStartupWindow();
+  const base::TimeTicks focus_time = base::TimeTicks::Now();
+  OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing(&window_, ntp_.get());
+
+  // Act: opening the popup takes a second, then its focused state ends it.
+  Wait(base::Seconds(1));
+  const std::optional<EndingJourney> journey =
+      RestoreFocusToOmnibox(ntp_.get());
+
+  // Assert: the journey started at the focus, not when the state was sent.
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->start_time, focus_time);
+  EXPECT_EQ(state(), State::kEnded);
+}
+
+TEST_F(OmniboxLatencyTrackerTest,
+       PopupAlreadyOpenBeforeFocusRestoreDropsJourney) {
+  // Arrange: the startup window waits for its first focus restore.
+  ShowStartupWindow();
+
+  // Act: the first activation focuses the Full WebUI omnibox while its popup
+  // is already open and synced, so it doesn't send a focused state, and then
+  // the focus restore ends.
+  OmniboxLatencyTracker::OnFullWebUIOmniboxAlreadyOpen(&window_, ntp_.get());
+  OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
+
+  // Assert: the journey is dropped as `popup_already_open` without starting,
+  // rather than `not_auto_focused`.
+  EXPECT_EQ(state(), State::kDropped);
+  EXPECT_STREQ(drop_reason(), "popup_already_open");
+  EXPECT_TRUE(tracker().GetStartTimeForTesting().is_null());
 }
 
 TEST_F(OmniboxLatencyTrackerTest, RestartJourneyForTestingMeasuresAgain) {
@@ -761,6 +799,8 @@ enum class Input {
   kFocusHeldForFullWebUI,
   kHeldFocusLost,
   kFullWebUIOmniboxReady,
+  kFullWebUIOmniboxFocusing,
+  kFullWebUIOmniboxAlreadyOpen,
   kOmniboxFocused,
 };
 
@@ -772,7 +812,8 @@ struct Step {
   bool show_inactive = false;
   // For `kOmniboxFocused`.
   Ui ui = Ui::kViews;
-  // For `kFocusHeldForFullWebUI` and `kOmniboxFocused`.
+  // For `kFocusHeldForFullWebUI`, `kFullWebUIOmniboxFocusing`,
+  // `kFullWebUIOmniboxAlreadyOpen` and `kOmniboxFocused`.
   Tab tab = Tab::kNtp;
 
   friend bool operator==(const Step&, const Step&) = default;
@@ -806,6 +847,14 @@ constexpr Step FullWebUIOmniboxReady() {
   return {.input = Input::kFullWebUIOmniboxReady};
 }
 
+constexpr Step FullWebUIOmniboxFocusing(Tab tab) {
+  return {.input = Input::kFullWebUIOmniboxFocusing, .tab = tab};
+}
+
+constexpr Step FullWebUIOmniboxAlreadyOpen(Tab tab) {
+  return {.input = Input::kFullWebUIOmniboxAlreadyOpen, .tab = tab};
+}
+
 constexpr Step OmniboxFocused(Ui ui, Tab tab) {
   return {.input = Input::kOmniboxFocused, .ui = ui, .tab = tab};
 }
@@ -827,6 +876,12 @@ std::string ToString(const Step& step) {
       return "HeldFocusLost()";
     case Input::kFullWebUIOmniboxReady:
       return "FullWebUIOmniboxReady()";
+    case Input::kFullWebUIOmniboxFocusing:
+      return base::StrCat(
+          {"FullWebUIOmniboxFocusing(", ToString(step.tab), ")"});
+    case Input::kFullWebUIOmniboxAlreadyOpen:
+      return base::StrCat(
+          {"FullWebUIOmniboxAlreadyOpen(", ToString(step.tab), ")"});
     case Input::kOmniboxFocused:
       return base::StrCat({"OmniboxFocused(", ToString(step.ui), ", ",
                            ToString(step.tab), ")"});
@@ -844,6 +899,8 @@ std::vector<Step> AllSteps() {
   };
   for (const Tab tab : {Tab::kNtp, Tab::kPage, Tab::kInactiveTab}) {
     steps.push_back(FocusHeldForFullWebUI(tab));
+    steps.push_back(FullWebUIOmniboxFocusing(tab));
+    steps.push_back(FullWebUIOmniboxAlreadyOpen(tab));
     for (const Ui ui : {Ui::kViews, Ui::kFullWebUI}) {
       steps.push_back(OmniboxFocused(ui, tab));
     }
@@ -934,6 +991,14 @@ class OmniboxLatencyTrackerTransitionTest : public OmniboxLatencyTrackerTest {
       case Input::kFullWebUIOmniboxReady:
         OmniboxLatencyTracker::OnFullWebUIOmniboxReady(browser);
         return std::nullopt;
+      case Input::kFullWebUIOmniboxFocusing:
+        window.SetActiveContents(active);
+        OmniboxLatencyTracker::OnFullWebUIOmniboxFocusing(browser, focused);
+        return std::nullopt;
+      case Input::kFullWebUIOmniboxAlreadyOpen:
+        window.SetActiveContents(active);
+        OmniboxLatencyTracker::OnFullWebUIOmniboxAlreadyOpen(browser, focused);
+        return std::nullopt;
       case Input::kOmniboxFocused:
         window.SetActiveContents(active);
         return OmniboxLatencyTracker::OnOmniboxFocused(browser, step.ui,
@@ -955,6 +1020,8 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
   // - Another `OnWindowWillShow()`: only the window's first show counts.
   // - A focus for an inactive tab: the omnibox can still show the previous tab
   //   during a tab switch.
+  // - `OnFullWebUIOmniboxFocusing()` for the NTP, which only starts the
+  //   journey.
   // - In `kAwaitingAutoFocus`, `OnWindowShown()` and `OnWindowActivated()`,
   //   which only measure ShowToActivation, `OnHeldFocusLost()`, since no focus
   //   is held yet, and `OnFullWebUIOmniboxReady()`, since the focus restore
@@ -962,7 +1029,8 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
   // - In `kAwaitingFullWebUIHandoff`, a Views focus, since only the handoff
   //   ends the journey, a held focus for the NTP, which is already held,
   //   `OnWindowShown()` and `OnWindowActivated()`, which only measure
-  //   ShowToActivation, and `OnFocusRestoreEnded()`.
+  //   ShowToActivation, `OnFocusRestoreEnded()`, and
+  //   `OnFullWebUIOmniboxAlreadyOpen()`.
   const Transition kTransitions[] = {
       // The first window shown active is the startup window, so its journey
       // waits for the omnibox to show focus for the NTP.
@@ -975,6 +1043,11 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
       // for the NTP, so a later focus would be the user's.
       {State::kAwaitingAutoFocus, FocusRestoreEnded(), State::kDropped,
        "not_auto_focused"},
+      // The Full WebUI popup was already open and synced before the first
+      // focus restore, so `OnFocus()` doesn't send a focused state that can
+      // end the journey.
+      {State::kAwaitingAutoFocus, FullWebUIOmniboxAlreadyOpen(Tab::kNtp),
+       State::kDropped, "popup_already_open"},
       // The Views omnibox holds the NTP's focus until the Full WebUI omnibox
       // is ready.
       {State::kAwaitingAutoFocus, FocusHeldForFullWebUI(Tab::kNtp),
@@ -986,6 +1059,10 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
        State::kEnded},
       // ActivationToReady only covers startups to the NTP.
       {State::kAwaitingAutoFocus, FocusHeldForFullWebUI(Tab::kPage),
+       State::kDropped, "not_ntp"},
+      {State::kAwaitingAutoFocus, FullWebUIOmniboxFocusing(Tab::kPage),
+       State::kDropped, "not_ntp"},
+      {State::kAwaitingAutoFocus, FullWebUIOmniboxAlreadyOpen(Tab::kPage),
        State::kDropped, "not_ntp"},
       {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kViews, Tab::kPage),
        State::kDropped, "not_ntp"},
@@ -1004,6 +1081,8 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
        State::kDropped, "no_focus_handoff"},
       // ActivationToReady only covers startups to the NTP.
       {State::kAwaitingFullWebUIHandoff, FocusHeldForFullWebUI(Tab::kPage),
+       State::kDropped, "not_ntp"},
+      {State::kAwaitingFullWebUIHandoff, FullWebUIOmniboxFocusing(Tab::kPage),
        State::kDropped, "not_ntp"},
       {State::kAwaitingFullWebUIHandoff,
        OmniboxFocused(Ui::kFullWebUI, Tab::kPage), State::kDropped, "not_ntp"},
