@@ -3256,8 +3256,8 @@ deps = {
       ],
   },
 
-  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@24c6d6adaed64782ed721eac877ada6892bf638b',
-  'src/third_party/glslang/src': '{chromium_git}/external/github.com/KhronosGroup/glslang@727184af0825df5a512d2f59800d6161656605d5',
+  'src/third_party/vulkan-deps': '{chromium_git}/vulkan-deps@177f023dbb06b9c957ea1315386550329367cab7',
+  'src/third_party/glslang/src': '{chromium_git}/external/github.com/KhronosGroup/glslang@9ca251cdc6cc97f1e464eae7f2a5bf152ca0bcb6',
   'src/third_party/spirv-headers/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Headers@ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e',
   'src/third_party/spirv-tools/src': '{chromium_git}/external/github.com/KhronosGroup/SPIRV-Tools@8d1dab26c05c1074957935926f234ebc7f70c0f2',
   'src/third_party/vulkan-headers/src': '{chromium_git}/external/github.com/KhronosGroup/Vulkan-Headers@b32b336a4e540ca06c830c48deee337b6f5bca20',
