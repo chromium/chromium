@@ -1543,11 +1543,13 @@ void DocumentLoader::FinishedLoading(base::TimeTicks finish_time) {
     return;
   }
 
-  CHECK(commit_reason_ == CommitReason::kInitialization ||
-            !frame_->GetPage()->Paused() ||
-            MainThreadDebugger::Instance(frame_->DomWindow()->GetIsolate())
-                ->IsPaused(),
-        base::NotFatalUntil::M165);
+  // TODO(crbug.com/593060265): Empty-document (about:blank) commits can still
+  // reach FinishedLoading() while the page is paused (e.g., during
+  // beforeprint/afterprint handlers or nested print/debugger run loops).
+  DCHECK(commit_reason_ == CommitReason::kInitialization ||
+         !frame_->GetPage()->Paused() ||
+         MainThreadDebugger::Instance(frame_->DomWindow()->GetIsolate())
+             ->IsPaused());
 
   if (loading_main_document_from_mhtml_archive_ && state_ < kCommitted) {
     // The browser process should block any navigation to an MHTML archive

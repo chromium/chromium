@@ -3623,7 +3623,9 @@ DocumentToken LocalFrame::GetDocumentToken() const {
 
 LoaderFreezeMode LocalFrame::GetLoaderFreezeMode() {
   if (paused_ || frozen_) {
-    if (GetPage()->GetPageScheduler()->IsInBackForwardCache() &&
+    // During restore, the scheduler still reports the page as cached after
+    // the frame unfreezes. Keep a paused frame in kStrict to avoid eviction.
+    if (frozen_ && GetPage()->GetPageScheduler()->IsInBackForwardCache() &&
         IsInflightNetworkRequestBackForwardCacheSupportEnabled()) {
       return LoaderFreezeMode::kBufferIncoming;
     }
@@ -3678,9 +3680,9 @@ void LocalFrame::DidResume() {
   // LoaderFreezeMode.
   DomWindow()->SetIsInBackForwardCache(false);
 
-  // TODO(yuzus): Figure out if we should call GetLoaderFreezeMode().
-  GetDocument()->Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
-  Loader().SetDefersLoading(LoaderFreezeMode::kNone);
+  LoaderFreezeMode freeze_mode = GetLoaderFreezeMode();
+  GetDocument()->Fetcher()->SetDefersLoading(freeze_mode);
+  Loader().SetDefersLoading(freeze_mode);
 
   // Ensure that the document is not in the frozen state when running the resume
   // event.

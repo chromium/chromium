@@ -50,6 +50,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader_client.h"
 #include "third_party/blink/renderer/platform/loader/static_data_navigation_body_loader.h"
 #include "third_party/blink/renderer/platform/network/blink_schemeful_site.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/storage/blink_storage_key.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
@@ -1449,6 +1450,62 @@ TEST_F(DocumentLoaderSimTest, TrustworthySecureContextRootStopsAncestorWalk) {
   EXPECT_TRUE(
       leaf_frame->DomWindow()->GetSecurityOrigin()->IsPotentiallyTrustworthy());
   EXPECT_TRUE(leaf_frame->DomWindow()->IsSecureContext());
+}
+
+// Verifies that unfreezing a frozen page while it is paused (e.g., inside a
+// ScopedPagePauser nested loop) keeps navigation body loading deferred until
+// the page is unpaused. Uses a unit test because page freezing and
+// ScopedPagePauser are internal Blink lifecycle states not exposed to WPT.
+TEST_F(DocumentLoaderSimTest, ResumeFrozenPageWhilePausedKeepsBodyDeferred) {
+  SimRequest main_resource("https://example.com", "text/html");
+  LoadURL("https://example.com");
+
+  main_resource.Write("<html><body><div id='before'></div>");
+  EXPECT_TRUE(GetElementById("before"));
+
+  LocalFrame* frame = GetDocument().GetFrame();
+  Page* page = frame->GetPage();
+  page->GetPageScheduler()->SetPageVisible(false);
+  page->GetPageScheduler()->SetPageFrozen(true);
+
+  {
+    ScopedPagePauser pauser(frame->DomWindow()->GetIsolate());
+    main_resource.Write("<div id='during'></div>");
+    main_resource.Finish();
+
+    // Unfreezing while still paused must not resume body loading.
+    page->GetPageScheduler()->SetPageFrozen(false);
+    EXPECT_FALSE(GetElementById("during"));
+    EXPECT_FALSE(GetDocument().IsLoadCompleted());
+  }
+
+  EXPECT_TRUE(GetElementById("during"));
+  EXPECT_TRUE(GetDocument().IsLoadCompleted());
+}
+
+TEST_F(DocumentLoaderSimTest, RestoreFromBackForwardCacheWhilePaused) {
+  ScopedBackForwardCacheForTest enable_bfcache(true);
+  SimRequest main_resource("https://example.com", "text/html");
+  LoadURL("https://example.com");
+  main_resource.Complete("<body></body>");
+
+  LocalFrame* frame = GetDocument().GetFrame();
+  auto* scheduler = frame->GetPage()->GetPageScheduler();
+  scheduler->SetPageVisible(false);
+  scheduler->SetPageBackForwardCached(true);
+  scheduler->SetPageFrozen(true);
+  frame->HookBackForwardCacheEviction();
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, frame->GetLoaderFreezeMode());
+
+  {
+    ScopedPagePauser pauser(frame->DomWindow()->GetIsolate());
+    frame->RemoveBackForwardCacheEviction();
+    scheduler->SetPageFrozen(false);
+    // WebViewImpl clears the scheduler's BFCache flag after resuming the page.
+    EXPECT_EQ(LoaderFreezeMode::kStrict, frame->GetLoaderFreezeMode());
+    scheduler->SetPageBackForwardCached(false);
+  }
+  EXPECT_EQ(LoaderFreezeMode::kNone, frame->GetLoaderFreezeMode());
 }
 
 }  // namespace
