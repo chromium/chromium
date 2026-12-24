@@ -197,6 +197,8 @@ class MockContentClient : public TestContentClient {
         return u"multiselectable, none selected.";
       case IDS_AX_ROLE_BANNER:
         return u"banner";
+      case IDS_AX_ROLE_BLOCKQUOTE:
+        return u"blockquote";
       case IDS_AX_ROLE_COMPLEMENTARY:
         return u"complementary";
       case IDS_AX_ROLE_CONTENT_INFO:
@@ -5248,6 +5250,15 @@ TEST_F(BrowserAccessibilityAndroidTest,
       features::kAccessibilityMapToNewDocumentStructureClassNames,
       features::kAccessibilityDeprecateDocumentStructureRoleDescriptions,
       ui::kAXTermClassname, u"term");
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       TextFormattingBlockquoteClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kBlockquote,
+      features::kAccessibilityMapToNewTextFormattingClassNames,
+      features::kAccessibilityDeprecateTextFormattingRoleDescriptions,
+      ui::kAXBlockquoteClassname, u"blockquote");
 }
 
 TEST_F(BrowserAccessibilityAndroidTest,

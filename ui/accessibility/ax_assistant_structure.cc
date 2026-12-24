@@ -469,6 +469,10 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXBannerClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kBlockquote:
+      return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
+                 ? kAXBlockquoteClassname
+                 : kAXViewClassname;
     case ax::mojom::Role::kCode:
       return features::IsAccessibilityMapToNewTextFormattingClassNamesEnabled()
                  ? kAXCodeClassname

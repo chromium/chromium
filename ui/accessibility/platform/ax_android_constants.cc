@@ -11,6 +11,7 @@ const char kAXAutoCompleteTextViewClassname[] =
 const char kAXAbsListViewClassname[] = "android.widget.AbsListView";
 const char kAXAlertDialogClassname[] = "android.app.AlertDialog";
 const char kAXBannerClassname[] = "android.accessibility.role.Banner";
+const char kAXBlockquoteClassname[] = "android.text.style.QuoteSpan";
 const char kAXButtonClassname[] = "android.widget.Button";
 const char kAXCheckBoxClassname[] = "android.widget.CheckBox";
 const char kAXCheckedTextViewClassname[] = "android.widget.CheckedTextView";

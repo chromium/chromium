@@ -2453,14 +2453,42 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_blockquoteLevels() {
         performHtmlTest("blockquote-levels.html");
     }
 
     @Test
     @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_blockquoteLevels_newClass() {
+        performHtmlTest("blockquote-levels.html", "blockquote-levels-new-class-feature");
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
     public void test_blockquote() {
         performHtmlTest("blockquote.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_TEXT_FORMATTING_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_TEXT_FORMATTING_ROLE_DESCRIPTIONS
+    })
+    public void test_blockquote_newClass() {
+        performHtmlTest("blockquote.html", "blockquote-new-class-feature");
     }
 
     @Test

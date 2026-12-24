@@ -4486,7 +4486,11 @@ data/accessibility/html/blockquote-levels-expected-fuchsia.txt
 data/accessibility/html/blockquote-levels-expected-mac.txt
 data/accessibility/html/blockquote-levels-expected-uia-win.txt
 data/accessibility/html/blockquote-levels-expected-win.txt
+data/accessibility/html/blockquote-levels-new-class-feature-expected-android-external.txt
+data/accessibility/html/blockquote-levels-new-class-feature-expected-android.txt
 data/accessibility/html/blockquote-levels.html
+data/accessibility/html/blockquote-new-class-feature-expected-android-external.txt
+data/accessibility/html/blockquote-new-class-feature-expected-android.txt
 data/accessibility/html/blockquote.html
 data/accessibility/html/body-expected-android-assist-data.txt
 data/accessibility/html/body-expected-android-external.txt

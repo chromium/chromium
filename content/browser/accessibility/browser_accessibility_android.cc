@@ -1856,6 +1856,14 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
       return features::ShouldDeprecateDocumentStructureRoleDescriptions()
                  ? std::u16string()
                  : GetLocalizedStringForRoleDescription();
+
+    // Text formatting roles with new Android className mappings keep
+    // roleDescription populated until the paired deprecation flag is enabled
+    // alongside the className flag.
+    case ax::mojom::Role::kBlockquote:
+      return features::ShouldDeprecateTextFormattingRoleDescriptions()
+                 ? std::u16string()
+                 : GetLocalizedStringForRoleDescription();
     default:
       return GetLocalizedStringForRoleDescription();
   }
