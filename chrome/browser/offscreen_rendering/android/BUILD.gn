@@ -6,7 +6,10 @@ import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
 android_library("java") {
-  sources = [ "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManager.java" ]
+  sources = [
+    "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManager.java",
+    "java/src/org/chromium/chrome/browser/offscreen_rendering/TabOffscreenRenderingHold.java",
+  ]
 
   deps = [
     "//base:base_java",
@@ -84,7 +87,10 @@ source_set("browser_tests") {
 }
 
 robolectric_library("junit") {
-  sources = [ "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManagerTest.java" ]
+  sources = [
+    "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManagerTest.java",
+    "java/src/org/chromium/chrome/browser/offscreen_rendering/TabOffscreenRenderingHoldTest.java",
+  ]
 
   deps = [
     ":java",

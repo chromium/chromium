@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.devtools;
 
 import android.content.Context;
 import android.content.Intent;
-import android.util.DisplayMetrics;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
@@ -21,6 +20,7 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
+import org.chromium.chrome.browser.offscreen_rendering.TabOffscreenRenderingHold;
 import org.chromium.chrome.browser.pdf.PdfInfo;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -228,7 +228,10 @@ class DevToolsBrowserContextTabModel {
                             .setLaunchType(type)
                             .setDelegateFactory(mTabDelegateFactory)
                             .build();
-            startOffscreenRendering(tab);
+            // TabObserver on TabOffscreenRenderingHold closes the discarded handle on tab
+            // close/destroy.
+            TabOffscreenRenderingHold.acquire(
+                    tab, /* width= */ 0, /* height= */ 0, /* onClosed= */ null);
             tab.loadUrl(loadUrlParams);
             mTabModel.addTab(tab, position, type, TabCreationState.LIVE_IN_FOREGROUND);
             return tab;
@@ -288,7 +291,9 @@ class DevToolsBrowserContextTabModel {
                                 .build();
                 creationState = TabCreationState.LIVE_IN_FOREGROUND;
             }
-            startOffscreenRendering(tab);
+            TabOffscreenRenderingHold hold =
+                    TabOffscreenRenderingHold.acquire(
+                            tab, /* width= */ 0, /* height= */ 0, /* onClosed= */ null);
 
             if (addTabToModel.isDone()) {
                 mTabModel.addTab(tab, index, type, creationState);
@@ -299,6 +304,9 @@ class DevToolsBrowserContextTabModel {
                             if (shouldAdd && mTabModel != null) {
                                 mTabModel.addTab(tab, index, type, creationState);
                             } else {
+                                if (hold != null) {
+                                    hold.close();
+                                }
                                 tab.destroy();
                             }
                         });
@@ -319,14 +327,6 @@ class DevToolsBrowserContextTabModel {
         @Override
         public @Nullable TabDelegateFactory createDefaultTabDelegateFactory() {
             return mTabDelegateFactory;
-        }
-
-        private static void startOffscreenRendering(Tab tab) {
-            DisplayMetrics displayMetrics =
-                    ContextUtils.getApplicationContext().getResources().getDisplayMetrics();
-            int width = Math.max(1, displayMetrics.widthPixels);
-            int height = Math.max(1, displayMetrics.heightPixels);
-            OffscreenRenderingManager.getInstance().startOffscreenRendering(tab, width, height);
         }
     }
 
