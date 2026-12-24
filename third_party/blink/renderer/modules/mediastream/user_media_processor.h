@@ -363,7 +363,7 @@ class MODULES_EXPORT UserMediaProcessor
   MediaDevices* GetMediaDevices() const;
 
   // Owned by the test.
-  raw_ptr<WebMediaStreamDeviceObserver, DanglingUntriaged>
+  raw_ptr<WebMediaStreamDeviceObserver>
       media_stream_device_observer_for_testing_ = nullptr;
 
   LocalStreamSources local_sources_;

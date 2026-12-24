@@ -806,7 +806,7 @@ class PictureInPictureControllerChromeClient
   MOCK_METHOD(void, FocusPage, (), (override));
 
  private:
-  raw_ptr<DummyPageHolder, DanglingUntriaged> dummy_page_holder_ = nullptr;
+  raw_ptr<DummyPageHolder> dummy_page_holder_ = nullptr;
 };
 
 // Tests for Picture in Picture with a mockable chrome client.  This makes it

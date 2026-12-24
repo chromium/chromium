@@ -711,10 +711,8 @@ class UserMediaProcessorUnderTest : public UserMediaProcessor {
   std::unique_ptr<WebMediaStreamDeviceObserver> media_stream_device_observer_;
   HeapMojoRemote<blink::mojom::blink::MediaDevicesDispatcherHost>
       media_devices_dispatcher_;
-  raw_ptr<MockMediaStreamVideoCapturerSource, DanglingUntriaged> video_source_ =
-      nullptr;
-  raw_ptr<MockLocalMediaStreamAudioSource, DanglingUntriaged>
-      local_audio_source_ = nullptr;
+  raw_ptr<MockMediaStreamVideoCapturerSource> video_source_ = nullptr;
+  raw_ptr<MockLocalMediaStreamAudioSource> local_audio_source_ = nullptr;
   SourceCreationStatus source_creation_status_ = SourceCreationStatus::kOk;
   bool hold_audio_source_ready_ = false;
   base::OnceClosure held_audio_source_ready_;
