@@ -154,8 +154,7 @@ class CORE_EXPORT InspectorEmulationAgent final
   void SetSystemThemeState();
 
   Member<WebLocalFrameImpl> web_local_frame_;
-  const raw_ref<VirtualTimeController, DanglingUntriaged>
-      virtual_time_controller_;
+  const raw_ref<VirtualTimeController> virtual_time_controller_;
   base::TimeTicks virtual_time_base_ticks_;
   HeapVector<Member<DocumentLoader>> pending_document_loaders_;
 

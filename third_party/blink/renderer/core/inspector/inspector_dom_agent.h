@@ -455,7 +455,7 @@ class CORE_EXPORT InspectorDOMAgent final
   bool isNodeScrollable(Node*);
   bool AffectedByStartingStyles(Node*);
 
-  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;  // null after Dispose().
+  raw_ptr<v8::Isolate> isolate_;  // null after Dispose().
   Member<InspectedFrames> inspected_frames_;
   HeapHashSet<Member<DOMListener>> dom_listeners_;
   Member<NodeToIdMap> document_node_to_id_map_;

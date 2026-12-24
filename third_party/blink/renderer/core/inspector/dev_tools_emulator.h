@@ -160,7 +160,7 @@ class CORE_EXPORT DevToolsEmulator final
     return !!global_overrides_;
   }
 
-  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl> web_view_;
 
   bool is_shutdown_ = false;
   bool device_metrics_enabled_;

@@ -170,7 +170,7 @@ class CORE_EXPORT InspectorDOMDebuggerAgent final
                               const V8EventListenerInfo&,
                               const v8_inspector::StringView& object_group_id);
 
-  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
+  raw_ptr<v8::Isolate> isolate_;
   Member<InspectorDOMAgent> dom_agent_;
   HeapHashMap<Member<Node>, uint32_t> dom_breakpoints_;
   InspectorAgentState::Boolean enabled_;

@@ -125,7 +125,7 @@ class CORE_EXPORT InspectTool : public GarbageCollected<InspectTool> {
 
  protected:
   Member<InspectorOverlayAgent> overlay_;
-  raw_ptr<OverlayFrontend, DanglingUntriaged> frontend_ = nullptr;
+  raw_ptr<OverlayFrontend> frontend_ = nullptr;
 };
 
 class CORE_EXPORT Hinge final : public GarbageCollected<Hinge> {

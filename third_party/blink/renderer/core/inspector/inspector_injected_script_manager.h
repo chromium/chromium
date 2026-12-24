@@ -56,7 +56,7 @@ class CORE_EXPORT InspectorInjectedScriptManager final
                                          bool grant_universal_access);
 
   Member<InspectedFrames> inspected_frames_;
-  raw_ptr<v8_inspector::V8InspectorSession, DanglingUntriaged> v8_session_;
+  raw_ptr<v8_inspector::V8InspectorSession> v8_session_;
 
   HashMap<String, mojom::blink::ScriptToEvaluateOnNewDocumentPtr> scripts_;
 };
