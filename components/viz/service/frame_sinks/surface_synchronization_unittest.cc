@@ -8,6 +8,7 @@
 #include "components/viz/common/features.h"
 #include "components/viz/common/quads/frame_deadline.h"
 #include "components/viz/common/surfaces/surface_id.h"
+#include "components/viz/common/surfaces/surface_range.h"
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
 #include "components/viz/service/surfaces/frame_index_constants.h"
@@ -2578,6 +2579,26 @@ TEST_F(SurfaceSynchronizationTest, LatestInFlightSurface) {
   // If the primary surface is active, we return it.
   EXPECT_EQ(GetSurfaceForId(child_id3),
             GetLatestInFlightSurface(SurfaceRange(child_id1, child_id3)));
+}
+
+TEST_F(SurfaceSynchronizationTest, LatestInFlightSurfaceWhilePending) {
+  const SurfaceId parent_id = MakeSurfaceId(kParentFrameSink, 1);
+  const SurfaceId child_id = MakeSurfaceId(kChildFrameSink1, 1);
+  const SurfaceRange range(parent_id);
+
+  parent_support().SubmitCompositorFrame(
+      parent_id.local_surface_id(),
+      MakeCompositorFrame({child_id}, {SurfaceRange(child_id)}, {},
+                          MakeDefaultDeadline()));
+  ASSERT_TRUE(parent_surface());
+  ASSERT_TRUE(parent_surface()->HasPendingFrame());
+  ASSERT_FALSE(parent_surface()->HasActiveFrame());
+  EXPECT_EQ(nullptr, GetLatestInFlightSurface(range));
+
+  child_support1().SubmitCompositorFrame(
+      child_id.local_surface_id(),
+      MakeDefaultCompositorFrame(kBeginFrameSourceId));
+  EXPECT_EQ(parent_surface(), GetLatestInFlightSurface(range));
 }
 
 // This test verifies that GetLatestInFlightSurface will return nullptr when the

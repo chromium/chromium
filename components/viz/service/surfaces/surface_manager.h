@@ -175,9 +175,11 @@ class VIZ_SERVICE_EXPORT SurfaceManager {
   base::TimeTicks GetSurfaceReferencedTimestamp(
       const SurfaceId& surface_id) const;
 
-  // Returns the primary surface if it exists. Otherwise, this will return the
-  // most recent surface in |surface_range|. If no surface exists, this will
-  // return nullptr.
+  // Returns the newest surface with an active frame at or before
+  // `surface_range.end()`. If none exists and the endpoints have different
+  // embed tokens, falls back to the newest active surface in the start's
+  // allocation group. Returns `nullptr` if no candidate exists or the start
+  // is newer than the candidate.
   Surface* GetLatestInFlightSurface(const SurfaceRange& surface_range);
 
   // Called by SurfaceAggregator notifying us that it will use |surface| in the

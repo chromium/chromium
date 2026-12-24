@@ -272,21 +272,24 @@ SurfaceAllocationGroup::FindLatestSurfaceUpTo(
 std::vector<raw_ptr<Surface>>::const_iterator
 SurfaceAllocationGroup::FindLatestActiveSurfaceUpTo(
     const SurfaceId& surface_id) const {
-  // Start from the last older or equal surface and keep iterating back until we
-  // find an active surface. Normally, there is only one pending surface at a
-  // time this shouldn't take more than two iterations.
+  // Start with the newest surface whose ID is older than or equal to
+  // `surface_id` and walk backward until we find one with an active frame.
+  // In the usual case, at most one surface is pending, so we need to check
+  // only the starting surface and its predecessor.
   auto it = FindLatestSurfaceUpTo(surface_id);
-
-  if (it == surfaces_.end())
+  if (it == surfaces_.end()) {
     return surfaces_.end();
-
-  for (; it >= surfaces_.begin(); --it) {
-    if ((*it)->HasActiveFrame())
-      return it;
   }
 
-  // No active surface was found.
-  return surfaces_.end();
+  // The surface at `begin()` may be the only one with an active frame.
+  // Check it before stopping, but never decrement `begin()`.
+  while (!(*it)->HasActiveFrame()) {
+    if (it == surfaces_.begin()) {
+      return surfaces_.end();
+    }
+    --it;
+  }
+  return it;
 }
 
 void SurfaceAllocationGroup::MaybeMarkForDestruction() {
