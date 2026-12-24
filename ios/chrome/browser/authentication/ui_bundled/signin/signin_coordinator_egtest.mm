@@ -291,15 +291,6 @@ TAG_SMOKE_TEST(SigninCoordinatorTestCase, testSignInOneUser);
   [BookmarkEarlGreyUI verifyEmptyBackgroundAppears];
 }
 
-// Tests that signing out from the Settings works correctly.
-// TODO(crbug.com/40070966): Evaluate if the test is relevant with
-- (void)testSignInDisconnectFromChrome {
-  FakeSystemIdentity* fakeIdentity = [FakeSystemIdentity fakeIdentity1];
-  [SigninEarlGreyUI signinWithFakeIdentity:fakeIdentity];
-
-  [SigninEarlGreyUI signOut];
-}
-
 // Opens the sign in screen and then cancel it by opening a new tab. Ensures
 // that the sign in screen is correctly dismissed. crbug.com/462200
 - (void)testSignInCancelIdentityPicker {
