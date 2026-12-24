@@ -369,39 +369,6 @@ public class OffscreenRenderingManagerTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    public void testLegacyShims_startStopDestroyAndEvictOnTabDestruction() {
-        when(mNativeMock.getTabForWebContents(mWebContents1)).thenReturn(mTab);
-        when(mTab.getWebContents()).thenReturn(mWebContents1);
-        when(mWebContents2.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
-
-        // Repeat startOffscreenRendering on an active Tab is a no-op; stop closes it.
-        mManager.startOffscreenRendering(mTab, 800, 600);
-        mManager.startOffscreenRendering(mTab, 1080, 1920);
-        verify(mTab, times(1)).startOffscreenRendering();
-        verify(mWebContents1, never()).setSize(1080, 1920);
-        mManager.stopOffscreenRendering(mTab);
-        verify(mTab, times(1)).stopOffscreenRendering();
-        verify(mNativePtr, times(1)).destroy();
-
-        // Destroying the Tab revokes and evicts the legacy hold without needing stop.
-        mManager.startOffscreenRendering(mTab, 800, 600);
-        verify(mTab, times(2)).addObserver(mTabObserverCaptor.capture());
-        when(mTab.isDestroyed()).thenReturn(true);
-        mTabObserverCaptor.getValue().onDestroyed(mTab);
-        verify(mNativePtr, times(2)).destroy();
-
-        // Standalone legacy start/stop + destroy() delegating to resetForTesting().
-        mManager.startOffscreenRenderingForWebContents(mWebContents2, 400, 300);
-        mManager.stopOffscreenRendering(mWebContents2);
-        verify(mNativePtr, times(3)).destroy();
-
-        mManager.startOffscreenRenderingForWebContents(mWebContents2, 400, 300);
-        mManager.destroy();
-        verify(mNativePtr, times(4)).destroy();
-    }
-
-    @Test
     public void testOffscreenWindowAndroidPermissionDelegate() {
         WindowAndroid window = mManager.getOffscreenWindow();
         assertNotNull(window);

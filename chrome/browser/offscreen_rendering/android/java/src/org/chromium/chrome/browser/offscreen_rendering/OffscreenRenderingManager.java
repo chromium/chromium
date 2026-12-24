@@ -132,9 +132,6 @@ public class OffscreenRenderingManager {
     private @Nullable JniUniquePtr<NativeOffscreenRenderingManagerAndroid> mNativePtr;
     private @Nullable WindowAndroid mOffscreenWindow;
     private final Map<WebContents, PageEntry> mActivePages = new HashMap<>();
-    // TODO(crbug.com/560179581): Remove once callers migrate to acquire().
-    private final Map<WebContents, Hold> mLegacyHolds = new HashMap<>();
-    private final Map<Tab, Hold> mLegacyTabHolds = new HashMap<>();
 
     private OffscreenRenderingManager() {}
 
@@ -214,50 +211,12 @@ public class OffscreenRenderingManager {
         return hold;
     }
 
-    // TODO(crbug.com/560179581): Remove once callers migrate to acquire().
-    @Deprecated
-    public void startOffscreenRendering(Tab tab, int width, int height) {
-        ThreadUtils.assertOnUiThread();
-        if (tab == null || tab.isDestroyed()) return;
-        startLegacyHold(mLegacyTabHolds, tab, tab.getWebContents(), width, height);
-    }
-
-    // TODO(crbug.com/560179581): Remove once callers migrate to acquire().
-    @Deprecated
-    public void startOffscreenRenderingForWebContents(
-            WebContents webContents, int width, int height) {
-        ThreadUtils.assertOnUiThread();
-        startLegacyHold(mLegacyHolds, webContents, webContents, width, height);
-    }
-
-    // TODO(crbug.com/560179581): Remove once callers migrate to acquire().
-    @Deprecated
-    public void stopOffscreenRendering(WebContents webContents) {
-        ThreadUtils.assertOnUiThread();
-        stopLegacyHold(mLegacyHolds, webContents);
-    }
-
-    // TODO(crbug.com/560179581): Remove once callers migrate to acquire().
-    @Deprecated
-    public void stopOffscreenRendering(Tab tab) {
-        ThreadUtils.assertOnUiThread();
-        stopLegacyHold(mLegacyTabHolds, tab);
-    }
-
-    // TODO(crbug.com/560179581): Remove once callers migrate to acquire() / resetForTesting().
-    @Deprecated
-    public void destroy() {
-        resetForTesting();
-    }
-
     /**
      * Resets all active holds, native compositor, and offscreen window. For use in tests only;
      * production callers must close their own {@link Hold} tokens instead.
      */
     public void resetForTesting() {
         ThreadUtils.assertOnUiThread();
-        mLegacyTabHolds.clear();
-        mLegacyHolds.clear();
         for (PageEntry entry : new ArrayList<>(mActivePages.values())) {
             revokeAllHoldsForEntry(entry);
         }
@@ -373,26 +332,6 @@ public class OffscreenRenderingManager {
         if (mNativePtr == null) return;
         mNativePtr.destroy();
         mNativePtr = null;
-    }
-
-    private <K> void startLegacyHold(
-            Map<K, Hold> map, @Nullable K key, @Nullable WebContents wc, int width, int height) {
-        if (key == null) return;
-        Hold existing = map.get(key);
-        if (existing != null && existing.isActive()) return;
-        Hold hold = acquire(wc, width, height);
-        if (hold != null) {
-            map.put(key, hold);
-        } else {
-            map.remove(key);
-        }
-    }
-
-    private static <K> void stopLegacyHold(Map<K, Hold> map, K key) {
-        Hold hold = map.remove(key);
-        if (hold != null) {
-            hold.close();
-        }
     }
 
     private void attachNewPage(PageEntry entry, int width, int height) {
@@ -581,8 +520,6 @@ public class OffscreenRenderingManager {
                 entry.mTabObserver = null;
             }
         }
-        mLegacyHolds.values().removeIf(hold -> !hold.isActive());
-        mLegacyTabHolds.values().removeIf(hold -> !hold.isActive());
 
         if (webContents != null && !webContents.isDestroyed()) {
             if (mNativePtr != null) {

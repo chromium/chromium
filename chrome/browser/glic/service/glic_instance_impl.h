@@ -473,7 +473,7 @@ class GlicInstanceImpl : public GlicInstance,
   void SetActiveEmbedderForTesting(std::optional<EmbedderKey> new_key);
   std::string DescribeForTesting();
   bool is_offscreen_rendering_active_for_testing() const {
-    return offscreen_rendering_controller_.is_active();
+    return offscreen_rendering_controller_.IsActive();
   }
   bool is_foreground_embedder_timer_running_for_testing() const {
     return maybe_activate_foreground_embedder_timer_.IsRunning();

@@ -6,13 +6,11 @@
 
 #include <stdint.h>
 
-#include <memory>
 #include <utility>
 
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/supports_user_data.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_jni.h"
 #include "content/public/browser/android/compositor.h"
@@ -24,25 +22,6 @@
 #include "ui/gfx/geometry/size.h"
 
 namespace offscreen_rendering {
-
-namespace {
-
-const void* const kLegacyOffscreenHoldUserDataKey =
-    &kLegacyOffscreenHoldUserDataKey;
-
-class LegacyOffscreenHoldData : public base::SupportsUserData::Data {
- public:
-  explicit LegacyOffscreenHoldData(ScopedOffscreenRenderingHold hold)
-      : hold_(std::move(hold)) {}
-  ~LegacyOffscreenHoldData() override = default;
-
-  bool IsActive() const { return hold_.IsActive(); }
-
- private:
-  ScopedOffscreenRenderingHold hold_;
-};
-
-}  // namespace
 
 ScopedOffscreenRenderingHold::ScopedOffscreenRenderingHold() = default;
 
@@ -131,40 +110,6 @@ ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
   return ScopedOffscreenRenderingHold(
       jni_zero::ScopedJavaGlobalRef<jobject>(env, local_hold),
       std::move(weak_web_contents));
-}
-
-void StartOffscreenRenderingForWebContents(content::WebContents* web_contents) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  if (!web_contents) {
-    return;
-  }
-  auto* existing = static_cast<LegacyOffscreenHoldData*>(
-      web_contents->GetUserData(kLegacyOffscreenHoldUserDataKey));
-  if (existing && existing->IsActive()) {
-    return;
-  }
-  base::WeakPtr<content::WebContents> weak_web_contents =
-      web_contents->GetWeakPtr();
-  ScopedOffscreenRenderingHold hold =
-      AcquireOffscreenRenderingHold(web_contents, gfx::Size());
-  if (!weak_web_contents) {
-    return;
-  }
-  if (hold) {
-    weak_web_contents->SetUserData(
-        kLegacyOffscreenHoldUserDataKey,
-        std::make_unique<LegacyOffscreenHoldData>(std::move(hold)));
-  } else {
-    weak_web_contents->RemoveUserData(kLegacyOffscreenHoldUserDataKey);
-  }
-}
-
-void StopOffscreenRenderingForWebContents(content::WebContents* web_contents) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  if (!web_contents) {
-    return;
-  }
-  web_contents->RemoveUserData(kLegacyOffscreenHoldUserDataKey);
 }
 
 OffscreenRenderingManagerAndroid::OffscreenRenderingManagerAndroid(

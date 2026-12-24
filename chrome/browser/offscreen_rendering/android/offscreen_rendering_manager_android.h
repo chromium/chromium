@@ -78,11 +78,6 @@ ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
     content::WebContents* web_contents,
     const gfx::Size& size);
 
-// TODO(crbug.com/560179581): Remove once callers migrate to
-// AcquireOffscreenRenderingHold().
-void StartOffscreenRenderingForWebContents(content::WebContents* web_contents);
-void StopOffscreenRenderingForWebContents(content::WebContents* web_contents);
-
 // Manages an offscreen compositor and window for rendering WebContents
 // outside of the normal view hierarchy. This is primarily used for Actor
 // tasks that need to continue rendering while the activity is in a

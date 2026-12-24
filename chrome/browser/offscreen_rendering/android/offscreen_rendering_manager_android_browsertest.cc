@@ -165,7 +165,7 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
-                       ScopedHoldLifecycleMoveAndLegacyShims) {
+                       ScopedHoldLifecycleAndMove) {
   ASSERT_TRUE(content::NavigateToURL(
       web_contents(), embedded_test_server()->GetURL("a.com", "/title1.html")));
   ui::WindowAndroid* original_window =
@@ -229,7 +229,6 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
   EXPECT_EQ(hold3.web_contents(), nullptr);
   EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
   hold3.Release();
-
   // Destroying a standalone WebContents auto-revokes its active hold.
   {
     std::unique_ptr<content::WebContents> standalone_contents =
@@ -246,27 +245,6 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
     EXPECT_FALSE(static_cast<bool>(standalone_hold));
     EXPECT_EQ(standalone_hold.web_contents(), nullptr);
   }
-
-  // Legacy shims are null-safe, idempotent, and release on Stop or WebContents
-  // destruction.
-  StartOffscreenRenderingForWebContents(nullptr);
-  StopOffscreenRenderingForWebContents(nullptr);
-
-  StartOffscreenRenderingForWebContents(web_contents());
-  EXPECT_NE(web_contents()->GetTopLevelNativeWindow(), original_window);
-  StartOffscreenRenderingForWebContents(web_contents());
-  EXPECT_NE(web_contents()->GetTopLevelNativeWindow(), original_window);
-
-  StopOffscreenRenderingForWebContents(web_contents());
-  EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
-  StopOffscreenRenderingForWebContents(web_contents());
-
-  std::unique_ptr<content::WebContents> legacy_standalone_contents =
-      content::WebContents::Create(content::WebContents::CreateParams(
-          web_contents()->GetBrowserContext()));
-  StartOffscreenRenderingForWebContents(legacy_standalone_contents.get());
-  EXPECT_NE(legacy_standalone_contents->GetTopLevelNativeWindow(), nullptr);
-  legacy_standalone_contents.reset();
 }
 
 }  // namespace offscreen_rendering

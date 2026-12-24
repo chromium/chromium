@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_GLIC_SERVICE_GLIC_OFFSCREEN_RENDERING_CONTROLLER_H_
 
 #include "base/memory/raw_ref.h"
-#include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "content/public/browser/visibility.h"
 
@@ -14,6 +13,7 @@
 #include <memory>
 
 #include "base/android/application_status_listener.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 #endif
 
 namespace content {
@@ -64,7 +64,7 @@ class GlicOffscreenRenderingController {
       const GlicOffscreenRenderingController&) = delete;
   ~GlicOffscreenRenderingController();
 
-  bool is_active() const { return !!attached_contents_; }
+  bool IsActive() const;
 
   // Marks whether a hidden invoke is initializing the client.
   void SetHiddenInitializing(bool initializing);
@@ -79,6 +79,7 @@ class GlicOffscreenRenderingController {
 
  private:
 #if BUILDFLAG(IS_ANDROID)
+  bool ShouldRenderOffscreen() const;
   void OnApplicationStateChanged(base::android::ApplicationState state);
 #endif
 
@@ -86,12 +87,7 @@ class GlicOffscreenRenderingController {
   bool is_hidden_initializing_ = false;
 #if BUILDFLAG(IS_ANDROID)
   bool is_app_in_background_ = false;
-#endif
-  // The WebContents attached to the offscreen rendering manager. The host's
-  // contents manager detaches it before destroying it, which also invalidates
-  // this pointer.
-  base::WeakPtr<content::WebContents> attached_contents_;
-#if BUILDFLAG(IS_ANDROID)
+  offscreen_rendering::ScopedOffscreenRenderingHold offscreen_hold_;
   // Destroyed before other members so callbacks cannot fire during teardown.
   std::unique_ptr<base::android::ApplicationStatusListener>
       app_status_listener_;

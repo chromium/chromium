@@ -2513,6 +2513,7 @@ void GlicInstanceImpl::Hibernate(GlicHibernationReason reason) {
   if (was_awake) {
     instance_metrics_.OnHibernated(reason);
   }
+  offscreen_rendering_controller_.Stop();
   host_.Hibernate();
   if (was_awake) {
     instance_metrics_.OnWebClientCleared();
@@ -2554,6 +2555,7 @@ void GlicInstanceImpl::Shutdown() {
   }
   SetAwaitingResponse(false);
   has_input_submitted_in_current_web_client_ = false;
+  offscreen_rendering_controller_.Stop();
   host_.Hibernate();
 }
 

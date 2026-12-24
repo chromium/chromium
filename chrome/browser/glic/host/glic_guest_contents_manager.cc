@@ -64,7 +64,6 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 #include "ui/android/view_android.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #endif
@@ -360,14 +359,6 @@ GlicGuestContentsManager::~GlicGuestContentsManager() {
   connection_.ShutDown();
   guest_capture_runner_.RunAndReset();
   awaiting_response_capture_runner_.RunAndReset();
-#if BUILDFLAG(IS_ANDROID)
-  if (privileged_guest_contents_ &&
-      privileged_guest_contents_->web_contents() &&
-      base::FeatureList::IsEnabled(features::kGlicAndroidOffscreenRendering)) {
-    offscreen_rendering::StopOffscreenRenderingForWebContents(
-        privileged_guest_contents_->web_contents());
-  }
-#endif
   zoom_controller_.reset();
   privileged_guest_contents_.reset();
 }
