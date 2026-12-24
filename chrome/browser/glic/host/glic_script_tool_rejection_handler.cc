@@ -24,6 +24,7 @@
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/script_tools/script_tool_utils.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
@@ -133,7 +134,7 @@ void SurfaceScriptToolRejection(content::RenderFrameHost& target_rfh,
 void ReportScriptToolRejections(
     const Profile& profile,
     base::span<const mojom::ScriptToolRejectionPtr> rejections) {
-  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP) ||
+  if (!blink::features::IsAnyWebMCPEnabled() ||
       !base::FeatureList::IsEnabled(
           features::kGlicReportScriptToolRejections)) {
     return;

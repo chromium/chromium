@@ -7331,7 +7331,7 @@ void RenderFrameHostImpl::MaybeDispatchDOMContentLoadedOnPrerenderActivation() {
   }
 
   delegate_->DOMContentLoaded(this);
-  if (base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
+  if (blink::features::IsAnyWebMCPEnabled()) {
     delegate_->ScriptToolsReadyStateChanged(this);
   }
   if (last_committed_url_.SchemeIsHTTPOrHTTPS() && IsOutermostMainFrame()) {
@@ -17690,7 +17690,7 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
 
   if (navigated_to_new_document &&
       lifecycle_state() != LifecycleStateImpl::kPrerendering &&
-      base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
+      blink::features::IsAnyWebMCPEnabled()) {
     delegate_->ScriptToolsReadyStateChanged(this);
   }
 
@@ -19886,7 +19886,7 @@ bool RenderFrameHostImpl::IsDOMContentLoaded() {
 
 RenderFrameHost::ScriptToolsReadyState
 RenderFrameHostImpl::GetScriptToolsReadyState() {
-  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
+  if (!blink::features::IsAnyWebMCPEnabled()) {
     return ScriptToolsReadyState::kReady;
   }
   if (!IsRenderFrameLive()) {

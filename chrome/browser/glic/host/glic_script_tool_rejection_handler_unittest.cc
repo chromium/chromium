@@ -328,7 +328,10 @@ class GlicScriptToolRejectionHandlerWebMCPDisabledTest
     : public GlicScriptToolRejectionHandlerTest {
  public:
   GlicScriptToolRejectionHandlerWebMCPDisabledTest() {
-    features_.InitAndDisableFeature(blink::features::kWebMCP);
+    features_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{blink::features::kWebMCP,
+                               blink::features::kWebMCPv2});
   }
 
  private:

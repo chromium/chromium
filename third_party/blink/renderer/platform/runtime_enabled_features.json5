@@ -8704,8 +8704,9 @@
       status: "stable",
     },
     {
-      // Imperative WebMCP: `document.modelContext` and its tool
-      // registration/execution APIs. See also `DeclarativeWebMCP`.
+      // Legacy imperative WebMCP: `document.modelContext` and its tool
+      // registration/execution APIs. See also `DeclarativeWebMCP`, `WebMCPv2`,
+      // and `WebMCPShared`.
       name: "WebMCP",
       origin_trial_feature_name: "WebMCP",
       origin_trial_allows_third_party: true,
@@ -8716,8 +8717,7 @@
       implied_by: [
         "WebMCPContinuations",
         "WebMCPDeclarativeFileInput",
-        "WebMCPFormAssociatedCustomElements",
-        "WebMCPv2"
+        "WebMCPFormAssociatedCustomElements"
       ],
       status: "experimental",
     },
@@ -8739,9 +8739,28 @@
       status: "experimental",
     },
     {
-      // The WebMCP APIs on `window` that will replace `document.modelContext`.
-      // Implies `WebMCP` (see `implied_by` there).
+      // Shared web-exposed surface used by both WebMCP v2 (`WebMCPv2`) and
+      // legacy WebMCP (`WebMCP`): `Tool` and the `tool-composition` permissions
+      // policy. Enabled whenever either `WebMCP` (via flag or the "WebMCP"
+      // origin trial) or `WebMCPv2` is enabled.
+      name: "WebMCPShared",
+      origin_trial_feature_name: "WebMCP",
+      origin_trial_allows_third_party: true,
+      base_feature: "none",
+      implied_by: [
+        "WebMCP",
+        "WebMCPv2"
+      ],
+    },
+    {
+      // The WebMCP v2 APIs (`window.toolManager`, `ToolSource`,
+      // `Tool.prototype.execute()`, `ToolExecutionError`) that will replace
+      // `document.modelContext`. Decoupled from `WebMCP` so v2 can ship on
+      // stable while legacy `document.modelContext` stays experimental/OT.
       name: "WebMCPv2",
+      public: true,
+      base_feature_status: "enabled",
+      copied_from_base_feature_if: "overridden",
       status: "experimental",
     },
     {

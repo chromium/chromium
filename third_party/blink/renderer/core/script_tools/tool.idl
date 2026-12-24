@@ -17,7 +17,7 @@ dictionary ToolExecuteOptions {
 [
     Exposed=Window,
     SecureContext,
-    RuntimeEnabled=WebMCP
+    RuntimeEnabled=WebMCPShared
 ] interface Tool {
   readonly attribute DOMString name;
   readonly attribute DOMString description;

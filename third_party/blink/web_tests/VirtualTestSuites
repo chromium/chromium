@@ -4459,6 +4459,39 @@
     ],
     "expires": "never"
   },
+  {
+    "prefix": "webmcp-v2-kill-switch",
+    "platforms": ["Linux"],
+    "bases": [
+      "wpt_internal/origin_trials/webmcp/webmcp-origin-trial-enabled.https.html"
+    ],
+    "exclusive_tests": "ALL",
+    "args": [
+      "--stable-release-mode",
+      "--disable-features=WebMCPv2"
+    ],
+    "owners": [
+      "dom@chromium.org"
+    ],
+    "expires": "Jun 1, 2027"
+  },
+  {
+    "prefix": "webmcp-v2-only",
+    "platforms": ["Linux"],
+    "bases": [
+      "wpt_internal/origin_trials/webmcp/webmcp-v2-only.https.html"
+    ],
+    "exclusive_tests": "ALL",
+    "args": [
+      "--stable-release-mode",
+      "--enable-features=WebMCPv2",
+      "--disable-features=WebMCP"
+    ],
+    "owners": [
+      "dom@chromium.org"
+    ],
+    "expires": "Jun 1, 2027"
+  },
   "Run the WebNN WPTs with a CPU context with the WebNN service enabled.",
   "Note that tests for most individual ops are only run in the window,",
   "context to save testing cycles. Tests for identity() are run in all",

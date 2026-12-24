@@ -2422,6 +2422,11 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    "continuation_timeout",
                    base::Seconds(30));
 
+bool IsAnyWebMCPEnabled() {
+  return base::FeatureList::IsEnabled(kWebMCP) ||
+         base::FeatureList::IsEnabled(kWebMCPv2);
+}
+
 // Causes WebRTC to replace host ICE candidate IP addresses with generated
 // names ending in ".local" and resolve them using mDNS.
 // http://crbug.com/878465

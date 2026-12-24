@@ -606,7 +606,7 @@
     {
       name: "ToolComposition",
       permissions_policy_name: "tool-composition",
-      depends_on: ["WebMCP"],
+      depends_on: ["WebMCPShared"],
       feature_default: "EnableForSelf",
     },
     {

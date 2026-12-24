@@ -627,7 +627,10 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
 class ScriptToolUserDataFeatureDisabledBrowserTest : public ContentBrowserTest {
  public:
   ScriptToolUserDataFeatureDisabledBrowserTest() {
-    scoped_feature_list_.InitAndDisableFeature(blink::features::kWebMCP);
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{blink::features::kWebMCP,
+                               blink::features::kWebMCPv2});
   }
 
   void SetUpOnMainThread() override {

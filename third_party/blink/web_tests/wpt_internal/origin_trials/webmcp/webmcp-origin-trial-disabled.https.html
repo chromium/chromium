@@ -16,6 +16,24 @@ test(t => {
   assert_false("respondWith" in SubmitEvent.prototype,
       "SubmitEvent.respondWith() should NOT be exposed");
 }, "Declarative WebMCP is not enabled by default");
+test(t => {
+  assert_false("toolManager" in window,
+      "window.toolManager should NOT be exposed by default");
+  assert_false("ToolManager" in window,
+      "ToolManager should NOT be exposed by default");
+  assert_false("ToolSource" in window,
+      "ToolSource should NOT be exposed by default");
+  assert_false("ToolExecutionError" in window,
+      "ToolExecutionError should NOT be exposed by default");
+  assert_false("Tool" in window,
+      "Tool should NOT be exposed by default");
+  assert_false("ToolActivatedEvent" in window,
+      "ToolActivatedEvent should NOT be exposed by default");
+  assert_false("ToolCancelEvent" in window,
+      "ToolCancelEvent should NOT be exposed by default");
+  assert_false(document.featurePolicy.features().includes("tool-composition"),
+      "tool-composition permissions policy should NOT be exposed by default");
+}, "WebMCP v2 and shared surfaces are not exposed by default");
 </script>
 </body>
 </html>

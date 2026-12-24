@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>WebMCP v2 Enabled with Legacy WebMCP Disabled</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<!-- This Origin Trial token was generated with:
+tools/origin_trials/generate_token.py https://web-platform.test:8444/ WebMCP --expire-timestamp=2000000000
+-->
+<meta http-equiv="origin-trial" content="A1DWxLRHibb5ZKogrVTN3JoMuSeGOoMuWiGy272OmPuFUzManUB6+mBB40mthlj57hcqsYWWKwA8BPc7sVmHmAwAAABXeyJvcmlnaW4iOiAiaHR0cHM6Ly93ZWItcGxhdGZvcm0udGVzdDo4NDQ0IiwgImZlYXR1cmUiOiAiV2ViTUNQIiwgImV4cGlyeSI6IDIwMDAwMDAwMDB9">
+</head>
+<body>
+<script>
+// Runs with --stable-release-mode --enable-features=WebMCPv2
+// --disable-features=WebMCP and a valid legacy "WebMCP" Origin Trial token.
+// Verifies that WebMCP v2 + shared surfaces work independently while legacy
+// `document.modelContext` and Declarative WebMCP remain disabled.
+test(t => {
+  assert_true("toolManager" in window, "window.toolManager should be exposed");
+  assert_true("ToolManager" in window, "ToolManager should be exposed");
+  assert_true("ToolSource" in window, "ToolSource should be exposed");
+  assert_true("ToolExecutionError" in window,
+      "ToolExecutionError should be exposed");
+  assert_true("Tool" in window, "Tool should be exposed");
+  assert_true("execute" in Tool.prototype,
+      "Tool.prototype.execute should be exposed");
+  assert_true(document.featurePolicy.features().includes("tool-composition"),
+      "tool-composition permissions policy should be exposed");
+}, "WebMCP v2 and shared surfaces are exposed when only WebMCPv2 is enabled");
+
+test(t => {
+  assert_false("modelContext" in document,
+      "document.modelContext should NOT be exposed when legacy WebMCP is disabled");
+  assert_false("ModelContext" in window,
+      "ModelContext should NOT be exposed when legacy WebMCP is disabled");
+  assert_false("ToolActivatedEvent" in window,
+      "ToolActivatedEvent should NOT be exposed when legacy WebMCP is disabled");
+  assert_false("ToolCancelEvent" in window,
+      "ToolCancelEvent should NOT be exposed when legacy WebMCP is disabled");
+  assert_false("agentInvoked" in SubmitEvent.prototype,
+      "SubmitEvent.agentInvoked should NOT be exposed when legacy WebMCP is disabled");
+  assert_false("respondWith" in SubmitEvent.prototype,
+      "SubmitEvent.respondWith() should NOT be exposed when legacy WebMCP is disabled");
+}, "Legacy and Declarative WebMCP stay disabled even with an OT token");
+
+promise_test(async t => {
+  const regController = new AbortController();
+  const obsController = new AbortController();
+  t.add_cleanup(() => {
+    obsController.abort();
+    regController.abort();
+  });
+
+  await window.toolManager.registerTool({
+    name: "v2-only-tool",
+    naturalLanguageProperties: {
+      description: "A v2 tool",
+      inputSchema: { type: "object" },
+      outputSchema: { type: "object" },
+    },
+    execute: () => ({ ok: true }),
+  }, { signal: regController.signal });
+
+  const source = new ToolSource(window, { signal: obsController.signal });
+  await new Promise(resolve => {
+    source.addEventListener("change", resolve, { once: true });
+  });
+  assert_equals(source.tools.length, 1);
+  assert_equals(source.tools[0].name, "v2-only-tool");
+
+  const result = await source.tools[0].execute({});
+  assert_object_equals(result, { ok: true });
+}, "WebMCP v2 registerTool(), ToolSource, and Tool#execute() work with legacy WebMCP disabled");
+</script>
+</body>
+</html>

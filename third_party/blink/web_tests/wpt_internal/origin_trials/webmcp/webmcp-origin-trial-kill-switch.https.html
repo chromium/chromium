@@ -26,6 +26,16 @@ test(t => {
   assert_false("respondWith" in SubmitEvent.prototype,
       "SubmitEvent.respondWith() should NOT be exposed when the kill-switch is active");
 }, "Declarative WebMCP is not enabled when WebMCP is kill-switched");
+test(t => {
+  assert_false("Tool" in window,
+      "Tool should NOT be exposed when WebMCP is kill-switched");
+  assert_false("ToolActivatedEvent" in window,
+      "ToolActivatedEvent should NOT be exposed when WebMCP is kill-switched");
+  assert_false("ToolCancelEvent" in window,
+      "ToolCancelEvent should NOT be exposed when WebMCP is kill-switched");
+  assert_false(document.featurePolicy.features().includes("tool-composition"),
+      "tool-composition permissions policy should NOT be exposed when WebMCP is kill-switched");
+}, "Shared WebMCP surfaces are not exposed when WebMCP is kill-switched");
 </script>
 </body>
 </html>

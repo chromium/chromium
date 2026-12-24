@@ -166,7 +166,7 @@ ScriptToolContinuationManager::ExternalExecution::~ExternalExecution() =
 
 // static
 bool ScriptToolContinuationManager::IsWebMCPContinuationsEnabled() {
-  return base::FeatureList::IsEnabled(blink::features::kWebMCP) &&
+  return blink::features::IsAnyWebMCPEnabled() &&
          base::FeatureList::IsEnabled(blink::features::kWebMCPContinuations);
 }
 

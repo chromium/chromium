@@ -1877,6 +1877,12 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kWebFontsCacheAwareTimeoutAdaption);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
                                                kWebMCPContinuationTimeout);
 
+// Returns true if either legacy WebMCP (`kWebMCP`) or WebMCP v2 (`kWebMCPv2`)
+// is enabled. Use this for shared browser-side WebMCP infrastructure; use
+// `kWebMCP` or `kWebMCPv2` directly for version-specific checks and origin
+// trial kill-switching.
+BLINK_COMMON_EXPORT bool IsAnyWebMCPEnabled();
+
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kWebRtcHideLocalIpsWithMdns);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kWebRtcIgnoreUnspecifiedColorSpace);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kWebRtcMacSharedImageEncode);

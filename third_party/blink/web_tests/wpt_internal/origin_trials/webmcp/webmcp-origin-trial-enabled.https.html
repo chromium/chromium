@@ -15,6 +15,12 @@ test(t => {
   assert_true("modelContext" in document, "document.modelContext should be exposed when the origin trial token is present");
 }, "document.modelContext is exposed via Origin Trial");
 test(t => {
+  assert_true("ToolActivatedEvent" in window,
+      "ToolActivatedEvent should be exposed via the WebMCP Origin Trial");
+  assert_true("ToolCancelEvent" in window,
+      "ToolCancelEvent should be exposed via the WebMCP Origin Trial");
+}, "Legacy tool events are exposed via Origin Trial");
+test(t => {
   assert_true("waitForToolsUntil" in ModelContext.prototype,
       "ModelContext.waitForToolsUntil() should be exposed");
 }, "waitForToolsUntil() is exposed via Origin Trial");
@@ -24,6 +30,37 @@ test(t => {
   assert_true("respondWith" in SubmitEvent.prototype,
       "SubmitEvent.respondWith() should be exposed");
 }, "Declarative WebMCP is enabled via the WebMCP Origin Trial");
+test(t => {
+  assert_true("Tool" in window,
+      "Tool should be exposed via the WebMCP Origin Trial");
+  assert_true(document.featurePolicy.features().includes("tool-composition"),
+      "tool-composition permissions policy should be exposed via the WebMCP Origin Trial");
+}, "Shared WebMCP surfaces are enabled via the WebMCP Origin Trial");
+test(t => {
+  assert_false("toolManager" in window,
+      "window.toolManager should NOT be exposed via the legacy Origin Trial");
+  assert_false("ToolManager" in window,
+      "ToolManager should NOT be exposed via the legacy Origin Trial");
+  assert_false("ToolSource" in window,
+      "ToolSource should NOT be exposed via the legacy Origin Trial");
+  assert_false("ToolExecutionError" in window,
+      "ToolExecutionError should NOT be exposed via the legacy Origin Trial");
+  assert_false("execute" in Tool.prototype,
+      "Tool.prototype.execute should NOT be exposed via the legacy Origin Trial");
+}, "WebMCP v2 surfaces are not exposed via the legacy Origin Trial");
+promise_test(async t => {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  document.modelContext.registerTool({
+    name: "ot-tool",
+    description: "An OT tool",
+    inputSchema: { type: "object" },
+    execute: () => "ok",
+  }, { signal: controller.signal });
+  const tools = await document.modelContext.getTools();
+  assert_equals(tools.length, 1);
+  assert_equals(tools[0].name, "ot-tool");
+}, "Legacy registerTool() and getTools() work via the WebMCP Origin Trial");
 </script>
 </body>
 </html>

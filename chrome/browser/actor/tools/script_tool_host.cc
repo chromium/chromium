@@ -31,6 +31,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-shared.h"
@@ -105,7 +106,7 @@ mojom::ActionResultPtr ScriptToolHost::TimeOfUseValidation(
     return MakeResult(mojom::ActionResultCode::kTabWentAway);
   }
 
-  CHECK(base::FeatureList::IsEnabled(blink::features::kWebMCP));
+  CHECK(blink::features::IsAnyWebMCPEnabled());
 
   if (base::FeatureList::IsEnabled(kActorScriptToolIdValidation)) {
     // Pin the action to the tool that the target document reported under this
@@ -170,7 +171,7 @@ ScriptToolHost::GetObservationDelayer(
 void ScriptToolHost::Invoke(DeprecatedToolCallback callback) {
   auto* frame = target_document_.AsRenderFrameHostIfValid();
   CHECK(frame);
-  CHECK(base::FeatureList::IsEnabled(blink::features::kWebMCP));
+  CHECK(blink::features::IsAnyWebMCPEnabled());
 
   // Provide transient user activation to the frame for the tool invocation.
   if (base::FeatureList::IsEnabled(
