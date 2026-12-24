@@ -76,6 +76,7 @@ HEART_RATE_SERVICE = (
 
 # List of available fake adapters.
 ALL_ADAPTERS = [
+    'BaseAdapter',
     'EmptyAdapter',
     'FailStartDiscoveryAdapter',
     'GlucoseHeartRateAdapter',

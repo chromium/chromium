@@ -26,11 +26,43 @@ TOKENS = [
         '.catch(e => console.log(e.name + \': \' + e.message))',
         '.then(() => {',
     ],
+    # GetAvailability Tokens
+    [
+        '  navigator.bluetooth.getAvailability();',
+    ],
+    [
+        '  return navigator.bluetooth.getAvailability();',
+        '})',
+        '.then(() => {',
+    ],
+    # GetDevices Tokens
+    [
+        '  navigator.bluetooth.getDevices();',
+    ],
+    [
+        '  return navigator.bluetooth.getDevices()',
+        '      .then(result => {',
+        '        if (result.length > 0) {',
+        '          device = result[TRANSFORM_DEVICE_INDEX % result.length];',
+        '        }',
+        '      });',
+        '})',
+        '.then(() => {',
+    ],
     # Request Device Tokens
     ['  requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS);'],
     [
         '  return requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS)',
         '      .then(result => { device = result; });',
+        '})',
+        '.then(() => {',
+    ],
+    # Forget Device Tokens
+    [
+        '  device.forget();',
+    ],
+    [
+        '  return device.forget();',
         '})',
         '.then(() => {',
     ],
@@ -48,6 +80,13 @@ TOKENS = [
     [
         '  return gatt.connect().then(result => { gatt = result; });',
         '}).then(() => {',
+    ],
+    # Disconnect Tokens
+    [
+        '  device.gatt.disconnect();',
+    ],
+    [
+        '  gatt.disconnect();',
     ],
     # GetPrimaryService(s) Tokens
     [

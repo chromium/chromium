@@ -536,6 +536,11 @@ def get_descriptors_call():
     )
 
 
+def get_device_index():
+    """Returns a non-negative integer index for picking a device."""
+    return str(random.randint(0, 2**31 - 1))
+
+
 def get_pick_a_service():
     """Returns a string that picks a service from 'services'."""
     # 'services' may be defined by the GetPrimaryService(s) tokens.
