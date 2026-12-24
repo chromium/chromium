@@ -7,6 +7,7 @@
 #import <Cocoa/Cocoa.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
 #include <dispatch/dispatch.h>
 #include <unistd.h>
 
@@ -34,6 +35,7 @@
 #include "base/test/bind.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/mock_chrome_application_mac.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "remoting/base/string_resources.h"
@@ -3061,31 +3063,25 @@ class PrivacyOverlayMacTextScaleTest : public PrivacyOverlayMacTest {
  protected:
   void SetUp() override {
     ASSERT_NO_FATAL_FAILURE(PrivacyOverlayMacTest::SetUp());
-    suite_name_ = [NSString
-        stringWithFormat:@"org.chromium.remoting.PrivacyOverlayMac.%@",
-                         NSUUID.UUID.UUIDString];
-    test_defaults_ = [[NSUserDefaults alloc] initWithSuiteName:suite_name_];
-    ASSERT_NE(test_defaults_, nil);
-    [test_defaults_ setObject:@{
+    defaults_override_.emplace(@"FontSizeCategory", @{
       @"global" : @"DEFAULT",
       test_bundle_id_ : @"UseGlobal",
-    }
-                       forKey:@"FontSizeCategory"];
+    });
     reset_defaults_ = PrivacyOverlayMac::SetUniversalAccessDefaultsForTesting(
-        test_defaults_, test_bundle_id_);
+        NSUserDefaults.standardUserDefaults, test_bundle_id_);
   }
 
   void TearDown() override {
-    // Destroy `overlay_` before removing the persistent suite domain, even on
-    // early `ASSERT_*`.
+    // Destroy `overlay_` before restoring the volatile defaults override, even
+    // on early `ASSERT_*`.
     DestroyOverlay();
     reset_defaults_.RunAndReset();
-    if (test_defaults_ && suite_name_) {
-      [test_defaults_ removePersistentDomainForName:suite_name_];
-    }
-    test_defaults_ = nil;
-    suite_name_ = nil;
+    defaults_override_.reset();
     PrivacyOverlayMacTest::TearDown();
+  }
+
+  void SetFontSizeCategory(NSDictionary<NSString*, NSString*>* categories) {
+    (*defaults_override_).Set(@"FontSizeCategory", categories);
   }
 
   void StartOverlayAndRevealButton() {
@@ -3125,8 +3121,7 @@ class PrivacyOverlayMacTextScaleTest : public PrivacyOverlayMacTest {
           base::BindRepeating(
               [](NSWindow* /*window*/, NSSize /*size*/) { return true; }));
   NSString* __strong test_bundle_id_ = @"com.google.chromeremoting.test";
-  NSString* __strong suite_name_;
-  NSUserDefaults* __strong test_defaults_;
+  std::optional<base::test::ScopedNSUserDefaultsOverride> defaults_override_;
   base::ScopedClosureRunner reset_defaults_;
 };
 
@@ -3135,11 +3130,10 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
   // With the per-app entry set to `UseGlobal`, `BeginOverlay()` resolves the
   // `global` tier (`AX2`).
   constexpr CGFloat kAx2Scale = 24.0 / 13.0;
-  [test_defaults_ setObject:@{
+  SetFontSizeCategory(@{
     @"global" : @"AX2",
     test_bundle_id_ : @"UseGlobal",
-  }
-                     forKey:@"FontSizeCategory"];
+  });
 
   ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
   PrivacyOverlayButtonWindow* button_window =
@@ -3163,11 +3157,10 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
 TEST_F(PrivacyOverlayMacTextScaleTest,
        PerAppFontSizeCategoryOverrideTakesPrecedenceOverGlobal) {
   constexpr CGFloat kXlScale = 15.0 / 13.0;
-  [test_defaults_ setObject:@{
+  SetFontSizeCategory(@{
     @"global" : @"AX2",
     test_bundle_id_ : @"XL",
-  }
-                     forKey:@"FontSizeCategory"];
+  });
 
   ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
   EXPECT_DOUBLE_EQ(
@@ -3180,10 +3173,9 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
        PreventsBackdropElementOverlapAtMaxClampedTextScaleOnShortDisplay) {
   // Verify at max clamped scale (`AX5` -> 2.5x) on a short 1280x720 display
   // that `icon_rect`, `title_rect`, and `sharing_rect` never overlap.
-  [test_defaults_ setObject:@{
+  SetFontSizeCategory(@{
     @"global" : @"AX5",
-  }
-                     forKey:@"FontSizeCategory"];
+  });
   ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
   PrivacyOverlayButtonWindow* button_window =
       overlay_->button_window_for_testing();
@@ -3199,10 +3191,9 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
 
 TEST_F(PrivacyOverlayMacTextScaleTest,
        ClampsDisconnectButtonWidthOnNarrowDisplayPreservingAccessibilityLabel) {
-  [test_defaults_ setObject:@{
+  SetFontSizeCategory(@{
     @"global" : @"AX5",
-  }
-                     forKey:@"FontSizeCategory"];
+  });
 
   ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
   PrivacyOverlayButtonWindow* button_window =
@@ -3269,10 +3260,9 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
 TEST_F(PrivacyOverlayMacTextScaleTest,
        RemeasuresSingleLineNaturalWidthWhenScaleChangesWhileWrapped) {
   constexpr CGFloat kSmallerScale = 1.5;
-  [test_defaults_ setObject:@{
+  SetFontSizeCategory(@{
     @"global" : @"AX5",
-  }
-                     forKey:@"FontSizeCategory"];
+  });
 
   ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
   PrivacyOverlayButtonWindow* button_window =
@@ -3308,10 +3298,9 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
 
 TEST_F(PrivacyOverlayMacTextScaleTest,
        ClampsWrappedDisconnectButtonHeightToShortDisplay) {
-  [test_defaults_ setObject:@{
+  SetFontSizeCategory(@{
     @"global" : @"AX5",
-  }
-                     forKey:@"FontSizeCategory"];
+  });
 
   ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
   PrivacyOverlayButtonWindow* button_window =
