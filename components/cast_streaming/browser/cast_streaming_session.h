@@ -17,6 +17,7 @@
 #include "components/cast_streaming/browser/control/remoting/remoting_session_client.h"
 #include "components/cast_streaming/browser/control/renderer_controller_config.h"
 #include "components/cast_streaming/browser/frame/demuxer_stream_data_provider.h"
+#include "components/cast_streaming/browser/frame/mirroring_decoder_buffer_factory.h"
 #include "components/cast_streaming/browser/public/receiver_config.h"
 #include "components/cast_streaming/browser/public/receiver_session.h"
 #include "components/openscreen_platform/network_util.h"
@@ -163,9 +164,13 @@ class CastStreamingSession {
     // Initializes the audio or video consumer, returning the data pipe to
     // be used to pass DecoderBuffer data to the Renderer process on success.
     std::optional<mojo::ScopedDataPipeConsumerHandle> InitializeAudioConsumer(
-        const StreamingInitializationInfo& initialization_info);
+        const StreamingInitializationInfo& initialization_info,
+        scoped_refptr<MirroringDecoderBufferFactory::ReferenceTimeOrigin>
+            reference_time_origin);
     std::optional<mojo::ScopedDataPipeConsumerHandle> InitializeVideoConsumer(
-        const StreamingInitializationInfo& initialization_info);
+        const StreamingInitializationInfo& initialization_info,
+        scoped_refptr<MirroringDecoderBufferFactory::ReferenceTimeOrigin>
+            reference_time_origin);
 
     // Resets the timeout timer for the data channel.
     void ResetDataTimeout();

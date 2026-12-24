@@ -5,22 +5,38 @@
 #include "components/cast_streaming/browser/frame/mirroring_decoder_buffer_factory.h"
 
 #include <algorithm>
+#include <utility>
 
-#include "base/logging.h"
-#include "base/memory/raw_ref.h"
-#include "base/memory/raw_span.h"
-#include "components/cast_streaming/common/public/features.h"
+#include "base/check.h"
 #include "media/base/decoder_buffer.h"
-#include "media/base/media_util.h"
 #include "third_party/openscreen/src/cast/streaming/public/encoded_frame.h"
 
 namespace cast_streaming {
 
+MirroringDecoderBufferFactory::ReferenceTimeOrigin::ReferenceTimeOrigin() =
+    default;
+
+MirroringDecoderBufferFactory::ReferenceTimeOrigin::~ReferenceTimeOrigin() =
+    default;
+
+openscreen::Clock::time_point
+MirroringDecoderBufferFactory::ReferenceTimeOrigin::GetOrSet(
+    openscreen::Clock::time_point reference_time) {
+  if (!origin_) {
+    origin_ = reference_time;
+  }
+  return *origin_;
+}
+
 MirroringDecoderBufferFactory::MirroringDecoderBufferFactory(
     int receiver_rtp_timebase,
-    base::TimeDelta frame_duration)
+    base::TimeDelta frame_duration,
+    scoped_refptr<ReferenceTimeOrigin> reference_time_origin)
     : receiver_rtp_timebase_(receiver_rtp_timebase),
-      frame_duration_(frame_duration) {}
+      frame_duration_(frame_duration),
+      reference_time_origin_(std::move(reference_time_origin)) {
+  CHECK(reference_time_origin_);
+}
 
 MirroringDecoderBufferFactory::~MirroringDecoderBufferFactory() = default;
 
@@ -38,23 +54,31 @@ MirroringDecoderBufferFactory::ToDecoderBuffer(
       encoded_frame.dependency ==
       openscreen::cast::EncodedFrame::Dependency::kKeyFrame);
 
-  base::TimeDelta playout_time = base::Microseconds(
-      encoded_frame.rtp_timestamp
-          .ToTimeSinceOrigin<std::chrono::microseconds>(receiver_rtp_timebase_)
-          .count());
-
-  // Some senders do not send an initial playout time of 0. To work around this,
-  // a playout offset is added here. This is NOT done when remoting is enabled
-  // because the timestamp of the first frame is used to automatically start
-  // playback in such cases.
-  if (!IsCastRemotingEnabled()) {
-    if (playout_offset_ == base::TimeDelta::Max()) {
-      playout_offset_ = playout_time;
-    }
-    playout_time -= playout_offset_;
+  // Anchor each stream's first frame to the shared session `reference_time`
+  // origin so audio and video share a common timeline even when a sender's
+  // raw RTP origins differ (e.g. after remoting-to-mirroring renegotiation).
+  // Clamp to non-negative timestamps so downstream decoders and renderers
+  // (e.g. MediaCodecAudioDecoder and Starboard) never observe negative PTS or
+  // StartPlayingFrom values. Advance subsequent frames by their RTP delta to
+  // avoid jitter from RTCP clock-drift updates.
+  if (!first_frame_rtp_timestamp_) {
+    first_frame_rtp_timestamp_ = encoded_frame.rtp_timestamp;
+    const openscreen::Clock::time_point origin =
+        reference_time_origin_->GetOrSet(encoded_frame.reference_time);
+    initial_playout_time_ =
+        std::max(base::TimeDelta(),
+                 base::Microseconds(
+                     std::chrono::duration_cast<std::chrono::microseconds>(
+                         encoded_frame.reference_time - origin)
+                         .count()));
   }
 
-  decoder_buffer->set_timestamp(playout_time);
+  const base::TimeDelta rtp_delta = base::Microseconds(
+      (encoded_frame.rtp_timestamp - *first_frame_rtp_timestamp_)
+          .ToDuration<std::chrono::microseconds>(receiver_rtp_timebase_)
+          .count());
+  decoder_buffer->set_timestamp(
+      std::max(base::TimeDelta(), initial_playout_time_ + rtp_delta));
 
   return decoder_buffer;
 }

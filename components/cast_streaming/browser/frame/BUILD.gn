@@ -39,6 +39,7 @@ source_set("unit_tests") {
   public = []
   sources = [
     "demuxer_stream_data_provider_unittest.cc",
+    "mirroring_decoder_buffer_factory_unittest.cc",
     "stream_consumer_unittest.cc",
   ]
   deps = [

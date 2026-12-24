@@ -53,14 +53,13 @@ bool CreateDataPipeForStreamType(media::DemuxerStream::Type type,
                                  mojo::ScopedDataPipeConsumerHandle* consumer) {
   uint32_t capacity = media::GetDefaultDecoderBufferConverterCapacity(type);
   if (type == media::DemuxerStream::Type::VIDEO) {
-    // Match the 10MB kMaxFrameSize in StreamConsumer to avoid chunked Mojo transfers
-    // and high IPC latency.
+    // Match the 10MB kMaxFrameSize in StreamConsumer to avoid chunked Mojo
+    // transfers and high IPC latency.
     capacity = 10 * 1024 * 1024;
   }
   const MojoCreateDataPipeOptions data_pipe_options{
       sizeof(MojoCreateDataPipeOptions), MOJO_CREATE_DATA_PIPE_FLAG_NONE,
-      1u /* element_num_bytes */,
-      capacity};
+      1u /* element_num_bytes */, capacity};
   MojoResult result =
       mojo::CreateDataPipe(&data_pipe_options, *producer, *consumer);
   return result == MOJO_RESULT_OK;
@@ -231,7 +230,9 @@ void CastStreamingSession::ReceiverSessionClient::OnInitializationTimeout() {
 
 std::optional<mojo::ScopedDataPipeConsumerHandle>
 CastStreamingSession::ReceiverSessionClient::InitializeAudioConsumer(
-    const StreamingInitializationInfo& initialization_info) {
+    const StreamingInitializationInfo& initialization_info,
+    scoped_refptr<MirroringDecoderBufferFactory::ReferenceTimeOrigin>
+        reference_time_origin) {
   CHECK(initialization_info.audio_stream_info, base::NotFatalUntil::M163);
 
   // Create the audio data pipe.
@@ -250,7 +251,7 @@ CastStreamingSession::ReceiverSessionClient::InitializeAudioConsumer(
     // Audio frames duration is not known ahead of time in mirroring.
     decoder_buffer_factory = std::make_unique<MirroringDecoderBufferFactory>(
         initialization_info.audio_stream_info->receiver->config().rtp_timebase,
-        media::kNoTimestamp);
+        media::kNoTimestamp, std::move(reference_time_origin));
   }
 
   // Destroy any earlier consumer first. It clears itself from its receiver
@@ -275,7 +276,9 @@ CastStreamingSession::ReceiverSessionClient::InitializeAudioConsumer(
 
 std::optional<mojo::ScopedDataPipeConsumerHandle>
 CastStreamingSession::ReceiverSessionClient::InitializeVideoConsumer(
-    const StreamingInitializationInfo& initialization_info) {
+    const StreamingInitializationInfo& initialization_info,
+    scoped_refptr<MirroringDecoderBufferFactory::ReferenceTimeOrigin>
+        reference_time_origin) {
   CHECK(initialization_info.video_stream_info, base::NotFatalUntil::M163);
 
   // Create the video data pipe.
@@ -296,7 +299,7 @@ CastStreamingSession::ReceiverSessionClient::InitializeVideoConsumer(
     // considers the playout time when deciding which frame to present or play
     decoder_buffer_factory = std::make_unique<MirroringDecoderBufferFactory>(
         initialization_info.video_stream_info->receiver->config().rtp_timebase,
-        base::Minutes(10));
+        base::Minutes(10), std::move(reference_time_origin));
   }
 
   // Destroy any earlier consumer first, for the same reason as for audio.
@@ -378,9 +381,17 @@ void CastStreamingSession::ReceiverSessionClient::StartStreamingSession(
   // Set |is_initialized_| now so we can return early on failure.
   is_initialized_ = true;
 
+  scoped_refptr<MirroringDecoderBufferFactory::ReferenceTimeOrigin>
+      mirroring_reference_time_origin;
+  if (!initialization_info.is_remoting) {
+    mirroring_reference_time_origin = base::MakeRefCounted<
+        MirroringDecoderBufferFactory::ReferenceTimeOrigin>();
+  }
+
   std::optional<mojo::ScopedDataPipeConsumerHandle> audio_pipe_consumer_handle;
   if (initialization_info.audio_stream_info) {
-    audio_pipe_consumer_handle = InitializeAudioConsumer(initialization_info);
+    audio_pipe_consumer_handle = InitializeAudioConsumer(
+        initialization_info, mirroring_reference_time_origin);
     if (audio_pipe_consumer_handle) {
       DVLOG(1) << "Initialized audio stream. "
                << initialization_info.audio_stream_info->config
@@ -393,7 +404,8 @@ void CastStreamingSession::ReceiverSessionClient::StartStreamingSession(
 
   std::optional<mojo::ScopedDataPipeConsumerHandle> video_pipe_consumer_handle;
   if (initialization_info.video_stream_info) {
-    video_pipe_consumer_handle = InitializeVideoConsumer(initialization_info);
+    video_pipe_consumer_handle = InitializeVideoConsumer(
+        initialization_info, mirroring_reference_time_origin);
     if (video_pipe_consumer_handle) {
       DVLOG(1) << "Initialized video stream. "
                << initialization_info.video_stream_info->config
