@@ -21,6 +21,7 @@
 #import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/not_fatal_until.h"
+#import "base/notreached.h"
 #import "base/numerics/safe_conversions.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
@@ -34,6 +35,7 @@
 #import "components/autofill/core/browser/data_model/payments/credit_card.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
 #import "components/autofill/core/browser/metrics/autofill_metrics.h"
+#import "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/autofill/ios/browser/autofill_agent.h"
 #import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
@@ -202,6 +204,49 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
       kIgnoreEarlyTapsOnSuggestionsDuration);
 }
 
+// Returns true if `params` and `frame_id` / `field_id` identify the same field
+// (case-insensitive on JavaScript frame tokens).
+bool IsSameField(const autofill::FormActivityParams& params,
+                 const std::string& frame_id,
+                 autofill::FieldRendererId field_id) {
+  if (field_id.is_null() || frame_id.empty()) {
+    return false;
+  }
+  return params.field_renderer_id == field_id &&
+         base::EqualsCaseInsensitiveASCII(params.frame_id, frame_id);
+}
+
+// Returns true if `product` is backed by `PersonalDataManager`.
+bool IsPersonalDataManagerProduct(autofill::FillingProduct product) {
+  switch (product) {
+    case autofill::FillingProduct::kAddress:
+    case autofill::FillingProduct::kCreditCard:
+    case autofill::FillingProduct::kIban:
+    case autofill::FillingProduct::kMerchantPromoCode:
+      return true;
+    case autofill::FillingProduct::kNone:
+    case autofill::FillingProduct::kAutocomplete:
+    case autofill::FillingProduct::kPassword:
+    case autofill::FillingProduct::kCompose:
+    case autofill::FillingProduct::kAutofillAi:
+    case autofill::FillingProduct::kLoyaltyCard:
+    case autofill::FillingProduct::kIdentityCredential:
+    case autofill::FillingProduct::kDataList:
+    case autofill::FillingProduct::kOneTimePassword:
+    case autofill::FillingProduct::kPasskey:
+      return false;
+  }
+  NOTREACHED();
+}
+
+// Cached pulled password suggestions for the last seen field (Stage 1 only).
+struct CachedPasswordSuggestions {
+  NSArray<FormSuggestion*>* suggestions = nil;
+  __weak id<FormInputSuggestionsProvider> provider = nil;
+  std::string frame_id;
+  autofill::FieldRendererId field_id;
+};
+
 }  // namespace
 
 @interface FormInputAccessoryMediator () <AutofillBottomSheetObserving,
@@ -286,6 +331,19 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // `std::nullopt` when no field is focused.
   std::optional<FocusedField> _focusedField;
 
+  // True if the field of `_lastSeenParams` was blurred.
+  BOOL _lastSeenFieldBlurred;
+
+  // True if a payments or scan-card bottom sheet is being presented for
+  // `_lastSeenParams`, so the first deferred `kBlur` emitted by
+  // `bottom_sheet.ts` is ignored.
+  BOOL _hasPendingBottomSheetBlur;
+
+  // True if a programmatic refocus already inherited
+  // `_lastSeenParams.has_user_gesture`, preventing consecutive gestureless
+  // refocuses from chaining.
+  BOOL _consumedRefocusUserGestureOverride;
+
   // Pref tracking if bottom omnibox is enabled.
   PrefBackedBoolean* _bottomOmniboxEnabled;
 
@@ -316,6 +374,9 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // Only set when the BAM suggestion flow is enabled.
   std::unique_ptr<autofill::AutofillSuggestionControllerObserverBridge>
       _suggestionControllerObserverBridge;
+
+  // Pulled password suggestions cached for the last seen field.
+  std::optional<CachedPasswordSuggestions> _cachedPasswordSuggestions;
 
   // Session ID for which shown side effects (Default Browser FET signal and
   // suggestion IPH) already ran, avoiding duplicates on re-render.
@@ -601,6 +662,11 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // the current page is auto focused on, it could be the incorrect params and
   // we need to update it.
   [self updateFocusedFieldAndLastSeenParams:params frameID:params.frame_id];
+  _hasPendingBottomSheetBlur = YES;
+  if (!self.validActivityForAccessoryView &&
+      IsAutofillBAMSuggestionFlowEnabled()) {
+    self.validActivityForAccessoryView = YES;
+  }
   [self updateSuggestionsIfNeeded];
 }
 
@@ -611,13 +677,20 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
                     inFrame:(web::WebFrame*)frame {
   DCHECK_EQ(_webState, webState);
 
+  const BOOL isBAMFlowEnabled = IsAutofillBAMSuggestionFlowEnabled();
+  if (params.type == ActivityType::kBlur) {
+    if (isBAMFlowEnabled && !params.input_missing) {
+      [self handleBlurFormActivity:params];
+    }
+    return;
+  }
   const BOOL scopeToFocusedField = IsScopeFormActivityToFocusedFieldEnabled();
   BOOL canSetFocusedField = NO;
   if (scopeToFocusedField) {
     // Only focus and typing (`input`, `keyup`) events are processed when
-    // scoping is enabled. Ignore all other events (`form_changed`, `blur`,
-    // `change`, `unknown`) before mutating any state so unrelated events
-    // cannot invalidate the accessory view or overwrite the target frame ID.
+    // scoping is enabled. Ignore all other events (`form_changed`, `change`,
+    // `unknown`) before mutating any state so unrelated events cannot
+    // invalidate the accessory view or overwrite the target frame ID.
     const BOOL isFocusEvent = params.type == ActivityType::kFocus;
     const BOOL isTypingEvent = params.type == ActivityType::kInput ||
                                params.type == ActivityType::kKeyUp;
@@ -715,9 +788,8 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
     return;
   }
 
-  // Skip retrieving suggestions for blur or change events.
-  if (!scopeToFocusedField && (params.type == ActivityType::kBlur ||
-                               params.type == ActivityType::kChange)) {
+  // Skip retrieving suggestions for change events.
+  if (!scopeToFocusedField && params.type == ActivityType::kChange) {
     return;
   }
 
@@ -728,13 +800,25 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // Under BAM, reload on `kFocus` for keyboard inputs (chip updates on `kInput`
   // update the attached accessory via `showAccessorySuggestions:`).
   const BOOL shouldReload =
-      IsAutofillBAMSuggestionFlowEnabled()
+      isBAMFlowEnabled
           ? (params.type == ActivityType::kFocus &&
              InputTriggersKeyboard(params.field_type, /*default_value=*/true))
           : ((!hadValidActivity ||
               !InputTriggersKeyboard(_lastSeenParams.field_type,
                                      /*default_value=*/false)) &&
              InputTriggersKeyboard(params.field_type, /*default_value=*/true));
+  const BOOL overrideUserGesture =
+      [self shouldOverrideUserGestureForFocusParams:params];
+  std::optional<autofill::FormActivityParams> overriddenParams;
+  if (overrideUserGesture) {
+    // Preserve `has_user_gesture` on `_lastSeenParams` across one programmatic
+    // refocus so subsequent refreshes keep user-gesture context without
+    // chaining further gestureless refocuses.
+    overriddenParams = params;
+    overriddenParams->has_user_gesture = true;
+  }
+  const autofill::FormActivityParams& effectiveParams =
+      overriddenParams ? *overriddenParams : params;
   // Update `_focusedField` and `_lastSeenParams` before reloading input views
   // because `-reloadFirstResponderInputViews` can synchronously post
   // `UIKeyboardWillShowNotification` (which reads `_lastSeenParams` and issues
@@ -743,10 +827,13 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // active WebState, cleared params, invalidated the accessory view, or already
   // started/invalidated a suggestion query.
   if (canSetFocusedField) {
-    [self updateFocusedFieldAndLastSeenParams:params
+    [self updateFocusedFieldAndLastSeenParams:effectiveParams
                                       frameID:frame->GetFrameId()];
   } else {
-    [self updateLastSeenParams:params];
+    [self updateLastSeenParams:effectiveParams];
+  }
+  if (overrideUserGesture) {
+    _consumedRefocusUserGestureOverride = YES;
   }
   if (shouldReload) {
     const uint queryIDBeforeReload = _latestQueryId;
@@ -757,10 +844,10 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
       return;
     }
   }
-  if (IsAutofillBAMSuggestionFlowEnabled()) {
+  if (isBAMFlowEnabled) {
     [self renderAccessory];
   }
-  [self retrieveSuggestionsForForm:params webState:webState];
+  [self retrieveSuggestionsForForm:effectiveParams webState:webState];
 }
 
 #pragma mark - FormInputAccessoryViewDelegate
@@ -815,6 +902,15 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
 
 - (void)suggestionControllerDidChange:
     (AutofillSuggestionControllerIOS*)controller {
+  if (_lastSeenFieldBlurred && _hasLastSeenParams && controller &&
+      IsShowingSuggestionsForField(*controller, _lastSeenParams)) {
+    autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+    if (client && controller == &client->suggestion_controller()) {
+      client->HideSuggestions(autofill::SuggestionHidingReason::kEndEditing,
+                              /*product=*/std::nullopt);
+      return;
+    }
+  }
   [self renderAccessory];
 }
 
@@ -927,14 +1023,18 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   if (!_webState || !_webState->IsVisible()) {
     return;
   }
-  // Re-render pushed suggestions on UI events instead of pulling again.
+  // Re-render cached/pushed suggestions on UI events; fall through to pull
+  // passwords if none exist yet for `_lastSeenParams`.
   if (IsAutofillBAMSuggestionFlowEnabled()) {
     [self renderAccessory];
-    if ([self hasPushedSuggestionsForLastSeenField]) {
+    if ([self hasPasswordSuggestionsForLastSeenField] ||
+        [self hasPushedSuggestionsForLastSeenField]) {
       return;
     }
   }
-  if (_hasLastSeenParams && _webState && IsSuggestionRefreshAllowed()) {
+  if (_hasLastSeenParams && _webState &&
+      !(IsAutofillBAMSuggestionFlowEnabled() && _lastSeenFieldBlurred) &&
+      IsSuggestionRefreshAllowed()) {
     [self retrieveSuggestionsForForm:_lastSeenParams webState:_webState];
   }
 }
@@ -1024,21 +1124,62 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
     return;
   }
 
-  // Ignore pulled results: `BrowserAutofillManager` pushes suggestions
-  // through the controller.
-  // TODO(crbug.com/580915440): Keep pulled password suggestions (Stage 1).
   if (IsAutofillBAMSuggestionFlowEnabled()) {
+    [self onPulledSuggestionsRetrieved:suggestions provider:provider];
     return;
   }
 
   [self updateWithProvider:provider suggestions:suggestions];
 }
 
+// Cache pulled password suggestions and re-render; ignore other pulled
+// results because `BrowserAutofillManager` pushes them directly.
+- (void)onPulledSuggestionsRetrieved:(NSArray<FormSuggestion*>*)suggestions
+                            provider:
+                                (id<FormInputSuggestionsProvider>)provider {
+  const BOOL hadCachedPasswords = _cachedPasswordSuggestions.has_value();
+  if (_lastSeenFieldBlurred) {
+    _cachedPasswordSuggestions.reset();
+    if (hadCachedPasswords) {
+      [self renderAccessory];
+    }
+    return;
+  }
+  FormSuggestion* firstSuggestion = suggestions.firstObject;
+  SuggestionProviderType providerType = firstSuggestion.provider.type;
+  if (firstSuggestion && providerType == SuggestionProviderTypePassword) {
+    const std::optional<autofill::FormActivityParams> firstSuggestionParams =
+        firstSuggestion.params;
+    const autofill::FormActivityParams& passwordParams =
+        firstSuggestionParams ? *firstSuggestionParams : _lastSeenParams;
+    _cachedPasswordSuggestions.emplace();
+    _cachedPasswordSuggestions->suggestions = suggestions;
+    _cachedPasswordSuggestions->provider = provider;
+    _cachedPasswordSuggestions->frame_id = passwordParams.frame_id;
+    _cachedPasswordSuggestions->field_id = passwordParams.field_renderer_id;
+  } else {
+    _cachedPasswordSuggestions.reset();
+  }
+  if (hadCachedPasswords || _cachedPasswordSuggestions.has_value()) {
+    [self renderAccessory];
+  }
+}
+
+// Returns true if the pulled password suggestions are for the last seen field.
+- (BOOL)hasPasswordSuggestionsForLastSeenField {
+  return _hasLastSeenParams && !_lastSeenFieldBlurred &&
+         _cachedPasswordSuggestions.has_value() &&
+         _cachedPasswordSuggestions->suggestions.count > 0 &&
+         _cachedPasswordSuggestions->provider &&
+         IsSameField(_lastSeenParams, _cachedPasswordSuggestions->frame_id,
+                     _cachedPasswordSuggestions->field_id);
+}
+
 // Returns true if the suggestion controller is showing pushed suggestions for
 // the last seen field.
 - (BOOL)hasPushedSuggestionsForLastSeenField {
   autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
-  return client && _hasLastSeenParams &&
+  return client && _hasLastSeenParams && !_lastSeenFieldBlurred &&
          IsShowingSuggestionsForField(client->suggestion_controller(),
                                       _lastSeenParams);
 }
@@ -1067,11 +1208,17 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
           self, &client->suggestion_controller());
 }
 
-// Renders pushed controller suggestions to the consumer; never mutates
-// controller data (cleared only via `HideSuggestions`).
+// Renders pulled password or pushed controller suggestions to the consumer;
+// never mutates controller data (cleared only via `HideSuggestions`).
 - (void)renderAccessory {
   if (!_webState || !_webState->IsVisible() ||
       !self.validActivityForAccessoryView || !_hasLastSeenParams) {
+    return;
+  }
+
+  if ([self hasPasswordSuggestionsForLastSeenField]) {
+    [self updateWithProvider:_cachedPasswordSuggestions->provider
+                 suggestions:_cachedPasswordSuggestions->suggestions];
     return;
   }
 
@@ -1351,8 +1498,10 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // programmatic focus (`autofocus` and `element.focus()`) dispatch trusted
   // events (`has_user_gesture == true`).
   if (params.type == ActivityType::kFocus) {
-    return params.has_user_gesture ? Outcome::kAcceptedFocus
-                                   : Outcome::kUntrustedFocus;
+    return (params.has_user_gesture ||
+            [self shouldOverrideUserGestureForFocusParams:params])
+               ? Outcome::kAcceptedFocus
+               : Outcome::kUntrustedFocus;
   }
 
   CHECK(params.type == ActivityType::kInput ||
@@ -1402,16 +1551,66 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   [self.formNavigationHandler setLastFocusFormActivityWebFrameID:nil];
 }
 
+// Returns true if `params` is a one-shot programmatic refocus of the same
+// previously user-gestured field under the BAM suggestion flow.
+- (BOOL)shouldOverrideUserGestureForFocusParams:
+    (const autofill::FormActivityParams&)params {
+  return IsAutofillBAMSuggestionFlowEnabled() && !_lastSeenFieldBlurred &&
+         !_consumedRefocusUserGestureOverride && !params.input_missing &&
+         params.type == ActivityType::kFocus && !params.has_user_gesture &&
+         _hasLastSeenParams && _lastSeenParams.has_user_gesture &&
+         IsSameField(_lastSeenParams, params.frame_id,
+                     params.field_renderer_id);
+}
+
+// Ignores the deferred synthetic blur emitted when presenting a payments bottom
+// sheet, or blurs while suggestions are suppressed; otherwise hides pushed and
+// cached password suggestions and invalidates in-flight pull queries.
+- (void)handleBlurFormActivity:(const autofill::FormActivityParams&)params {
+  const bool isLastSeenField =
+      _hasLastSeenParams &&
+      IsSameField(_lastSeenParams, params.frame_id, params.field_renderer_id);
+  if (isLastSeenField && _hasPendingBottomSheetBlur) {
+    _hasPendingBottomSheetBlur = NO;
+    return;
+  }
+  if (!self.suggestionsEnabled) {
+    return;
+  }
+  BOOL hadCachedPasswords = NO;
+  if (isLastSeenField) {
+    ++_latestQueryId;
+    hadCachedPasswords = [self hasPasswordSuggestionsForLastSeenField];
+    _lastSeenFieldBlurred = YES;
+    _cachedPasswordSuggestions.reset();
+  }
+  BOOL didHidePushed = NO;
+  autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+  if (client &&
+      IsShowingSuggestionsForField(client->suggestion_controller(), params)) {
+    didHidePushed = YES;
+    client->HideSuggestions(autofill::SuggestionHidingReason::kEndEditing,
+                            /*product=*/std::nullopt);
+  }
+  if (hadCachedPasswords && !didHidePushed) {
+    [self renderAccessory];
+  }
+}
+
 // Invalidates in-flight suggestion queries and clears cached suggestion and
 // provider state without modifying `_focusedField` or navigation UI.
 - (void)clearSuggestionState {
   ++_latestQueryId;
   _lastSeenParams = autofill::FormActivityParams();
   _hasLastSeenParams = NO;
+  _lastSeenFieldBlurred = NO;
+  _hasPendingBottomSheetBlur = NO;
+  _consumedRefocusUserGestureOverride = NO;
   _suggestionsHaveBeenShown = NO;
   [self clearEarlyTapState];
   self.currentProvider = nil;
   _currentSuggestionProvider = nil;
+  _cachedPasswordSuggestions.reset();
 }
 
 // Updates `_focusedField` and `_lastSeenParams` together so they stay aligned
@@ -1428,6 +1627,9 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
 - (void)updateLastSeenParams:(const autofill::FormActivityParams&)params {
   _lastSeenParams = params;
   _hasLastSeenParams = YES;
+  _lastSeenFieldBlurred = NO;
+  _hasPendingBottomSheetBlur = NO;
+  _consumedRefocusUserGestureOverride = NO;
   [self checkFocusedFieldMatchesLastSeenParams];
 }
 
@@ -1627,6 +1829,22 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
       _personalDataManager->address_data_manager()
           .GetProfilesToSuggest()
           .empty();
+
+  if (IsAutofillBAMSuggestionFlowEnabled()) {
+    // Evict stale `PersonalDataManager`-backed suggestions with `kStaleData`;
+    // leave other products untouched.
+    autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+    if (client && client->suggestion_controller().is_showing() &&
+        IsPersonalDataManagerProduct(
+            client->suggestion_controller().GetMainFillingProduct())) {
+      client->HideSuggestions(autofill::SuggestionHidingReason::kStaleData,
+                              /*product=*/std::nullopt);
+    }
+    if (_hasLastSeenParams && !_lastSeenFieldBlurred &&
+        self.suggestionsEnabled) {
+      [self updateSuggestionsIfNeeded];
+    }
+  }
 }
 
 #pragma mark - Tests

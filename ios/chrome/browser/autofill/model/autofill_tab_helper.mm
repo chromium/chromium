@@ -155,11 +155,9 @@ void AutofillTabHelper::FormActivityRegistered(
   if (!suggestion_controller.is_showing()) {
     return;
   }
-  // Keep the suggestions when focus returns to the field that already owns
-  // them (e.g. refocus after "Use Keyboard" on a bottom sheet).
-  // TODO(crbug.com/580915440): Handle blurs in `FormInputAccessoryMediator`
-  // only while the keyboard accessory is the active surface, because bottom
-  // sheets synthetically blur the field on presentation.
+  // Keep suggestions when focus returns to the owning field; blur hiding is
+  // gated in `FormInputAccessoryMediator` so synthetic bottom-sheet blurs don't
+  // clear them.
   std::optional<autofill::LocalFrameToken> frame_token =
       DeserializeLocalFrameToken(params.frame_id);
   if (!frame_token ||

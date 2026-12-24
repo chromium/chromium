@@ -34,7 +34,7 @@ class AutofillSuggestionControllerIOS {
  public:
   using UiSessionId = AutofillClient::SuggestionUiSessionId;
 
-  // Observes pushed suggestion data; observers only decide how to display it.
+  // Observes pushed suggestion data.
   class Observer : public base::CheckedObserver {
    public:
     // Called after `controller` started showing a new set of suggestions.
@@ -150,8 +150,12 @@ class AutofillSuggestionControllerIOS {
   // Moves the Undo suggestion to the front of `suggestions_`.
   void OrderSuggestions();
 
-  // Observers notified of suggestion data changes.
-  base::ObserverList<Observer> observers_;
+  // Observers notified of suggestion data changes; `kAllowReentrancy` allows
+  // observers to synchronously `Hide()` stale or late suggestions.
+  base::ObserverList<Observer,
+                     /*check_empty=*/false,
+                     base::ObserverListReentrancyPolicy::kAllowReentrancy>
+      observers_;
 
   // Currently showing suggestions.
   std::vector<Suggestion> suggestions_;

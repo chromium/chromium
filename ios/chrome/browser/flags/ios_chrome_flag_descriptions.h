@@ -377,6 +377,12 @@ inline constexpr char kAutofillSaveCardBottomSheetStrikeLimitIosDescription[] =
     "native "
     "save card bottom sheet on iOS from 1 to 3.";
 
+inline constexpr char kAutofillSuggestionPipelineIOSName[] =
+    "Autofill & Password Suggestion Pipeline Architecture";
+inline constexpr char kAutofillSuggestionPipelineIOSDescription[] =
+    "Routes Autofill and Password suggestions through the browser-side "
+    "suggestion pipeline instead of the legacy pull path.";
+
 inline constexpr char kAutofillSupportDateInputName[] =
     "Autofill support for date input";
 inline constexpr char kAutofillSupportDateInputDescription[] =

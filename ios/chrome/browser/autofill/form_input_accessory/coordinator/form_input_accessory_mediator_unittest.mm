@@ -2754,6 +2754,29 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_OCMOCK_VERIFY(providerMock);
 }
 
+// Test that pulled password suggestions are shown.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_PulledPasswordSuggestionsAreShown) {
+  EnableBAMSuggestionFlow();
+  SetUpSuggestionController();
+  TestFormSuggestionProvider* passwordProvider =
+      [[TestFormSuggestionProvider alloc] init];
+  [passwordProvider setType:SuggestionProviderTypePassword];
+  FormSuggestion* suggestion =
+      [FormSuggestion copy:CreateFormSuggestion(@"password_user")
+              andSetParams:CreateFocusParams(kFocusedFieldId)
+                  provider:passwordProvider];
+  SetUpProviderWithSuggestions(CreateFocusParams(kFocusedFieldId),
+                               @[ suggestion ]);
+  id<FormInputSuggestionsProvider> typedProvider = provider_;
+  OCMStub([typedProvider type]).andReturn(SuggestionProviderTypePassword);
+  CaptureAccessorySuggestions();
+
+  FocusField(kFocusedFieldId);
+
+  EXPECT_NSEQ(@[ suggestion ], received_suggestions_);
+}
+
 // Tests that pulled Autofill suggestions are ignored in favor of pushed ones.
 TEST_F(FormInputAccessoryMediatorTest,
        BAMSuggestionFlow_PulledAutofillSuggestionsAreIgnored) {
@@ -2830,6 +2853,400 @@ TEST_F(FormInputAccessoryMediatorTest,
                       u"Jane Doe", autofill::SuggestionType::kAddressEntry)});
   ASSERT_EQ(1U, received_suggestions_.count);
   EXPECT_NSEQ(@"Jane Doe", received_suggestions_[0].value);
+}
+
+// Tests that blurring the showing field while the keyboard accessory is the
+// active surface hides the suggestion controller and clears the accessory.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_BlurWhileAccessoryActiveHidesSuggestions) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+  EXPECT_EQ(0U, received_suggestions_.count);
+}
+
+// Tests that blurring the showing field while the keyboard accessory is active
+// clears cached pulled password suggestions and prevents re-querying on
+// subsequent keyboard-show notifications.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_BlurWhileAccessoryActiveHidesCachedPasswordSuggestions) {
+  EnableBAMSuggestionFlow();
+  SetUpSuggestionController();
+  TestFormSuggestionProvider* passwordProvider =
+      [[TestFormSuggestionProvider alloc] init];
+  [passwordProvider setType:SuggestionProviderTypePassword];
+  FormSuggestion* suggestion =
+      [FormSuggestion copy:CreateFormSuggestion(@"password_user")
+              andSetParams:CreateFocusParams(kFocusedFieldId)
+                  provider:passwordProvider];
+  SetUpProviderWithSuggestions(CreateFocusParams(kFocusedFieldId),
+                               @[ suggestion ]);
+  id<FormInputSuggestionsProvider> typedProvider = provider_;
+  OCMStub([typedProvider type]).andReturn(SuggestionProviderTypePassword);
+  CaptureAccessorySuggestions();
+
+  FocusField(kFocusedFieldId);
+  ASSERT_NSEQ(@[ suggestion ], received_suggestions_);
+
+  received_suggestions_ = nil;
+  ASSERT_TRUE(mediator_.suggestionsEnabled);
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         blur_params);
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+
+  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:providerMock];
+  OCMReject([providerMock
+                retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
+                                  webState:nullptr
+                  accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+
+  received_suggestions_ = nil;
+  PostKeyboardWillShowNotifications();
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+  EXPECT_OCMOCK_VERIFY(providerMock);
+}
+
+// Tests that suppressed suggestions survive a synthetic blur and display on
+// re-enable and gestureless refocus without a new push.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_PaymentsBottomSheetDismissToKeyboardShowsSuggestions) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FormActivityParams focus_params = CreateFocusParams(kFocusedFieldId);
+  focus_params.has_user_gesture = true;
+  CaptureAccessorySuggestions();
+
+  mediator_.suggestionsEnabled = NO;
+  [mediator_ willShowPaymentsBottomSheetWithParams:focus_params];
+  PushSuggestions(
+      client, kFocusedFieldId,
+      {autofill::Suggestion(u"Visa •••• 1111",
+                            autofill::SuggestionType::kCreditCardEntry)});
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  EXPECT_CALL(suggestion_delegate_, OnSuggestionsHidden).Times(0);
+  FormActivityParams blur_params = focus_params;
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  blur_params.has_user_gesture = false;
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  received_suggestions_ = nil;
+  mediator_.suggestionsEnabled = YES;
+  ASSERT_EQ(1U, received_suggestions_.count);
+  EXPECT_NSEQ(@"Visa •••• 1111", received_suggestions_[0].value);
+
+  received_suggestions_ = nil;
+  FormActivityParams refocus_params = focus_params;
+  refocus_params.has_user_gesture = false;
+  SetUpProviderWithSuggestions(refocus_params, @[]);
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), refocus_params);
+  ASSERT_EQ(1U, received_suggestions_.count);
+  EXPECT_NSEQ(@"Visa •••• 1111", received_suggestions_[0].value);
+}
+
+// Tests that when `-willShowPaymentsBottomSheetWithParams:` is called while
+// `suggestionsEnabled` remains `YES`, the first deferred synthetic `kBlur`
+// from `bottom_sheet.ts` is ignored and preserves suggestions and refocus
+// eligibility, whereas a subsequent real blur hides them.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_SyntheticBlurAfterWillShowPaymentsBottomSheetKeepsSuggestions) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FormActivityParams focus_params = CreateFocusParams(kFocusedFieldId);
+  focus_params.has_user_gesture = true;
+  CaptureAccessorySuggestions();
+
+  ASSERT_TRUE(mediator_.suggestionsEnabled);
+  [mediator_ willShowPaymentsBottomSheetWithParams:focus_params];
+  PushSuggestions(
+      client, kFocusedFieldId,
+      {autofill::Suggestion(u"Visa •••• 1111",
+                            autofill::SuggestionType::kCreditCardEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  EXPECT_CALL(suggestion_delegate_, OnSuggestionsHidden).Times(0);
+  FormActivityParams blur_params = focus_params;
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  blur_params.has_user_gesture = false;
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+  EXPECT_EQ(1U, received_suggestions_.count);
+
+  received_suggestions_ = nil;
+  FormActivityParams refocus_params = focus_params;
+  refocus_params.has_user_gesture = false;
+  SetUpProviderWithSuggestions(refocus_params, @[]);
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), refocus_params);
+  ASSERT_EQ(1U, received_suggestions_.count);
+  EXPECT_NSEQ(@"Visa •••• 1111", received_suggestions_[0].value);
+
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+  EXPECT_EQ(0U, received_suggestions_.count);
+
+  // Verify the pending bottom-sheet blur is consumed as a one-shot even
+  // without an intervening refocus.
+  [mediator_ willShowPaymentsBottomSheetWithParams:focus_params];
+  PushSuggestions(
+      client, kFocusedFieldId,
+      {autofill::Suggestion(u"Visa •••• 1111",
+                            autofill::SuggestionType::kCreditCardEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+
+  EXPECT_CALL(suggestion_delegate_, OnSuggestionsHidden).Times(0);
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+}
+
+// Tests that blurring a field invalidates an in-flight async password pull
+// query so stale pre-blur suggestions are neither shown nor cached across a
+// later refocus.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_BlurInvalidatesPendingPasswordPullQuery) {
+  EnableBAMSuggestionFlow();
+  SetUpSuggestionController();
+  CaptureAccessorySuggestions();
+
+  FormActivityParams focus_params = CreateFocusParams(kFocusedFieldId);
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(focus_params);
+  id<FormInputSuggestionsProvider> typed_provider = provider_;
+  OCMStub([typed_provider type]).andReturn(SuggestionProviderTypePassword);
+
+  TestFormSuggestionProvider* password_provider =
+      [[TestFormSuggestionProvider alloc] init];
+  [password_provider setType:SuggestionProviderTypePassword];
+  FormSuggestion* password_suggestion =
+      [FormSuggestion copy:CreateFormSuggestion(@"password_user")
+              andSetParams:focus_params
+                  provider:password_provider];
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         focus_params);
+  ASSERT_EQ(1U, pending_completions.count);
+
+  FormActivityParams blur_params = focus_params;
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         blur_params);
+
+  received_suggestions_ = nil;
+  pending_completions[0](@[ password_suggestion ], provider_);
+  EXPECT_EQ(nil, received_suggestions_);
+
+  NSMutableArray<FormSuggestionsReadyCompletion>* refocus_completions =
+      SetUpProviderWithPendingSuggestionQueries(focus_params);
+  received_suggestions_ = nil;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         focus_params);
+  ASSERT_EQ(1U, refocus_completions.count);
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+}
+
+// Tests that mixed-case JavaScript frame IDs match across bottom-sheet blurs,
+// programmatic refocus gesture inheritance, real blurs, and cached password
+// lookups.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_MatchesMixedCaseFrameIds) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CaptureAccessorySuggestions();
+
+  constexpr char kLowerFrameId[] = "0123456789abcdef0123456789abcdef";
+  constexpr char kUpperFrameId[] = "0123456789ABCDEF0123456789ABCDEF";
+  std::unique_ptr<web::FakeWebFrame> frame = web::FakeWebFrame::Create(
+      kLowerFrameId, /*is_main_frame=*/true, GURL(kTestUrl));
+
+  FormActivityParams upper_focus_params = CreateFocusParams(kFocusedFieldId);
+  upper_focus_params.frame_id = kUpperFrameId;
+  upper_focus_params.has_user_gesture = true;
+
+  [mediator_ willShowPaymentsBottomSheetWithParams:upper_focus_params];
+  autofill::AutofillClient::PopupOpenArgs open_args;
+  open_args.field_id =
+      FieldGlobalId(autofill::LocalFrameToken(
+                        *autofill::DeserializeJavaScriptFrameId(kLowerFrameId)),
+                    kFocusedFieldId);
+  open_args.suggestions = {autofill::Suggestion(
+      u"Visa •••• 1111", autofill::SuggestionType::kCreditCardEntry)};
+  client->ShowAutofillSuggestions(open_args, suggestion_delegate_.GetWeakPtr());
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  // Synthetic blur using lowercase frame ID consumes the pending bottom-sheet
+  // blur recorded with uppercase frame ID.
+  EXPECT_CALL(suggestion_delegate_, OnSuggestionsHidden).Times(0);
+  FormActivityParams lower_blur_params = upper_focus_params;
+  lower_blur_params.frame_id = kLowerFrameId;
+  lower_blur_params.type = FormActivityParams::ActivityType::kBlur;
+  lower_blur_params.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(frame.get(),
+                                                         lower_blur_params);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  // Gestureless refocus using lowercase frame ID inherits `has_user_gesture`
+  // from `_lastSeenParams` recorded with uppercase frame ID.
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  __block std::vector<bool> observed_user_gestures;
+  OCMStub([provider_ retrieveSuggestionsForForm:upper_focus_params
+                                       webState:GetActiveFakeWebState()
+                       accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs()
+      .andDo(^(NSInvocation* invocation) {
+        const FormActivityParams* params = nullptr;
+        [invocation getArgument:&params atIndex:2];
+        ASSERT_TRUE(params);
+        observed_user_gestures.push_back(params->has_user_gesture);
+      });
+  FormActivityParams lower_refocus_params = upper_focus_params;
+  lower_refocus_params.frame_id = kLowerFrameId;
+  lower_refocus_params.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(frame.get(),
+                                                         lower_refocus_params);
+  ASSERT_EQ(1u, observed_user_gestures.size());
+  EXPECT_TRUE(observed_user_gestures[0]);
+
+  // Real blur using uppercase frame ID hides suggestions and blurs
+  // `_lastSeenParams` recorded with lowercase frame ID.
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  FormActivityParams upper_blur_params = upper_focus_params;
+  upper_blur_params.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(frame.get(),
+                                                         upper_blur_params);
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+
+  // Cached pulled password suggestions stored with uppercase frame ID match
+  // `_lastSeenParams` recorded with lowercase frame ID, and are cleared by an
+  // uppercase blur.
+  TestFormSuggestionProvider* password_provider =
+      [[TestFormSuggestionProvider alloc] init];
+  [password_provider setType:SuggestionProviderTypePassword];
+  FormSuggestion* password_suggestion =
+      [FormSuggestion copy:CreateFormSuggestion(@"password_user")
+              andSetParams:upper_focus_params
+                  provider:password_provider];
+  FormActivityParams lower_focus_params = upper_focus_params;
+  lower_focus_params.frame_id = kLowerFrameId;
+  SetUpProviderWithSuggestions(lower_focus_params, @[ password_suggestion ]);
+  id<FormInputSuggestionsProvider> typed_provider = provider_;
+  OCMStub([typed_provider type]).andReturn(SuggestionProviderTypePassword);
+
+  received_suggestions_ = nil;
+  test_form_activity_tab_helper_->FormActivityRegistered(frame.get(),
+                                                         lower_focus_params);
+  EXPECT_NSEQ(@[ password_suggestion ], received_suggestions_);
+
+  received_suggestions_ = nil;
+  test_form_activity_tab_helper_->FormActivityRegistered(frame.get(),
+                                                         upper_blur_params);
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+}
+
+// Tests that `kBlur` under BAM hides suggestions cleanly when
+// `kAutofillScopeFormActivityToFocusedFieldIos` is disabled without mutating
+// `validActivityForAccessoryView`, `contentEditable`, or navigation UI.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_BlurWithoutScopingHidesSuggestionsWithoutStateMutation) {
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      {{kAutofillSuggestionPipelineIOS,
+        {{kAutofillSuggestionPipelineStageParamName, "1"}}}},
+      {kAutofillScopeFormActivityToFocusedFieldIos});
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  ASSERT_FALSE(base::FeatureList::IsEnabled(
+      kAutofillScopeFormActivityToFocusedFieldIos));
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+  ASSERT_EQ(1U, received_suggestions_.count);
+  ASSERT_TRUE(mediator_.inputAccessoryViewActive);
+
+  [[handler_ reject] resetFormInputView];
+  [[consumer_ reject] showNavigationButtons];
+  [[consumer_ reject] setContentEditable:YES];
+
+  // Blur with `input_missing` leaves accessory activity and suggestions intact.
+  FormActivityParams missing_input_blur = CreateFocusParams(kFocusedFieldId);
+  missing_input_blur.type = FormActivityParams::ActivityType::kBlur;
+  missing_input_blur.input_missing = true;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         missing_input_blur);
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  // Blur on another contentEditable field does not mutate `contentEditable`.
+  FormActivityParams other_content_editable_blur =
+      CreateFocusParams(kOtherFieldId);
+  other_content_editable_blur.type = FormActivityParams::ActivityType::kBlur;
+  other_content_editable_blur.field_type =
+      FormActivityParams::FieldType::kContentEditable;
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(), other_content_editable_blur);
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  // Blur on the active field (even with `kSelectOne` field type) still routes
+  // to `handleBlurFormActivity:` without resetting or showing nav buttons.
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  FormActivityParams select_blur = CreateFocusParams(kFocusedFieldId);
+  select_blur.type = FormActivityParams::ActivityType::kBlur;
+  select_blur.field_type = FormActivityParams::FieldType::kSelectOne;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         select_blur);
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+  EXPECT_EQ(0U, received_suggestions_.count);
 }
 
 // Tests that the tapjacking barrier starts when suppressed suggestions
@@ -3284,6 +3701,245 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
 }
 
+// Tests that programmatic refocus preserves `has_user_gesture` once for the
+// same field, without chaining across further gestureless refocuses.
+TEST_F(FormInputAccessoryMediatorTest,
+       PreservesUserGestureOnProgrammaticRefocusOfSameField) {
+  EnableBAMSuggestionFlow();
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  __block std::vector<bool> observed_user_gestures;
+  OCMStub([provider_
+              retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
+                                webState:web_state_list_.GetActiveWebState()
+                accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs()
+      .andDo(^(NSInvocation* invocation) {
+        const FormActivityParams* params = nullptr;
+        [invocation getArgument:&params atIndex:2];
+        ASSERT_TRUE(params);
+        observed_user_gestures.push_back(params->has_user_gesture);
+      });
+
+  FormActivityParams initial_params = CreateFocusParams(kFocusedFieldId);
+  initial_params.has_user_gesture = true;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         initial_params);
+  ASSERT_EQ(1u, observed_user_gestures.size());
+  EXPECT_TRUE(observed_user_gestures[0]);
+
+  FormActivityParams programmatic_refocus_params =
+      CreateFocusParams(kFocusedFieldId);
+  programmatic_refocus_params.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(), programmatic_refocus_params);
+  ASSERT_EQ(2u, observed_user_gestures.size());
+  EXPECT_TRUE(observed_user_gestures[1]);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(), programmatic_refocus_params);
+  EXPECT_EQ(2u, observed_user_gestures.size());
+}
+
+// Tests that after a programmatic refocus inherits `has_user_gesture`,
+// `_lastSeenParams` preserves `has_user_gesture` for subsequent refreshes
+// (e.g. `onPersonalDataChanged`), while a second consecutive gestureless
+// refocus is rejected as `kUntrustedFocus`.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_RefocusPreservesUserGestureForRefreshWithoutChaining) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  ON_CALL(suggestion_delegate_, GetMainFillingProduct)
+      .WillByDefault(testing::Return(autofill::FillingProduct::kAddress));
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  __block std::vector<bool> observed_user_gestures;
+  OCMStub([provider_
+              retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
+                                webState:web_state_list_.GetActiveWebState()
+                accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs()
+      .andDo(^(NSInvocation* invocation) {
+        const FormActivityParams* params = nullptr;
+        [invocation getArgument:&params atIndex:2];
+        ASSERT_TRUE(params);
+        observed_user_gestures.push_back(params->has_user_gesture);
+      });
+
+  FormActivityParams initial_params = CreateFocusParams(kFocusedFieldId);
+  initial_params.has_user_gesture = true;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         initial_params);
+  ASSERT_EQ(1u, observed_user_gestures.size());
+  EXPECT_TRUE(observed_user_gestures[0]);
+
+  FormActivityParams programmatic_refocus_params =
+      CreateFocusParams(kFocusedFieldId);
+  programmatic_refocus_params.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(), programmatic_refocus_params);
+  ASSERT_EQ(2u, observed_user_gestures.size());
+  EXPECT_TRUE(observed_user_gestures[1]);
+
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_TRUE(mediator_.suggestionsEnabled);
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kStaleData));
+  personal_data_manager_->NotifyPersonalDataObserver();
+  ASSERT_EQ(3u, observed_user_gestures.size());
+  EXPECT_TRUE(observed_user_gestures[2]);
+
+  base::HistogramTester histogram_tester;
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(), programmatic_refocus_params);
+  EXPECT_EQ(3u, observed_user_gestures.size());
+  histogram_tester.ExpectUniqueSample(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kUntrustedFocus, 1);
+}
+
+// Tests that blurring a field clears user-gesture inheritance for a subsequent
+// programmatic refocus when `kAutofillScopeFormActivityToFocusedFieldIos` is
+// enabled.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_DoesNotOverrideUserGestureAfterBlur) {
+  EnableBAMSuggestionFlow();
+  ASSERT_TRUE(base::FeatureList::IsEnabled(
+      kAutofillScopeFormActivityToFocusedFieldIos));
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams initial_params = CreateFocusParams(kFocusedFieldId);
+  initial_params.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:initial_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         initial_params);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  ASSERT_TRUE(mediator_.suggestionsEnabled);
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         blur_params);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMReject([provider_
+                retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
+                                  webState:nullptr
+                  accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+
+  base::HistogramTester histogram_tester;
+  FormActivityParams programmatic_refocus_params =
+      CreateFocusParams(kFocusedFieldId);
+  programmatic_refocus_params.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(
+      main_frame_.get(), programmatic_refocus_params);
+
+  EXPECT_OCMOCK_VERIFY(provider_);
+  histogram_tester.ExpectUniqueSample(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kUntrustedFocus, 1);
+}
+
+// Tests that `onPersonalDataChanged` evicts stale suggestions with
+// `kStaleData` while `suggestionsEnabled` is `NO`, and refreshes once
+// re-enabled.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_PersonalDataChangedEvictsStaleSuggestionsAndRefreshes) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  ON_CALL(suggestion_delegate_, GetMainFillingProduct)
+      .WillByDefault(testing::Return(autofill::FillingProduct::kAddress));
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMReject([provider_
+                retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
+                                  webState:nullptr
+                  accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+
+  mediator_.suggestionsEnabled = NO;
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kStaleData));
+  personal_data_manager_->NotifyPersonalDataObserver();
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  FormActivityParams expected_params = CreateFocusParams(kFocusedFieldId);
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMExpect([provider_ retrieveSuggestionsForForm:expected_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs()
+      .andCompareObjectAtIndex(expected_params, 0);
+
+  received_suggestions_ = nil;
+  mediator_.suggestionsEnabled = YES;
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that `onPersonalDataChanged` evicts stale suggestions with
+// `kStaleData` and immediately refreshes when the accessory is active.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_PersonalDataChangedRefreshesWhenAccessoryActive) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  ON_CALL(suggestion_delegate_, GetMainFillingProduct)
+      .WillByDefault(testing::Return(autofill::FillingProduct::kAddress));
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+  ASSERT_EQ(1U, received_suggestions_.count);
+  ASSERT_TRUE(mediator_.suggestionsEnabled);
+
+  FormActivityParams expected_params = CreateFocusParams(kFocusedFieldId);
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMExpect([provider_ retrieveSuggestionsForForm:expected_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs()
+      .andCompareObjectAtIndex(expected_params, 0);
+
+  received_suggestions_ = nil;
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kStaleData));
+  personal_data_manager_->NotifyPersonalDataObserver();
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
 // Tests that `acceptPushedSuggestion:completion:` rejects mismatched session
 // IDs without falling back, closing the keyboard, or firing IPH.
 TEST_F(FormInputAccessoryMediatorTest,
@@ -3708,4 +4364,269 @@ TEST_F(FormInputAccessoryMediatorTest,
               [message attribute:UIAccessibilitySpeechAttributeQueueAnnouncement
                          atIndex:0
                   effectiveRange:nullptr]);
+}
+
+// Tests that `onPersonalDataChanged` skips re-querying a blurred field.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_PersonalDataChangeDoesNotRequeryBlurredField) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMReject([provider_ retrieveSuggestionsForForm:blur_params
+                                         webState:static_cast<web::WebState*>(
+                                                      [OCMArg anyPointer])
+                         accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+
+  personal_data_manager_->NotifyPersonalDataObserver();
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that `keyboardWillShow:` skips re-querying a blurred field.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_KeyboardWillShowDoesNotRequeryBlurredField) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  autofill::TestFormActivityTabHelper(GetActiveFakeWebState())
+      .FormActivityRegistered(main_frame_.get(), blur_params);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMReject([provider_ retrieveSuggestionsForForm:blur_params
+                                         webState:static_cast<web::WebState*>(
+                                                      [OCMArg anyPointer])
+                         accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+
+  PostKeyboardWillShowNotifications();
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that non-password pulls do not redundantly re-render pushed Autofill
+// suggestions when no cached password suggestions existed, while clearing an
+// earlier password cache still re-renders.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_NonPasswordPullReRendersOnlyWhenClearingPasswordCache) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  TestFormSuggestionProvider* passwordProvider =
+      [[TestFormSuggestionProvider alloc] init];
+  [passwordProvider setType:SuggestionProviderTypePassword];
+  FormSuggestion* passwordSuggestion =
+      [FormSuggestion copy:CreateFormSuggestion(@"password_user")
+              andSetParams:CreateFocusParams(kFocusedFieldId)
+                  provider:passwordProvider];
+  SetUpProviderWithSuggestions(CreateFocusParams(kFocusedFieldId),
+                               @[ passwordSuggestion ]);
+  id<FormInputSuggestionsProvider> typedProvider = provider_;
+  OCMStub([typedProvider type]).andReturn(SuggestionProviderTypePassword);
+  __block int render_calls = 0;
+  OCMStub([consumer_
+      showAccessorySuggestions:[OCMArg
+                                   checkWithBlock:^BOOL(NSArray* suggestions) {
+                                     ++render_calls;
+                                     received_suggestions_ = suggestions;
+                                     return YES;
+                                   }]]);
+
+  FocusField(kFocusedFieldId);
+  ASSERT_NSEQ(@[ passwordSuggestion ], received_suggestions_);
+
+  // Push Autofill suggestions for the same field, then replace the pull result
+  // with `@[]`; clearing `_cachedPasswordSuggestions` must re-render so the
+  // pushed chip appears.
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  received_suggestions_ = nil;
+  SetUpProviderWithSuggestions(CreateFocusParams(kFocusedFieldId), @[]);
+  FocusField(kFocusedFieldId);
+  ASSERT_EQ(1U, received_suggestions_.count);
+  EXPECT_NSEQ(@"John Doe", received_suggestions_[0].value);
+
+  // Subsequent non-password pulls when `_cachedPasswordSuggestions` stays empty
+  // must not re-render pushed Autofill suggestions.
+  NSMutableArray<FormSuggestionsReadyCompletion>* pending_completions =
+      SetUpProviderWithPendingSuggestionQueries(
+          CreateFocusParams(kFocusedFieldId));
+  FocusField(kFocusedFieldId);
+  ASSERT_EQ(1U, pending_completions.count);
+
+  render_calls = 0;
+  pending_completions[0](@[], provider_);
+  EXPECT_EQ(0, render_calls);
+}
+
+// Tests that pushed Autofill suggestions arriving after a field blur are hidden
+// with `kEndEditing` instead of rendering on the blurred field.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_LatePushedSuggestionsAfterBlurAreHidden) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         blur_params);
+
+  CaptureAccessorySuggestions();
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+  ASSERT_NE(nil, received_suggestions_);
+  EXPECT_EQ(0U, received_suggestions_.count);
+}
+
+// Tests that `kBlur` while `suggestionsEnabled` is `NO` (e.g. Manual Fill)
+// leaves pushed suggestions intact until `suggestionsEnabled` is restored, and
+// a subsequent blur while enabled hides them.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_BlurWhileSuggestionsDisabledKeepsSuggestions) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  mediator_.suggestionsEnabled = NO;
+  EXPECT_CALL(suggestion_delegate_, OnSuggestionsHidden).Times(0);
+  FormActivityParams blur_params = CreateFocusParams(kFocusedFieldId);
+  blur_params.type = FormActivityParams::ActivityType::kBlur;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         blur_params);
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
+
+  received_suggestions_ = nil;
+  mediator_.suggestionsEnabled = YES;
+  ASSERT_EQ(1U, received_suggestions_.count);
+  EXPECT_NSEQ(@"John Doe", received_suggestions_[0].value);
+
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kEndEditing));
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         blur_params);
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+}
+
+// Tests that `shouldOverrideUserGestureForFocusParams:` ignores incomplete
+// (`input_missing`) focuses and null `FieldRendererId()` values.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_NullFieldIdAndMissingInputRefocusNotOverridden) {
+  EnableBAMSuggestionFlow();
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+
+  FormActivityParams valid_params = CreateFocusParams(kFocusedFieldId);
+  valid_params.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:valid_params
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         valid_params);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMReject([provider_
+                retrieveSuggestionsForForm:CreateFocusParams(kFocusedFieldId)
+                                  webState:nullptr
+                  accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+
+  base::HistogramTester histogram_tester;
+  FormActivityParams missing_input_refocus = CreateFocusParams(kFocusedFieldId);
+  missing_input_refocus.has_user_gesture = false;
+  missing_input_refocus.input_missing = true;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         missing_input_refocus);
+  histogram_tester.ExpectUniqueSample(
+      autofill::kFormInputAccessoryActivityOutcomeHistogram,
+      autofill::FormInputAccessoryActivityOutcome::kUntrustedFocus, 1);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  FormActivityParams null_field_focus = CreateFocusParams(FieldRendererId());
+  null_field_focus.has_user_gesture = true;
+  OCMExpect([provider_ retrieveSuggestionsForForm:null_field_focus
+                                         webState:GetActiveFakeWebState()
+                         accessoryViewUpdateBlock:[OCMArg any]]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         null_field_focus);
+  EXPECT_OCMOCK_VERIFY(provider_);
+
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  OCMReject([provider_
+                retrieveSuggestionsForForm:CreateFocusParams(FieldRendererId())
+                                  webState:nullptr
+                  accessoryViewUpdateBlock:[OCMArg any]])
+      .ignoringNonObjectArgs();
+  FormActivityParams null_field_refocus = CreateFocusParams(FieldRendererId());
+  null_field_refocus.has_user_gesture = false;
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         null_field_refocus);
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that `onPersonalDataChanged` evicts `kIban` suggestions with
+// `kStaleData` and leaves non-`PersonalDataManager` products untouched.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_PersonalDataChangedEvictsIbanOnly) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+
+  ON_CALL(suggestion_delegate_, GetMainFillingProduct)
+      .WillByDefault(testing::Return(autofill::FillingProduct::kIban));
+  PushSuggestions(
+      client, kFocusedFieldId,
+      {autofill::Suggestion(u"IBAN", autofill::SuggestionType::kIbanEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+
+  EXPECT_CALL(
+      suggestion_delegate_,
+      OnSuggestionsHidden(autofill::SuggestionHidingReason::kStaleData));
+  personal_data_manager_->NotifyPersonalDataObserver();
+  EXPECT_FALSE(client->suggestion_controller().is_showing());
+
+  ON_CALL(suggestion_delegate_, GetMainFillingProduct)
+      .WillByDefault(testing::Return(autofill::FillingProduct::kAutofillAi));
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"Passport", autofill::SuggestionType::kFillAutofillAi)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+
+  EXPECT_CALL(suggestion_delegate_, OnSuggestionsHidden).Times(0);
+  personal_data_manager_->NotifyPersonalDataObserver();
+  EXPECT_TRUE(client->suggestion_controller().is_showing());
 }

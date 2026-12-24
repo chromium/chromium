@@ -655,6 +655,15 @@ constexpr flags_ui::FeatureEntry::FeatureVariation
         {"Long period", kAutofillThrottleFilteredDocFormScanLongPeriodParam,
          nullptr}};
 
+constexpr flags_ui::FeatureEntry::FeatureParam
+    kAutofillSuggestionPipelineStage1Param[] = {
+        {kAutofillSuggestionPipelineStageParamName, "1"}};
+
+constexpr flags_ui::FeatureEntry::FeatureVariation
+    kAutofillSuggestionPipelineVariations[] = {
+        {"Stage 1: Autofill push", kAutofillSuggestionPipelineStage1Param,
+         nullptr}};
+
 constexpr FeatureEntry::FeatureParam kAnimatedDBPInFREWithActionButtons[] = {
     {first_run::kAnimatedDefaultBrowserPromoInFREExperimentType, "0"}};
 constexpr FeatureEntry::FeatureParam kAnimatedDBPInFREWithShowMeHow[] = {
@@ -3060,6 +3069,13 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kDefaultAppsDestinationInFREDescription,
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(first_run::kDefaultAppsDestinationInFRE)},
+    {"autofill-suggestion-pipeline-ios",
+     flag_descriptions::kAutofillSuggestionPipelineIOSName,
+     flag_descriptions::kAutofillSuggestionPipelineIOSDescription,
+     flags_ui::kOsIos,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(kAutofillSuggestionPipelineIOS,
+                                    kAutofillSuggestionPipelineVariations,
+                                    "AutofillSuggestionPipelineIOS")},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

@@ -990,5 +990,44 @@ TEST_F(AutofillSuggestionControllerIOSTest,
   EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
 }
 
+// Observer that synchronously hides `controller` during `OnSuggestionsShown`.
+class ReentrantHideObserver : public AutofillSuggestionControllerIOS::Observer {
+ public:
+  void OnSuggestionsShown(
+      AutofillSuggestionControllerIOS* controller) override {
+    ++shown_count;
+    controller->Hide(SuggestionHidingReason::kEndEditing);
+  }
+  void OnSuggestionsHidden(AutofillSuggestionControllerIOS* controller,
+                           SuggestionHidingReason reason) override {
+    ++hidden_count;
+  }
+  int shown_count = 0;
+  int hidden_count = 0;
+};
+
+// Tests that an observer calling `Hide()` during `OnSuggestionsShown()` is safe
+// and skips notifying subsequent observers.
+TEST_F(AutofillSuggestionControllerIOSTest,
+       HideInsideOnSuggestionsShownObserverIsSafe) {
+  ReentrantHideObserver hiding_observer;
+  NiceMock<MockObserver> second_observer;
+  EXPECT_CALL(second_observer, OnSuggestionsShown).Times(0);
+
+  controller_.AddObserver(&hiding_observer);
+  controller_.AddObserver(&second_observer);
+  controller_.Show(CreateTestSuggestions(),
+                   AutofillSuggestionTriggerSource::kFormControlElementClicked,
+                   mock_delegate_.GetWeakPtr(), test_form_id(),
+                   test_field_id());
+
+  EXPECT_FALSE(controller_.is_showing());
+  EXPECT_EQ(hiding_observer.shown_count, 1);
+  EXPECT_EQ(hiding_observer.hidden_count, 1);
+
+  controller_.RemoveObserver(&second_observer);
+  controller_.RemoveObserver(&hiding_observer);
+}
+
 }  // namespace
 }  // namespace autofill

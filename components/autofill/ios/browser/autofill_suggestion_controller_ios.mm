@@ -94,6 +94,9 @@ AutofillSuggestionControllerIOS::Show(
 
   for (Observer& observer : observers_) {
     observer.OnSuggestionsShown(this);
+    if (!is_showing_) {
+      return session_id;
+    }
   }
   return session_id;
 }
@@ -140,6 +143,9 @@ void AutofillSuggestionControllerIOS::UpdateSuggestions(
   }
   for (Observer& observer : observers_) {
     observer.OnSuggestionsUpdated(this);
+    if (!is_showing_) {
+      return;
+    }
   }
 }
 

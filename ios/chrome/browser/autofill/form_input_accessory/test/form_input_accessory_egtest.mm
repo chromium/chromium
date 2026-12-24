@@ -363,6 +363,14 @@ void SlowlyTypeText(NSString* text) {
          "=60000"}));
   }
 
+  if ([self isRunningTest:@selector(testFillAddressFieldsOnForm_Stage1)] ||
+      [self isRunningTest:@selector(testFillCreditCardFieldsOnForm_Stage1)] ||
+      [self isRunningTest:@selector(testFillPasswordFieldsOnForm_Stage1)]) {
+    config.features_enabled_and_params.push_back(
+        {kAutofillSuggestionPipelineIOS,
+         {{{kAutofillSuggestionPipelineStageParamName, "1"}}}});
+  }
+
   return config;
 }
 
@@ -610,6 +618,11 @@ TAG_SMOKE_TEST(FormInputAccessoryEGTest, testFillPasswordFieldsOnForm);
       /*suggestion_index=*/0);
 }
 
+// Tests that password fields are filled via the accessory under Stage 1.
+- (void)testFillPasswordFieldsOnForm_Stage1 {
+  [self testFillPasswordFieldsOnForm];
+}
+
 // Tests that the username field is filled when it is the only field in the
 // sign-in form.
 - (void)testFillFieldOnFormWithSingleUsername {
@@ -713,6 +726,11 @@ TAG_SMOKE_TEST(FormInputAccessoryEGTest, testFillCreditCardFieldsOnForm);
   // Verify that the acceptance of the card suggestion at index 1 was correctly
   // recorded.
   CheckCardAutofillSuggestionAcceptedIndexMetricsCount(/*suggestion_index=*/1);
+}
+
+// Tests that credit card fields are filled via the accessory under Stage 1.
+- (void)testFillCreditCardFieldsOnForm_Stage1 {
+  [self testFillCreditCardFieldsOnForm];
 }
 
 // Tests that the field is recognized as modified by the user in the parsed form
@@ -1058,6 +1076,11 @@ TAG_SMOKE_TEST(FormInputAccessoryEGTest, testFillAddressFieldsOnForm);
   [self verifyFieldWithIdHasBeenFilled:kFormAddress value:@""];
   [self verifyFieldWithIdHasBeenFilled:kFormCity value:@""];
   [self verifyFieldWithIdHasBeenFilled:kFormZip value:@""];
+}
+
+// Tests that address fields are filled via the accessory under Stage 1.
+- (void)testFillAddressFieldsOnForm_Stage1 {
+  [self testFillAddressFieldsOnForm];
 }
 
 // Tests that tapping on a name field of a dinamically expanding address form
