@@ -4937,6 +4937,22 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForPad(
     return NewNotSupportedError("Unsupported dimension size for pad.");
   }
 
+  // On macOS 26, MPSGraph lowers rank-5 pads through MPSNDArrayPad
+  // (`padArrayData`), which flattens adjacent unpadded dimensions and
+  // truncates the product to 16 bits (`& 65535`), writing out of bounds into
+  // GPU-process heap. This also happens when all 5 axes are padded because
+  // MPSGraph pads inner and outer axes in separate internal steps so the inner
+  // axes still get flattened together (crbug.com/596306096).
+  if (output_operand_info.dimensions.size() == 5) {
+    base::CheckedNumeric<uint16_t> total_elements = 1;
+    for (uint32_t dim : output_operand_info.dimensions) {
+      total_elements *= dim;
+    }
+    if (!total_elements.IsValid()) {
+      return NewNotSupportedError("Unsupported dimension size for pad.");
+    }
+  }
+
   CoreML::Specification::MILSpec::Operation* op = &block.emplace_back();
   op->set_type(kOpPadTypeName);
 
