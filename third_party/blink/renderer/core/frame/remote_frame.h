@@ -306,7 +306,7 @@ class CORE_EXPORT RemoteFrame final : public Frame,
   // The WebFrameWidget of the nearest ancestor local root. If the proxy has no
   // local root ancestor (eg it is a proxy of the root frame) then the pointer
   // is null.
-  raw_ptr<WebFrameWidget, DanglingUntriaged> ancestor_widget_;
+  raw_ptr<WebFrameWidget> ancestor_widget_;
 
   // True when the process rendering the child's frame contents has terminated
   // and ChildProcessGone() is called.

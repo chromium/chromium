@@ -329,8 +329,7 @@ class TestWebFrameWidget : public WebFrameWidgetImpl {
   bool AllowsScrollResampling() override { return false; }
 
  private:
-  raw_ptr<cc::FakeLayerTreeFrameSink, DanglingUntriaged>
-      last_created_frame_sink_ = nullptr;
+  raw_ptr<cc::FakeLayerTreeFrameSink> last_created_frame_sink_ = nullptr;
   Vector<std::unique_ptr<blink::WebCoalescedInputEvent>>
       injected_scroll_events_;
   std::unique_ptr<TestWidgetInputHandlerHost> widget_input_handler_host_;

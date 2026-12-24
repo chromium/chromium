@@ -388,8 +388,7 @@ class MultiResourcePacker : public GarbageCollected<MultiResourcePacker> {
   // This hashset is only used for de-duplicating resources to be serialized.
   HashSet<KURL> resource_urls_;
   Deque<ResourceEntry> resources_;
-  raw_ptr<WebFrameSerializer::MHTMLPartsGenerationDelegate, DanglingUntriaged>
-      web_delegate_;
+  raw_ptr<WebFrameSerializer::MHTMLPartsGenerationDelegate> web_delegate_;
   // Whether `Finish()` has been called.
   bool finished_ = false;
   // Number of `ResourceWaiter`s that have completed.
