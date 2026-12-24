@@ -4,6 +4,8 @@
 
 #include "device/bluetooth/bluetooth_rfcomm_channel_mac.h"
 
+#import <Foundation/Foundation.h>
+
 #include <memory>
 
 #include "base/check_op.h"
@@ -30,7 +32,9 @@
 }
 
 - (instancetype)initWithChannel:(device::BluetoothRfcommChannelMac*)channel
-                  rfcommChannel:(IOBluetoothRFCOMMChannel*)rfcommChannel;
+                  rfcommChannel:(IOBluetoothRFCOMMChannel*)rfcommChannel
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)setRfcommChannel:(IOBluetoothRFCOMMChannel*)rfcommChannel;
 
 @end

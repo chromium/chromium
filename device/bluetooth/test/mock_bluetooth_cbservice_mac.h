@@ -5,9 +5,10 @@
 #ifndef DEVICE_BLUETOOTH_TEST_MOCK_BLUETOOTH_CBSERVICE_MAC_H_
 #define DEVICE_BLUETOOTH_TEST_MOCK_BLUETOOTH_CBSERVICE_MAC_H_
 
-#include "build/build_config.h"
-
 #import <CoreBluetooth/CoreBluetooth.h>
+#import <Foundation/Foundation.h>
+
+#include "build/build_config.h"
 
 @class MockCBCharacteristic;
 
@@ -20,7 +21,8 @@
 
 - (instancetype)initWithPeripheral:(CBPeripheral*)peripheral
                             CBUUID:(CBUUID*)uuid
-                           primary:(BOOL)isPrimary;
+                           primary:(BOOL)isPrimary NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Creates and adds a mock characteristic.
 - (void)addCharacteristicWithUUID:(CBUUID*)uuid properties:(int)properties;

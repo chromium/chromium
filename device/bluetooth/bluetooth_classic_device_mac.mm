@@ -4,6 +4,8 @@
 
 #include "device/bluetooth/bluetooth_classic_device_mac.h"
 
+#import <Foundation/Foundation.h>
+
 #include <string>
 
 #include "base/containers/span.h"
@@ -42,7 +44,9 @@
   IOBluetoothUserNotification* __weak _disconnectNotification;
 }
 
-- (instancetype)initWithDevice:(device::BluetoothClassicDeviceMac*)device;
+- (instancetype)initWithDevice:(device::BluetoothClassicDeviceMac*)device
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)deviceDisconnected:(IOBluetoothUserNotification*)notification
                     device:(IOBluetoothDevice*)device;
 - (void)stopListening;

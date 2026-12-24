@@ -6,6 +6,7 @@
 #define DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_PERIPHERAL_MANAGER_DELEGATE_H_
 
 #import <CoreBluetooth/CoreBluetooth.h>
+#import <Foundation/Foundation.h>
 
 #include "build/build_config.h"
 
@@ -18,10 +19,12 @@ class BluetoothLowEnergyAdvertisementManagerMac;
 }  // namespace device
 
 @interface BluetoothLowEnergyPeripheralManagerDelegate
-    : NSObject<CBPeripheralManagerDelegate>
+    : NSObject <CBPeripheralManagerDelegate>
 
 - (instancetype)initWithAdvertisementManager:
-    (device::BluetoothLowEnergyAdvertisementManagerMac*)advertisementManager;
+    (device::BluetoothLowEnergyAdvertisementManagerMac*)advertisementManager
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

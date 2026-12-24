@@ -5,9 +5,10 @@
 #ifndef DEVICE_BLUETOOTH_TEST_MOCK_BLUETOOTH_CBCHARACTERISTIC_MAC_H_
 #define DEVICE_BLUETOOTH_TEST_MOCK_BLUETOOTH_CBCHARACTERISTIC_MAC_H_
 
-#include "build/build_config.h"
-
 #import <CoreBluetooth/CoreBluetooth.h>
+#import <Foundation/Foundation.h>
+
+#include "build/build_config.h"
 
 // This class mocks the behavior of a CBCharacteristic.
 @interface MockCBCharacteristic : NSObject
@@ -18,7 +19,8 @@
 
 - (instancetype)initWithService:(CBService*)service
                          CBUUID:(CBUUID*)uuid
-                     properties:(int)properties;
+                     properties:(int)properties NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Methods for faking events.
 - (void)simulateReadWithValue:(id)value error:(NSError*)error;

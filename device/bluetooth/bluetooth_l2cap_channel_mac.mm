@@ -4,6 +4,8 @@
 
 #include "device/bluetooth/bluetooth_l2cap_channel_mac.h"
 
+#import <Foundation/Foundation.h>
+
 #include <memory>
 
 #include "base/check_op.h"
@@ -30,7 +32,9 @@
 }
 
 - (instancetype)initWithChannel:(device::BluetoothL2capChannelMac*)channel
-                   l2capChannel:(IOBluetoothL2CAPChannel*)l2capChannel;
+                   l2capChannel:(IOBluetoothL2CAPChannel*)l2capChannel
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)setL2capChannel:(IOBluetoothL2CAPChannel*)l2capChannel;
 
 @end

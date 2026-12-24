@@ -4,6 +4,7 @@
 
 #include "device/gamepad/game_controller_data_fetcher_mac.h"
 
+#import <Foundation/Foundation.h>
 #import <GameController/GameController.h>
 #include <string.h>
 
@@ -29,10 +30,12 @@
 #include "device/gamepad/public/mojom/gamepad.mojom.h"
 
 @interface GameControllerNotificationHandler : NSObject
-- (instancetype)
-    initWithImpl:(base::WeakPtr<device::GameControllerDataFetcherMac::
-                                    GameControllerDataFetcherMacImpl>)impl
-      taskRunner:(scoped_refptr<base::SingleThreadTaskRunner>)runner;
+- (instancetype)initWithImpl:
+                    (base::WeakPtr<device::GameControllerDataFetcherMac::
+                                       GameControllerDataFetcherMacImpl>)impl
+                  taskRunner:(scoped_refptr<base::SingleThreadTaskRunner>)runner
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)onControllerDidConnect:(NSNotification*)notification;
 - (void)onControllerDidDisconnect:(NSNotification*)notification;
 @end

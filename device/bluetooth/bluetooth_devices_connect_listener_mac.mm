@@ -4,6 +4,7 @@
 
 #import "device/bluetooth/bluetooth_devices_connect_listener_mac.h"
 
+#import <Foundation/Foundation.h>
 #import <IOBluetooth/objc/IOBluetoothDevice.h>
 
 #include "base/check.h"
@@ -31,7 +32,7 @@ using ObserverList = base::ObserverListThreadSafe<
   IOBluetoothUserNotification* _connectNotification;
 }
 
-- (instancetype)initPrivate;
+- (instancetype)initPrivate NS_DESIGNATED_INITIALIZER;
 - (void)deviceConnected:(IOBluetoothUserNotification*)notification
                  device:(IOBluetoothDevice*)device;
 

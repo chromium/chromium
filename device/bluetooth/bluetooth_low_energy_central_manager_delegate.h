@@ -6,6 +6,7 @@
 #define DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_CENTRAL_MANAGER_DELEGATE_H_
 
 #import <CoreBluetooth/CoreBluetooth.h>
+#import <Foundation/Foundation.h>
 
 #include <memory>
 
@@ -25,14 +26,16 @@ class BluetoothLowEnergyDiscoveryManagerMac;
 
 // This class will serve as the Objective-C delegate of CBCentralManager.
 @interface BluetoothLowEnergyCentralManagerDelegate
-    : NSObject<CBCentralManagerDelegate> {
+    : NSObject <CBCentralManagerDelegate> {
   std::unique_ptr<device::BluetoothLowEnergyCentralManagerBridge> _bridge;
 }
 
 - (instancetype)
     initWithDiscoveryManager:
         (device::BluetoothLowEnergyDiscoveryManagerMac*)discovery_manager
-                  andAdapter:(device::BluetoothLowEnergyAdapterApple*)adapter;
+                  andAdapter:(device::BluetoothLowEnergyAdapterApple*)adapter
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

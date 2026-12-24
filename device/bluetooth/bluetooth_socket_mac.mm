@@ -4,6 +4,7 @@
 
 #include "device/bluetooth/bluetooth_socket_mac.h"
 
+#import <Foundation/Foundation.h>
 #import <IOBluetooth/IOBluetooth.h>
 #include <stdint.h>
 
@@ -65,7 +66,9 @@ using device::BluetoothSocket;
                         device:(IOBluetoothDevice*)device
               success_callback:(base::OnceClosure)success_callback
                 error_callback:
-                    (BluetoothSocket::ErrorCompletionCallback)error_callback;
+                    (BluetoothSocket::ErrorCompletionCallback)error_callback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)sdpQueryComplete:(IOBluetoothDevice*)device status:(IOReturn)status;
 - (BluetoothSocket::ErrorCompletionCallback)takeErrorCallback;
 
@@ -131,7 +134,9 @@ using device::BluetoothSocket;
 }
 
 - (instancetype)initWithSocket:(device::BluetoothSocketMac*)socket
-                     channelID:(BluetoothRFCOMMChannelID)channelID;
+                     channelID:(BluetoothRFCOMMChannelID)channelID
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)rfcommChannelOpened:(IOBluetoothUserNotification*)notification
                     channel:(IOBluetoothRFCOMMChannel*)rfcommChannel;
 - (void)stopListening;
@@ -212,7 +217,8 @@ using device::BluetoothSocket;
 }
 
 - (instancetype)initWithSocket:(device::BluetoothSocketMac*)socket
-                           psm:(BluetoothL2CAPPSM)psm;
+                           psm:(BluetoothL2CAPPSM)psm NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)l2capChannelOpened:(IOBluetoothUserNotification*)notification
                    channel:(IOBluetoothL2CAPChannel*)l2capChannel;
 - (void)stopListening;

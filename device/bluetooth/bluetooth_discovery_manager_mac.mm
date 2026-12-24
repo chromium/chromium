@@ -4,6 +4,7 @@
 
 #include "device/bluetooth/bluetooth_discovery_manager_mac.h"
 
+#import <Foundation/Foundation.h>
 #import <IOBluetooth/IOBluetooth.h>
 
 #include "base/check_op.h"
@@ -18,14 +19,16 @@ class BluetoothDiscoveryManagerMacClassic;
 
 // IOBluetoothDeviceInquiryDelegate implementation.
 @interface BluetoothDeviceInquiryDelegate
-    : NSObject<IOBluetoothDeviceInquiryDelegate> {
+    : NSObject <IOBluetoothDeviceInquiryDelegate> {
  @private
   raw_ptr<device::BluetoothDiscoveryManagerMacClassic> _manager;  // weak
   __strong BluetoothDeviceInquiryDelegate* _strongSelf;
 }
 
 - (instancetype)initWithManager:
-    (device::BluetoothDiscoveryManagerMacClassic*)manager;
+    (device::BluetoothDiscoveryManagerMacClassic*)manager
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (void)resetOwner;
 - (void)armSelfRetain;
@@ -225,8 +228,9 @@ BluetoothDiscoveryManagerMac* BluetoothDiscoveryManagerMac::CreateClassic(
 
 - (instancetype)initWithManager:
     (device::BluetoothDiscoveryManagerMacClassic*)manager {
-  if ((self = [super init]))
+  if ((self = [super init])) {
     _manager = manager;
+  }
 
   return self;
 }

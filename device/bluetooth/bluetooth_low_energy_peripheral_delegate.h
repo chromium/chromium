@@ -6,6 +6,7 @@
 #define DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_PERIPHERAL_DELEGATE_H_
 
 #import <CoreBluetooth/CoreBluetooth.h>
+#import <Foundation/Foundation.h>
 
 #include <memory>
 
@@ -24,12 +25,13 @@ class BluetoothLowEnergyPeripheralBridge;
 
 // This class will serve as the Objective-C delegate of CBPeripheral.
 @interface BluetoothLowEnergyPeripheralDelegate
-    : NSObject<CBPeripheralDelegate> {
+    : NSObject <CBPeripheralDelegate> {
   std::unique_ptr<device::BluetoothLowEnergyPeripheralBridge> _bridge;
 }
 
 - (instancetype)initWithBluetoothLowEnergyDeviceMac:
-    (device::BluetoothLowEnergyDeviceMac*)device_mac;
+    (device::BluetoothLowEnergyDeviceMac*)device_mac NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 
