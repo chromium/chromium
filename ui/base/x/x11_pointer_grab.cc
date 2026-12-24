@@ -8,9 +8,12 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/scoped_observation.h"
 #include "ui/base/x/x11_util.h"
 #include "ui/events/devices/x11/device_data_manager_x11.h"
 #include "ui/gfx/x/connection.h"
+#include "ui/gfx/x/event.h"
+#include "ui/gfx/x/event_observer.h"
 #include "ui/gfx/x/xinput.h"
 #include "ui/gfx/x/xproto.h"
 
@@ -23,6 +26,51 @@ x11::Window g_grab_window = x11::Window::None;
 
 // The "owner events" parameter used to grab the pointer.
 bool g_owner_events = false;
+
+// Accepts the touch sequences that begin while the XInput2 pointer grab is
+// active. The server rejects the sequences that the grab has not accepted when
+// the grab is released, and then delivers them to the next listener as if they
+// had just begun.
+class GrabTouchAcceptor : public x11::EventObserver {
+ public:
+  void Start(x11::Connection* connection) {
+    if (!observation_.IsObserving()) {
+      observation_.Observe(connection);
+    }
+  }
+
+  void Stop() { observation_.Reset(); }
+
+  // x11::EventObserver:
+  void OnEvent(const x11::Event& xevent) override {
+    auto* touch = xevent.As<x11::Input::DeviceEvent>();
+    if (!touch || touch->opcode != x11::Input::DeviceEvent::TouchBegin ||
+        g_grab_window == x11::Window::None) {
+      return;
+    }
+    // This fails harmlessly with BadAccess if the grab is not a listener of
+    // the sequence.
+    x11::Connection::Get()
+        ->xinput()
+        .XIAllowEvents({
+            .time = x11::Time::CurrentTime,
+            .deviceid = touch->deviceid,
+            .event_mode = x11::Input::EventMode::AcceptTouch,
+            .touchid = touch->detail,
+            .grab_window = g_grab_window,
+        })
+        .IgnoreError();
+  }
+
+ private:
+  base::ScopedObservation<x11::Connection, x11::EventObserver> observation_{
+      this};
+};
+
+GrabTouchAcceptor& GetGrabTouchAcceptor() {
+  static base::NoDestructor<GrabTouchAcceptor> acceptor;
+  return *acceptor;
+}
 
 base::CancelableOnceCallback<void(x11::Cursor)>& GetGrabCallback() {
   static base::NoDestructor<base::CancelableOnceCallback<void(x11::Cursor)>>
@@ -69,6 +117,9 @@ x11::GrabStatus GrabPointerImpl(x11::Window window,
         // Try core pointer grab.
         break;
       }
+    }
+    if (result == x11::GrabStatus::Success) {
+      GetGrabTouchAcceptor().Start(connection);
     }
   }
 
@@ -120,6 +171,7 @@ void ChangeActivePointerGrabCursor(scoped_refptr<ui::X11Cursor> cursor) {
 
 void UngrabPointer() {
   GetGrabCallback().Cancel();
+  GetGrabTouchAcceptor().Stop();
   g_grab_window = x11::Window::None;
   auto* connection = x11::Connection::Get();
   if (ui::IsXInput2Available()) {
