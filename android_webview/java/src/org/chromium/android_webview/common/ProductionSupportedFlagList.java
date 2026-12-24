@@ -1594,6 +1594,10 @@ public final class ProductionSupportedFlagList {
                 "Lowers the priority of the renderer process warmed up during startup if it is"
                         + " still unused after a delay (10 seconds by default)."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_MEDIA_ACCESS_ENFORCE_PERMISSIONS_POLICY,
+                "Enforces camera and microphone Permissions-Policy checks before prompting for"
+                        + " media access in WebView."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_MEDIA_ACCESS_REQUIRES_SECURE_ORIGIN,
                 "Requires potentially trustworthy origins for media capture permission requests"
                         + " in WebView."),

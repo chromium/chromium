@@ -9195,6 +9195,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.WebView.MediaAccess.PermissionsPolicyResult"
+    enum="WebViewMediaAccessPermissionsPolicyResult" expires_after="2027-06-23">
+  <owner>peter@chromium.org</owner>
+  <owner>src/android_webview/OWNERS</owner>
+  <summary>
+    Records the outcome of evaluating camera and microphone Permissions-Policy
+    for a device media capture request in
+    AwWebContentsDelegate::RequestMediaAccessPermission(). Logged once per
+    request for device audio or video capture that passes the
+    potentially-trustworthy origin check, regardless of whether
+    WebViewMediaAccessEnforcePermissionsPolicy is enabled. Used to estimate
+    compatibility risk before enforcing the policy upfront.
+  </summary>
+</histogram>
+
 <histogram name="Android.WebView.MediaIntegrity.ApiStatusV2"
     enum="AndroidWebViewMediaIntegrityApiStatus" expires_after="2027-04-01">
   <owner>pbirk@chromium.org</owner>

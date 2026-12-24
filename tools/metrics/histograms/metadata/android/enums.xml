@@ -3708,6 +3708,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//android_webview/java/src/org/chromium/android_webview/AwDataDirLock.java:WebViewLockOutcome)-->
 
+<!-- LINT.IfChange(WebViewMediaAccessPermissionsPolicyResult) -->
+
+<enum name="WebViewMediaAccessPermissionsPolicyResult">
+  <int value="0" label="Allowed by Permissions-Policy"/>
+  <int value="1" label="All requested media types blocked"/>
+  <int value="2"
+      label="Combined audio/video request partially blocked (one type)"/>
+  <int value="3" label="Missing RenderFrameHost"/>
+</enum>
+
+<!-- LINT.ThenChange(//android_webview/browser/aw_web_contents_delegate.cc:WebViewMediaAccessPermissionsPolicyResult) -->
+
 <!-- LINT.IfChange(WebViewRendererKeepAliveEvent) -->
 
 <enum name="WebViewRendererKeepAliveEvent">

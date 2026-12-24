@@ -315,6 +315,12 @@ BASE_FEATURE(kWebViewLimitCrossOriginNonActivatedPaintHolding,
 BASE_FEATURE(kWebViewLowerWarmUpProcessPriority,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, enforces camera and microphone Permissions-Policy checks in
+// AwWebContentsDelegate before prompting WebChromeClient for media access (and
+// in CheckMediaAccessPermission for parity).
+BASE_FEATURE(kWebViewMediaAccessEnforcePermissionsPolicy,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Kill switch to require potentially trustworthy origins for media capture
 // permission requests in WebView.
 BASE_FEATURE(kWebViewMediaAccessRequiresSecureOrigin,

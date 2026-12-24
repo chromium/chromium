@@ -21,6 +21,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -35,6 +36,7 @@
 #include "content/public/browser/web_contents.h"
 #include "net/base/filename_util.h"
 #include "net/base/is_potentially_trustworthy.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -75,6 +77,36 @@ bool IsMediaAccessOriginPotentiallyTrustworthy(
     }
   }
   return true;
+}
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(WebViewMediaAccessPermissionsPolicyResult)
+enum class WebViewMediaAccessPermissionsPolicyResult {
+  kAllowed = 0,
+  kBlockedAll = 1,
+  kBlockedPartial = 2,
+  kMissingRenderFrameHost = 3,
+  kMaxValue = kMissingRenderFrameHost,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:WebViewMediaAccessPermissionsPolicyResult)
+
+bool IsMediaAccessAllowedByPermissionsPolicy(
+    content::RenderFrameHost* render_frame_host,
+    blink::mojom::MediaStreamType type) {
+  if (!render_frame_host) {
+    return false;
+  }
+  switch (type) {
+    case blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE:
+      return render_frame_host->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kMicrophone);
+    case blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE:
+      return render_frame_host->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kCamera);
+    default:
+      return true;
+  }
 }
 
 }  // namespace
@@ -321,6 +353,46 @@ void AwWebContentsDelegate::RequestMediaAccessPermission(
       return;
     }
   }
+  const bool requests_audio =
+      request.audio_type == blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE;
+  const bool requests_video =
+      request.video_type == blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE;
+  if (requests_audio || requests_video) {
+    content::RenderFrameHost* render_frame_host =
+        content::RenderFrameHost::FromID(request.render_process_id,
+                                         request.render_frame_id);
+    WebViewMediaAccessPermissionsPolicyResult policy_result;
+    if (!render_frame_host) {
+      policy_result =
+          WebViewMediaAccessPermissionsPolicyResult::kMissingRenderFrameHost;
+    } else {
+      const bool audio_blocked =
+          requests_audio && !IsMediaAccessAllowedByPermissionsPolicy(
+                                render_frame_host, request.audio_type);
+      const bool video_blocked =
+          requests_video && !IsMediaAccessAllowedByPermissionsPolicy(
+                                render_frame_host, request.video_type);
+      if (!audio_blocked && !video_blocked) {
+        policy_result = WebViewMediaAccessPermissionsPolicyResult::kAllowed;
+      } else if ((!requests_audio || audio_blocked) &&
+                 (!requests_video || video_blocked)) {
+        policy_result = WebViewMediaAccessPermissionsPolicyResult::kBlockedAll;
+      } else {
+        policy_result =
+            WebViewMediaAccessPermissionsPolicyResult::kBlockedPartial;
+      }
+    }
+    base::UmaHistogramEnumeration(
+        "Android.WebView.MediaAccess.PermissionsPolicyResult", policy_result);
+    if (policy_result != WebViewMediaAccessPermissionsPolicyResult::kAllowed &&
+        base::FeatureList::IsEnabled(
+            features::kWebViewMediaAccessEnforcePermissionsPolicy)) {
+      std::move(callback).Run(
+          blink::mojom::StreamDevicesSet(),
+          blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED, nullptr);
+      return;
+    }
+  }
   AwSettings* aw_settings = AwSettings::FromWebContents(web_contents);
   bool allow_file_access_from_file_urls =
       aw_settings->GetAllowFileAccessFromFileURLs();
@@ -345,6 +417,11 @@ bool AwWebContentsDelegate::CheckMediaAccessPermission(
           features::kWebViewMediaAccessRequiresSecureOrigin) &&
       !IsMediaAccessOriginPotentiallyTrustworthy(render_frame_host,
                                                  security_origin)) {
+    return false;
+  }
+  if (base::FeatureList::IsEnabled(
+          features::kWebViewMediaAccessEnforcePermissionsPolicy) &&
+      !IsMediaAccessAllowedByPermissionsPolicy(render_frame_host, type)) {
     return false;
   }
   AwSettings* aw_settings = AwSettings::FromWebContents(web_contents);
