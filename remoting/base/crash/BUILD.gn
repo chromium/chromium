@@ -21,6 +21,7 @@ if (is_linux || is_win) {
     if (is_linux) {
       sources += [
         "crashpad_database_linux.cc",
+        "crashpad_database_linux.h",
         "crashpad_database_posix.cc",
         "crashpad_database_posix.h",
       ]

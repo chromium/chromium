@@ -151,9 +151,17 @@ CrashpadDatabaseManager::~CrashpadDatabaseManager() = default;
 
 bool CrashpadDatabaseManager::InitializeCrashpadDatabase(
     const base::FilePath& database_path) {
+  return InitializeCrashpadDatabaseAtResolvedPath(
+      database_path.empty() ? GetCrashpadDatabasePath() : database_path);
+}
+
+bool CrashpadDatabaseManager::InitializeCrashpadDatabaseAtResolvedPath(
+    const base::FilePath& target_database_path) {
   Reset();
-  base::FilePath target_database_path =
-      database_path.empty() ? GetCrashpadDatabasePath() : database_path;
+  if (target_database_path.empty()) {
+    logger_->LogError("Crash database path is empty.");
+    return false;
+  }
   base::File::Error error;
   if (!base::CreateDirectoryAndGetError(target_database_path, &error)) {
     logger_->LogError("Unable to get directory for crash database: " +

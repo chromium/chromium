@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "remoting/base/crash/crashpad_database_linux.h"
+
 #include <grp.h>
 #include <stddef.h>
 #include <sys/stat.h>
@@ -20,6 +22,7 @@
 #include "base/strings/stringprintf.h"
 #include "remoting/base/branding.h"
 #include "remoting/base/crash/crashpad_database_platform.h"
+#include "remoting/base/crash/crashpad_database_posix.h"
 #include "remoting/base/file_path_util_linux.h"
 
 namespace remoting::internal {

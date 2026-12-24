@@ -16,10 +16,12 @@
 
 #include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/no_destructor.h"
 #include "remoting/base/crash/crashpad_database_manager.h"
 #include "remoting/base/crash/crashpad_database_platform.h"
 
@@ -36,10 +38,6 @@ bool IsSingleThreadCount(std::optional<size_t> thread_count) {
     return false;
   }
   return true;
-}
-
-bool IsSingleThreaded() {
-  return IsSingleThreadCount(internal::GetCurrentProcessThreadCount());
 }
 
 bool HasTrustedCrashpadDatabaseAncestorsImpl(
@@ -114,58 +112,110 @@ bool HasTrustedCrashpadDatabaseAncestorsImpl(
   return true;
 }
 
+class SystemCredentialSyscalls : public ScopedEffectiveCredentials::Syscalls {
+ public:
+  uid_t GetEuid() const override { return geteuid(); }
+  gid_t GetEgid() const override { return getegid(); }
+  std::optional<size_t> GetThreadCount() const override {
+    return internal::GetCurrentProcessThreadCount();
+  }
+  std::optional<std::vector<gid_t>> GetGroups() const override {
+    const int ngroups = getgroups(0, nullptr);
+    if (ngroups < 0) {
+      PLOG(ERROR) << "Failed to query supplementary groups";
+      return std::nullopt;
+    }
+    std::vector<gid_t> groups(static_cast<size_t>(ngroups));
+    if (ngroups > 0) {
+      const int actual = getgroups(ngroups, groups.data());
+      if (actual < 0) {
+        PLOG(ERROR) << "Failed to read supplementary groups";
+        return std::nullopt;
+      }
+      groups.resize(static_cast<size_t>(actual));
+    }
+    return groups;
+  }
+  int SetGroups(base::span<const gid_t> groups) override {
+    return internal::SetSupplementaryGroups(groups);
+  }
+  int SetEgid(gid_t gid) override { return setegid(gid); }
+  int SetEuid(uid_t uid) override { return seteuid(uid); }
+};
+
+ScopedEffectiveCredentials::Syscalls& GetSystemCredentialSyscalls() {
+  static base::NoDestructor<SystemCredentialSyscalls> syscalls;
+  return *syscalls;
+}
+
 }  // namespace
+
+ScopedEffectiveCredentials::Syscalls::~Syscalls() = default;
 
 // static
 std::optional<ScopedEffectiveCredentials> ScopedEffectiveCredentials::SwitchTo(
     uid_t uid,
     gid_t gid) {
-  const uid_t orig_euid = geteuid();
+  return SwitchToImpl(uid, gid, GetSystemCredentialSyscalls());
+}
+
+// static
+std::optional<ScopedEffectiveCredentials>
+ScopedEffectiveCredentials::SwitchToForTesting(uid_t uid,
+                                               gid_t gid,
+                                               Syscalls& syscalls) {
+  CHECK_IS_TEST();
+  return SwitchToImpl(uid, gid, syscalls);
+}
+
+// static
+std::optional<ScopedEffectiveCredentials>
+ScopedEffectiveCredentials::SwitchToImpl(uid_t uid,
+                                         gid_t gid,
+                                         Syscalls& syscalls) {
+  const uid_t orig_euid = syscalls.GetEuid();
   if (orig_euid != 0) {
     return ScopedEffectiveCredentials();
   }
-  const gid_t orig_egid = getegid();
+  const gid_t orig_egid = syscalls.GetEgid();
   if (uid == 0 && gid == orig_egid) {
     return ScopedEffectiveCredentials();
   }
-
-  if (!IsSingleThreaded()) {
+  if (uid != 0 && gid == 0) {
+    LOG(ERROR) << "Refusing to switch to non-root UID " << uid << " with GID 0";
     return std::nullopt;
   }
 
-  const int ngroups = getgroups(0, nullptr);
-  if (ngroups < 0) {
-    PLOG(ERROR) << "Failed to query supplementary groups";
+  if (!IsSingleThreadCount(syscalls.GetThreadCount())) {
     return std::nullopt;
   }
-  std::vector<gid_t> orig_groups(static_cast<size_t>(ngroups));
-  if (ngroups > 0) {
-    const int actual = getgroups(ngroups, orig_groups.data());
-    if (actual < 0) {
-      PLOG(ERROR) << "Failed to read supplementary groups";
-      return std::nullopt;
-    }
-    orig_groups.resize(static_cast<size_t>(actual));
+
+  std::optional<std::vector<gid_t>> orig_groups = syscalls.GetGroups();
+  if (!orig_groups.has_value()) {
+    return std::nullopt;
   }
 
-  if (internal::SetSupplementaryGroups({}) != 0) {
+  if (syscalls.SetGroups({}) != 0) {
     PLOG(ERROR) << "Failed to clear supplementary groups";
     return std::nullopt;
   }
-  if (setegid(gid) != 0) {
+  if (syscalls.SetEgid(gid) != 0) {
     PLOG(ERROR) << "Failed to set effective GID to " << gid;
-    PCHECK(internal::SetSupplementaryGroups(orig_groups) == 0);
+    // Restore supplementary groups before effective GID: on macOS/XNU,
+    // `setgroups()` overwrites `cr_groups[0]` (the effective GID).
+    PCHECK(syscalls.SetGroups(*orig_groups) == 0);
+    PCHECK(syscalls.SetEgid(orig_egid) == 0);
     return std::nullopt;
   }
-  if (uid != 0 && seteuid(uid) != 0) {
+  if (uid != 0 && syscalls.SetEuid(uid) != 0) {
     PLOG(ERROR) << "Failed to set effective UID to " << uid;
-    PCHECK(setegid(orig_egid) == 0);
-    PCHECK(internal::SetSupplementaryGroups(orig_groups) == 0);
+    PCHECK(syscalls.SetGroups(*orig_groups) == 0);
+    PCHECK(syscalls.SetEgid(orig_egid) == 0);
     return std::nullopt;
   }
 
   return ScopedEffectiveCredentials(orig_euid, orig_egid,
-                                    std::move(orig_groups));
+                                    std::move(*orig_groups), syscalls);
 }
 
 ScopedEffectiveCredentials::ScopedEffectiveCredentials() = default;
@@ -173,38 +223,50 @@ ScopedEffectiveCredentials::ScopedEffectiveCredentials() = default;
 ScopedEffectiveCredentials::ScopedEffectiveCredentials(
     uid_t orig_euid,
     gid_t orig_egid,
-    std::vector<gid_t> orig_groups)
-    : active_(true),
-      orig_euid_(orig_euid),
+    std::vector<gid_t> orig_groups,
+    Syscalls& syscalls)
+    : orig_euid_(orig_euid),
       orig_egid_(orig_egid),
-      orig_groups_(std::move(orig_groups)) {}
+      orig_groups_(std::move(orig_groups)),
+      syscalls_(&syscalls) {}
 
 ScopedEffectiveCredentials::ScopedEffectiveCredentials(
     ScopedEffectiveCredentials&& other) noexcept
-    : active_(std::exchange(other.active_, false)),
-      orig_euid_(other.orig_euid_),
+    : orig_euid_(other.orig_euid_),
       orig_egid_(other.orig_egid_),
-      orig_groups_(std::move(other.orig_groups_)) {}
+      orig_groups_(std::move(other.orig_groups_)),
+      syscalls_(std::exchange(other.syscalls_, nullptr)) {}
 
 ScopedEffectiveCredentials::~ScopedEffectiveCredentials() {
-  if (!active_) {
+  if (!syscalls_) {
     return;
   }
-  if (geteuid() != orig_euid_) {
-    PCHECK(seteuid(orig_euid_) == 0);
+  if (syscalls_->GetEuid() != orig_euid_) {
+    PCHECK(syscalls_->SetEuid(orig_euid_) == 0);
   }
-  PCHECK(setegid(orig_egid_) == 0);
-  PCHECK(internal::SetSupplementaryGroups(orig_groups_) == 0);
+  // Restore supplementary groups before effective GID: on macOS/XNU,
+  // `setgroups()` overwrites `cr_groups[0]` (the effective GID), so calling
+  // `setegid()` last ensures `orig_egid_` is preserved even when `orig_groups_`
+  // is empty or `orig_groups_[0] != orig_egid_`.
+  PCHECK(syscalls_->SetGroups(orig_groups_) == 0);
+  PCHECK(syscalls_->SetEgid(orig_egid_) == 0);
 }
 
 bool IsSingleThreadedForTesting() {
   CHECK_IS_TEST();
-  return IsSingleThreaded();
+  return IsSingleThreadCount(internal::GetCurrentProcessThreadCount());
 }
 
 bool IsSingleThreadCountForTesting(std::optional<size_t> thread_count) {
   CHECK_IS_TEST();
   return IsSingleThreadCount(thread_count);
+}
+
+bool IsTrustedCrashpadDatabaseOwnerAndMode(uid_t uid, gid_t gid, mode_t mode) {
+  if (uid == 0) {
+    return (mode & (S_IWGRP | S_IWOTH)) == 0;
+  }
+  return gid != 0 && (mode & S_IWOTH) == 0;
 }
 
 bool HasTrustedCrashpadDatabaseAncestors(const base::FilePath& database_path,
@@ -263,7 +325,8 @@ std::optional<base::ScopedClosureRunner> PrepareDatabaseForInspection(
   }
   if (geteuid() == 0) {
     if (!HasTrustedCrashpadDatabaseAncestors(normalized_path, st.st_uid) ||
-        (st.st_uid == 0 && (st.st_mode & (S_IWGRP | S_IWOTH)) != 0)) {
+        !IsTrustedCrashpadDatabaseOwnerAndMode(st.st_uid, st.st_gid,
+                                               st.st_mode)) {
       logger.LogError(
           "Refusing to inspect crash database with untrusted "
           "path or permissions as root: " +
