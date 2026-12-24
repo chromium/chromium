@@ -8,12 +8,10 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_storage_access_types.h"
-#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
-#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
-#include "third_party/blink/renderer/platform/supplementable.h"
+#include "third_party/blink/renderer/platform/wtf/forward.h"
 
 namespace blink {
 
@@ -21,22 +19,22 @@ class Blob;
 class BroadcastChannel;
 class CacheStorage;
 class ExceptionState;
+class ExecutionContext;
 class FileSystemDirectoryHandle;
 class IDBFactory;
+class LocalDOMWindow;
 class LockManager;
+class ScriptState;
 class SharedWorker;
 class StorageArea;
 class StorageEstimate;
 class V8UnionSharedWorkerOptionsOrString;
 class V8UnionTrustedScriptURLOrUSVString;
 
-class MODULES_EXPORT StorageAccessHandle final
-    : public ScriptWrappable,
-      public Supplement<LocalDOMWindow> {
+class MODULES_EXPORT StorageAccessHandle final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
-  static const char kSupplementName[];
   static const char kSessionStorageNotRequested[];
   static const char kLocalStorageNotRequested[];
   static const char kIndexedDBNotRequested[];
@@ -87,19 +85,9 @@ class MODULES_EXPORT StorageAccessHandle final
   void GetDirectoryImpl(
       ScriptPromiseResolver<FileSystemDirectoryHandle>* resolver) const;
 
+  Member<LocalDOMWindow> local_dom_window_;
   Member<const StorageAccessTypes> storage_access_types_;
 };
-
-namespace bindings {
-
-// Ideally this would have lived in
-// third_party/blink/renderer/bindings/core/v8/generated_code_helper.h
-// but that cannot load code from the modules directory so we must define it
-// here.
-MODULES_EXPORT ExecutionContext* ExecutionContextFromV8Wrappable(
-    const StorageAccessHandle* storage_access_handle);
-
-}  // namespace bindings
 
 }  // namespace blink
 
