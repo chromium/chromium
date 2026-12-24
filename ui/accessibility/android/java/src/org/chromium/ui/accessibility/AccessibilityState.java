@@ -340,6 +340,14 @@ public class AccessibilityState {
         return relevantEventTypes;
     }
 
+    /**
+     * Returns whether any currently running accessibility service listens for {@code eventType}
+     * (e.g. {@link AccessibilityEvent#TYPE_VIEW_HOVER_ENTER}).
+     */
+    public static boolean isEventTypeRelevant(int eventType) {
+        return (getAccessibilityServiceEventTypeMask() & eventType) != 0;
+    }
+
     @CalledByNative
     private static int getAccessibilityServiceEventTypeMask() {
         return getDelegate().getAccessibilityServiceEventTypeMask();

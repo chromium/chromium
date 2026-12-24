@@ -1051,6 +1051,30 @@ public class AccessibilityStateTest {
         Assert.assertTrue(AccessibilityState.isTouchExplorationEnabled());
     }
 
+    @Test
+    public void testIsEventTypeRelevant() {
+        Assert.assertFalse(
+                AccessibilityState.isEventTypeRelevant(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER));
+
+        AccessibilityServiceInfo clickOnlyService =
+                new BuilderForTests().setEventTypes(AccessibilityEvent.TYPE_VIEW_CLICKED).build();
+        AccessibilityStateJUnitTestHelper.setEnabledAccessibilityServiceList(
+                mContext, List.of(clickOnlyService));
+        mDelegate.updateAccessibilityServices();
+        Assert.assertTrue(
+                AccessibilityState.isEventTypeRelevant(AccessibilityEvent.TYPE_VIEW_CLICKED));
+        Assert.assertFalse(
+                AccessibilityState.isEventTypeRelevant(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER));
+
+        AccessibilityServiceInfo allEventsService =
+                new BuilderForTests().setEventTypes(AccessibilityEvent.TYPES_ALL_MASK).build();
+        AccessibilityStateJUnitTestHelper.setEnabledAccessibilityServiceList(
+                mContext, List.of(allEventsService));
+        mDelegate.updateAccessibilityServices();
+        Assert.assertTrue(
+                AccessibilityState.isEventTypeRelevant(AccessibilityEvent.TYPE_VIEW_HOVER_ENTER));
+    }
+
     private void startTestWithService(AccessibilityServiceInfo newService) {
         Assert.assertNotNull(newService);
         Assert.assertFalse(AccessibilityState.isAnyAccessibilityServiceEnabled());

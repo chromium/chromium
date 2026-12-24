@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.paint_preview;
 
 import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityEvent;
 
 import androidx.test.filters.MediumTest;
 
@@ -121,6 +122,9 @@ public class TabbedPaintPreviewAccessibilityTest {
                                     .getWebContentsAccessibilityForTesting();
                     AccessibilityStateTestHelper.setIsAnyAccessibilityServiceEnabledForTesting(
                             true);
+                    AccessibilityStateTestHelper.setIsTouchExplorationEnabledForTesting(true);
+                    AccessibilityStateTestHelper.setEventMaskForTesting(
+                            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
                     long time = SystemClock.uptimeMillis();
                     MotionEvent e =
                             MotionEvent.obtain(

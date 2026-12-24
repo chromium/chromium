@@ -2043,8 +2043,22 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
     // Returns true if the hover event is to be consumed by accessibility feature.
     @CalledByNative
-    private boolean onHoverEvent(int action) {
-        if (!isAccessibilityEnabled()) {
+    @VisibleForTesting
+    boolean onHoverEvent(int action) {
+        // Only handle hover events when accessibility is enabled and either:
+        // - AccessibilityState has not registered system-settings observers (in order to avoid
+        //   reading stale values from AccessibilityState such as when the
+        //   WebViewObserveAccessibilityState feature is disabled on Android WebView; see
+        //   https://crbug.com/576895008)
+        // OR
+        // - A currently active accessibility technology is interested in hover events AND touch
+        //   exploration is enabled.
+        if (!isAccessibilityEnabled()
+                || (AccessibilityState.isInitialized()
+                        && (!AccessibilityState.isTouchExplorationEnabled()
+                                || !AccessibilityState.isEventTypeRelevant(
+                                        AccessibilityEvent.TYPE_VIEW_HOVER_ENTER)))) {
+            mIsHovering = false;
             return false;
         }
 
