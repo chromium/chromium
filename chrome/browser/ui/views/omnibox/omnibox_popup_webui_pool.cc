@@ -19,6 +19,7 @@
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory_coordinator/memory_limit.h"
+#include "base/memory_coordinator/multi_memory_consumer.h"
 #include "base/memory_coordinator/traits.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
@@ -27,34 +28,26 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
+#include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_client.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_host.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
+#include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 
 namespace {
 
-constexpr base::MemoryConsumerTraits kMemoryConsumerTraits(
-    // Each popup page takes a few MB, and the popup renderer process more
-    // once no popup is left in it.
-    base::MemoryConsumerTraits::EstimatedMemoryUsage::kMedium,
-    // The memory is the renderer's, freed when the WebContents goes away.
-    base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kNone,
-    // Idle popups hold no state for any window.
-    base::MemoryConsumerTraits::InformationRetention::kLossless,
-    base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-    // The next popup loads a new page.
-    base::MemoryConsumerTraits::RecreateMemoryCost::kExpensive,
-    // Popup pages live in a renderer process.
-    base::MemoryConsumerTraits::InProcess::kNo,
-    // Each release drops the idle popups once, with no lasting limit.
-    base::MemoryConsumerTraits::IsStateful::kNo);
+constexpr char kIdlePopupMemoryConsumerName[] = "OmniboxPopupWebUIPool";
+constexpr char kSparePopupMemoryConsumerName[] = "OmniboxPopupWebUIPoolSpare";
 
 bool IsSameKind(const OmniboxPopupWebUIPoolHost& a,
                 const OmniboxPopupWebUIPoolHost& b) {
@@ -69,6 +62,18 @@ std::string_view GetMetricPrefixForKind(OmniboxPopupState kind) {
       return OmniboxPopupWebUIPoolHost::kFullWebUIPopupMetricPrefix;
     case OmniboxPopupState::kAim:
       return OmniboxPopupWebUIPoolHost::kAimPopupMetricPrefix;
+    case OmniboxPopupState::kNone:
+      NOTREACHED();
+  }
+}
+
+GURL GetPopupUrlForKind(OmniboxPopupState kind) {
+  switch (kind) {
+    case OmniboxPopupState::kClassic:
+    case OmniboxPopupState::kFull:
+      return GURL(chrome::kChromeUIOmniboxPopupURL);
+    case OmniboxPopupState::kAim:
+      return GURL(chrome::kChromeUIOmniboxPopupAimURL);
     case OmniboxPopupState::kNone:
       NOTREACHED();
   }
@@ -103,14 +108,18 @@ class OmniboxPopupWebUIPool::ParkedPopup : public content::WebContentsObserver {
  public:
   ParkedPopup(OmniboxPopupWebUIPool& pool,
               OmniboxPopupState kind,
-              std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents)
+              std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents,
+              bool is_spare)
       : content::WebContentsObserver(contents->web_contents()),
         pool_(pool),
         kind_(kind),
+        is_spare_(is_spare),
         contents_(std::move(contents)) {}
   ParkedPopup(const ParkedPopup&) = delete;
   ParkedPopup& operator=(const ParkedPopup&) = delete;
   ~ParkedPopup() override { Observe(nullptr); }
+
+  bool is_spare() const { return is_spare_; }
 
   content::WebContents* parked_web_contents() {
     return contents_ ? contents_->web_contents() : nullptr;
@@ -136,7 +145,9 @@ class OmniboxPopupWebUIPool::ParkedPopup : public content::WebContentsObserver {
     }
     outcome_recorded_ = true;
     base::UmaHistogramEnumeration(
-        base::StrCat({GetMetricPrefixForKind(kind_), ".Shared.ParkedOutcome"}),
+        base::StrCat(
+            {GetMetricPrefixForKind(kind_),
+             is_spare_ ? ".Shared.SpareOutcome" : ".Shared.ParkedOutcome"}),
         outcome);
   }
 
@@ -163,6 +174,7 @@ class OmniboxPopupWebUIPool::ParkedPopup : public content::WebContentsObserver {
  private:
   const raw_ref<OmniboxPopupWebUIPool> pool_;
   const OmniboxPopupState kind_;
+  const bool is_spare_;
   bool render_process_gone_ = false;
   bool outcome_recorded_ = false;
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents_;
@@ -172,8 +184,8 @@ OmniboxPopupWebUIPool::TakenWebUIContents::TakenWebUIContents() = default;
 
 OmniboxPopupWebUIPool::TakenWebUIContents::TakenWebUIContents(
     std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents,
-    bool from_parked)
-    : contents(std::move(contents)), from_parked(from_parked) {}
+    TakenFrom taken_from)
+    : contents(std::move(contents)), taken_from(taken_from) {}
 
 OmniboxPopupWebUIPool::TakenWebUIContents::TakenWebUIContents(
     TakenWebUIContents&&) noexcept = default;
@@ -184,12 +196,61 @@ OmniboxPopupWebUIPool::TakenWebUIContents::operator=(
 
 OmniboxPopupWebUIPool::TakenWebUIContents::~TakenWebUIContents() = default;
 
-OmniboxPopupWebUIPool::OmniboxPopupWebUIPool() {
+OmniboxPopupWebUIPool::OmniboxPopupWebUIPool(Profile* profile)
+    : profile_(profile) {
+  if (!profile_) {
+    CHECK_IS_TEST();
+  }
   if (base::FeatureList::IsEnabled(
-          omnibox::kOmniboxWebUIPopupShareAcrossWindows) &&
-      omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.Get()) {
-    memory_consumer_registration_.emplace("OmniboxPopupWebUIPool",
-                                          kMemoryConsumerTraits, this);
+          omnibox::kOmniboxWebUIPopupShareAcrossWindows)) {
+    std::vector<base::MultiMemoryConsumerRegistration::Intervention>
+        interventions;
+    if (omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.Get()) {
+      static constexpr base::MemoryConsumerTraits
+          kIdlePopupMemoryConsumerTraits(
+              // Each popup page takes a few MB, and the popup renderer process
+              // more once no popup is left in it.
+              base::MemoryConsumerTraits::EstimatedMemoryUsage::kMedium,
+              // The memory is the renderer's, freed when the `WebContents` goes
+              // away.
+              base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kNone,
+              // Idle popups hold no state for any window.
+              base::MemoryConsumerTraits::InformationRetention::kLossless,
+              base::MemoryConsumerTraits::ExecutionType::kSynchronous,
+              // The next popup loads a new page.
+              base::MemoryConsumerTraits::RecreateMemoryCost::kExpensive,
+              // Popup pages live in a renderer process.
+              base::MemoryConsumerTraits::InProcess::kNo,
+              // Each release drops the idle popups once, with no lasting limit.
+              base::MemoryConsumerTraits::IsStateful::kNo);
+      interventions.push_back(
+          {kIdlePopupMemoryConsumerName, kIdlePopupMemoryConsumerTraits});
+    }
+    if (omnibox::kOmniboxWebUIPopupShareSparePopup.Get()) {
+      static constexpr base::MemoryConsumerTraits
+          kSparePopupMemoryConsumerTraits(
+              // One detached spare popup page takes a few MB.
+              base::MemoryConsumerTraits::EstimatedMemoryUsage::kSmall,
+              // The memory is the renderer's, freed when the `WebContents` goes
+              // away.
+              base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kNone,
+              // Detached spares hold no state for any window.
+              base::MemoryConsumerTraits::InformationRetention::kLossless,
+              base::MemoryConsumerTraits::ExecutionType::kSynchronous,
+              // Dropping a speculative spare falls back to normal sharing or
+              // on-demand loading instead of forcing an immediate reload.
+              base::MemoryConsumerTraits::RecreateMemoryCost::kCheap,
+              // Popup pages live in a renderer process.
+              base::MemoryConsumerTraits::InProcess::kNo,
+              // Suppresses preloading new spares while the memory limit stays
+              // at or below moderate pressure.
+              base::MemoryConsumerTraits::IsStateful::kYes);
+      interventions.push_back(
+          {kSparePopupMemoryConsumerName, kSparePopupMemoryConsumerTraits});
+    }
+    if (!interventions.empty()) {
+      memory_consumer_registration_.emplace(interventions, this);
+    }
   }
 }
 
@@ -204,9 +265,11 @@ void OmniboxPopupWebUIPool::Shutdown() {
   hosts_.clear();
   clients_.clear();
   holder_closed_kinds_.clear();
+  spare_creation_pending_.clear();
   last_active_browser_widget_.reset();
   memory_consumer_registration_.reset();
   DropAllParkedPopups(ParkedPopupOutcome::kDroppedOnShutdown);
+  profile_ = nullptr;
 }
 
 base::WeakPtr<OmniboxPopupWebUIPool> OmniboxPopupWebUIPool::GetWeakPtr() {
@@ -214,9 +277,16 @@ base::WeakPtr<OmniboxPopupWebUIPool> OmniboxPopupWebUIPool::GetWeakPtr() {
 }
 
 void OmniboxPopupWebUIPool::AddHost(OmniboxPopupWebUIPoolHost* host) {
-  CHECK_NE(host->GetSharedPopupKind(), OmniboxPopupState::kNone);
+  const OmniboxPopupState kind = host->GetSharedPopupKind();
+  CHECK_NE(kind, OmniboxPopupState::kNone);
   CHECK(!std::ranges::contains(hosts_, host));
   hosts_.push_back(host);
+  // Only schedule a spare once a popup of `kind` already exists, so startup
+  // deferral strategies (`OmniboxWebUIPopupDeferCreation`,
+  // `OmniboxAimPopupDeferCreation`) still control when the first popup loads.
+  if (HasWebUIContent(*host)) {
+    ScheduleMaybeCreateSparePopup(kind);
+  }
 }
 
 void OmniboxPopupWebUIPool::RemoveHost(OmniboxPopupWebUIPoolHost* host,
@@ -241,15 +311,35 @@ void OmniboxPopupWebUIPool::RemoveHost(OmniboxPopupWebUIPoolHost* host,
     }
     return;
   }
-  if (!host->GetWebUIContent()) {
+  if (!host->GetWebUIContent() || HasUsableParkedPopup(kind)) {
+    // Drop a preloaded spare if every remaining host of `kind` already holds a
+    // popup (e.g. closing down to a single populated window), since nothing can
+    // adopt it.
+    if (auto it = parked_popups_.find(kind);
+        it != parked_popups_.end() && it->second->is_spare()) {
+      const bool has_remaining_empty_host =
+          std::ranges::any_of(hosts_, [&](const auto& other) {
+            return other->GetSharedPopupKind() == kind &&
+                   !other->GetWebUIContent();
+          });
+      if (!has_remaining_empty_host) {
+        DropParkedPopup(kind,
+                        shutting_down
+                            ? ParkedPopupOutcome::kDroppedOnShutdown
+                            : ParkedPopupOutcome::kDroppedOnLastWindowClose);
+      }
+    }
     return;
   }
-  if (HasUsableParkedPopup(kind)) {
-    return;
-  }
-  if (!shutting_down && omnibox::kOmniboxWebUIPopupShareParkOnClose.Get() &&
-      host->CanReleaseWebUIContents() &&
-      !HasIdleOrLoadingHiddenAttachedPopup(kind)) {
+  const bool can_park_or_spare =
+      !shutting_down && (!profile_ || !profile_->ShutdownStarted()) &&
+      (omnibox::kOmniboxWebUIPopupShareParkOnClose.Get() ||
+       omnibox::kOmniboxWebUIPopupShareSparePopup.Get());
+  const bool other_host_has_idle_or_loading =
+      can_park_or_spare && HasIdleOrLoadingAttachedPopup(kind);
+  if (can_park_or_spare && !other_host_has_idle_or_loading &&
+      omnibox::kOmniboxWebUIPopupShareParkOnClose.Get() &&
+      host->CanReleaseWebUIContents()) {
     if (std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
             host->ReleaseWebUIContentsForClose()) {
       ParkWebUIContents(kind, std::move(contents));
@@ -260,6 +350,8 @@ void OmniboxPopupWebUIPool::RemoveHost(OmniboxPopupWebUIPoolHost* host,
         return other->GetSharedPopupKind() == kind && other->GetWebUIContent();
       })) {
     holder_closed_kinds_.insert(kind);
+  } else if (can_park_or_spare && !other_host_has_idle_or_loading) {
+    ScheduleMaybeCreateSparePopup(kind);
   }
 }
 
@@ -305,26 +397,30 @@ bool OmniboxPopupWebUIPool::HasLoadingWebUIContent(
 OmniboxPopupWebUIPool::TakenWebUIContents
 OmniboxPopupWebUIPool::TakeIdleWebUIContents(
     const OmniboxPopupWebUIPoolHost& host) {
-  if (std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
-          TakeParkedWebUIContents(host.GetSharedPopupKind())) {
-    return {std::move(contents), /*from_parked=*/true};
+  const OmniboxPopupState kind = host.GetSharedPopupKind();
+  // Prefer a park-on-close popup over stealing from another window. When the
+  // parked slot holds a preloaded spare, prefer an idle attached popup first so
+  // switching between windows moves the existing popup instead of destroying it
+  // on hide and reloading a new spare.
+  if (auto it = parked_popups_.find(kind);
+      it != parked_popups_.end() && !it->second->is_spare()) {
+    if (TakenWebUIContents taken = TakeParkedWebUIContents(kind);
+        taken.contents) {
+      return taken;
+    }
   }
   for (OmniboxPopupWebUIPoolHost* other : hosts_) {
     if (other != &host && IsSameKind(*other, host) &&
         other->CanReleaseWebUIContents()) {
-      return {other->ReleaseWebUIContents(), /*from_parked=*/false};
+      return {other->ReleaseWebUIContents(), TakenFrom::kOtherWindow};
     }
   }
-  return {};
+  return TakeParkedWebUIContents(kind);
 }
 
 size_t OmniboxPopupWebUIPool::DropOtherIdleWebUIContents(
     const OmniboxPopupWebUIPoolHost& host) {
   size_t dropped = 0;
-  if (DropParkedPopup(host.GetSharedPopupKind(),
-                      ParkedPopupOutcome::kDroppedOnHide)) {
-    ++dropped;
-  }
   for (OmniboxPopupWebUIPoolHost* other : hosts_) {
     if (other != &host && IsSameKind(*other, host) &&
         other->CanReleaseWebUIContents()) {
@@ -332,6 +428,20 @@ size_t OmniboxPopupWebUIPool::DropOtherIdleWebUIContents(
       other->ReleaseWebUIContents();
       ++dropped;
     }
+  }
+  const OmniboxPopupState kind = host.GetSharedPopupKind();
+  // Keep a preloaded spare popup across hide cycles when `spare_popup` is
+  // enabled and another host of `kind` has no popup to adopt it; still drop
+  // park-on-close popups and spares with no empty host remaining.
+  const bool keep_spare =
+      ShouldCreateSparePopup() &&
+      std::ranges::any_of(hosts_, [&](const auto& other) {
+        return other->GetSharedPopupKind() == kind && !other->GetWebUIContent();
+      });
+  if (auto it = parked_popups_.find(kind);
+      it != parked_popups_.end() && (!keep_spare || !it->second->is_spare()) &&
+      DropParkedPopup(kind, ParkedPopupOutcome::kDroppedOnHide)) {
+    ++dropped;
   }
   return dropped;
 }
@@ -353,7 +463,20 @@ void OmniboxPopupWebUIPool::OnBrowserWindowActivated(
   last_active_browser_widget_ = browser_widget->GetWeakPtr();
 }
 
+void OmniboxPopupWebUIPool::OnPopupPresented(OmniboxPopupState kind) {
+  ScheduleMaybeCreateSparePopup(kind);
+}
+
+void OmniboxPopupWebUIPool::OnWebUIContentsLoaded(OmniboxPopupState kind,
+                                                  bool can_schedule_spare) {
+  PostRunWaitingClient();
+  if (can_schedule_spare) {
+    ScheduleMaybeCreateSparePopup(kind);
+  }
+}
+
 size_t OmniboxPopupWebUIPool::DropIdleWebUIContents() {
+  spare_creation_pending_.clear();
   views::Widget* last_active_browser_widget = last_active_browser_widget_.get();
   size_t dropped =
       DropAllParkedPopups(ParkedPopupOutcome::kDroppedOnMemoryPressure);
@@ -382,15 +505,41 @@ bool OmniboxPopupWebUIPool::ShouldDropIdleWebUIContents(
               : base::MemoryLimit::CriticalPressureThreshold());
 }
 
-void OmniboxPopupWebUIPool::OnReleaseMemory() {
-  if (ShouldDropIdleWebUIContents(memory_limit())) {
-    base::UmaHistogramExactLinear(
-        "Omnibox.Popup.Shared.IdlePopupsDroppedOnMemoryPressure",
-        DropIdleWebUIContents(), 10);
+// static
+bool OmniboxPopupWebUIPool::ShouldSuppressSparePopup(base::MemoryLimit limit) {
+  return limit <= base::MemoryLimit::ModeratePressureThreshold();
+}
+
+void OmniboxPopupWebUIPool::OnReleaseMemory(std::string_view name) {
+  if (!memory_consumer_registration_) {
+    return;
+  }
+  const base::MemoryLimit limit =
+      memory_consumer_registration_->GetMemoryLimit(name);
+  if (name == kIdlePopupMemoryConsumerName) {
+    if (ShouldDropIdleWebUIContents(limit)) {
+      base::UmaHistogramExactLinear(
+          "Omnibox.Popup.Shared.IdlePopupsDroppedOnMemoryPressure",
+          DropIdleWebUIContents(), 10);
+    }
+    return;
+  }
+  if (name == kSparePopupMemoryConsumerName &&
+      ShouldSuppressSparePopup(limit)) {
+    spare_creation_pending_.clear();
+    DropAllParkedPopups(ParkedPopupOutcome::kDroppedOnMemoryPressure,
+                        /*spares_only=*/true);
   }
 }
 
-void OmniboxPopupWebUIPool::OnUpdateMemoryLimit() {}
+void OmniboxPopupWebUIPool::OnUpdateMemoryLimit(
+    std::string_view name,
+    base::MemoryLimit memory_limit) {
+  if (name == kSparePopupMemoryConsumerName &&
+      ShouldSuppressSparePopup(memory_limit)) {
+    spare_creation_pending_.clear();
+  }
+}
 
 bool OmniboxPopupWebUIPool::HasParkedWebUIContentForTesting(
     OmniboxPopupState kind) const {
@@ -423,13 +572,32 @@ size_t OmniboxPopupWebUIPool::ClientCountForTesting() const {
   return clients_.size();
 }
 
+bool OmniboxPopupWebUIPool::ShouldCreateSparePopup() const {
+  if (is_shutting_down_ || browser_shutdown::HasShutdownStarted() ||
+      browser_shutdown::IsTryingToQuit() || !profile_ ||
+      profile_->ShutdownStarted() ||
+      !base::FeatureList::IsEnabled(
+          omnibox::kOmniboxWebUIPopupShareAcrossWindows) ||
+      !omnibox::kOmniboxWebUIPopupShareSparePopup.Get() ||
+      omnibox::ShouldCreatePopupWebUIOnDemand()) {
+    return false;
+  }
+  if (memory_consumer_registration_ &&
+      ShouldSuppressSparePopup(memory_consumer_registration_->GetMemoryLimit(
+          kSparePopupMemoryConsumerName))) {
+    return false;
+  }
+  return true;
+}
+
 bool OmniboxPopupWebUIPool::HasUsableParkedPopup(OmniboxPopupState kind) const {
   auto it = parked_popups_.find(kind);
   return it != parked_popups_.end() && it->second->IsUsable();
 }
 
-bool OmniboxPopupWebUIPool::HasIdleOrLoadingHiddenAttachedPopup(
-    OmniboxPopupState kind) const {
+bool OmniboxPopupWebUIPool::HasIdleOrLoadingAttachedPopup(
+    OmniboxPopupState kind,
+    bool include_shown_loading) const {
   return std::ranges::any_of(hosts_, [&](OmniboxPopupWebUIPoolHost* host) {
     if (host->GetSharedPopupKind() != kind) {
       return false;
@@ -437,7 +605,7 @@ bool OmniboxPopupWebUIPool::HasIdleOrLoadingHiddenAttachedPopup(
     if (host->CanReleaseWebUIContents()) {
       return true;
     }
-    if (host->IsShown()) {
+    if (!include_shown_loading && host->IsShown()) {
       return false;
     }
     OmniboxPopupWebUIBaseContent* content = host->GetWebUIContent();
@@ -448,9 +616,59 @@ bool OmniboxPopupWebUIPool::HasIdleOrLoadingHiddenAttachedPopup(
   });
 }
 
+void OmniboxPopupWebUIPool::ScheduleMaybeCreateSparePopup(
+    OmniboxPopupState kind) {
+  if (!ShouldCreateSparePopup() || kind == OmniboxPopupState::kNone ||
+      !spare_creation_pending_.insert(kind).second) {
+    return;
+  }
+  // Post so spare creation never runs re-entrantly inside host registration,
+  // presentation, or window teardown.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&OmniboxPopupWebUIPool::MaybeCreateSparePopup,
+                                weak_factory_.GetWeakPtr(), kind));
+}
+
+void OmniboxPopupWebUIPool::MaybeCreateSparePopup(OmniboxPopupState kind) {
+  if (spare_creation_pending_.erase(kind) == 0) {
+    return;
+  }
+  if (!ShouldCreateSparePopup() || HasUsableParkedPopup(kind)) {
+    return;
+  }
+  // Only preload a spare when any host of `kind` holds a popup and another host
+  // of `kind` has none (so single-window and already-populated profiles do not
+  // retain an unadoptable `WebContents`), and wait until any visible or hidden
+  // popup of `kind` finishes loading so the spare does not contend on the
+  // shared renderer.
+  OmniboxPopupWebUIPoolHost* content_host = nullptr;
+  bool has_empty_host = false;
+  for (OmniboxPopupWebUIPoolHost* host : hosts_) {
+    if (host->GetSharedPopupKind() != kind) {
+      continue;
+    }
+    if (host->GetWebUIContent()) {
+      content_host = host;
+    } else {
+      has_empty_host = true;
+    }
+  }
+  if (!content_host || !has_empty_host ||
+      HasIdleOrLoadingAttachedPopup(kind, /*include_shown_loading=*/true)) {
+    return;
+  }
+  auto contents = std::make_unique<WebUIContentsWrapperT<OmniboxPopupUI>>(
+      GetPopupUrlForKind(kind), profile_, IDS_TASK_MANAGER_OMNIBOX,
+      content_host->GetWebUIContent()->EscClosesUI());
+  // Keep the detached spare hidden until a window adopts and shows it.
+  contents->web_contents()->WasHidden();
+  ParkWebUIContents(kind, std::move(contents), /*is_spare=*/true);
+}
+
 void OmniboxPopupWebUIPool::ParkWebUIContents(
     OmniboxPopupState kind,
-    std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents) {
+    std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents,
+    bool is_spare) {
   CHECK_NE(kind, OmniboxPopupState::kNone);
   if (is_shutting_down_ || !contents || !contents->web_contents() ||
       contents->web_contents()->IsCrashed()) {
@@ -460,27 +678,29 @@ void OmniboxPopupWebUIPool::ParkWebUIContents(
   // cleanup) cleanly before replacing it.
   DropParkedPopup(kind, ParkedPopupOutcome::kDroppedOnProcessExit);
   holder_closed_kinds_.erase(kind);
-  parked_popups_.emplace(
-      kind, std::make_unique<ParkedPopup>(*this, kind, std::move(contents)));
+  parked_popups_.emplace(kind, std::make_unique<ParkedPopup>(
+                                   *this, kind, std::move(contents), is_spare));
 }
 
-std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+OmniboxPopupWebUIPool::TakenWebUIContents
 OmniboxPopupWebUIPool::TakeParkedWebUIContents(OmniboxPopupState kind) {
   auto it = parked_popups_.find(kind);
   if (it == parked_popups_.end()) {
-    return nullptr;
+    return {};
   }
   if (!it->second->IsUsable()) {
     DropParkedPopup(kind, ParkedPopupOutcome::kDroppedOnProcessExit);
-    return nullptr;
+    return {};
   }
   if (it->second->IsLoading()) {
-    return nullptr;
+    return {};
   }
   std::unique_ptr<ParkedPopup> parked = std::move(it->second);
   parked_popups_.erase(it);
+  const TakenFrom taken_from =
+      parked->is_spare() ? TakenFrom::kSpare : TakenFrom::kParked;
   parked->RecordOutcome(ParkedPopupOutcome::kAdopted);
-  return parked->TakeContents();
+  return {parked->TakeContents(), taken_from};
 }
 
 bool OmniboxPopupWebUIPool::DropParkedPopup(OmniboxPopupState kind,
@@ -502,15 +722,27 @@ bool OmniboxPopupWebUIPool::DropParkedPopup(OmniboxPopupState kind,
   return was_usable;
 }
 
-size_t OmniboxPopupWebUIPool::DropAllParkedPopups(ParkedPopupOutcome outcome) {
+size_t OmniboxPopupWebUIPool::DropAllParkedPopups(ParkedPopupOutcome outcome,
+                                                  bool spares_only) {
   if (parked_popups_.empty()) {
     return 0;
   }
-  base::flat_map<OmniboxPopupState, std::unique_ptr<ParkedPopup>> parked;
-  parked.swap(parked_popups_);
+  base::flat_map<OmniboxPopupState, std::unique_ptr<ParkedPopup>> dropped_map;
+  if (!spares_only) {
+    dropped_map.swap(parked_popups_);
+  } else {
+    for (auto it = parked_popups_.begin(); it != parked_popups_.end();) {
+      if (it->second->is_spare()) {
+        dropped_map.emplace(it->first, std::move(it->second));
+        it = parked_popups_.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
   size_t dropped = 0;
   bool dropped_loading = false;
-  for (const auto& [kind, entry] : parked) {
+  for (const auto& [kind, entry] : dropped_map) {
     if (entry->IsUsable()) {
       ++dropped;
     }
@@ -519,7 +751,7 @@ size_t OmniboxPopupWebUIPool::DropAllParkedPopups(ParkedPopupOutcome outcome) {
     }
     entry->RecordOutcome(outcome);
   }
-  parked.clear();
+  dropped_map.clear();
   if (dropped_loading && !is_shutting_down_) {
     PostRunWaitingClient();
   }

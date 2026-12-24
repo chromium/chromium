@@ -27,17 +27,36 @@ class OmniboxPopupWebUIPoolTest : public testing::Test {
 TEST_F(OmniboxPopupWebUIPoolTest, RegistersForMemoryPressureWithParam) {
   feature_list_.InitAndEnableFeatureWithParameters(
       omnibox::kOmniboxWebUIPopupShareAcrossWindows,
-      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name,
-        "true"}});
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name, "true"},
+       {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "false"}});
   OmniboxPopupWebUIPool pool;
   EXPECT_EQ(memory_consumer_registry_.size(), 1u);
+}
+
+TEST_F(OmniboxPopupWebUIPoolTest, RegistersForMemoryPressureWithSparePopup) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name, "false"},
+       {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "true"}});
+  OmniboxPopupWebUIPool pool;
+  EXPECT_EQ(memory_consumer_registry_.size(), 1u);
+}
+
+TEST_F(OmniboxPopupWebUIPoolTest,
+       RegistersBothMemoryConsumersWhenBothParamsEnabled) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name, "true"},
+       {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "true"}});
+  OmniboxPopupWebUIPool pool;
+  EXPECT_EQ(memory_consumer_registry_.size(), 2u);
 }
 
 TEST_F(OmniboxPopupWebUIPoolTest, DoesNotRegisterWithoutParam) {
   feature_list_.InitAndEnableFeatureWithParameters(
       omnibox::kOmniboxWebUIPopupShareAcrossWindows,
-      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name,
-        "false"}});
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name, "false"},
+       {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "false"}});
   OmniboxPopupWebUIPool pool;
   EXPECT_EQ(memory_consumer_registry_.size(), 0u);
 }
@@ -64,6 +83,25 @@ TEST_F(OmniboxPopupWebUIPoolTest, RecordsIdlePopupsDroppedOnMemoryPressure) {
   histograms.ExpectUniqueSample(kHistogram, 0, 1);
 }
 
+// The spare popup memory consumer does not record the idle-popup drop
+// histogram when `drop_idle_on_memory_pressure` is off.
+TEST_F(OmniboxPopupWebUIPoolTest,
+       SparePopupMemoryConsumerDoesNotRecordIdleDroppedHistogram) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name, "false"},
+       {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "true"}});
+  base::HistogramTester histograms;
+  OmniboxPopupWebUIPool pool;
+  ASSERT_EQ(memory_consumer_registry_.size(), 1u);
+
+  memory_consumer_registry_.NotifyUpdateMemoryLimitAndRelease(
+      base::MemoryLimit::CriticalPressureThreshold());
+
+  histograms.ExpectTotalCount(
+      "Omnibox.Popup.Shared.IdlePopupsDroppedOnMemoryPressure", 0);
+}
+
 // By default only critical memory pressure drops the idle popups.
 TEST_F(OmniboxPopupWebUIPoolTest, DropsIdlePopupsUnderCriticalPressure) {
   EXPECT_FALSE(OmniboxPopupWebUIPool::ShouldDropIdleWebUIContents(
@@ -86,9 +124,25 @@ TEST_F(OmniboxPopupWebUIPoolTest,
       base::MemoryLimit::ModeratePressureThreshold()));
 }
 
+// Preloaded spares are dropped and suppressed starting at moderate pressure.
+TEST_F(OmniboxPopupWebUIPoolTest, SuppressesSparePopupUnderModeratePressure) {
+  EXPECT_FALSE(OmniboxPopupWebUIPool::ShouldSuppressSparePopup(
+      base::MemoryLimit::NoPressureThreshold()));
+  EXPECT_TRUE(OmniboxPopupWebUIPool::ShouldSuppressSparePopup(
+      base::MemoryLimit::ModeratePressureThreshold()));
+  EXPECT_TRUE(OmniboxPopupWebUIPool::ShouldSuppressSparePopup(
+      base::MemoryLimit::CriticalPressureThreshold()));
+}
+
 // Park-on-close defaults to off on ChromeOS and on elsewhere.
 TEST_F(OmniboxPopupWebUIPoolTest, ParkOnClosePlatformDefault) {
   EXPECT_EQ(omnibox::kOmniboxWebUIPopupShareParkOnClose.Get(),
+            !BUILDFLAG(IS_CHROMEOS));
+}
+
+// Spare popup defaults to off on ChromeOS and on elsewhere.
+TEST_F(OmniboxPopupWebUIPoolTest, SparePopupPlatformDefault) {
+  EXPECT_EQ(omnibox::kOmniboxWebUIPopupShareSparePopup.Get(),
             !BUILDFLAG(IS_CHROMEOS));
 }
 
@@ -96,10 +150,10 @@ TEST_F(OmniboxPopupWebUIPoolTest, ParkOnClosePlatformDefault) {
 TEST_F(OmniboxPopupWebUIPoolTest, ShutdownUnregistersMemoryConsumer) {
   feature_list_.InitAndEnableFeatureWithParameters(
       omnibox::kOmniboxWebUIPopupShareAcrossWindows,
-      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name,
-        "true"}});
+      {{omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure.name, "true"},
+       {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "true"}});
   OmniboxPopupWebUIPool pool;
-  ASSERT_EQ(memory_consumer_registry_.size(), 1u);
+  ASSERT_EQ(memory_consumer_registry_.size(), 2u);
 
   pool.Shutdown();
   EXPECT_EQ(memory_consumer_registry_.size(), 0u);

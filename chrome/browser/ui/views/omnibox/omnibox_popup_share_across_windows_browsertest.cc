@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/memory_coordinator/memory_limit.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -55,6 +56,7 @@
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/memory_coordinator_browsertest_util.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/views/focus/focus_manager.h"
@@ -843,6 +845,10 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupShareAcrossWindowsBrowserTest,
       GetPresenter(browser())->CreateDeactivationBlocker();
   ASSERT_TRUE(blocker);
   BrowserWindowInterface* other_browser = CreateActiveBrowser();
+  // Drop any detached spare preloaded while `browser()`'s popup is blocked so
+  // `other_browser` creates a new popup instead of adopting a spare.
+  OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile())
+      ->DropIdleWebUIContents();
   ASSERT_FALSE(GetPresenter(other_browser)->GetWebUIContent());
   base::HistogramTester histograms;
 
@@ -995,7 +1001,12 @@ class OmniboxPopupShareFullPopupAcrossWindowsBrowserTest
   // view.
   BrowserWindowInterface* CreateBrowserWithSkippedFullPopup() {
     GetIdleFullPopup(browser());
-    // Keeps the new window from taking the popup when it becomes active.
+    // Keeps the new window from taking the popup when it becomes active, and
+    // suppresses detached spare preloading while `browser()`'s popup is pinned
+    // so `other_browser` cannot adopt a spare and fail the `CHECK` below.
+    content::test::ScopedMemoryLimitOverride suppress_spare(
+        "OmniboxPopupWebUIPoolSpare");
+    suppress_spare.SetLimit(base::MemoryLimit::ModeratePressureThreshold());
     base::ScopedClosureRunner release_blocker = BlockRelease(browser());
     // Open a non-blank page so the new window focuses the page rather than its
     // omnibox, avoiding creating (and potentially painting) a temporary popup
@@ -2099,9 +2110,12 @@ class OmniboxPopupParkOnCloseEagerBrowserTest
     : public OmniboxPopupShareAcrossWindowsEagerBrowserTest {
  public:
   OmniboxPopupParkOnCloseEagerBrowserTest() {
+    // Disable spare preloading so `BlockReleaseForTesting()` does not fill the
+    // parked slot with a detached spare before the holder closes.
     park_feature_list_.InitAndEnableFeatureWithParameters(
         omnibox::kOmniboxWebUIPopupShareAcrossWindows,
-        {{omnibox::kOmniboxWebUIPopupShareParkOnClose.name, "true"}});
+        {{omnibox::kOmniboxWebUIPopupShareParkOnClose.name, "true"},
+         {omnibox::kOmniboxWebUIPopupShareSparePopup.name, "false"}});
   }
 
  private:

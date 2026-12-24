@@ -170,6 +170,12 @@ inline constexpr base::FeatureParam<base::TimeDelta>
 inline constexpr base::FeatureParam<bool> kOmniboxWebUIPopupShareParkOnClose{
     &kOmniboxWebUIPopupShareAcrossWindows, "park_on_close",
     !BUILDFLAG(IS_CHROMEOS)};
+// When true, the pool preloads a detached spare popup when no popup of a
+// registered kind is idle, keeping first use warm across windows. Off by
+// default on ChromeOS to save memory.
+inline constexpr base::FeatureParam<bool> kOmniboxWebUIPopupShareSparePopup{
+    &kOmniboxWebUIPopupShareAcrossWindows, "spare_popup",
+    !BUILDFLAG(IS_CHROMEOS)};
 BASE_DECLARE_FEATURE(kOmniboxAimPopupRequireEligibility);
 BASE_DECLARE_FEATURE(kWebUISearchboxWithoutModelController);
 

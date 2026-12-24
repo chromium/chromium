@@ -543,6 +543,10 @@ class OmniboxPopupPresenterBase
   // discarded rather than cached so it is not re-shown later.
   bool is_open_ = false;
 
+  // Whether the current show has already painted a frame on screen. Used so
+  // detached spare preloading waits until after the visible popup presents.
+  bool is_widget_presented_ = false;
+
   // True only for the duration of the deliberate widget teardown performed by
   // `Hide()` when `ShouldDestroyWidgetOnHide()` holds or the widget was hidden
   // externally. See `is_destroying_widget()`.

@@ -237,6 +237,10 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   // Whether the first paint metric of this host has been logged.
   bool has_logged_first_paint_ = false;
 
+  // Whether the current show has already painted a frame on screen. Used so
+  // detached spare preloading waits until after the visible popup presents.
+  bool is_content_presented_ = false;
+
   // Whether the current content was taken from another browser window, as
   // opposed to created by this host.
   bool content_taken_from_other_window_ = false;

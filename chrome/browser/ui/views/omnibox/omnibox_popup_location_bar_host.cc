@@ -102,6 +102,7 @@ void OmniboxPopupLocationBarHost::Show() {
   const bool was_shown = IsShown();
   content_->SetVisible(true);
   if (!was_shown) {
+    is_content_presented_ = false;
     const base::TimeTicks show_request_time = base::TimeTicks::Now();
     // Reloads a crashed page and reattaches the WebContents detached on hide.
     content_->ShowUI();
@@ -118,7 +119,11 @@ void OmniboxPopupLocationBarHost::Show() {
           &OmniboxPopupLocationBarHost::OnContentPresented,
           presentation_weak_factory_.GetWeakPtr(), show_request_time));
     } else {
+      is_content_presented_ = true;
       content_->OnPopupWidgetPresentedChanged(true);
+      if (pool_client_) {
+        pool_client_->OnPopupPresented();
+      }
     }
   }
   content_->UpdateAimButtonVisibility();
@@ -141,7 +146,11 @@ void OmniboxPopupLocationBarHost::OnContentPresented(
   if (!IsShown()) {
     return;
   }
+  is_content_presented_ = true;
   content_->OnPopupWidgetPresentedChanged(true);
+  if (pool_client_) {
+    pool_client_->OnPopupPresented();
+  }
   if (feedback.failed()) {
     return;
   }
@@ -161,6 +170,7 @@ void OmniboxPopupLocationBarHost::Hide() {
   }
   // Always drop a pending context menu request and reset the presented state,
   // even when not shown, so neither can carry over to a later show.
+  is_content_presented_ = false;
   content_->CancelPendingContextMenuRequest();
   content_->OnPopupWidgetPresentedChanged(false);
   if (IsShown()) {
@@ -295,7 +305,8 @@ std::string_view OmniboxPopupLocationBarHost::GetPopupMetricPrefix() const {
 
 void OmniboxPopupLocationBarHost::DidStopLoading() {
   if (pool_client_) {
-    pool_client_->OnWebUIContentsLoaded();
+    pool_client_->OnWebUIContentsLoaded(/*can_schedule_spare=*/!IsShown() ||
+                                        is_content_presented_);
   }
 }
 
@@ -609,6 +620,7 @@ OmniboxPopupLocationBarHost::ReleaseWebUIContentsInternal(
   content_observation_.Reset();
   ClearFocusFromContent();
   Observe(nullptr);
+  is_content_presented_ = false;
   presentation_weak_factory_.InvalidateWeakPtrs();
   focus_weak_factory_.InvalidateWeakPtrs();
 #if BUILDFLAG(IS_LINUX)

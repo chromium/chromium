@@ -38,5 +38,6 @@ OmniboxPopupWebUIPoolFactory::~OmniboxPopupWebUIPoolFactory() = default;
 std::unique_ptr<KeyedService>
 OmniboxPopupWebUIPoolFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  return std::make_unique<OmniboxPopupWebUIPool>();
+  return std::make_unique<OmniboxPopupWebUIPool>(
+      Profile::FromBrowserContext(context));
 }

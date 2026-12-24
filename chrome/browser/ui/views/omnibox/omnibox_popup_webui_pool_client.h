@@ -45,9 +45,11 @@ class OmniboxPopupWebUIPoolClient : public views::WidgetObserver {
     kPrewarmSkipped = 4,
     // Created because another window's popup of the kind was busy.
     kCreatedWhileOtherBusy = 5,
-    // Taken from a popup parked in the pool.
+    // Taken from a popup parked in the pool when its window closed.
     kTakenFromParked = 6,
-    kMaxValue = kTakenFromParked,
+    // Taken from a detached spare popup preloaded in the pool.
+    kTakenFromSpare = 7,
+    kMaxValue = kTakenFromSpare,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxPopupSharedContentSource)
 
@@ -73,9 +75,9 @@ class OmniboxPopupWebUIPoolClient : public views::WidgetObserver {
   bool SkipPrewarmIfSharedContentExists();
 
   // Takes an idle popup from the parked pool or another window and makes the
-  // host adopt it, recording `ContentSource::kTakenFromParked` (when taken from
-  // the parked pool) or `source` and how long the move took. Returns the host's
-  // new content, or null if no popup was idle.
+  // host adopt it, recording `ContentSource::kTakenFromParked`,
+  // `ContentSource::kTakenFromSpare`, or `source` and how long the move took.
+  // Returns the host's new content, or null if no popup was idle.
   OmniboxPopupWebUIBaseContent* TakeAndAdoptIdleWebUIContents(
       ContentSource source);
 
@@ -94,19 +96,25 @@ class OmniboxPopupWebUIPoolClient : public views::WidgetObserver {
   // Returns whether it ran the callback.
   bool RunPendingRequestIfReady();
 
-  // Called when the host's page finishes loading, so that a window
-  // waiting for it can take it.
-  void OnWebUIContentsLoaded();
+  // Called when the host's page finishes loading, so that a window waiting for
+  // it can take it and (when `can_schedule_spare` is true) the pool can preload
+  // a spare if the loaded popup is still busy.
+  void OnWebUIContentsLoaded(bool can_schedule_spare = true);
 
   // The browser window that hosts the popup, if any.
   views::Widget* browser_widget() {
     return browser_widget_observation_.GetSource();
   }
 
-  // Called after the host hid its shown popup. Destroys any parked popup and
-  // any idle popups of the same kind in the profile's other windows, keeping
-  // this one, so that copies created while this popup was busy do not stay
-  // around.
+  // Called after the host's shown popup presents a frame, so the pool can
+  // preload a spare popup if no popup of this kind is idle.
+  void OnPopupPresented();
+
+  // Called after the host hid its shown popup. Destroys any idle popups of the
+  // same kind in the profile's other windows (and any parked popup other than a
+  // preloaded spare kept for an empty window when
+  // `omnibox::kOmniboxWebUIPopupShareSparePopup` is enabled), keeping this one,
+  // so that copies created while this popup was busy do not stay around.
   void OnPopupHidden();
 
  private:

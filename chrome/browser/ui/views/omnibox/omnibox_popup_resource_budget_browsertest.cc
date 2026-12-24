@@ -598,8 +598,10 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupResourceBudgetInBrowserTestsTest,
 }
 
 // With `kOmniboxWebUIPopupShareAcrossWindows`, a profile's windows share one
-// classic and one AI Mode popup, so total popup WebContents stay bounded by
-// `kPopupWebContentsPerWindow` regardless of how many windows are open.
+// classic and one AI Mode popup, so while idle (before any shown popup
+// triggers a multi-window spare under `spare_popup`), total popup `WebContents`
+// stay bounded by `kPopupWebContentsPerWindow` regardless of how many windows
+// are open.
 //
 // Only the classic popup: the full popup is not shared yet.
 class OmniboxPopupResourceBudgetShareAcrossWindowsBrowserTest

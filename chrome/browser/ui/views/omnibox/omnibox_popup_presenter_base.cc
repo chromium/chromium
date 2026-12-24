@@ -273,6 +273,7 @@ void OmniboxPopupPresenterBase::OnVisualStateReady(
 
 void OmniboxPopupPresenterBase::ShowWidget(base::TimeTicks show_request_time) {
   is_open_ = true;
+  is_widget_presented_ = false;
   OnWidgetPresentedChanged(false);
   if (ShouldPreserveRequestedFocus() &&
       (widget_->IsActive() || focus_requested_)) {
@@ -340,7 +341,11 @@ void OmniboxPopupPresenterBase::OnWidgetPresented(
     base::TimeTicks show_request_time,
     const gfx::PresentationFeedback& feedback) {
   // Report even on failure so that nothing waits forever.
+  is_widget_presented_ = true;
   OnWidgetPresentedChanged(true);
+  if (pool_client_) {
+    pool_client_->OnPopupPresented();
+  }
   if (feedback.failed()) {
     return;
   }
@@ -366,6 +371,7 @@ void OmniboxPopupPresenterBase::Hide() {
   is_deferred_ = false;
   // Drop stale visual state callbacks.
   visual_state_weak_factory_.InvalidateWeakPtrs();
+  is_widget_presented_ = false;
   OnWidgetPresentedChanged(false);
 
   // Only close if UI DevTools settings allow.
@@ -974,6 +980,7 @@ void OmniboxPopupPresenterBase::OnWidgetClosed(
     views::Widget::ClosedReason closed_reason) {
   is_open_ = false;
   is_deferred_ = false;
+  is_widget_presented_ = false;
   // Drop stale visual state callbacks when the widget is closed.
   visual_state_weak_factory_.InvalidateWeakPtrs();
   if (auto* frame = GetResultsFrame()) {
@@ -1029,7 +1036,8 @@ RoundedOmniboxResultsFrame* OmniboxPopupPresenterBase::GetResultsFrame() const {
 
 void OmniboxPopupPresenterBase::DidStopLoading() {
   if (pool_client_) {
-    pool_client_->OnWebUIContentsLoaded();
+    pool_client_->OnWebUIContentsLoaded(/*can_schedule_spare=*/!IsShown() ||
+                                        is_widget_presented_);
   }
 }
 
