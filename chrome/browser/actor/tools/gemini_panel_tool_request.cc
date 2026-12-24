@@ -28,10 +28,10 @@ namespace {
 
 constexpr std::string_view kPromptGeminiPanelToolDescription =
     "Send a self-contained prompt to the Gemini side panel in Chrome. "
-    "Supports explicit Gemini or side-panel requests, image generation or "
-    "visual edits, PDF content questions, multi-site comparisons across "
-    "external sites or services, and persistent visual deliverables "
-    "(tables, multi-day itineraries, quizzes, code).";
+    "Supports explicit Gemini or side-panel requests, page, article, or video "
+    "summaries, image generation or visual edits, PDF content questions, "
+    "multi-site comparisons across external sites or services, and persistent "
+    "visual deliverables (tables, multi-day itineraries, quizzes, code).";
 constexpr std::string_view kPromptParamDescription =
     "The request, question, or prompt to send to the Gemini side panel. Must "
     "not be empty.";
