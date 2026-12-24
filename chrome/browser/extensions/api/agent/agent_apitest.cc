@@ -2770,6 +2770,27 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
             CallAgentFunction(extension->id(), "getCurrentPane", ""));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "closePane", "'p1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.createPane",
+                              "{url: 'panel.html', mode: 'hidden'}"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.createPaneFromTab",
+                              "1, {targetTabs: [2]}"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.bindToTabs", "'p1', []"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.showAsTab", "'p1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.showAsPip", "'p1'"));
+  EXPECT_EQ(
+      "Agents are not available.",
+      CallAgentFunction(extension->id(), "panes.setPaneTask", "'p1', 'c1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.getPanes", ""));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.getCurrentPane", ""));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "panes.closePane", "'p1'"));
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
@@ -2827,42 +2848,303 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentNotificationsSubNamespaceAvailable) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-// Tests that `chrome.agent.panes` is exposed alongside legacy flat
-// `chrome.agent` methods and its stubs reject with "Not implemented.".
-IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentPanesSubNamespaceAvailable) {
-  const Extension* extension = LoadAgentExtension();
+// Tests that `chrome.agent.panes` coexists with legacy flat `chrome.agent`
+// methods, drives `AgentPaneManager` end to end (create, getCurrentPane,
+// setPaneTask, bindToTabs, showAsTab, showAsPip, getPanes, createPaneFromTab,
+// closePane), and dispatches `chrome.agent.panes.onPanePresentationChanged`.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentPanesSubNamespaceLifecycle) {
+  const TabInfo base_tab = OpenTab();
+  const TabInfo second_tab = OpenTab();
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Agent Panes SubNamespace Test",
+    "manifest_version": 3,
+    "version": "0.1",
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("panel.html"),
+                     "<!doctype html><script src=\"panel.js\"></script>");
+  test_dir.WriteFile(FILE_PATH_LITERAL("panel.js"), R"(
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      if (msg && msg.type === 'get_current_pane') {
+        chrome.agent.panes.getCurrentPane().then((pane) => {
+          sendResponse({pane});
+        });
+        return true;
+      }
+    });
+    chrome.runtime.sendMessage({type: 'panel_ready'});
+  )");
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    const readyResolvers = [];
+    const queuedChanges = [];
+    const changeWaiters = [];
+    const queuedLegacyChanges = [];
+    const legacyChangeWaiters = [];
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.type === 'panel_ready' && readyResolvers.length > 0) {
+        readyResolvers.shift()();
+      }
+    });
+    chrome.agent.panes.onPanePresentationChanged.addListener((change) => {
+      if (changeWaiters.length > 0) {
+        changeWaiters.shift()(change);
+      } else {
+        queuedChanges.push(change);
+      }
+    });
+    chrome.agent.onPanePresentationChanged.addListener((change) => {
+      if (legacyChangeWaiters.length > 0) {
+        legacyChangeWaiters.shift()(change);
+      } else {
+        queuedLegacyChanges.push(change);
+      }
+    });
+    globalThis.waitForPanelReady = () =>
+      new Promise((resolve) => readyResolvers.push(resolve));
+    globalThis.nextChange = () => {
+      if (queuedChanges.length > 0) {
+        return Promise.resolve(queuedChanges.shift());
+      }
+      return new Promise((resolve) => changeWaiters.push(resolve));
+    };
+    globalThis.nextLegacyChange = () => {
+      if (queuedLegacyChanges.length > 0) {
+        return Promise.resolve(queuedLegacyChanges.shift());
+      }
+      return new Promise((resolve) => legacyChangeWaiters.push(resolve));
+    };
+  )");
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
   ASSERT_TRUE(extension);
 
-  EXPECT_EQ(
-      true,
-      ExecuteScriptInBackgroundPage(
-          extension->id(),
-          "chrome.test.sendScriptResult("
-          "typeof chrome.agent.createPane === 'function' && "
-          "typeof chrome.agent.panes === 'object' && "
-          "typeof chrome.agent.panes.onPanePresentationChanged?.addListener "
-          "=== 'function');"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.createPane",
-                              "{url: 'chat.html'}"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.createPaneFromTab",
-                              "1, {targetTabs: [2]}"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.bindToTabs", "'p1', []"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.showAsTab", "'p1'"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.showAsPip", "'p1'"));
-  EXPECT_EQ(
-      "Not implemented.",
-      CallAgentFunction(extension->id(), "panes.setPaneTask", "'p1', 't1'"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.getPanes", ""));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.getCurrentPane", ""));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "panes.closePane", "'p1'"));
+  const std::string script = base::StringPrintf(
+      R"(
+        (async () => {
+          try {
+            if (typeof chrome.agent.createPane !== 'function' ||
+                typeof chrome.agent.panes.createPane !== 'function') {
+              throw new Error('Expected legacy and namespaced APIs to coexist');
+            }
+
+            if ((await chrome.agent.panes.getCurrentPane()) !== null) {
+              throw new Error('Expected null from service worker');
+            }
+
+            await chrome.agent.setConversations([
+              {
+                id: 'task-1',
+                title: 'Task 1',
+                status: 'ongoing',
+                lastActivityTime: 1000,
+              },
+              {
+                id: 'task-2',
+                title: 'Task 2',
+                status: 'ongoing',
+                lastActivityTime: 2000,
+              },
+            ]);
+
+            const readyPromise = waitForPanelReady();
+            const created = await chrome.agent.panes.createPane({
+              url: 'panel.html',
+              mode: 'cobrowse',
+              targetTabs: [%d],
+              taskId: 'task-1',
+            });
+            if (created.mode !== 'cobrowse' ||
+                created.targetTabs.length !== 1 ||
+                created.targetTabs[0] !== %d ||
+                created.taskId !== 'task-1') {
+              throw new Error('Unexpected created pane: ' +
+                              JSON.stringify(created));
+            }
+            await readyPromise;
+
+            // Inside the pane document, getCurrentPane() resolves to itself.
+            const reply = await chrome.runtime.sendMessage(
+                {type: 'get_current_pane'});
+            if (!reply.pane || reply.pane.paneId !== created.paneId ||
+                reply.pane.taskId !== 'task-1') {
+              throw new Error('Unexpected getCurrentPane: ' +
+                              JSON.stringify(reply));
+            }
+
+            // setPaneTask updates and clears taskId.
+            const relinked =
+                await chrome.agent.panes.setPaneTask(created.paneId, 'task-2');
+            if (relinked.taskId !== 'task-2') {
+              throw new Error('Expected task-2: ' + JSON.stringify(relinked));
+            }
+            const filtered =
+                await chrome.agent.panes.getPanes({taskId: 'task-2'});
+            if (filtered.length !== 1 ||
+                filtered[0].paneId !== created.paneId) {
+              throw new Error('Unexpected getPanes(taskId): ' +
+                              JSON.stringify(filtered));
+            }
+            const cleared =
+                await chrome.agent.panes.setPaneTask(created.paneId);
+            if (cleared.taskId !== undefined) {
+              throw new Error('Expected cleared taskId: ' +
+                              JSON.stringify(cleared));
+            }
+
+            // bindToTabs([]) transitions cobrowse -> hidden and fires both the
+            // namespaced and legacy presentation-changed events.
+            const hiddenChangePromise = nextChange();
+            const hiddenLegacyChangePromise = nextLegacyChange();
+            const hidden =
+                await chrome.agent.panes.bindToTabs(created.paneId, []);
+            const hiddenChange = await hiddenChangePromise;
+            const hiddenLegacyChange = await hiddenLegacyChangePromise;
+            if (hidden.mode !== 'hidden' ||
+                hiddenChange.paneId !== created.paneId ||
+                hiddenChange.previousMode !== 'cobrowse' ||
+                hiddenChange.newMode !== 'hidden' ||
+                hiddenChange.reason !== 'api' ||
+                hiddenLegacyChange.paneId !== created.paneId ||
+                hiddenLegacyChange.newMode !== 'hidden') {
+              throw new Error('Unexpected hidden transition: ' +
+                              JSON.stringify({
+                                hidden,
+                                hiddenChange,
+                                hiddenLegacyChange,
+                              }));
+            }
+
+            // showAsTab promotes hidden -> tab, then showAsPip pops out.
+            const tabChangePromise = nextChange();
+            const asTab = await chrome.agent.panes.showAsTab(created.paneId);
+            const tabChange = await tabChangePromise;
+            if (asTab.mode !== 'tab' || typeof asTab.tabId !== 'number' ||
+                tabChange.newMode !== 'tab') {
+              throw new Error('Unexpected showAsTab: ' +
+                              JSON.stringify({asTab, tabChange}));
+            }
+
+            const pipChangePromise = nextChange();
+            const asPip = await chrome.agent.panes.showAsPip(
+                created.paneId, {bounds: {width: 420, height: 600}});
+            const pipChange = await pipChangePromise;
+            if (asPip.mode !== 'pip' || pipChange.newMode !== 'pip') {
+              throw new Error('Unexpected showAsPip: ' +
+                              JSON.stringify({asPip, pipChange}));
+            }
+
+            // closePane closes and emits closed change event.
+            const closeChangePromise = nextChange();
+            await chrome.agent.panes.closePane(created.paneId);
+            const closeChange = await closeChangePromise;
+            if (closeChange.paneId !== created.paneId ||
+                closeChange.newMode !== 'closed') {
+              throw new Error('Unexpected closeChange: ' +
+                              JSON.stringify(closeChange));
+            }
+
+            // createPaneFromTab claims an existing same-origin tab.
+            const claimReadyPromise = waitForPanelReady();
+            const extTab = await chrome.tabs.create({
+              url: chrome.runtime.getURL('panel.html'),
+              active: false,
+            });
+            await claimReadyPromise;
+            const claimed = await chrome.agent.panes.createPaneFromTab(
+                extTab.id, {targetTabs: [%d], taskId: 'task-1'});
+            if (claimed.mode !== 'cobrowse' ||
+                claimed.targetTabs.length !== 1 ||
+                claimed.targetTabs[0] !== %d ||
+                claimed.taskId !== 'task-1') {
+              throw new Error('Unexpected claimed pane: ' +
+                              JSON.stringify(claimed));
+            }
+            await chrome.agent.panes.closePane(claimed.paneId);
+
+            // Validation paths and tab-mode creation.
+            const expectReject = async (fn, label) => {
+              let rejected = false;
+              try {
+                await fn();
+              } catch (e) {
+                rejected = true;
+              }
+              if (!rejected) {
+                throw new Error('Expected rejection for: ' + label);
+              }
+            };
+            await expectReject(
+                () => chrome.agent.panes.createPane({
+                  url: 'panel.html',
+                  mode: 'pip',
+                  pipBounds: {width: 0, height: 100},
+                }),
+                'non-positive pipBounds');
+            await expectReject(
+                () => chrome.agent.panes.createPane({
+                  url: 'panel.html',
+                  mode: 'pip',
+                  pipBounds: {width: 200, height: 200, left: 10},
+                }),
+                'incomplete pipBounds origin');
+            await expectReject(
+                () => chrome.agent.panes.createPane({
+                  url: 'panel.html',
+                  mode: 'hidden',
+                  taskId: '',
+                }),
+                'empty taskId');
+            await expectReject(
+                () => chrome.agent.panes.createPane({
+                  url: 'panel.html',
+                  mode: 'hidden',
+                  taskId: 'unknown-task',
+                }),
+                'unknown taskId');
+
+            const unknownTabPanes =
+                await chrome.agent.panes.getPanes({targetTab: 999999});
+            if (unknownTabPanes.length !== 0) {
+              throw new Error('Expected [] for unknown targetTab: ' +
+                              JSON.stringify(unknownTabPanes));
+            }
+
+            const tabReadyPromise = waitForPanelReady();
+            const tabPane = await chrome.agent.panes.createPane({
+              url: 'panel.html',
+              mode: 'tab',
+              active: false,
+            });
+            await tabReadyPromise;
+            if (tabPane.mode !== 'tab' || typeof tabPane.tabId !== 'number') {
+              throw new Error('Unexpected tab-mode pane: ' +
+                              JSON.stringify(tabPane));
+            }
+            await expectReject(
+                () => chrome.agent.panes.setPaneTask(tabPane.paneId, ''),
+                'setPaneTask empty taskId');
+            await expectReject(
+                () => chrome.agent.panes.setPaneTask(
+                    tabPane.paneId, 'unknown-task'),
+                'setPaneTask unknown taskId');
+            await expectReject(
+                () => chrome.agent.panes.showAsPip(
+                    tabPane.paneId, {bounds: {width: -1, height: 100}}),
+                'showAsPip invalid bounds');
+            await chrome.agent.panes.closePane(tabPane.paneId);
+
+            chrome.test.sendScriptResult('ok');
+          } catch (error) {
+            chrome.test.sendScriptResult('error:' + (error.message || error));
+          }
+        })();
+      )",
+      base_tab.id, base_tab.id, second_tab.id, second_tab.id);
+
+  EXPECT_EQ("ok", ExecuteScriptInBackgroundPage(extension->id(), script));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

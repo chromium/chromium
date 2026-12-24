@@ -64,6 +64,7 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/values.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
+#include "chrome/browser/extensions/api/agent/agent_panes_api.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/views/agents/agent_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
@@ -1074,6 +1075,7 @@ void AgentAPI::OnPanePresentationChanged(
       browser_context_);
   EventRouter::Get(browser_context_)
       ->DispatchEventToExtension(change.agent_id, std::move(event));
+  DispatchAgentPanesPresentationChanged(browser_context_, change);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

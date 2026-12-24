@@ -5,10 +5,29 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_PANES_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_PANES_API_H_
 
+#include "build/build_config.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+namespace agents {
+struct AgentPanePresentationChange;
+}  // namespace agents
+
+namespace content {
+class BrowserContext;
+}  // namespace content
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace extensions {
+
+#if !BUILDFLAG(IS_ANDROID)
+// Dispatches `chrome.agent.panes.onPanePresentationChanged` to the owning agent
+// extension.
+void DispatchAgentPanesPresentationChanged(
+    content::BrowserContext* browser_context,
+    const agents::AgentPanePresentationChange& change);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Implements `chrome.agent.panes.createPane()`.
 class AgentPanesCreatePaneFunction : public ExtensionFunction {
