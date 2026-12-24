@@ -32,6 +32,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/webui/buildflags.h"
+
+#if BUILDFLAG(ENABLE_WEBUI_NTP)
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/ntp_prefetch_action_chips_coordinator.h"
+#endif
 
 namespace {
 
@@ -293,3 +298,107 @@ IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestOnWeb,
     testing::Mock::VerifyAndClearExpectations(controller_);
   }
 }
+
+#if BUILDFLAG(ENABLE_WEBUI_NTP)
+class ZeroSuggestPrefetchTabHelperBrowserTestWithActionChips
+    : public ZeroSuggestPrefetchTabHelperBrowserTest {
+ public:
+  ZeroSuggestPrefetchTabHelperBrowserTestWithActionChips() {
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips},
+        /*disabled_features=*/{omnibox::kZeroSuggestPrefetchingOnSRP,
+                               omnibox::kZeroSuggestPrefetchingOnWeb});
+  }
+};
+
+// Verifies that ZeroSuggestPrefetchTabHelper routes active NTP load-end and
+// reactivation through NtpPrefetchActionChipsCoordinator when
+// kZeroSuggestPrefetchActionChips is enabled, while background NTP tabs and
+// non-NTP navigations bypass the coordinator.
+IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestWithActionChips,
+                       RoutesActiveNtpThroughCoordinator) {
+  auto input_is_ntp_prefetch = [](const AutocompleteInput& input) {
+    return input.current_page_classification() ==
+               metrics::OmniboxEventProto::NTP_ZPS_PREFETCH &&
+           input.focus_type() == metrics::OmniboxFocusType::INTERACTION_FOCUS;
+  };
+
+  {
+    // Navigating to the NTP in the active tab routes through the coordinator
+    // and starts prefetching once.
+    EXPECT_CALL(*controller_,
+                StartPrefetch(testing::Truly(input_is_ntp_prefetch)))
+        .Times(1);
+    EXPECT_CALL(*controller_, Start).Times(0);
+
+    EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+        browser(), chrome::ChromeUINewTabPageURLAsGURL(),
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+    ASSERT_EQ(1, browser()->GetTabStripModel()->count());
+
+    auto* coordinator =
+        action_chips::NtpPrefetchActionChipsCoordinator::FromWebContents(
+            browser()->GetTabStripModel()->GetWebContentsAt(0));
+    ASSERT_NE(coordinator, nullptr);
+
+    testing::Mock::VerifyAndClearExpectations(controller_);
+  }
+  {
+    // Opening a background NTP tab must not attach a coordinator to the
+    // background WebContents.
+    EXPECT_CALL(*controller_,
+                StartPrefetch(testing::Truly(input_is_ntp_prefetch)))
+        .Times(1);
+    EXPECT_CALL(*controller_, Start).Times(0);
+
+    EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+        browser(), chrome::ChromeUINewTabPageURLAsGURL(),
+        ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+    ASSERT_EQ(2, browser()->GetTabStripModel()->count());
+
+    EXPECT_EQ(action_chips::NtpPrefetchActionChipsCoordinator::FromWebContents(
+                  browser()->GetTabStripModel()->GetWebContentsAt(1)),
+              nullptr);
+
+    testing::Mock::VerifyAndClearExpectations(controller_);
+  }
+  {
+    // Opening a foreground non-NTP tab bypasses the coordinator and falls
+    // through to the direct non-NTP prefetch path.
+    EXPECT_CALL(
+        *controller_,
+        StartPrefetch(testing::Truly([](const AutocompleteInput& input) {
+          return input.current_page_classification() !=
+                 metrics::OmniboxEventProto::NTP_ZPS_PREFETCH;
+        })))
+        .Times(1);
+    EXPECT_CALL(*controller_, Start).Times(0);
+
+    EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+        browser(), GURL("about:blank"),
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+    ASSERT_EQ(3, browser()->GetTabStripModel()->count());
+
+    EXPECT_EQ(action_chips::NtpPrefetchActionChipsCoordinator::FromWebContents(
+                  browser()->GetTabStripModel()->GetWebContentsAt(2)),
+              nullptr);
+
+    testing::Mock::VerifyAndClearExpectations(controller_);
+  }
+  {
+    // Switching back to the first NTP tab triggers a fresh prefetch cycle via
+    // the coordinator's OnTabActivated().
+    EXPECT_CALL(*controller_,
+                StartPrefetch(testing::Truly(input_is_ntp_prefetch)))
+        .Times(1);
+    EXPECT_CALL(*controller_, Start).Times(0);
+
+    browser()->GetTabStripModel()->ActivateTabAt(0);
+
+    testing::Mock::VerifyAndClearExpectations(controller_);
+  }
+}
+#endif  // BUILDFLAG(ENABLE_WEBUI_NTP)

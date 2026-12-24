@@ -30,6 +30,8 @@ source_set("action_chips") {
     "action_chips_handler.h",
     "action_chips_metrics.cc",
     "action_chips_metrics.h",
+    "ntp_prefetch_action_chips_coordinator.cc",
+    "ntp_prefetch_action_chips_coordinator.h",
     "remote_suggestions_service_simple.cc",
     "remote_suggestions_service_simple.h",
     "tab_id_generator.cc",
@@ -77,6 +79,8 @@ source_set("action_chips") {
   ]
   if (!is_android) {
     deps += [
+      "//chrome/browser/ui/omnibox",
+      "//chrome/browser/ui/search",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/user_education",
     ]
@@ -126,7 +130,10 @@ source_set("unit_tests") {
   # TODO(b/502297163): action_chips_handler_unittest.cc exercises the
   # TabStripModel integration, which doesn't exist on Android.
   if (!is_android) {
-    sources += [ "action_chips_handler_unittest.cc" ]
+    sources += [
+      "action_chips_handler_unittest.cc",
+      "ntp_prefetch_action_chips_coordinator_unittest.cc",
+    ]
     deps += [
       "//chrome/browser:browser_process",
       "//chrome/browser/page_load_metrics",

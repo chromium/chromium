@@ -4,6 +4,7 @@
 
 import("//build/config/features.gni")
 import("//extensions/buildflags/buildflags.gni")
+import("//ui/webui/webui_features.gni")
 
 source_set("prefetch") {
   public = [ "chrome_prefetch_manager.h" ]
@@ -166,7 +167,12 @@ if (!is_android) {
       "//chrome/browser/ui/search",
       "//components/omnibox/browser",
       "//components/omnibox/common",
+      "//third_party/metrics_proto",
+      "//ui/webui:buildflags",
     ]
+    if (enable_webui_ntp) {
+      deps += [ "//chrome/browser/ui/webui/new_tab_page/action_chips" ]
+    }
   }
 
   source_set("browser_tests") {
@@ -224,6 +230,10 @@ if (!is_android) {
       "//services/device/public/cpp:test_support",
       "//services/network:test_support",
       "//ui/views",
+      "//ui/webui:buildflags",
     ]
+    if (enable_webui_ntp) {
+      deps += [ "//chrome/browser/ui/webui/new_tab_page/action_chips" ]
+    }
   }
 }

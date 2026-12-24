@@ -41,7 +41,7 @@ class ZeroSuggestPrefetchTabHelper : public content::WebContentsObserver {
   // Starts an autocomplete prefetch request so that zero-prefix providers can
   // optionally start a prefetch request to warm up the their underlying
   // service(s) and/or optionally cache their otherwise async response.
-  void StartPrefetch();
+  void StartPrefetch(bool is_tab_activation);
 
   const raw_ref<tabs::TabInterface> tab_;
   base::CallbackListSubscription will_discard_contents_subscription_;
