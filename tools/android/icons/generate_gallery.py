@@ -317,11 +317,9 @@ def _collect_png_entries(
   *,
   start_id: int,
   roots: Optional[tuple[str, ...]],
-  symbol_url_template: str,
   codesearch_url_template: str,
   badges: dict[str, list[str]],
   build_cache: dict[pathlib.Path, list[tuple[str, str]]],
-  known_symbols: Optional[set[str]] = None,
 ) -> list[dict[str, Any]]:
   """Groups density-bucketed drawable PNGs into logical gallery entries."""
   png_files = icon_utils.find_android_png_files(repo_root, roots=roots)
@@ -406,14 +404,6 @@ def _collect_png_entries(
         }
       )
 
-    symbol_name = icon_utils.infer_symbol_name(
-      stem, known_symbols=known_symbols
-    )
-    symbol_url = (
-      symbol_url_template.format(name=urllib.parse.quote(symbol_name, safe=''))
-      if symbol_name and symbol_url_template
-      else ''
-    )
     cs_url = (
       codesearch_url_template.format(
         path=urllib.parse.quote(rel_path, safe='/')
@@ -452,8 +442,8 @@ def _collect_png_entries(
         'rootTint': None,
         'isNight': all('night' in p.parent.name.split('-') for p in variants),
         'isLarge': False,
-        'symbolName': symbol_name,
-        'symbolUrl': symbol_url,
+        'symbolName': None,
+        'symbolUrl': '',
         'codeSearchUrl': cs_url,
         'fingerprint': None,
         'duplicates': [],
@@ -483,8 +473,6 @@ def collect_gallery_entries(
   """Scans Android <vector> XMLs and logical drawable PNGs."""
   resolver = icon_utils.ColorResolver.from_repo(repo_root, roots=roots)
   dimen_resolver = icon_utils.DimenResolver.from_repo(repo_root, roots=roots)
-  loaded_symbols = icon_utils.load_valid_symbol_names(repo_root)
-  known_symbols = loaded_symbols or None
   files = icon_utils.find_android_vector_files(repo_root, roots=roots)
   badges = badges_map or {}
   build_cache: dict[pathlib.Path, list[tuple[str, str]]] = {}
@@ -517,14 +505,13 @@ def collect_gallery_entries(
     if info.fingerprint and not info.is_large:
       fp_to_paths[info.fingerprint].append(rel_path)
 
-    if info.metadata and info.metadata.name:
-      symbol_name = info.metadata.name
-    elif info.is_large or info.category in ('multi-color', 'fixed-color'):
-      symbol_name = None
-    else:
-      symbol_name = icon_utils.infer_symbol_name(
-        info.resource_name, info.metadata, known_symbols=known_symbols
+    symbol_name = (
+      info.metadata.name
+      if (
+        info.metadata and info.metadata.name and info.metadata.style != 'custom'
       )
+      else None
+    )
     symbol_url = (
       symbol_url_template.format(name=urllib.parse.quote(symbol_name, safe=''))
       if symbol_name and symbol_url_template
@@ -605,11 +592,9 @@ def collect_gallery_entries(
     repo_root,
     start_id=next_id,
     roots=roots,
-    symbol_url_template=symbol_url_template,
     codesearch_url_template=codesearch_url_template,
     badges=badges,
     build_cache=build_cache,
-    known_symbols=known_symbols,
   )
   entries.extend(png_entries)
   entries.sort(key=lambda e: (e['section'], e['name'], e['path']))

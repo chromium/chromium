@@ -11,7 +11,6 @@ always verify produced output.
 from collections import defaultdict
 import dataclasses
 import hashlib
-import json
 import os
 import pathlib
 import re
@@ -1435,40 +1434,6 @@ def classify_location(rel_path: str) -> str:
   return 'outside_canonical'
 
 
-def infer_symbol_name(
-  resource_name: str,
-  metadata: Optional[IconMetadata] = None,
-  known_symbols: Optional[set[str]] = None,
-) -> Optional[str]:
-  """Returns the Google Symbols query name from metadata or resource name.
-
-  When `known_symbols` is provided (from tools/resources/icon_checker/
-  icon_list.json), untagged drawables only return a symbol name if the inferred
-  stem matches a known Google Symbol. Explicit `<!-- icon: name=... -->`
-  provenance always takes precedence.
-  """
-  if metadata and metadata.name:
-    return metadata.name
-  if metadata and metadata.style == 'custom':
-    return None
-  stem = resource_name
-  if stem.startswith('ic_sys_'):
-    stem = stem[len('ic_sys_') :]
-  elif stem.startswith('ic_'):
-    stem = stem[len('ic_') :]
-  elif stem.startswith('outline_'):
-    stem = stem[len('outline_') :]
-  stem = re.sub(r'_(?:\d+dp|\d+px)$', '', stem)
-  stem = re.sub(
-    r'_(?:filled|fill|white|black|grey|blue|accent1|custom)$', '', stem
-  )
-  if not stem:
-    return None
-  if known_symbols is not None:
-    return stem if stem in known_symbols else None
-  return stem
-
-
 @dataclasses.dataclass(frozen=True)
 class VectorInfo:
   """Parsed summary of an Android <vector> drawable XML file."""
@@ -1725,15 +1690,3 @@ def build_fingerprint_index(
       rel = fpath.relative_to(repo_root).as_posix()
       index[fp].append(rel)
   return dict(index)
-
-
-def load_valid_symbol_names(repo_root: pathlib.Path) -> set[str]:
-  """Loads valid Material/Google Symbol names from icon_list.json if present."""
-  icon_list_path = repo_root / 'tools/resources/icon_checker/icon_list.json'
-  if not icon_list_path.is_file():
-    return set()
-  try:
-    data = json.loads(icon_list_path.read_text(encoding='utf-8'))
-    return set(data.get('icons', ()))
-  except (OSError, json.JSONDecodeError):
-    return set()

@@ -24,14 +24,6 @@ import generate_gallery  # noqa: E402
 
 class GenerateGalleryTest(unittest.TestCase):
   def _create_fake_repo(self, root: pathlib.Path) -> None:
-    # Known Google Symbols list for symbol-link gating.
-    checker_dir = root / 'tools/resources/icon_checker'
-    checker_dir.mkdir(parents=True)
-    (checker_dir / 'icon_list.json').write_text(
-      json.dumps({'icons': ['close', 'arrow_back']}),
-      encoding='utf-8',
-    )
-
     # Color palette and dimens for @color/ and @dimen/ resolution.
     values_dir = root / 'ui/android/java/res/values'
     values_dir.mkdir(parents=True)
@@ -115,6 +107,7 @@ class GenerateGalleryTest(unittest.TestCase):
     unlisted_dir = root / 'components/unlisted_feature/java/res/drawable'
     unlisted_dir.mkdir(parents=True)
     (unlisted_dir / 'ic_unlisted.xml').write_text(
+      '<!-- icon: name=foo style=custom -->\n'
       '<vector xmlns:android="http://schemas.android.com/apk/res/android"'
       ' android:width="24dp" android:height="24dp"'
       ' android:viewportWidth="24" android:viewportHeight="24">'
@@ -279,10 +272,14 @@ class GenerateGalleryTest(unittest.TestCase):
         ['chrome/android/java/res/drawable/legacy_close.xml'],
       )
       self.assertEqual(by_name['ic_arrow_back_24dp']['section'], 'ui_icons')
+      self.assertIsNone(by_name['ic_arrow_back_24dp']['symbolName'])
+      self.assertEqual(by_name['ic_arrow_back_24dp']['symbolUrl'], '')
       self.assertEqual(
         by_name['ic_arrow_back_24dp']['gnTarget'],
         '//ui/android:ui_icons_resources',
       )
+      self.assertIsNone(by_name['legacy_close']['symbolName'])
+      self.assertEqual(by_name['legacy_close']['symbolUrl'], '')
       self.assertEqual(
         by_name['legacy_close']['gnTarget'],
         '//chrome/android:chrome_app_java_resources',
@@ -291,8 +288,11 @@ class GenerateGalleryTest(unittest.TestCase):
         by_name['onboarding_illustration']['gnTarget'],
         '//chrome/android:chrome_app_java_resources',
       )
-      # Unlisted file under ancestor BUILD.gn must stay unresolved ('').
+      # Unlisted file under ancestor BUILD.gn must stay unresolved (''), and
+      # style=custom must suppress Google Symbols links even when name= is set.
       self.assertEqual(by_name['ic_unlisted']['gnTarget'], '')
+      self.assertIsNone(by_name['ic_unlisted']['symbolName'])
+      self.assertEqual(by_name['ic_unlisted']['symbolUrl'], '')
       self.assertEqual(by_name['onboarding_illustration']['section'], 'large')
       self.assertEqual(by_name['onboarding_illustration']['symbolUrl'], '')
       self.assertIn('#0b57d0', by_name['onboarding_illustration']['svg'])

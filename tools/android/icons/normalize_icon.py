@@ -1267,7 +1267,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         copyright_year=datetime.date.today().year,
         metadata=meta,
       )
-      symbol_to_validate = args.name or clean_name
 
     elif args.svg:
       svg_text = pathlib.Path(args.svg).read_text(encoding='utf-8')
@@ -1295,7 +1294,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         copyright_year=datetime.date.today().year,
         metadata=meta,
       )
-      symbol_to_validate = args.name
 
     else:
       xml_path = pathlib.Path(args.input_xml)
@@ -1314,23 +1312,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         fill=(1 if args.fill else None),
         rond=args.rond if args.rond != DEFAULT_ROND else None,
       )
-      parsed_meta = icon_utils.parse_icon_metadata(normalized)
-      symbol_to_validate = parsed_meta.name if parsed_meta else args.name
 
   except (ValueError, RuntimeError, OSError) as exc:
     print(f'Error: {exc}', file=sys.stderr)
     return 1
-
-  # Soft-validate symbol name against icon_list.json.
-  if symbol_to_validate and mode != 'custom':
-    valid_names = icon_utils.load_valid_symbol_names(repo_root)
-    if valid_names and symbol_to_validate not in valid_names:
-      print(
-        f'Warning: Symbol "{symbol_to_validate}" was not found in '
-        'tools/resources/icon_checker/icon_list.json (some newer GS2 or '
-        'internal symbols may not be listed yet).',
-        file=sys.stderr,
-      )
 
   out_path: Optional[pathlib.Path] = None
   if args.in_place:

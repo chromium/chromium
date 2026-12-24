@@ -440,25 +440,6 @@ class ColorAndSvgConversionTest(unittest.TestCase):
     self.assertNotIn('stop-color="none"', svg)
     self.assertNotIn('light-dark(none', svg)
 
-  def test_infer_symbol_name_gates_on_known_symbols(self):
-    known = {'close', 'arrow_back'}
-    self.assertEqual(
-      icon_utils.infer_symbol_name('ic_close_24dp', known_symbols=known),
-      'close',
-    )
-    self.assertIsNone(
-      icon_utils.infer_symbol_name(
-        'viridian_color_palette', known_symbols=known
-      )
-    )
-    explicit = icon_utils.IconMetadata(name='custom_gs2_sym', style='gs2')
-    self.assertEqual(
-      icon_utils.infer_symbol_name(
-        'ic_custom_gs2_sym_24dp', explicit, known_symbols=known
-      ),
-      'custom_gs2_sym',
-    )
-
 
 class LocationAndInspectionTest(unittest.TestCase):
   def test_classify_location(self):
