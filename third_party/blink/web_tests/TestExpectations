@@ -2546,6 +2546,9 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
+external/wpt/html/semantics/interactive-elements/the-dialog-element/showmodal-iframe-removed-in-beforetoggle.tentative.html [ Crash ]
+[ Android ] external/wpt/webdriver/tests/bidi/script/get_realms/get_realms.py [ Failure ]
+virtual/dialog-close-when-open-removed-disabled/external/wpt/html/semantics/interactive-elements/the-dialog-element/showmodal-iframe-removed-in-beforetoggle.tentative.html [ Crash ]
 crbug.com/600118643 external/wpt/webdriver/tests/bidi/browsing_context/locate_nodes/closed_shadow_root.py [ Failure ]
 crbug.com/600118643 external/wpt/webdriver/tests/bidi/script/call_function/await_promise.py [ Failure ]
 crbug.com/600118643 external/wpt/webdriver/tests/bidi/script/call_function/invalid.py [ Failure ]
