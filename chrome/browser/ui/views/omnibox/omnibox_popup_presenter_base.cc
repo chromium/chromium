@@ -625,6 +625,11 @@ base::ScopedClosureRunner OmniboxPopupPresenterBase::BlockReleaseForTesting() {
       weak_factory_.GetWeakPtr()));
 }
 
+bool OmniboxPopupPresenterBase::IsWidgetPresentedForTesting() const {
+  CHECK_IS_TEST();
+  return is_widget_presented_;
+}
+
 // static
 OmniboxPopupPresenterBase::WebUIContentCreationStrategy
 OmniboxPopupPresenterBase::GetWebUIContentCreationStrategy(

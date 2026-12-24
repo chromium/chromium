@@ -308,6 +308,8 @@ source_set("test_support") {
   testonly = true
 
   sources = [
+    "omnibox_popup_spare_test_base.cc",
+    "omnibox_popup_spare_test_base.h",
     "omnibox_popup_view_views_test.cc",
     "omnibox_popup_view_views_test.h",
     "test_location_bar.cc",
@@ -319,6 +321,7 @@ source_set("test_support") {
   public_deps = [
     ":omnibox",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/autocomplete",
     "//chrome/browser/themes",
     "//chrome/browser/themes:test_support",
@@ -331,6 +334,7 @@ source_set("test_support") {
     "//chrome/test/base:in_process_browser_test",
     "//components/omnibox/browser",
     "//components/omnibox/common",
+    "//components/omnibox/common:features",
     "//ui/native_theme:test_support",
     "//ui/views",
   ]
@@ -338,7 +342,9 @@ source_set("test_support") {
   deps = [
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/webui/omnibox_popup",
+    "//content/public/browser",
     "//content/test:test_support",
+    "//testing/gtest",
     "//ui/base",
     "//ui/base/interaction:test_support",
   ]
@@ -409,6 +415,7 @@ source_set("browser_tests") {
     "//components/content_settings/core/common",
     "//components/contextual_search:prefs",
     "//components/contextual_search:public",
+    "//components/input",
     "//components/keyed_service/content",
     "//components/omnibox/browser",
     "//components/omnibox/browser:test_support",

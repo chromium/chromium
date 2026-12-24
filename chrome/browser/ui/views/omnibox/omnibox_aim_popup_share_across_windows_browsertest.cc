@@ -3,12 +3,19 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/language_tag.h"
+#include "base/location.h"
+#include "base/metrics/field_trial_params.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -20,26 +27,34 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_delegate.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_spare_test_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_factory.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_aim_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
+#include "components/input/native_web_keyboard_event.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/variations/service/variations_service.h"
+#include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 namespace {
 
@@ -354,4 +369,118 @@ IN_PROC_BROWSER_TEST_F(OmniboxAimPopupShareAcrossWindowsBrowserTest,
       ->DropIdleWebUIContents();
 
   EXPECT_FALSE(GetAimPresenter(browser())->GetWebUIContent());
+}
+
+// With `kOmniboxAimPopupDeferCreation` set to on-demand and `spare_popup`
+// enabled, registering the AI Mode presenter on startup does not preload a
+// detached spare.
+class OmniboxAimPopupSparePopupDeferralBrowserTest
+    : public SparePopupTestBase<OmniboxAimPopupShareAcrossWindowsBrowserTest> {
+ public:
+  OmniboxAimPopupSparePopupDeferralBrowserTest() {
+    InitSpareFeatures(
+        {}, {{omnibox::kOmniboxAimPopupDeferCreation,
+              {{omnibox::kOmniboxAimPopupCreateOnFirstPresentation.name,
+                "false"}}}});
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OmniboxAimPopupSparePopupDeferralBrowserTest,
+                       OnDemandAimDoesNotPreloadSpareOnStartup) {
+  BrowserWindowInterface* other_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(GetAimPresenter(browser()));
+  ASSERT_TRUE(GetAimPresenter(other_browser));
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+
+  OmniboxPopupWebUIPool* pool =
+      OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile());
+  EXPECT_FALSE(GetContents(GetAimPresenter(browser())));
+  EXPECT_FALSE(GetContents(GetAimPresenter(other_browser)));
+  EXPECT_FALSE(pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kAim));
+}
+
+// A detached AI Mode spare popup matches
+// `OmniboxAimPopupWebUIContent::EscClosesUI()`: Escape is passed through to
+// WebUI under full WebUI omnibox so draft text is preserved, and closes the UI
+// directly otherwise.
+class OmniboxAimPopupSparePopupEscClosesUIBrowserTest
+    : public SparePopupTestBase<OmniboxAimPopupShareAcrossWindowsBrowserTest>,
+      public testing::WithParamInterface<bool> {
+ public:
+  OmniboxAimPopupSparePopupEscClosesUIBrowserTest() {
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {omnibox::kOmniboxKeepOpenOnFileSelection, {}}};
+    std::vector<base::test::FeatureRef> disabled;
+    if (IsFullWebUI()) {
+      enabled.emplace_back(omnibox::internal::kWebUIOmniboxFullPopup,
+                           base::FieldTrialParams());
+    } else {
+      disabled.push_back(omnibox::internal::kWebUIOmniboxFullPopup);
+    }
+    InitSpareFeatures({}, std::move(enabled), std::move(disabled));
+  }
+
+ protected:
+  bool IsFullWebUI() const { return GetParam(); }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         OmniboxAimPopupSparePopupEscClosesUIBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "FullWebUIOn" : "FullWebUIOff";
+                         });
+
+IN_PROC_BROWSER_TEST_P(OmniboxAimPopupSparePopupEscClosesUIBrowserTest,
+                       DetachedAimSpareMatchesEscClosesUI) {
+  // Open a second window before showing so an empty host exists to trigger
+  // spare preloading without activating after the spare finishes loading.
+  BrowserWindowInterface* other_browser =
+      CreateBrowser(browser()->GetProfile());
+  ui_test_utils::WaitUntilBrowserBecomeActive(other_browser);
+  // Hold the blocker before showing so focus loss from parallel test processes
+  // on the shared display cannot close the popup before it finishes loading.
+  std::unique_ptr<OmniboxPopupDeactivationBlocker> busy_blocker =
+      GetAimPresenter(browser())->CreateDeactivationBlocker();
+  ASSERT_TRUE(busy_blocker);
+  content::WebContents* first_contents = ShowLoadedAimPopup(browser());
+  ASSERT_TRUE(GetAimPresenter(browser())->IsShown());
+  ASSERT_EQ(GetAimPresenter(browser())->GetWebUIContent()->EscClosesUI(),
+            !IsFullWebUI());
+
+  OmniboxPopupWebUIPool* pool =
+      OmniboxPopupWebUIPoolFactory::GetForProfile(browser()->GetProfile());
+  content::WebContents* spare_contents =
+      WaitForLoadedSpare(pool, OmniboxPopupState::kAim, first_contents);
+  ASSERT_TRUE(spare_contents);
+
+  SetPopupState(other_browser, OmniboxPopupState::kAim);
+  GetAimPresenter(other_browser)->Show();
+  ASSERT_EQ(GetContents(GetAimPresenter(other_browser)), spare_contents);
+  ASSERT_TRUE(GetAimPresenter(other_browser)->IsShown());
+
+  input::NativeWebKeyboardEvent esc_event(
+      blink::WebInputEvent::Type::kRawKeyDown,
+      blink::WebInputEvent::kNoModifiers, base::TimeTicks::Now());
+  esc_event.windows_key_code = ui::VKEY_ESCAPE;
+  const content::KeyboardEventProcessingResult result =
+      GetAimPresenter(other_browser)
+          ->GetWebUIContent()
+          ->contents_wrapper()
+          ->PreHandleKeyboardEvent(spare_contents, esc_event);
+  if (IsFullWebUI()) {
+    EXPECT_EQ(result, content::KeyboardEventProcessingResult::NOT_HANDLED);
+    EXPECT_TRUE(GetAimPresenter(other_browser)->IsShown());
+  } else {
+    EXPECT_EQ(result, content::KeyboardEventProcessingResult::HANDLED);
+    EXPECT_FALSE(GetAimPresenter(other_browser)->IsShown());
+  }
+
+  HideAimPopup(other_browser);
+  busy_blocker.reset();
+  HideAimPopup(browser());
 }

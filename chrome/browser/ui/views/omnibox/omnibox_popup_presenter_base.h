@@ -193,6 +193,9 @@ class OmniboxPopupPresenterBase
   // runner is destroyed, so tests can pin a popup to its window.
   base::ScopedClosureRunner BlockReleaseForTesting();
 
+  // Returns whether the current show has presented a frame on screen.
+  bool IsWidgetPresentedForTesting() const;
+
   // Called when the browser window that hosts this popup presents a frame
   // after `CreateWebUIContentAfterWindowPresentation()`. If the WebUI content
   // does not exist yet, posts a task that creates it. Later calls do nothing.
