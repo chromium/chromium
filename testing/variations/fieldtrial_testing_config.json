@@ -10525,6 +10525,7 @@
                     "name": "Enabled",
                     "enable_features": [
                         "ActorExecuteJsIsolatedWorldCsp",
+                        "ActorExecuteJsIsolatedWorldTrustedTypes",
                         "ActorExecuteJsTool",
                         "ActorInterceptJavaScriptDialogs"
                     ]
