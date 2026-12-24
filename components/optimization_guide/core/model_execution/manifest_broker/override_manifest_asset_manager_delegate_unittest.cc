@@ -35,7 +35,7 @@ class MockAssetManager : public ManifestAssetManagerDelegate::AssetManager {
               (override));
   MOCK_METHOD(void,
               OnAssetUninstalled,
-              (const std::string& public_key),
+              (const std::string& public_key, bool files_remaining),
               (override));
   MOCK_METHOD(void,
               InstallerRegistered,

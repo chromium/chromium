@@ -101,6 +101,8 @@ class TestManifestAssetManagerComponentState final {
     bool has_background_update_requested = false;
     // Number of times RegisterOnDemandComponent was called for this key.
     int registration_count = 0;
+    // Number of times `Uninstall()` was called for this key.
+    int uninstall_count = 0;
   };
 
   TestManifestAssetManagerComponentState();
@@ -147,6 +149,11 @@ class TestManifestAssetManagerComponentState final {
   void SetDeferRegistrationCallbacks(bool defer) {
     defer_registration_callbacks_ = defer;
   }
+
+  // Sets whether simulated uninstalls report leftover files.
+  void set_uninstall_leaves_files(bool leaves_files) {
+    uninstall_leaves_files_ = leaves_files;
+  }
   // Runs deferred callbacks for the given public key.
   void RunPendingRegistrations(const std::string& public_key);
   void RunPendingRegistrations(Registration& registration);
@@ -192,6 +199,8 @@ class TestManifestAssetManagerComponentState final {
   // Returns how many times RegisterOnDemandComponent was called for
   // `public_key`.
   int GetRegistrationCount(const std::string& public_key) const;
+  // Returns how many times `Uninstall()` was called for `public_key`.
+  int GetUninstallCount(const std::string& public_key) const;
 
   //////////////////////
   // Test assertions  //
@@ -283,6 +292,8 @@ class TestManifestAssetManagerComponentState final {
 
   // Whether to defer calling OnInstallerRegistered/OnAssetUninstalled.
   bool defer_registration_callbacks_ = false;
+  // Whether simulated uninstalls report that leftover files remain on disk.
+  bool uninstall_leaves_files_ = false;
   // Whether the simulated network connection is metered.
   bool is_connection_metered_ = false;
   // The simulated state of CUS registrations for on-demand components.

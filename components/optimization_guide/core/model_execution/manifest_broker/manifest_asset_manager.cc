@@ -5,6 +5,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,16 +13,19 @@
 #include <vector>
 
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/observer_list.h"
 #include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
@@ -34,8 +38,12 @@
 #include "base/version.h"
 #include "build/branding_buildflags.h"
 #include "components/optimization_guide/core/model_execution/component_download_observer.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/disk_space_status.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest_solution_factory.h"
+#include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
@@ -46,6 +54,7 @@
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 
 namespace optimization_guide {
 
@@ -62,6 +71,9 @@ BASE_FEATURE_PARAM(base::TimeDelta,
 namespace {
 // Delay to give consumers time to unload the model before it's deleted.
 constexpr base::TimeDelta kUninstallDelay = base::Seconds(1);
+// Delay and attempts for retrying an uninstall that left files behind.
+constexpr base::TimeDelta kUninstallRetryDelay = base::Minutes(5);
+constexpr int kMaxUninstallRetries = 3;
 
 // Step delay before polling for the given recovery-time checkpoint (cumulative
 // checkpoints at 10m, 30m, 1h, 2h, 6h, 24h, then every 24h).
@@ -1014,9 +1026,14 @@ void ManifestAssetManager::UpdateRegistrations() {
               free_space->InGiB());
         }
       }
-      if (context.NeedsCleanup()) {
-        ledger_->SetUninstalling(public_key,
-                                 RecordUninstallReason(context, component));
+      const auto retry_it = uninstall_retries_.find(public_key);
+      const bool is_retry = retry_it != uninstall_retries_.end();
+      if (context.NeedsCleanup() &&
+          (!is_retry || !retry_it->second.suppress_uninstall)) {
+        const Manifest::UninstallReason uninstall_reason =
+            is_retry ? Manifest::UninstallReason::kUnknown
+                     : RecordUninstallReason(context, component);
+        ledger_->SetUninstalling(public_key, uninstall_reason);
         OnReadyComponentStateChanged();
 
         // Uninstall the component which will delete the model files, after a
@@ -1035,6 +1052,7 @@ void ManifestAssetManager::UpdateRegistrations() {
 
     if (!context.is_registered() ||
         context.requested_version() != component->target_version()) {
+      uninstall_retries_.erase(public_key);
       ledger_->SetRegistering(public_key, component->target_version());
       OnReadyComponentStateChanged();
       delegate_->RegisterOnDemandComponent(
@@ -1075,9 +1093,48 @@ void ManifestAssetManager::UninstallComponent(const std::string& public_key) {
   delegate_->Uninstall(public_key);
 }
 
-void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
+ManifestAssetManager::UninstallRetryState::UninstallRetryState() = default;
+ManifestAssetManager::UninstallRetryState::UninstallRetryState(
+    UninstallRetryState&&) noexcept = default;
+ManifestAssetManager::UninstallRetryState&
+ManifestAssetManager::UninstallRetryState::operator=(
+    UninstallRetryState&&) noexcept = default;
+ManifestAssetManager::UninstallRetryState::~UninstallRetryState() = default;
+
+void ManifestAssetManager::ScheduleUninstallRetry(
+    const std::string& public_key) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Don't retry right away since the files are likely still in use. After the
+  // last attempt, the next startup retries since the asset still needs cleanup.
+  UninstallRetryState& retry_state = uninstall_retries_[public_key];
+  retry_state.suppress_uninstall = true;
+  if (retry_state.retry_count >= kMaxUninstallRetries) {
+    retry_state.timer.reset();
+    return;
+  }
+  ++retry_state.retry_count;
+  if (!retry_state.timer) {
+    retry_state.timer = std::make_unique<base::OneShotTimer>();
+  }
+  retry_state.timer->Start(FROM_HERE, kUninstallRetryDelay,
+                           base::BindOnce(&ManifestAssetManager::RetryUninstall,
+                                          base::Unretained(this), public_key));
+}
+
+void ManifestAssetManager::RetryUninstall(const std::string& public_key) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (auto it = uninstall_retries_.find(public_key);
+      it != uninstall_retries_.end()) {
+    it->second.suppress_uninstall = false;
+  }
+  UpdateRegistrations();
+}
+
+void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key,
+                                              bool files_remaining) {
   TRACE_EVENT("optimization_guide", "ManifestAssetManager::OnAssetUninstalled",
-              perfetto::Flow::FromPointer(this), "public_key", public_key);
+              perfetto::Flow::FromPointer(this), "public_key", public_key,
+              "files_remaining", files_remaining);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const ComponentContext* context = ledger_->GetContext(public_key);
   if (!context) {
@@ -1089,6 +1146,14 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
   // else (e.g. the component updater unregistering the component).
   const bool was_installed = ledger_->SetUninstallComplete(public_key);
   OnReadyComponentStateChanged();
+  if (files_remaining && !context->is_registering()) {
+    // Keep the asset marked for cleanup so the leftover files are deleted by a
+    // later attempt instead of staying on disk until the next startup.
+    ledger_->SetOrphaned(public_key, /*version=*/std::nullopt);
+    ScheduleUninstallRetry(public_key);
+  } else {
+    uninstall_retries_.erase(public_key);
+  }
   const proto::OnDemandComponent* component =
       manifest().GetAssetByPublicKey(public_key);
   if (component) {

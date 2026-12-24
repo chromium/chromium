@@ -48,6 +48,7 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
+#include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
@@ -1006,6 +1007,195 @@ TEST_F(ManifestAssetManagerTest, RegisterWhileUninstallPending) {
       model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled, true);
   task_environment_.FastForwardBy(base::Seconds(2));
   EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+}
+
+TEST_F(ManifestAssetManagerTest, RetriesUninstallWhenFilesRemain) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  // The first uninstall leaves files behind. Fast forward less than the retry
+  // delay.
+  component_state_.set_uninstall_leaves_files(true);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 1);
+
+  // The uninstall is retried after a delay, and not again once it succeeds.
+  component_state_.set_uninstall_leaves_files(false);
+  task_environment_.FastForwardBy(base::Minutes(5) + base::Seconds(2));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 2);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 2);
+}
+
+TEST_F(ManifestAssetManagerTest, StopsRetryingUninstallAfterMaxAttempts) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  // Every uninstall leaves files behind, so it is retried three times.
+  component_state_.set_uninstall_leaves_files(true);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 4);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ReenablingDuringUninstallBackoffClearsRetryState) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  // First uninstall leaves files behind and starts the 5-minute retry backoff.
+  component_state_.set_uninstall_leaves_files(true);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 1);
+
+  // Re-enabling during the backoff cancels the pending retry timer and clears
+  // suppression.
+  task_environment_.FastForwardBy(base::Minutes(2));
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled, true);
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  // A subsequent uninstall starts immediately without being suppressed by the
+  // prior backoff or triggered early by the cancelled timer.
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 2);
+
+  // Advancing past the original 5-minute deadline does not fire a stale timer.
+  task_environment_.FastForwardBy(base::Minutes(4));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 2);
+
+  // The new 5-minute retry timer fires on schedule.
+  component_state_.set_uninstall_leaves_files(false);
+  task_environment_.FastForwardBy(base::Minutes(1) + base::Seconds(10));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 3);
+  EXPECT_TRUE(component_state_.IsUninstalled(asset.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ReenablingAfterMaxUninstallRetriesAllowsFutureUninstall) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  // Exhaust all in-session uninstall retries.
+  component_state_.set_uninstall_leaves_files(true);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 4);
+
+  // Re-enabling clears the exhausted retry state so a later uninstall runs.
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled, true);
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  component_state_.set_uninstall_leaves_files(false);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 5);
+  EXPECT_TRUE(component_state_.IsUninstalled(asset.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       UninstallRetriesRecordUninstallReasonOnceWhenAbsentFromManifest) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  base::HistogramTester histogram_tester;
+  component_state_.set_uninstall_leaves_files(true);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 4);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
+      Manifest::UninstallReason::kDisallowedByUser, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       UninstallRetriesRecordUninstallReasonOnceWhenInManifest) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  base::HistogramTester histogram_tester;
+  component_state_.set_uninstall_leaves_files(true);
+  manifest_broker_state_->UninstallModels();
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 4);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
+      Manifest::UninstallReason::kUserRequested, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       RetriesUninstallOnNextStartupAfterMaxAttempts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kScanForOrphanedManifestAssets);
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+
+  // Exhaust all in-session uninstall retries while files remain on disk.
+  component_state_.set_uninstall_leaves_files(true);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 4);
+  EXPECT_FALSE(component_state_.IsUninstalled(asset.public_key));
+
+  // Restarting in a new session retries cleanup of the persisted uninstalling
+  // asset.
+  SimulateShutdown();
+  component_state_.set_uninstall_leaves_files(false);
+  Startup();
+  task_environment_.FastForwardBy(base::Seconds(10));
+  EXPECT_EQ(component_state_.GetUninstallCount(asset.public_key), 1);
+  EXPECT_TRUE(component_state_.IsUninstalled(asset.public_key));
 }
 
 TEST_F(ManifestAssetManagerTest, ExternalUninstallOfReadyAssetReregisters) {

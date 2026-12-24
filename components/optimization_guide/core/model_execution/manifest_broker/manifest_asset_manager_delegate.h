@@ -91,8 +91,10 @@ class ManifestAssetManagerDelegate : public ManifestMonitorDelegate {
                               const base::Version& version,
                               const base::FilePath& install_dir) = 0;
 
-    // Called when a component has been completely uninstalled.
-    virtual void OnAssetUninstalled(const std::string& public_key) = 0;
+    // Called when a component uninstall finishes. `files_remaining` is true if
+    // some of its files could not be deleted.
+    virtual void OnAssetUninstalled(const std::string& public_key,
+                                    bool files_remaining) = 0;
 
     // Called when the component installer has finished registering the asset.
     // When an existing version is found on disk during registration, this must

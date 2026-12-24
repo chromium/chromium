@@ -159,6 +159,18 @@ std::optional<base::Version> InferInstalledComponentVersion(
   return inferred_version;
 }
 
+bool HasRemainingVersionDir(const base::FilePath& base_dir) {
+  base::FileEnumerator enumerator(base_dir, /*recursive=*/false,
+                                  base::FileEnumerator::DIRECTORIES);
+  for (base::FilePath path = enumerator.Next(); !path.empty();
+       path = enumerator.Next()) {
+    if (base::Version(path.BaseName().MaybeAsASCII()).IsValid()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::vector<optimization_guide::ManifestAssetManagerDelegate::InstalledAsset>
 FindInstalledAssetsOnDisk(const base::FilePath& component_install_dir) {
   std::vector<optimization_guide::ManifestAssetManagerDelegate::InstalledAsset>
@@ -273,11 +285,18 @@ class ManifestAssetInstallerPolicy final : public ComponentInstallerPolicy {
   }
 
   void OnCustomUninstall() override {
+    // Report leftover version directories, e.g. when the on-device model
+    // service still had files open on Windows, so the uninstall can be retried.
+    base::FilePath components_dir;
+    const bool files_remaining =
+        base::PathService::Get(component_updater::DIR_COMPONENT_USER,
+                               &components_dir) &&
+        HasRemainingVersionDir(components_dir.Append(GetRelativeInstallDir()));
     content::GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE,
         base::BindOnce(&optimization_guide::ManifestAssetManagerDelegate::
                            AssetManager::OnAssetUninstalled,
-                       asset_manager_, public_key_hex_));
+                       asset_manager_, public_key_hex_, files_remaining));
   }
 
   void OnVersionDirectoryDeleteResult(VersionDirectoryDeleteReason reason,

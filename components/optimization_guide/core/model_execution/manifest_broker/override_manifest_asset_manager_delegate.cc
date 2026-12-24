@@ -5,13 +5,16 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/override_manifest_asset_manager_delegate.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 #include "components/update_client/update_client_errors.h"
 
 namespace optimization_guide {
@@ -116,7 +119,8 @@ void OverrideManifestAssetManagerDelegate::Uninstall(
   if (asset_manager_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&AssetManager::OnAssetUninstalled,
-                                  asset_manager_, public_key_hex));
+                                  asset_manager_, public_key_hex,
+                                  /*files_remaining=*/false));
   }
 }
 

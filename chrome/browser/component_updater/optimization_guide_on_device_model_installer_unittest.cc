@@ -80,7 +80,7 @@ class MockAssetManager : public AssetManager {
               (override));
   MOCK_METHOD(void,
               OnAssetUninstalled,
-              (const std::string& public_key),
+              (const std::string& public_key, bool files_remaining),
               (override));
   MOCK_METHOD(void,
               InstallerRegistered,
@@ -702,7 +702,8 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
   ASSERT_TRUE(registered.Wait());
 
   base::test::TestFuture<void> uninstalled;
-  EXPECT_CALL(asset_manager, OnAssetUninstalled(kValidPublicKeyHex))
+  EXPECT_CALL(asset_manager,
+              OnAssetUninstalled(kValidPublicKeyHex, /*files_remaining=*/false))
       .WillOnce([&] { uninstalled.SetValue(); });
   delegate->Uninstall(kValidPublicKeyHex);
   ASSERT_TRUE(uninstalled.Wait());
@@ -761,7 +762,8 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
 
   ASSERT_TRUE(base::DeletePathRecursively(v2_dir));
   base::test::TestFuture<void> uninstalled;
-  EXPECT_CALL(asset_manager, OnAssetUninstalled(kValidPublicKeyHex))
+  EXPECT_CALL(asset_manager,
+              OnAssetUninstalled(kValidPublicKeyHex, /*files_remaining=*/true))
       .WillOnce([&] { uninstalled.SetValue(); });
   delegate->Uninstall(kValidPublicKeyHex);
   ASSERT_TRUE(uninstalled.Wait());
@@ -890,6 +892,85 @@ INSTANTIATE_TEST_SUITE_P(,
                          ManifestAssetManagerDelegateManifestReadyTest,
                          testing::Bool());
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
+       UninstallReportsNoFilesRemainingAfterCleanRemoval) {
+  base::ScopedPathOverride path_override(DIR_COMPONENT_USER);
+  base::FilePath install_dir;
+  ASSERT_TRUE(base::PathService::Get(DIR_COMPONENT_USER, &install_dir));
+
+  base::FilePath component_dir =
+      install_dir.Append(FILE_PATH_LITERAL("OptGuideManifestModel"))
+          .AppendASCII(kValidPublicKeyHex);
+  base::FilePath version_dir = component_dir.AppendASCII("1.0.0.0");
+  ASSERT_TRUE(base::CreateDirectory(version_dir));
+  ASSERT_TRUE(base::WriteFile(version_dir.AppendASCII("weights.bin"), "data"));
+  // Non-versioned metadata files left in the component base directory should
+  // not be reported as remaining model files.
+  ASSERT_TRUE(base::WriteFile(component_dir.AppendASCII(".DS_Store"), "meta"));
+
+  testing::StrictMock<MockAssetManager> asset_manager;
+  auto delegate = CreateManifestAssetManagerDelegate();
+  delegate->SetAssetManager(asset_manager.GetWeakPtr());
+
+  base::test::TestFuture<bool> uninstalled;
+  EXPECT_CALL(asset_manager, OnAssetUninstalled(kValidPublicKeyHex, _))
+      .WillOnce([&](const std::string&, bool files_remaining) {
+        uninstalled.SetValue(files_remaining);
+      });
+  delegate->Uninstall(kValidPublicKeyHex);
+
+  EXPECT_FALSE(uninstalled.Get());
+  EXPECT_FALSE(base::DirectoryExists(version_dir));
+}
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
+       UninstallReportsFilesRemainingWhenVersionDirCannotBeDeleted) {
+#if BUILDFLAG(IS_POSIX)
+  if (geteuid() == 0) {
+    GTEST_SKIP();
+  }
+#endif
+
+  base::ScopedPathOverride path_override(DIR_COMPONENT_USER);
+  base::FilePath install_dir;
+  ASSERT_TRUE(base::PathService::Get(DIR_COMPONENT_USER, &install_dir));
+
+  base::FilePath version_dir =
+      install_dir.Append(FILE_PATH_LITERAL("OptGuideManifestModel"))
+          .AppendASCII(kValidPublicKeyHex)
+          .AppendASCII("1.0.0.0");
+  ASSERT_TRUE(base::CreateDirectory(version_dir));
+  base::FilePath weights_path = version_dir.AppendASCII("weights.bin");
+  ASSERT_TRUE(base::WriteFile(weights_path, "data"));
+
+#if BUILDFLAG(IS_POSIX)
+  ASSERT_TRUE(base::SetPosixFilePermissions(version_dir, 0555));
+  base::ScopedClosureRunner restore_permissions(base::BindOnce(
+      [](base::FilePath dir) { base::SetPosixFilePermissions(dir, 0755); },
+      version_dir));
+#elif BUILDFLAG(IS_WIN)
+  base::File locked_file(weights_path,
+                         base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(locked_file.IsValid());
+#endif
+
+  testing::StrictMock<MockAssetManager> asset_manager;
+  auto delegate = CreateManifestAssetManagerDelegate();
+  delegate->SetAssetManager(asset_manager.GetWeakPtr());
+
+  base::test::TestFuture<bool> uninstalled;
+  EXPECT_CALL(asset_manager, OnAssetUninstalled(kValidPublicKeyHex, _))
+      .WillOnce([&](const std::string&, bool files_remaining) {
+        uninstalled.SetValue(files_remaining);
+      });
+  delegate->Uninstall(kValidPublicKeyHex);
+
+  EXPECT_TRUE(uninstalled.Get());
+  EXPECT_TRUE(base::DirectoryExists(version_dir));
+}
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
 
 class ManifestProviderInstallationTest : public testing::TestWithParam<bool> {};
 

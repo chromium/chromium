@@ -11,6 +11,7 @@
 
 #include "base/byte_size.h"
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
@@ -26,6 +27,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 #include "components/optimization_guide/core/model_execution/test/fake_component_update_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace optimization_guide {
 
@@ -110,6 +112,7 @@ class TestManifestAssetManagerComponentState::DelegateImpl final
     registration.target.public_key_hex = public_key_hex;
     registration.target.version = std::nullopt;
     registration.pending_uninstall = true;
+    ++registration.uninstall_count;
 
     if (!state_->defer_registration_callbacks_) {
       state_->RunPendingRegistrations(registration);
@@ -337,13 +340,16 @@ void TestManifestAssetManagerComponentState::RunPendingRegistrations(
   }
   if (registration.pending_uninstall) {
     registration.pending_uninstall = false;
-    installed_components_.erase(registration.target.public_key_hex);
+    if (!uninstall_leaves_files_) {
+      installed_components_.erase(registration.target.public_key_hex);
+    }
     if (manager_) {
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE,
           base::BindOnce(
               &ManifestAssetManagerDelegate::AssetManager::OnAssetUninstalled,
-              manager_, registration.target.public_key_hex));
+              manager_, registration.target.public_key_hex,
+              uninstall_leaves_files_));
     }
   }
 }
@@ -491,7 +497,7 @@ void TestManifestAssetManagerComponentState::SimulateExternalUninstall(
       FROM_HERE,
       base::BindOnce(
           &ManifestAssetManagerDelegate::AssetManager::OnAssetUninstalled,
-          manager_, public_key));
+          manager_, public_key, /*files_remaining=*/false));
 }
 
 void TestManifestAssetManagerComponentState::SimulateDownloadFailed(
@@ -529,6 +535,12 @@ int TestManifestAssetManagerComponentState::GetRegistrationCount(
     const std::string& public_key) const {
   auto it = registrations_.find(public_key);
   return it == registrations_.end() ? 0 : it->second.registration_count;
+}
+
+int TestManifestAssetManagerComponentState::GetUninstallCount(
+    const std::string& public_key) const {
+  auto it = registrations_.find(public_key);
+  return it == registrations_.end() ? 0 : it->second.uninstall_count;
 }
 
 bool TestManifestAssetManagerComponentState::IsRegistered(
