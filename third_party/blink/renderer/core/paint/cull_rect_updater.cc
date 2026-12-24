@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/core/paint/cull_rect_updater.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -40,6 +43,25 @@ using FragmentCullRects = OverriddenCullRectScope::FragmentCullRects;
 // special painting. The current cull rects will be saved during the update,
 // and will be restored when we exit the OverriddenCullRectScope.
 Vector<FragmentCullRects>* g_original_cull_rects = nullptr;
+
+// Returns the old cull rect and shrink mode for updating a fragment's cull
+// rect, applying hysteresis to repaint-triggered proactive updates when
+// enabled.
+std::pair<std::optional<CullRect>, CullRect::ShrinkMode>
+ComputeOldCullRectForUpdate(bool force_proactive_update,
+                            bool needs_repaint,
+                            const CullRect& current_rect) {
+  if (force_proactive_update) {
+    return {std::nullopt, CullRect::ShrinkMode::kPreserve};
+  }
+  if (needs_repaint) {
+    if (RuntimeEnabledFeatures::ProactiveCullRectUpdateHysteresisEnabled()) {
+      return {current_rect, CullRect::ShrinkMode::kAllowShrink};
+    }
+    return {std::nullopt, CullRect::ShrinkMode::kPreserve};
+  }
+  return {current_rect, CullRect::ShrinkMode::kPreserve};
+}
 
 void SetLayerNeedsRepaintOnCullRectChange(PaintLayer& layer) {
   if (layer.PreviousPaintResult() == kMayBeClippedByCullRect ||
@@ -502,14 +524,13 @@ CullRect CullRectUpdater::ComputeFragmentCullRect(
   }
 
   if (*parent_state != local_state) {
-    std::optional<CullRect> old_cull_rect;
-    // Not using |old_cull_rect| will force the cull rect to be updated
-    // (skipping |ChangedEnough|) in |ApplyPaintProperties|.
-    if (!ShouldProactivelyUpdate(context, layer))
-      old_cull_rect = fragment.GetCullRect();
-    bool expanded =
-        cull_rect->ApplyPaintProperties(root_state_, *parent_state, local_state,
-                                        old_cull_rect, expansion_ratio_);
+    auto [old_cull_rect, shrink_mode] = ComputeOldCullRectForUpdate(
+        context.current.force_proactive_update ||
+            layer.ForcesProactiveCullRectUpdate(),
+        layer.SelfOrDescendantNeedsRepaint(), fragment.GetCullRect());
+    bool expanded = cull_rect->ApplyPaintProperties(
+        root_state_, *parent_state, local_state, old_cull_rect,
+        expansion_ratio_, shrink_mode);
     if (expanded && fragment.GetCullRect() != *cull_rect) {
       context.current.force_proactive_update = true;
     }
@@ -526,14 +547,13 @@ CullRect CullRectUpdater::ComputeFragmentContentsCullRect(
   CullRect contents_cull_rect = cull_rect;
   auto contents_state = fragment.ContentsProperties().Unalias();
   if (contents_state != local_state) {
-    std::optional<CullRect> old_contents_cull_rect;
-    // Not using |old_cull_rect| will force the cull rect to be updated
-    // (skipping |CullRect::ChangedEnough|) in |ApplyPaintProperties|.
-    if (!ShouldProactivelyUpdate(context, layer))
-      old_contents_cull_rect = fragment.GetContentsCullRect();
+    auto [old_contents_cull_rect, shrink_mode] = ComputeOldCullRectForUpdate(
+        context.current.force_proactive_update ||
+            layer.ForcesProactiveCullRectUpdate(),
+        layer.SelfOrDescendantNeedsRepaint(), fragment.GetContentsCullRect());
     bool expanded = contents_cull_rect.ApplyPaintProperties(
         root_state_, local_state, contents_state, old_contents_cull_rect,
-        expansion_ratio_);
+        expansion_ratio_, shrink_mode);
     if (expanded && fragment.GetContentsCullRect() != contents_cull_rect)
       context.current.force_proactive_update = true;
   }
@@ -542,15 +562,19 @@ CullRect CullRectUpdater::ComputeFragmentContentsCullRect(
 
 bool CullRectUpdater::ShouldProactivelyUpdate(const Context& context,
                                               const PaintLayer& layer) const {
-  if (context.current.force_proactive_update)
+  if (context.current.force_proactive_update ||
+      layer.ForcesProactiveCullRectUpdate()) {
     return true;
+  }
 
   // If we will repaint anyway, proactively refresh cull rect. A sliding
   // window (aka hysteresis, see: CullRect::ChangedEnough()) is used to
   // avoid frequent cull rect updates because they force a repaint (see:
-  // |CullRectUpdater::SetFragmentCullRects|). Proactively updating the cull
-  // rect resets the sliding window which will minimize the need to update
-  // the cull rect again.
+  // `CullRectUpdater::SetFragmentCullRects`). When
+  // ProactiveCullRectUpdateHysteresis is enabled, repaint-triggered updates
+  // keep hysteresis in ComputeOldCullRectForUpdate() (with
+  // ShrinkMode::kAllowShrink), while ShouldProactivelyUpdate() still drives
+  // subtree traversal so shrinking reaches repainting descendants.
   return layer.SelfOrDescendantNeedsRepaint();
 }
 
@@ -609,14 +633,14 @@ void CullRectUpdater::PaintPropertiesChanged(
     PaintLayer* layer = To<LayoutBoxModelObject>(object).Layer();
     layer->SetNeedsCullRectUpdate();
 
-    // For change of scroll properties (e.g. contents rect), SetNeedsRepaint to
-    // force proactive update of cull rect because the ChangedEnough logic
-    // doesn't apply. In most cases, other code paths also SetNeedsRepaint
-    // on such changes, but not for the case where a containing-block-order
-    // descendant causing the change is not a paint-order descendant of the
-    // scroller.
+    // For change of scroll properties (e.g. contents rect), force a proactive
+    // cull rect update bypassing ChangedEnough(), and call SetNeedsRepaint().
+    // In most cases, other code paths also SetNeedsRepaint on such changes,
+    // but not for the case where a containing-block-order descendant causing
+    // the change is not a paint-order descendant of the scroller.
     if (properties_changed.scroll_changed >=
         PaintPropertyChangeType::kChangedOnlySimpleValues) {
+      layer->SetForcesProactiveCullRectUpdate();
       layer->SetNeedsRepaint();
     }
 

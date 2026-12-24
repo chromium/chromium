@@ -2883,6 +2883,14 @@ void PaintLayer::SetForcesChildrenCullRectUpdate() {
   }
 }
 
+void PaintLayer::SetForcesProactiveCullRectUpdate() {
+  if (forces_proactive_cull_rect_update_) {
+    return;
+  }
+  forces_proactive_cull_rect_update_ = true;
+  SetNeedsCullRectUpdate();
+}
+
 void PaintLayer::SetDescendantNeedsCullRectUpdate() {
   for (auto* layer = this; layer; layer = layer->Parent()) {
     if (layer->descendant_needs_cull_rect_update_)

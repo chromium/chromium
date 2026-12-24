@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/platform/graphics/paint/cull_rect.h"
 
+#include <optional>
+#include <utility>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/testing/paint_property_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
@@ -30,12 +33,14 @@ class CullRectTest : public testing::Test, private CullRectTestConfig {
     return cull_rect.ApplyScrollTranslation(t, t, expansion_ratio_);
   }
 
-  bool ChangedEnough(const gfx::Rect& old_rect,
-                     const gfx::Rect& new_rect,
-                     const std::optional<gfx::Rect>& bounds = std::nullopt,
-                     const std::pair<bool, bool>& expanded = {true, true}) {
+  bool ChangedEnough(
+      const gfx::Rect& old_rect,
+      const gfx::Rect& new_rect,
+      const std::optional<gfx::Rect>& bounds = std::nullopt,
+      const std::pair<bool, bool>& expanded = {true, true},
+      CullRect::ShrinkMode shrink_mode = CullRect::ShrinkMode::kPreserve) {
     return CullRect(new_rect).ChangedEnough(expanded, CullRect(old_rect),
-                                            bounds, t0(), 1.f);
+                                            bounds, t0(), 1.f, shrink_mode);
   }
 
   float expansion_ratio_ = 1.f;
@@ -497,6 +502,50 @@ TEST_F(CullRectTest, ChangedEnoughNotExpanded) {
                             {true, false}));
   EXPECT_TRUE(ChangedEnough(old_rect, gfx::Rect(100, 100, 300, 200),
                             std::nullopt, {true, false}));
+}
+
+// Verifies ShrinkMode::kAllowShrink hysteresis thresholds (512px default),
+// partial scroll+shrink overlap, empty rect, and expansion-bounds clipping
+// against ShrinkMode::kPreserve.
+TEST_F(CullRectTest, ChangedEnoughAllowShrink) {
+  const gfx::Rect old_rect(0, 0, 400, 7000);
+
+  // Shrink within or equal to the 512px threshold (7000 -> 6488) stays false;
+  // shrinking by 513px (7000 -> 6487) crosses the threshold.
+  EXPECT_FALSE(ChangedEnough(old_rect, gfx::Rect(0, 0, 400, 6600), std::nullopt,
+                             {true, true}, CullRect::ShrinkMode::kAllowShrink));
+  EXPECT_FALSE(ChangedEnough(old_rect, gfx::Rect(0, 0, 400, 6488), std::nullopt,
+                             {true, true}, CullRect::ShrinkMode::kAllowShrink));
+  EXPECT_TRUE(ChangedEnough(old_rect, gfx::Rect(0, 0, 400, 6487), std::nullopt,
+                            {true, true}, CullRect::ShrinkMode::kAllowShrink));
+
+  // Sub-threshold shift stays false, while a large shrink updates.
+  EXPECT_FALSE(ChangedEnough(old_rect, gfx::Rect(0, 32, 400, 7000),
+                             std::nullopt, {true, true},
+                             CullRect::ShrinkMode::kAllowShrink));
+  EXPECT_TRUE(ChangedEnough(old_rect, gfx::Rect(0, 0, 400, 4400), std::nullopt,
+                            {true, true}, CullRect::ShrinkMode::kAllowShrink));
+
+  // Partial overlap where the leading edge shrinks past 512px (y: 0 -> 600)
+  // triggers even though the trailing edge grows by less than 512px.
+  EXPECT_TRUE(ChangedEnough(old_rect, gfx::Rect(0, 600, 400, 6600),
+                            std::nullopt, {true, true},
+                            CullRect::ShrinkMode::kAllowShrink));
+
+  // Shrinking to empty triggers under kAllowShrink; kPreserve keeps old_rect.
+  EXPECT_TRUE(ChangedEnough(old_rect, gfx::Rect(), std::nullopt, {true, true},
+                            CullRect::ShrinkMode::kAllowShrink));
+  EXPECT_FALSE(ChangedEnough(old_rect, gfx::Rect(0, 0, 400, 4400), std::nullopt,
+                             {true, true}, CullRect::ShrinkMode::kPreserve));
+
+  // Shrinking below expansion_bounds updates under kAllowShrink even when the
+  // delta (200px) is under 512px, but not under kPreserve.
+  const gfx::Rect small_old_rect(0, 0, 400, 4400);
+  const gfx::Rect shrunk_bounds(0, 0, 400, 4200);
+  EXPECT_TRUE(ChangedEnough(small_old_rect, shrunk_bounds, shrunk_bounds,
+                            {false, true}, CullRect::ShrinkMode::kAllowShrink));
+  EXPECT_FALSE(ChangedEnough(small_old_rect, shrunk_bounds, shrunk_bounds,
+                             {false, true}, CullRect::ShrinkMode::kPreserve));
 }
 
 TEST_F(CullRectTest, ApplyPaintPropertiesWithoutClipScroll) {

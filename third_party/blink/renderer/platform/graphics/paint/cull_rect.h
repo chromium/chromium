@@ -47,16 +47,26 @@ class PLATFORM_EXPORT CullRect {
   // the cull rect is in the space of the parent the transform node.
   void ApplyTransform(const TransformPaintPropertyNode&);
 
+  enum class ShrinkMode {
+    kPreserve,
+    kAllowShrink,
+  };
+
   // Similar to the above but also applies clips and expands for all directly
   // composited transforms (including scrolling and non-scrolling ones).
-  // |root| is used to calculate the expansion distance in the local space,
+  // `root` is used to calculate the expansion distance in the local space,
   // to make the expansion distance approximately the same in the root space.
+  // When `old_cull_rect` is provided, hysteresis keeps the old rect unless the
+  // change exceeds the threshold; `ShrinkMode::kAllowShrink` additionally
+  // allows shrinking when the rect contracts beyond that threshold or extends
+  // past the expansion bounds.
   // Returns whether the cull rect has been expanded.
   bool ApplyPaintProperties(const PropertyTreeState& root,
                             const PropertyTreeState& source,
                             const PropertyTreeState& destination,
                             const std::optional<CullRect>& old_cull_rect,
-                            float expansion_ratio);
+                            float expansion_ratio,
+                            ShrinkMode shrink_mode = ShrinkMode::kPreserve);
 
   const gfx::Rect& Rect() const { return rect_; }
 
@@ -90,7 +100,8 @@ class PLATFORM_EXPORT CullRect {
                      const CullRect& old_cull_rect,
                      const std::optional<gfx::Rect>& expansion_bounds,
                      const TransformPaintPropertyNode& local_transform,
-                     float expansion_ratio) const;
+                     float expansion_ratio,
+                     ShrinkMode shrink_mode = ShrinkMode::kPreserve) const;
 
   gfx::Rect rect_;
 };

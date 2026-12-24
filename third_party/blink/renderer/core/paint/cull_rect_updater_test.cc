@@ -8,6 +8,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/paint/paint_controller_paint_test.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 namespace blink {
 
@@ -1208,6 +1209,120 @@ TEST_F(CullRectUpdaterTest, OverscrollAreaCullRect) {
                        .GetContentsCullRect();
   EXPECT_TRUE(cull_rect.Rect().Contains(gfx::Rect(-100, 0, 100, 100)))
       << cull_rect.Rect().ToString();
+}
+
+// Verifies that repaint-triggered updates keep cull rect hysteresis across
+// sub-threshold scroll, large expansion, and large shrink-back phases.
+TEST_F(CullRectUpdaterTest, ProactiveUpdateHysteresisSkipsSmallScroll) {
+  ScopedProactiveCullRectUpdateHysteresisForTest feature_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <div id="scroller" style="width: 400px; height: 400px; overflow: scroll">
+      <div style="height: 12000px"></div>
+    </div>
+  )HTML");
+  auto* scroller = GetElementById("scroller");
+  const gfx::Rect initial_rect = GetContentsCullRect("scroller").Rect();
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 4400), initial_rect);
+
+  // Sub-threshold scroll with repaint keeps the initial cull rect.
+  scroller->scrollToForTesting(0, 32);
+  GetPaintLayerByElementId("scroller")->SetNeedsRepaint();
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(initial_rect, GetContentsCullRect("scroller").Rect());
+
+  // Scrolling past the 512px hysteresis threshold expands the cull rect.
+  scroller->scrollToForTesting(0, 600);
+  GetPaintLayerByElementId("scroller")->SetNeedsRepaint();
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 5000), GetContentsCullRect("scroller").Rect());
+
+  // Scrolling back past the threshold shrinks the cull rect on repaint.
+  scroller->scrollToForTesting(0, 0);
+  GetPaintLayerByElementId("scroller")->SetNeedsRepaint();
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(initial_rect, GetContentsCullRect("scroller").Rect());
+}
+
+TEST_F(CullRectUpdaterTest,
+       ProactiveUpdateWithoutHysteresisUpdatesSmallScroll) {
+  ScopedProactiveCullRectUpdateHysteresisForTest feature_disabled(false);
+  SetBodyInnerHTML(R"HTML(
+    <div id="scroller" style="width: 400px; height: 400px; overflow: scroll">
+      <div style="height: 12000px"></div>
+    </div>
+  )HTML");
+  auto* scroller = GetElementById("scroller");
+
+  scroller->scrollToForTesting(0, 32);
+  GetPaintLayerByElementId("scroller")->SetNeedsRepaint();
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 4432), GetContentsCullRect("scroller").Rect());
+}
+
+// Verifies that descendant repaints inside a stacking-context scroller respect
+// hysteresis when enabled and update immediately when disabled.
+TEST_F(CullRectUpdaterTest,
+       ProactiveUpdateHysteresisSkipsSmallScrollForDescendantRepaint) {
+  ScopedProactiveCullRectUpdateHysteresisForTest feature_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <div id="scroller"
+         style="position: relative; z-index: 0; width: 400px; height: 400px;
+                overflow: scroll">
+      <div id="child" style="position: relative; height: 12000px"></div>
+    </div>
+  )HTML");
+  auto* scroller = GetElementById("scroller");
+  auto* scroller_layer = GetPaintLayerByElementId("scroller");
+  const gfx::Rect initial_rect = GetContentsCullRect("scroller").Rect();
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 4400), initial_rect);
+
+  scroller->scrollToForTesting(0, 32);
+  GetPaintLayerByElementId("child")->SetNeedsRepaint();
+  EXPECT_FALSE(scroller_layer->SelfNeedsRepaint());
+  EXPECT_TRUE(scroller_layer->DescendantNeedsRepaint());
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(initial_rect, GetContentsCullRect("scroller").Rect());
+
+  // Verify the same descendant repaint updates when the feature is disabled.
+  ScopedProactiveCullRectUpdateHysteresisForTest feature_disabled(false);
+  GetPaintLayerByElementId("child")->SetNeedsRepaint();
+  EXPECT_FALSE(scroller_layer->SelfNeedsRepaint());
+  EXPECT_TRUE(scroller_layer->DescendantNeedsRepaint());
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 4432), GetContentsCullRect("scroller").Rect());
+}
+
+TEST_F(CullRectUpdaterTest,
+       ProactiveUpdateHysteresisForcesUpdateOnScrollPropertyChange) {
+  ScopedProactiveCullRectUpdateHysteresisForTest feature_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <div id="scroller" style="width: 400px; height: 400px; overflow: scroll">
+      <div id="contents" style="position: relative; height: 12000px"></div>
+    </div>
+  )HTML");
+  auto* scroller = GetElementById("scroller");
+  const gfx::Rect initial_rect = GetContentsCullRect("scroller").Rect();
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 4400), initial_rect);
+
+  // A small scroll alone does not cross the hysteresis threshold.
+  scroller->scrollToForTesting(0, 300);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(initial_rect, GetContentsCullRect("scroller").Rect());
+
+  // Changing scroll properties (contents rect) must still bypass ChangedEnough
+  // even when the pending scroll delta is below the hysteresis threshold.
+  GetElementById("contents")
+      ->setAttribute(html_names::kStyleAttr,
+                     AtomicString("position: relative; height: 12100px"));
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_EQ(gfx::Rect(0, 0, 400, 4700), GetContentsCullRect("scroller").Rect());
 }
 
 }  // namespace blink

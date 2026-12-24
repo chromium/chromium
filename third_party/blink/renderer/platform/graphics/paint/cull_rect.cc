@@ -278,7 +278,8 @@ bool CullRect::ApplyPaintProperties(
     const PropertyTreeState& source,
     const PropertyTreeState& destination,
     const std::optional<CullRect>& old_cull_rect,
-    float expansion_ratio) {
+    float expansion_ratio,
+    ShrinkMode shrink_mode) {
   // The caller should check this before calling this function.
   DCHECK_NE(source, destination);
 
@@ -320,7 +321,7 @@ bool CullRect::ApplyPaintProperties(
     *this = Infinite();
     return root != source && root != destination &&
            ApplyPaintProperties(root, root, destination, old_cull_rect,
-                                expansion_ratio);
+                                expansion_ratio, shrink_mode);
   }
 
   // These are either the source transform/clip or the last scroll
@@ -427,7 +428,7 @@ bool CullRect::ApplyPaintProperties(
 
   if (old_cull_rect &&
       !ChangedEnough(expanded, *old_cull_rect, expansion_bounds,
-                     destination.Transform(), expansion_ratio)) {
+                     destination.Transform(), expansion_ratio, shrink_mode)) {
     rect_ = old_cull_rect->Rect();
     DVLOG(3) << "!ChangedEnough, use old cull rect: " << rect_.ToString();
   }
@@ -439,7 +440,8 @@ bool CullRect::ChangedEnough(const std::pair<bool, bool>& expanded,
                              const CullRect& old_cull_rect,
                              const std::optional<gfx::Rect>& expansion_bounds,
                              const TransformPaintPropertyNode& local_transform,
-                             float expansion_ratio) const {
+                             float expansion_ratio,
+                             ShrinkMode shrink_mode) const {
   const auto& new_rect = Rect();
   const auto& old_rect = old_cull_rect.Rect();
   if (old_rect.IsEmpty() && new_rect.IsEmpty()) {
@@ -456,17 +458,35 @@ bool CullRect::ChangedEnough(const std::pair<bool, bool>& expanded,
     return true;
   }
 
-  if (old_rect.Contains(new_rect)) {
+  if (old_rect.Contains(new_rect) && shrink_mode != ShrinkMode::kAllowShrink) {
     return false;
+  }
+
+  const int min_distance =
+      ChangedEnoughMinimumDistance(local_transform, expansion_ratio);
+  auto shrunk_enough = [&]() {
+    if (new_rect.IsEmpty() ||
+        (expansion_bounds && !expansion_bounds->Contains(old_rect))) {
+      return true;
+    }
+    auto new_rect_with_threshold = new_rect;
+    new_rect_with_threshold.Outset(min_distance);
+    return !new_rect_with_threshold.Contains(old_rect);
+  };
+
+  if (old_rect.Contains(new_rect)) {
+    return shrunk_enough();
   }
   if (old_rect.IsEmpty()) {
     return true;
   }
 
   auto old_rect_with_threshold = old_rect;
-  old_rect_with_threshold.Outset(
-      ChangedEnoughMinimumDistance(local_transform, expansion_ratio));
+  old_rect_with_threshold.Outset(min_distance);
   if (!old_rect_with_threshold.Contains(new_rect)) {
+    return true;
+  }
+  if (shrink_mode == ShrinkMode::kAllowShrink && shrunk_enough()) {
     return true;
   }
 

@@ -6019,6 +6019,12 @@
       base_feature: "none",
     },
     {
+      // Applies CullRect::ChangedEnough() hysteresis to repaint-triggered
+      // proactive cull rect updates while still allowing proactive shrinking
+      // when the cull rect shrinks beyond the hysteresis distance.
+      name: "ProactiveCullRectUpdateHysteresis",
+    },
+    {
       // Validates ProcessingInstruction attribute names/values and
       // Document.createProcessingInstruction() targets against XML 1.0 Fifth
       // Edition Name and Char productions.

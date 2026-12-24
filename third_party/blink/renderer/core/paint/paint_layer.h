@@ -474,6 +474,9 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
   bool ForcesChildrenCullRectUpdate() const {
     return forces_children_cull_rect_update_;
   }
+  bool ForcesProactiveCullRectUpdate() const {
+    return forces_proactive_cull_rect_update_;
+  }
   bool DescendantNeedsCullRectUpdate() const {
     return descendant_needs_cull_rect_update_;
   }
@@ -482,10 +485,12 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
   }
   void SetNeedsCullRectUpdate();
   void SetForcesChildrenCullRectUpdate();
+  void SetForcesProactiveCullRectUpdate();
   void SetDescendantNeedsCullRectUpdate();
   void ClearNeedsCullRectUpdate() {
     needs_cull_rect_update_ = false;
     forces_children_cull_rect_update_ = false;
+    forces_proactive_cull_rect_update_ = false;
     descendant_needs_cull_rect_update_ = false;
   }
 
@@ -754,6 +759,7 @@ class CORE_EXPORT PaintLayer : public GarbageCollected<PaintLayer>,
 
   unsigned needs_cull_rect_update_ : 1;
   unsigned forces_children_cull_rect_update_ : 1;
+  unsigned forces_proactive_cull_rect_update_ : 1 = false;
   // True if any descendant needs cull rect update.
   unsigned descendant_needs_cull_rect_update_ : 1;
 
