@@ -1097,6 +1097,39 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                   .Set("otherHeadingColors", ToCssColor(heading_color))));
     }
 
+    {
+      // With the refresh, the theme snapshot caption uses
+      // on-secondary-container. Without it, it uses secondary foreground.
+      SCOPED_TRACE("theme_snapshot_caption");
+      const SkColor caption_color =
+          refresh_enabled()
+              ? colors.GetColor(ui::kColorSysOnSecondaryContainer)
+              : colors.GetColor(kColorSidePanelCardSecondaryForeground);
+      EXPECT_EQ(ToCssColor(caption_color),
+                content::EvalJs(
+                    contents,
+                    content::JsReplace(
+                        R"(
+                  (async (timeoutMs) => {
+                    const deadline = performance.now() + timeoutMs;
+                    let title = null;
+                    while (!title && performance.now() < deadline) {
+                      title = document.querySelector('customize-chrome-app')
+                          ?.shadowRoot
+                          ?.querySelector('customize-chrome-appearance')
+                          ?.shadowRoot
+                          ?.querySelector('customize-chrome-theme-snapshot')
+                          ?.shadowRoot?.querySelector('.theme-title');
+                      if (!title) {
+                        await new Promise((resolve) => setTimeout(resolve, 50));
+                      }
+                    }
+                    return title ? getComputedStyle(title).color : '';
+                  })($1))",
+                        static_cast<double>(
+                            TestTimeouts::action_timeout().InMilliseconds()))));
+    }
+
     // Closes Customize Chrome, so that it opens again in the next color mode.
     // An open page would only switch after refetching its colors
     // asynchronously, while a new one has them once it has loaded.

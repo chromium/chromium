@@ -120,14 +120,15 @@ cr-ripple {
   }
 
   .image-background .theme-title {
-    color: var(--color-sys-on-surface);
 <if expr="is_android">
-    /* Clank's TextMediumThick. */
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
+    /* Clank's TextSmall. */
+    color: var(--color-sys-on-secondary-container);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
 </if>
 <if expr="not is_android">
+    color: var(--color-sys-on-surface);
     font-size: 12px;
     line-height: 18px;
 </if>
