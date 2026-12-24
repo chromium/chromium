@@ -25,6 +25,7 @@
 #include "android_webview/browser/aw_feature_list_creator.h"
 #include "android_webview/browser/aw_http_auth_handler.h"
 #include "android_webview/browser/aw_http_cache_manager.h"
+#include "android_webview/browser/aw_media_observer.h"
 #include "android_webview/browser/aw_policy_blocklist_service_factory.h"
 #include "android_webview/browser/aw_settings.h"
 #include "android_webview/browser/aw_speech_recognition_manager_delegate.h"
@@ -1637,6 +1638,10 @@ bool AwContentBrowserClient::IsClipboardPasteAllowed(
     return true;
   }
   return render_frame_host->IsFocused();
+}
+
+content::MediaObserver* AwContentBrowserClient::GetMediaObserver() {
+  return &AwMediaObserver::GetInstance();
 }
 
 }  // namespace android_webview

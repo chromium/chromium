@@ -80,6 +80,7 @@ public class AwMediaCaptureControllerTest extends AwParameterizedTest {
 
     private TestWebServer mTestWebServer;
     private String mMediaPageUrl;
+    private TestAwContentsClient mContentsClient;
 
     public AwMediaCaptureControllerTest(AwSettingsMutation param) {
         mActivityTestRule = new AwActivityTestRule(param.getMutation());
@@ -100,7 +101,7 @@ public class AwMediaCaptureControllerTest extends AwParameterizedTest {
     }
 
     private AwContents createGrantingAwContents() throws Exception {
-        TestAwContentsClient client =
+        mContentsClient =
                 new TestAwContentsClient() {
                     @Override
                     public void onPermissionRequest(AwPermissionRequest request) {
@@ -108,7 +109,9 @@ public class AwMediaCaptureControllerTest extends AwParameterizedTest {
                     }
                 };
         AwContents awContents =
-                mActivityTestRule.createAwTestContainerViewOnMainSync(client).getAwContents();
+                mActivityTestRule
+                        .createAwTestContainerViewOnMainSync(mContentsClient)
+                        .getAwContents();
         AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
         return awContents;
     }
@@ -122,7 +125,7 @@ public class AwMediaCaptureControllerTest extends AwParameterizedTest {
     @Feature({"AndroidWebView"})
     @SmallTest
     @CommandLineFlags.Add(ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM)
-    public void testMultipleListenersAndStop() throws Throwable {
+    public void testMultipleListenersTrackChangesAndStop() throws Throwable {
         AwContents awContents = createGrantingAwContents();
         AwMediaCaptureController controller = awContents.getMediaCaptureController();
         RecordingListener listener1 = new RecordingListener();
@@ -147,18 +150,24 @@ public class AwMediaCaptureControllerTest extends AwParameterizedTest {
         Assert.assertEquals(audioVideo, listener2.getEvent(0));
         pollTitleAs("capturing", awContents);
 
-        // Remove listener2 (second removal is a no-op) before stopping capture.
+        // Remove listener2 (second removal is a no-op) and stop only the video track.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     controller.removeMediaCaptureListener(listener2);
                     controller.removeMediaCaptureListener(listener2);
                 });
-
-        // Forcefully stopping media capture must end capture and notify only listener1 with NONE.
-        ThreadUtils.runOnUiThreadBlocking(controller::stopMediaCapture);
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                awContents, mContentsClient, "window.activeStream.getVideoTracks()[0].stop()");
         listener1.mCallbackHelper.waitForCallback(1);
-        Assert.assertEquals(AwMediaCaptureState.NONE, listener1.getEvent(1));
+        Assert.assertEquals(
+                new AwMediaCaptureState(mMediaPageUrl, AwMediaCaptureState.MEDIA_AUDIO),
+                listener1.getEvent(1));
         Assert.assertEquals(1, listener2.mCallbackHelper.getCallCount());
+
+        // Forcefully stopping media capture must end the remaining track and notify NONE.
+        ThreadUtils.runOnUiThreadBlocking(controller::stopMediaCapture);
+        listener1.mCallbackHelper.waitForCallback(2);
+        Assert.assertEquals(AwMediaCaptureState.NONE, listener1.getEvent(2));
         pollTitleAs("audio_ended", awContents);
     }
 

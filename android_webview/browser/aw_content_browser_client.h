@@ -91,6 +91,7 @@ class AwContentBrowserClient : public content::ContentBrowserClient {
       base::OnceClosure enable_native_task_execution_callback) override;
   std::unique_ptr<content::WebContentsViewDelegate> GetWebContentsViewDelegate(
       content::WebContents* web_contents) override;
+  content::MediaObserver* GetMediaObserver() override;
   void RenderProcessWillLaunch(content::RenderProcessHost* host) override;
   bool IsExplicitNavigation(ui::PageTransition transition) override;
   bool IsHandledURL(const GURL& url) override;
