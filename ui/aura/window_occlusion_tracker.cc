@@ -716,7 +716,9 @@ void WindowOcclusionTracker::MarkRootWindowAsDirtyAndMaybeComputeOcclusionIf(
   // OnWindowAddedToRootWindow() is called on |this|. In that case, do nothing
   // here and rely on OnWindowAddedToRootWindow() to mark the new root as dirty.
   if (root_window_state_it == root_windows_.end()) {
-    CHECK(WindowIsTracked(window), base::NotFatalUntil::M163);
+    // TODO(crbug.com/599274854): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(WindowIsTracked(window));
     return;
   }
 
