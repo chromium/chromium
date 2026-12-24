@@ -221,8 +221,8 @@ ScriptPromise<IDLUndefined> USBDevice::open(ScriptState* script_state,
 
   device_state_change_in_progress_ = true;
   device_requests_.insert(resolver);
-  device_->Open(BindOnce(&USBDevice::AsyncOpen, WrapPersistent(this),
-                         WrapPersistent(resolver)));
+  device_->Open(resolver->WrapCallbackInScriptScope(
+      BindOnce(&USBDevice::AsyncOpen, WrapPersistent(this))));
   return promise;
 }
 
@@ -241,8 +241,8 @@ ScriptPromise<IDLUndefined> USBDevice::close(ScriptState* script_state,
 
   device_state_change_in_progress_ = true;
   device_requests_.insert(resolver);
-  device_->Close(BindOnce(&USBDevice::AsyncClose, WrapPersistent(this),
-                          WrapPersistent(resolver)));
+  device_->Close(resolver->WrapCallbackInScriptScope(
+      BindOnce(&USBDevice::AsyncClose, WrapPersistent(this))));
   return promise;
 }
 
@@ -257,8 +257,9 @@ ScriptPromise<IDLUndefined> USBDevice::forget(ScriptState* script_state,
   auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
       script_state, exception_state.GetContext());
   auto promise = resolver->Promise();
-  parent_->ForgetDevice(device_info_->guid, BindOnce(&USBDevice::AsyncForget,
-                                                     WrapPersistent(resolver)));
+  parent_->ForgetDevice(
+      device_info_->guid,
+      resolver->WrapCallbackInScriptScope(BindOnce(&USBDevice::AsyncForget)));
 
   return promise;
 }
@@ -295,10 +296,10 @@ ScriptPromise<IDLUndefined> USBDevice::selectConfiguration(
   auto promise = resolver->Promise();
 
   device_requests_.insert(resolver);
-  device_->SetConfiguration(
-      configuration_value,
-      BindOnce(&USBDevice::AsyncSelectConfiguration, WrapPersistent(this),
-               configuration_index, WrapPersistent(resolver)));
+  device_->SetConfiguration(configuration_value,
+                            resolver->WrapCallbackInScriptScope(BindOnce(
+                                &USBDevice::AsyncSelectConfiguration,
+                                WrapPersistent(this), configuration_index)));
   return promise;
 }
 
@@ -333,10 +334,10 @@ ScriptPromise<IDLUndefined> USBDevice::claimInterface(
   auto promise = resolver->Promise();
 
   device_requests_.insert(resolver);
-  device_->ClaimInterface(
-      interface_number,
-      BindOnce(&USBDevice::AsyncClaimInterface, WrapPersistent(this),
-               interface_index, WrapPersistent(resolver)));
+  device_->ClaimInterface(interface_number,
+                          resolver->WrapCallbackInScriptScope(
+                              BindOnce(&USBDevice::AsyncClaimInterface,
+                                       WrapPersistent(this), interface_index)));
   return promise;
 }
 
@@ -377,9 +378,9 @@ ScriptPromise<IDLUndefined> USBDevice::releaseInterface(
 
   device_requests_.insert(resolver);
   device_->ReleaseInterface(
-      interface_number,
-      BindOnce(&USBDevice::AsyncReleaseInterface, WrapPersistent(this),
-               interface_index, WrapPersistent(resolver)));
+      interface_number, resolver->WrapCallbackInScriptScope(
+                            BindOnce(&USBDevice::AsyncReleaseInterface,
+                                     WrapPersistent(this), interface_index)));
   return promise;
 }
 
@@ -417,8 +418,9 @@ ScriptPromise<IDLUndefined> USBDevice::selectAlternateInterface(
   device_requests_.insert(resolver);
   device_->SetInterfaceAlternateSetting(
       interface_number, alternate_setting,
-      BindOnce(&USBDevice::AsyncSelectAlternateInterface, WrapPersistent(this),
-               interface_index, alternate_index, WrapPersistent(resolver)));
+      resolver->WrapCallbackInScriptScope(
+          BindOnce(&USBDevice::AsyncSelectAlternateInterface,
+                   WrapPersistent(this), interface_index, alternate_index)));
   return promise;
 }
 
@@ -519,8 +521,8 @@ ScriptPromise<IDLUndefined> USBDevice::clearHalt(
 
   device_requests_.insert(resolver);
   device_->ClearHalt(mojo_direction, endpoint_number,
-                     BindOnce(&USBDevice::AsyncClearHalt, WrapPersistent(this),
-                              WrapPersistent(resolver)));
+                     resolver->WrapCallbackInScriptScope(BindOnce(
+                         &USBDevice::AsyncClearHalt, WrapPersistent(this))));
   return promise;
 }
 
@@ -670,8 +672,8 @@ ScriptPromise<IDLUndefined> USBDevice::reset(ScriptState* script_state,
 
   device_requests_.insert(resolver);
   device_state_change_in_progress_ = true;
-  device_->Reset(BindOnce(&USBDevice::AsyncReset, WrapPersistent(this),
-                          WrapPersistent(resolver)));
+  device_->Reset(resolver->WrapCallbackInScriptScope(
+      BindOnce(&USBDevice::AsyncReset, WrapPersistent(this))));
   return promise;
 }
 
@@ -1188,16 +1190,15 @@ void USBDevice::OnConnectionError() {
   opened_ = false;
   feature_handle_for_scheduler_.reset();
 
-  for (auto& resolver : device_requests_) {
-    ScriptState* script_state = resolver->GetScriptState();
+  HeapHashSet<Member<ScriptPromiseResolverBase>> device_requests;
+  device_requests.swap(device_requests_);
+  for (auto& resolver : device_requests) {
     if (IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                      script_state)) {
-      ScriptState::Scope script_state_scope(script_state);
+                                      resolver->GetScriptState())) {
       resolver->RejectWithDOMException(DOMExceptionCode::kNotFoundError,
                                        kDeviceDisconnected);
     }
   }
-  device_requests_.clear();
 }
 
 void USBDevice::MarkRequestComplete(ScriptPromiseResolverBase* resolver) {

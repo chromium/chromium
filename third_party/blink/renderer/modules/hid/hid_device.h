@@ -76,17 +76,20 @@ class MODULES_EXPORT HIDDevice
 
   ScriptPromise<IDLUndefined> open(ScriptState* script_state,
                                    ExceptionState& exception_state);
-  ScriptPromise<IDLUndefined> close(ScriptState*);
+  ScriptPromise<IDLUndefined> close(ScriptState*, ExceptionState&);
   ScriptPromise<IDLUndefined> forget(ScriptState*,
                                      ExceptionState& exception_state);
   ScriptPromise<IDLUndefined> sendReport(ScriptState*,
                                          uint8_t report_id,
-                                         base::span<const uint8_t> data);
+                                         base::span<const uint8_t> data,
+                                         ExceptionState&);
   ScriptPromise<IDLUndefined> sendFeatureReport(ScriptState*,
                                                 uint8_t report_id,
-                                                base::span<const uint8_t> data);
+                                                base::span<const uint8_t> data,
+                                                ExceptionState&);
   ScriptPromise<NotShared<DOMDataView>> receiveFeatureReport(ScriptState*,
-                                                             uint8_t report_id);
+                                                             uint8_t report_id,
+                                                             ExceptionState&);
 
   // ExecutionContextLifecycleObserver:
   void ContextDestroyed() override;
@@ -103,9 +106,8 @@ class MODULES_EXPORT HIDDevice
   void Trace(Visitor*) const override;
 
  private:
-  bool EnsureNoDeviceChangeInProgress(
-      ScriptPromiseResolverBase* resolver) const;
-  bool EnsureDeviceIsNotForgotten(ScriptPromiseResolverBase* resolver) const;
+  bool EnsureNoDeviceChangeInProgress(ExceptionState&) const;
+  bool EnsureDeviceIsNotForgotten(ExceptionState&) const;
 
   void OnServiceConnectionError();
 

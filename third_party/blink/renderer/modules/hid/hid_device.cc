@@ -262,19 +262,20 @@ ScriptPromise<IDLUndefined> HIDDevice::open(ScriptState* script_state,
     return EmptyPromise();
   }
 
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
-  auto promise = resolver->Promise();
-  if (!EnsureNoDeviceChangeInProgress(resolver) ||
-      !EnsureDeviceIsNotForgotten(resolver)) {
-    return promise;
+  if (!EnsureNoDeviceChangeInProgress(exception_state) ||
+      !EnsureDeviceIsNotForgotten(exception_state)) {
+    return EmptyPromise();
   }
 
   if (opened()) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
-                                     "The device is already open.");
-    return promise;
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      "The device is already open.");
+    return EmptyPromise();
   }
+
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+      script_state, exception_state.GetContext());
+  auto promise = resolver->Promise();
 
   mojo::PendingRemote<device::mojom::blink::HidConnectionClient> client;
   receiver_.Bind(client.InitWithNewPipeAndPassReceiver(),
@@ -284,25 +285,28 @@ ScriptPromise<IDLUndefined> HIDDevice::open(ScriptState* script_state,
   device_state_change_in_progress_ = true;
   device_requests_.insert(resolver);
   parent_->Connect(device_info_->guid, std::move(client),
-                   BindOnce(&HIDDevice::FinishOpen, WrapPersistent(this),
-                            WrapPersistent(resolver)));
+                   resolver->WrapCallbackInScriptScope(
+                       BindOnce(&HIDDevice::FinishOpen, WrapPersistent(this))));
   return promise;
 }
 
-ScriptPromise<IDLUndefined> HIDDevice::close(ScriptState* script_state) {
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
-  auto promise = resolver->Promise();
-  if (!EnsureNoDeviceChangeInProgress(resolver) ||
-      !EnsureDeviceIsNotForgotten(resolver)) {
-    return promise;
+ScriptPromise<IDLUndefined> HIDDevice::close(ScriptState* script_state,
+                                             ExceptionState& exception_state) {
+  if (!GetExecutionContext()) {
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
+                                      kContextGone);
+    return EmptyPromise();
+  }
+
+  if (!EnsureNoDeviceChangeInProgress(exception_state) ||
+      !EnsureDeviceIsNotForgotten(exception_state)) {
+    return EmptyPromise();
   }
 
   connection_.reset();
   receiver_.reset();
   feature_handle_for_scheduler_.reset();
-  resolver->Resolve();
-  return promise;
+  return ToResolvedUndefinedPromise(script_state);
 }
 
 ScriptPromise<IDLUndefined> HIDDevice::forget(ScriptState* script_state,
@@ -313,110 +317,119 @@ ScriptPromise<IDLUndefined> HIDDevice::forget(ScriptState* script_state,
     return EmptyPromise();
   }
 
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
+  if (!EnsureNoDeviceChangeInProgress(exception_state)) {
+    return EmptyPromise();
+  }
+
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+      script_state, exception_state.GetContext());
   auto promise = resolver->Promise();
-  if (!EnsureNoDeviceChangeInProgress(resolver))
-    return promise;
 
   device_state_change_in_progress_ = true;
   parent_->Forget(device_info_.Clone(),
-                  BindOnce(&HIDDevice::FinishForget, WrapPersistent(this),
-                           WrapPersistent(resolver)));
+                  resolver->WrapCallbackInScriptScope(BindOnce(
+                      &HIDDevice::FinishForget, WrapPersistent(this))));
   return promise;
 }
 
 ScriptPromise<IDLUndefined> HIDDevice::sendReport(
     ScriptState* script_state,
     uint8_t report_id,
-    base::span<const uint8_t> data) {
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
-  auto promise = resolver->Promise();
-  if (!EnsureNoDeviceChangeInProgress(resolver) ||
-      !EnsureDeviceIsNotForgotten(resolver)) {
-    return promise;
+    base::span<const uint8_t> data,
+    ExceptionState& exception_state) {
+  if (!EnsureNoDeviceChangeInProgress(exception_state) ||
+      !EnsureDeviceIsNotForgotten(exception_state)) {
+    return EmptyPromise();
   }
 
   if (!opened()) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
-                                     kOpenRequired);
-    return promise;
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      kOpenRequired);
+    return EmptyPromise();
   }
 
   if (!base::CheckedNumeric<wtf_size_t>(data.size()).IsValid()) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
-                                     kArrayBufferTooBig);
-    return promise;
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
+                                      kArrayBufferTooBig);
+    return EmptyPromise();
   }
 
   Vector<uint8_t> vector;
   vector.append_range(data);
 
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+      script_state, exception_state.GetContext());
+  auto promise = resolver->Promise();
+
   device_requests_.insert(resolver);
   connection_->Write(report_id, vector,
-                     BindOnce(&HIDDevice::FinishSendReport,
-                              WrapPersistent(this), WrapPersistent(resolver)));
+                     resolver->WrapCallbackInScriptScope(BindOnce(
+                         &HIDDevice::FinishSendReport, WrapPersistent(this))));
   return promise;
 }
 
 ScriptPromise<IDLUndefined> HIDDevice::sendFeatureReport(
     ScriptState* script_state,
     uint8_t report_id,
-    base::span<const uint8_t> data) {
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
-  auto promise = resolver->Promise();
-  if (!EnsureNoDeviceChangeInProgress(resolver) ||
-      !EnsureDeviceIsNotForgotten(resolver)) {
-    return promise;
+    base::span<const uint8_t> data,
+    ExceptionState& exception_state) {
+  if (!EnsureNoDeviceChangeInProgress(exception_state) ||
+      !EnsureDeviceIsNotForgotten(exception_state)) {
+    return EmptyPromise();
   }
 
   if (!opened()) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
-                                     kOpenRequired);
-    return promise;
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      kOpenRequired);
+    return EmptyPromise();
   }
 
   if (!base::CheckedNumeric<wtf_size_t>(data.size()).IsValid()) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
-                                     kArrayBufferTooBig);
-    return promise;
+    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
+                                      kArrayBufferTooBig);
+    return EmptyPromise();
   }
 
   Vector<uint8_t> vector;
   vector.append_range(data);
 
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(
+      script_state, exception_state.GetContext());
+  auto promise = resolver->Promise();
+
   device_requests_.insert(resolver);
   connection_->SendFeatureReport(
       report_id, vector,
-      BindOnce(&HIDDevice::FinishSendFeatureReport, WrapPersistent(this),
-               WrapPersistent(resolver)));
+      resolver->WrapCallbackInScriptScope(
+          BindOnce(&HIDDevice::FinishSendFeatureReport, WrapPersistent(this))));
   return promise;
 }
 
 ScriptPromise<NotShared<DOMDataView>> HIDDevice::receiveFeatureReport(
     ScriptState* script_state,
-    uint8_t report_id) {
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<NotShared<DOMDataView>>>(
-          script_state);
-  auto promise = resolver->Promise();
-  if (!EnsureNoDeviceChangeInProgress(resolver) ||
-      !EnsureDeviceIsNotForgotten(resolver)) {
-    return promise;
+    uint8_t report_id,
+    ExceptionState& exception_state) {
+  if (!EnsureNoDeviceChangeInProgress(exception_state) ||
+      !EnsureDeviceIsNotForgotten(exception_state)) {
+    return EmptyPromise();
   }
 
   if (!opened()) {
-    resolver->Reject(MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kInvalidStateError, kOpenRequired));
-    return promise;
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      kOpenRequired);
+    return EmptyPromise();
   }
+
+  auto* resolver =
+      MakeGarbageCollected<ScriptPromiseResolver<NotShared<DOMDataView>>>(
+          script_state, exception_state.GetContext());
+  auto promise = resolver->Promise();
 
   device_requests_.insert(resolver);
   connection_->GetFeatureReport(
-      report_id, BindOnce(&HIDDevice::FinishReceiveFeatureReport,
-                          WrapPersistent(this), WrapPersistent(resolver)));
+      report_id,
+      resolver->WrapCallbackInScriptScope(BindOnce(
+          &HIDDevice::FinishReceiveFeatureReport, WrapPersistent(this))));
   return promise;
 }
 
@@ -466,20 +479,20 @@ void HIDDevice::Trace(Visitor* visitor) const {
 }
 
 bool HIDDevice::EnsureNoDeviceChangeInProgress(
-    ScriptPromiseResolverBase* resolver) const {
+    ExceptionState& exception_state) const {
   if (device_state_change_in_progress_) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
-                                     kDeviceStateChangeInProgress);
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      kDeviceStateChangeInProgress);
     return false;
   }
   return true;
 }
 
 bool HIDDevice::EnsureDeviceIsNotForgotten(
-    ScriptPromiseResolverBase* resolver) const {
+    ExceptionState& exception_state) const {
   if (device_is_forgotten_) {
-    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
-                                     kDeviceIsForgotten);
+    exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                      kDeviceIsForgotten);
     return false;
   }
   return true;
@@ -527,12 +540,19 @@ void HIDDevice::FinishForget(ScriptPromiseResolver<IDLUndefined>* resolver,
 }
 
 void HIDDevice::OnServiceConnectionError() {
+  connection_.reset();
+  receiver_.reset();
   feature_handle_for_scheduler_.reset();
-  for (auto& resolver : device_requests_) {
-    resolver->Reject(MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kInvalidStateError, kUnexpectedClose));
+  HeapHashSet<Member<ScriptPromiseResolverBase>> device_requests;
+  device_requests.swap(device_requests_);
+  for (auto& resolver : device_requests) {
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       resolver->GetScriptState())) {
+      continue;
+    }
+    resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
+                                     kUnexpectedClose);
   }
-  device_requests_.clear();
 }
 
 void HIDDevice::FinishSendReport(ScriptPromiseResolver<IDLUndefined>* resolver,
@@ -568,8 +588,8 @@ void HIDDevice::FinishReceiveFeatureReport(
     DOMDataView* data_view = DOMDataView::Create(dom_buffer, 0, data->size());
     resolver->Resolve(NotShared(data_view));
   } else {
-    resolver->Reject(MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kNotAllowedError, kReceiveFeatureReportFailed));
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                     kReceiveFeatureReportFailed);
   }
 }
 

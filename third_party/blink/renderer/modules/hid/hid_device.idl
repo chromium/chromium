@@ -40,7 +40,11 @@
     ] Promise<undefined> open();
     // Close the connection to the device. The promise is resolved once the
     // device is closed.
-    [CallWith=ScriptState, MeasureAs=HidDeviceClose] Promise<undefined> close();
+    [
+        CallWith=ScriptState,
+        RaisesException,
+        MeasureAs=HidDeviceClose
+    ] Promise<undefined> close();
 
     // Revoke permission to the device. The promise is resolved once the
     // device is forgotten.
@@ -52,6 +56,7 @@
     // report has been sent.
     [
         CallWith=ScriptState,
+        RaisesException,
         MeasureAs=HidDeviceSendReport
     ] Promise<undefined> sendReport(
         [EnforceRange] octet reportId, [PassAsSpan] BufferSource data);
@@ -62,6 +67,7 @@
     // report has been sent.
     [
         CallWith=ScriptState,
+        RaisesException,
         MeasureAs=HidDeviceSendFeatureReport
     ] Promise<undefined> sendFeatureReport(
         [EnforceRange] octet reportId, [PassAsSpan] BufferSource data);
@@ -72,6 +78,7 @@
     // feature report.
     [
         CallWith=ScriptState,
+        RaisesException,
         MeasureAs=HidDeviceReceiveFeatureReport
     ] Promise<DataView> receiveFeatureReport(
         [EnforceRange] octet reportId);

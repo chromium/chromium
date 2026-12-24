@@ -210,8 +210,8 @@ ScriptPromise<IDLSequence<USBDevice>> USB::getDevices(
       MakeGarbageCollected<ScriptPromiseResolver<IDLSequence<USBDevice>>>(
           script_state, exception_state.GetContext());
   get_devices_requests_.insert(resolver);
-  service_->GetDevices(BindOnce(&USB::OnGetDevices, WrapPersistent(this),
-                                WrapPersistent(resolver)));
+  service_->GetDevices(resolver->WrapCallbackInScriptScope(
+      BindOnce(&USB::OnGetDevices, WrapPersistent(this))));
   return resolver->Promise();
 }
 
@@ -351,39 +351,30 @@ void USB::ForgetDevice(
 void USB::OnGetDevices(ScriptPromiseResolver<IDLSequence<USBDevice>>* resolver,
                        Vector<UsbDeviceInfoPtr> device_infos) {
   DCHECK(get_devices_requests_.Contains(resolver));
-
-  ScriptState* script_state = resolver->GetScriptState();
-  if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                     script_state)) {
-    return;
-  }
+  get_devices_requests_.erase(resolver);
 
   HeapVector<Member<USBDevice>> devices;
-  for (auto& device_info : device_infos)
-    devices.push_back(GetOrCreateDevice(script_state, std::move(device_info)));
+  for (auto& device_info : device_infos) {
+    devices.push_back(
+        GetOrCreateDevice(resolver->GetScriptState(), std::move(device_info)));
+  }
   resolver->Resolve(devices);
-  get_devices_requests_.erase(resolver);
 }
 
 void USB::OnGetPermission(ScriptPromiseResolver<USBDevice>* resolver,
                           UsbDeviceInfoPtr device_info) {
   DCHECK(get_permission_requests_.Contains(resolver));
-
-  ScriptState* script_state = resolver->GetScriptState();
-  if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                     script_state)) {
-    return;
-  }
+  get_permission_requests_.erase(resolver);
 
   EnsureServiceConnection();
 
   if (service_.is_bound() && device_info) {
-    resolver->Resolve(GetOrCreateDevice(script_state, std::move(device_info)));
+    resolver->Resolve(
+        GetOrCreateDevice(resolver->GetScriptState(), std::move(device_info)));
   } else {
     resolver->RejectWithDOMException(DOMExceptionCode::kNotFoundError,
                                      kNoDeviceSelected);
   }
-  get_permission_requests_.erase(resolver);
 }
 
 void USB::ForEachWorld(base::FunctionRef<void(DOMWrapperWorld*)> action) {
@@ -472,24 +463,24 @@ void USB::OnServiceConnectionError() {
   service_.reset();
   client_receiver_.reset();
 
-  // This loop is resolving promises with a value and so it is possible for
-  // script to be executed in the process of determining if the value is a
-  // thenable. Move the set to a local variable to prevent such execution from
-  // invalidating the iterator used by the loop.
+  // Both loops can execute script (e.g., via thenable resolution or stack
+  // trace capture). Move both sets to local variables before iterating so
+  // re-entrant calls cannot invalidate iterators or immediately reject newly
+  // queued requests.
   HeapHashSet<Member<ScriptPromiseResolver<IDLSequence<USBDevice>>>>
       get_devices_requests;
   get_devices_requests.swap(get_devices_requests_);
+  HeapHashSet<Member<ScriptPromiseResolverBase>> get_permission_requests;
+  get_permission_requests.swap(get_permission_requests_);
+
   for (auto& resolver : get_devices_requests)
     resolver->Resolve(HeapVector<Member<USBDevice>>(0));
 
-  // Similar protection is unnecessary when rejecting a promise.
-  for (auto& resolver : get_permission_requests_) {
-    ScriptState* resolver_script_state = resolver->GetScriptState();
+  for (auto& resolver : get_permission_requests) {
     if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                       resolver_script_state)) {
+                                       resolver->GetScriptState())) {
       continue;
     }
-    ScriptState::Scope script_state_scope(resolver_script_state);
     resolver->RejectWithDOMException(DOMExceptionCode::kNotFoundError,
                                      kNoDeviceSelected);
   }
