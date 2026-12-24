@@ -14,6 +14,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/internal/identity_manager/account_tracker_service.h"
@@ -36,6 +37,13 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_IOS)
+#include "base/memory/raw_ptr.h"
+#include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
+#include "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate_ios.h"
+#include "components/signin/public/identity_manager/ios/fake_device_accounts_provider.h"
+#endif  // BUILDFLAG(IS_IOS)
 
 using base::MockCallback;
 using sync_preferences::TestingPrefServiceSyncable;
@@ -204,6 +212,15 @@ class AccessTokenFetcherTest
   }
 
   base::test::TaskEnvironment& task_environment() { return task_environment_; }
+
+#if BUILDFLAG(IS_IOS)
+ protected:
+  PrefService& pref_service() { return pref_service_; }
+  TestSigninClient& signin_client() { return signin_client_; }
+  PrimaryAccountManager& mutable_primary_account_manager() {
+    return *primary_account_manager_;
+  }
+#endif  // BUILDFLAG(IS_IOS)
 
  private:
   std::unique_ptr<AccountTrackerService> CreateAccountTrackerService() {
@@ -1024,5 +1041,77 @@ TEST_F(AccessTokenFetcherTest, FetcherWithMixedScopes) {
                                        GaiaConstants::kOAuth1LoginScope})),
       "requires user to be signed in to the browser");
 }
+
+#if BUILDFLAG(IS_IOS)
+class AccessTokenFetcherDeviceSourceTest : public AccessTokenFetcherTest {
+ public:
+  AccessTokenFetcherDeviceSourceTest() {
+    auto provider = std::make_unique<FakeDeviceAccountsProvider>();
+    fake_device_accounts_provider_ = provider.get();
+    device_token_service_ = std::make_unique<ProfileOAuth2TokenService>(
+        &pref_service(),
+        std::make_unique<ProfileOAuth2TokenServiceIOSDelegate>(
+            &signin_client(), std::move(provider), account_tracker()));
+  }
+
+  ~AccessTokenFetcherDeviceSourceTest() override = default;
+
+  std::unique_ptr<AccessTokenFetcher> CreateDeviceFetcher(
+      const CoreAccountId& account_id,
+      AccessTokenFetcher::TokenCallback callback,
+      AccessTokenFetcher::Mode mode = AccessTokenFetcher::Mode::kImmediate) {
+    auto consumer_id = OAuthConsumerId::kSync;
+    return std::make_unique<AccessTokenFetcher>(
+        account_id, consumer_id, GetOAuthConsumerFromId(consumer_id),
+        device_token_service_.get(), &mutable_primary_account_manager(),
+        std::move(callback), mode, AccessTokenFetcher::Source::kDevice);
+  }
+
+  FakeDeviceAccountsProvider& fake_device_accounts_provider() {
+    return *fake_device_accounts_provider_;
+  }
+
+ private:
+  std::unique_ptr<ProfileOAuth2TokenService> device_token_service_;
+  // Owned by `device_token_service_` via
+  // `ProfileOAuth2TokenServiceIOSDelegate`.
+  raw_ptr<FakeDeviceAccountsProvider> fake_device_accounts_provider_ = nullptr;
+};
+
+// Tests that destroying an `AccessTokenFetcher` while a `Source::kDevice`
+// request is in flight drops the pending response without invoking the
+// callback.
+TEST_F(AccessTokenFetcherDeviceSourceTest, ShouldNotReplyIfDestroyed) {
+  TestTokenCallback callback;
+  CoreAccountId account_id = SetPrimaryAccount(kTestGaiaId, kTestEmail);
+  fake_device_accounts_provider().AddAccount(kTestGaiaId, kTestEmail);
+
+  auto fetcher = CreateDeviceFetcher(account_id, callback.Get());
+  fetcher.reset();
+
+  // `StrictMock` verifies `callback` is not invoked.
+  fake_device_accounts_provider().IssueAccessTokenForAllRequests();
+}
+
+// Tests that a `Source::kDevice` fetch delivers its access token when the
+// fetcher stays alive and allows destroying the fetcher inside the callback.
+TEST_F(AccessTokenFetcherDeviceSourceTest,
+       CallsBackOnSuccessAndAllowsDestructionInCallback) {
+  TestTokenCallback callback;
+  CoreAccountId account_id = SetPrimaryAccount(kTestGaiaId, kTestEmail);
+  fake_device_accounts_provider().AddAccount(kTestGaiaId, kTestEmail);
+
+  auto fetcher = CreateDeviceFetcher(account_id, callback.Get());
+
+  EXPECT_CALL(callback, Run(GoogleServiceAuthError::AuthErrorNone(), _))
+      .WillOnce([&fetcher](GoogleServiceAuthError, AccessTokenInfo token_info) {
+        EXPECT_FALSE(token_info.token.empty());
+        fetcher.reset();
+      });
+
+  fake_device_accounts_provider().IssueAccessTokenForAllRequests();
+  EXPECT_EQ(nullptr, fetcher);
+}
+#endif  // BUILDFLAG(IS_IOS)
 
 }  // namespace signin

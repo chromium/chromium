@@ -14,6 +14,7 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
+#include "build/build_config.h"
 #include "components/signin/internal/identity_manager/primary_account_manager.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_observer.h"
@@ -22,6 +23,10 @@
 #include "components/signin/public/base/oauth_consumer_id.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/oauth2_access_token_manager.h"
+
+#if BUILDFLAG(IS_IOS)
+#include "base/memory/weak_ptr.h"
+#endif
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -275,6 +280,13 @@ class AccessTokenFetcher : public ProfileOAuth2TokenServiceObserver,
   base::TimeTicks access_token_request_start_time_;
 
   const OAuthConsumerId oauth_consumer_id_;
+
+#if BUILDFLAG(IS_IOS)
+  // Weak pointer factory used to drop pending `Source::kDevice` callbacks if
+  // this fetcher is destroyed before the asynchronous request completes. Must
+  // remain the last member.
+  base::WeakPtrFactory<AccessTokenFetcher> weak_ptr_factory_{this};
+#endif
 };
 
 }  // namespace signin

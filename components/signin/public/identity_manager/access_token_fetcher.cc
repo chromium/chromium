@@ -218,7 +218,7 @@ void AccessTokenFetcher::StartAccessTokenRequest() {
       token_service_->GetRefreshTokenFromDevice(
           account_id_, scopes_,
           base::BindOnce(&AccessTokenFetcher::RunCallbackAndMaybeDie,
-                         base::Unretained(this)));
+                         weak_ptr_factory_.GetWeakPtr()));
       return;
 #endif
   }
