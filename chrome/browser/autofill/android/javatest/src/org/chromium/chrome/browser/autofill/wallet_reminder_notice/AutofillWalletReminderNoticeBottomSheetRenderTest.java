@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.autofill.wallet_reminder_notice;
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
+import android.content.res.Configuration;
 import android.view.View;
 
 import androidx.test.filters.MediumTest;
@@ -22,21 +23,21 @@ import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Render tests for {@link AutofillWalletReminderNoticeBottomSheetView}, checking the Wallet
@@ -64,12 +65,15 @@ public class AutofillWalletReminderNoticeBottomSheetRenderTest {
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
+    private final boolean mUseRtlLayout;
+
     private BottomSheetController mBottomSheetController;
     private AutofillWalletReminderNoticeBottomSheetCoordinator mCoordinator;
     private WebPageStation mPage;
 
     public AutofillWalletReminderNoticeBottomSheetRenderTest(
             boolean nightModeEnabled, boolean useRtlLayout) {
+        mUseRtlLayout = useRtlLayout;
         setRtlForTesting(useRtlLayout);
         ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
@@ -80,6 +84,21 @@ public class AutofillWalletReminderNoticeBottomSheetRenderTest {
     public void setUp() throws InterruptedException {
         mPage = mActivityTestRule.startOnBlankPage();
         mActivityTestRule.waitForActivityCompletelyLoaded();
+        if (mUseRtlLayout) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        Configuration config =
+                                new Configuration(activity.getResources().getConfiguration());
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
         mBottomSheetController =
                 mActivityTestRule
                         .getActivity()
@@ -104,13 +123,11 @@ public class AutofillWalletReminderNoticeBottomSheetRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsWalletReminderNotice() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.requestShowContent();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(() -> mCoordinator.requestShowContent())
+                        .enterFacility(new BottomSheetFacility<>());
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = bottomSheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "autofill_wallet_reminder_notice_bottom_sheet_content");
     }

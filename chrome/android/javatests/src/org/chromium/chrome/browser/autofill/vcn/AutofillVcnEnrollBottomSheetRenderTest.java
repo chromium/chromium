@@ -7,7 +7,8 @@ package org.chromium.chrome.browser.autofill.vcn;
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
-import android.view.ViewGroup;
+import android.content.res.Configuration;
+import android.view.View;
 
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.test.filters.LargeTest;
@@ -37,17 +38,19 @@ import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.autofill.VirtualCardEnrollmentLinkType;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 import org.chromium.url.GURL;
 
 import java.util.List;
+import java.util.Locale;
 
 @LargeTest
 @Batch(Batch.PER_CLASS)
@@ -76,6 +79,8 @@ public class AutofillVcnEnrollBottomSheetRenderTest {
 
     private BottomSheetController mBottomSheetController;
     private AutofillVcnEnrollBottomSheetContent mVcnEnrollBottomSheetContent;
+    private WebPageStation mPage;
+    private Configuration mOriginalConfiguration;
 
     private final boolean mIsRightToLeftLayout;
     private final boolean mIsNightMode;
@@ -99,8 +104,24 @@ public class AutofillVcnEnrollBottomSheetRenderTest {
         mRenderTestRule.setVariantPrefix((mIsRightToLeftLayout ? "RTL" : "LTR"));
         ChromeNightModeTestUtils.setUpNightModeForChromeActivity(mIsNightMode);
         mRenderTestRule.setNightModeEnabled(mIsNightMode);
-        mTabbedActivityTestRule.startOnBlankPage();
+        mPage = mTabbedActivityTestRule.startOnBlankPage();
         mTabbedActivityTestRule.waitForActivityCompletelyLoaded();
+        if (mIsRightToLeftLayout) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        mOriginalConfiguration =
+                                new Configuration(activity.getResources().getConfiguration());
+                        Configuration config = new Configuration(mOriginalConfiguration);
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
         mBottomSheetController =
                 mTabbedActivityTestRule
                         .getActivity()
@@ -115,6 +136,14 @@ public class AutofillVcnEnrollBottomSheetRenderTest {
                     if (mBottomSheetController.getCurrentSheetContent() != null) {
                         mBottomSheetController.hideContent(
                                 mVcnEnrollBottomSheetContent, /* animate= */ false);
+                    }
+                    if (mOriginalConfiguration != null) {
+                        var activity = mTabbedActivityTestRule.getActivity();
+                        activity.getResources()
+                                .updateConfiguration(
+                                        mOriginalConfiguration,
+                                        activity.getResources().getDisplayMetrics());
+                        mOriginalConfiguration = null;
                     }
                 });
         setRtlForTesting(false);
@@ -187,14 +216,13 @@ public class AutofillVcnEnrollBottomSheetRenderTest {
                 new AutofillVcnEnrollBottomSheetContent(
                         view.mContentView, view.mScrollView, /* onDismiss= */ () -> {});
 
-        runOnUiThreadBlocking(
-                () -> {
-                    mBottomSheetController.requestShowContentWithResult(
-                            mVcnEnrollBottomSheetContent, /* animate= */ false);
-                });
-        ViewGroup bottomSheetView =
-                mTabbedActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(
+                                () ->
+                                        mBottomSheetController.requestShowContentWithResult(
+                                                mVcnEnrollBottomSheetContent, /* animate= */ false))
+                        .enterFacility(new BottomSheetFacility<>());
+        View bottomSheetView = bottomSheet.bottomSheetViewElement.value();
 
         // Render the bottom sheet to show the content sheet and bottom sheet background.
         mRenderTestRule.render(bottomSheetView, "vcn_enroll_bottom_sheet_content");
