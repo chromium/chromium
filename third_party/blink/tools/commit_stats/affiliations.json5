@@ -57,6 +57,11 @@
       { start: "2014-11-06", domain: "samsung.com" },
     ]
   },
+  "asurkov@chromium.org": {
+    affiliations: [
+      { start: "2020-02-04", domain: "igalia.com" },
+    ]
+  },
   "atotic@chromium.org": {
     affiliations: [
       { start: "2022-09-27", domain: "Undisclosed" },
