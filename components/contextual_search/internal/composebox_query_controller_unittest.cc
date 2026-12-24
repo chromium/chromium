@@ -639,6 +639,31 @@ class ComposeboxQueryControllerTest
     return url_future.Take();
   }
 
+  std::unique_ptr<CreateSearchUrlRequestInfo> CreateRegionSearchUrlRequestInfo(
+      const base::UnguessableToken& file_token,
+      base::OnceCallback<void(lens::LensOverlayInteractionResponse)> callback) {
+    auto search_url_request_info =
+        std::make_unique<CreateSearchUrlRequestInfo>();
+    search_url_request_info->query_text = "hello";
+    search_url_request_info->search_url_type =
+        ComposeboxQueryController::SearchUrlType::kStandard;
+    search_url_request_info->query_start_time = kTestQueryStartTime;
+    search_url_request_info->lens_overlay_selection_type =
+        lens::LensOverlaySelectionType::REGION_SEARCH;
+    search_url_request_info->image_crop = lens::ImageCrop();
+    search_url_request_info->image_crop->mutable_zoomed_crop()
+        ->mutable_crop()
+        ->set_coordinate_type(lens::CoordinateType::NORMALIZED);
+    search_url_request_info->image_crop->mutable_zoomed_crop()->set_zoom(1);
+    search_url_request_info->image_crop->mutable_zoomed_crop()
+        ->set_parent_height(25);
+    search_url_request_info->file_tokens.push_back(file_token);
+    search_url_request_info->client_logs = lens::LensOverlayClientLogs();
+    search_url_request_info->interaction_response_callback =
+        std::move(callback);
+    return search_url_request_info;
+  }
+
  protected:
   signin::IdentityTestEnvironment* identity_test_env() {
     return &identity_test_env_;
@@ -6622,39 +6647,181 @@ TEST_F(ComposeboxQueryControllerTest, HandleInteractionResponse) {
       ->set_content_language("en");
   controller().set_fake_interaction_response(interaction_response);
 
-  // Act: Create the destination URL for the query.
-  std::unique_ptr<CreateSearchUrlRequestInfo> search_url_request_info =
-      std::make_unique<CreateSearchUrlRequestInfo>();
-  search_url_request_info->query_text = "hello";
-  search_url_request_info->search_url_type =
-      ComposeboxQueryController::SearchUrlType::kStandard;
-  search_url_request_info->query_start_time = kTestQueryStartTime;
-  search_url_request_info->lens_overlay_selection_type =
-      lens::LensOverlaySelectionType::REGION_SEARCH;
-  search_url_request_info->image_crop = lens::ImageCrop();
-  search_url_request_info->image_crop->mutable_zoomed_crop()
-      ->mutable_crop()
-      ->set_coordinate_type(lens::CoordinateType::NORMALIZED);
-  search_url_request_info->image_crop->mutable_zoomed_crop()->set_zoom(1);
-  search_url_request_info->image_crop->mutable_zoomed_crop()->set_parent_height(
-      25);
-  search_url_request_info->file_tokens.push_back(file_token);
-  search_url_request_info->client_logs = lens::LensOverlayClientLogs();
-
   // Arrange: Set up the callback to verify the response.
   base::test::TestFuture<lens::LensOverlayInteractionResponse> response_future;
-  search_url_request_info->interaction_response_callback =
-      response_future.GetCallback();
 
   // Act: Send the request.
   base::test::TestFuture<GURL> url_future;
-  controller().CreateSearchUrl(std::move(search_url_request_info),
+  controller().CreateSearchUrl(CreateRegionSearchUrlRequestInfo(
+                                   file_token, response_future.GetCallback()),
                                url_future.GetCallback());
   GURL search_url = url_future.Take();
 
   // Assert: Verify the interaction response is passed to the callback.
   lens::LensOverlayInteractionResponse actual_response = response_future.Take();
   EXPECT_EQ(actual_response.text().content_language(), "en");
+}
+
+TEST_F(ComposeboxQueryControllerTest,
+       CreateSearchUrlResetsInteractionBeforeFetcherCreated) {
+  controller().InitializeIfNeeded();
+
+  const base::UnguessableToken file_token = base::UnguessableToken::Create();
+  StartPdfFileUploadFlow(file_token, /*file_data=*/std::vector<uint8_t>());
+  WaitForClusterInfo();
+  WaitForFileUpload(file_token, lens::MimeType::kPdf);
+
+  lens::LensOverlayServerResponse interaction_response;
+  interaction_response.mutable_interaction_response()
+      ->mutable_text()
+      ->set_content_language("en");
+  controller().set_fake_interaction_response(interaction_response);
+
+  // Trigger an interaction request without draining posted tasks, so
+  // OnInteractionEndpointFetcherCreated and HandleInteractionResponse remain
+  // queued.
+  base::test::TestFuture<lens::LensOverlayInteractionResponse> response_future;
+  base::test::TestFuture<GURL> url_future;
+  controller().CreateSearchUrl(CreateRegionSearchUrlRequestInfo(
+                                   file_token, response_future.GetCallback()),
+                               url_future.GetCallback());
+  ASSERT_TRUE(url_future.IsReady());
+  ASSERT_TRUE(controller().last_sent_interaction_request().has_value());
+
+  // Start a new upload that stays in flight and call CreateSearchUrl again so
+  // it resets latest_interaction_request_data_ and returns early while waiting
+  // for uploads.
+  controller().set_disable_file_upload_response(true);
+  const base::UnguessableToken pending_file_token =
+      base::UnguessableToken::Create();
+  StartPdfFileUploadFlow(pending_file_token,
+                         /*file_data=*/std::vector<uint8_t>());
+  ASSERT_TRUE(controller().is_any_context_uploading());
+
+  base::test::TestFuture<GURL> pending_url_future;
+  controller().CreateSearchUrl(
+      CreateRegionSearchUrlRequestInfo(pending_file_token, base::DoNothing()),
+      pending_url_future.GetCallback());
+  EXPECT_FALSE(pending_url_future.IsReady());
+
+  // Draining queued callbacks from the reset interaction request should not
+  // crash or deliver the stale response.
+  task_environment().RunUntilIdle();
+  EXPECT_FALSE(response_future.IsReady());
+  EXPECT_FALSE(pending_url_future.IsReady());
+}
+
+TEST_F(ComposeboxQueryControllerTest,
+       SupersededInteractionRequestDoesNotClobberNewerRequest) {
+  controller().InitializeIfNeeded();
+
+  const base::UnguessableToken file_token = base::UnguessableToken::Create();
+  StartPdfFileUploadFlow(file_token, /*file_data=*/std::vector<uint8_t>());
+  WaitForClusterInfo();
+  WaitForFileUpload(file_token, lens::MimeType::kPdf);
+
+  lens::LensOverlayServerResponse first_response;
+  first_response.mutable_interaction_response()
+      ->mutable_text()
+      ->set_content_language("en");
+  controller().set_fake_interaction_response(first_response);
+
+  base::test::TestFuture<lens::LensOverlayInteractionResponse> first_future;
+  base::test::TestFuture<GURL> first_url_future;
+  controller().CreateSearchUrl(
+      CreateRegionSearchUrlRequestInfo(file_token, first_future.GetCallback()),
+      first_url_future.GetCallback());
+  ASSERT_TRUE(first_url_future.IsReady());
+
+  // Immediately supersede the first interaction request before its queued
+  // callbacks run.
+  lens::LensOverlayServerResponse second_response;
+  second_response.mutable_interaction_response()
+      ->mutable_text()
+      ->set_content_language("fr");
+  controller().set_fake_interaction_response(second_response);
+
+  base::test::TestFuture<lens::LensOverlayInteractionResponse> second_future;
+  base::test::TestFuture<GURL> second_url_future;
+  controller().CreateSearchUrl(
+      CreateRegionSearchUrlRequestInfo(file_token, second_future.GetCallback()),
+      second_url_future.GetCallback());
+  ASSERT_TRUE(second_url_future.IsReady());
+
+  task_environment().RunUntilIdle();
+  EXPECT_FALSE(first_future.IsReady());
+  ASSERT_TRUE(second_future.IsReady());
+  EXPECT_EQ(second_future.Take().text().content_language(), "fr");
+}
+
+TEST_F(ComposeboxQueryControllerTest, StaleInteractionAuthHeadersAreIgnored) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      lens::features::kLensComposeboxIdentityDelegation);
+
+  bool capture_auth_callbacks = false;
+  std::vector<base::OnceCallback<void(std::vector<std::string>)>>
+      pending_auth_callbacks;
+  controller().set_get_auth_headers_callback_for_testing(
+      base::BindLambdaForTesting(
+          [&](std::optional<size_t> auth_user_index,
+              base::OnceCallback<void(std::vector<std::string>)> callback) {
+            if (capture_auth_callbacks) {
+              pending_auth_callbacks.push_back(std::move(callback));
+              return;
+            }
+            std::move(callback).Run({});
+          }));
+
+  controller().InitializeIfNeeded();
+
+  const base::UnguessableToken file_token = base::UnguessableToken::Create();
+  StartPdfFileUploadFlow(file_token, /*file_data=*/std::vector<uint8_t>());
+  WaitForClusterInfo();
+  WaitForFileUpload(file_token, lens::MimeType::kPdf);
+
+  capture_auth_callbacks = true;
+
+  lens::LensOverlayServerResponse response;
+  response.mutable_interaction_response()->mutable_text()->set_content_language(
+      "fr");
+  controller().set_fake_interaction_response(response);
+
+  base::test::TestFuture<lens::LensOverlayInteractionResponse> first_future;
+  base::test::TestFuture<GURL> first_url_future;
+  controller().CreateSearchUrl(
+      CreateRegionSearchUrlRequestInfo(file_token, first_future.GetCallback()),
+      first_url_future.GetCallback());
+  ASSERT_EQ(pending_auth_callbacks.size(), 1u);
+
+  base::test::TestFuture<lens::LensOverlayInteractionResponse> second_future;
+  base::test::TestFuture<GURL> second_url_future;
+  controller().CreateSearchUrl(
+      CreateRegionSearchUrlRequestInfo(file_token, second_future.GetCallback()),
+      second_url_future.GetCallback());
+  ASSERT_EQ(pending_auth_callbacks.size(), 2u);
+
+  // Resolving headers for the superseded first request must not send the second
+  // request or attach stale headers.
+  const size_t headers_before =
+      controller().sent_request_headers_history().size();
+  std::move(pending_auth_callbacks[0]).Run({"Authorization", "Bearer stale"});
+  EXPECT_EQ(controller().sent_request_headers_history().size(), headers_before);
+  EXPECT_FALSE(controller().last_sent_interaction_request().has_value());
+
+  // Resolving headers for the second request sends it with the fresh headers.
+  std::move(pending_auth_callbacks[1]).Run({"Authorization", "Bearer fresh"});
+  ASSERT_EQ(controller().sent_request_headers_history().size(),
+            headers_before + 1);
+  EXPECT_THAT(controller().sent_request_headers_history().back(),
+              testing::Contains("Bearer fresh"));
+  EXPECT_THAT(controller().sent_request_headers_history().back(),
+              testing::Not(testing::Contains("Bearer stale")));
+
+  task_environment().RunUntilIdle();
+  EXPECT_FALSE(first_future.IsReady());
+  ASSERT_TRUE(second_future.IsReady());
+  EXPECT_EQ(second_future.Take().text().content_language(), "fr");
 }
 
 #if !BUILDFLAG(IS_IOS)

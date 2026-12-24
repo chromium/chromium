@@ -500,6 +500,8 @@ class ComposeboxQueryController
     // a vsint param in a search query url / postmessage. This should only
     // occur once per interaction request.
     bool interaction_details_used_in_vsint_ = false;
+
+    base::WeakPtrFactory<LensServerInteractionRequest> weak_ptr_factory_{this};
   };
 
   // Runs callback with empty GURL if creating search URL is aborted early.
@@ -615,7 +617,9 @@ class ComposeboxQueryController
 
   // Asynchronous handler for when the request headers for the interaction
   // request are ready.
-  void OnInteractionRequestHeadersReady(std::vector<std::string> headers);
+  void OnInteractionRequestHeadersReady(
+      base::WeakPtr<LensServerInteractionRequest> request,
+      std::vector<std::string> headers);
 
   // Sends pending the interaction request if the request body, headers, and
   // cluster info are ready.
@@ -623,10 +627,12 @@ class ComposeboxQueryController
 
   // The callback for when the interaction request endpoint fetcher is created.
   void OnInteractionEndpointFetcherCreated(
+      base::WeakPtr<LensServerInteractionRequest> request,
       std::unique_ptr<endpoint_fetcher::EndpointFetcher> endpoint_fetcher);
 
   // Handles the response from the interaction request.
   void HandleInteractionResponse(
+      base::WeakPtr<LensServerInteractionRequest> request,
       std::unique_ptr<endpoint_fetcher::EndpointResponse> response);
 
   // Callback for when an upload endpoint fetcher is created, storing it

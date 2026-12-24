@@ -18,6 +18,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
@@ -1967,12 +1968,13 @@ void ComposeboxQueryController::SendInteractionRequest(
       std::move(interaction_response_callback);
 
   // Start getting the OAuth headers for the interaction request.
-  latest_interaction_request_data_->interaction_access_token_fetcher_ =
-      CreateAuthHeadersAndContinue(
-          auth_user_index_,
-          base::BindOnce(
-              &ComposeboxQueryController::OnInteractionRequestHeadersReady,
-              weak_ptr_factory_.GetWeakPtr()));
+  latest_interaction_request_data_
+      ->interaction_access_token_fetcher_ = CreateAuthHeadersAndContinue(
+      auth_user_index_,
+      base::BindOnce(
+          &ComposeboxQueryController::OnInteractionRequestHeadersReady,
+          weak_ptr_factory_.GetWeakPtr(),
+          latest_interaction_request_data_->weak_ptr_factory_.GetWeakPtr()));
 
   lens::LensOverlayServerRequest server_request;
   if (client_logs.has_value()) {
@@ -2806,20 +2808,25 @@ void ComposeboxQueryController::SendUploadNetworkRequest(FileInfo* file_info,
 }
 
 void ComposeboxQueryController::OnInteractionRequestHeadersReady(
+    base::WeakPtr<LensServerInteractionRequest> request,
     std::vector<std::string> headers) {
-  if (latest_interaction_request_data_) {
-    latest_interaction_request_data_->request_headers_ =
-        std::make_unique<std::vector<std::string>>(headers);
-    TrySendInteractionRequest();
+  if (!request) {
+    return;
   }
+  request->request_headers_ =
+      std::make_unique<std::vector<std::string>>(std::move(headers));
+  TrySendInteractionRequest();
 }
 
 void ComposeboxQueryController::TrySendInteractionRequest() {
-  bool has_interaction_request = latest_interaction_request_data_ &&
-                                 latest_interaction_request_data_->request_;
+  if (!latest_interaction_request_data_) {
+    return;
+  }
+  bool has_interaction_request =
+      latest_interaction_request_data_->request_ != nullptr;
   bool has_cluster_info = cluster_info_.has_value();
-  bool has_request_headers = latest_interaction_request_data_ &&
-                             latest_interaction_request_data_->request_headers_;
+  bool has_request_headers =
+      latest_interaction_request_data_->request_headers_ != nullptr;
   bool has_not_sent_request = !latest_interaction_request_data_->request_sent_;
   if (has_interaction_request && has_cluster_info && has_request_headers &&
       has_not_sent_request) {
@@ -2831,22 +2838,32 @@ void ComposeboxQueryController::TrySendInteractionRequest() {
             lens::features::GetLensOverlayPageContentRequestTimeoutMs()),
         base::BindRepeating(
             &ComposeboxQueryController::OnInteractionEndpointFetcherCreated,
-            weak_ptr_factory_.GetWeakPtr()),
-        base::BindOnce(&ComposeboxQueryController::HandleInteractionResponse,
-                       weak_ptr_factory_.GetWeakPtr()),
+            weak_ptr_factory_.GetWeakPtr(),
+            latest_interaction_request_data_->weak_ptr_factory_.GetWeakPtr()),
+        base::BindOnce(
+            &ComposeboxQueryController::HandleInteractionResponse,
+            weak_ptr_factory_.GetWeakPtr(),
+            latest_interaction_request_data_->weak_ptr_factory_.GetWeakPtr()),
         /*upload_progress_callback=*/base::DoNothing());
   }
 }
 
 void ComposeboxQueryController::OnInteractionEndpointFetcherCreated(
+    base::WeakPtr<LensServerInteractionRequest> request,
     std::unique_ptr<EndpointFetcher> endpoint_fetcher) {
-  latest_interaction_request_data_->interaction_endpoint_fetcher_ =
-      std::move(endpoint_fetcher);
+  if (!request) {
+    return;
+  }
+  request->interaction_endpoint_fetcher_ = std::move(endpoint_fetcher);
 }
 
 void ComposeboxQueryController::HandleInteractionResponse(
+    base::WeakPtr<LensServerInteractionRequest> request,
     std::unique_ptr<EndpointResponse> response) {
-  latest_interaction_request_data_->interaction_endpoint_fetcher_.reset();
+  if (!request) {
+    return;
+  }
+  request->interaction_endpoint_fetcher_.reset();
 
   if (response->http_status_code != google_apis::ApiErrorCode::HTTP_SUCCESS) {
     return;
@@ -2868,8 +2885,8 @@ void ComposeboxQueryController::HandleInteractionResponse(
     return;
   }
 
-  if (latest_interaction_request_data_->interaction_response_callback_) {
-    std::move(latest_interaction_request_data_->interaction_response_callback_)
+  if (request->interaction_response_callback_) {
+    std::move(request->interaction_response_callback_)
         .Run(server_response.interaction_response());
   }
 }
