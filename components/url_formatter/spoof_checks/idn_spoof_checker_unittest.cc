@@ -1022,6 +1022,14 @@ const IDNTestCase kIdnCases[] = {
     {"xn--7dbh4a.com", u"\u05d7\u05e1\u05d3.com", kUnsafe},
     {"xn--7dbh4a.il", u"\u05d7\u05e1\u05d3.il", kSafe},
     {"xn--9dbq2a.xn--7dbh4a", u"\u05e7\u05d5\u05dd.\u05d7\u05e1\u05d3", kSafe},
+    // Lao:
+    {"xn--f7cidq9c2l.com", u"\u0e9a\u0e9e\u0e9f\u0ea3\u0eae\u0ed0.com",
+     kUnsafe},
+    {"xn--f7cidq9c2l.la", u"\u0e9a\u0e9e\u0e9f\u0ea3\u0eae\u0ed0.la", kSafe},
+    {"xn--f7cidq9c2l.xn--q7ce6a",
+     u"\u0e9a\u0e9e\u0e9f\u0ea3\u0eae\u0ed0.\u0ea5\u0eb2\u0ea7", kSafe},
+    {"xn--j7cogk3bbb.com", u"\u0e9e\u0eb2\u0eaa\u0eb2\u0ea5\u0eb2\u0ea7.com",
+     kSafe},
     // Myanmar:
     {"xn--oidbbf41a.com", u"\u1004\u1040\u1002\u1001\u1002.com", kUnsafe},
     {"xn--oidbbf41a.mm", u"\u1004\u1040\u1002\u1001\u1002.mm", kSafe},
@@ -1413,6 +1421,11 @@ TEST(IDNSpoofCheckerNoFixtureTest, UnsafeIDNToUnicodeWithDetails) {
        // checker (whole script confusable in Cyrillic) and it matches a top
        // domain. Should be converted to punycode.
        "xn--80ak6aa92e.com", u"аррӏе.com", true, "apple.com", true,
+       IDNSpoofCheckerResult::kWholeScriptConfusable},
+      {// A unicode domain that's not valid according to the rules in IDN spoof
+       // checker (whole script confusable in Lao) and doesn't match a top
+       // domain.
+       "xn--j7ca3m.com", u"ພ໐ພ.com", true, "", false,
        IDNSpoofCheckerResult::kWholeScriptConfusable},
       {// A unicode domain that's not valid according to the rules in IDN spoof
        // checker (mixed script) but it doesn't match a top domain.

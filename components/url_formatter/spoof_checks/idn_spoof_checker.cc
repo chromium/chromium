@@ -287,6 +287,10 @@ IDNSpoofChecker::IDNSpoofChecker() {
        "[[:Taml:]]", "[டப௦]"},
       {// Telugu
        "[[:Telu:]]", "[౦౧]"},
+      {// Lao
+       "[[:Laoo:]]",
+       "[ບພຟຣຮ໐]",
+       {"la"}},
       {// Myanmar. Shan digits (႐႑႕႖႗) are already blocked from mixing with
        // other Myanmar characters. However, they can still be used to form
        // WSC spoofs, so they are included here (they are encoded because macOS
