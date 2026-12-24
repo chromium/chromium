@@ -64,9 +64,9 @@
   CHECK(IsFreLiveActivityEnabled());
   CHECK(!_disconnected);
   CHECK(_screenProvider);
-  FirstRunLiveActivityStep rehydratedStep =
-      _liveActivityService->GetRehydratedStep();
-  switch (rehydratedStep) {
+  FirstRunLiveActivityStep restoredStep =
+      _liveActivityService->RestoreStepFromPreviousSession();
+  switch (restoredStep) {
     case FirstRunLiveActivityStep::kNone:
       return;
     case FirstRunLiveActivityStep::kSignIn:
@@ -90,7 +90,7 @@
     return;
   }
   std::optional<ScreenType> targetScreenType =
-      ScreenTypeForLiveActivityStep(rehydratedStep);
+      ScreenTypeForLiveActivityStep(restoredStep);
   CHECK(targetScreenType.has_value());
   [_screenProvider setNextScreenType:*targetScreenType];
 }

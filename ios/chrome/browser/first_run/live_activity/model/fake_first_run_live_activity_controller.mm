@@ -16,8 +16,8 @@
 
 #pragma mark - FirstRunLiveActivityController
 
-- (NSInteger)rehydratedActiveStep {
-  return self.rehydratedStep;
+- (NSInteger)restoreStepFromPreviousSession {
+  return self.previousSessionStep;
 }
 
 - (void)shutdown {

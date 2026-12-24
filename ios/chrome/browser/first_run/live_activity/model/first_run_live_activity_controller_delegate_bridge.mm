@@ -14,12 +14,16 @@ static_assert(static_cast<NSInteger>(LiveActivityState::kStale) ==
               LiveActivityStateObjCStale);
 static_assert(static_cast<NSInteger>(LiveActivityState::kDisabled) ==
               LiveActivityStateObjCDisabled);
-static_assert(static_cast<NSInteger>(LiveActivityOutcome::kCompleted) ==
-              LiveActivityOutcomeObjCCompleted);
-static_assert(static_cast<NSInteger>(LiveActivityOutcome::kCanceled) ==
-              LiveActivityOutcomeObjCCanceled);
-static_assert(static_cast<NSInteger>(LiveActivityOutcome::kExpired) ==
-              LiveActivityOutcomeObjCExpired);
+static_assert(static_cast<NSInteger>(
+                  DynamicIslandDismissalOutcome::kDismissedAsScheduled) ==
+              DynamicIslandDismissalOutcomeObjCDismissedAsScheduled);
+static_assert(
+    static_cast<NSInteger>(DynamicIslandDismissalOutcome::kNoLongerNeeded) ==
+    DynamicIslandDismissalOutcomeObjCNoLongerNeeded);
+static_assert(
+    static_cast<NSInteger>(
+        DynamicIslandDismissalOutcome::kFailedTimeoutWillDimInstead) ==
+    DynamicIslandDismissalOutcomeObjCFailedTimeoutWillDimInstead);
 
 @implementation FirstRunLiveActivityControllerDelegateBridge {
   // Non-owning pointer to the C++ target; non-null on init and cleared in
@@ -72,10 +76,11 @@ static_assert(static_cast<NSInteger>(LiveActivityOutcome::kExpired) ==
 
 - (void)firstRunLiveActivityController:
             (id<FirstRunLiveActivityController>)controller
-        backgroundDidFinishWithOutcome:(LiveActivityOutcomeObjC)outcome {
+    didFinishDynamicIslandDismissalWithOutcome:
+        (DynamicIslandDismissalOutcomeObjC)outcome {
   if (_target) {
-    _target->OnLiveActivityBackgroundDidFinish(
-        static_cast<LiveActivityOutcome>(outcome));
+    _target->OnDynamicIslandDismissalDidFinish(
+        static_cast<DynamicIslandDismissalOutcome>(outcome));
   }
 }
 

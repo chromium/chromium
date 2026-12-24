@@ -29,16 +29,17 @@ class FirstRunLiveActivityServiceTest : public PlatformTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// Tests that `GetRehydratedStep()` passes through valid steps and maps
-// out-of-range raw values to `kNone`.
+// Tests that `RestoreStepFromPreviousSession()` passes through valid steps
+// and maps out of enum range raw values to `FirstRunLiveActivityStep::kNone`.
 TEST_F(FirstRunLiveActivityServiceTest, SanitizesOutOfRangeRawStepsToNone) {
   FakeFirstRunLiveActivityController* controller =
       [[FakeFirstRunLiveActivityController alloc] init];
   FirstRunLiveActivityService service(controller);
 
-  controller.rehydratedStep =
+  controller.previousSessionStep =
       std::to_underlying(FirstRunLiveActivityStep::kSignIn);
-  EXPECT_EQ(service.GetRehydratedStep(), FirstRunLiveActivityStep::kSignIn);
+  EXPECT_EQ(service.RestoreStepFromPreviousSession(),
+            FirstRunLiveActivityStep::kSignIn);
 
   const NSInteger kInvalidRawSteps[] = {
       -1,
@@ -47,8 +48,9 @@ TEST_F(FirstRunLiveActivityServiceTest, SanitizesOutOfRangeRawStepsToNone) {
   };
   for (NSInteger raw_step : kInvalidRawSteps) {
     SCOPED_TRACE(raw_step);
-    controller.rehydratedStep = raw_step;
-    EXPECT_EQ(service.GetRehydratedStep(), FirstRunLiveActivityStep::kNone);
+    controller.previousSessionStep = raw_step;
+    EXPECT_EQ(service.RestoreStepFromPreviousSession(),
+              FirstRunLiveActivityStep::kNone);
   }
 
   service.Shutdown();

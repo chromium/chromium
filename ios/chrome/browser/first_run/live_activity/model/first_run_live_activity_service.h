@@ -30,10 +30,10 @@ class FirstRunLiveActivityService
   // `KeyedService` implementation.
   void Shutdown() override;
 
-  // Returns the rehydrated step from an active or unexpired First Run
-  // Experience Live Activity, or `FirstRunLiveActivityStep::kNone` if none
+  // Returns the step restored from an active First Run Experience Live Activity
+  // from a previous session, or `FirstRunLiveActivityStep::kNone` if none
   // exists.
-  FirstRunLiveActivityStep GetRehydratedStep();
+  FirstRunLiveActivityStep RestoreStepFromPreviousSession();
 
  private:
   // `FirstRunLiveActivityControllerDelegateBridgeTarget` implementation.
@@ -41,7 +41,8 @@ class FirstRunLiveActivityService
   void OnLiveActivityDidFailToStart(
       const std::string& error_description) override;
   void OnLiveActivityDidChangeState(LiveActivityState state) override;
-  void OnLiveActivityBackgroundDidFinish(LiveActivityOutcome outcome) override;
+  void OnDynamicIslandDismissalDidFinish(
+      DynamicIslandDismissalOutcome outcome) override;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

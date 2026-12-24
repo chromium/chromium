@@ -13,8 +13,9 @@
 @interface FakeFirstRunLiveActivityController
     : NSObject <FirstRunLiveActivityController>
 
-// Raw step value returned by `-rehydratedActiveStep`. Defaults to `0`.
-@property(nonatomic, assign) NSInteger rehydratedStep;
+// Raw step value returned by `-restoreStepFromPreviousSession`. Defaults to
+// `FirstRunLiveActivityStep::kNone`.
+@property(nonatomic, assign) NSInteger previousSessionStep;
 
 // Set to `YES` once `-shutdown` is called.
 @property(nonatomic, readonly, getter=isShutdownCalled) BOOL shutdownCalled;

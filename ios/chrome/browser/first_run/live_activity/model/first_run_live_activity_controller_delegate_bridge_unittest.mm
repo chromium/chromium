@@ -27,14 +27,15 @@ class RecordingTarget
     state_ = state;
   }
 
-  void OnLiveActivityBackgroundDidFinish(LiveActivityOutcome outcome) override {
+  void OnDynamicIslandDismissalDidFinish(
+      DynamicIslandDismissalOutcome outcome) override {
     outcome_ = outcome;
   }
 
   bool started_ = false;
   std::string failed_;
   std::optional<LiveActivityState> state_;
-  std::optional<LiveActivityOutcome> outcome_;
+  std::optional<DynamicIslandDismissalOutcome> outcome_;
 };
 
 using FirstRunLiveActivityControllerDelegateBridgeTest = PlatformTest;
@@ -57,14 +58,16 @@ TEST_F(FirstRunLiveActivityControllerDelegateBridgeTest,
     [bridge firstRunLiveActivityController:controller
                             didChangeState:LiveActivityStateObjCStale];
     [bridge firstRunLiveActivityController:controller
-            backgroundDidFinishWithOutcome:LiveActivityOutcomeObjCExpired];
+        didFinishDynamicIslandDismissalWithOutcome:
+            DynamicIslandDismissalOutcomeObjCFailedTimeoutWillDimInstead];
   };
 
   invoke_all();
   EXPECT_TRUE(target.started_);
   EXPECT_EQ(target.failed_, "boom");
   EXPECT_EQ(target.state_, LiveActivityState::kStale);
-  EXPECT_EQ(target.outcome_, LiveActivityOutcome::kExpired);
+  EXPECT_EQ(target.outcome_,
+            DynamicIslandDismissalOutcome::kFailedTimeoutWillDimInstead);
 
   target = {};
   [bridge disconnect];

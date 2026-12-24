@@ -13,8 +13,8 @@
 namespace {
 
 // Converts a raw integer step from Swift into a valid
-// `FirstRunLiveActivityStep`, falling back to `kNone` when out of range.
-FirstRunLiveActivityStep SanitizeRehydratedStep(NSInteger raw_step) {
+// `FirstRunLiveActivityStep`, falling back to `kNone` when out of enum range.
+FirstRunLiveActivityStep SanitizeStep(NSInteger raw_step) {
   if (raw_step < std::to_underlying(FirstRunLiveActivityStep::kNone) ||
       raw_step > std::to_underlying(FirstRunLiveActivityStep::kMaxValue)) {
     return FirstRunLiveActivityStep::kNone;
@@ -49,12 +49,13 @@ void FirstRunLiveActivityService::Shutdown() {
   controller_ = nil;
 }
 
-FirstRunLiveActivityStep FirstRunLiveActivityService::GetRehydratedStep() {
+FirstRunLiveActivityStep
+FirstRunLiveActivityService::RestoreStepFromPreviousSession() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!controller_) {
     return FirstRunLiveActivityStep::kNone;
   }
-  return SanitizeRehydratedStep([controller_ rehydratedActiveStep]);
+  return SanitizeStep([controller_ restoreStepFromPreviousSession]);
 }
 
 // TODO(crbug.com/590506566): Handle FRE Live Activity lifecycle callbacks.
@@ -72,7 +73,7 @@ void FirstRunLiveActivityService::OnLiveActivityDidChangeState(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-void FirstRunLiveActivityService::OnLiveActivityBackgroundDidFinish(
-    LiveActivityOutcome outcome) {
+void FirstRunLiveActivityService::OnDynamicIslandDismissalDidFinish(
+    DynamicIslandDismissalOutcome outcome) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }

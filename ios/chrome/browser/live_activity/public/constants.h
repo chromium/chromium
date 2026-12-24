@@ -27,22 +27,23 @@ enum class LiveActivityState {
 };
 // LINT.ThenChange(//ios/chrome/browser/live_activity/model/first_run_live_activity_controller_delegate.swift:IOSLiveActivityState)
 
-// Outcome of a bounded background task window. Mirrors `LiveActivityOutcome` in
+// Outcome of a scheduled delayed Dynamic Island dismissal. Only reported when
+// delayed Dynamic Island dismissal is scheduled. Mirrors
+// `DynamicIslandDismissalOutcome` in
 // ios/chrome/browser/live_activity/model/first_run_live_activity_controller_delegate.swift
-// LINT.IfChange(IOSLiveActivityOutcome)
-enum class LiveActivityOutcome {
-  // The background grace delay elapsed and the Live Activity was ended as
-  // scheduled.
-  kCompleted = 0,
-  // The background window was canceled before elapsing (e.g., Chrome returned
-  // to the foreground, the activity was dismissed or became stale, or the
+// LINT.IfChange(IOSDynamicIslandDismissalOutcome)
+enum class DynamicIslandDismissalOutcome {
+  // The delayed Dynamic Island dismissal ran as scheduled.
+  kDismissedAsScheduled = 0,
+  // The delayed dismissal was canceled before elapsing because it was no longer
+  // needed (e.g., Chrome returned to the foreground, the activity ended, or the
   // controller shut down).
-  kCanceled = 1,
-  // iOS invoked the `UIBackgroundTask` expiration handler before the grace
-  // delay completed.
-  kExpired = 2,
-  kMaxValue = kExpired,
+  kNoLongerNeeded = 1,
+  // The delayed dismissal timed out before completing, so the activity will dim
+  // instead.
+  kFailedTimeoutWillDimInstead = 2,
+  kMaxValue = kFailedTimeoutWillDimInstead,
 };
-// LINT.ThenChange(//ios/chrome/browser/live_activity/model/first_run_live_activity_controller_delegate.swift:IOSLiveActivityOutcome)
+// LINT.ThenChange(//ios/chrome/browser/live_activity/model/first_run_live_activity_controller_delegate.swift:IOSDynamicIslandDismissalOutcome)
 
 #endif  // IOS_CHROME_BROWSER_LIVE_ACTIVITY_PUBLIC_CONSTANTS_H_

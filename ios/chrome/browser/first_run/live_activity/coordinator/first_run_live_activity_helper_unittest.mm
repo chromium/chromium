@@ -68,12 +68,13 @@ class FirstRunLiveActivityHelperTest : public PlatformTest {
                          localState:&local_state_];
   }
 
-  // Starts a fresh `FirstRunLiveActivityHelper` with `step` as the rehydrated
-  // step and `provider` (defaulting to a fresh `EligibleScreens()` provider),
-  // returns the resulting `-nextScreenType`, and disconnects the helper.
+  // Starts a fresh `FirstRunLiveActivityHelper` with `step` as the restored
+  // previous-session step and `provider` (defaulting to a fresh
+  // `EligibleScreens()` provider), returns the resulting `-nextScreenType`,
+  // and disconnects the helper.
   ScreenType StartResumption(FirstRunLiveActivityStep step,
                              ScreenProvider* provider = nil) {
-    controller_.rehydratedStep = std::to_underlying(step);
+    controller_.previousSessionStep = std::to_underlying(step);
     ScreenProvider* active_provider =
         provider ?: [[ScreenProvider alloc] initWithScreens:EligibleScreens()];
     FirstRunLiveActivityHelper* helper = CreateHelper(active_provider);
@@ -96,10 +97,10 @@ class FirstRunLiveActivityHelperTest : public PlatformTest {
   std::optional<FirstRunLiveActivityService> first_run_live_activity_service_;
 };
 
-// Tests that `-start` skips ahead to each rehydrated post-sign-in step when
+// Tests that `-start` skips ahead to each restored post-sign-in step when
 // `prefs::kEulaAccepted` and step-specific prerequisites are satisfied.
 TEST_F(FirstRunLiveActivityHelperTest,
-       StartAdvancesToRehydratedStepWhenPrerequisitesMet) {
+       StartAdvancesToRestoredStepWhenPrerequisitesMet) {
   local_state_.SetBoolean(prefs::kEulaAccepted, true);
   EXPECT_EQ(StartResumption(FirstRunLiveActivityStep::kDefaultBrowserPromo),
             ScreenType::kDefaultBrowserPromo);
@@ -118,7 +119,7 @@ TEST_F(FirstRunLiveActivityHelperTest,
 }
 
 // Tests that `-start` leaves the screen cursor at `ScreenType::kSignIn` when
-// there is no rehydrated step, when `kHistorySync` lacks a signed-in account,
+// there is no restored step, when `kHistorySync` lacks a signed-in account,
 // or when `prefs::kEulaAccepted` is false for any post-sign-in step.
 TEST_F(FirstRunLiveActivityHelperTest,
        StartRefusesResumptionWithoutPrerequisites) {

@@ -17,16 +17,18 @@ public enum LiveActivityState: Int, Sendable {
 }
 // LINT.ThenChange(//ios/chrome/browser/live_activity/public/constants.h:IOSLiveActivityState)
 
-// Outcome of a bounded background task window. Mirrors `LiveActivityOutcome` in
+// Outcome of a scheduled delayed Dynamic Island dismissal. Only reported when
+// delayed Dynamic Island dismissal is scheduled. Mirrors
+// `DynamicIslandDismissalOutcome` in
 // ios/chrome/browser/live_activity/public/constants.h
-// LINT.IfChange(IOSLiveActivityOutcome)
-@objc(LiveActivityOutcomeObjC)
-public enum LiveActivityOutcome: Int, Sendable {
-  case completed = 0
-  case canceled = 1
-  case expired = 2
+// LINT.IfChange(IOSDynamicIslandDismissalOutcome)
+@objc(DynamicIslandDismissalOutcomeObjC)
+public enum DynamicIslandDismissalOutcome: Int, Sendable {
+  case dismissedAsScheduled = 0
+  case noLongerNeeded = 1
+  case failedTimeoutWillDimInstead = 2
 }
-// LINT.ThenChange(//ios/chrome/browser/live_activity/public/constants.h:IOSLiveActivityOutcome)
+// LINT.ThenChange(//ios/chrome/browser/live_activity/public/constants.h:IOSDynamicIslandDismissalOutcome)
 
 // Delegate notified of First Run Experience Live Activity lifecycle events.
 @objc(FirstRunLiveActivityControllerDelegate)
@@ -53,10 +55,12 @@ public protocol FirstRunLiveActivityControllerDelegate: AnyObject {
     didChangeState state: LiveActivityState
   )
 
-  // Called when a bounded background task window finishes with `outcome`.
-  @objc(firstRunLiveActivityController:backgroundDidFinishWithOutcome:)
+  // Called when a scheduled delayed Dynamic Island dismissal finishes with
+  // `outcome`. Only reported when delayed Dynamic Island dismissal is
+  // scheduled.
+  @objc(firstRunLiveActivityController:didFinishDynamicIslandDismissalWithOutcome:)
   func firstRunLiveActivityController(
     _ controller: any FirstRunLiveActivityController,
-    backgroundDidFinishWithOutcome outcome: LiveActivityOutcome
+    didFinishDynamicIslandDismissalWithOutcome outcome: DynamicIslandDismissalOutcome
   )
 }

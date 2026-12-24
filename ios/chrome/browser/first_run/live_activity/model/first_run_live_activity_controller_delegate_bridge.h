@@ -22,8 +22,8 @@ class FirstRunLiveActivityControllerDelegateBridgeTarget {
   virtual void OnLiveActivityDidFailToStart(
       const std::string& error_description) = 0;
   virtual void OnLiveActivityDidChangeState(LiveActivityState state) = 0;
-  virtual void OnLiveActivityBackgroundDidFinish(
-      LiveActivityOutcome outcome) = 0;
+  virtual void OnDynamicIslandDismissalDidFinish(
+      DynamicIslandDismissalOutcome outcome) = 0;
 };
 
 // Objective-C bridge conforming to `<FirstRunLiveActivityControllerDelegate>`

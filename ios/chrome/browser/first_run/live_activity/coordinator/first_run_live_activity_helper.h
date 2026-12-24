@@ -32,7 +32,7 @@ class IdentityManager;
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-// Rehydrates any active or unexpired FRE Live Activity step onto
+// Restores any active FRE Live Activity step from a previous session onto
 // `screenProvider` before the first screen presents.
 - (void)start;
 
