@@ -781,7 +781,50 @@ void FFmpegDemuxerStream::EnableBitstreamConverter() {
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
 
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
+  if (bitstream_converter_) {
+    return;
+  }
   InitBitstreamConverter();
+  if (!bitstream_converter_ || buffer_queue_.IsEmpty()) {
+    return;
+  }
+
+  // A read on another stream can queue packets before the decoder requests
+  // conversion. Convert them in order so the first frame gets the parameter
+  // sets and subsequent packets use the same converter state.
+  DecoderBufferQueue converted;
+  while (!buffer_queue_.IsEmpty()) {
+    auto buffer = buffer_queue_.Pop();
+
+    // Repack the queued buffer into an AVPacket so we can run it through the
+    // same bitstream converter used by EnqueuePacket().
+    auto packet = ScopedAVPacket::Allocate();
+    if (!packet || av_new_packet(packet.get(),
+                                 base::checked_cast<int>(buffer->size())) < 0) {
+      continue;
+    }
+    AVPacketData(*packet).copy_from(*buffer);
+
+    // Preserve keyframe status so converters like HEVC insert parameter sets.
+    if (buffer->is_key_frame()) {
+      packet->flags |= AV_PKT_FLAG_KEY;
+    }
+
+    // Match EnqueuePacket() by dropping packets that fail conversion.
+    if (!bitstream_converter_->ConvertPacket(packet.get())) {
+      continue;
+    }
+
+    // Copy the converted payload into a new DecoderBuffer and carry over its
+    // timestamps, side data, and encryption config.
+    auto output = DecoderBuffer::CopyFrom(AVPacketData(*packet));
+    output->CopyMetadataClearBufferFrom(*buffer);
+    if (buffer->decrypt_config()) {
+      output->set_decrypt_config(buffer->decrypt_config()->Clone());
+    }
+    converted.Push(std::move(output));
+  }
+  buffer_queue_ = std::move(converted);
 #else
   DLOG(ERROR) << "Proprietary codecs not enabled and stream requires bitstream "
                  "conversion. Playback will likely fail.";

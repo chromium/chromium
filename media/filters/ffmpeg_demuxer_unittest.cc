@@ -14,6 +14,7 @@
 #include <string>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/i18n/time_formatting.h"
@@ -53,6 +54,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/hdr_metadata.h"
+
+#if BUILDFLAG(USE_PROPRIETARY_CODECS) && BUILDFLAG(ENABLE_PLATFORM_HEVC)
+#include "media/formats/mp4/hevc.h"
+#endif
 
 using ::testing::_;
 using ::testing::AnyNumber;
@@ -1509,6 +1514,93 @@ static void ValidateAnnexB(DemuxerStream* stream,
   }
   stream->Read(
       1, base::BindOnce(&ValidateAnnexB, stream, std::move(quit_closure)));
+}
+
+TEST_F(FFmpegDemuxerTest, EnableBitstreamConverterAfterSeekReadAhead) {
+  CreateDemuxer("bear.mp4");
+  InitializeDemuxer();
+  auto* video =
+      static_cast<FFmpegDemuxerStream*>(GetStream(DemuxerStream::VIDEO));
+  auto* audio = GetStream(DemuxerStream::AUDIO);
+  ASSERT_TRUE(video);
+  ASSERT_TRUE(audio);
+
+  Seek(base::TimeDelta());
+  // Reading audio also queues video before the remote decoder asks for Annex B.
+  ASSERT_FALSE(ReadBuffer(audio)->end_of_stream());
+  ASSERT_GT(video->MemoryUsage(), 0u);
+  video->EnableBitstreamConverter();
+
+  // Calling EnableBitstreamConverter() again while packets are still queued
+  // should be a no-op and not re-convert already converted buffers.
+  ASSERT_GT(video->MemoryUsage(), 0u);
+  video->EnableBitstreamConverter();
+
+  auto buffer = ReadBuffer(video);
+  ASSERT_FALSE(buffer->end_of_stream());
+  auto analysis =
+      mp4::AVC::AnalyzeAnnexB(*buffer, {}, /*allow_bare_idr=*/false);
+  EXPECT_TRUE(analysis.is_conformant.value_or(false));
+  EXPECT_TRUE(analysis.is_keyframe.value_or(false));
+
+  // Verify follow-up packets (both queued and newly demuxed) stay valid
+  // Annex B.
+  for (int i = 0; i < 3; ++i) {
+    auto next_buffer = ReadBuffer(video);
+    ASSERT_FALSE(next_buffer->end_of_stream());
+    EXPECT_TRUE(mp4::AVC::AnalyzeAnnexB(*next_buffer, {})
+                    .is_conformant.value_or(false));
+  }
+}
+
+#if BUILDFLAG(ENABLE_PLATFORM_HEVC)
+TEST_F(FFmpegDemuxerTest, EnableHevcAfterSeekReadAhead) {
+  if (!IsDecoderSupportedVideoType(
+          {.codec = VideoCodec::kHEVC,
+           .profile = HEVCPROFILE_MAIN,
+           .color_space = VideoColorSpace::REC709()})) {
+    GTEST_SKIP() << "HEVC decoding unavailable";
+  }
+  CreateDemuxer("bear-1280x720-hevc.mp4");
+  InitializeDemuxer();
+  auto* video =
+      static_cast<FFmpegDemuxerStream*>(GetStream(DemuxerStream::VIDEO));
+  auto* audio = GetStream(DemuxerStream::AUDIO);
+  ASSERT_TRUE(video);
+  ASSERT_TRUE(audio);
+
+  Seek(base::TimeDelta());
+  ASSERT_FALSE(ReadBuffer(audio)->end_of_stream());
+  ASSERT_GT(video->MemoryUsage(), 0u);
+  video->EnableBitstreamConverter();
+
+  auto buffer = ReadBuffer(video);
+  ASSERT_FALSE(buffer->end_of_stream());
+  EXPECT_TRUE(
+      mp4::HEVC::AnalyzeAnnexB(*buffer, {}).is_conformant.value_or(false));
+}
+#endif  // BUILDFLAG(ENABLE_PLATFORM_HEVC)
+
+TEST_F(FFmpegDemuxerTest, EnableAdtsAfterSeekReadAhead) {
+  CreateDemuxer("bear.mp4");
+  InitializeDemuxer();
+  auto* audio =
+      static_cast<FFmpegDemuxerStream*>(GetStream(DemuxerStream::AUDIO));
+  auto* video = GetStream(DemuxerStream::VIDEO);
+  ASSERT_TRUE(audio);
+  ASSERT_TRUE(video);
+
+  Seek(base::TimeDelta());
+  ASSERT_FALSE(ReadBuffer(video)->end_of_stream());
+  ASSERT_GT(audio->MemoryUsage(), 0u);
+  audio->EnableBitstreamConverter();
+
+  auto buffer = ReadBuffer(audio);
+  ASSERT_FALSE(buffer->end_of_stream());
+  ASSERT_GE(buffer->size(), 7u);
+  auto bytes = base::span(*buffer);
+  EXPECT_EQ(bytes[0], 0xff);
+  EXPECT_EQ(bytes[1] & 0xf0, 0xf0);
 }
 
 TEST_F(FFmpegDemuxerTest, IsValidAnnexB) {
