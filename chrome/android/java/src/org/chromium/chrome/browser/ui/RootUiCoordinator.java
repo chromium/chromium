@@ -1727,9 +1727,7 @@ public class RootUiCoordinator
             // TODO(crbug.com/444503472) Verify handoff works in custom tabs.
             mHandoffController =
                     new HandoffController(
-                            mActivity,
-                            mTabModelSelectorSupplier.asNonNull().get(),
-                            mActivityTabProvider);
+                            mActivity, mActivityLifecycleDispatcher, mActivityTabProvider);
         }
 
         initBottomSheetSigninAndHistorySyncControllers(originalProfile);

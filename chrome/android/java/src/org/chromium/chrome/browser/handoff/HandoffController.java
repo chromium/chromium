@@ -18,7 +18,8 @@ import android.util.Base64;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.Callback;
+import org.chromium.base.ThreadUtils;
+import org.chromium.base.TimeUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
@@ -28,8 +29,9 @@ import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ActivityTabProvider.ActivityTabTabObserver;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.GURL;
 
@@ -44,7 +46,7 @@ import java.util.Objects;
  */
 @NullMarked
 @SuppressLint("NewApi")
-public class HandoffController implements Destroyable {
+public class HandoffController implements Destroyable, PauseResumeWithNativeObserver {
     public static final String HANDOFF_INTENT_DISPATCHER_CLASS_NAME =
             "org.chromium.chrome.browser.handoff.HandoffIntentDispatcher";
 
@@ -58,28 +60,33 @@ public class HandoffController implements Destroyable {
         int URL_NAVIGATION = 1;
     }
 
+    private static final long POLICY_CACHE_TTL_MS = 60_000;
+
     private final Activity mActivity;
-    private final TabModelSelector mTabModelSelector;
+    private final ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     private final ActivityTabProvider mActivityTabProvider;
     private final ActivityTabTabObserver mActivityTabTabObserver;
     private final List<HandoffRetentionDelegate> mRetentionDelegates;
-    private final Callback<@Nullable Tab> mCurrentTabObserver =
-            _ -> updateHandoffState(HandoffEnableTrigger.TAB_SWITCH);
+    private final Runnable mPendingHandoffUpdateRunnable = this::applyPendingHandoffStateUpdate;
 
     private @Nullable GURL mTabLastUrlSeen;
+    private @Nullable Boolean mIsDisallowedByPolicy;
+    private long mPolicyCachedAtMs;
+    private @Nullable @HandoffEnableTrigger Integer mPendingUpdateTrigger;
+    private boolean mHasSyncedHandoffState;
 
     public HandoffController(
             Activity activity,
-            TabModelSelector tabModelSelector,
+            ActivityLifecycleDispatcher activityLifecycleDispatcher,
             ActivityTabProvider activityTabProvider) {
         mActivity = activity;
-        mTabModelSelector = tabModelSelector;
+        mActivityLifecycleDispatcher = activityLifecycleDispatcher;
         mActivityTabProvider = activityTabProvider;
         mRetentionDelegates =
                 List.of(
                         new HandoffScrollDelegate(activity, activityTabProvider),
                         new HandoffFormDelegate());
-        mTabModelSelector.getCurrentTabSupplier().addSyncObserver(mCurrentTabObserver);
+        mActivityLifecycleDispatcher.register(this);
         Tab currentTab = activityTabProvider.get();
         mTabLastUrlSeen =
                 (currentTab != null && !currentTab.isIncognitoBranded())
@@ -95,7 +102,7 @@ public class HandoffController implements Destroyable {
                         } else {
                             mTabLastUrlSeen = null;
                         }
-                        updateHandoffState(HandoffEnableTrigger.TAB_SWITCH);
+                        scheduleHandoffStateUpdate(HandoffEnableTrigger.TAB_SWITCH);
                     }
 
                     @Override
@@ -106,22 +113,63 @@ public class HandoffController implements Destroyable {
                         if (tab.isIncognitoBranded()) return;
                         mTabLastUrlSeen = currentUrl;
 
-                        updateHandoffState(HandoffEnableTrigger.URL_NAVIGATION);
+                        scheduleHandoffStateUpdate(HandoffEnableTrigger.URL_NAVIGATION);
                     }
                 };
+        // ActivityTabTabObserver only posts an initial callback when a tab is already active;
+        // sync explicitly when starting with no active tab so stale system-server state is cleared.
+        if (currentTab == null) {
+            scheduleHandoffStateUpdate(HandoffEnableTrigger.TAB_SWITCH);
+        }
     }
 
     @Override
     public void destroy() {
+        ThreadUtils.getUiThreadHandler().removeCallbacks(mPendingHandoffUpdateRunnable);
+        mPendingUpdateTrigger = null;
+        mActivityLifecycleDispatcher.unregister(this);
         for (HandoffRetentionDelegate retentionDelegate : mRetentionDelegates) {
             retentionDelegate.destroy();
         }
         mActivityTabTabObserver.destroy();
-        mTabModelSelector.getCurrentTabSupplier().removeObserver(mCurrentTabObserver);
     }
 
     ActivityTabTabObserver getActiveTabObserverForTesting() {
         return mActivityTabTabObserver;
+    }
+
+    @Override
+    public void onResumeWithNative() {
+        mIsDisallowedByPolicy = null;
+    }
+
+    @Override
+    public void onPauseWithNative() {}
+
+    private void scheduleHandoffStateUpdate(@HandoffEnableTrigger int updateType) {
+        boolean wasScheduled = mPendingUpdateTrigger != null;
+        if (!Integer.valueOf(HandoffEnableTrigger.TAB_SWITCH).equals(mPendingUpdateTrigger)) {
+            mPendingUpdateTrigger = updateType;
+        }
+        if (!wasScheduled) {
+            ThreadUtils.getUiThreadHandler().post(mPendingHandoffUpdateRunnable);
+        }
+    }
+
+    private void applyPendingHandoffStateUpdate() {
+        if (mPendingUpdateTrigger == null) return;
+        @HandoffEnableTrigger int updateType = mPendingUpdateTrigger;
+        mPendingUpdateTrigger = null;
+        updateHandoffState(updateType);
+    }
+
+    private boolean isDisallowedByPolicyCached() {
+        long nowMs = TimeUtils.elapsedRealtimeMillis();
+        if (mIsDisallowedByPolicy == null || nowMs - mPolicyCachedAtMs >= POLICY_CACHE_TTL_MS) {
+            mIsDisallowedByPolicy = HandoffUtils.isDisallowedByPolicy(mActivity);
+            mPolicyCachedAtMs = nowMs;
+        }
+        return mIsDisallowedByPolicy;
     }
 
     /**
@@ -133,8 +181,17 @@ public class HandoffController implements Destroyable {
         if (mActivityTabProvider == null) return;
 
         Tab tab = mActivityTabProvider.get();
-        boolean handoffEnabled = HandoffUtils.isHandoffEnabled(mActivity, tab);
+        boolean handoffEnabled =
+                HandoffUtils.isHandoffEligibleTab(tab) && !isDisallowedByPolicyCached();
         boolean wasHandoffEnabled = mActivity.isHandoffEnabled();
+
+        // Activity.isHandoffEnabled() reads a per-instance field that starts false on Android 17,
+        // while system server keeps ActivityRecord.mHandoffEnabled across recreate() or
+        // process-death restore, so always sync once before skipping disabled-to-disabled updates.
+        if (!handoffEnabled && !wasHandoffEnabled && mHasSyncedHandoffState) {
+            return;
+        }
+        mHasSyncedHandoffState = true;
 
         if (handoffEnabled && !wasHandoffEnabled) {
             String histogramName =

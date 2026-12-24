@@ -31,17 +31,23 @@ public final class HandoffUtils {
                 && userManager.hasUserRestriction(UserManager.DISALLOW_TASK_CONTINUITY_HANDOFF);
     }
 
+    /** Returns whether {@code tab} has a non-incognito URL eligible for cross-device Handoff. */
+    @Contract("null -> false")
+    static boolean isHandoffEligibleTab(@Nullable Tab tab) {
+        if (tab == null || tab.isIncognitoBranded()) {
+            return false;
+        }
+        return !ExternalIntentUrlChecker.isUnsafeExternalIntentUrl(
+                tab.getUrl(), /* allowLocalFiles= */ false);
+    }
+
     /**
      * Returns whether Handoff is enabled for {@code tab} under current user policy and URL safety
      * rules.
      */
     @Contract("_, null -> false")
     static boolean isHandoffEnabled(Context context, @Nullable Tab tab) {
-        if (tab == null || tab.isIncognitoBranded() || isDisallowedByPolicy(context)) {
-            return false;
-        }
-        return !ExternalIntentUrlChecker.isUnsafeExternalIntentUrl(
-                tab.getUrl(), /* allowLocalFiles= */ false);
+        return isHandoffEligibleTab(tab) && !isDisallowedByPolicy(context);
     }
 
     /**
